@@ -180,6 +180,14 @@ class Info(RowBar):
                         race_session = "race" in _stype_lap  # 261001_CURSOR
                 except Exception:  # 261001_CURSOR
                     race_session = False  # 261001_CURSOR
+                # A checkered lap kept from the previous session made every race  # 261223-225144 CLA
+                # look finished once that lap was passed (LAPS showed 41/41).  # 261223-225144 CLA
+                try:  # 261223-225144 CLA
+                    session_state = int(core.sg("SessionState", 0) or 0)  # 261223-225144 CLA
+                except (TypeError, ValueError):  # 261223-225144 CLA
+                    session_state = 0  # 261223-225144 CLA
+                if session_state < 5:  # 261223-225144 CLA
+                    self._checkered_finish_lap = None  # 261223-225144 CLA
                 finish = build_finish_projection(  # 261001_CURSOR
                     player_idx=pi,  # 261001_CURSOR
                     player_completed=cur_lap,  # 261001_CURSOR

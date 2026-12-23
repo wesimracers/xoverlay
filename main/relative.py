@@ -78,7 +78,8 @@ class Relative(TableWin):
         self.behind = int(s.get("rows_behind", 3))
         self.avg_laps = int(s.get("avg_laps", 5))
         self._last_rows = []
-        self._timing = RelativeTiming()
+        # self._timing = RelativeTiming()  # 261223-225144 CLA
+        self._timing = RelativeTiming(own_pace=True)  # 261223-225144 CLA
         self._last_sig = None
         self._last_reset_epoch = 0
         # Stores last computed row layout for hit-testing on click. List of
@@ -336,6 +337,7 @@ class Relative(TableWin):
                 session_time=core.sg("SessionTime", None),
                 track_length_m=length_m,
                 fallback_lap_time=core.avg_sec_filtered(pi, 3, 8.0),
+                racing=core.sg("SessionState", 0) == 4,  # 261223-225330 CLA
             )
             candidates = []
             gap_map = {pi: 0.0}

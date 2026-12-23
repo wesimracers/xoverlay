@@ -11,6 +11,7 @@ This module has no SDK, Qt, filesystem, or STANDINGS dependencies.
 """
 
 from bisect import bisect_left
+from collections import deque  # 261223-225144 CLA
 import math
 
 
@@ -88,11 +89,115 @@ def _spatial_time_gap(player_position, target_position, player_time, target_time
     return result
 
 
-class RelativeTiming:
+class OwnPace:  # 261223-225144 CLA
+    """Learn how long every car really takes around the lap.
+
+    The SDK estimate and the player's curve time all cars with one clock,
+    which is wrong for other classes. This measures each car's own passing
+    time at fixed points and keeps the median of its last clean laps.
+    """
+    CELLS = 200
+    KEEP_LAPS = 3
+    KEEP_CLASS_LAPS = 5
+    SLOW_LAP = 1.07  # Ignore first, traffic and incident laps once better ones exist.
+
     def __init__(self):
         self.reset()
 
     def reset(self):
+        self._running = {}
+        self._laps = {}
+        self._curves = {}
+        self._class_laps = {}
+        self._class_curves = {}
+
+    def _median_curve(self, laps):
+        limit = min(lap[-1] for lap in laps) * self.SLOW_LAP
+        good = [lap for lap in laps if lap[-1] <= limit]
+        return [sorted(cell)[len(cell) // 2] for cell in zip(*good)]
+
+    def learn(self, idx, class_id, position, surface, now):
+        run = self._running.get(idx)
+        if position is None or now is None or (surface is not None and surface < 0):
+            self._running.pop(idx, None)
+            return
+        if run is None:
+            self._running[idx] = [position, now, None, True]
+            return
+        last_position, last_time, times, clean = run
+        elapsed = now - last_time
+        if elapsed == 0.0:
+            return
+        moved = wrap_fraction(position - last_position)
+        if elapsed < 0.0 or elapsed > 2.0 or moved < -0.002 or moved > 0.05:
+            # Clock rewind, missed data, tow or reset: never join both sides.
+            self._running[idx] = [position, now, None, True]
+            return
+        if moved <= 0.0:
+            return  # Stationary or position noise; keep the older anchor.
+        if surface in (1, 2):
+            clean = False  # Pit stall or pit lane.
+        start = last_position * self.CELLS
+        span = moved * self.CELLS
+        # Floor the stored positions themselves, so a car exactly on a point
+        # is never counted twice or skipped by rounding.
+        first = math.floor(start) + 1
+        last = math.floor(position * self.CELLS)
+        if position < last_position:
+            last += self.CELLS
+        for cell in range(first, last + 1):
+            passed = last_time + elapsed * (cell - start) / span
+            if cell % self.CELLS == 0:
+                if times is not None and clean and len(times) == self.CELLS:
+                    times.append(passed)
+                    self._store(idx, class_id, [value - times[0] for value in times])
+                times, clean = [passed], surface not in (1, 2)
+            elif times is not None:
+                times.append(passed)
+        self._running[idx] = [position, now, times, clean]
+
+    def _store(self, idx, class_id, curve):
+        laps = self._laps.setdefault(idx, deque(maxlen=self.KEEP_LAPS))
+        laps.append(curve)
+        self._curves[idx] = self._median_curve(laps)
+        shared = self._class_laps.setdefault(class_id, deque(maxlen=self.KEEP_CLASS_LAPS))
+        shared.append(curve)
+        self._class_curves[class_id] = self._median_curve(shared)
+
+    def seconds(self, idx, class_id, position, distance):
+        """Return (seconds the car needs for distance, source) or (None, None)."""
+        curve, source = self._curves.get(idx), "own_pace"
+        if curve is None:
+            curve, source = self._class_curves.get(class_id), "class_pace"
+        if curve is None:
+            return None, None
+        return self._at(curve, position + distance) - self._at(curve, position), source
+
+    def _at(self, curve, position):
+        laps = math.floor(position)
+        cell = (position - laps) * self.CELLS
+        low = min(int(cell), self.CELLS - 1)
+        return laps * curve[-1] + curve[low] + (curve[low + 1] - curve[low]) * (cell - low)
+
+
+class RelativeTiming:
+    # def __init__(self):  # 261223-225144 CLA
+    #     self.reset()  # 261223-225144 CLA
+    def __init__(self, own_pace=False):  # 261223-225144 CLA
+        # Only RELATIVE enables own_pace. STANDINGS GAP/INT and ALERT keep  # 261223-225144 CLA
+        # their existing timing unchanged.  # 261223-225144 CLA
+        self._own_pace = OwnPace() if own_pace else None  # 261223-225144 CLA
+        self._own_key = None  # 261223-225144 CLA
+        self._own_time = None  # 261223-225144 CLA
+        self.reset()  # 261223-225144 CLA
+
+    # def reset(self):  # 261223-225144 CLA
+    def reset(self):  # 261223-225144 CLA
+        if self._own_pace is not None:  # 261223-225144 CLA
+            self._own_pace.reset()  # 261223-225144 CLA
+        self._reset_profile()  # 261223-225144 CLA
+
+    def _reset_profile(self):  # 261223-225144 CLA
         self._scope = None
         self._last_time = None
         self._samples = {}
@@ -105,7 +210,8 @@ class RelativeTiming:
 
     def update(self, player_idx, drivers, positions, estimates, surfaces,
                session_key=None, session_time=None, track_length_m=None,
-               fallback_lap_time=None):
+               # fallback_lap_time=None):  # 261223-225330 CLA
+               fallback_lap_time=None, racing=True):  # 261223-225330 CLA
         player = drivers.get(player_idx, {})
         model = _model(player, player_idx)
         lap = _lap_time(player.get("CarClassEstLapTime"))
@@ -118,19 +224,33 @@ class RelativeTiming:
         now = _number(session_time)
         if (scope != self._scope or
                 (now is not None and self._last_time is not None and now < self._last_time)):
-            self.reset()
+            # self.reset()  # 261223-225144 CLA
+            # The SDK keeps refining CarClassEstLapTime. That may restart the  # 261223-225144 CLA
+            # SDK profile, but must not erase the measured laps.  # 261223-225144 CLA
+            self._reset_profile()  # 261223-225144 CLA
             self._scope = scope
         self._last_time = now
         self._player = player_idx
         self._lap = lap
         self._fallback_lap = lap or _lap_time(fallback_lap_time)
         self._cars = {}
+        self._classes = {}  # 261223-225144 CLA
+        if self._own_pace is not None:  # 261223-225144 CLA
+            rewound = now is not None and self._own_time is not None and now < self._own_time  # 261223-225144 CLA
+            if session_key != self._own_key or rewound:  # 261223-225144 CLA
+                self._own_pace.reset()  # 261223-225144 CLA
+            self._own_key, self._own_time = session_key, now  # 261223-225144 CLA
 
         for idx, driver in drivers.items():
             if not isinstance(idx, int) or idx < 0:
                 continue
             position = track_position(_at(positions, idx))
             surface = _number(_at(surfaces, idx))
+            if self._own_pace is not None:  # 261223-225144 CLA
+                self._classes[idx] = driver.get("CarClassID")  # 261223-225144 CLA
+                # Formation and cool-down laps are not race pace.  # 261223-225330 CLA
+                self._own_pace.learn(idx, self._classes[idx],  # 261223-225330 CLA
+                                     position if racing else None, surface, now)  # 261223-225144 CLA
             if position is None or (surface is not None and surface < 0):
                 continue
             car_model = _model(driver, idx)
@@ -215,6 +335,16 @@ class RelativeTiming:
         if abs(distance) < 1e-12:  # 261001_CURSOR
             debug["source"] = "coincident"  # 261001_CURSOR
             return 0.0, debug  # 261001_CURSOR
+        if self._own_pace is not None:  # 261223-225144 CLA
+            # The interval is the time the car BEHIND needs to reach the car  # 261223-225144 CLA
+            # ahead, so it must use the pace of the car behind.  # 261223-225144 CLA
+            behind_idx = reference_idx if distance > 0.0 else target_idx  # 261223-225144 CLA
+            seconds, source = self._own_pace.seconds(  # 261223-225144 CLA
+                behind_idx, self._classes.get(behind_idx),  # 261223-225144 CLA
+                self._cars[behind_idx][0], abs(distance))  # 261223-225144 CLA
+            if seconds is not None:  # 261223-225144 CLA
+                debug["source"] = source  # 261223-225144 CLA
+                return math.copysign(seconds, distance), debug  # 261223-225144 CLA
         if reference_same and target_same and reference_estimate is not None and target_estimate is not None:  # 261001_CURSOR
             result = _spatial_time_gap(reference_position, target_position,  # 261001_CURSOR
                                        reference_estimate, target_estimate, self._lap)  # 261001_CURSOR
