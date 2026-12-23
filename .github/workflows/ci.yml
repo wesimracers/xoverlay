@@ -1,0 +1,39 @@
+name: ci
+on:
+  push:
+    branches: [wesimracers-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: What this machine allows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Get-ComputerInfo -Property OsName,OsVersion,OsBuildNumber,CsNumberOfLogicalProcessors | Format-List
+          "Session: $((Get-Process -Id $PID).SessionId)  Interactive: $([Environment]::UserInteractive)"
+          $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+          "Admin: $($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+          Get-Service Appinfo,Themes,Audiosrv,AudioEndpointBuilder,UxSms -ErrorAction SilentlyContinue | Format-Table Name,Status,StartType
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object EnableLUA,ConsentPromptBehaviorAdmin | Format-List
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "Screen: $b"
+          $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save("$PWD\artifacts\screen.png")
+          'Bahnschrift','Segoe UI Variable','Segoe UI','Consolas','Cascadia Mono' | ForEach-Object { "$_ : " + (New-Object System.Drawing.Text.InstalledFontCollection).Families.Name.Contains($_) }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: artifacts

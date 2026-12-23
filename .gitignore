@@ -1,0 +1,18 @@
+bin/
+obj/
+dist/
+artifacts/
+TestResults/
+.vs/
+.vscode/
+*.user
+*.suo
+# never commit private data
+*.jsonl
+*.ibt
+*.sto
+.env
+.env.*
+secrets*
+captures/
+recordings/
