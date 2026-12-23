@@ -6,6 +6,7 @@ from PyQt6.QtGui import QColor, QFont
 
 import irsdk
 from blacklist import BlacklistStore, normalize_user_id
+from driver_info import extract_session_section, recover_driver_info
 from sector_timing import SectorHistory, SECTOR_COLUMNS, sector_columns
 from rpm_state import seed_rpm_config
 
@@ -280,7 +281,60 @@ def _install_pyirsdk_frozen_buffer_fix():
         _log(f"pyirsdk frozen-buffer compatibility error: {exc!r}")
 
 
+def _install_frozen_ssl_ca_fix():
+    """Keep the Codex rejected-CA file beside ssl.py inside a frozen build.
+
+    This Python's SSLContext loads ``codex-rejected-cas.pem`` from the
+    directory that contains ``ssl.py``. PyInstaller does not collect that
+    file, so the first ``urlopen`` — including iRacing's local HTTP status
+    check — raises FileNotFoundError and the overlay never attaches.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        import ssl
+        expected = os.path.join(os.path.dirname(ssl.__file__), "codex-rejected-cas.pem")
+        if os.path.isfile(expected):
+            return
+        bundle_root = getattr(sys, "_MEIPASS", "")
+        source = ""
+        for candidate in (
+            os.path.join(bundle_root, "codex-rejected-cas.pem"),
+            os.path.join(bundle_root, "Lib", "codex-rejected-cas.pem"),
+        ):
+            if candidate and os.path.isfile(candidate):
+                source = candidate
+                break
+        if not source:
+            _log("Rejected CA file is missing from the frozen bundle")
+            return
+        os.makedirs(os.path.dirname(expected), exist_ok=True)
+        shutil.copyfile(source, expected)
+    except Exception as exc:
+        _log(f"Rejected CA file placement failed: {exc!r}")
+
+
+def _install_sim_status_guard():
+    """Do not let a broken status-page request block shared memory.
+
+    pyirsdk only catches URLError. A missing CA file raises FileNotFoundError
+    from urllib before the shared-memory map is opened, which hides every widget.
+    """
+    original = irsdk.IRSDK._check_sim_status
+
+    def _check_sim_status(self):
+        try:
+            return original(self)
+        except FileNotFoundError as exc:
+            _log(f"sim status check failed, opening shared memory anyway: {exc!r}")
+            return True
+
+    irsdk.IRSDK._check_sim_status = _check_sim_status
+
+
 _install_pyirsdk_frozen_buffer_fix()
+_install_frozen_ssl_ca_fix()
+_install_sim_status_guard()
 ir = irsdk.IRSDK()
 
 # pyirsdk caches the variable-name -> header-position map for the lifetime of
@@ -465,6 +519,48 @@ def connect():
 _LAYOUT_CHECK_T = [0.0]  # 261001_CURSOR
 
 
+_DRIVER_INFO_CACHE = {"t": 0.0, "value": None, "active": False, "logged": False}
+
+
+def _session_driver_text():
+    try:
+        header = ir._header
+        memory = ir._shared_mem
+        if header is None or memory is None:
+            return ""
+        return extract_session_section(
+            memory, header.session_info_offset, header.session_info_len, "DriverInfo")
+    except Exception:
+        return ""
+
+
+def _driver_info(parsed):
+    """Return DriverInfo, rebuilding it when the SDK cache has no drivers.
+
+    Captures from the 2026-12-12 Road Atlanta race kept WeekendInfo and live
+    class positions while DriverInfo.Drivers stayed empty for the whole
+    session. Relative then has nobody to draw, and standings writes zero rows.
+    """
+    if isinstance(parsed, dict):
+        drivers = parsed.get("Drivers")
+        if isinstance(drivers, list) and drivers:
+            _DRIVER_INFO_CACHE["active"] = False
+            _DRIVER_INFO_CACHE["logged"] = False
+            return parsed
+    now = time.monotonic()
+    if _DRIVER_INFO_CACHE["active"] and now - _DRIVER_INFO_CACHE["t"] < 0.25:
+        return _DRIVER_INFO_CACHE["value"]
+    recovered = recover_driver_info(parsed if isinstance(parsed, dict) else {}, _session_driver_text())
+    recovered_drivers = recovered.get("Drivers") if isinstance(recovered, dict) else None
+    _DRIVER_INFO_CACHE["t"] = now
+    _DRIVER_INFO_CACHE["value"] = recovered
+    _DRIVER_INFO_CACHE["active"] = True
+    if recovered_drivers and not _DRIVER_INFO_CACHE["logged"]:
+        _log(f"DriverInfo cache had no drivers; recovered {len(recovered_drivers)} from session text")
+        _DRIVER_INFO_CACHE["logged"] = True
+    return recovered
+
+
 def sg(name, default=None):
     try:
         # _ensure_telemetry_layout(name)
@@ -472,9 +568,15 @@ def sg(name, default=None):
         if now_layout - _LAYOUT_CHECK_T[0] >= 0.1:  # 261001_CURSOR
             _LAYOUT_CHECK_T[0] = now_layout  # 261001_CURSOR
             _ensure_telemetry_layout(name)  # 261001_CURSOR
-        return ir[name]
+        value = ir[name]
     except Exception:
-        return default
+        value = default
+    if name == "DriverInfo":
+        try:
+            value = _driver_info(value)
+        except Exception as exc:
+            _log(f"DriverInfo recovery error: {exc!r}")
+    return value
 
 
 def begin_frame():  # 261001_CURSOR
@@ -673,6 +775,43 @@ def tire_letter(compound):
     return "H" if c == 0 else ("W" if c == 1 else "")
 
 
+def _telemetry_driver_map():
+    """Cars visible in telemetry when the session document has no driver list."""
+    classes = sg("CarIdxClass", []) or []
+    positions = sg("CarIdxClassPosition", []) or []
+    dist = sg("CarIdxLapDistPct", []) or []
+    surf = sg("CarIdxTrackSurface", []) or []
+    count = max(len(classes), len(positions), len(dist), len(surf))
+    out = {}
+    for idx in range(count):
+        try:
+            class_id = int(classes[idx]) if idx < len(classes) else 0
+        except (TypeError, ValueError):
+            class_id = 0
+        try:
+            class_pos = int(positions[idx]) if idx < len(positions) else 0
+        except (TypeError, ValueError):
+            class_pos = 0
+        try:
+            pct = float(dist[idx]) if idx < len(dist) else -1.0
+        except (TypeError, ValueError):
+            pct = -1.0
+        try:
+            surface = int(surf[idx]) if idx < len(surf) else -1
+        except (TypeError, ValueError):
+            surface = -1
+        if class_id <= 0 and class_pos <= 0 and surface < 1 and not 0.0 < pct < 1.0:
+            continue
+        out[idx] = {
+            "CarIdx": idx,
+            "CarClassID": class_id if class_id > 0 else 0,
+            "CarNumber": "",
+            "UserName": "",
+            "CarIsPaceCar": 0,
+        }
+    return out
+
+
 def driver_map():
     di = sg("DriverInfo", None) or {}
     out = {}
@@ -681,7 +820,9 @@ def driver_map():
             out[int(d.get("CarIdx"))] = d
         except Exception:
             pass
-    return out
+    if out:
+        return out
+    return _telemetry_driver_map()
 
 
 def delta_seconds(car_idx, ref_idx):

@@ -73,6 +73,13 @@ def main():
                "--workpath", str(STAGE / "work"), "--specpath", str(STAGE),
                "--add-data", str(source / "bin/OverlayRaceGuard.exe") + ";protection/bin",
                "--add-data", str(source / "bin/config.json") + ";protection/bin", str(ROOT / "main/main.py")]
+    # This runtime's SSLContext refuses to construct unless this file sits
+    # beside ssl.py. Without it, frozen urlopen raises FileNotFoundError and
+    # the overlay never connects to iRacing.
+    import ssl as _ssl
+    rejected_cas = Path(_ssl.__file__).with_name("codex-rejected-cas.pem")
+    if rejected_cas.is_file():
+        command[-1:-1] = ["--add-data", str(rejected_cas) + ";."]
     command[-1:-1] = ["--add-data", str(setup) + ";protection",
                       "--add-data", str(source / "setup-manifest.json") + ";protection",
                       "--add-data", str(ROOT / "main/factory-overlay.json") + ";."]

@@ -12,6 +12,34 @@ from relative_timing import RelativeTiming  # 261001_CURSOR
 from class_names import class_labels
 
 
+def _array_int(values, idx, default=0):
+    try:
+        if values and idx < len(values):
+            return int(values[idx])
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def _array_float(values, idx, default=-1.0):
+    try:
+        if values and idx < len(values):
+            value = float(values[idx])
+            if value == value:
+                return value
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def _car_visible(idx, surf, dist):
+    return _array_int(surf, idx, -1) >= 0 and 0.0 <= _array_float(dist, idx, -1.0) <= 1.0
+
+
+def _track_rank(idx, laps, dist):
+    return (_array_int(laps, idx, 0), _array_float(dist, idx, -1.0))
+
+
 # def _inc_for_car(car_idx: int, drv: dict, pi: int):
 #     # Hide incidents while player/session isn't fully live yet (e.g. transition
 #     # between Qualify -> Race with lap=-1), otherwise stale/heuristic values can flash.
@@ -195,9 +223,13 @@ class Standings(TableWin):
             class_pos = core.sg("CarIdxClassPosition", [])
             tire = core.sg("CarIdxTireCompound", [])
             last_lap_times = core.sg("CarIdxLastLapTime", [])
+            lapc_order = core.sg("CarIdxLapCompleted", []) or []
+            dist_order = core.sg("CarIdxLapDistPct", []) or []
+            surf_order = core.sg("CarIdxTrackSurface", []) or []
 
             classes = defaultdict(list)  # cid -> [(class_pos, car_idx)]
             class_names = class_labels(dm.values())
+            pending = []
             for idx, drv in dm.items():
                 if core._is_safety_car(drv):
                     continue
@@ -211,9 +243,25 @@ class Standings(TableWin):
                     cp = int(class_pos[idx]) if class_pos and len(class_pos) > idx else 0
                 except Exception:
                     cp = 0
-                if cp <= 0:
-                    continue
-                classes[cid].append((cp, idx))
+                pending.append((cid, idx, cp))
+
+            # iRacing leaves CarIdxClassPosition at 0 until the session scores
+            # the field. Standings used to drop every one of those cars, so the
+            # table stayed blank while relative could already see them.
+            if any(cp > 0 for _cid, _idx, cp in pending):
+                for cid, idx, cp in pending:
+                    if cp > 0:
+                        classes[cid].append((cp, idx))
+            else:
+                by_class = defaultdict(list)
+                for cid, idx, _cp in pending:
+                    if _car_visible(idx, surf_order, dist_order):
+                        by_class[cid].append(idx)
+                for cid, idxs in by_class.items():
+                    idxs.sort()
+                    idxs.sort(key=lambda car: _track_rank(car, lapc_order, dist_order), reverse=True)
+                    for position, idx in enumerate(idxs, start=1):
+                        classes[cid].append((position, idx))
 
             for cid in list(classes.keys()):
                 classes[cid].sort(key=lambda x: x[0])

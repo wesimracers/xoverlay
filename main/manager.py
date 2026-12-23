@@ -18,6 +18,7 @@ from weather_columns import WEATHER_COLUMNS, weather_columns
 from rpm_state import RPM_WINDOW_DEFAULTS, RPM_UPDATE_MS, car_key, finite_number, resolve_max_rpm
 from race_review import RaceMonitor
 from race_review_ui import DriverReviewDialog
+from lap_review_ui import LapReviewDialog, TITLE as LAP_REVIEW_TITLE
 
 APP_NAME = "Overlay Manager"
 VERSION  = "1.2"
@@ -1423,6 +1424,10 @@ class WidgetListPanel(QWidget):
         btn_review = QPushButton("Review race drivers / marked IDs")
         btn_review.clicked.connect(parent.open_race_review_manager)
         layout.addWidget(btn_review)
+        btn_laps = QPushButton(LAP_REVIEW_TITLE.replace("&", "&&"))  # "&" would become a mnemonic
+        btn_laps.setToolTip("Open your recorded laps with ride height min / max / avg per lap.")
+        btn_laps.clicked.connect(parent.open_lap_review)
+        layout.addWidget(btn_laps)
 
         self.refresh_label()
 
@@ -1484,6 +1489,7 @@ class ManagerWindow(QMainWindow):
         self._timers = timers
         self._race_monitor = race_monitor
         self._review_dialog = None
+        self._lap_review_dialog = None
         self._closing = False
         self._protection = protection
 
@@ -1663,6 +1669,22 @@ class ManagerWindow(QMainWindow):
         event = self._race_monitor.review_event() if self._race_monitor else None
         self._show_review(event)
 
+    def open_lap_review(self):
+        dialog = self._lap_review_dialog
+        if dialog is not None:
+            dialog.reload_sessions()
+        else:
+            dialog = LapReviewDialog(parent=self)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+            dialog.finished.connect(self._lap_review_closed)
+            self._lap_review_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _lap_review_closed(self, _result):
+        self._lap_review_dialog = None
+
     def closeEvent(self, event):
         self._closing = True
         if self._protection is not None:
@@ -1670,6 +1692,8 @@ class ManagerWindow(QMainWindow):
         self._race_review_timer.stop()
         if self._review_dialog is not None:
             self._review_dialog.close()
+        if self._lap_review_dialog is not None:
+            self._lap_review_dialog.close()
         if self._race_chat is not None:
             self._race_chat.shutdown()
         for w in self._overlay_widgets.values():

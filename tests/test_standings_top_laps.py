@@ -65,6 +65,22 @@ class StandingsTopLapsTests(unittest.TestCase):
             core.cfg["windows"]["standings"] = old_window
             widget.close()
 
+    def test_zero_class_positions_follow_lap_distance(self):
+        telemetry, session = basic_data()
+        telemetry["CarIdxClassPosition"] = [0, 0, 0]
+        telemetry["CarIdxLapCompleted"] = [2, 2, 1]
+        telemetry["CarIdxLapDistPct"] = [0.20, 0.80, 0.90]
+        telemetry["CarIdxTrackSurface"] = [3, 3, 3]
+        set_data(telemetry, session)
+        widget = Standings()
+        try:
+            render(widget)
+            cars = [r for r in widget._last_rows if "_idx" in r and not r.get("_separator")]
+            self.assertEqual([r["_idx"] for r in cars], [1, 0, 2])
+            self.assertEqual([r["pos"] for r in cars], ["1", "2", "3"])
+        finally:
+            widget.close()
+
     def test_empty_top_lap_strip_has_no_message(self):
         telemetry, session = basic_data()
         telemetry["CarIdxLastLapTime"] = [-1, 0, -1]
