@@ -2,13 +2,13 @@ name: lab
 on: { push: { branches: [lab] } }
 permissions: { contents: read }
 jobs:
-  appinfo:
-    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-2022] } }
+  lab:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - { shell: pwsh, run: ./appinfo.ps1 }
+      - { shell: pwsh, run: ./lab.ps1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "lab-${{ matrix.os }}", path: out }
