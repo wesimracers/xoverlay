@@ -98,10 +98,10 @@ public sealed partial class ShopDesk : IDisposable
 
     // ---- race thread ----
 
-    /// <summary>After every frame. A car that is newer than this version of the app gets the name that the game gives it.</summary>
+    /// <summary>After every frame. A car that is newer than this version of the app gets the name that the game gives it. Nobody needs it while everything here is off.</summary>
     public void Follow(RaceState race)
     {
-        if (ReferenceEquals(race.Info, _seen)) return;
+        if (ReferenceEquals(race.Info, _seen) || (!Watches && _addOns.Count == 0)) return;
         _seen = race.Info;
         if (_seen.Sim != Sim.IRacing) return;
         foreach (var driver in _seen.Drivers)

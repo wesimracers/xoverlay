@@ -43,7 +43,7 @@ minutes: after this time it is stopped, at most 60.
 interface, name, address and start are needed, the rest is not.
 
 WHAT THE PROGRAM GETS
-One JSON text through its standard input, which is then closed. Nothing else: no command line, no environment.
+One JSON text through its standard input, which is then closed. Nothing comes with the command line or the environment.
 {
   "interface": 1,
   "week": { "from": "2026-12-22", "until": "2026-12-28" },
@@ -96,7 +96,7 @@ All files of the folder, complete, and what you are not sure about. I will try i
 & "$env:LocalAppData\Programs\wesimracers\wesimracers.exe" --try-shop "C:\path\to\the\folder" | Out-Host
 ```
 
-It starts the add-on once, shows every line it prints, and says for each file where it would go. Nothing is put in place. The login is empty, unless this very folder is an add-on that you have allowed in the app: then yours is used.
+It starts the add-on once, shows every line it prints, and says for each file where it would go. Nothing is put in place. It gets no login, unless this very folder is an add-on that you have allowed in the app: then yours is used.
 
 `samples/shop-example` in this project is a complete small add-on. It fetches from no shop: it takes files out of a folder that you name.
 

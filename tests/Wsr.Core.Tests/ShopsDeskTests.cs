@@ -117,6 +117,34 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.False(_stage.Start().IsNewWeek);
     }
 
+    // ---- cars that are newer than the app ----
+
+    [Fact]
+    public void A_car_that_no_table_knows_is_learned_from_a_session_in_which_it_drives()
+    {
+        const string file = "VRS_FutureGT3_Monza_R1.sto";
+        Directory.CreateDirectory(Path.Combine(_stage.Setups, "tomorrowgt3evo"));
+        _stage.Set(sort: false);
+        Meet("tomorrowgt3evo", "Future GT3");
+        _stage.Set(sort: true).Download(file, ShopStage.Sto(1)).Pass(300);
+        Assert.Empty(_stage.InPlace);                  // while everything was off nobody has looked at the session
+        _stage.Desk.Leave(_stage.View.Waiting[0].Id);
+
+        Meet("tomorrowgt3evo", "Future GT3");
+        Meet("bmwm4gt3", "BMW M4");                    // the session has a shorter name for this one than we have
+        _stage.Start();
+        _stage.Download(file.Replace("R1", "R2"), ShopStage.Sto(2)).Pass(300).Download("VRS_BMW_M4_GT3_Spa_R1.sto", ShopStage.Sto(3)).Pass();
+        Assert.Equal(["bmwm4gt3/SPA/VRS_BMW_M4_GT3_Spa_R1.sto", "tomorrowgt3evo/MON/VRS_FutureGT3_Monza_R2.sto"], _stage.InPlace);
+        Assert.Equal(["A setup for the BMW M4 GT3 EVO at Spa", "A setup for the Future GT3 at Monza"], _stage.View.Placed.Select(placed => placed.Text));
+
+        void Meet(string path, string name)
+        {
+            var race = new LapsStage(2);
+            race.Info = race.Info with { Drivers = [new DriverEntry { CarIndex = 0, IsPaceCar = true, CarPath = "safety pcar", CarName = "Pace car" }, new DriverEntry { CarIndex = 1, CarPath = path, CarName = name }] };
+            race.Run(1, () => _stage.Desk.Follow(race.Race));
+        }
+    }
+
     // ---- where a setup is from ----
 
     [Fact]
