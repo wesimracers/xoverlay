@@ -75,16 +75,6 @@ internal static class PageSheet
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
-        ("overlays-strategy", at => Open(at, "Overlays").Click("Strategy")),
-        ("overlays-map", at => Open(at, "Overlays").Click("Map")),
-        ("overlays-strip", at => Open(at, "Overlays").Click("Map").Click("Strip")),
-        ("overlays-engineer", at =>
-        {
-            // The page of the same name comes first.
-            var stage = Open(at, "Overlays");
-            var rpm = stage.Find("RPM")!.Value;
-            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
-        }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-colour", at =>
         {
