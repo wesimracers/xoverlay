@@ -1,6 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s*at |^\s*$|xUnit.net|^\s*Passed " | cut -c1-700
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-400
-out/app/wesimracers.exe --check out/check; echo "check: $?"
-cat out/check/*.txt 2>/dev/null | head -60; ls -la out/app/*.exe; rm -rf out/app
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-330 | head -60; for t in Core Engineer; do timeout 420 dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=detailed" 2>&1 | grep -E "^  Failed |Assert\.|Expected|Actual|Range|^Total|Passed:|Failed:|Total time|Tests.*cs:line|Exception| bytes| TIME" | grep -v "xUnit.net 00" | cut -c1-240 | tail -150; done

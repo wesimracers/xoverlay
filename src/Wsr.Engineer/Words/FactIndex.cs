@@ -1,4 +1,3 @@
-using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -80,25 +79,12 @@ internal sealed class FactIndex
             if (isBehind) Add("behind.place", place.Fact.Value + 1, Subject.Behind);
         }
 
-        // "lap_9_time" and "stop_on_lap_12.lane_s" have the number of a lap in their names: whoever speaks of them may say "lap nine".
-        foreach (var lap in sheet.Facts.Select(fact => LapIn(fact.Path)).Where(lap => lap > 0).ToHashSet()) Entries.Add(new FactEntry(new Fact($"lap_{lap}", FactKind.LapNumber, lap, "", Trust.Measured), Subject.None, Claim.None));
-
         // Who is P4 has P3 ahead and P5 behind.
         void Add(string path, float value, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, value, "", place.Fact.Trust), car, Claim.None));
 
         bool Has(string block) => sheet.Facts.Any(fact => fact.Path.StartsWith(block, StringComparison.Ordinal));
 
         string? Text(string path) => sheet.Facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
-    }
-
-    private static int LapIn(string path)
-    {
-        const string name = "lap_";
-        var at = path.IndexOf(name, StringComparison.Ordinal);
-        if (at < 0 || (at > 0 && path[at - 1] is not ('.' or '_'))) return 0;
-        var end = at + name.Length;
-        while (end < path.Length && char.IsAsciiDigit(path[end])) end++;
-        return end < path.Length && path[end] is '_' or '.' && int.TryParse(path.AsSpan(at + name.Length, end - at - name.Length), out var lap) ? lap : 0;
     }
 
     /// <summary>The worst tyre has a name too: "rear right, seventy percent" and "the worst is at seventy percent" are the same fact.</summary>
