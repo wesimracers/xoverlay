@@ -31,6 +31,10 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
 
     internal static Call Find(string call) => All.Value[call];
 
+    /// <summary>One of the wordings of this call has a place for this fact.</summary>
+    internal static bool Speaks(string call, string path) =>
+        All.Value.TryGetValue(call, out var found) && found.Cases.Exists(part => part.Wordings.Exists(wording => wording.Long.Contains($"{{{path}}}", StringComparison.Ordinal) || wording.Short.Contains($"{{{path}}}", StringComparison.Ordinal)));
+
     /// <summary>
     /// The call for this moment, or null when the sheet lacks the facts for it. Wordings take turns, so what comes often does not
     /// always sound the same.
@@ -62,13 +66,21 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
         return null;
     }
 
+    /// <summary>Everything urgent that needs no number, in the words of this character: a voice can make that long before.</summary>
+    public IEnumerable<string> CannotWait()
+    {
+        var check = new SentenceCheck(language, new FactSheet(default, sendNames: false));
+        return All.Value.Values.Where(call => call.Urgency == 0).SelectMany(call => call.Cases).SelectMany(part => part.Wordings).Where(IsMine)
+            .SelectMany(wording => (string[])[wording.Short, wording.Long]).Where(text => !text.Contains('{')).Select(text => check.Say(text, brief: true)!.Value.Text).Distinct();
+    }
+
     private bool IsMine(Wording wording) => IsFor(wording, language, character);
 
     internal static bool IsFor(Wording wording, Language language, Character character) =>
         (wording.Character == "any" || wording.Character == Characters[(int)character])
         && (wording.Language == language.Code() || (wording.Language.Length == 2 && language.Code().StartsWith(wording.Language, StringComparison.Ordinal)));
 
-    private static bool Holds(string condition, FactSheet sheet)
+    internal static bool Holds(string condition, FactSheet sheet)
     {
         var split = condition.Split('=');
         var path = split[0].TrimStart('!');

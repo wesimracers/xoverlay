@@ -1,0 +1,61 @@
+using System.Text;
+using Wsr.Core.Race;
+using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Tests;
+
+/// <summary>
+/// A whole race in which much goes wrong, and everything he says in it. When this table changes, read it like a driver: is every line worth
+/// hearing, right, short, at the right place and said once? "wsr-lab engineer scene=trouble" prints it with everything he kept to himself.
+/// </summary>
+public sealed class DirectorEveningTests
+{
+    private const string Table =
+        """
+         4 after T9   Many make mistakes in turn eleven today.
+         7 after T11  Stop any time from lap eight to lap twelve.
+         9 after T1   Push. The car behind is a threat.
+        11 after T1   Thirty-four litres and slicks. Press confirm.
+        12 after T3   Fuel for this lap only. Box.
+        12 T11        Fuel for this lap only. Box.
+        12 after T11  Three.
+        12 after T11  Two.
+        12 after T11  One.
+        12 after T11  Eleven laps to go, sixteen minutes on the clock.
+        12 after T11  Go, go, go.
+        13 after T1   Out in P fourteen.
+        13 after T6   You lost eight seconds waiting at the box.
+        14 after T1   Car behind is back out, four point nine.
+        15 after T6   Low grip from the straight after turn six.
+        16 after T1   Car behind is back out, two tenths.
+        19 after T6   We have a penalty: black flag.
+        20 after T6   Black flag. Box this lap.
+        21 after T1   Penalty served.
+        23 after T1   Last lap. Bring it home.
+        24 after T1   That's the flag. P twelve.
+        24 after T6   Fifty seconds behind the winner. Pace cost the most.
+        """;
+
+    [Fact]
+    public void Half_an_hour_with_traps_a_slippery_place_a_bad_stop_and_a_penalty()
+    {
+        var race = new DirectorRace(Planted.Trouble, knowledge: new TestShelf()) { Alone = false };
+        race.Modules = Planted.Strategy;
+        var (said, spoke, from) = (new StringBuilder(), false, "");
+        race.Then = state =>
+        {
+            var speaks = race.Line.State == LineState.Speaking;
+            if (speaks && !spoke) from = $"{state.Frame.PlayerCar.Lap,2} {PlaceOf(state),-10}";
+            if (!speaks && spoke) said.AppendLine($"{from} {race.Line.Heard[^1].Text}");
+            // Whatever can wait is not said into a braking zone.
+            if (speaks && state.Track.Load >= 3 && race.Director.Calls.All.LastOrDefault(remark => remark.Fate == Fate.Speaks) is { } now) Assert.True(Phrases.Find(now.Call).Urgency == 0, $"{now.Call} on lap {now.Lap}");
+            spoke = speaks;
+        };
+        race.Run(2480, 0.1);
+        var table = said.ToString().ReplaceLineEndings("\n").TrimEnd();
+        Assert.True(table == Table.ReplaceLineEndings("\n"), "This is what he says now. Would you leave him on?\n" + table);
+    }
+
+    private static string PlaceOf(RaceState race) => race.Track.PlaceAt(race.Frame.PlayerCar.LapFraction) is var place && place.Kind == PlaceKind.Unknown ? "" : place.Kind == PlaceKind.Turn ? $"T{place.Turn}" : $"after T{place.Turn}";
+}

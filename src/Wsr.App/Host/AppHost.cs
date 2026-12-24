@@ -34,7 +34,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden, _ended;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null)
+    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
     {
         _instance = this;
         _demo = demo;
@@ -44,7 +44,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay);
+        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -52,8 +52,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         foreach (var service in _parts.Services) Bus.Add(service.Handle);
         _parts.Overlays.Moved += (id, place, screen) =>
         {
-            var layout = _parts.Overlays.Layout?.Name ?? "";
-            Post(() => SavePlace(id, place, screen, layout));
+            var (layout, game) = (_parts.Overlays.Layout?.Name ?? "", _parts.Overlays.Game);
+            Post(() => SavePlace(id, place, screen, layout, game));
         };
         _parts.Overlays.Clicked += Bus.Send;
     }
@@ -127,22 +127,23 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             var settings = Settings.EditOverlay(Overlays[i].Spec);
             if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
+            foreach (var places in Settings.Places.Values) places.TryAdd(Overlays[i].Spec.Id, OverlayPlace.Of(settings));
         }
         _store.Commit();
         _store.ForgetSteps();
     }
 
     /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
-    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName)
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName, Core.Model.Sim game)
     {
         _store.ReloadIfNewer();
-        if (!Settings.Overlays.TryGetValue(id, out var settings)) return;
+        if (Overlays.FirstOrDefault(overlay => overlay.Spec.Id == id)?.Spec is not { } spec) return;
         if (Settings.Layouts.Find(layout => layout.Name == layoutName) is { } own)
         {
-            if (!own.Overlays.TryGetValue(id, out var ownSettings)) own.Overlays[id] = ownSettings = settings.Copy();
-            settings = ownSettings;
+            if (!own.Overlays.TryGetValue(id, out var settings)) own.Overlays[id] = settings = Settings.Overlay(spec, null, game).Copy();
+            Placement.Store(settings, place, screen.Area, screen.Id);
         }
-        Placement.Store(settings, place, screen.Area, screen.Id);
+        else Settings.Change(spec, game, settings => Placement.Store(settings, place, screen.Area, screen.Id));
         Save();
     }
 
@@ -209,6 +210,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        // From now on what is moved in this game moves only here.
+        if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";

@@ -13,8 +13,9 @@ public static class ClipCheck
     private const int WordsPerMistake = 8;
 
     /// <param name="heard">Never give the recogniser the line as a hint, or it hears what we expect.</param>
+    /// <param name="wording">False: other words for the same are fine, for a voice in conversation. Numbers, directions and "not" count all the same.</param>
     /// <returns>Null when the clip says what the line says, else what is wrong with it, for the log.</returns>
-    public static string? Compare(string line, string heard, Language language)
+    public static string? Compare(string line, string heard, Language language, bool wording = true)
     {
         var lexicon = Lexicon.For(language);
         var (tokens, heardTokens) = (Token.Split(line, lexicon), Token.Split(heard, lexicon));
@@ -33,8 +34,44 @@ public static class ClipCheck
             var (often, really) = (words.Count(one => one == word), heardWords.Count(one => one == word));
             if (often != really) return really < often ? $"\"{word}\" is missing." : $"\"{word}\" was not in the line.";
         }
-        var wrong = Distance(words, heardWords);
+        var wrong = wording ? Distance(words, heardWords) : 0;
         return wrong > (words.Count + WordsPerMistake - 1) / WordsPerMistake ? $"{wrong} of {words.Count} words are different." : null;
+    }
+
+    /// <summary>
+    /// All that counts in it stands in the line too, in the same order, and then it breaks off, even in the middle of a number: nothing was
+    /// wrong, only something is missing.
+    /// </summary>
+    public static bool IsBeginning(string line, string heard, Language language)
+    {
+        var (all, said) = (Marks(line, language), Marks(heard, language));
+        if (said.Count > all.Count) return false;
+        for (var i = 0; i < said.Count; i++)
+        {
+            var ((got, number), (meant, whole)) = (said[i], all[i]);
+            if (number is null || whole is null ? got == meant : IsSame(whole, number)) continue;
+            return i == said.Count - 1 && meant.StartsWith(got + " ", StringComparison.Ordinal);
+        }
+        return said.Count < all.Count;
+    }
+
+    /// <summary>The numbers, directions and small words that make the sense.</summary>
+    private static List<(string Words, FoundNumber? Number)> Marks(string text, Language language)
+    {
+        var lexicon = Lexicon.For(language);
+        var tokens = Token.Split(text, lexicon);
+        var numbers = new NumberFinder(lexicon, tokens).Find();
+        List<(string, FoundNumber?)> marks = [];
+        for (var at = 0; at < tokens.Count; at++)
+        {
+            if (numbers.Find(number => number.From == at) is { } number)
+            {
+                if (!number.Vague) marks.Add((string.Join(' ', tokens[at..number.To].Select(token => token.Text)), number));
+                at = number.To - 1;
+            }
+            else if (lexicon["must-hear"].Contains(tokens[at].Text)) marks.Add((tokens[at].Text, null));
+        }
+        return marks;
     }
 
     private static List<string> Words(List<Token> tokens, List<FoundNumber> without) =>
@@ -50,7 +87,8 @@ public static class ClipCheck
 
     private static string Digits(FoundNumber number) => string.Concat(number.Digits.Where(char.IsAsciiDigit)).TrimEnd('0');
 
-    private static string Name(FoundNumber number) => number.Meanings[0].Value.ToString("0.###");
+    /// <summary>A row of numbers that means nothing as a whole has only its digits.</summary>
+    private static string Name(FoundNumber number) => number.Meanings is [var first, ..] ? first.Value.ToString("0.###") : number.Digits;
 
     /// <summary>Words to change, add or leave out to get from one sentence to the other; a letter more or less is the same word.</summary>
     private static int Distance(List<string> line, List<string> heard)

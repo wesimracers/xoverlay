@@ -17,7 +17,7 @@ public static class SampleFacts
         ("_time", FactKind.LapTime, [103.2f, 65, 80.1f, 131.4f, 58.3f, 119.9f]), ("_lap", FactKind.LapNumber, [71, 1, 12, 21, 30, 101]), ("_s", FactKind.Seconds, [3.8f, 0.4f, 1, 12, 0.5f, 68]),
         ("_l", FactKind.Litres, [31.4f, 63, 8.3f, 1, 21, 45]), ("_pct", FactKind.Percent, [71, 30, 60, 1, 100, 45]),
         ("_min", FactKind.Minutes, [600, 3192, 60, 90, 4800, 1260]), ("_m", FactKind.Metres, [10, 5, 1, 21, 15, 2.5f]),
-        ("_c", FactKind.Celsius, [27, 1, -3, 40, 21, 12]), ("points", FactKind.Points, [9, 1, 2, 21, 16, 5]), ("stops_left", FactKind.Count, [1, 2, 3, 1, 2, 4]), ("place", FactKind.Place, [4, 1, 12, 21, 2, 3]),
+        ("_c", FactKind.Celsius, [27, 1, -3, 40, 21, 12]), ("points", FactKind.Points, [9, 1, 2, 21, 16, 5]), ("stops_left", FactKind.Count, [1, 2, 3, 1, 2, 4]), ("stop.count", FactKind.Count, [3, 2, 1, 3, 2, 1]), ("place", FactKind.Place, [4, 1, 12, 21, 2, 3]),
         ("_kmh", FactKind.Speed, [0.84f, 0.28f, 1.4f, 2.8f, 0.56f, 5.9f]), ("_deg", FactKind.Angle, [0.052f, 0.017f, 0.035f, 0.07f, 0.087f, 0.026f]),
         (".cars", FactKind.Count, [3, 4, 5, 3, 6, 21]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]),
         ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
@@ -26,11 +26,11 @@ public static class SampleFacts
     private static readonly (string Ending, string[] Values)[] Texts =
     [
         (".car", ["63", "7", "007", "827", "160", "21"]), (".name", ["A. Moreau", "Jo Ruiz", "K. Weber", "Ana Lima", "T. Berg", "S. Novak"]), (".class", ["GT3", "GTP", "LMP2", "Hypercar", "GT4", "LMP3"]),
-        ("tyres.worst", ["rr", "lf", "rf", "lr", "rr", "lf"]), ("weather.track", ["mostly dry", "lightly wet", "very lightly wet", "moderately wet", "very wet", "extremely wet"]),
+        ("fuel.to_the_end", [.. Enumerable.Repeat("too close to call", Sets)]), ("tyres.worst", ["rr", "lf", "rf", "lr", "rr", "lf"]), ("weather.track", ["mostly dry", "lightly wet", "very lightly wet", "moderately wet", "very wet", "extremely wet"]),
         ("penalty.kind", ["drive_through", "stop_and_go", "time", "drive_through", "stop_and_go", "time"]),
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
-        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
+        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
     ];
 
     private static readonly Place[] Places =
