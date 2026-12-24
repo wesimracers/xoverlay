@@ -271,11 +271,11 @@ public sealed class StandingsBoard : RaceModule
     {
         ref readonly var sample = ref Frame.Cars[car];
         ref var entry = ref _cars[car];
-        var finished = Race.Laps[car].Finished;
+        var (finished, place, seenAt) = (Race.Laps[car].Finished, entry.LapFraction, entry.SeenAt);
         if (finished && Race.Laps[car].All is [.., var last] && last.EndedAt > Race.Session.WonAt - 2)
         {
-            // The game goes on counting after the flag, but that is no part of the race.
-            (entry.Distance, entry.LapFraction, entry.SeenAt) = (last.Number, 0, last.EndedAt);
+            // The game goes on counting after the flag, but that is no part of the race. Of a finish that nobody saw the time is only worked out.
+            (entry.Distance, entry.LapFraction, entry.SeenAt) = (last.Number, 0, (last.Marks & LapMarks.Incomplete) == 0 ? last.EndedAt : double.NaN);
             if (sample.LapsCompleted > last.Number) return;
         }
         else if (!sample.InWorld)
@@ -294,9 +294,12 @@ public sealed class StandingsBoard : RaceModule
             // Laps that nobody saw: what is remembered from before them says nothing about now.
             if (sample.LapsCompleted > entry.Lap + 1) entry.Newest = -1;
             (entry.Lap, entry.LapAt, entry.LineAt, entry.OldTime) = (sample.LapsCompleted, Race.Now, Frame.SessionTime, time);
+            if (Race.Session.Away > 0) entry.LineAt -= float.MaxNumber(0, Race.Curves.Seconds(car, 0, sample.LapFraction).Value);
         }
         entry.Newest = Math.Min(entry.Newest, entry.Lap);
-        if (sample.InWorld && !finished && Frame.SessionTime - entry.LineAt - Race.Curves.Seconds(car, 0, sample.LapFraction).Value > Late) entry.LateAt = Frame.SessionTime;
+        var isLate = sample.InWorld && !finished && Frame.SessionTime - entry.LineAt - Race.Curves.Seconds(car, 0, sample.LapFraction).Value > Late;
+        // Whoever has not come as far as at his pace while nobody looked has perhaps been in the pits.
+        if (isLate || (Race.Session.Away > 0 && !(Math.Abs(sample.SeenAt - seenAt - Race.Curves.Seconds(car, place, sample.LapFraction).Value) < Late))) entry.LateAt = Frame.SessionTime;
         if (time is not (>= 0 and < float.PositiveInfinity) || entry.Lap < 1 || (time == entry.OldTime && Race.Now - entry.LapAt < LatestTime)) return;
         for (var lap = Math.Max(entry.Newest + 1, entry.Lap - KeptLaps + 1); lap < entry.Lap; lap++) AtLine(car, lap) = (float.NaN, double.NaN);
         AtLine(car, entry.Lap) = (time, entry.LineAt);
@@ -316,7 +319,7 @@ public sealed class StandingsBoard : RaceModule
     private ref (float Behind, double At) AtLine(int car, int lap) => ref _atLine[(car * KeptLaps) + (lap % KeptLaps)];
 
     /// <summary>It is in the pits, or has been there or lost time on the road since it was at the line on this lap.</summary>
-    private bool HasLost(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && double.MaxNumber(pits.LeftAt, _cars[car].LateAt) > AtLine(car, lap).At));
+    private bool HasLost(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && double.MaxNumber(pits.LeftAt, _cars[car].LateAt) >= AtLine(car, lap).At));
 
     /// <summary>Seconds a car is behind another one of its class in the race, whole laps included. NaN when unknown, and when it is in front by now.</summary>
     private float Behind(int car, int ahead)
