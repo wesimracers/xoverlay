@@ -1,6 +1,6 @@
 # iRacing's cars: folder below Documents\iRacing\setups (the game's CarPath) | name as the game shows it | more words by which setup files name it.
 # "old" = a newer one has taken its place: words that fit both mean the newer one, unless the driver has setups of the old one.
-acuraarx06gtp | Acura ARX-06 GTP | arx06 agtp
+acuraarx06gtp | Acura ARX-06 GTP | arx06
 acuransxevo22gt3 | Acura NSX GT3 EVO 22 | nsxe22
 amvalkyriegtp | Aston Martin Valkyrie LMH | gtp
 amvantageevogt3 | Aston Martin Vantage GT3 EVO | amr
@@ -8,11 +8,11 @@ amvantagegt4 | Aston Martin Vantage GT4 | amr
 astonmartin dbr9 | Aston Martin DBR9 GT1 | old
 audi90gto | Audi 90 GTO | old
 audir8gt3 | Audi R8 LMS GT3 | old
-audir8lmsevo2gt3 | Audi R8 LMS EVO II GT3 | evo2
+audir8lmsevo2gt3 | Audi R8 LMS EVO II GT3
 audir18 | Audi R18 | old
 audirs3lms | Audi RS3 LMS TCR | old
 audirs3lmsgen2 | Audi RS3 LMS Gen2 TCR
-bmwlmdh | BMW M Hybrid V8 | lmdh gtp
+bmwlmdh | BMW M Hybrid V8 | gtp lmdh
 bmwm2csr | BMW M2 CS Racing (F87) - 2020
 bmwm2g87 | BMW M2 Racing (G87)
 bmwm4evogt4 | BMW M4 G82 GT4 Evo | m4gt4
@@ -24,16 +24,16 @@ c6r | Chevrolet Corvette C6.R GT1 | old
 c7vettedp | Chevrolet Corvette C7 Daytona Prototype | old
 c8rvettegte | Chevrolet Corvette C8.R GTE | c8r chevy vette
 cadillacctsvr | Cadillac CTS-V Racecar | old
-cadillacvseriesrgtp | Cadillac V-Series.R GTP | vseries cgtp
+cadillacvseriesrgtp | Cadillac V-Series.R GTP | vseries
 caterham caterham420r | Caterham 420R
 caterham caterhamacademy | Caterham Academy
 chevyvettez06rgt3 | Chevrolet Corvette Z06 GT3.R | cz06 chevy vette
 crosscartn11 | FIA Cross Car
-dallara | Dallara IR-05 | old
+dallara | Dallara IR-05 | old ir05
 dallaradw12 | Dallara DW12 | old
 dallaraf3 | Dallara F3
-dallarail15 | Dallara IL-15
-dallarair01 | Dallara iR-01
+dallarail15 | Dallara IL-15 | il15
+dallarair01 | Dallara iR-01 | ir01
 dallarair18 | Dallara IR18 | indycar
 dallarap217 | Dallara P217
 dirtlatemodel 350 | Dirt Late Model - Limited
@@ -56,7 +56,7 @@ dirtstreetstock | Dirt Street Stock
 dirtumpmod | Dirt UMP Modified
 euronascar | EURO NASCAR V8GP
 ferrari296challenge | Ferrari 296 Challenge
-ferrari296gt3 | Ferrari 296 GT3 | f296gt3
+ferrari296gt3 | Ferrari 296 GT3 | f296
 ferrari488gt3 | Ferrari 488 GT3 | old
 ferrari488gte | Ferrari 488 GTE
 ferrari499p | Ferrari 499P
@@ -65,8 +65,8 @@ fordfiestarswrc | Ford Fiesta RS WRC
 fordgt | Ford GT GT2 | old
 fordgt gt3 | Ford GT GT3 | old
 fordgt2017 | Ford GTE
-fordmustanggt3 | Ford Mustang GT3 | fmgt3
-fordmustanggt4 | Ford Mustang GT4 | fmgt4
+fordmustanggt3 | Ford Mustang GT3
+fordmustanggt4 | Ford Mustang GT4
 fordv8sc | V8 Supercar Ford Falcon - 2009 | old
 formulair04 | FIA F4
 formulamazda | Pro Mazda
@@ -97,9 +97,9 @@ mclaren570sgt4 | McLaren 570S GT4 | 570
 mclaren720sgt3 | McLaren 720S GT3 EVO | 720
 mclarenmp4 | McLaren MP4-12C GT3 | old
 mclarenmp430 | McLaren MP4-30
-mercedesamgevogt3 | Mercedes-AMG GT3 2020 | merc evo mgt3
-mercedesamggt3 | Mercedes-AMG GT3 | old merc mgt3
-mercedesamggt4 | Mercedes-AMG GT4 | merc mgt4
+mercedesamgevogt3 | Mercedes-AMG GT3 2020 | merc evo
+mercedesamggt3 | Mercedes-AMG GT3 | old merc
+mercedesamggt4 | Mercedes-AMG GT4 | merc
 mercedesw12 | Mercedes-AMG W12 E Performance
 mercedesw13 | Mercedes-AMG W13 E Performance
 ministock | Mini Stock
@@ -111,7 +111,7 @@ porsche718gt4 | Porsche 718 Cayman GT4 Clubsport MR
 porsche911cup | Porsche 911 GT3 Cup (991) | old 991
 porsche911rgt3 | Porsche 911 GT3 R | old 991
 porsche919 | Porsche 919
-porsche963gtp | Porsche 963 GTP | pgtp
+porsche963gtp | Porsche 963 GTP
 porsche991rsr | Porsche 911 RSR | 991
 porsche992cup | Porsche 911 GT3 Cup (992.1) | 9921 992 pcup
 porsche992rgt3 | Porsche 911 GT3 R (992) | 992r
