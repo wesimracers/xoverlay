@@ -100,7 +100,7 @@ public sealed class SetupPageTests
         var window = new SetupWindow(evening.Lab, height: 1400).Click("Changes").Click("Nothing special, make it faster").Click("It does not turn (understeer)");
         Assert.Contains("Rear wing: 1 step less wing", window.Text, StringComparison.Ordinal);
         Assert.Contains("7 degrees \u2192 6 degrees", window.Text, StringComparison.Ordinal);
-        window.Click("Choose").Click("Rear ride height  66.0 mm \u2192 63.0 mm").Click("Start");
+        window.Click("Choose").Click("Rear ride height: 66.0 mm \u2192 63.0 mm").Click("Start");
         Assert.Equal(["fixed", "Rear ride height: 6 steps lower", "fixed"], evening.View.Test!.Runs.Take(3).Select(run => run.Who.Name));
         evening.Drive(3);
         Assert.Contains("66.0 mm \u2192 63.0 mm", window.Wait().Text, StringComparison.Ordinal);

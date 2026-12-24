@@ -36,39 +36,54 @@ internal static class Recipes
         [Feeling.UnstableBraking] = [("brake-bias", 1), ("rear-ride-height", -1), ("diff-preload", 1), ("rear-wing", 1)],
         [Feeling.LocksFront] = [("brake-bias", -1), ("brake-pressure", -1)],
         [Feeling.LocksRear] = [("brake-bias", 1), ("brake-pressure", -1)],
-        [Feeling.NoTraction] = [("traction-control", 1), ("rear-spring", -1), ("rear-bar", -1), ("rear-wing", 1)],
+        [Feeling.NoTraction] = [("traction-control", 1), ("traction-control-slip", 1), ("traction-control-gain", 1), ("rear-spring", -1), ("rear-bar", -1), ("rear-wing", 1)],
         [Feeling.Bottoms] = [("front-ride-height", 1), ("rear-ride-height", 1), ("front-heave-spring", 1), ("rear-heave-spring", 1), ("front-packer", 1)],
         [Feeling.Bouncy] = [("front-fast-bump", -1), ("rear-fast-bump", -1), ("front-heave-spring", 1), ("rear-heave-spring", 1)],
         [Feeling.SlowToReact] = [("front-bar", 1), ("front-slow-bump", 1), ("front-toe", -1)],
     };
 
+    /// <summary>What carries the car at one end, the best for its height first: a pushrod does not touch the preload of a spring.</summary>
+    private static readonly string[] Screws = ["-pushrod", "-perch", "-torsion-turns", "-heave-perch"], Ends = ["front", "rear"];
+
+    /// <summary>Everything that can be turned, each thing once. Where the garage only shows the ride height, the height is offered and not the screws that carry it.</summary>
+    public static IReadOnlyList<SetupLine> Offered(SetupSheet sheet)
+    {
+        List<SetupLine> shown = [.. Ends.Where(end => ScrewOf(sheet, end) is not null).Select(end => HeightOf(sheet, end)).OfType<SetupLine>()];
+        return [.. SetupReader.Read(sheet).Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure, Place: Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear })
+            .Where(line => !shown.Exists(height => IsScrew(line, EndOf(height.Meaning.Id)))).Concat(shown).DistinctBy(line => line.Meaning.Id)];
+    }
+
     /// <summary>What is worth trying, the most promising first. Without a complaint: the car's settings in the recommended order.</summary>
     public static IReadOnlyList<Contender> Propose(SetupSheet sheet, CarFacts? car, Feeling complaint, FeelingPhase phase, Func<string, float>? learned = null)
     {
-        var lines = SetupReader.Read(sheet).Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure } && line.Meaning.Place is Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear).DistinctBy(line => line.Meaning.Id).ToList();
+        var lines = Offered(sheet);
         IEnumerable<(SetupLine Line, int Up)> wanted;
         if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
-            wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => SetupDifference.OrderOf(pair.line.Meaning, car));
+            wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => OrderOf(pair.line, car));
         else if (Cures.TryGetValue(complaint, out var cures))
             wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
         else
-            wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => SetupDifference.OrderOf(line.Meaning, car)).Select(line => (line, 1));
+            wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => OrderOf(line, car)).Select(line => (line, 1));
         return [.. wanted.Where(pair => pair.Up != 0).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
     }
 
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
     public static Contender? Make(SetupSheet sheet, string id, int up, CarFacts? car, Func<string, float>? learned = null)
     {
-        if (Turn(sheet, id, line => up * SizeOf(line, SetupDifference.FactsOf(line, car), StepOf(line, car, learned)), car, learned) is not var (changed, main, line)) return null;
+        if (Turn(sheet, id, line => up * SizeOf(line, SetupDifference.FactsOf(line, car), StepOf(line, car, learned)), car, learned) is not var (changed, main, line)) return Aim(sheet, id, up);
         var changes = new List<SettingChange> { main };
         if (id == SetupDifference.RearWing && car?.Wing is { } rule)
         {
-            var (from, to) = (SetupReader.Number(main.From).Number, SetupReader.Number(main.To).Number);
+            var (from, to) = (SetupReader.Number(main.From), SetupReader.Number(main.To));
             // Beyond this one more wing only slows the car down.
-            if (to > from && to > rule.MostDownforceWing) return null;
-            if (float.IsFinite(to - from)) AddHeight(rule, to - from);
+            if (from.Unit == to.Unit && to.Number > from.Number && to.Number > rule.MostDownforceWing) return null;
+            if (from.Unit == to.Unit && float.IsFinite(to.Number - from.Number)) AddHeight(rule, to.Number - from.Number);
         }
-        else if (line.Meaning.Area == Area.Springs || id.EndsWith("heave-spring", StringComparison.Ordinal)) KeepHeight();
+        // Another spring carries the car at another height. GT3 cars in iRacing move the perch by themselves: there the height is a setting and stays.
+        else if ((id.EndsWith("-spring", StringComparison.Ordinal) && !id.Contains("roll", StringComparison.Ordinal) && !id.Contains("tender", StringComparison.Ordinal)) || id.EndsWith("-torsion-bar", StringComparison.Ordinal))
+        {
+            if (HeightOf(sheet, EndOf(id)) is { } now && AimAt(sheet, now, now.Number) is { } back) changes.Add(back);
+        }
         var way = main.Words.Length > 0 ? main.Words : up > 0 ? "up" : "down";
         return new Contender($"{main.Name}: {way}", changed, changes, FeelFor(line.Meaning.Area), id, up);
 
@@ -82,26 +97,40 @@ internal static class Recipes
                 changed = raised;
                 changes.Add(correction with { Words = "keeps the balance" });
             }
-            else if (HeightOf(sheet, end) is { } now) AddTarget(end, $"{(now.Number + (height * SetupReader.PerMillimetre(now.Unit))).ToString("F" + now.Decimals, CultureInfo.InvariantCulture)} {now.Unit}");
-        }
-
-        // GT3 cars in iRacing move the perch with the spring by themselves: there the height is a setting and stays.
-        void KeepHeight()
-        {
-            var end = id.StartsWith("front", StringComparison.Ordinal) ? "front" : "rear";
-            if (HeightOf(sheet, end) is { } now) AddTarget(end, now.Text);
-        }
-
-        void AddTarget(string end, string height)
-        {
-            var screw = SetupReader.Read(sheet).FirstOrDefault(other => other.Meaning.Kind == LineKind.Setting && (other.Meaning.Id == end + "-perch" || other.Meaning.Id == end + "-pushrod" || other.Meaning.Id == end + "-torsion-turns"));
-            if (screw is null) return;
-            changes.Add(new SettingChange(screw.Path, SettingNames.NameOf(screw.Meaning.Id), screw.Meaning.Id, screw.Text, $"until the {end} ride height shows {height}", float.NaN, IsReading: false));
+            else if (HeightOf(sheet, end) is { } now && AimAt(sheet, now, now.Number + (height * SetupReader.PerMillimetre(now.Unit))) is { } aim) changes.Add(aim with { Words = "keeps the balance" });
         }
     }
 
+    // ---- ride heights that the garage only shows ----
+
+    /// <summary>Another ride height: two millimetres in front, three at the rear.</summary>
+    private static Contender? Aim(SetupSheet sheet, string id, int up)
+    {
+        if (!id.EndsWith("-ride-height", StringComparison.Ordinal) || HeightOf(sheet, EndOf(id)) is not { } now) return null;
+        var millimetres = EndOf(id) == "front" ? 2 : 3;
+        return AimAt(sheet, now, now.Number + (up * millimetres * SetupReader.PerMillimetre(now.Unit))) is not { } change ? null
+            : new Contender($"{SettingNames.NameOf(id)}: {millimetres} mm {(up > 0 ? now.Meaning.Up : now.Meaning.Down)}", sheet, [change], FeelFor(Area.RideHeight), id, up);
+    }
+
+    /// <summary>A screw that is turned until this end of the car stands so high. Null when there is none.</summary>
+    private static SettingChange? AimAt(SetupSheet sheet, SetupLine height, float number) => ScrewOf(sheet, EndOf(height.Meaning.Id)) is not { } screw ? null
+        : new SettingChange(screw.Path, SettingNames.NameOf(screw.Meaning.Id), screw.Meaning.Id, screw.Text, $"until the {EndOf(height.Meaning.Id)} ride height shows {number.ToString("F" + height.Decimals, CultureInfo.InvariantCulture)} {height.Unit}", float.NaN, IsReading: false) { Until = (height.Meaning.Id, number) };
+
+    private static string EndOf(string id) => id.StartsWith("front", StringComparison.Ordinal) ? "front" : "rear";
+
+    private static bool IsScrew(SetupLine line, string end) => line.Meaning.Kind == LineKind.Setting && Screws.Any(screw => line.Meaning.Id == end + screw);
+
+    private static SetupLine? ScrewOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).Where(line => IsScrew(line, end)).MinBy(line => Array.IndexOf(Screws, line.Meaning.Id[end.Length..]));
+
     /// <summary>The ride height where the car only shows it, null where it can be set directly or is not shown.</summary>
     private static SetupLine? HeightOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).FirstOrDefault(line => line.Meaning.Kind == LineKind.Reading && line.Meaning.Id == end + "-ride-height");
+
+    /// <summary>A height that is only shown stands where its screws stand in the order of the car.</summary>
+    public static int OrderOf(SetupLine line, CarFacts? car)
+    {
+        var own = SetupDifference.OrderOf(line.Meaning, car);
+        return line.Meaning.Kind == LineKind.Reading ? Screws.Min(screw => Math.Min(own, SetupDifference.OrderOf(line.Meaning with { Id = EndOf(line.Meaning.Id) + screw }, car))) : own;
+    }
 
     // ---- one setting ----
 
@@ -121,7 +150,7 @@ internal static class Recipes
                 var position = Math.Clamp(line.Position + clicks, Math.Max(0, line.Lowest), line.Highest < 0 ? int.MaxValue : line.Highest);
                 if (position == line.Position) return null;
                 positions[line.Path] = new SettingPosition(position, line.Lowest, line.Highest);
-                values[line.Path] = float.IsNaN(step) ? $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}" : Written(line, line.Number + (step * (position - line.Position) * (id == "brake-bias" ? -1 : 1)));
+                values[line.Path] = float.IsNaN(step) ? $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}" : Written(line, line.Number + (step * (position - line.Position) * (id == "brake-bias" ? -1 : 1))).Split(" (")[0];
                 continue;
             }
             var facts = SetupDifference.FactsOf(line, car);
@@ -136,7 +165,8 @@ internal static class Recipes
             if (float.IsNaN(line.Number)) return null;
             var number = line.Number + by(line);
             if (!float.IsNaN(step) && step > 0) number = line.Number + (MathF.Round(by(line) / step) * step);
-            if (facts is not null) number = Math.Clamp(number, float.IsNaN(facts.Min) ? float.MinValue : facts.Min, float.IsNaN(facts.Max) ? float.MaxValue : facts.Max);
+            // Limits that the car does not keep to now are from another version of the game.
+            if (facts is not null && !(line.Number < facts.Min || line.Number > facts.Max)) number = Math.Clamp(number, float.IsNaN(facts.Min) ? float.MinValue : facts.Min, float.IsNaN(facts.Max) ? float.MaxValue : facts.Max);
             // Without its driving aids it is another car, and that is not what is tested here.
             if (MathF.Abs(number - line.Number) < 0.0001f || number == facts?.Off || (number < 0 && line.Number >= 0 && line.Unit.Length == 0)) return null;
             // The garage shows the wing on two pages.

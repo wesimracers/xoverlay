@@ -86,7 +86,7 @@ internal static class SetupDifference
         var steps = one.Position >= 0 && two.Position >= 0 ? two.Position - one.Position : facts is not null && PlaceIn(facts.Choices, one.Text) is >= 0 and var from && PlaceIn(facts.Choices, two.Text) is >= 0 and var to ? to - from : difference / step;
         // A step that does not fit into the difference is not the step of this car.
         if (MathF.Abs(steps - MathF.Round(steps)) > 0.05f) steps = float.NaN;
-        return change with { Steps = MathF.Round(steps), Words = Words(line, facts, float.IsNaN(difference) ? steps : difference, MathF.Round(steps)) };
+        return change with { Steps = MathF.Round(steps), Words = Words(line, facts, !float.IsNaN(difference) ? difference : meaning.Id == "brake-bias" ? -steps : steps, MathF.Round(steps)) };
     }
 
     /// <summary>What the library says about a setting. Its numbers are left out when this garage shows another unit, inches for example.</summary>

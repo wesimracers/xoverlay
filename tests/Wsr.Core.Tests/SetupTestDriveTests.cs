@@ -120,6 +120,29 @@ public sealed class SetupTestDriveTests
     }
 
     [Fact]
+    public void A_ride_height_is_ticked_when_the_garage_shows_it_and_not_when_a_screw_has_moved()
+    {
+        var car = Prototype("race");
+        var (first, higher) = (new Contender("race", car, [], ""), Recipes.Make(car, "rear-ride-height", 1, null)!);
+        _bench.Car = Bench.Known(car);
+        var test = new TestDrive(_bench, TestPlanner.Plan(first, [higher], 30, thorough: false, 100, 0.35), 30);
+        Run(test, 3);
+        Assert.Equal((TestPhase.Load, "until the rear ride height shows 51.8 mm"), (test.View().Phase, Assert.Single(test.View().ToDo).Change.To));
+        _bench.Load(test, Turned("-22.0 mm", "50.1 mm"));
+        Assert.Equal((TestPhase.Load, false), (test.View().Phase, test.View().ToDo[0].Done));
+        _bench.Load(test, Turned("-20.5 mm", "51.7 mm"));
+        Assert.Equal(TestPhase.Drive, test.View().Phase);
+        Assert.Empty(test.View().Also);
+        Run(test, 3);
+        test.Press(Better);
+        test.Press(Next);
+        // On the way back the numbers are known, and the driver may load the first setup or turn the screw.
+        Assert.Equal(("-20.5 mm", "-24.0 mm"), Assert.Single(test.View().ToDo).Change is var back ? (back.From, back.To) : default);
+
+        static SetupSheet Turned(string pushrod, string height) => Prototype("race", 2, ("Chassis/Rear/PushrodLengthOffset", pushrod), ("Chassis/LeftRear/RideHeight", height), ("Chassis/RightRear/RideHeight", height));
+    }
+
+    [Fact]
     public void Lost_laps_only_take_longer()
     {
         var test = Begin([Other]);

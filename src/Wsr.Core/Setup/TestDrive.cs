@@ -338,7 +338,7 @@ internal sealed class TestDrive
 
     private SetupSheet SheetOf(Contender who) => _driven.TryGetValue(who, out var driven) ? driven.Sheet : who.Sheet;
 
-    private static bool IsExact(SettingChange change) => !char.IsAsciiLetterLower(change.To.FirstOrDefault());
+    private static bool IsExact(SettingChange change) => change.Until.Height.Length == 0 && !char.IsAsciiLetterLower(change.To.FirstOrDefault());
 
     private bool IsLoaded()
     {
@@ -351,6 +351,7 @@ internal sealed class TestDrive
     {
         var now = LineOf(onCar.Sheet);
         if (change.SettingId == SetupDifference.Fuel) return !(MathF.Abs(SetupReader.FuelOf(SetupReader.Read(onCar.Sheet)) - SetupReader.FuelOf(SetupReader.Read(SheetOf(_first)))) > 2);
+        if (change.Until is { Height.Length: > 0 } until) return SetupReader.Read(onCar.Sheet).FirstOrDefault(line => line.Meaning.Id == until.Height) is { } height && MathF.Abs(height.Number - until.Number) <= 0.3f * SetupReader.PerMillimetre(height.Unit);
         return IsExact(change) ? SetupReader.Same(LineOf(SheetOf(Now)), now, sameFuel: false) : now is not null && now.Text != change.From;
 
         SetupLine? LineOf(SetupSheet sheet) => SetupReader.Read(sheet).FirstOrDefault(line => line.Path == change.Path);

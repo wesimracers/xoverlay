@@ -94,9 +94,32 @@ public sealed class SetupPlannerTests
     {
         Assert.Single(Recipes.Make(Gt3(), "front-spring", 1, null)!.Changes);
         var prototype = Recipes.Make(Prototype(), "rear-spring", -1, null)!;
-        Assert.Equal(["rear-spring", "rear-perch"], prototype.Changes.Select(change => change.SettingId));
+        Assert.Equal(["rear-spring", "rear-pushrod"], prototype.Changes.Select(change => change.SettingId));
         Assert.Equal("until the rear ride height shows 48.8 mm", prototype.Changes[1].To);
         Assert.StartsWith("about 144", prototype.Changes[0].To, StringComparison.Ordinal);      // nobody has said how large a step is
+    }
+
+    [Fact]
+    public void Where_the_garage_only_shows_the_ride_height_a_screw_is_turned_until_it_is_right()
+    {
+        var higher = Recipes.Make(Prototype(), "rear-ride-height", 1, null)!;
+        Assert.Equal(("Rear ride height: 3 mm higher", "Rear pushrod", "until the rear ride height shows 51.8 mm"), (higher.Name, higher.Changes[0].Name, higher.Changes[0].To));
+        Assert.Equal("Front ride height: 2 mm lower", Recipes.Make(Prototype(), "front-ride-height", -1, null)!.Name);
+        // The height is offered, and never the screws that carry it: nobody wants to turn a perch and then turn it back.
+        foreach (var complaint in Enum.GetValues<Feeling>())
+            foreach (var idea in Recipes.Propose(Prototype(), null, complaint, FeelingPhase.Everywhere))
+            {
+                Assert.DoesNotContain(idea.SettingId, (string[])["front-pushrod", "rear-pushrod", "rear-perch", "front-torsion-turns", "front-heave-perch"]);
+                Assert.Equal(idea.Changes.Count, idea.Changes.Select(change => change.Path).Distinct().Count());
+            }
+        Assert.Contains(Recipes.Propose(Prototype(), null, Feeling.Bottoms, FeelingPhase.Everywhere), idea => idea.SettingId == "front-ride-height");
+    }
+
+    [Fact]
+    public void Limits_that_the_car_does_not_keep_to_are_not_its_limits_any_more()
+    {
+        var old = Facts with { Wing = null, Settings = [Facts.Settings[0] with { Max = 5 }] };
+        Assert.Equal(["8 degrees", "6 degrees"], from up in (int[])[1, -1] select Recipes.Make(Gt3(), "rear-wing", up, old)!.Changes[0].To);
     }
 
     [Fact]
@@ -184,6 +207,8 @@ public sealed class SetupPlannerTests
     {
         var forward = Recipes.Make(Lmu(), "brake-bias", 1, null)!;
         Assert.True(forward.Sheet.Positions["CONTROLS/RearBrake"].Now < 8);
+        Assert.Equal("Brake bias: 1 step more to the front", forward.Name);
+        Assert.Equal(("P1 (soft)", "P2"), Recipes.Make(Lmu(), "rear-bar", 1, null)!.Changes[0] is var softer ? (softer.From, softer.To) : default);        // the word belongs to the old one
         var bar = Recipes.Make(Lmu(), "front-bar", 1, null)!;
         Assert.Equal((4, "P4"), (bar.Sheet.Positions["SUSPENSION/FrontAntiSway"].Now, bar.Changes[0].To));
     }

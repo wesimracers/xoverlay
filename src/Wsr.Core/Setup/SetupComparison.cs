@@ -25,6 +25,8 @@ public sealed record SettingChange(string Path, string Name, string SettingId, s
 {
     /// <summary>What it does, "2 steps stiffer". Empty when nobody knows which way the numbers run on this car.</summary>
     public string Words { get; init; } = "";
+    /// <summary>For a screw that is turned until a ride height is reached: the setting id of that height, and its number. Empty for everything else.</summary>
+    internal (string Height, float Number) Until { get; init; } = ("", float.NaN);
 }
 
 /// <summary>

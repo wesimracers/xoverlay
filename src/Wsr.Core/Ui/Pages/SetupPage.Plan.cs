@@ -124,9 +124,9 @@ public sealed partial class SetupPage
     private static List<((string, int), string)> IdeasFor(SetupSheet sheet, LabView view)
     {
         var ideas = new List<((string, int), string)>();
-        foreach (var meaning in SetupReader.Read(sheet).Select(line => line.Meaning).Where(meaning => meaning is { Kind: LineKind.Setting, Area: < Area.Other }).DistinctBy(meaning => meaning.Id).OrderBy(meaning => SetupDifference.OrderOf(meaning, view.Facts)))
+        foreach (var line in Recipes.Offered(sheet).Where(line => line.Meaning.Area < Area.Other).OrderBy(line => Recipes.OrderOf(line, view.Facts)))
             foreach (var up in (int[])[1, -1])
-                if (Proposals.Change(view, sheet, meaning.Id, up) is { Changes: [var change, ..] }) ideas.Add(((meaning.Id, up), $"{SettingNames.NameOf(meaning.Id)}  {WayOf(change)}"));
+                if (Proposals.Change(view, sheet, line.Meaning.Id, up) is { } idea) ideas.Add(((line.Meaning.Id, up), idea.Changes[0].Until.Height.Length > 0 ? idea.Name : $"{SettingNames.NameOf(line.Meaning.Id)}: {WayOf(idea.Changes[0])}"));
         return ideas;
     }
 
