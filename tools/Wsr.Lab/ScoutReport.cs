@@ -16,7 +16,10 @@ internal static class ScoutReport
     private const double Warm = 800, Patience = 120;
     private const int Starts = 100;
 
-    /// <summary>Recordings, the files of one race joined with a plus; or "dry", "busy", "rain" for a simulated race in which passes cost 0.5 s at four places and something happens off the track at two.</summary>
+    /// <summary>
+    /// Recordings, the files of one race joined with a plus; or "dry", "busy", "rain" for a simulated race in which passes cost
+    /// 0.5 s at four places and cars leave the track at two.
+    /// </summary>
     public static int Run(string[] races)
     {
         var done = new List<(RaceState Race, Tape Tape)>();
@@ -59,12 +62,14 @@ internal static class ScoutReport
         tape.Play(race, tape.Times[0], tape.Times[^1], frame =>
         {
             foreach (var stretch in race.Field.Slippery)
-                if (!begun.Any(known => frame.SessionTime - known.At < 120 && Apart(known.Stretch.From, stretch.From) < 0.1f)) begun.Add((frame.SessionTime, stretch, frame.Weather.Wetness >= 3));
+                if (!begun.Any(known => frame.SessionTime - known.At < 120 && Apart(known.Stretch.From, stretch.From) < 0.1f))
+                    begun.Add((frame.SessionTime, stretch, frame.Weather.Wetness >= 3));
             laps.Watch(race);
         });
         var hours = (tape.Times[^1] - tape.Times[0]) / 3600;
         Console.WriteLine($"slippery, nothing planted: {begun.Count} times, {begun.Count / hours:F1} an hour, {begun.Count(alarm => !alarm.Wet)} of them on a dry track");
-        foreach (var (at, stretch, wet) in begun) Console.WriteLine($"   {at,6:F0} s  {stretch.From:P1} to {stretch.To:P1}  {stretch.Slower:P0} slower, {stretch.Cars} cars{(wet ? ", wet" : "")}");
+        foreach (var (at, stretch, wet) in begun)
+            Console.WriteLine($"   {at,6:F0} s  {stretch.From:P1} to {stretch.To:P1}  {stretch.Slower:P0} slower, {stretch.Cars} cars{(wet ? ", wet" : "")}");
     }
 
     /// <summary>A patch of 7.5% of the lap becomes slower at a random moment and place.</summary>
@@ -74,7 +79,8 @@ internal static class ScoutReport
         var (found, before) = (new List<double>(), 0);
         for (var n = 0; n < Starts;)
         {
-            var patch = new SlowPatch(tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - 200)), random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
+            var at = tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - 200));
+            var patch = new SlowPatch(at, random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
             if (tape.CountAt(patch.At) < 20) continue;
             n++;
             var race = new RaceState(NoKnowledge.Instance);
@@ -91,7 +97,9 @@ internal static class ScoutReport
             if (!(arrived < seen)) before++;
         }
         found.Sort();
-        Console.WriteLine($"slippery, {longer:P0} planted: found {found.Count} of {Starts}, {found.Count(seconds => seconds <= 45)} within 45 s, half of them within {(found.Count > 0 ? found[found.Count / 2] : double.NaN):F0} s, {before} before the driver came there");
+        var half = found.Count > 0 ? found[found.Count / 2] : double.NaN;
+        Console.WriteLine($"slippery, {longer:P0} planted: found {found.Count} of {Starts}, {found.Count(seconds => seconds <= 45)} within 45 s, half of them within {half:F0} s, " +
+            $"{before} before the driver came there");
     }
 
     /// <summary>What was a trap at half time against what happened afterwards, for every class. A car counts once per place.</summary>
@@ -114,12 +122,15 @@ internal static class ScoutReport
                     return;
                 }
                 for (var car = 0; car < frame.CarCount; car++)
-                    if (frame.Cars[car] is { InWorld: true, Spot: TrackSpot.OffTrack, OnPitRoad: false } && tape.Info.Driver(car)?.ClassId == type) later.Add((wet, car, (int)(frame.Cars[car].LapFraction * 50)));
+                    if (frame.Cars[car] is { InWorld: true, Spot: TrackSpot.OffTrack, OnPitRoad: false } sample && tape.Info.Driver(car)?.ClassId == type)
+                        later.Add((wet, car, (int)(sample.LapFraction * 50)));
             }, player: one);
             foreach (var (wet, traps) in known)
             {
-                var (all, hit) = (later.Count(moment => moment.Wet == wet), later.Count(moment => moment.Wet == wet && traps.Any(trap => Apart(trap.Fraction, (moment.Place + 0.5f) / 50) <= 0.02f)));
-                Console.WriteLine($"   {name,-6}{(wet ? "wet" : "dry")}  {hit} of {all} on {traps.Length * 4}% of the lap   {string.Join(", ", traps.Select(trap => $"{trap.Fraction:P1} ({trap.Moments} by {trap.Cars} cars)"))}");
+                var all = later.Count(moment => moment.Wet == wet);
+                var hit = later.Count(moment => moment.Wet == wet && traps.Any(trap => Apart(trap.Fraction, (moment.Place + 0.5f) / 50) <= 0.02f));
+                var places = string.Join(", ", traps.Select(trap => $"{trap.Fraction:P1} ({trap.Moments} by {trap.Cars} cars)"));
+                Console.WriteLine($"   {name,-6}{(wet ? "wet" : "dry")}  {hit} of {all} on {traps.Length * 4}% of the lap   {places}");
             }
         }
     }
@@ -130,7 +141,9 @@ internal static class ScoutReport
         foreach (var (mine, mineName, other, otherName) in Pairs(tape.Info))
         {
             var prices = PricesOf(race, mine, other).Where(price => !float.IsNaN(price)).Order().ToList();
-            if (prices.Count >= 5) Console.WriteLine($"   {mineName,-5} meets {otherName,-5} {prices.Count,2} places known, mean {prices.Average():F2} s, cheapest five {prices.Take(5).Average():F2} s, dearest five {prices.TakeLast(5).Average():F2} s, cheapest at {race.Prices.Cheapest(mine, other):P0}");
+            if (prices.Count < 5) continue;
+            Console.WriteLine($"   {mineName,-5} meets {otherName,-5} {prices.Count,2} places known, mean {prices.Average():F2} s, cheapest five {prices.Take(5).Average():F2} s, " +
+                $"dearest five {prices.TakeLast(5).Average():F2} s, cheapest at {race.Prices.Cheapest(mine, other):P0}");
         }
     }
 
@@ -143,14 +156,20 @@ internal static class ScoutReport
             var both = PricesOf(one, mine, other).Zip(PricesOf(two, mine, other)).Where(pair => !float.IsNaN(pair.First) && !float.IsNaN(pair.Second)).ToList();
             if (both.Count < 6) continue;
             var (a, b) = (both.Average(pair => pair.First), both.Average(pair => pair.Second));
-            var correlation = both.Sum(pair => (pair.First - a) * (pair.Second - b)) / Math.Sqrt(both.Sum(pair => (pair.First - a) * (pair.First - a)) * both.Sum(pair => (pair.Second - b) * (pair.Second - b)));
-            Console.WriteLine($"   {mineName,-5} meets {otherName,-5} {both.Count,2} places, mean {a:F2} and {b:F2} s, correlation {correlation:F2}; the cheapest place of each costs in the other race {two.Prices.Price(mine, other, one.Prices.Cheapest(mine, other)).Value:F2} and {one.Prices.Price(mine, other, two.Prices.Cheapest(mine, other)).Value:F2} s");
+            var (varies, alsoVaries) = (both.Sum(pair => (pair.First - a) * (pair.First - a)), both.Sum(pair => (pair.Second - b) * (pair.Second - b)));
+            var correlation = both.Sum(pair => (pair.First - a) * (pair.Second - b)) / MathF.Sqrt(varies * alsoVaries);
+            var there = two.Prices.Price(mine, other, one.Prices.Cheapest(mine, other)).Value;
+            var here = one.Prices.Price(mine, other, two.Prices.Cheapest(mine, other)).Value;
+            Console.WriteLine($"   {mineName,-5} meets {otherName,-5} {both.Count,2} places, mean {a:F2} and {b:F2} s, correlation {correlation:F2}; " +
+                $"the cheapest place of each costs in the other race {there:F2} and {here:F2} s");
         }
     }
 
-    private static List<float> PricesOf(RaceState race, int mine, int other) => [.. Enumerable.Range(0, TrafficPrices.Places).Select(place => race.Prices.Price(mine, other, (place + 0.5f) / TrafficPrices.Places).Value)];
+    private static List<float> PricesOf(RaceState race, int mine, int other) =>
+        [.. Enumerable.Range(0, TrafficPrices.Places).Select(place => race.Prices.Price(mine, other, (place + 0.5f) / TrafficPrices.Places).Value)];
 
-    private static IEnumerable<(int Id, string Name)> ClassesOf(RaceInfo info) => info.Drivers.Where(driver => driver is { IsPaceCar: false }).Select(driver => (driver!.ClassId, driver.ClassName)).DistinctBy(type => type.ClassId);
+    private static IEnumerable<(int Id, string Name)> ClassesOf(RaceInfo info) =>
+        info.Drivers.Where(driver => driver is { IsPaceCar: false }).Select(driver => (driver!.ClassId, driver.ClassName)).DistinctBy(type => type.ClassId);
 
     private static IEnumerable<(int Mine, string MineName, int Other, string OtherName)> Pairs(RaceInfo info) =>
         from mine in ClassesOf(info) from other in ClassesOf(info) where mine.Id != other.Id select (mine.Id, mine.Name, other.Id, other.Name);
@@ -178,7 +197,10 @@ internal static class ScoutReport
                 {
                     var met = 0;
                     for (var other = 0; other < Math.Min(before.Length, others.Length); other++)
-                        if (info.Driver(other) is { IsPaceCar: false } driver && driver.ClassId != info.Driver(car)?.ClassId && !frame.Cars[other].OnPitRoad && Math.Abs(others[other] - before[other]) is 1) met++;
+                    {
+                        if (info.Driver(other) is not { IsPaceCar: false } driver || driver.ClassId == info.Driver(car)?.ClassId || frame.Cars[other].OnPitRoad) continue;
+                        if (Math.Abs(others[other] - before[other]) is 1) met++;
+                    }
                     if (!_laps.TryGetValue(car, out var list)) _laps[car] = list = [];
                     list.Add(((float)(at - lap.At), _cost[car], met, lap.Clean));
                 }
@@ -206,13 +228,20 @@ internal static class ScoutReport
                         if (Math.Abs(raw) < 4) laps.Add((list[i].Met, raw, free));
                     }
                 if (laps.Count < 30) continue;
-                string Mean(Func<int, bool> which) => laps.Where(lap => which(lap.Met)).ToList() is { Count: > 5 } some ? $"{some.Average(lap => lap.Raw):+0.00;-0.00} -> {some.Average(lap => lap.Free):+0.00;-0.00}" : "too few";
-                Console.WriteLine($"   {name,-5} {laps.Count,4} laps   met nobody {Mean(met => met == 0)}   one or two {Mean(met => met is 1 or 2)}   more {Mean(met => met > 2)}   spread {Spread(laps.Select(lap => lap.Raw)):F2} -> {Spread(laps.Select(lap => lap.Free)):F2} s");
+                string Mean(Func<int, bool> which) =>
+                    laps.Where(lap => which(lap.Met)).ToList() is { Count: > 5 } some ? $"{some.Average(lap => lap.Raw):F2} -> {some.Average(lap => lap.Free):F2}" : "too few";
+                Console.WriteLine($"   {name,-5} {laps.Count,4} laps   met nobody {Mean(met => met == 0)}   one or two {Mean(met => met is 1 or 2)}   more {Mean(met => met > 2)}   " +
+                    $"spread {Spread(laps.Select(lap => lap.Raw)):F2} -> {Spread(laps.Select(lap => lap.Free)):F2} s");
             }
         }
 
         private static float Middle(IEnumerable<float> values) => values.Order().ToList() is var sorted ? sorted[sorted.Count / 2] : float.NaN;
 
-        private static float Spread(IEnumerable<float> values) => values.ToList() is var all && Middle(all) is var middle ? 1.4826f * Middle(all.Select(value => MathF.Abs(value - middle))) : float.NaN;
+        private static float Spread(IEnumerable<float> values)
+        {
+            var all = values.ToList();
+            var middle = Middle(all);
+            return 1.4826f * Middle(all.Select(value => MathF.Abs(value - middle)));
+        }
     }
 }
