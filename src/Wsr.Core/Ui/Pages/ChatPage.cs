@@ -115,7 +115,9 @@ public sealed class ChatPage : Page
         var chosen = target is { MessageId.Length: > 0 } ? view.Messages.ToList().FindIndex(message => message.Platform == target.Platform && message.Id == target.MessageId) : -1;
         using (ui.Scroll("feed", ui.Take(ui.Px(count == 0 ? 72 : 28 + (Math.Min(count, FeedRows) * 32)))))
         {
-            var clicked = ui.Table("feed", [new("", 1.5f), new("Who", 3.2f), new("Message", 11), new("", 1.3f, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
+            // Service and age keep their letters in every window: "15 min" cut to "1..." would be another number.
+            float service = ui.Px(80), age = ui.Px(66), rest = ui.Width - service - age;
+            var clicked = ui.Table("feed", [new("", service), new("Who", rest * 0.23f), new("Message", rest * 0.77f), new("", age, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
             // A message that has just come in pushes the others down: the click still means what was there before.
             var seen = ui.Host.Clock - _shownSince < Reaction ? _shownBefore : _shown;
             if (clicked >= 0 && clicked < seen.Count && seen[seen.Count - 1 - clicked] is { Kind: not ChatKind.System } message) desk.Address(ChatTarget.For(message));

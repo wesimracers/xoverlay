@@ -234,7 +234,7 @@ internal sealed class SlowBody : Stream
 internal sealed class ChatWindow : IAppModel, IUiHost, IChatDesk
 {
     public static readonly FontSet Fonts = new([new BuiltInFonts()], BuiltInFonts.Family);
-    private const int Width = 920, Height = 3000;
+    private const int Height = 3000;
     private readonly ChatPage _page = new();
     private readonly Ui.Ui _ui;
     private readonly DisplayList _list = new();
@@ -258,6 +258,7 @@ internal sealed class ChatWindow : IAppModel, IUiHost, IChatDesk
     public AppStatus Status => AppStatus.Empty;
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public double Clock { get; set; } = 1;
+    public int Width { get; init; } = 920;
 
     public IReadOnlyList<string> Shown
     {

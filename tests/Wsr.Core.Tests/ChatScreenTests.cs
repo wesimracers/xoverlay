@@ -110,6 +110,13 @@ public sealed class ChatScreenTests
     }
 
     [Fact]
+    public void Service_and_age_are_never_cut_off_in_the_smallest_window()
+    {
+        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello") with { Platform = ChatPlatform.YouTube, At = 1 - (89 * 60) }] }) { Width = 600 };
+        foreach (var text in (string[])["YouTube", "89 min"]) Assert.InRange(ChatWindow.Fonts.Get(BuiltInFonts.Family, 500, 15).Measure(text), 1, page.Find(text).Width);
+    }
+
+    [Fact]
     public void The_keys_are_named_as_they_are_set()
     {
         var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello")] });
