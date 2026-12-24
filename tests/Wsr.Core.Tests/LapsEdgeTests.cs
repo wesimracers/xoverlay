@@ -3,10 +3,11 @@ using Wsr.Core.Race;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>What goes wrong on a real evening: seen in recorded races or told by the research.</summary>
+/// <summary>What goes wrong with laps on a real evening: seen in recorded races, told by the research, or done by a game reader.</summary>
 public sealed class LapsEdgeTests
 {
-    private const LapMarks Quiet = LapMarks.Traffic;
+    /// <summary>Why laps do not count, without the cars ahead: they are always there on this stage.</summary>
+    private static LapMarks[] Marks(LapsStage stage, int car) => [.. stage.Laps(car).All.ToArray().Select(lap => lap.Marks & ~LapMarks.Traffic)];
 
     [Fact]
     public void The_start_of_a_later_class_is_not_a_lap()
@@ -42,91 +43,6 @@ public sealed class LapsEdgeTests
     }
 
     [Fact]
-    public void A_tow_is_a_lap_for_the_game_but_not_a_stop()
-    {
-        var stage = LapsStage.Started(1);
-        var car = stage.Cars[0];
-        stage.RunTo(4.4);
-        car.Stands = true;
-        stage.Run(10);
-        car.Away = true;
-        stage.Run(1.6);
-        (car.Away, car.Distance, car.Laps, car.Spot, car.OnPitRoad, car.LastLap) = (false, 5.02, 4, TrackSpot.PitStall, true, float.NaN);
-        stage.Run(100);
-        Assert.Equal(CarStatus.InPitBox, stage.Race.Status[0]);
-        car.Laps = null;
-        stage.Run(40);
-        (car.Stands, car.Spot, car.Slower) = (false, TrackSpot.PitLane, 2);
-        stage.RunTo(5.05);
-        (car.Spot, car.OnPitRoad, car.Slower) = (TrackSpot.OnTrack, false, 1);
-        stage.RunTo(7.1);
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7], stage.Laps(0).All.ToArray().Select(lap => lap.Number));
-        var towed = stage.Laps(0).All[4];
-        Assert.True(float.IsNaN(towed.Time));
-        Assert.Equal(LapMarks.In | LapMarks.Incomplete, towed.Marks & ~Quiet);
-        Assert.Equal(LapMarks.Out, stage.Laps(0).All[5].Marks & LapMarks.Out);
-        Assert.Equal(0, stage.Pits(0).Stops.Length);
-        Assert.Equal(0, stage.Pits(0).Count);
-        Assert.Equal(-1, stage.Pits(0).LastStopLap);
-        Assert.Equal(2, stage.Pits(0).StintLaps);       // fresh fuel and tyres all the same
-        Assert.Equal((0, 1, 1), (stage.Count(RaceEventKind.PitEntered), stage.Count(RaceEventKind.PitExited), stage.Count(RaceEventKind.CarStopped)));
-    }
-
-    [Fact]
-    public void A_driver_swap_and_a_lost_connection_in_the_box_are_one_stop()
-    {
-        var stage = LapsStage.Started(1);
-        stage.RunTo(3.5);
-        stage.Stop(0, 40, () =>
-        {
-            stage.Cars[0].Away = true;
-            stage.Info = stage.Info with { Version = 2, Drivers = [stage.Info.Drivers[0]! with { Name = "The other driver of the team" }] };
-            stage.Run(3);
-            stage.Cars[0].Away = false;
-        });
-        stage.RunTo(6.2);
-        var stop = Assert.Single(stage.Pits(0).Stops.ToArray());
-        Assert.Equal((4, false, true), (stop.Lap, stop.DriveThrough, stop.NewTyres));
-        Assert.Equal(43, stop.StandSeconds, 0.2);
-        Assert.Equal((4, 2, 1), (stage.Pits(0).LastStopLap, stage.Pits(0).StintLaps, stage.Pits(0).Count));
-        Assert.Equal(6, stage.Laps(0).All.Length);
-        Assert.Equal((1, 1, 1), (stage.Count(RaceEventKind.DriverChanged), stage.Count(RaceEventKind.PitEntered), stage.Count(RaceEventKind.PitExited)));
-        Assert.Equal([1, 2, 3, 4, 1, 2], stage.Laps(0).All.ToArray().Select(lap => (int)lap.StintLap));
-        Assert.Equal([LapMarks.First, LapMarks.None, LapMarks.None, LapMarks.In, LapMarks.Out, LapMarks.FreshTyres], stage.Laps(0).All.ToArray().Select(lap => lap.Marks & ~LapMarks.Slow));
-    }
-
-    [Theory]
-    [InlineData(2.5)]
-    [InlineData(2.99)]      // over the line
-    public void A_flicker_of_the_pit_flag_is_no_visit(double at)
-    {
-        var stage = LapsStage.Started(1);
-        stage.RunTo(at);
-        stage.Cars[0].OnPitRoad = true;
-        stage.Run(4);
-        stage.Cars[0].OnPitRoad = false;
-        stage.RunTo(5.1);
-        Assert.Equal(0, stage.Pits(0).Stops.Length);
-        Assert.True(double.IsNaN(stage.Pits(0).EnteredAt) && float.IsNaN(stage.Pits(0).LaneSeconds));
-        Assert.Equal(5, stage.Pits(0).StintLaps);
-        Assert.Equal([true, true, true, true], stage.Laps(0).All[1..].ToArray().Select(lap => lap.CountsForPace));
-        Assert.Equal(0, stage.Count(RaceEventKind.PitEntered) + stage.Count(RaceEventKind.PitExited));
-    }
-
-    [Fact]
-    public void A_drive_through_does_not_end_the_stint()
-    {
-        var stage = LapsStage.Started(1);
-        stage.RunTo(3.5);
-        stage.Stop(0, 0);
-        stage.RunTo(6.2);
-        Assert.True(Assert.Single(stage.Pits(0).Stops.ToArray()).DriveThrough);
-        Assert.Equal((-1, 6, 0), (stage.Pits(0).LastStopLap, stage.Pits(0).StintLaps, stage.Pits(0).Count));
-        Assert.Equal([1, 2, 3, 4, 5, 6], stage.Laps(0).All.ToArray().Select(lap => (int)lap.StintLap));
-        Assert.Equal((LapMarks.In, LapMarks.Out), (stage.Laps(0).All[3].Marks & LapMarks.In, stage.Laps(0).All[4].Marks & LapMarks.Out));
-    }
-
-    [Fact]
     public void Coming_in_the_middle_of_a_race_we_say_what_we_do_not_know()
     {
         var stage = new LapsStage(3, at: 20.4, phase: SessionPhase.Racing) { Left = 2000, Time = 2000 };
@@ -157,43 +73,6 @@ public sealed class LapsEdgeTests
         Assert.Equal(400, stage.Race.Session.GreenAt, 10.0);
         Assert.Equal((false, -1), (stage.Pits(1).Complete, stage.Pits(1).StintLaps));
         Assert.Equal(0, stage.Count(RaceEventKind.GreenFlag));
-    }
-
-    [Fact]
-    public void A_game_that_counts_the_stops_itself_is_believed()
-    {
-        var stage = new LapsStage(1, sim: Sim.LeMansUltimate, at: 20.4, phase: SessionPhase.Racing) { Left = 2000, Time = 2000 };
-        stage.Cars[0].PitStops = 2;
-        stage.Run(10);
-        Assert.Equal(2, stage.Pits(0).Count);
-    }
-
-    [Fact]
-    public void Hours_in_the_garage_are_no_stop()
-    {
-        var stage = new LapsStage(2, SessionKind.Practice, at: 3.2, phase: SessionPhase.Racing);
-        stage.RunTo(3.95);
-        var car = stage.Cars[0];
-        (car.Spot, car.OnPitRoad, car.Slower) = (TrackSpot.PitLane, true, 2);
-        stage.RunTo(4.02);
-        (car.Spot, car.Stands) = (TrackSpot.PitStall, true);
-        stage.Run(20);
-        car.Away = true;
-        stage.Step = 0.5;
-        stage.Run(7200);
-        Assert.False(stage.Pits(0).InLane);
-        Assert.Equal(CarStatus.None, stage.Race.Status[0]);
-        car.Away = false;
-        stage.Run(3600);
-        Assert.Equal(CarStatus.InPitBox, stage.Race.Status[0]);
-        stage.Step = 0.1;
-        (car.Spot, car.Stands) = (TrackSpot.PitLane, false);
-        stage.RunTo(4.05);
-        (car.Spot, car.OnPitRoad, car.Slower) = (TrackSpot.OnTrack, false, 1);
-        stage.RunTo(6.1);
-        Assert.Equal(0, stage.Pits(0).Stops.Length);
-        Assert.Equal(2, stage.Pits(0).StintLaps);
-        Assert.Equal((1, 1, 0), (stage.Count(RaceEventKind.PitEntered), stage.Count(RaceEventKind.PitExited), stage.Count(RaceEventKind.Retired)));
     }
 
     [Fact]
@@ -301,6 +180,27 @@ public sealed class LapsEdgeTests
         Assert.Equal([false, true, true], stage.Laps(1).All[1..].ToArray().Select(lap => (lap.Marks & LapMarks.Incomplete) != 0));
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(3, true)]
+    public void A_car_that_blinks_on_the_line_loses_no_lap(double seconds, bool incomplete)
+    {
+        var stage = LapsStage.Started(2);
+        for (var lap = 0; lap < 5; lap++)
+        {
+            stage.Cars[1].LapTime = 60 + lap;
+            stage.RunTo(lap + 0.99, 1);
+            if (lap == 2) stage.Cars[1].Twist = _ => CarSample.Unknown;
+            stage.Run(seconds);
+            stage.Cars[1].Twist = null;
+            stage.RunTo(lap + 1.001, 1);
+        }
+        stage.Run(5);
+        Assert.Equal([LapMarks.First, 0, incomplete ? LapMarks.Incomplete : 0, 0, 0], Marks(stage, 1));
+        Assert.Equal([60, 61, 62, 63, 64], stage.Laps(1).All.ToArray().Select(lap => (int)Math.Round(lap.Time)));
+        Assert.Equal(63, stage.Laps(1).All[3].EndedAt - stage.Laps(1).All[2].EndedAt, incomplete ? 4 : 0.1);
+    }
+
     [Fact]
     public void Yellow_laps_and_the_restart_do_not_count_for_pace()
     {
@@ -335,69 +235,6 @@ public sealed class LapsEdgeTests
         Assert.True(float.IsNaN(stage.Laps(1).Best) && float.IsNaN(stage.Laps(1).Last));
         Assert.Equal((CarStatus.None, -1), (stage.Race.Status[1], stage.Race.Status.OpenPenalties(1)));
         Assert.True(stage.Laps(0).All.Length >= 5);
-    }
-
-    [Fact]
-    public void Fuel_only_keeps_the_tyres()
-    {
-        var stage = LapsStage.Started(3);
-        var (wishes, works, fuel) = (PitService.Fuel, false, 50f);
-        stage.Known = KnownFacts.PitRequest;
-        stage.Cockpit = player => (player.PitRequest, player.PitServiceActive, player.FuelLitres) = (wishes, works, fuel -= 0.005f);
-        stage.RunTo(3.5);
-        works = true;
-        stage.Stop(0, 27, () => fuel += 40);        // long enough for tyres, but nobody touched them
-        works = false;
-        stage.RunTo(5.5);
-        wishes = PitService.Fuel | PitService.AllTyres;
-        works = true;
-        // The list is empty half way through, but iRacing calls the service active until the car leaves.
-        stage.Stop(0, 26, () => wishes = PitService.None);
-        works = false;
-        stage.RunTo(7.5);
-        Assert.Equal([false, true], stage.Pits(0).Stops.ToArray().Select(stop => stop.NewTyres));
-        Assert.Equal([0, 13], stage.Pits(0).Stops.ToArray().Select(stop => (int)Math.Round(stop.WaitSeconds)));
-        Assert.Equal((2, 2), (stage.Count(RaceEventKind.ServiceStarted), stage.Count(RaceEventKind.ServiceFinished)));
-        Assert.Equal(40, stage.Pits(0).Stops[0].FuelAdded, 0.1);
-        Assert.Equal([1, 2, 3, 4, 5, 6, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.TyreLaps));
-        Assert.Equal([1, 2, 3, 4, 1, 2, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.StintLap));
-        Assert.Equal(LapMarks.Refuelled, stage.Laps(0).All[4].Marks & LapMarks.Refuelled);
-        Assert.Equal(3, stage.Laps(0).All[1].FuelUsed, 0.02);
-        Assert.Equal(LapMarks.None, stage.Laps(0).All[5].Marks & LapMarks.FreshTyres);
-    }
-
-    [Theory]
-    [InlineData(Sim.IRacing, 8, 0, false)]          // a splash
-    [InlineData(Sim.IRacing, 24, 0, true)]
-    [InlineData(Sim.LeMansUltimate, 22, 50, false)] // half the energy takes 20 seconds
-    [InlineData(Sim.LeMansUltimate, 34, 50, true)]
-    public void Tyres_of_others_are_judged_by_how_long_they_stood(Sim sim, double standing, float energy, bool changed)
-    {
-        var stage = LapsStage.Started(2, sim);
-        if (energy > 0) stage.Cars[1].Energy = 0.4f;
-        stage.RunTo(2.5, 1);
-        stage.Stop(1, standing, () => stage.Cars[1].Energy += energy / 100);
-        stage.Run(3);
-        var stop = Assert.Single(stage.Pits(1).Stops.ToArray());
-        Assert.Equal(changed, stop.NewTyres);
-        if (energy > 0) Assert.Equal(energy, stop.EnergyAdded, 0.1);
-        else Assert.True(float.IsNaN(stop.EnergyAdded));
-    }
-
-    [Fact]
-    public void Starting_from_the_pits_is_no_stop()
-    {
-        var stage = new LapsStage(2, at: 0.02);
-        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Stands, stage.Cars[0].Laps) = (TrackSpot.PitStall, true, true, -1);
-        stage.Run(15);
-        stage.Phase = SessionPhase.Racing;
-        stage.Run(30);
-        (stage.Cars[0].Spot, stage.Cars[0].Stands, stage.Cars[0].Laps) = (TrackSpot.PitLane, false, null);
-        stage.RunTo(0.05);
-        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad) = (TrackSpot.OnTrack, false);
-        stage.RunTo(2.1);
-        Assert.Equal((0, true, 2, 0), (stage.Pits(0).Stops.Length, stage.Pits(0).Complete, stage.Pits(0).StintLaps, stage.Pits(0).Count));
-        Assert.Equal([1, 2], stage.Laps(0).All.ToArray().Select(lap => lap.Number));
     }
 
     [Fact]
@@ -457,180 +294,6 @@ public sealed class LapsEdgeTests
     }
 
     [Fact]
-    public void Weather_that_wavers_is_told_once()
-    {
-        var stage = LapsStage.Started(1);
-        stage.Run(20, () => stage.Weather = stage.Weather with { Wetness = (byte)(1 + ((int)stage.Time / 2 % 2)), Rain = (int)stage.Time % 2 * 0.1f });
-        Assert.Equal(0, stage.Count(RaceEventKind.WetnessChanged) + stage.Count(RaceEventKind.RainStarted));
-        stage.Weather = stage.Weather with { Wetness = 2, Rain = 0.1f, DeclaredWet = true };
-        stage.Run(40);
-        stage.Weather = stage.Weather with { Rain = 0 };
-        stage.Run(30);
-        stage.Weather = stage.Weather with { Rain = 0.05f };
-        stage.Run(30);
-        stage.Weather = stage.Weather with { Rain = 0, DeclaredWet = false };
-        stage.Run(70);
-        Assert.Equal((1, 1, 1, 1, 1), (stage.Count(RaceEventKind.WetnessChanged), stage.Count(RaceEventKind.RainStarted), stage.Count(RaceEventKind.RainStopped), stage.Count(RaceEventKind.DeclaredWet), stage.Count(RaceEventKind.DeclaredDry)));
-        var change = stage.Events.Single(happened => happened.Kind == RaceEventKind.WetnessChanged);
-        Assert.Equal((2, 1), (change.Value, change.Before));
-    }
-
-    [Fact]
-    public void The_cockpit_tells_every_change_once()
-    {
-        var stage = LapsStage.Started(1);
-        var (traction, mark) = (4f, false);
-        stage.Cockpit = player => (player.Controls[(int)InCarControl.TractionControl], player.DriverMark) = (traction, mark);
-        stage.Run(40);
-        for (; traction < 8; traction++) stage.Run(0.4);
-        stage.Run(3);
-        mark = true;
-        stage.Run(0.5);
-        mark = false;
-        stage.Run(40, () => stage.Flags = (int)(stage.Time * 2) % 3 > 0 ? TrackFlags.Blue : TrackFlags.None);
-        stage.Flags = TrackFlags.None;
-        stage.Run(20);
-        stage.Flags = TrackFlags.Blue;
-        stage.Run(3);
-        var change = stage.Events.Single(happened => happened.Kind == RaceEventKind.ControlChanged);
-        Assert.Equal(((int)InCarControl.TractionControl, 8, 4), (change.Other, change.Value, change.Before));
-        Assert.Equal((1, 2), (stage.Count(RaceEventKind.DriverMark), stage.Count(RaceEventKind.BlueFlag)));
-    }
-
-    [Fact]
-    public void A_penalty_told_by_text_and_counter_is_one_penalty()
-    {
-        var stage = LapsStage.Started(2, Sim.LeMansUltimate);
-        stage.Cars[1].Penalties = 0;
-        stage.RunTo(2.5);
-        stage.Cockpit = _ => stage.Frame.Report(new GameReport(GameReportKind.PenaltyGiven, 1, -1, 10, Penalty: PenaltyKind.StopAndGo, Reason: PenaltyReason.PitSpeeding));
-        stage.Run(0.1);
-        stage.Cockpit = null;
-        stage.Run(0.2);
-        stage.Cars[1].Penalties = 1;
-        stage.Run(30);
-        Assert.Equal((1, CarStatus.Penalty, 1), (stage.Count(RaceEventKind.PenaltyGiven), stage.Race.Status[1], stage.Race.Status.OpenPenalties(1)));
-        Assert.Equal(new PenaltyNote(PenaltyKind.StopAndGo, PenaltyReason.PitSpeeding, stage.Race.Status.LastPenalty(1).At, false), stage.Race.Status.LastPenalty(1));
-        Assert.Equal(10, stage.Events.Single(happened => happened.Kind == RaceEventKind.PenaltyGiven).Value);
-        Assert.True(double.IsNaN(stage.Race.Status.LastPenalty(0).At));
-        stage.Cars[1].Penalties = 0;
-        stage.Run(0.2);
-        stage.Cockpit = _ => stage.Frame.Report(new GameReport(GameReportKind.PenaltyServed, 1));
-        stage.Run(0.1);
-        stage.Cockpit = null;
-        stage.Run(5);
-        Assert.Equal((1, true, CarStatus.None), (stage.Count(RaceEventKind.PenaltyServed), stage.Race.Status.LastPenalty(1).Served, stage.Race.Status[1]));
-    }
-
-    [Fact]
-    public void Contacts_that_LMU_reports_are_counted_not_guessed()
-    {
-        var stage = LapsStage.Started(2, Sim.LeMansUltimate);
-        stage.Cockpit = _ => stage.Frame.Report(new GameReport(GameReportKind.Contact, 1, 0, 800));
-        stage.Run(1);       // rubbing along: the game reports it ten times
-        stage.Cockpit = null;
-        stage.Run(20);
-        stage.Cockpit = _ => stage.Frame.Report(new GameReport(GameReportKind.Contact, 1, -1, 300));
-        stage.Run(0.1);
-        Assert.Equal((2f, Trust.Measured), (stage.Race.Status.Incidents(1).Value, stage.Race.Status.Incidents(1).Trust));
-        Assert.Equal((0f, Trust.Measured), (stage.Race.Status.Incidents(0).Value, stage.Race.Status.Incidents(0).Trust));
-    }
-
-    [Fact]
-    public void Leaving_with_a_black_flag_is_not_serving_it()
-    {
-        var stage = LapsStage.Started(2);
-        stage.RunTo(2.5);
-        stage.Cars[1].Flags = CarFlags.Black;
-        stage.Run(20);
-        stage.Cars[1].Away = true;
-        stage.Run(30);
-        (stage.Cars[1].Away, stage.Cars[1].Flags) = (false, CarFlags.None);
-        stage.Run(20);
-        Assert.Equal((1, 0), (stage.Count(RaceEventKind.PenaltyGiven), stage.Count(RaceEventKind.PenaltyServed)));
-        // Neither does the end of the race.
-        stage.Cars[0].Flags = CarFlags.Black;
-        stage.RunTo(4.95);
-        stage.Phase = SessionPhase.Checkered;
-        stage.RunTo(5.1);
-        stage.Cars[0].Flags = CarFlags.None;
-        stage.Run(10);
-        Assert.Equal((2, 0), (stage.Count(RaceEventKind.PenaltyGiven), stage.Count(RaceEventKind.PenaltyServed)));
-    }
-
-    [Fact]
-    public void The_most_important_state_wins()
-    {
-        var stage = LapsStage.Started(2);
-        stage.RunTo(1.5);
-        var car = stage.Cars[1];
-        CarStatus With(CarFlags flags)
-        {
-            car.Flags = flags;
-            stage.Run(0.2);
-            return stage.Race.Status[1];
-        }
-        car.Spot = TrackSpot.OffTrack;
-        stage.Run(1);
-        Assert.Equal(CarStatus.OffTrack, stage.Race.Status[1]);
-        Assert.Equal(CarStatus.CutWarning, With(CarFlags.Warning));
-        Assert.Equal(CarStatus.MustRepair, With(CarFlags.Warning | CarFlags.Repair));
-        Assert.Equal(CarStatus.Penalty, With(CarFlags.Warning | CarFlags.Repair | CarFlags.Black));
-        Assert.Equal(CarStatus.Disqualified, With(CarFlags.Warning | CarFlags.Repair | CarFlags.Black | CarFlags.Disqualified));
-        stage.Run(5);
-        Assert.Equal(5.2, stage.Race.Status.Since(1), 0.25);
-        car.Away = true;
-        stage.Run(200);
-        Assert.Equal(CarStatus.Disqualified, stage.Race.Status[1]);
-    }
-
-    [Fact]
-    public void Who_leaves_has_retired_after_two_minutes_and_may_come_back()
-    {
-        var stage = LapsStage.Started(3);
-        stage.Cars[2].Away = true;      // never started
-        stage.RunTo(1.5);
-        stage.Cars[1].Away = true;
-        stage.Run(5);
-        Assert.Equal(CarStatus.None, stage.Race.Status[1]);         // it blinks
-        stage.Run(20);
-        Assert.Equal((CarStatus.Gone, 0), (stage.Race.Status[1], stage.Count(RaceEventKind.Retired)));
-        stage.Run(300);
-        Assert.Equal((1, 1), (stage.Count(RaceEventKind.Retired, 1), stage.Count(RaceEventKind.Retired)));
-        stage.Cars[1].Away = false;
-        stage.Run(3);
-        Assert.Equal((1, CarStatus.None), (stage.Count(RaceEventKind.BackUnderway, 1), stage.Race.Status[1]));
-        Assert.False(stage.Pits(1).Complete);       // five minutes unseen: a stop is possible
-        Assert.Equal(-1, stage.Pits(1).StintLaps);
-        stage.RunTo(8.95);
-        stage.Phase = SessionPhase.Checkered;
-        stage.RunTo(9.1);
-        stage.Cars[0].Away = true;
-        stage.Run(200);
-        Assert.Equal((CarStatus.Finished, 0), (stage.Race.Status[0], stage.Count(RaceEventKind.Retired, 0)));
-    }
-
-    [Fact]
-    public void A_car_that_stands_on_the_track_is_told_once_but_not_the_grid()
-    {
-        var stage = new LapsStage(20, at: -0.001);
-        foreach (var car in stage.Cars) car.Stands = true;
-        stage.Run(30);
-        stage.Phase = SessionPhase.Racing;
-        stage.Run(3);
-        foreach (var car in stage.Cars) car.Stands = false;
-        stage.RunTo(1.5);
-        Assert.Equal(0, stage.Count(RaceEventKind.CarStopped));
-        stage.Cars[7].Stands = true;
-        stage.Run(12);
-        Assert.Equal((CarStatus.Stopped, 1, 1), (stage.Race.Status[7], stage.Count(RaceEventKind.CarStopped, 7), stage.Count(RaceEventKind.CarStopped)));
-        Assert.Equal((2f, Trust.Estimated), (stage.Race.Status.Incidents(7).Value, stage.Race.Status.Incidents(7).Trust));
-        stage.Cars[7].Stands = false;
-        stage.Run(5);
-        Assert.Equal((1, 1), (stage.Count(RaceEventKind.BackUnderway, 7), stage.Count(RaceEventKind.CarStopped)));
-    }
-
-    [Fact]
     public void A_full_field_costs_no_memory_while_it_drives()
     {
         var stage = LapsStage.Started(Frame.MaxCars);
@@ -639,5 +302,264 @@ public sealed class LapsEdgeTests
         var before = GC.GetAllocatedBytesForCurrentThread();
         stage.Run(10);
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void A_finish_told_a_moment_before_the_line_does_not_swallow_the_last_lap()
+    {
+        var stage = LapsStage.Started(2, Sim.LeMansUltimate);
+        stage.RunTo(5.001);
+        (stage.Phase, stage.Cars[0].Outcome) = (SessionPhase.Checkered, CarOutcome.Finished);
+        // The server knows it a second before the car is there on our screen.
+        stage.Cars[1].LapTime = 100;
+        stage.Run(0.5);
+        Assert.InRange(stage.Cars[1].Distance, 4.985, 4.998);
+        stage.Cars[1].Outcome = CarOutcome.Finished;
+        stage.Run(20);
+        Assert.Equal((5, 5), (stage.Laps(0).All.Length, stage.Laps(1).All.Length));
+        Assert.True(stage.Laps(0).Finished && stage.Laps(1).Finished);
+    }
+
+    [Theory]
+    [InlineData(0)]         // the flag and the winner come in the same picture
+    [InlineData(3)]         // or he is some seconds on his way when it comes
+    public void Who_has_just_begun_a_lap_when_the_flag_appears_has_won(double later)
+    {
+        var stage = LapsStage.Started(3);
+        stage.RunTo(4.9999);
+        stage.Run(later);
+        stage.Phase = SessionPhase.Checkered;
+        stage.RunTo(5.06);
+        Assert.Equal((true, true, true), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+        Assert.Equal(stage.Laps(0).RunningSince, stage.Race.Session.WonAt);
+        stage.Run(120, () => { foreach (var car in stage.Cars) car.Laps = 5; });
+        Assert.Equal((5, 5, 5), (stage.Laps(0).All.Length, stage.Laps(1).All.Length, stage.Laps(2).All.Length));
+    }
+
+    [Fact]
+    public void The_last_lap_is_told_once_and_only_when_it_begins()
+    {
+        // A race over seven laps.
+        var stage = LapsStage.Started(2);
+        stage.LapLimit = 7;
+        stage.RunTo(5.9);
+        Assert.Equal(0, stage.Count(RaceEventKind.LastLap));
+        stage.RunTo(6.01);
+        Assert.Equal(1, stage.Count(RaceEventKind.LastLap));
+        stage.RunTo(7.5);
+        Assert.Equal(1, stage.Count(RaceEventKind.LastLap));
+
+        // A race over time: the clock has run out and we come round long before the leader.
+        stage = LapsStage.Started(2);
+        (stage.Cars[0].LapTime, stage.Left) = (66, 4000);
+        stage.RunTo(5.5);
+        stage.Left = 0;
+        foreach (var car in stage.Cars) car.Place = car.ClassPlace = car == stage.Cars[0] ? 2 : 1;
+        stage.RunTo(5.98);
+        Assert.Equal(0, stage.Count(RaceEventKind.LastLap));
+        stage.RunTo(6.02);
+        Assert.Equal(1, stage.Count(RaceEventKind.LastLap));
+
+        // The same moment is the finish when we lead.
+        stage = LapsStage.Started(2);
+        stage.RunTo(5.5);
+        stage.Left = 0;
+        foreach (var car in stage.Cars) car.Place = car == stage.Cars[0] ? 1 : 2;
+        stage.RunTo(5.98);
+        var told = stage.Count(RaceEventKind.LastLap);
+        stage.RunTo(6.02);
+        Assert.Equal(told, stage.Count(RaceEventKind.LastLap));
+    }
+
+    /// <summary>LMU: every class has its own green flag. For a GT3 driver the race is still on the formation lap while the prototypes are racing.</summary>
+    [Fact]
+    public void The_faster_class_is_on_its_first_lap_before_our_green_flag()
+    {
+        var stage = new LapsStage(3, sim: Sim.LeMansUltimate, at: -0.2);
+        stage.Cars[2].Distance = -0.9;      // our class, a minute behind
+        stage.Run(12);
+        stage.RunTo(0.6);                   // the prototypes have crossed the line, our reader still says formation lap
+        stage.Phase = SessionPhase.Racing;
+        stage.RunTo(3.2, 2);
+        Assert.True(stage.Race.Session.SawStart);
+        Assert.Equal([1, 2, 3], stage.Laps(0).All[..3].ToArray().Select(lap => lap.Number));
+        Assert.Equal([LapMarks.First, 0, 0], Marks(stage, 0)[..3]);
+        Assert.Equal([LapMarks.First, 0, 0], Marks(stage, 2));
+        Assert.All(stage.Cars.Select((_, car) => stage.Pits(car)), pits => Assert.Equal((true, 0), (pits.Complete, pits.Count)));
+    }
+
+    [Fact]
+    public void Another_session_at_any_moment_leaves_nothing_behind()
+    {
+        for (var moment = 0; moment < 6; moment++)
+        {
+            var stage = LapsStage.Started(3, Sim.LeMansUltimate);
+            stage.Cars[1].Penalties = 0;
+            stage.RunTo(1.3);
+            if (moment == 1) stage.RunTo(2.001);                                      // a lap waits for its time
+            if (moment == 2) stage.Stop(1, 0);                                        // just out of the pits
+            if (moment == 3) (stage.Cars[1].Stands, stage.Flags) = (true, TrackFlags.Caution);
+            if (moment == 3) stage.Run(10);
+            if (moment == 4) { stage.Cars[1].Penalties = 1; stage.Run(1); }
+            if (moment == 5) { stage.Cars[2].Away = true; stage.Run(130); }           // retired
+            var before = stage.Events.Count;
+            stage.NextSession(SessionKind.Race, SessionPhase.Formation);
+            stage.Flags = TrackFlags.None;
+            foreach (var car in stage.Cars) (car.Stands, car.Away, car.Penalties, car.LastLap, car.Distance) = (false, false, 0, float.NaN, car.Distance - Math.Floor(car.Distance) - 1);
+            stage.Run(3);
+            Assert.Equal(before, stage.Events.Count);
+            stage.Run(9);
+            Assert.Equal([RaceEventKind.SessionStarted], stage.Events[before..].Select(happened => happened.Kind));
+            stage.Phase = SessionPhase.Racing;
+            while (stage.Cars.Any(car => car.Distance < 1.1)) stage.Run(0.1);
+            Assert.True(stage.Race.Session.SawStart);
+            for (var car = 0; car < 3; car++)
+            {
+                Assert.Equal((1, 1, true, 0), (stage.Laps(car).All[0].Number, (int)stage.Laps(car).All[0].StintLap, stage.Pits(car).Complete, stage.Pits(car).Stops.Length));
+                Assert.Equal((CarStatus.None, 0), (stage.Race.Status[car], stage.Race.Status.OpenPenalties(car)));
+            }
+            Assert.DoesNotContain(stage.Events[before..], happened => happened.Kind is RaceEventKind.CautionStarted or RaceEventKind.CautionEnded or RaceEventKind.PitEntered or RaceEventKind.PitExited or RaceEventKind.PenaltyGiven
+                or RaceEventKind.PenaltyServed or RaceEventKind.Retired or RaceEventKind.CarStopped or RaceEventKind.BackUnderway or RaceEventKind.PersonalBest or RaceEventKind.DriverChanged or RaceEventKind.WetnessChanged);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.3)]
+    [InlineData(1.0)]
+    public void A_counter_that_wavers_at_the_line_loses_no_lap(double seconds)
+    {
+        var stage = LapsStage.Started(1);
+        var car = stage.Cars[0];
+        car.Twist = sample =>
+        {
+            var into = (car.Distance - Math.Floor(car.Distance)) * 60;
+            return car.Distance > 1 && into > 0.2 && into < 0.2 + seconds ? sample with { LapsCompleted = sample.LapsCompleted - 1, Lap = sample.Lap - 1 } : sample;
+        };
+        stage.RunTo(4.2);
+        Assert.Equal([1, 2, 3, 4], stage.Laps(0).All.ToArray().Select(lap => lap.Number));
+        Assert.Equal([LapMarks.First, 0, 0, 0], Marks(stage, 0));
+        Assert.All(stage.Laps(0).All.ToArray(), lap => Assert.Equal(60, lap.Time, 0.01));
+    }
+
+    [Fact]
+    public void A_lap_counted_a_hair_before_the_line_ends_on_the_line()
+    {
+        // iRacing, one crossing in twenty: the counter is up, the place is still -0.00003, which its reader holds just below 1.
+        var stage = LapsStage.Started(1);
+        var car = stage.Cars[0];
+        car.Twist = sample => car.Distance > 1 && sample.LapFraction < 0.0017f ? sample with { LapFraction = MathF.BitDecrement(1) } : sample;
+        stage.RunTo(4.1);
+        Assert.Equal([LapMarks.First, 0, 0, 0], Marks(stage, 0));
+        for (var lap = 1; lap < 4; lap++) Assert.Equal(60, stage.Laps(0).All[lap].EndedAt - stage.Laps(0).All[lap - 1].EndedAt, 0.001);
+        Assert.Equal(stage.Laps(0).All[3].EndedAt, stage.Laps(0).RunningSince);
+    }
+
+    /// <summary>LMU: behind the line the distance runs on in the pit lane and is held just under one lap, while the counter goes up.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(1000)]      // not before the car comes out
+    public void In_the_pit_lane_the_counter_ends_the_lap(double late)
+    {
+        var stage = LapsStage.Started(2, Sim.LeMansUltimate);
+        stage.PublishAfter = 0;
+        var car = stage.Cars[1];
+        double line = double.NaN;
+        var (lap, last) = (0, float.NaN);
+        car.Twist = sample =>
+        {
+            var whole = (int)Math.Floor(car.Distance);
+            if (whole != lap) (lap, line) = (whole, stage.Time);
+            var behind = car.OnPitRoad && car.Distance > 0.5 && car.Distance - whole < 0.5;
+            var counted = behind && stage.Time - line < late ? whole - 1 : whole;
+            // The game shows the time together with the lap, the counter arrives here up to two seconds later.
+            if (!behind || counted == whole || late <= 2) last = sample.LastLap;
+            return behind ? sample with { LapFraction = MathF.BitDecrement(1), LapsCompleted = counted, Lap = counted + 1, LastLap = last } : sample;
+        };
+        stage.RunTo(3.5, 1);
+        stage.Stop(1, 30);
+        stage.RunTo(7.2, 1);
+        var laps = stage.Laps(1).All.ToArray();
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7], laps.Select(one => one.Number));
+        Assert.All(laps, one => Assert.True(one.Time > 0, $"{one}"));
+        Assert.Equal([LapMarks.First, 0, 0, LapMarks.In, LapMarks.Out, LapMarks.FreshTyres, 0], laps.Select((one, i) => one.Marks & ~LapMarks.Traffic & ~LapMarks.Slow & ~(i == 3 && late > 2 ? LapMarks.Out : 0)));
+        for (var i = 1; i < laps.Length; i++) Assert.Equal(laps[i].Time, laps[i].EndedAt - laps[i - 1].EndedAt, Math.Min(late, 37) + 0.2);
+        Assert.Equal([1, 2, 3, 4, 1, 2, 3], laps.Select(one => (int)one.StintLap));
+        Assert.Equal(1, stage.Pits(1).Stops.Length);
+    }
+
+    [Fact]
+    public void A_time_shown_just_before_the_line_belongs_to_the_lap_and_is_news()
+    {
+        var stage = LapsStage.Started(1, Sim.LeMansUltimate);
+        stage.PublishAfter = 0;
+        var car = stage.Cars[0];
+        // The timing line lies 20 metres before the start line: lap time and best lap are there first. Every lap is a little faster.
+        car.Twist = sample => Math.Floor(car.Distance + 0.005) is >= 1 and var done ? sample with { LastLap = 60.1f - ((float)done / 100), BestLap = 60.1f - ((float)done / 100) } : sample;
+        stage.RunTo(4.01);
+        Assert.Equal([60.09, 60.08, 60.07, 60.06], stage.Laps(0).All.ToArray().Select(lap => Math.Round(lap.Time, 2)));
+        Assert.Equal(2, stage.Count(RaceEventKind.PersonalBest));
+    }
+
+    [Fact]
+    public void An_invalid_lap_stays_invalid_when_the_sign_goes_out_at_the_line()
+    {
+        var stage = LapsStage.Started(1, Sim.LeMansUltimate);
+        var car = stage.Cars[0];
+        car.Twist = sample => sample with { Flags = car.Distance is (> 1.5 and < 1.996) or (> 2.5 and < 3.006) or (> 4.001 and < 4.999) ? CarFlags.LapInvalid : CarFlags.None };
+        stage.RunTo(6.1);
+        Assert.Equal([LapMarks.First, LapMarks.Invalid, LapMarks.Invalid, 0, LapMarks.Invalid, 0], Marks(stage, 0));
+    }
+
+    [Fact]
+    public void Alone_on_the_track()
+    {
+        var stage = LapsStage.Started(1);
+        stage.RunTo(6.96);
+        stage.Phase = SessionPhase.Checkered;
+        stage.RunTo(7.1);
+        Assert.Equal((7, true, CarStatus.Finished), (stage.Laps(0).All.Length, stage.Laps(0).Finished, stage.Race.Status[0]));
+        Assert.Equal(stage.Laps(0).All[6].EndedAt, stage.Race.Session.WonAt);
+        Assert.Equal(60, stage.Laps(0).AverageOf(5), 0.01);
+    }
+
+    [Fact]
+    public void Nonsense_from_the_game_breaks_nothing()
+    {
+        var problems = new List<string>();
+        void Listen(string text) { lock (problems) problems.Add(text); }
+        Util.Log.Written += Listen;
+        var dice = new Random(5);
+        float Odd(float value) => dice.Next(12) switch { 0 => 0, 1 => -1, 2 => float.NaN, 3 => float.PositiveInfinity, 4 => 1e9f, _ => value };
+        int OddCount(int value) => dice.Next(12) switch { 0 => 0, 1 => -1, 2 => 32767, 3 => int.MinValue, _ => value };
+        foreach (var sim in new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 })
+        {
+            var stage = LapsStage.Started(12, sim);
+            foreach (var car in stage.Cars)
+                car.Twist = sample => dice.Next(3) > 0 ? sample : sample with
+                {
+                    LapFraction = Odd(sample.LapFraction), LapsCompleted = OddCount(sample.LapsCompleted), LastLap = Odd(sample.LastLap), BestLap = Odd(sample.BestLap), Speed = Odd(sample.Speed), SeenAt = Odd((float)sample.SeenAt),
+                    PenaltyCount = dice.Next(40) == 0 ? OddCount(1) : 0, PitStops = OddCount(sample.PitStops), EnergyFraction = Odd(0.5f), OnPitRoad = dice.Next(20) == 0, Spot = (TrackSpot)dice.Next(-1, 4), Tyre = (char)dice.Next(100),
+                };
+            stage.Cockpit = player => (player.FuelLitres, player.Incidents, player.RepairSeconds) = (Odd(50), OddCount(3), Odd(10));
+            stage.Run(100, () =>
+            {
+                stage.Weather = stage.Weather with { Wetness = (byte)dice.Next(256), Rain = Odd(0.2f) };
+                if (dice.Next(200) == 0) stage.Time += dice.Next(-4, 60);
+                stage.Left = dice.Next(5) == 0 ? double.NaN : dice.Next(-10, 4000);
+            });
+            for (var car = 0; car < 12; car++)
+            {
+                stage.Laps(car).AverageOf(5);
+                stage.Race.Status.Incidents(car);
+                var numbers = stage.Laps(car).All.ToArray().Select(lap => lap.Number).ToArray();
+                Assert.Equal(numbers.Distinct().Order(), numbers);
+            }
+            stage.Race.Pits.BestDriven(1);
+            Assert.InRange(stage.Events.Count, 2, 200);
+        }
+        Util.Log.Written -= Listen;
+        string[] ours = [nameof(SessionTracker), nameof(LapBook), nameof(PitBook), nameof(CarStatusBoard), nameof(RaceEventLog)];
+        lock (problems) Assert.DoesNotContain(problems, text => ours.Any(name => text.Contains(name + ":", StringComparison.Ordinal)));
     }
 }
