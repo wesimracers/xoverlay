@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=before size=1180x1200,860x1200
+dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~ViewsHost" 2>&1 | grep -vE "^\s+at (Xunit|System|Microsoft)|^$" | cut -c1-600 | tail -40
