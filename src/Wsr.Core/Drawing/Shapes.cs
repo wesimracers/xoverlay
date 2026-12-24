@@ -49,8 +49,8 @@ public static class Shapes
 
     public static Shape ById(int id) => All[id];
 
-    /// <summary>Adds a filled picture of one's own. Call it once, from a static field.</summary>
-    public static int Add(string path) => Filled(path);
+    /// <summary>Adds a picture of one's own, filled or drawn with the pen of the other icons. Call it once, from a static field.</summary>
+    public static int Add(string path, bool stroked = false) => stroked ? Stroked(path) : Filled(path);
 
     private static int Filled(string path) => Add(new Shape(path));
 
