@@ -161,9 +161,9 @@ public sealed class StrategyOverlay : Overlay
         }
         else Back(now, race, style, list, second, 0, best: false);
         if (now.NetPosition <= 0) return;
-        var net = third with { X = third.Right - style.DigitsToPixels(4), Width = style.DigitsToPixels(4) };
+        var net = third with { X = third.Right - style.DigitsToPixels(4.8f), Width = style.DigitsToPixels(4.8f) };
         TableParts.Value(list, style, net, Format.Line(buffer, $"P{now.NetPosition}"), Trust.Estimated, theme.Text, style.ValueBold);
-        list.Text(third with { Width = net.X - third.X - unit }, "NET", style.Label, theme.Label, TextAlign.Right);
+        list.Text(third with { Width = net.X - third.X }, "NET", style.Label, theme.Label, TextAlign.Right);
     }
 
     /// <summary>One lap and where a stop at its end leads to: "L24 > P9 clean air". Of a planned one that is too far away for that at least "in 20 laps".</summary>
@@ -183,9 +183,9 @@ public sealed class StrategyOverlay : Overlay
         }
         var arrow = style.Label.Size;
         list.Shape(new Box(x, row.Y + ((row.Height - arrow) / 2), arrow, arrow), Shapes.ChevronRight, theme.Label);
-        var place = new Box(x + arrow + style.Unit, row.Y, style.DigitsToPixels(4), row.Height);
+        var place = new Box(x + arrow + style.Unit, row.Y, style.DigitsToPixels(4.8f), row.Height);
         TableParts.Value(list, style, place, Format.Line(buffer, $"P{back.ClassPosition}"), back.Trust, ink, style.ValueBold);
-        list.Text(Box.FromEdges(place.Right + (3 * style.Unit), row.Y, row.Right, row.Bottom), Road(buffer, back, race, style), style.Value, ink);
+        list.Text(Box.FromEdges(place.Right + (2 * style.Unit), row.Y, row.Right, row.Bottom), Road(buffer, back, race, style), style.Value, ink);
     }
 
     /// <summary>"clean air", "behind 4 GT3", or "0.8 s behind GT3" while nobody has counted them.</summary>
