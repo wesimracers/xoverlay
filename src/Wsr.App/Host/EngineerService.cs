@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
@@ -9,7 +7,6 @@ using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
@@ -19,10 +16,8 @@ namespace Wsr.App.Host;
 /// costs, and what the settings page wants to know. Everything that lives is in <see cref="EngineerShift"/>, and that is there
 /// only while he is switched on.
 /// </summary>
-internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestions
+internal sealed class EngineerService : IAppService, IEngineerDesk
 {
-    private static readonly Chosen<IBrain> Nobody = new(null, "", "");
-
     private readonly EngineerSurroundings _with;
     private readonly ILocalVoice _windows;
     private readonly Speaker _speaker;
@@ -33,11 +28,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private volatile AppSettings _settings = new();
     private volatile EngineerShift? _shift;
     private volatile EngineerParts? _parts;
-    private volatile RadioSetup? _setup;
-    private readonly SummaryWriter _writer;
-    private readonly PastRaceTalk _past;
-    /// <summary>The questions about sessions that are over, by the id of the session.</summary>
-    private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
     private string _choices = "";
     private bool _knowsWindowsVoices;
@@ -50,8 +40,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         var costs = _costs = new CostBook(folder, () => _settings.Engineer);
         _services = new AiServices(web, logins, costs, new OtherParts(id => new OpenAiBrain(web, logins, costs, plan: id != "openai"), () => new OpenAiEars(web, logins, costs),
             () => new OpenAiMouth(web, logins, costs), () => new GptLiveVoice(web, logins, costs), () => windows));
-        (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
-        _writer.Written += _ => _shift?.HasWritten();
     }
 
     public string Name => "Engineer";
@@ -120,10 +108,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>
     public void Check()
     {
-        var drives = _with.Drives();
-        _past.Tidy(drives);
-        // Without the engineer too: then in fixed sentences.
-        _writer.Look(_settings, _shift is { MayTalk: true } && _costs.MaySpend && _parts is { } parts ? parts.Deep : Nobody, drives);
         if (_shift is not { } shift) return;
         Arrange(_settings);
         shift.Tick();
@@ -142,8 +126,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         {
             _choices = choices;
             var parts = _parts = _services.Make(engineer);
-            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf);
-            var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
+            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Shelf);
+            var setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend };
             if (_shift is { } running) running.Use(setup);
             else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
         }
@@ -153,7 +137,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private Task End()
     {
         if (_shift is not { } shift) return Task.CompletedTask;
-        (_shift, _parts, _setup, _choices) = (null, null, null, "");
+        (_shift, _parts, _choices) = (null, null, "");
         return shift.DisposeAsync().AsTask();
     }
 
@@ -162,8 +146,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>A service that is still connected is told that it is over, because it counts the minutes. But nobody waits long for that.</summary>
     public void Dispose()
     {
-        _past.Dispose();
-        _writer.Dispose();
         End().Wait(TimeSpan.FromSeconds(2));
         _costs.Dispose();
         _logins.Dispose();
@@ -199,43 +181,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     public string KeyNote(string service) => _logins.NoteOf(service);
 
     public void SayHello() => _shift?.SayHello();
-
-    // ---- questions about a session that is over, window thread ----
-
-    public string Missing => _shift is not { MayTalk: true } || _parts is not { } parts ? "Switch your engineer on, and you can ask him about any lap, stop or rival."
-        : parts.Quick.Part is null && parts.Deep.Part is null ? "With a key for an AI you can ask him about any lap, stop or rival."
-        : !_costs.MaySpend ? "Your spending limit is reached, so he cannot answer questions now."
-        : _with.Drives() ? "He answers when you are out of the car." : "";
-
-    public IReadOnlyList<RaceAnswer> About(string session) => _answers.GetValueOrDefault(session) ?? [];
-
-    public void Ask(SessionRecord session, string question)
-    {
-        if (Missing.Length > 0 || _setup is not { } setup) return;
-        _answers.AddOrUpdate(session.Id, [new(question, "")], (_, known) => [.. known, new(question, "")]);
-        _ = Task.Run(async () =>
-        {
-            string answer;
-            try
-            {
-                answer = await _past.AskAsync(session, question, setup).ConfigureAwait(false);
-            }
-            catch (AiException error)
-            {
-                answer = error.Error.Message;
-            }
-            catch (OperationCanceledException)
-            {
-                answer = "No answer: you were driving, or it took too long.";
-            }
-            catch (Exception error)
-            {
-                Log.Error("question about a race", error);
-                answer = "That did not work. The log says why.";
-            }
-            _answers.AddOrUpdate(session.Id, [], (_, known) => [.. known.SkipLast(1), new(question, answer)]);
-        });
-    }
 
     /// <summary>As the settings page calls them.</summary>
     private static string NameOf(string? provider) => provider switch

@@ -172,7 +172,7 @@ internal sealed class DrivingReview
             ThrottlePoint = opens < 0 ? float.NaN : Where(opens, sample => sample.Throttle, ThrottleOn) - _metres[slowest],
             CoastSeconds = Seconds(from, until, Coasts),
             BalanceEntry = Mean(turnedIn, released), BalanceMiddle = Mean(released, Math.Max(slowest, opens)), BalanceExit = Mean(Math.Max(slowest, opens), Math.Min(FirstAt(exit), until)),
-            FrontOverSlip = OverSlip(from, until), FrontOverAngle = OverAngle(from, until), SlideSeconds = Angled(from, until, i => _slides[i]), KerbSeconds = Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
+            FrontOverSlip = OverSlip(from, until), SlideSeconds = Angled(from, until, i => _slides[i]), KerbSeconds = Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
             AbsSeconds = Known(_lap.KnowsAbs, from, until, TraceMarks.Abs), TractionControlSeconds = Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl),
             Traffic = Seconds(from, until, i => _samples[i].Is(TraceMarks.Traffic)) > 0.3f,
         };
@@ -261,23 +261,13 @@ internal sealed class DrivingReview
         var (sum, isKnown) = (0f, false);
         for (var i = from; i <= until; i++)
         {
-            if (float.IsNaN(PastBest(i))) continue;
+            var best = _lap.BestSlip[(int)Corner.SpeedOf(_samples[i].Speed)];
+            if (float.IsNaN(best) || _samples[i].Speed < Slowest || Force(i) < _lap.HardestForce * Working) continue;
             isKnown = true;
-            if (PastBest(i) > 1) sum += _seconds[i];
+            if (_front[i] > best + 1) sum += _seconds[i];
         }
         return isKnown ? sum : float.NaN;
     }
-
-    private float OverAngle(int from, int until)
-    {
-        var (sum, seconds) = (0f, 0f);
-        for (var i = from; i <= until; i++)
-            if (PastBest(i) is > 1 and var past) (sum, seconds) = (sum + (past * _seconds[i]), seconds + _seconds[i]);
-        return sum / seconds;
-    }
-
-    /// <summary>Degrees that the front tyres are turned beyond their best angle, NaN where that is not known or they do not work hard.</summary>
-    private float PastBest(int i) => _samples[i].Speed < Slowest || Force(i) < _lap.HardestForce * Working ? float.NaN : _front[i] - _lap.BestSlip[(int)Corner.SpeedOf(_samples[i].Speed)];
 
     // ---- the whole lap ----
 

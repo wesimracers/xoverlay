@@ -166,33 +166,8 @@ internal static class WholeApp
 
     // ---- races and manuals ----
 
-    /// <summary>As the engineer writes it beside the numbers of a session.</summary>
-    public const string Summary = """
-        Watkins Glen International, Acura ARX-06 GTP
-        2026-12-23 20:30, Race, P4
-
-        What was good
-        From P6 to P4: 2 places gained. Your laps were close together: usually within 0.4 s of each other.
-
-        Where the time is
-        96 s behind the winner. Pace cost you the most, 78 s. On a usual lap you lose most in turn 10: 0.2 s. After that in turn 7: 0.1 s.
-
-        What went wrong
-        Incidents: 11 points in 112 laps. It went wrong in turn 7 again and again, 4 times. That is no coincidence.
-
-        For next time
-        Give yourself more room in turn 7. Begin in turn 10. Your brake point there moves by 9 metres from lap to lap: choose one and keep it.
-
-        Learned about car and track
-        The car takes 2.31 litres a lap. A visit to the pits costs 33 s in the lane.
-        """;
-
     private static RaceMemory Races(string folder)
     {
-        const string numbers = "Watkins Glen/261223-203015.json";
-        Directory.CreateDirectory(Path.Combine(folder, "summaries", "Watkins Glen"));
-        File.WriteAllText(Path.Combine(folder, "summaries", numbers), "{}");
-        File.WriteAllText(Path.Combine(folder, "summaries", Path.ChangeExtension(numbers, ".txt")), Summary);
         var memory = new RaceMemory(folder, RunAtOnce.Instance);
         List<Person> people = [new(1001, "Bernhard Keller", "", "10", "GT3", 1, [12, 40]), new(1002, "Eva Silva", "", "17", "GT3", 2, []), .. Enumerable.Range(3, 12).Select(place => new Person(1000 + place, $"Driver {place}", "", $"{place + 20}", "GT3", place, []))];
         foreach (var (days, track, car, place, kind, end) in ((int, string, string, int, SessionKind, SessionEnd)[])
@@ -202,7 +177,7 @@ internal static class WholeApp
             {
                 Id = $"2612{24 - days:00}-203015", At = DateTimeOffset.Now.Date.AddDays(-days).AddHours(20.5), Minutes = 164, Sim = Sim.IRacing, Kind = kind, Track = track, TrackKey = track, Car = car, CarPath = car, Class = "GT3", End = end,
                 ClassPlace = place, CarsInClass = 14, StartedFrom = place + 2, Laps = 112, BestLap = 80.418f, Stops = 3, Incidents = 11, Driest = 1, Wettest = 1, HottestTrack = 31, People = people,
-                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null, Numbers = place == 4 ? [numbers] : [],
+                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Marks = place == 4 ? ReviewStage.Race().Marks : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null,
             });
         memory.Marks.Set(new DriverMark(Sim.IRacing, 1002, "Eva Silva", "brakes late", DateTimeOffset.Now));
         return memory;

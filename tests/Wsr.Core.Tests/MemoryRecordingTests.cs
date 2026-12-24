@@ -275,7 +275,8 @@ public sealed class MemoryRecordingTests : IDisposable
             Assert.InRange(laps.Length, truth.LapsCompleted(car) - 1, truth.LapsCompleted(car));
         }
         Assert.InRange(incomplete, live.Frame.CarCount, 2 * live.Frame.CarCount);
-        Assert.Equal(sim == Sim.IRacing ? -1 : 0, race.Pits[1].Count);      // LMU counts the stops itself
+        // In a minute the car has come as far as at its best pace: it cannot have stopped.
+        Assert.Equal((0, truth.PitVisits(1).Count), (race.Pits[1].Count, race.Pits[1].Count));
     }
 
     [Fact]

@@ -13,9 +13,6 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     /// <summary>Where the brains get their facts from. Tests bring their own.</summary>
     public Knowledge Knows { get; init; } = Knowledge.Everything;
 
-    /// <summary>Where the sentences that cannot wait are kept in the voices of the services. Null: they are made when they are needed.</summary>
-    public ClipStore? Store { get; init; }
-
     /// <summary>False when the driver's own limit is reached: then no line stays open for the next question.</summary>
     public Func<bool> MaySpend { get; init; } = static () => true;
 
@@ -52,11 +49,6 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
 public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps,
     Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
 {
-    public static readonly Knowledge Everything = new(RacePicture.Whole, Lookups.All, Lookups.AnswerAsync);
-
-    /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
-    public bool HasGarage { get; init; }
-
-    /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
-    public bool IsOver { get; init; }
+    /// <summary>He asks about what he is looking at: while the game shows a replay, and we know that moment, it is the race of then.</summary>
+    public static readonly Knowledge Everything = new(static (race, rules) => RacePicture.Whole(race.OnScreen, rules), Lookups.All, static (call, race, rules, stop) => Lookups.AnswerAsync(call, race.OnScreen, rules, stop));
 }
