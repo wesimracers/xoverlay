@@ -80,7 +80,7 @@ internal sealed class WebOutput
         try
         {
             var shown = Shows(picture, context);
-            if (shown && (picture.Style is null || !ReferenceEquals(picture.Info, context.Race.Info) || picture.Garage != context.Garage))
+            if (shown && (picture.Style is null || !ReferenceEquals(picture.Info, context.Race.Info)))
                 picture.Dress(new OverlayStyle(picture.Spec, picture.Settings, _look, context.Race.Info, fonts, TextPixels), context);
             picture.Draw(shown ? context : null);
         }
@@ -115,7 +115,7 @@ internal sealed class WebOutput
     private OverlayContext Cleaned(OverlayContext driver)
     {
         if (_cleaned?.Race != driver.Race) _cleaned = new OverlayContext(driver.Race);
-        (_cleaned.Heart, _cleaned.Garage) = (driver.Heart, driver.Garage);
+        _cleaned.Heart = driver.Heart;
         return _cleaned;
     }
 
