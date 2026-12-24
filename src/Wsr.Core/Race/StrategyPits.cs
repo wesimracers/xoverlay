@@ -41,7 +41,7 @@ internal sealed class StrategyPits(RaceState race)
     /// </summary>
     private const float StartAndLeave = 1.3f, UsualDrive = 30, BrakeAndLaunch = 2, UsualWayIn = 2.2f, UsualWayOut = 4.1f, UsualRoad = 7;
     /// <summary>A stop that took longer had another reason than fuel and tyres.</summary>
-    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, TellsApart = 5;
+    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, LateStep = 3, TellsApart = 5;
     private const int Kept = 200, KnownFrom = 2;
 
     private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
@@ -283,10 +283,10 @@ internal sealed class StrategyPits(RaceState race)
         // In iRacing only the list says what was done. Without it new tyres are a guess from the time the car stood.
         if (race.Frame.Sim != Sim.IRacing || race.Pits.SeesCrew)
         {
-            // What is left over is his own: stopping on the marks, waking up when the crew is done. A single long sleep is no habit.
+            // What is left over is his own: stopping on the marks, waking up when the crew is done. Half of it comes from what was known before, and a single long sleep is no habit.
             var done = filled with { Tyres = !stop.NewTyres ? 0 : BitOperations.PopCount((uint)race.Pits.TyresChanged) is 1 or 2 ? 2 : 4 };
             var late = stop.StandSeconds - (Crew with { LitresPerSecond = now.LitresPerSecond, FourTyres = now.FourTyres, TyresBesideFuel = now.Together }).Stand(done);
-            now = now with { Late = now.Late + ((Math.Clamp(late, -LongestLate / 2, LongestLate) - now.Late) / 3) };
+            now = now with { Late = Math.Clamp(now.Late + (Math.Clamp(late - now.Late, -LateStep, LateStep) / 2), -LongestLate / 2, LongestLate) };
         }
         else if (!isMeasured) return;
         _crews = new CrewNote([.. _crews.Rules.Where(rule => !IsNow(rule)), now]) { GameBuild = race.Info.GameBuild };

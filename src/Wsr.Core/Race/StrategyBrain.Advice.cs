@@ -41,7 +41,7 @@ internal sealed partial class StrategyBrain
 
     private bool EnergyIsScarcer => _in.HasEnergy && _in.Energy.Level / _in.Energy.PerLap < _in.Fuel.Level / _in.Fuel.PerLap;
 
-    private char MarkOf(int tyres) => tyres < 0 ? TyreMark.Unknown : (TyreMark.KindOf(_in.Tyre) == TyreKind.Wet) == (tyres == 0) ? _in.Wet : _in.Dry;
+    private char MarkOf(int tyres) => tyres < 0 ? TyreMark.Unknown : IsWet(_in.Tyre) == (tyres == 0) ? _in.Wet : _in.Dry;
 
     /// <summary>
     /// A stop has to be made anyway, the track dries, and nobody has tried dry tyres yet. Will they be the quicker ones over the stint that
@@ -50,7 +50,7 @@ internal sealed partial class StrategyBrain
     private bool WillBeDry(int from, int until)
     {
         const float step = 600, halfWet = 3, perStep = 0.07f, most = 0.11f, worthIt = 5;
-        if (!_in.IsDrying || _in.Wetness == 0 || !float.IsNaN(_in.Gain) || TyreMark.KindOf(_in.Tyre) != TyreKind.Wet) return false;
+        if (!_in.IsDrying || _in.Wetness == 0 || !float.IsNaN(_in.Gain) || !IsWet(_in.Tyre)) return false;
         var won = 0f;
         for (var lap = from + 1; lap <= until; lap++) won += Math.Min(most, (halfWet - _in.Wetness + (lap * _in.Pace / step)) * perStep) * _in.Pace;
         return won > worthIt;
@@ -138,7 +138,7 @@ internal sealed partial class StrategyBrain
         if (waits && _in.Yellows > 0 && plan.First >= 0) return new Hinge(HingeKind.CautionWithinLaps, (other.First < 0 ? _worlds[0].Laps : other.First) + 1);
         if (waits && _in.Rain.Chance > 0.1f && plan.First >= 0) return new Hinge(HingeKind.RainWithinMinutes, MathF.Ceiling(((other.First < 0 ? _worlds[0].Laps : other.First) + 1) * _in.Pace / 60));
         if (other.Save > 0) return new Hinge(HingeKind.SaveLitresPerLap, other.Save * _in.Fuel.PerLap);
-        if (!float.IsNaN(_in.Gain) && _in.GainTrend > 0 && TyreMark.KindOf(_in.Tyre) == TyreKind.Wet && _in.Gain < 0) return new Hinge(HingeKind.DryWithinMinutes, MathF.Ceiling(-_in.Gain / _in.GainTrend * _in.Pace / 60));
+        if (!float.IsNaN(_in.Gain) && _in.GainTrend > 0 && IsWet(_in.Tyre) && _in.Gain < 0) return new Hinge(HingeKind.DryWithinMinutes, MathF.Ceiling(-_in.Gain / _in.GainTrend * _in.Pace / 60));
         // Both costs are straight lines over the fade of the tyres: where do they cross?
         var (problem, laps) = (_worlds[0].Problem, _worlds[0].Laps);
         const float step = 0.01f;

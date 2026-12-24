@@ -100,6 +100,25 @@ public sealed class StrategyRaceTests
     }
 
     [Fact]
+    public void While_the_game_does_not_show_his_car_the_plan_stays_as_it_is()
+    {
+        var (before, checks) = ((StopOption?)null, 0);
+        Play(DemoScript.Dry with { RaceSeconds = 6000 }, 1400, null, (race, _) =>
+        {
+            if (race.Frame.SessionTime < 1200) before = race.Strategy.Plan;
+            if (race.Frame.SessionTime is < 1202 or > 1238) return;
+            Assert.Same(before, race.Strategy.Plan);
+            Assert.True(race.Strategy.TryAsync(new PlanQuestion(2, null, null, null), CancellationToken.None).Result is null);
+            checks++;
+        }, static frame =>
+        {
+            // Without a car there is no lap either.
+            if (frame.SessionTime is > 1200 and < 1240) frame.PlayerCar = CarSample.Unknown;
+        });
+        Assert.True(before is { Stops.Count: > 0 } && checks > 30);
+    }
+
+    [Fact]
     public void A_lap_counter_that_runs_wild_for_a_moment_does_not_silence_him()
     {
         var race = Play(DemoScript.Dry, 1200, null, static (_, _) => { }, static frame => frame.PlayerCar.Lap = (int)frame.SessionTime == 800 ? 255 : frame.PlayerCar.Lap).Race;

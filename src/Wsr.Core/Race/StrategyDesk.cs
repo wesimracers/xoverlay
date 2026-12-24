@@ -333,10 +333,13 @@ public sealed partial class StrategyDesk : RaceModule
 
     private void ThinkAgain() => _dueAt = double.IsNaN(_dueAt) ? Race.Now + Settles : _dueAt;
 
-    /// <summary>Once per lap at the line, and when something important has happened. Not before the car is out of the pits and its stop is counted: until then that stop is still in the plan.</summary>
+    /// <summary>
+    /// Once per lap at the line, and when something important has happened. Not before the car is out of the pits and its stop is counted: until
+    /// then that stop is still in the plan. And not while the game does not show the car: nobody knows then which lap it is on.
+    /// </summary>
     private void Think(int me)
     {
-        if (Race.Pits[me] is { InLane: true } or { Visiting: true } && Race.Session is { IsRace: true, Racing: true }) return;
+        if (Race.Session is { IsRace: true, Racing: true } && (!Frame.PlayerCar.InWorld || Race.Pits[me] is { InLane: true } or { Visiting: true })) return;
         if (Race.Laps[me].Finished)
         {
             if (Plan is not null) Take(new StrategyAnswer());
@@ -377,7 +380,7 @@ public sealed partial class StrategyDesk : RaceModule
         if (answer.Plan is { Stops: [var stop, ..] }) _field.TakesTyres = stop.Tyres != Model.TyreMark.Unknown;
         NetPosition = _field.CountPlaces();
         Saving = isRace ? _saving.BillOf(answer) : null;
-        Next = isRace && answer.Plan is not null ? ComingUp() : [];
+        Next = isRace && answer.Plan is not null && _input is { } input ? ComingUp(input) : [];
         if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var first, ..] ? first.Lap : float.NaN);
         _begun |= isRace && Race.Session.Racing && Frame.HasPlayer && Frame.PlayerCar.LapsCompleted >= 1;
     }

@@ -24,6 +24,8 @@ internal sealed partial class StrategyBrain
     private const int Draws = 64;
     /// <summary>Seconds that a litre on board costs on a lap of 95 s, and the share of its time that the first full lap on new tyres takes longer.</summary>
     private const float LitreOnBoard = 0.0223f, ColdTyres = 0.006f;
+    /// <summary>Share of a lap that wet tyres cost on a dry road.</summary>
+    private const float WetInTheDry = 0.115f;
     /// <summary>Laps: a tank that is short of a whole lap by so little is good for it.</summary>
     private const float Hair = 0.02f;
     private const int FullestTank = 150, MostStates = 20000;
@@ -112,6 +114,10 @@ internal sealed partial class StrategyBrain
     /// <summary>The driver's own plan against the one we stand by, with the same luck. Null when nobody can say.</summary>
     public StopOption? Try(StrategyInput input, PlanQuestion question)
     {
+        // What wet tyres cost on a dry road is known. How dry ones go on a wet road nobody knows before somebody has tried.
+        var isNew = float.IsNaN(input.Gain) && input.Rain.Chance == 0;
+        if (isNew && question.Tyres == TyreKind.Dry && IsWet(input.Tyre)) return null;
+        if (isNew && question.Tyres == TyreKind.Wet && !IsWet(input.Tyre)) input = input with { Gain = -WetInTheDry * input.Pace };
         if (!Prepare(input)) return null;
         var normal = Ideas(_worlds, 0);
         var saving = SavingIdea(normal, out _);
@@ -207,7 +213,7 @@ internal sealed partial class StrategyBrain
             Yellows = _in.Yellows * _in.Pace / 3600, IsChanging = _in.IsChanging,
         };
         // Only dry tyres can run out.
-        if (_in.Sets == 0) unit = unit with { Sets = TyreMark.KindOf(_in.Tyre) == TyreKind.Wet ? (true, false) : (false, true) };
+        if (_in.Sets == 0) unit = unit with { Sets = IsWet(_in.Tyre) ? (true, false) : (false, true) };
         if (float.IsNaN(_in.Gain)) return unit;
         // Nobody can look far ahead: the trend of now counts for ten laps, then it stays as it is.
         var other = new float[11];
@@ -216,6 +222,9 @@ internal sealed partial class StrategyBrain
 
         static int Life(float left, int age) => float.IsNaN(left) ? int.MaxValue : age + (int)Math.Clamp(left, 0, 1000);
     }
+
+    /// <summary>A tyre that nobody knows is taken for a dry one.</summary>
+    private static bool IsWet(char tyre) => TyreMark.KindOf(tyre) == TyreKind.Wet;
 
     /// <summary>What is used up, and how much of it per second the crew fills in.</summary>
     private IEnumerable<(Supply Supply, float Rate)> Supplies()
@@ -241,15 +250,14 @@ internal sealed partial class StrategyBrain
     /// <summary>Dry tyres lose more and more from the first drops on; wet ones lose on a dry track.</summary>
     private StintProblem InRain(StintProblem problem, float from, int laps)
     {
-        const float wetInTheDry = 0.115f, wetInTheRain = 0.12f, dryInTheRain = 0.27f, perLap = 0.05f;
+        const float wetInTheRain = 0.12f, dryInTheRain = 0.27f, perLap = 0.05f;
         var (dry, wet) = (new float[laps + 1], new float[laps + 1]);
         for (var lap = 0; lap <= laps; lap++)
         {
             var rained = lap + 1 - from;
-            (dry[lap], wet[lap]) = rained > 0 ? (Math.Min(dryInTheRain, perLap * rained) * _in.Pace, wetInTheRain * _in.Pace) : (0, wetInTheDry * _in.Pace);
+            (dry[lap], wet[lap]) = rained > 0 ? (Math.Min(dryInTheRain, perLap * rained) * _in.Pace, wetInTheRain * _in.Pace) : (0, WetInTheDry * _in.Pace);
         }
-        var onWets = TyreMark.KindOf(_in.Tyre) == TyreKind.Wet;
-        return problem with { Laps = laps, OnMine = onWets ? wet : dry, OnOther = onWets ? dry : wet };
+        return problem with { Laps = laps, OnMine = IsWet(_in.Tyre) ? wet : dry, OnOther = IsWet(_in.Tyre) ? dry : wet };
     }
 
     // ---- ideas ----
@@ -296,7 +304,7 @@ internal sealed partial class StrategyBrain
                 if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
                 stops[i] = _buffer[..Math.Max(0, found)];
             }
-            cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
+            if (chance > 0) cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
         }
         return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(stops[0].Length, first) - YellowGain(worlds[0].Problem, stops[0]));
     }
@@ -407,7 +415,7 @@ internal sealed partial class StrategyBrain
     /// <summary>A kind of tyre as the planner says it, -1 for none and when there is no new set of it.</summary>
     private int TyresOf(TyreKind kind)
     {
-        var isOther = kind != TyreMark.KindOf(_in.Tyre) && _worlds[0].Problem.OnOther is not null;
+        var isOther = (kind == TyreKind.Wet) != IsWet(_in.Tyre) && _worlds[0].Problem.OnOther is not null;
         return kind == TyreKind.Unknown || !(isOther ? _worlds[0].Problem.Sets.Other : _worlds[0].Problem.Sets.Mine) ? -1 : isOther ? 1 : 0;
     }
 

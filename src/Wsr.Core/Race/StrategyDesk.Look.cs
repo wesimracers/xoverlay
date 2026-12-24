@@ -14,6 +14,8 @@ public sealed partial class StrategyDesk
     private const int GoalFromLap = 10, CleanLaps = 5;
     private const float OutOfReach = 60;
     private const int LapsAhead = 15;
+    /// <summary>No race is as long as that: a limit above it means "no limit".</summary>
+    private const int MostLaps = 2000;
     private const float SureEnough = 0.7f;
     /// <summary>Seconds after which the comparison of wet and dry tyres is surely the one for the tyres of now.</summary>
     private const double OldComparison = 8;
@@ -29,6 +31,7 @@ public sealed partial class StrategyDesk
         var me = Race.Me;
         if (me < 0 || Info.Driver(me) is not { } driver || IsGuess(Race.Fuel) || IsGuess(Race.Energy)) return null;
         var isRacing = Race.Session is { IsRace: true, Racing: true };
+        if (isRacing && !Frame.PlayerCar.InWorld) return null;
         var pace = _field.PaceOf(me) is > 0 and var own ? own : Race.Pace.Learned(driver.ClassId) is > 0 and var learned ? learned : driver.ReferenceLap * 1.04f;
         ref readonly var car = ref Frame.PlayerCar;
         var lap = isRacing ? Math.Max(1, car.Lap) : 1;
@@ -119,8 +122,8 @@ public sealed partial class StrategyDesk
         foreach (var session in Info.Sessions)
         {
             if (session.Kind != SessionKind.Race || session.Index <= Frame.SessionIndex) continue;
-            var laps = session.LapLimit > 0 ? session.LapLimit : session.TimeLimit > 0 ? (int)(session.TimeLimit / pace) + 1 : 0;
-            if (laps > 0 && laps < 2000) return session.LapLimit > 0 ? [new(laps, 1)] : [new(laps, 0.6f), new(laps + 1, 0.4f)];
+            var (timed, counted) = (session.TimeLimit > 0 ? (int)(session.TimeLimit / pace) + 1 : int.MaxValue, session.LapLimit > 0 ? session.LapLimit : int.MaxValue);
+            if (Math.Min(timed, counted) < MostLaps) return timed < counted ? [new(timed, 0.6f), new(timed + 1, 0.4f)] : [new(counted, 1)];
         }
         return [];
     }
@@ -221,43 +224,43 @@ public sealed partial class StrategyDesk
     // ---- what comes next ----
 
     /// <summary>For the strip of the next laps: only what is likely enough.</summary>
-    private List<NextMark> ComingUp()
+    private List<NextMark> ComingUp(StrategyInput input)
     {
         var marks = new List<NextMark>();
-        var (me, lap, last) = (Race.Me, Frame.PlayerCar.Lap, Frame.PlayerCar.Lap + LapsAhead - 1);
+        var (me, now, last) = (Race.Me, input.Lap + input.Share, input.Lap + LapsAhead - 1);
         if (Window is ( > 0, > 0) window && window.First <= last) marks.Add(new(NextKind.StopWindow, window.First, window.Last, me));
         if (Plan is { Stops: [var stop, ..] } && stop.Lap <= last) marks.Add(new(NextKind.PlannedStop, stop.Lap, stop.Lap, me));
-        AddRivals(marks, me, lap, last);
+        AddRivals(marks, input.Cars, me, now, last);
         if (Race.Finish.LapsTotal is > 0 and var total && Math.Min(total, Race.Finish.LapsTotalOther) <= last && Race.Finish.LapsTotalOther > 0)
             marks.Add(new(NextKind.LastLap, Math.Min(total, Race.Finish.LapsTotalOther), Math.Max(total, Race.Finish.LapsTotalOther), -1));
-        if (Race.Standings.Mine is { Rows: [var leader, ..] } && leader.Car != me && _field.Catch(leader.Car, me, LapsAhead) is { Trust: Trust.Estimated } comes) AddLapping(marks, leader.Car, me, lap, last, comes);
-        AddSun(marks, lap, last);
+        if (Race.Standings.Mine is { Rows: [var leader, ..] } && leader.Car != me && _field.Catch(leader.Car, me, LapsAhead) is { Trust: Trust.Estimated } comes) AddLapping(marks, leader.Car, me, now, last, comes);
+        AddSun(marks, input.Lap, last);
         return marks;
     }
 
     /// <summary>The two next in front and behind with everybody's stops counted.</summary>
-    private void AddRivals(List<NextMark> marks, int me, int lap, int last)
+    /// <param name="now">The running lap and how much of it is over.</param>
+    private void AddRivals(List<NextMark> marks, StrategyCar[] cars, int me, float now, int last)
     {
-        if (_input is null) return;
-        var others = _input.Cars.Where(car => !float.IsNaN(car.NetGap)).ToList();
+        var others = cars.Where(car => !float.IsNaN(car.NetGap)).ToList();
         foreach (var car in others.Where(car => car.NetGap > 0).OrderBy(car => car.NetGap).Take(2).Concat(others.Where(car => car.NetGap <= 0).OrderByDescending(car => car.NetGap).Take(2)))
         {
             var plan = _field.PlanOf(car.Car);
             if (float.IsNaN(plan.LapsUntilStop) || plan.Trust == Trust.Unknown) continue;
             // His laps are not mine: the bar is on the lap that I am on when he comes in, and on the two beside it.
-            var at = lap + (int)(Frame.PlayerCar.LapFraction + (plan.LapsUntilStop * _field.PaceOf(car.Car) / _field.PaceOf(me)));
-            if (at - 1 <= last && _field.StopsInBar(car.Car) >= SureEnough) marks.Add(new(NextKind.RivalStop, Math.Max(lap, at - 1), at + 1, car.Car));
+            var at = (int)(now + (plan.LapsUntilStop * _field.PaceOf(car.Car) / _field.PaceOf(me)));
+            if (at - 1 <= last && _field.StopsInBar(car.Car) >= SureEnough) marks.Add(new(NextKind.RivalStop, Math.Max((int)now, at - 1), at + 1, car.Car));
         }
     }
 
     /// <summary>When the leader of the class comes past: he has to win the rest of a lap.</summary>
-    private void AddLapping(List<NextMark> marks, int leader, int me, int lap, int last, in CatchForecast forecast)
+    private void AddLapping(List<NextMark> marks, int leader, int me, float now, int last, in CatchForecast forecast)
     {
         if (!(forecast.PerLap > 0)) return;
         var lead = -forecast.Gap / Race.Pace[me].Forecast;
         var laps = (MathF.Ceiling(lead) - lead) * Race.Pace[me].Forecast / forecast.PerLap;
-        if (laps < 1 || lap + laps > last || laps * 0.2f > 2) return;
-        marks.Add(new(NextKind.LeaderLapsMe, lap + (int)(Frame.PlayerCar.LapFraction + (laps * 0.8f)), lap + (int)(Frame.PlayerCar.LapFraction + (laps * 1.2f)), leader));
+        if (laps < 1 || now + laps > last || laps * 0.2f > 2) return;
+        marks.Add(new(NextKind.LeaderLapsMe, (int)(now + (laps * 0.8f)), (int)(now + (laps * 1.2f)), leader));
     }
 
     // ---- low sun ----
