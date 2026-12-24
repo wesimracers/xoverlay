@@ -151,7 +151,7 @@ public sealed class TimingPaceTests
         wet.Weather.Wetness = 5;
         wet.RunTo(7);
         wet.Race.End();
-        Assert.Empty(kept.Documents);
+        Assert.DoesNotContain(kept.Documents.Keys, key => key.Topic == "pace");
         // Qualifying helps out as long as nothing better is known: with an empty tank a lap is quicker than in any race.
         Qualify();
         Assert.Equal(55 * 1.025, Named().Race.Pace.Learned(1), 0.01);

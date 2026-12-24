@@ -100,10 +100,13 @@ public sealed class TimingFinishTests
     }
 
     /// <summary>Car 0 leads with laps of 60 seconds, car 1 follows 0.6 seconds behind, car 2 needs 70 seconds.</summary>
-    private static LapsStage Timed(double seconds, int player = 0, int limit = -1, Sim sim = Sim.IRacing)
+    private static LapsStage Timed(double seconds, int player = 0, int limit = -1, Sim sim = Sim.IRacing, byte wetness = 1)
     {
-        var stage = LapsStage.Started(3, sim);
-        stage.Step = 0.2;
+        var stage = new LapsStage(3, sim: sim, at: -0.3);
+        stage.Weather.Wetness = wetness;
+        foreach (var car in stage.Cars) car.Tyre = wetness > 1 ? 'W' : 'D';
+        stage.Run(12);
+        (stage.Phase, stage.Step) = (SessionPhase.Racing, 0.2);
         stage.Cars[2].LapTime = 70;
         var zero = stage.Time + seconds;
         stage.Info = stage.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "RACE", seconds, limit)] };
@@ -417,9 +420,8 @@ public sealed class TimingFinishTests
     [Fact]
     public void On_a_wet_track_the_safe_number_counts_with_one_that_dries()
     {
-        var stage = Timed(3600);
-        stage.Weather.Wetness = 4;
-        foreach (var car in stage.Cars) (car.LapTime, car.Tyre) = (66, 'W');
+        var stage = Timed(3600, wetness: 4);
+        foreach (var car in stage.Cars) car.LapTime = 66;
         stage.RunTo(8);
         // 51 minutes of 66 seconds, or after ten more minutes of 60 seconds.
         Assert.InRange(stage.Race.Finish.LapsTotal, 53, 55);
@@ -435,9 +437,8 @@ public sealed class TimingFinishTests
     [Fact]
     public void Changing_to_dry_tyres_does_not_shake_the_total()
     {
-        var stage = Timed(3600);
-        foreach (var car in stage.Cars) (car.LapTime, car.Tyre) = (66, 'W');
-        stage.Weather.Wetness = 2;
+        var stage = Timed(3600, wetness: 2);
+        foreach (var car in stage.Cars) car.LapTime = 66;
         stage.RunTo(8);
         var before = stage.Race.Finish.LapsTotal;
         foreach (var car in stage.Cars)
