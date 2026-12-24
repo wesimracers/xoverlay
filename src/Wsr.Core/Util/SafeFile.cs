@@ -1,9 +1,10 @@
 namespace Wsr.Core.Util;
 
-/// <summary>Files that survive a crash or power cut: written beside the old one, swapped in, the last good version kept as ".bak".</summary>
+/// <summary>Files that survive a crash or power cut: written beside the old one and swapped in, the last good version kept as ".bak".</summary>
 public static class SafeFile
 {
-    public static void Write(string path, ReadOnlySpan<byte> content)
+    /// <param name="keepOld">False when an old version does harm: a login that was already renewed, or a text the user has deleted.</param>
+    public static void Write(string path, ReadOnlySpan<byte> content, bool keepOld = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var fresh = path + ".new";
@@ -12,8 +13,8 @@ public static class SafeFile
             file.Write(content);
             file.Flush(flushToDisk: true);
         }
-        if (File.Exists(path)) File.Replace(fresh, path, path + ".bak", ignoreMetadataErrors: true);
-        else File.Move(fresh, path);
+        if (keepOld && File.Exists(path)) File.Replace(fresh, path, path + ".bak", ignoreMetadataErrors: true);
+        else File.Move(fresh, path, overwrite: true);
     }
 
     /// <summary>Reads the file, or its last good version when <paramref name="read"/> cannot make sense of it. Null when neither works.</summary>

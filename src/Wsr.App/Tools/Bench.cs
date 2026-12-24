@@ -15,7 +15,6 @@ internal static unsafe partial class Bench
     public static int Run(string folder)
     {
         Directory.CreateDirectory(folder);
-        User32.SetProcessDpiAwarenessContext(-4);
         Line($"aot={!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported} windows={Environment.OSVersion.Version} cpus={Environment.ProcessorCount}");
         Line($"start to here: {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms");
         Memory("empty process");

@@ -3,27 +3,44 @@ using Wsr.App.Native;
 using Wsr.App.Tools;
 using Wsr.Core.Util;
 
-return args switch
-{
-    ["--bench", var folder] => Bench.Run(folder),
-    _ => Start(args),
-};
+namespace Wsr.App;
 
-static int Start(string[] args)
+internal static class Program
 {
-    using var single = new Mutex(true, "wesimracers.running", out var first);
-    if (!first)
+    /// <summary>Clipboard, file dialogs and voices of Windows need a thread of this kind.</summary>
+    [STAThread]
+    private static int Main(string[] args)
     {
-        User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0);
-        return 0;
+        Shell32.OleInitialize(0);
+        return args switch
+        {
+            ["--bench", var folder] => Bench.Run(folder),
+            _ => Start(args),
+        };
     }
-    var folder = args is ["--data", var chosen, ..] ? chosen
-        : File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt")) ? Path.Combine(AppContext.BaseDirectory, "data")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
-    Log.Open(Path.Combine(folder, "logs"));
-    AppDomain.CurrentDomain.UnhandledException += (_, crash) => Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
-    User32.SetProcessDpiAwarenessContext(-4);
-    Log.Info($"wesimracers {typeof(AppHost).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
-    using var app = new AppHost(folder, demo: args.Contains("--demo"));
-    return app.Run(openWindow: app.FirstStart || args.Contains("--open"));
+
+    private static int Start(string[] args)
+    {
+        using var single = new Mutex(true, "wesimracers.running", out var first);
+        if (!first)
+        {
+            User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0);
+            return 0;
+        }
+        var folder = FolderFor(args);
+        Log.Open(Path.Combine(folder, "logs"));
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
+        Log.Info($"wesimracers {typeof(AppHost).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
+        using var app = new AppHost(folder, demo: args.Contains("--demo"));
+        return app.Run(openWindow: app.FirstStart || args.Contains("--open"));
+    }
+
+    /// <summary>Where everything is kept: a chosen folder, beside the program when "portable.txt" lies there, or the usual place of this Windows user.</summary>
+    private static string FolderFor(string[] args)
+    {
+        if (args is ["--data", var chosen, ..]) return chosen;
+        var beside = AppContext.BaseDirectory;
+        return File.Exists(Path.Combine(beside, "portable.txt")) ? Path.Combine(beside, "data")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+    }
 }

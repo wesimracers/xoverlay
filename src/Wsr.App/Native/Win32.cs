@@ -188,9 +188,6 @@ internal static unsafe partial class User32
     [LibraryImport("user32")]
     public static partial uint GetDpiForWindow(nint window);
 
-    [LibraryImport("user32")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool SetProcessDpiAwarenessContext(nint context);
 }
 
 [StructLayout(LayoutKind.Sequential)]
