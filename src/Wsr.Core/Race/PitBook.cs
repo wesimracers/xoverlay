@@ -103,7 +103,7 @@ public sealed partial class PitBook : RaceModule
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
     public PitService TyresChanged => SeesCrew ? _changed : PitService.None;
 
-    internal bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
+    private bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -170,8 +170,8 @@ public sealed partial class PitBook : RaceModule
     /// <param name="stops">As the game counts them, -1 when it does not.</param>
     private void Miss(CarPits pits, ref Watch watch, int stops)
     {
-        // Who has gone while nobody looked may have stopped before.
-        var isUnsure = Race.Session.Away > LongAway && _started && (stops < 0 || stops != pits.Count);
+        // Who has gone while nobody looked may have stopped before. The game counts on also when it does not show the car.
+        var isUnsure = _started && (stops < 0 ? Race.Session.Away > LongAway : stops != pits.Count && !watch.Open);
         if (isUnsure) LoseTrack(pits, ref watch);
         if (isUnsure || stops >= 0) pits.Count = stops;
         if (!(Frame.SessionTime - watch.SeenAt > Blink)) return;

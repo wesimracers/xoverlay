@@ -16,19 +16,7 @@ public sealed class SmallCarPanelTests : IDisposable
     private readonly FakeWeb _web = new();
     private PdfOutcome _pdf = PdfOutcome.Good;
 
-    /// <summary>The shelf may still be writing its list in the background.</summary>
-    public void Dispose()
-    {
-        for (var tries = 0; Directory.Exists(_folder); tries++)
-            try
-            {
-                Directory.Delete(_folder, recursive: true);
-            }
-            catch (IOException) when (tries < 100)
-            {
-                Thread.Sleep(20);
-            }
-    }
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private string OwnFile => Path.Combine(_folder, "my-cars.json");
 

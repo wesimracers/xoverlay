@@ -21,7 +21,6 @@ public sealed class CockpitNowTests
     {
         const double formation = 12, laps = 162;
         var stage = new LapsStage(cars.Length + 1, at: -0.3);
-        stage.Race.WithoutStrategist();
         for (var i = 0; i < cars.Length; i++)
         {
             var lapTime = LapOf(cars[i].Class);

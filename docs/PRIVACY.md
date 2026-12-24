@@ -9,7 +9,6 @@
 | Numbers of the race and your question | The AI service you chose | Only while the engineer uses it. Your key, your contract with that company |
 | Driver names | The same AI service | Only while *Tell it the names of drivers* is on. Off: car numbers |
 | Your voice | The service that listens for you | Only while you hold the talk button |
-| What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
 | Your setup | The AI service you chose | Only when you talk about setups. Never a bought setup, unless you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
