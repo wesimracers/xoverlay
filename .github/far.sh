@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -20; dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "^  Failed |Error Message|Passed:|Total|^Expected|^Actual|^   Assert|Passed .*Views" -A2 | cut -c1-300 | head -60
+mkdir -p out; export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Tests.Words|FullyQualifiedName~FactsExamTests|FullyQualifiedName~FactsCalls' > out/log.txt 2>&1; grep -E 'error|Failed Wsr|Collection: |Passed:|Failed:' out/log.txt | cut -c1-1500 | head -60

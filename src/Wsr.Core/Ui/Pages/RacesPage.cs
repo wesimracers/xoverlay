@@ -28,6 +28,9 @@ public interface IPastRaces
     /// <summary>Copies it without names into the folder of the problem reports, and tells on another thread whether it worked.</summary>
     void CopyForOthers(SessionRecord session, Action<bool> done);
 
+    /// <summary>Saves a picture there and throws it away. The name is without an ending.</summary>
+    void SavePicture(string name, Surface picture, Action<bool> done);
+
     void Erase(SessionRecord session);
 
     void EraseAll();
@@ -117,6 +120,12 @@ public sealed class RacesPage : Page
         }
         using var card = ui.Card(_chosen == Now ? $"{session.Track}, now" : $"{session.Track}, {session.At:d MMMM yyyy}");
         if (_chosen != Now) DrawFacts(ui, session, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
+        if (session.Bills.Count > 0)
+        {
+            var line = ui.Take(ui.Px(28));
+            ui.LinkAt(line.X, line.Y, line.Height, "Where the time went", out var asked);
+            if (asked) (ui.Kept<AfterRacePage.Wish>().Race, ui.GoTo) = (session.Id, AfterRacePage.Name);
+        }
         ui.Space(8);
         ui.Heading2(_chosen == Now ? "Who is there" : "Who was there");
         ui.Paragraph(session.People.Count == 0 ? "Nobody else."
@@ -126,19 +135,19 @@ public sealed class RacesPage : Page
         ShowAll(ui, session.People.Count, ref _everybody);
         if (_chosen == Now) return;
         ui.Space(10);
-        var line = ui.Take(ui.Px(36));
+        var below = ui.Take(ui.Px(36));
         const string erase = "Erase this session";
         if (_sure != erase && memory.IsRecorded(session))
         {
-            var copy = line with { Width = ui.ButtonWidth("Copy without names", -1), Height = ui.Px(34) };
+            var copy = below with { Width = ui.ButtonWidth("Copy without names", -1), Height = ui.Px(34) };
             if (ui.ButtonAt(copy, "Copy without names", enabled: _copy != Copy.Running))
             {
                 _copy = Copy.Running;
                 memory.CopyForOthers(session, worked => _copy = worked ? Copy.Ready : Copy.Failed);
             }
-            line = Box.FromEdges(copy.Right + ui.Px(8), line.Y, line.Right, line.Bottom);
+            below = Box.FromEdges(copy.Right + ui.Px(8), below.Y, below.Right, below.Bottom);
         }
-        if (!AskFirst(ui, line, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
+        if (!AskFirst(ui, below, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
         _chosen = "";
         ui.Toast("Erased");
