@@ -15,7 +15,10 @@ internal sealed record Parts(RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<
         IReadOnlyList<IGameReader> readers = demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var loop = new RaceLoop(readers, NoKnowledge.Instance, host);
-        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage()];
-        return new Parts(loop, host, overlays, pages, []);
+        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
+        app.Offer<Core.Buttons.IButtonDesk>(buttons);
+        loop.Watch(buttons.Follow);
+        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage(), new Core.Ui.Pages.ButtonsPage()];
+        return new Parts(loop, host, overlays, pages, [buttons]);
     }
 }
