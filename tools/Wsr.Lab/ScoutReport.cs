@@ -75,13 +75,19 @@ internal static class ScoutReport
     /// <summary>A patch of 7.5% of the lap becomes slower at a random moment and place.</summary>
     private static void Planted(Tape tape, float longer)
     {
+        const int fewest = 20;
+        if (tape.Times.Count(time => tape.CountAt(time) >= fewest) < tape.Times.Count / 20)
+        {
+            Console.WriteLine($"slippery, {longer:P0} planted: not tried, there are hardly ever {fewest} cars on track");
+            return;
+        }
         var random = new Random(2);
         var (found, before, again) = (new List<double>(), 0, 0);
         for (var n = 0; n < Starts;)
         {
             var at = tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - Patience));
             var patch = new SlowPatch(at, random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
-            if (tape.CountAt(patch.At) < 20) continue;
+            if (tape.CountAt(patch.At) < fewest) continue;
             n++;
             var race = new RaceState(NoKnowledge.Instance);
             var (seen, arrived, news) = (double.NaN, double.NaN, new HashSet<double>());
