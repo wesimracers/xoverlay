@@ -20,7 +20,7 @@ public sealed partial class TyreBook : RaceModule
     private const float FewestLaps = 2, AgingLaps = 3;
 
     private readonly float[] _temps = new float[Zones], _tread = new float[Wheels], _atLine = new float[Wheels], _rates = new float[Wheels];
-    /// <summary>The last certain tread of each tyre and where it was certain: when it was fitted, or measured. Lost = what it has lost since then as far as we know.</summary>
+    /// <summary>The last certain tread of each tyre and where it was certain: when it was fitted, or measured; NaN when that is a guess. Lost = what it has lost since then as far as we know.</summary>
     private readonly (float Tread, double At, double Clock, double Lost)[] _certain = new (float, double, double, double)[Wheels];
     private TyreNote _note = new();
     private KnowledgeKey? _key;
@@ -43,7 +43,7 @@ public sealed partial class TyreBook : RaceModule
     public Reading Tread(Wheel wheel)
     {
         var (tread, at, clock, lost) = _certain[(int)wheel];
-        if (Live || float.IsNaN(tread)) return Aged(tread, clock);
+        if (float.IsNaN(tread)) return Reading.Unknown;
         var age = (float)(Race.Now - clock);
         if (_distance <= at) return new Reading(tread, Trust.Measured, age);
         return double.IsNaN(lost) ? new Reading(tread, Trust.Old, age) : new Reading((float)Math.Max(0, tread - lost), Trust.Estimated, age);
@@ -61,8 +61,8 @@ public sealed partial class TyreBook : RaceModule
     public Reading LapsLeft { get; private set; } = Reading.Unknown;
     /// <summary>Laps on the player's current tyres, -1 when unknown.</summary>
     public int Laps => LapsOf(Race.Me);
-    /// <summary>Laps since temperature and wear were last measured, 0 when live, -1 when we have not seen it yet.</summary>
-    public int LapsSinceReading => double.IsNaN(_readAt) ? -1 : Live ? 0 : Math.Max(0, (int)(_distance - _readFrom));
+    /// <summary>Laps since temperature and wear were last measured, -1 when we have not seen it yet.</summary>
+    public int LapsSinceReading => double.IsNaN(_readAt) ? -1 : Math.Max(0, (int)(_distance - _readFrom));
 
     public override void Reset()
     {
@@ -151,10 +151,11 @@ public sealed partial class TyreBook : RaceModule
         for (var wheel = 0; wheel < Wheels; wheel++)
         {
             var tread = Math.Min(player.TyreWear[wheel * 3], Math.Min(player.TyreWear[(wheel * 3) + 1], player.TyreWear[(wheel * 3) + 2]));
+            // Another tyre, or a teammate drives at his own PC and nothing is known here: then this lap teaches nothing.
+            if (!(tread <= _certain[wheel].Tread + NewTread)) _atLine[wheel] = float.NaN;
             if (!(tread >= 0) || (tread == _tread[wheel] && !Live)) continue;
             news = true;
             _tread[wheel] = tread;
-            if (Live && !(tread <= _certain[wheel].Tread + NewTread)) _atLine[wheel] = float.NaN;
             // What iRacing shows when we come is from before, and nobody knows which set it was.
             if (!Live && !_met) continue;
             var (before, at, _, _) = _certain[wheel];
@@ -166,17 +167,23 @@ public sealed partial class TyreBook : RaceModule
         _met = true;
     }
 
-    /// <summary>New tyres are whole. Which ones the crew has changed is only known after a stop that was driven; else all four are new.</summary>
+    /// <summary>
+    /// New tyres are whole. Out of the garage and at the start all four are new. In between the crew tells which ones; after a
+    /// teammate's stop in a race that is a guess, and such a set does not teach how fast tyres wear.
+    /// </summary>
     private void NoticeNewTyres(CarPits pits)
     {
         if (pits.TyresFrom == _tyresFrom) return;
         _tyresFrom = pits.TyresFrom;
         _agingTold = false;
-        if (Live) return;
-        var changed = double.IsNaN(pits.LeftAt) || Race.Pits.TyresChanged == PitService.None ? PitService.AllTyres : Race.Pits.TyresChanged;
+        if (Live && _readAt == Race.Now) return;
+        var hasLeft = !double.IsNaN(pits.LeftAt);
+        var changed = hasLeft ? Race.Pits.TyresChanged : PitService.None;
+        var isGuess = changed == PitService.None && hasLeft && Race.Session.IsRace;
+        if (changed == PitService.None) changed = PitService.AllTyres;
         for (var wheel = 0; wheel < Wheels; wheel++)
             if (_tyresFrom < 0) _certain[wheel] = (float.NaN, 0, 0, 0);
-            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, _distance, Race.Now, 0);
+            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, isGuess ? double.NaN : _distance, Race.Now, 0);
     }
 
     private void FollowLaps(ReadOnlySpan<LapRecord> laps)
