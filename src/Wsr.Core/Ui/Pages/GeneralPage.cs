@@ -47,6 +47,7 @@ public sealed class GeneralPage : Page
     private static readonly (int, string)[] Memory = [(256, "256 MB"), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (8192, "8 GB")];
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
     private string _sharingNote = "";
+    private string? _licences;
 
     public override string Title => "General";
     public override int Icon => Shapes.Gear;
@@ -70,11 +71,7 @@ public sealed class GeneralPage : Page
         using (ui.Card("Recording"))
         {
             changed |= ui.Toggle("Keep the data of my races", ref settings.Recording.On, "Only on this PC. The review, the engineer and everything the app learns need it.");
-            if (settings.Recording.On)
-            {
-                changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
-                changed |= OldTelemetry(ui, app);
-            }
+            if (settings.Recording.On) changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
         }
         using (ui.Card("About"))
         {
@@ -88,20 +85,17 @@ public sealed class GeneralPage : Page
                     changed = true;
                 }
                 changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
+                if (ui.More("Licences of others") && ui.Filter.Length == 0) ui.Paragraph(_licences ??= Licences(), UiTheme.Soft, ui.Small);
             }
         }
         if (changed) app.Save(ui.SameStep);
     }
 
-    private static bool OldTelemetry(Ui ui, IAppModel app)
+    /// <summary>The font and the parts of .NET inside the program ask that their texts travel with it.</summary>
+    private static string Licences()
     {
-        var (old, recording) = (app.Service<IOldTelemetry>(), app.Settings.Recording);
-        if (old.Found.Files == 0) return false;
-        var reads = recording.OldTelemetry == true;
-        var help = reads && old.State.Length > 0 ? old.State : $"What {old.Found.Games} wrote before this app came: it knows your fuel, corners and tracks. Read bit by bit, only while no game runs.";
-        if (!ui.Toggle("Learn from my old telemetry", ref reads, help)) return false;
-        recording.OldTelemetry = reads;
-        return true;
+        using var text = new StreamReader(typeof(GeneralPage).Assembly.GetManifestResourceStream("Licences.txt")!);
+        return text.ReadToEnd();
     }
 
     private void DrawSharing(Ui ui, IAppModel app)

@@ -36,10 +36,6 @@ internal static unsafe partial class Shell32
 
     [LibraryImport("ole32")]
     public static partial int OleInitialize(nint reserved);
-
-    /// <summary>Whether the user wants to be left alone: 2 to 4 = a program fills his screen.</summary>
-    [LibraryImport("shell32")]
-    public static partial int SHQueryUserNotificationState(out int state);
 }
 
 internal static unsafe partial class User32
