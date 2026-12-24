@@ -97,13 +97,34 @@ internal static class Planted
         ],
     };
 
-    public static void Set<T>(object module, string name, T value) => module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!.SetValue(module, value);
+    public static void Set<T>(object module, string name, T value)
+    {
+        var property = module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!;
+        if (property.SetMethod is not null) property.SetValue(module, value);
+        // The strategist only passes on where the field stands.
+        else Set(Inside(module, "_field"), name, value);
+    }
 
     /// <summary>The part of a module that keeps a conclusion for it.</summary>
     public static object Inside(object module, string field) => module.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(module)!;
 
     /// <summary>The strategist sleeps: in his place the test says what he says, and nothing changes behind its back.</summary>
-    public static void Silence(RaceState race) => race.WithoutStrategist();
+    public static void Silence(RaceState race)
+    {
+        var modules = (RaceModule[])Inside(race, "_modules");
+        modules[Array.IndexOf(modules, race.Strategy)] = new Asleep(race);
+    }
+
+    private sealed class Asleep(RaceState race) : RaceModule(race)
+    {
+        public override void Reset()
+        {
+        }
+
+        public override void Update()
+        {
+        }
+    }
 
     /// <summary>A plan like the one a simulated driver follows: he comes in on the last lap his fuel allows.</summary>
     public static void Strategy(RaceState race)
