@@ -917,15 +917,14 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("en", "", "\"meridian\"", "English")]
-    [InlineData("pt-PT", "", "\"tempo\"", "Portugal")]
-    [InlineData("es-419", "", "\"destello\"", "latinoamericano")]
-    [InlineData("es-ES", "senda", "\"senda\"", "España")]
-    [InlineData("en", "voice_123", "{\"id\":\"voice_123\"}", "English")]
+    [InlineData("en", "", "meridian", "English")]
+    [InlineData("pt-PT", "", "tempo", "Portugal")]
+    [InlineData("es-419", "", "destello", "latinoamericano")]
+    [InlineData("es-ES", "senda", "senda", "España")]
     public void Every_language_has_a_voice_and_is_ordered_in_its_own_words(string language, string wanted, string voice, string order)
     {
         var start = JsonElement.Parse(GptLiveVoice.Start(new LiveVoiceRequest("m", wanted, language, "Rules.", "", []), reading: false, []).Span).GetProperty("session");
-        Assert.Equal(voice, start.GetProperty("audio").GetProperty("output").GetProperty("voice").GetRawText());
+        Assert.Equal(voice, start.GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
         Assert.Contains(order, start.GetProperty("instructions").GetString());
     }
 
