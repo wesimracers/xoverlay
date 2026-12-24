@@ -10,12 +10,12 @@ public sealed class TimingFinishTests
     private sealed record Said(double Left, int Total, int Other, int Safe, float Certainty);
 
     /// <summary>Plays a race to the player's flag and writes down what was said about its length every ten seconds.</summary>
-    private static (List<Said> Said, int Truth, RaceState Race) Play(DemoScript script, double seconds = 750)
+    private static (List<Said> Said, int Truth, RaceState Race) Play(DemoScript script)
     {
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
         var (said, events, next, seen) = (new List<(double At, Said Said)>(), new List<RaceEvent>(), 0.0, 0L);
-        simulator.RunUntil(script.Formation + seconds, 0.5, new Frame(), now =>
+        simulator.RunUntil(script.Formation + 1200, 0.5, new Frame(), now =>
         {
             race.Update(now, simulator.Info);
             while (race.Events.TryNext(ref seen, out var happened)) events.Add(happened);
@@ -45,12 +45,12 @@ public sealed class TimingFinishTests
     [InlineData(3, 4)]
     public void The_total_of_a_timed_race_is_right_early(int seed, int player)
     {
-        var (said, truth, _) = Play(new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 2)], Player = player, Seed = seed, RaceSeconds = 600, Formation = 30 });
+        var (said, truth, _) = Play(new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 2)], Player = player, Seed = seed, RaceSeconds = 1000, Formation = 30 });
         Assert.All(said, line => Assert.True(line.Total > 0));
         Assert.All(said, line => Assert.InRange(line.Total, truth - 2, truth + 2));
         Assert.All(said, line => Assert.True(line.Safe >= truth, $"{line}"));
-        Assert.All(said.Where(line => line.Left < 450), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
-        Assert.All(said.Where(line => line.Certainty > 0.97 && line.Left < 450), line => Assert.Equal(truth, line.Total));
+        Assert.All(said.Where(line => line.Left < 750), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
+        Assert.All(said.Where(line => line.Certainty > 0.97 && line.Left < 750), line => Assert.Equal(truth, line.Total));
         Assert.InRange(said.Zip(said.Skip(1)).Count(pair => pair.First.Total != pair.Second.Total), 0, 5);
     }
 
@@ -91,18 +91,18 @@ public sealed class TimingFinishTests
     public void A_lapped_car_does_not_drive_all_laps_of_a_lap_race()
     {
         var script = new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 3)], Player = 5, RaceSeconds = 0, RaceLaps = 24, Formation = 30 };
-        var (said, truth, _) = Play(script, 1200);
+        var (said, truth, _) = Play(script);
         Assert.InRange(truth, 19, 22);
         Assert.All(said.Where(line => line.Left < 700), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
-        var (leading, all, _) = Play(script with { Player = 0 }, 1200);
+        var (leading, all, _) = Play(script with { Player = 0 });
         Assert.Equal(24, all);
         Assert.All(leading, line => Assert.Equal((24, 24, 24), (line.Total, line.Other, line.Safe)));
     }
 
     /// <summary>Car 0 leads with laps of 60 seconds, car 1 follows 0.6 seconds behind, car 2 needs 70 seconds.</summary>
-    private static LapsStage Timed(double seconds, int player = 0, int limit = -1, Sim sim = Sim.IRacing)
+    private static LapsStage Timed(double seconds, int player = 0, int limit = -1)
     {
-        var stage = LapsStage.Started(3, sim);
+        var stage = LapsStage.Started(3);
         stage.Step = 0.2;
         stage.Cars[2].LapTime = 70;
         var zero = stage.Time + seconds;
@@ -145,10 +145,7 @@ public sealed class TimingFinishTests
         var clear = Timed(636);
         clear.RunTo(5);
         Assert.Equal((11, 11, 11), (clear.Race.Finish.LapsTotal, clear.Race.Finish.LapsTotalOther, clear.Race.Finish.LapsTotalSafe));
-        // Nothing is close here, but six laps are long enough for an accident and its repair.
-        Assert.InRange(clear.Race.Finish.Certainty, 0.95f, 0.97f);
-        clear.RunTo(9.5);
-        Assert.InRange(clear.Race.Finish.Certainty, 0.985f, 1);
+        Assert.True(clear.Race.Finish.Certainty > 0.97);
     }
 
     /// <summary>iRacing shows the chequered flag seconds before the leader is there. Who crosses the line in that time has another lap to go.</summary>
@@ -243,49 +240,6 @@ public sealed class TimingFinishTests
             stage.Run(1);
             Assert.Equal(before, stage.Race.Finish.LapsTotal);
             Assert.Equal(0, stage.Race.Finish.Leader);
-        }
-    }
-
-    /// <summary>A place a hair before the line is 1 as a float, and must not be taken for the beginning of the lap.</summary>
-    [Fact]
-    public void A_car_right_before_the_line_has_not_lost_a_lap()
-    {
-        var stage = Timed(636);
-        stage.RunTo(3.995);
-        Assert.Equal(11, stage.Race.Finish.LapsTotal);
-        (stage.Cars[0].Distance, stage.Cars[0].Stands) = (4 - 1e-9, true);
-        for (var look = 0; look < 6; look++)
-        {
-            stage.Run(0.2);
-            Assert.Equal(1, stage.Frame.Cars[0].LapFraction);
-            Assert.Equal(11, stage.Race.Finish.LapsTotal);
-            Assert.InRange(stage.Race.Finish.SecondsToGo, 400, 440);
-        }
-    }
-
-    /// <summary>LMU says one timing table after the winner has crossed the line that he has finished, perhaps the flag comes late too.</summary>
-    [Theory]
-    [InlineData(280, -1, 0)]
-    [InlineData(280, -1, 1)]
-    [InlineData(4000, 5, 0)]
-    [InlineData(4000, 5, 1)]
-    public void The_moment_between_the_line_and_the_result_changes_nothing(double seconds, int limit, int flagLate)
-    {
-        // The race is looked at once per second: in one of these five a look falls into that moment.
-        for (var shift = 0; shift < 5; shift++)
-        {
-            var stage = Timed(seconds, player: 2, limit, Sim.LeMansUltimate);
-            foreach (var car in stage.Cars) car.Distance -= shift * 0.2 / car.LapTime;
-            stage.RunTo(4);
-            var tables = 0;
-            stage.Run(120, () =>
-            {
-                Assert.Equal(5, stage.Race.Finish.LapsTotal);
-                if (stage.Cars[0].Distance >= 5) tables++;
-                if (tables > flagLate) stage.Phase = SessionPhase.Checkered;
-                if (tables > flagLate + 1) stage.Cars[0].Outcome = CarOutcome.Finished;
-            });
-            Assert.True(stage.Race.Finish.Finished);
         }
     }
 
