@@ -234,7 +234,7 @@ public sealed class DayOneHoleTests
         stage.Run(8);
         DriveOut(stage, Rival);
         stage.RunTo(2.2, Rival);
-        Assert.Equal((0, true, 2), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
+        Assert.Equal((0, true, 2, 0), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps, stage.Pits(Rival).TyresFrom));
     }
 
     /// <summary>Nobody saw the own car stand, but there is more in the tank than before.</summary>
