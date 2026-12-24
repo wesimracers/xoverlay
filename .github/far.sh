@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-for i in 1 2 3; do dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --filter "FullyQualifiedName~OpenAi" --logger "console;verbosity=minimal" 2>&1 | grep -vE "Passed Wsr|^$" | tail -12; done
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; for s in busy lmu; do $L overlays out/$s.png scene=$s scale=1.27 only=relative; done

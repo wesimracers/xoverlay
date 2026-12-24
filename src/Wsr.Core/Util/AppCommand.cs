@@ -6,9 +6,7 @@ public enum CommandKind : byte
     None,
     // Overlays
     /// <summary>Shows or hides one for now, also when it is off in the settings. Never stored, forgotten when the session or the layout changes. Argument: overlay id.</summary>
-    ToggleOverlay, ToggleAllOverlays,
-    /// <summary>Starts or ends moving the overlays on the screen. Argument: name of the layout, <see cref="AppCommand.NormalLayout"/>, or empty for the one in use.</summary>
-    EditLayout,
+    ToggleOverlay, ToggleAllOverlays, EditLayout,
     /// <summary>Argument: name of the layout, "&lt;next&gt;", or empty for the automatic choice.</summary>
     SwitchLayout,
     // Engineer
@@ -30,15 +28,11 @@ public enum CommandKind : byte
     OpenSettings, ToggleButtons,
     /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
     SaveEvidence, StartRecording, StopRecording, Quit,
-    /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>
-    StartAgain,
 }
 
 /// <param name="Released">The button of a held command was let go.</param>
 public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
 {
-    public const string NormalLayout = "<normal>";
-
     /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
     public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
 
