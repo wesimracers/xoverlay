@@ -277,12 +277,19 @@ public sealed partial class Ui
     private string _cardTitle = "";
     private Box _reveal;
 
+    /// <summary>How far the page is scrolled down.</summary>
+    public float ScrollOffset { get; private set; }
+
+    /// <summary>Set it while drawing to go somewhere else on the page, for example to the top when the page shows something new.</summary>
+    public float? ScrollTo { get; set; }
+
     /// <summary>A part of the page with its own scroll position. Everything until dispose scrolls.</summary>
     /// <param name="widest">In a wider view the content stands in the middle: the eye loses a line that runs across a large monitor. 0 = no limit.</param>
     public Scoped Scroll(string name, Box view, int widest = 0)
     {
         var id = Id(name);
         _scroll.TryGetValue(id, out var offset);
+        ScrollOffset = offset;
         _regions.Push(_region);
         var room = view.Width - Px(12);
         var width = widest > 0 ? Math.Min(room, widest) : room;
@@ -312,6 +319,7 @@ public sealed partial class Ui
             else if (_reveal.Bottom > view.Bottom) offset += _reveal.Bottom - view.Bottom + Px(16);
             _reveal = default;
         }
+        if (ScrollTo is { } wish) (offset, ScrollTo) = (wish, null);
         if (most > 0)
         {
             var track = new Box(view.Right - Px(8), view.Y + Px(2), Px(6), view.Height - Px(4));
