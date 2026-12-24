@@ -106,7 +106,8 @@ internal sealed partial class StrategyBrain
         return seconds;
     }
 
-    private float FillSeconds(in PlannedStop stop) => Math.Max(stop.Fuel > 0 ? _in.Crew.FuelHose + (stop.Fuel / _in.Crew.LitresPerSecond) : 0, stop.Energy > 0 ? _in.Crew.EnergyHose + (stop.Energy / 100 / _in.Crew.EnergyPerSecond) : 0);
+    private float FillSeconds(in PlannedStop stop) =>
+        Math.Max(stop.Fuel > 0 ? _in.Crew.FuelHose + (stop.Fuel / _in.Crew.LitresPerSecond) : 0, stop.Energy > 0 ? _in.Crew.EnergyHose + (stop.Energy / 100 / _in.Crew.EnergyPerSecond) : 0);
 
     private int FreeTyresAt(StopOption plan)
     {
@@ -140,7 +141,7 @@ internal sealed partial class StrategyBrain
         var (problem, laps) = (_worlds[0].Problem, _worlds[0].Laps);
         const float step = 0.01f;
         float Slope(Idea idea) => ((problem with { Fade = problem.Fade + step }).CostOf(idea.Likely, laps) - problem.CostOf(idea.Likely, laps)) / step;
-        if (other.Save > 0 || plan.Save > 0) return default;
+        if (plan.Save > 0) return default;
         var fade = problem.Fade + ((other.Cost - plan.Cost) / (Slope(plan) - Slope(other)));
         var lost = fade * Math.Min(problem.Full, laps);
         return fade > problem.Fade && lost < 5 ? new Hinge(HingeKind.SlowerThanSecondsPerLap, lost) : default;
@@ -179,7 +180,8 @@ internal sealed partial class StrategyBrain
         {
             letters.Add(('A', chosen));
             if (options.Find(option => option.Stops.Count != chosen.Stops.Count && Math.Abs(option.Cost - chosen.Cost) <= WorthAgreeing) is { } other) letters.Add(('B', other));
-            if (_worlds[0].Problem.OnOther is not null && options.Find(option => option.Stops.Count == chosen.Stops.Count && !KindsOf(option).SequenceEqual(KindsOf(chosen))) is { } tyres) letters.Add((letters.Count == 1 ? 'B' : 'C', tyres));
+            var tyres = _worlds[0].Problem.OnOther is null ? null : options.Find(option => option.Stops.Count == chosen.Stops.Count && KindsOf(option) != KindsOf(chosen));
+            if (tyres is not null) letters.Add((letters.Count == 1 ? 'B' : 'C', tyres));
             return letters;
         }
         var cheapest = Math.Min(plan.Cost, options.Count > 0 ? plan.Cost - chosen.Cost : plan.Cost);

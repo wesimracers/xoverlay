@@ -26,6 +26,8 @@ internal sealed partial class StrategyBrain
     /// <summary>What costs so many seconds more is no choice any more.</summary>
     private const float WorthALook = 45;
     private const int Draws = 64;
+    /// <summary>Seconds that a litre on board costs on a lap of 95 s, and the share of its time that the first full lap on new tyres takes longer.</summary>
+    private const float LitreOnBoard = 0.0223f, ColdTyres = 0.006f;
     /// <summary>Laps: a tank that is short of a whole lap by so little is good for it.</summary>
     private const float Hair = 0.02f;
     private const int FullestTank = 150, MostStates = 20000;
@@ -143,7 +145,8 @@ internal sealed partial class StrategyBrain
         {
             // Three ways: it stays dry, it rains as early as it can, or as late as it can.
             var (chance, likely) = (input.Rain.Chance, input.Lengths[0].Laps - input.Lap);
-            _worlds = [.. new[] { (float.NaN, 1 - chance), (input.Rain.Earliest, chance / 2), (input.Rain.Latest, chance / 2) }.OrderByDescending(way => way.Item2).Select(way => new World(Next(), InRain(problem, way.Item1, likely), likely, way.Item2))];
+            (float From, float Chance)[] ways = [(float.NaN, 1 - chance), (input.Rain.Earliest, chance / 2), (input.Rain.Latest, chance / 2)];
+            _worlds = [.. ways.OrderByDescending(way => way.Chance).Select(way => new World(Next(), InRain(problem, way.From, likely), likely, way.Chance))];
             // Three times as much to work out, so one stop more than needed has to do.
             foreach (var world in _worlds) world.Planner.Solve(world.Problem, Math.Max(0, CountsFor(world.Problem) - 1));
         }
@@ -188,7 +191,7 @@ internal sealed partial class StrategyBrain
             Laps = Math.Max(0, _in.Lengths[0].Laps - _in.Lap), Range = (int)Math.Clamp(range + Hair, 0, most), Full = (int)Math.Clamp(full + Hair, 1, most),
             Age = Math.Max(0, _in.TyreAge) + 1, Life = Life(_in.TyreLife, _in.TyreAge + 1), NewLife = Life(_in.NewTyreLife, 0),
             Lane = _in.Drive + _in.Extra + _in.Late + _in.Crew.FuelHose, FillLap = fill, FourTyres = _in.Crew.FourTyres, Together = _in.Crew.TyresBesideFuel,
-            Fade = _in.Fade, Weight = 0.0223f * second * _in.Fuel.PerLap, Warming = _in.Pace * 0.006f,
+            Fade = _in.Fade, Weight = LitreOnBoard * second * _in.Fuel.PerLap, Warming = _in.Pace * ColdTyres,
             Waiting = (_in.Yellows * _in.Pace / 3600 * underYellow) + (_in.IsChanging ? ChangingTrack : 0), WaitingMost = (_in.Yellows > 0 ? underYellow : 0) + (_in.IsChanging ? ChangingMost : 0),
         };
         if (_in.Sets == 0) unit = unit with { FourTyres = 1000 };
@@ -286,7 +289,7 @@ internal sealed partial class StrategyBrain
 
     private static Idea? Cheapest(IEnumerable<Idea> ideas) => ideas.MinBy(idea => idea.Cost);
 
-/// <summary>The same idea: as many stops, on the same kinds of tyres. On which lap is a detail.</summary>
+    /// <summary>The same idea: as many stops, on the same kinds of tyres. On which lap is a detail.</summary>
     private static bool IsSame(Idea one, Idea other) => one.Likely.Length == other.Likely.Length && KindsOn(one).SequenceEqual(KindsOn(other));
 
     private static int[] KindsOn(Idea idea)

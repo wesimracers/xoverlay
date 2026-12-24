@@ -126,7 +126,8 @@ internal sealed class StrategyFilm
         {
             var (facts, cars, info) = _frames[i];
             // The old app did not write down these three.
-            _frames[i] = (facts, cars, info with { Sessions = [.. info.Sessions.Select(session => session with { TimeLimit = length })], PlayerCar = info.PlayerCar with { TankLitres = Tank }, Rules = info.Rules with { SeriesTag = "IMSA" } });
+            var sessions = info.Sessions.Select(session => session with { TimeLimit = length }).ToArray();
+            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = Tank }, Rules = info.Rules with { SeriesTag = "IMSA" } });
         }
     }
 

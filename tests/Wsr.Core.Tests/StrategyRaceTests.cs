@@ -17,7 +17,7 @@ public sealed class StrategyRaceTests
         var notes = new Notebook();
         notes.Save(new KnowledgeKey("pit-loss", script.Sim, "demo-park"), new LaneNote(19.5f, 0, 0.3f, 40), StrategyJson.Default.LaneNote);
         foreach (var type in script.Field)
-            notes.Save(new KnowledgeKey("pit-crew", script.Sim, "", type.Class.CarPath), new CrewNote([new CrewRule(script.Sim == Sim.IRacing ? script.SeriesTag : "", false, 2.18f, script.TyreSeconds, false, script.Sim == Sim.IRacing ? 1.3f : 0)]), StrategyJson.Default.CrewNote);
+            notes.Save(new KnowledgeKey("pit-crew", script.Sim, "", type.Class.CarPath), new CrewNote([new CrewRule(script.SeriesTag, false, 2.18f, script.TyreSeconds, false, 1.3f)]), StrategyJson.Default.CrewNote);
         return notes;
     }
 
@@ -47,7 +47,9 @@ public sealed class StrategyRaceTests
         {
             var desk = race.Strategy;
             if (desk.Plan is not null && double.IsNaN(spoke)) spoke = race.Frame.PlayerCar.RaceDistance;
-            if (desk.Plan is null) Assert.True(desk is { Options.Count: 0, Window: (-1, -1), Doors.Count: 0, Next.Count: 0, Saving: null } && float.IsNaN(desk.LitreWorth) && desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
+            if (desk.Plan is not null) return;
+            Assert.True(desk is { Options.Count: 0, Window: (-1, -1), Doors.Count: 0, Next.Count: 0, Saving: null, FreeTyres: 0 });
+            Assert.True(float.IsNaN(desk.LitreWorth) && desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
         });
         Assert.InRange(spoke, 1, 4);
     }
@@ -189,5 +191,24 @@ public sealed class StrategyRaceTests
             Assert.False(race.Strategy.PlanOf(3).Damaged);
         });
         Assert.True(damaged);
+    }
+
+    [Fact]
+    public void Who_only_watches_can_ask_about_everybody()
+    {
+        var asked = 0;
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry));
+        simulator.RunUntil(900, 1, new Frame(), frame =>
+        {
+            frame.PlayerIndex = -1;
+            race.Update(frame, simulator.Info);
+            for (var car = 0; car < frame.CarCount; car++)
+            {
+                asked += race.Strategy.PlanOf(car).Trust == Trust.Unknown && float.IsNaN(race.Strategy.PlanOf(car).NetGap) ? 1 : 0;
+                _ = race.Strategy.Catch(car, 0);
+            }
+            Assert.Null(race.Strategy.Plan);
+        });
+        Assert.True(asked > 0);
     }
 }

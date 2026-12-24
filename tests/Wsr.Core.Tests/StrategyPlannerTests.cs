@@ -23,7 +23,8 @@ public sealed class StrategyPlannerTests
         var dice = new Random(seed);
         var problem = new StintProblem
         {
-            Laps = 8, Range = dice.Next(0, 5), Full = dice.Next(4, 7), Age = dice.Next(2, 12), Life = 10, NewLife = 5, Lane = 15 + dice.Next(20), FillLap = 0.5f + dice.NextSingle(), FourTyres = 5 + dice.Next(20), Together = seed % 2 == 0,
+            Laps = 8, Range = dice.Next(0, 5), Full = dice.Next(4, 7), Age = dice.Next(2, 12), Life = 10, NewLife = 5,
+            Lane = 15 + dice.Next(20), FillLap = 0.5f + dice.NextSingle(), FourTyres = 5 + dice.Next(20), Together = seed % 2 == 0,
             Fade = 0.2f * dice.NextSingle(), Weight = 0.1f * dice.NextSingle(), Warming = 1, OnOther = seed % 3 == 0 ? null : [.. Enumerable.Range(0, 8).Select(lap => 3f - lap)],
         };
         var planner = new StrategyPlanner();

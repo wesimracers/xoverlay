@@ -85,7 +85,8 @@ internal sealed class StrategySaving(RaceState race)
     private NormalUse? NormalNow()
     {
         if (_laps.Count < Few) return Known();
-        List<float> uses = [.. _laps.Where(lap => lap is { Tyre: TyreKind.Dry, Use: > 0 }).Select(lap => lap.Use).Order()], coasting = [.. _laps.Where(lap => lap is { Tyre: TyreKind.Dry, Coasting: >= 0 }).Select(lap => lap.Coasting).Order()];
+        List<float> uses = [.. _laps.Where(lap => lap is { Tyre: TyreKind.Dry, Use: > 0 }).Select(lap => lap.Use).Order()];
+        List<float> coasting = [.. _laps.Where(lap => lap is { Tyre: TyreKind.Dry, Coasting: >= 0 }).Select(lap => lap.Coasting).Order()];
         var now = new NormalUse(uses.Count == 0 ? float.NaN : uses[uses.Count * 4 / 5], coasting.Count == 0 ? float.NaN : coasting[coasting.Count / 5], uses.Count);
         return Known() is { } known ? now with { PerLap = float.MaxNumber(now.PerLap, known.PerLap), Coasting = float.MinNumber(now.Coasting, known.Coasting) } : now;
     }

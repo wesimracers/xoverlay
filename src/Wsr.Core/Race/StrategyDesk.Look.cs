@@ -15,7 +15,6 @@ public sealed partial class StrategyDesk
     private const float OutOfReach = 60;
     private const int LapsAhead = 15;
     private const float SureEnough = 0.7f;
-
     /// <summary>Seconds after which the comparison of wet and dry tyres is surely the one for the tyres of now.</summary>
     private const double OldComparison = 8;
 
@@ -92,9 +91,9 @@ public sealed partial class StrategyDesk
     private RaceLength[] Steady(List<RaceLength> lengths, int lap)
     {
         const int longEnough = 2;
-        const float stillPossible = 0.2f;
+        const float stillPossible = 0.2f, certain = 0.97f;
         var likely = lengths[0].Laps;
-        if (likely == _reckoned || Math.Abs(likely - _reckoned) > 1) (_reckoned, _likelierSince) = (likely, int.MaxValue);
+        if (likely == _reckoned || Math.Abs(likely - _reckoned) > 1 || _reckoned < lap || Race.Finish.Certainty > certain) (_reckoned, _likelierSince) = (likely, int.MaxValue);
         else if (_likelierSince > lap) _likelierSince = lap;
         else if (lap - _likelierSince >= longEnough) (_reckoned, _likelierSince) = (likely, int.MaxValue);
         if (_reckoned == likely) return [.. lengths];
@@ -192,7 +191,8 @@ public sealed partial class StrategyDesk
 
     private bool GoalIsPossible(StrategyInput input, int me)
     {
-        if (!(input.Minutes * 60 >= ShortestRace) || !(input.Gone >= 1 / 3f) || input.Lap <= GoalFromLap || input.Yellow || Race.Weather.Track is not (TrackTrend.Steady or TrackTrend.Unknown) || Race.Pace[me].CleanLaps < CleanLaps) return false;
+        if (!(input.Minutes * 60 >= ShortestRace) || !(input.Gone >= 1 / 3f) || input.Lap <= GoalFromLap || Race.Pace[me].CleanLaps < CleanLaps) return false;
+        if (input.Yellow || Race.Weather.Track is not (TrackTrend.Steady or TrackTrend.Unknown)) return false;
         var (ahead, behind) = (-1, -1);
         var (gapAhead, gapBehind) = (float.PositiveInfinity, float.PositiveInfinity);
         foreach (var car in input.Cars)

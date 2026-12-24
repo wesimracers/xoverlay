@@ -31,8 +31,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// a tank was missing, counted from their longest stint, with this doubt. Where the energy can be seen there is less to guess.
     /// </summary>
     private const float Stretch = 0.17f, TankDoubt = 0.2f, EnergyStretch = 0.04f, EnergyTankDoubt = 0.05f;
-    /// <summary>Seconds that nobody knows of every stop of the others.</summary>
-    private const float StopNoise = 8;
+    /// <summary>Seconds that everybody stands longer than the work takes, and that nobody knows of every stop of the others.</summary>
+    private const float Lateness = 2, StopNoise = 8;
     private const int Soon = 3, MostStops = 60;
     /// <summary>A stop that is expected is never none.</summary>
     private const float FewestOwed = 0.05f;
@@ -219,7 +219,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     private double UntilTheFlag()
     {
         var finish = race.Finish;
-        if (finish.SecondsToGo >= 0) return Math.Max(0, finish.SecondsToGo - (finish.Leader == race.Me ? 0 : race.Pace[race.Me].Forecast / 2));
+        // The player finishes half a lap behind the winner, as far as anybody can say of any car.
+        if (finish.SecondsToGo >= 0) return Math.Max(0, finish.SecondsToGo - (race.Me < 0 || finish.Leader == race.Me ? 0 : race.Pace[race.Me].Forecast / 2));
         return race.Session.TimeLeft + 50;
     }
 
@@ -229,31 +230,32 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>Laps this car still has to drive after its own place now. In the pits and under a yellow it is a guess like everywhere.</summary>
     public float LapsToGo(int car) => (float)((UntilTheFlag() / PaceOf(car)) + 0.5);
 
-    public bool IsRacing(int car) => race.Session is { IsRace: true, Racing: true } && race.Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } && race.Status[car] is not (CarStatus.Gone or CarStatus.Disqualified or CarStatus.Finished) && race.Frame.Cars[car].LapsCompleted >= 0;
+    public bool IsRacing(int car) =>
+        race.Session is { IsRace: true, Racing: true } && race.Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } && race.Frame.Cars[car].LapsCompleted >= 0
+        && race.Status[car] is not (CarStatus.Gone or CarStatus.Disqualified or CarStatus.Finished);
 
     /// <summary>What he will do next. Cheap: everybody may ask in every frame.</summary>
     public RivalPlan PlanOf(int car)
     {
         if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown(car);
         ref readonly var sample = ref race.Frame.Cars[car];
-        var tank = _tanks[car];
-        var stint = race.Pits[car].StintLaps + (sample.InWorld ? sample.LapFraction : 0);
-        var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? sample.EnergyFraction * 100 / tank.Use : float.NaN;
-        var left = energy >= 0 ? energy : race.Pits[car].StintLaps < 0 ? float.NaN : (tank.Laps * _filled[car]) - stint;
+        var (tank, left) = (_tanks[car], LeftOf(car));
+        var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? left : float.NaN;
         var damaged = (sample.Flags & CarFlags.Repair) != 0 || race.Pace[car].Shift > race.Pace[car].Typical * 0.015f;
         var plan = RivalPlan.Unknown(car) with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
         var toGo = LapsToGo(car);
         if (float.IsNaN(left) || float.IsNaN(toGo) || !tank.Known) return plan;
-        var owed = Math.Max(FewestOwed, (toGo - left) / tank.Laps);
         // Nobody stops who gets home without.
-        var needs = StopsAgain(car, (toGo - left) / tank.Laps);
-        if (needs < 0.5f) owed = 0;
+        var need = (toGo - left) / tank.Laps;
+        var needs = StopsAgain(car, need);
+        var place = sample.InWorld ? sample.LapFraction : 0;
         var requested = (sample.Flags & CarFlags.PitRequested) != 0 && !race.Pits[car].InLane;
         // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
-        var empty = race.SameClass(car, race.Me) && _ownTank > 0 ? StrategyGap.Below(Soon + stint - (_ownTank * Thrifty * _filled[car]), OwnDoubt) : 0;
+        var empty = race.SameClass(car, race.Me) && _ownTank > 0 ? StrategyGap.Below(Soon + race.Pits[car].StintLaps + place - (_ownTank * Thrifty * _filled[car]), OwnDoubt) : 0;
         var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), empty);
-        var next = requested ? 1 - (sample.InWorld ? sample.LapFraction : 0) : needs < 0.5f ? float.NaN : Math.Max(left, 1);
-        return plan with { LapsUntilStop = next, StopSoon = soon, StopsOwed = owed, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
+        var isExpected = needs >= 0.5f;
+        var next = requested ? 1 - place : isExpected ? Math.Max(left, 1) : float.NaN;
+        return plan with { LapsUntilStop = next, StopSoon = soon, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
     }
 
     /// <summary>Chance of a stop within so many laps, for a car whose tank still holds so many, as far as anybody knows.</summary>
@@ -268,8 +270,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>Chance that the next stop comes within a lap and a half of the lap on which it is expected.</summary>
     public float StopsInBar(int car) => 1 - (2 * StrategyGap.Below(-1.5f, _tanks[car].Doubt)) - (Surprise * Math.Max(0, PlanOf(car).LapsUntilStop));
 
-    /// <summary>What a stop costs without the time that depends on the fuel, and what the crew needs for a full one.</summary>
-    private float Driving => pits.Drive + pits.Extra + 2;
+    /// <summary>What a stop costs before the crew has done anything.</summary>
+    private float Driving => pits.Drive + pits.Extra + Lateness;
 
     /// <summary>How long a car stands for such a share of a full tank. In the player's class the crew is the same as his.</summary>
     private float StandFor(int car, float share)
@@ -300,15 +302,17 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         return Math.Max(0, seconds - done) + penalties;
     }
 
-    /// <summary>Full tanks a car still needs to the flag, NaN when nobody can tell.</summary>
-    private float NeedOf(int car)
+    /// <summary>Laps the tank of a car still lasts, NaN when nobody can tell.</summary>
+    private float LeftOf(int car)
     {
         ref readonly var sample = ref race.Frame.Cars[car];
-        var tank = _tanks[car];
-        if (race.Pits[car].StintLaps < 0 && !(tank.Use > 0)) return float.NaN;
-        var left = tank.Use > 0 && sample.EnergyFraction >= 0 ? sample.EnergyFraction * 100 / tank.Use : (tank.Laps * _filled[car]) - race.Pits[car].StintLaps - (sample.InWorld ? sample.LapFraction : 0);
-        return (LapsToGo(car) - left) / tank.Laps;
+        var (tank, stint) = (_tanks[car], race.Pits[car].StintLaps);
+        if (tank.Use > 0 && sample.EnergyFraction >= 0) return sample.EnergyFraction * 100 / tank.Use;
+        return stint < 0 ? float.NaN : (tank.Laps * _filled[car]) - stint - (sample.InWorld ? sample.LapFraction : 0);
     }
+
+    /// <summary>Full tanks a car still needs to the flag, NaN when nobody can tell.</summary>
+    private float NeedOf(int car) => (LapsToGo(car) - LeftOf(car)) / _tanks[car].Laps;
 
     /// <summary>
     /// Chance that a car that misses so much of a tank comes in for it. The player's own plan tells something about his class: who misses as

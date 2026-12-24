@@ -1,37 +1,37 @@
 using System.Diagnostics;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Xunit.Abstractions;
 
 namespace Wsr.Core.Tests;
 
-public sealed class StrategySpeedTests(ITestOutputHelper output)
+/// <summary>He thinks once a lap on a thread of low priority: some milliseconds are nothing there, a tenth of a second would be felt.</summary>
+public sealed class StrategySpeedTests
 {
-    [Fact]
-    public void Speed()
+    [Theory]
+    [InlineData(34, 0, 15)]
+    [InlineData(100, 0, 40)]
+    [InlineData(100, 0.5f, 90)]     // three ways the race can go
+    [InlineData(200, 0, 40)]
+    [InlineData(800, 0, 40)]
+    public void A_whole_race_with_sixty_cars_is_thought_through_in_a_moment(int laps, float rain, double most)
     {
         var dice = new Random(3);
-        StrategyCar[] cars = [.. Enumerable.Range(0, 60).Select(i => new StrategyCar(i, 1 + (i % 3), 40, dice.NextSingle(), 0.03f, 95 + (i % 3 * 6) + dice.NextSingle(), 0, 3 + (i % 25), 2, 60, i % 3 == 2 ? 60 - (i * 2) : float.NaN))];
-        StrategyInput Of(int lap, int laps, float left) => new()
+        var input = new StrategyInput
         {
-            Lap = lap, Lengths = [new RaceLength(laps, 0.6f), new RaceLength(laps + 1, 0.3f), new RaceLength(laps + 2, 0.1f)], Pace = 107, Class = 3, ClassName = "GT3", Gone = 0.4f, Minutes = laps * 107 / 60f, Exit = 0.03f, GoalPossible = true,
-            Fuel = new Supply((left * 3) + 0.5f, 3, 90, 0.5f, 0.05f, 100), TyreAge = 5, Fade = 0.06f, FadeKnown = true, Tyre = 'D', Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10 }, Drive = 30, Late = 1.3f, LaneKnown = true, Cars = cars,
+            Lap = 5, Lengths = [new RaceLength(laps, 0.6f), new RaceLength(laps + 1, 0.3f), new RaceLength(laps + 2, 0.1f)], Pace = 107, Class = 3, ClassName = "GT3", Gone = 0.4f, Minutes = laps * 107 / 60f, Exit = 0.03f, GoalPossible = true,
+            Fuel = new Supply(75.5f, 3, 90, 0.5f, 0.05f, 100), TyreAge = 5, Fade = 0.06f, FadeKnown = true, Tyre = 'D', Rain = new RainAhead(rain, 10, 14),
+            Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10 }, Drive = 30, Late = 1.3f, LaneKnown = true,
+            Cars = [.. Enumerable.Range(0, 60).Select(i => new StrategyCar(i, 1 + (i % 3), 40, dice.NextSingle(), 0.03f, 95 + (i % 3 * 6) + dice.NextSingle(), 0, 3 + (i % 25), 2, 60, i % 3 == 2 ? 60 - (i * 2) : float.NaN))],
         };
-        (string, StrategyInput)[] cases = [("1 hour", Of(5, 34, 25)), ("3 hours", Of(5, 100, 25)), ("3 hours, wet or dry", Of(5, 100, 25) with { Gain = 0.5f }), ("3 hours, rain ahead", Of(5, 100, 25) with { Rain = new RainAhead(0.5f, 10, 14) }), ("6 hours", Of(5, 200, 25)), ("24 hours", Of(5, 800, 25))];
         var brain = new StrategyBrain();
-        foreach (var (name, input) in cases)
+        // Other tests run beside this one: the quickest of some tries is what it takes.
+        var least = double.PositiveInfinity;
+        for (var i = 0; i < 6; i++)
         {
-            brain.Solve(input);
-            var times = new List<double>();
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 20; i++)
-            {
-                var watch = Stopwatch.StartNew();
-                brain.Solve(input);
-                times.Add(watch.Elapsed.TotalMilliseconds);
-            }
-            times.Sort();
-            output.WriteLine($"TIME {name}: {times[10]:F1} ms in the middle, {times[^1]:F1} at most, {(GC.GetAllocatedBytesForCurrentThread() - before) / 20 / 1024} KB; {brain.Solve(input).Options.Count} options");
+            var watch = Stopwatch.StartNew();
+            Assert.NotNull(brain.Solve(input).Plan);
+            least = Math.Min(least, watch.Elapsed.TotalMilliseconds);
         }
+        Assert.InRange(least, 0, most);
     }
 }

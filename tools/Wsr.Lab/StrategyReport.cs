@@ -146,7 +146,9 @@ internal sealed class StrategyReport
         var (off, lap) = (gap - said.GapAhead, race.Pace[me].Typical);
         off -= MathF.Round(off / lap) * lap;
         _exits.Add((place - said.ClassPosition, off, said.PitLoss - stop.LaneSeconds));
-        if (shows) _shown.Add($"EXIT car {me} L{stop.Lap}: said P{said.ClassPosition}, {said.GapAhead:F1} s behind car {said.CarAhead}; was P{place}, gap {off:F1} s off; said loss {said.PitLoss:F1} s, in the lane {stop.LaneSeconds:F1} s, stood {stop.StandSeconds:F1} s");
+        if (shows)
+            _shown.Add($"EXIT car {me} L{stop.Lap}: said P{said.ClassPosition}, {said.GapAhead:F1} s behind car {said.CarAhead}; was P{place}, gap {off:F1} s off; "
+                + $"said loss {said.PitLoss:F1} s, in the lane {stop.LaneSeconds:F1} s, stood {stop.StandSeconds:F1} s");
     }
 
     // ---- what came true ----
@@ -194,7 +196,8 @@ internal sealed class StrategyReport
             passes.Add((said.Said.Chance, gap < 0));
         }
         if (errors.Count < 20) return;
-        Console.WriteLine($"gaps after {laps,2} laps: {errors.Count} checked, off by {Middle(errors.Select(Math.Abs)):F1}% of a lap in the middle, in the 80% range {Share(inside, errors.Count)}; who is in front: {Scored(passes)}");
+        Console.WriteLine($"gaps after {laps,2} laps: {errors.Count} checked, off by {Middle(errors.Select(Math.Abs)):F1}% of a lap in the middle, "
+            + $"in the 80% range {Share(inside, errors.Count)}; who is in front: {Scored(passes)}");
     }
 
     private void PrintCatches(RaceState race, Dictionary<(int, int), double> line)
@@ -246,7 +249,8 @@ internal sealed class StrategyReport
     private static string Scored(List<(double Said, bool Was)> chances)
     {
         var usual = chances.Average(one => one.Was ? 1.0 : 0);
-        var bins = chances.GroupBy(one => (int)Math.Min(4, one.Said * 5)).OrderBy(bin => bin.Key).Select(bin => $"{bin.Average(one => one.Said):P0}>{bin.Average(one => one.Was ? 1.0 : 0):P0} ({bin.Count()})");
+        var bins = chances.GroupBy(one => (int)Math.Min(4, one.Said * 5)).OrderBy(bin => bin.Key)
+            .Select(bin => $"{bin.Average(one => one.Said):P0}>{bin.Average(one => one.Was ? 1.0 : 0):P0} ({bin.Count()})");
         return $"Brier {chances.Average(one => Math.Pow(one.Said - (one.Was ? 1 : 0), 2)):F3}, always the average {usual * (1 - usual):F3}, said>was {string.Join(" ", bins)}";
     }
 

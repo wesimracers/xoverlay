@@ -156,13 +156,13 @@ internal sealed partial class StrategyBrain
     /// reaches the flag, else hold. A word stays for two laps and changes only when the reason for the new one has lasted for two: only a
     /// real danger breaks that, or a plan that does not ask for saving any more.
     /// </summary>
-    private (PaceGoal Goal, GoalWish Wish) GoalOf(StopOption? plan, Idea? idea)
+    private (PaceGoal Goal, GoalWish Wish) GoalOf(StopOption plan, Idea idea)
     {
         // What stands stays until its reason is clearly gone.
         const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
-        const float muchLikelier = 2;
+        const float muchLikelier = 2, wider = 1.2f;
         const int longest = 15, shortest = 2, few = 4;
-        if (plan is null || idea is null || !_in.GoalPossible) return (PaceGoal.None, default);
+        if (!_in.GoalPossible) return (PaceGoal.None, default);
         var before = _in.Goal;
         var laps = Math.Clamp(_worlds[0].Laps + 1, 1, longest);
         var usual = StrategyClass.Of(_in.ClassName);
@@ -173,7 +173,8 @@ internal sealed partial class StrategyBrain
             var isAhead = car.NetGap > 0;
             if (isAhead) ahead = float.MinNumber(ahead, car.NetGap);
             else behind = float.MinNumber(behind, -car.NetGap);
-            var pass = isAhead ? StrategyGap.InFront(usual, car.NetGap, car.Pace - _in.Pace, _in.Pace, laps, 1.2f) : StrategyGap.InFront(usual, -car.NetGap, _in.Pace - car.Pace, car.Pace, laps, 1.2f);
+            // Me past him, or him past me.
+            var pass = isAhead ? StrategyGap.InFront(usual, car.NetGap, car.Pace - _in.Pace, _in.Pace, laps, wider) : StrategyGap.InFront(usual, -car.NetGap, _in.Pace - car.Pace, car.Pace, laps, wider);
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
             if (car.Car == before.Car && isAhead == (before.Reason == GoalReason.CarAheadIsInReach)) still = pass;
         }
