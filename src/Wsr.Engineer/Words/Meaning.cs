@@ -106,7 +106,7 @@ internal static class Meaning
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
         ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
-        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
+        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["won"] = Subject.Gained, ["lost"] = Subject.Lost,
         ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
@@ -118,7 +118,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result",
+        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result", "bill", "lane",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -214,11 +214,11 @@ internal static class Meaning
 
     private static bool IsTyre(string path) => path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind";
 
-    /// <summary>Of a list of blocks, "corner_1" and "forecast_2", the number says nothing. Of one of many laps it does.</summary>
+    /// <summary>Of a list of blocks, "corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
     private static string[] Parts(string path)
     {
         var dot = path.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "forecast") path = path[..number] + path[dot..];
+        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "forecast" or "bill") path = path[..number] + path[dot..];
         // Points for track limits are points, not a limit, and say nothing about the track.
         return path.Replace("to_go", "togo", StringComparison.Ordinal).Replace("track_limit", "tracklimit", StringComparison.Ordinal).Split('.', '_');
     }

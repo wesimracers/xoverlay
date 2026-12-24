@@ -1,5 +1,6 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Review;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Facts;
@@ -335,10 +336,31 @@ internal sealed partial class Blocks
             At("quicker_than_me_where", (worst + 0.5f) / lost.Count);
             Put("quicker_than_me_there", lost[worst], FactKind.SecondsPerLap, 1);
         }
-        if (best < 0) return;
-        At("slower_than_me_where", (best + 0.5f) / lost.Count);
-        Put("slower_than_me_there", -lost[best], FactKind.SecondsPerLap, 1);
+        if (best >= 0)
+        {
+            At("slower_than_me_where", (best + 0.5f) / lost.Count);
+            Put("slower_than_me_there", -lost[best], FactKind.SecondsPerLap, 1);
+        }
+        Bill(car);
     }
+
+    /// <summary>What the time between the driver and another car is made of since the green flag. It tells where, never why.</summary>
+    private void Bill(int car)
+    {
+        const float worthIt = 0.5f;
+        if (race.Info.Driver(race.Me) is not { } me) return;
+        var bill = RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId));
+        if (bill is null) return;
+        Sheet.Block("bill_" + Bare(NumberOf(car))).Word("is", "where the time against him was lost or won since the green flag").Add("up_to_lap", bill.Laps, FactKind.LapNumber);
+        foreach (var line in bill.Lines.Where(line => MathF.Abs(line.Seconds) >= worthIt).OrderBy(line => line.IsEstimate).ThenByDescending(line => MathF.Abs(line.Seconds)))
+            Put($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
+    }
+
+    private static string WordFor(BillPart part) => part switch
+    {
+        BillPart.Pace => "by_pace", BillPart.SlowLaps => "by_slow_laps", BillPart.LapToLap => "on_the_other_laps", BillPart.PitLane => "in_pit_lane", BillPart.InAndOutLaps => "on_in_and_out_laps",
+        BillPart.FirstLap => "on_the_first_lap", BillPart.Yellow => "under_yellow", BillPart.NotSeen => "on_laps_nobody_saw", BillPart.Traffic => "in_traffic", _ => "by_penalties",
+    };
 
     /// <summary>Two others: every fact belongs to the one behind, or to the one in front.</summary>
     private void Pair(int front, int back, int horizon)

@@ -130,7 +130,7 @@ public sealed partial class SentenceCheck
             for (var i = 0; i < clause.Items.Count; i++) CheckItem(text[clause.Items[i].Start..clause.Items[i].End], clause.Items[i], Near(view, clause.Items, i), said, used, problems);
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
-            if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, proofs, problems);
+            if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, used, proofs, problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
             CheckForbidden(text, clause.Items, problems);
         }
@@ -350,12 +350,19 @@ public sealed partial class SentenceCheck
     /// <summary>For a value put in by its {path}: the driver would take it for something else, and that has another value.</summary>
     private bool IsMisplaced(FactEntry entry, View view, Subject said)
     {
-        if (entry.Subject.HasFlag(Subject.Unknown)) return false;
+        if (entry.Subject.HasFlag(Subject.Unknown)) return IsTurnedRound(entry, view);
         var conflicts = Conflicts(entry, view);
         if (!conflicts && Missing(entry, entry.Fact.Kind, view, said) == 0) return false;
         var meant = _facts.Entries.FindAll(other => other.Fact.Kind == entry.Fact.Kind && !float.IsNaN(other.Fact.Value) && Meaning.CountedBy(other.Fact.Path) == Meaning.CountedBy(entry.Fact.Path)
             && other.Subject != 0 && (other.Subject & ~Meaning.Rate) != (entry.Subject & ~Meaning.Rate) && !Conflicts(other, view) && Missing(other, other.Fact.Kind, view, said) == 0);
         return meant.Count == 0 ? conflicts : !meant.Exists(other => other.Fact.Value == entry.Fact.Value);
+    }
+
+    /// <summary>What was lost is told as won, or the other way round.</summary>
+    private static bool IsTurnedRound(FactEntry entry, View view)
+    {
+        const Subject both = Subject.Gained | Subject.Lost;
+        return (entry.Subject & both) is Subject.Gained or Subject.Lost && ((entry.Subject ^ view.About) & both) == both;
     }
 
     /// <summary>
@@ -423,7 +430,7 @@ public sealed partial class SentenceCheck
         // "You did a forty-three five" is not the car behind's lap, even when the clause before was about him.
         if (entry.Cars != 0 && view.Me && view.OwnCars == 0 && kind is FactKind.LapTime or FactKind.Place or FactKind.Laps or FactKind.Count) return true;
         view = view with { About = Plain(view.About, entry, view.FuelSaid) };
-        return Clash(Meaning.Topic, false)
+        return Clash(Meaning.Topic, false) || IsTurnedRound(entry, view)
             || (kind == FactKind.LapNumber && (Clash(Meaning.Edge, true) || (entry.Subject & view.WrongEdge) != 0))
             || (kind == FactKind.Place && (Clash(Meaning.WhichPlace, true) || (entry.Cars & ~view.OwnCars) != 0))
             || (kind is FactKind.Laps or FactKind.Litres or FactKind.LitresPerLap or FactKind.Percent or FactKind.Share or FactKind.Points or FactKind.Count && Clash(Meaning.Amount, true))
