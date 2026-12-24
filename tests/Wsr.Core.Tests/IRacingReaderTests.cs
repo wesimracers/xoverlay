@@ -54,8 +54,7 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        foreach (var overlay in AllOverlays.Create())
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -558,17 +557,19 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        long used = 0;
-        for (var i = 0; i < 100; i++)
+        Garbage.AssertNone(() =>
         {
-            evening.Simulator.Step(1 / 60.0, evening.Truth);
-            evening.Game.Take(evening.Truth);
-            evening.Game.Publish();
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            var result = evening.Reader.Read(evening.Frame);
-            used += GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.Equal(ReadResult.Fresh, result);
-        }
-        Assert.Equal(0, used);
+            var used = 0L;
+            for (var i = 0; i < 100; i++)
+            {
+                evening.Simulator.Step(1 / 60.0, evening.Truth);
+                evening.Game.Take(evening.Truth);
+                evening.Game.Publish();
+                var result = ReadResult.Nothing;
+                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
+                Assert.Equal(ReadResult.Fresh, result);
+            }
+            return used;
+        });
     }
 }
