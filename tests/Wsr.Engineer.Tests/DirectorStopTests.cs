@@ -104,7 +104,7 @@ public sealed class DirectorStopTests
 
     [Theory]
     [InlineData(0, "^Out in P [a-z]+\\.")]
-    [InlineData(1, "^Out in P [a-z]+(, net P one|, but P one once everybody has stopped)\\.$")]
+    [InlineData(1, "^Out in P [a-z]+, net P one, I think\\.$")]
     public void Back_on_the_track_he_hears_his_place_and_what_it_is_worth(int net, string words)
     {
         var race = new DirectorRace(Short).Stops(5);
