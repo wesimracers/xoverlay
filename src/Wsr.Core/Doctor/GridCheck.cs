@@ -20,11 +20,7 @@ public sealed class GridCheck(IKnowledge knowledge)
     {
         if (!race.Live || race.Me < 0 || !race.Session.IsRace || race.Session.Racing) return [];
         var fuel = race.Fuel;
-        return
-        [
-            fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null,
-            Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: fuel.Margin < 0),
-        ];
+        return [fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null, Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag)];
     }
 
     /// <summary>After every frame. Once a race is under way its rules are the ones to compare with next time.</summary>
