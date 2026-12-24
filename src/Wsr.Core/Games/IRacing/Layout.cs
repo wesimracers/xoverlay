@@ -44,8 +44,6 @@ internal sealed class VarTable
         }
     }
 
-    public int Count => _vars.Count;
-
     public bool Has(string name) => _vars.ContainsKey(name);
 
     public Var this[string name] => _vars.GetValueOrDefault(name);
