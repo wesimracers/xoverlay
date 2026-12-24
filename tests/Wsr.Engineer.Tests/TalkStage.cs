@@ -97,6 +97,8 @@ internal sealed class TalkStage
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore");
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false))
             {
+                // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
+                Line = HasVoice ? Voice : null,
                 Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))),
             };
         }

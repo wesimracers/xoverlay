@@ -38,3 +38,9 @@ internal sealed class OneByOne : SynchronizationContext
         SetSynchronizationContext(before);
     }
 }
+
+internal static class Later
+{
+    /// <summary>Stops something when the present step is done. At once, whoever waits for that would go on in the middle of what we are doing.</summary>
+    public static void CancelSoon(this CancellationTokenSource source) => SynchronizationContext.Current!.Post(static source => ((CancellationTokenSource)source!).Cancel(), source);
+}

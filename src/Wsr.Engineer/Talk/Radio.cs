@@ -123,7 +123,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         Post(() =>
         {
             Quieten();
-            _gone.Cancel();
+            _gone.CancelSoon();
             ended.TrySetResult();
         });
         if (!_gone.IsCancellationRequested) await ended.Task;
@@ -168,7 +168,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (_press is { } press) End(press);
         Interrupt();
         GiveUp();
-        _prepared?.Stop.Cancel();
+        _prepared?.Stop.CancelSoon();
         _prepared = null;
         CloseLine();
     }

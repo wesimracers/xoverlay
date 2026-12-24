@@ -51,7 +51,7 @@ public sealed partial class Radio
 
     private async Task PrepareAsync(Call call)
     {
-        _prepared?.Stop.Cancel();
+        _prepared?.Stop.CancelSoon();
         var prepared = _prepared = new Prepared(call);
         if ((call.Line ?? _phrases.Say(call.Name, call.Facts, call.Room)) is not { } line || !_setup.Speaks) return;
         prepared.Fixed = line.Text;
@@ -91,7 +91,7 @@ public sealed partial class Radio
             }
             if (prepared is not null) _prepared = null;
             if (isReady) ready = prepared!.Clip;
-            else prepared?.Stop.Cancel();
+            else prepared?.Stop.CancelSoon();
             Interrupt();
 
             var speech = _onAir = new Speech(_speaker, _time, call) { Complete = true, Question = question?.Id, IsBeginning = true };
@@ -268,9 +268,8 @@ public sealed partial class Radio
     private void Interrupt()
     {
         if (_onAir is not { } speech) return;
-        var isAnswer = _question?.Speech == speech;
+        if (_question?.Speech == speech) GiveUp();
         CutOff(speech);
-        if (isAnswer) GiveUp();
     }
 
     private void CutOff(Speech speech)

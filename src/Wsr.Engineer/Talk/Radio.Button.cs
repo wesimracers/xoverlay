@@ -25,7 +25,7 @@ public sealed partial class Radio
 
     private sealed class Press(double since)
     {
-        private readonly TaskCompletionSource _over = new();
+        private readonly TaskCompletionSource _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public double Since => since;
         public IDisposable? Recording { get; set; }
@@ -167,7 +167,7 @@ public sealed partial class Radio
     {
         if (_question is not { } question) return;
         _question = null;
-        question.Stop.Cancel();
+        question.Stop.CancelSoon();
         if (question.Speech is { Begun: false } waiting) waiting.End();
     }
 

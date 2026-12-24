@@ -9,7 +9,7 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
 {
-    private readonly TaskCompletionSource<ILiveVoiceSession> _open = new();
+    private readonly TaskCompletionSource<ILiveVoiceSession> _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _last = Task.CompletedTask;
 
     public ILiveVoice Voice => voice;
@@ -68,7 +68,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
         if (IsClosed) return;
         (IsClosed, Speech) = (true, null);
         _open.TrySetCanceled();
-        Stop.Cancel();
+        Stop.CancelSoon();
     }
 
     public void Do(Func<ILiveVoiceSession, ValueTask> command) => _last = DoAsync(_last, command);

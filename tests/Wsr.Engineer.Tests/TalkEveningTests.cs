@@ -38,7 +38,7 @@ public sealed class TalkEveningTests
         private readonly TalkStage _stage;
         private readonly List<string> _diary = [];
         private readonly double _trouble;
-        private readonly List<(int Question, double At)> _asked = [];
+        private readonly List<(int Question, double At, double Within)> _asked = [];
         private readonly List<double> _downs = [];
         private readonly Dictionary<int, string> _owners = [];
         private int _question = -1, _calls;
@@ -191,11 +191,11 @@ public sealed class TalkEveningTests
             // Pressed again before he had quite let go: it is still the same question.
             var isSame = _stage.Radio.State == LineState.Listening;
             if (!isSame) _question++;
-            _isDown = true;
             _downs.Add(_stage.Now);
             var question = isSame ? _stage.Saying : $"Question {Name(_question)}, {(_random.Next(4) == 0 ? "what about fuel" : "what do you think of it")}?";
             Note($"button down: {question}");
             _stage.Down(question);
+            _isDown = true;
             if (_random.Next(5) != 0) return;
             // A touch, or a finger that slips.
             for (var until = _stage.Now + Between(0.02, 0.3); _stage.Now < until;) Pass();
@@ -207,7 +207,8 @@ public sealed class TalkEveningTests
             _isDown = false;
             Note("button up");
             _stage.Up();
-            if (_stage.Now - _downs[^1] > 0.26) _asked.Add((_question, _stage.Now));
+            // Who only reads sees all the time that he thinks. Who hears him gets a word soon.
+            if (_stage.Now - _downs[^1] > 0.26) _asked.Add((_question, _stage.Now, _stage.Writes ? 110 : 25));
         }
 
         private void Say(int urgency)
@@ -269,8 +270,10 @@ public sealed class TalkEveningTests
             // sentence takes is a guess as long as its end has not arrived.
             _last = last;
             Note($"heard{(last.Whole ? "" : ", not whole")}: {last.Text}");
-            var heard = _stage.Speaker.Words.Count - _heardBefore;
-            _heardBefore = _stage.Speaker.Words.Count;
+            // The first word of what comes next may be out already.
+            var count = _stage.Speaker.Words.FindLastIndex(word => word.At < _stage.Now - (TalkStage.Step / 2)) + 1;
+            var heard = count - _heardBefore;
+            _heardBefore = count;
             var words = last.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             if (!_stage.Writes && !last.Whole && words > 0 && (words > heard + 1 || words < (heard / 2) - 2)) Fail($"he believes that {words} words were heard, and it were {heard}: \"{last.Text}\"");
             if (last.Whole && !_stage.Writes && heard < words) Fail($"he believes that all of \"{last.Text}\" was heard, and it were {heard} words");
@@ -293,10 +296,11 @@ public sealed class TalkEveningTests
         /// <summary>Whoever has asked gets something to hear, or at least to read, unless he has pressed the button again.</summary>
         private void CheckAnswers()
         {
-            foreach (var (question, at) in _asked)
+            foreach (var (question, at, within) in _asked)
             {
-                if (_downs.Exists(down => down > at && down < at + 25)) continue;
-                if (!_stage.Speaker.Words.Exists(word => word.At > at && word.At < at + 25) && !_stage.Cards.Exists(card => card.Clock > at && card.Clock < at + 25 && card.Speaker != "You")) Fail($"question {question}, asked at {at:0.00}, was never answered");
+                if (_downs.Exists(down => down > at && down < at + within)) continue;
+                if (_stage.Speaker.Words.Exists(word => word.At > at && word.At < at + within)) continue;
+                if (!_stage.Cards.Exists(card => card.Clock > at && card.Clock < at + within && card.Speaker != "You")) Fail($"question {question}, asked at {at:0.00}, was never answered");
             }
         }
     }

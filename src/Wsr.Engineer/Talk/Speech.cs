@@ -11,11 +11,14 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = null)
 {
-    private readonly List<(string Words, TimeSpan From)> _parts = [];
-    private readonly Queue<(string Words, byte[] Sound, int Rate)> _early = new();
+    /// <summary>What was said, and how much sound was there before it.</summary>
+    private readonly List<(string Words, double From)> _parts = [];
+    private readonly Queue<(byte[] Pcm, int Rate)> _early = new();
     private readonly StringBuilder _said = new();
-    private readonly TaskCompletionSource _begun = new(), _over = new();
-    private TimeSpan _start, _end;
+    private readonly TaskCompletionSource _begun = new(TaskCreationOptions.RunContinuationsAsynchronously), _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TimeSpan _start;
+    /// <summary>Seconds of sound so far.</summary>
+    private double _length;
 
     /// <summary>Null for an answer out of a conversation.</summary>
     public Call? Call => call;
@@ -71,30 +74,27 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     public string Text => string.Join(' ', Sentences);
 
     /// <summary>All of it was given out and heard.</summary>
-    public bool IsHeard => Complete && Owed == 0 && !IsLost && _early.Count == 0 && speaker.Heard >= _end - TimeSpan.FromSeconds(0.1);
+    public bool IsHeard => Begun && Complete && Owed == 0 && !IsLost && _early.Count == 0 && SecondsUntil(speaker.Heard) >= _length - 0.1;
 
     public void Begin()
     {
-        (Begun, _start) = (true, _end = speaker.Heard);
-        while (_early.TryDequeue(out var part))
-            if (part.Words.Length > 0) Words(part.Words);
-            else Sound(part.Sound, part.Rate);
+        (Begun, _start) = (true, speaker.Heard);
+        while (_early.TryDequeue(out var piece)) speaker.Play(piece.Pcm, piece.Rate);
         _begun.TrySetResult();
     }
 
     /// <summary>What the next sound says. A live voice tells it word by word.</summary>
     public void Words(string words)
     {
-        if (IsOver) return;
-        if (Begun) _parts.Add((words, _end));
-        else _early.Enqueue((words, [], 0));
+        if (!IsOver) _parts.Add((words, _length));
     }
 
     public void Sound(ReadOnlySpan<byte> pcm, int rate)
     {
         if (IsOver || pcm.Length == 0) return;
-        if (Begun) _end = speaker.Play(pcm, rate);
-        else _early.Enqueue(("", pcm.ToArray(), rate));
+        _length += pcm.Length / 2.0 / rate;
+        if (Begun) speaker.Play(pcm, rate);
+        else _early.Enqueue((pcm.ToArray(), rate));
     }
 
     /// <summary>Seconds of sound that were heard when it ended here.</summary>
@@ -104,12 +104,13 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     public string HeardUntil(TimeSpan heard)
     {
         var text = new StringBuilder();
-        for (var i = 0; i < _parts.Count && heard > _parts[i].From; i++)
+        var seconds = SecondsUntil(heard);
+        for (var i = 0; i < _parts.Count && seconds > _parts[i].From; i++)
         {
             var (words, from) = _parts[i];
             // The last words may still wait for a part of their sound.
-            var to = i + 1 < _parts.Count ? _parts[i + 1].From : Owed == 0 ? _end : Max(_end, from + TimeSpan.FromSeconds(time.Seconds(words)));
-            text.Append(Beginning(words, (heard - from) / Max(to - from, TimeSpan.FromMilliseconds(1)))).Append(' ');
+            var to = i + 1 < _parts.Count ? _parts[i + 1].From : Owed == 0 ? _length : Math.Max(_length, from + time.Seconds(words));
+            text.Append(Beginning(words, (seconds - from) / Math.Max(to - from, 0.001))).Append(' ');
         }
         return text.ToString().Trim();
     }
@@ -119,7 +120,7 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         _early.Clear();
         _begun.TrySetResult();
         _over.TrySetResult();
-        Stopping.Cancel();
+        Stopping.CancelSoon();
     }
 
     // What the voice on the line was given, and what it says it has said. A live one is not bound to our words, so somebody has to look.
@@ -133,7 +134,7 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     {
         var said = Split(_said.ToString()).Count(IsWhole);
         // Most voices tell a whole sentence with its first sound: when little of it has come, it broke off. A live one tells word by word.
-        if (said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && (_end - last.From).TotalSeconds < 0.6 * time.Seconds(last.Words)) said--;
+        if (said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
         var ends = 0;
         return [.. Given.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
     }
@@ -143,7 +144,7 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     public IReadOnlyList<string> BreakOff()
     {
         var rest = Unsaid();
-        if (rest.Count > 0 && _parts is [.., var last]) _parts[^1] = last with { Words = Beginning(last.Words, (_end - last.From).TotalSeconds / Math.Max(time.Seconds(last.Words), 0.1)) + " " };
+        if (rest.Count > 0 && _parts is [.., var last]) _parts[^1] = last with { Words = Beginning(last.Words, (_length - last.From) / Math.Max(time.Seconds(last.Words), 0.1)) + " " };
         (Line, Owed) = (null, 0);
         return rest;
     }
@@ -178,6 +179,4 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         }
         return sentences;
     }
-
-    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }

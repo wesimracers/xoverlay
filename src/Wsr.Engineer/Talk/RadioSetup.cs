@@ -14,7 +14,7 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     public Knowledge Knows { get; init; } = Knowledge.Everything;
 
     /// <summary>Hears the driver and speaks the answers. Null when nobody can hear him.</summary>
-    public ILiveVoice? Line { get; } = Parts.Voice.Part is { } voice and not CascadeVoice ? voice
+    public ILiveVoice? Line { get; init; } = Parts.Voice.Part is { } voice and not CascadeVoice ? voice
         : Parts.Ears.Part is not { } ears ? null
         : Parts.Voice.Part ?? new CascadeVoice(ears, Parts.Ears.Model, new Nobody());
 

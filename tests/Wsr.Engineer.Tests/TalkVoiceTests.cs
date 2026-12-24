@@ -322,7 +322,7 @@ public sealed class TalkVoiceTests
     public void What_he_says_to_himself_is_recorded_without_any_service()
     {
         var stage = new TalkStage(prepare: stage => stage.HasVoice = false);
-        (byte[] Pcm, int Rate) note = default;
+        var note = (Pcm: Array.Empty<byte>(), Rate: 0);
         stage.Radio.Noted += (pcm, rate) => note = (pcm.ToArray(), rate);
         stage.Radio.IsForHimself = () => true;
         stage.Ask("Brake earlier into turn one", held: 3).UntilSilent();
