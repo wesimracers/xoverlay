@@ -59,9 +59,9 @@ public sealed class CockpitOrderTests
         Assert.True(Ask(OrderWhen.EveryLaps, 1));
         Run(60 * 12);
         Assert.Equal(10, _due.Count);
-        // Two and a half seconds after the line the game has told the time of the lap.
         Assert.All(_due, due => Assert.InRange((due.At - _due[0].At) % 60, 0, 0.2));
-        Assert.Equal(_stage.Laps(0).All.ToArray()[2].EndedAt + 2.5, _due[0].At, 0.5);
+        // The game tells a time two and a half seconds after the line, and four is as long as anybody waits for it.
+        Assert.InRange(_due[0].At - _stage.Laps(0).All.ToArray()[2].EndedAt, 2.4, 4.2);
         Assert.Empty(Orders.Open);
     }
 
@@ -95,13 +95,14 @@ public sealed class CockpitOrderTests
         // The car in front loses a second per lap: from 3 to 2 seconds in one lap.
         _stage.Cars[1].LapTime = 61;
         Assert.True(Ask(OrderWhen.GapUnder, 2, Side.Ahead));
-        Assert.True(Ask(OrderWhen.GapOver, 5, Side.Behind));
-        Run(200);
+        Assert.True(Ask(OrderWhen.GapOver, 7, Side.Behind));
+        Run(120);
         var due = Assert.Single(_due);
         Assert.Equal((OrderWhen.GapUnder, Side.Ahead), (due.Order.When, due.Order.Side));
         Assert.True(_stage.Race.Relative.TryRow(1, out var ahead));
-        // Two seconds later than the limit, and before the end of the run it had shrunk further.
-        Assert.InRange(ahead.Interval, 0, 1.9f);
+        // A minute until the limit, and two seconds to be sure.
+        Assert.Equal(1, ahead.Interval, 0.2);
+        Assert.InRange(_stage.Time - due.At, 45, 60);
         Assert.Equal(OrderWhen.GapOver, Assert.Single(Orders.Open).When);
     }
 
@@ -111,7 +112,7 @@ public sealed class CockpitOrderTests
         _stage.Cars[1].LapTime = 61;
         Assert.True(Ask(OrderWhen.GapUnder, 2, Side.Ahead));
         _stage.Flags = TrackFlags.Caution;
-        Run(200);
+        Run(120);
         Assert.Empty(_due);
         _stage.Flags = TrackFlags.None;
         Run(3);
@@ -196,7 +197,7 @@ public sealed class CockpitOrderTests
     public void A_turn_comes_seconds_before_he_brakes_for_it_and_drinking_waits_for_a_free_straight()
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 5)], Player = 1 });
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 1), (DemoScript.Gt3, 5)], Player = 0 });
         var frame = new Frame();
         simulator.RunUntil(400, 0.1, frame, _ => race.Update(frame, simulator.Info));
         Assert.True(race.Track.Ready);

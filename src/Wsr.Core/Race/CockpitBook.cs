@@ -29,7 +29,7 @@ public sealed class CockpitBook : RaceModule
     public CockpitBook(RaceState race) : base(race) => Clear();
 
     /// <summary>The middle value of at least eight clean laps, unknown before.</summary>
-    public Reading Usual(InCarControl control, TyreKind tyre) => LapsOf(Array.IndexOf(Watched, control), tyre) is { Count: >= Enough } laps ? Reading.Measured(At(laps, 0.5f)) : Reading.Unknown;
+    public Reading Usual(InCarControl control, TyreKind tyre) => LapsOf(Array.IndexOf(Watched, control), tyre) is { Count: >= Enough } laps ? Reading.Measured(At(CollectionsMarshal.AsSpan(laps), 0.5f)) : Reading.Unknown;
 
     /// <summary>
     /// A control that has stood at another value than usual for a full lap after a stop or a yellow, and that he has not touched
@@ -123,24 +123,31 @@ public sealed class CockpitBook : RaceModule
         for (var i = 0; i < Watched.Length; i++)
         {
             var value = Frame.Player.Control(Watched[i]);
-            if (_turned[i] || value.Equals(_asked[i]) || LapsOf(i, tyre) is not { Count: >= Enough } laps || !IsUnusual(value, laps)) continue;
+            if (_turned[i] || value.Equals(_asked[i]) || !IsUnusual(value, CollectionsMarshal.AsSpan(LapsOf(i, tyre)))) continue;
             _asked[i] = value;
             return Watched[i];
         }
         return InCarControl.Count;
     }
 
-    /// <summary>Beyond everything he used on nine of ten laps: some drivers move the brake balance all race long.</summary>
-    private static bool IsUnusual(float value, List<float> laps) => value < At(laps, 0.05f) - 0.4f || value > At(laps, 0.95f) + 0.4f;
+    /// <summary>
+    /// Beyond everything he used on nine of ten laps: some drivers move the brake balance all race long. The laps since he has
+    /// had this value do not count, they are what the question is about.
+    /// </summary>
+    private static bool IsUnusual(float value, ReadOnlySpan<float> laps)
+    {
+        while (laps is [.., var last] && last.Equals(value)) laps = laps[..^1];
+        return laps.Length >= Enough && (value < At(laps, 0.05f) - 0.4f || value > At(laps, 0.95f) + 0.4f);
+    }
 
     private List<float>? LapsOf(int watched, TyreKind tyre) => watched < 0 ? null : tyre switch { TyreKind.Dry => _dry[watched], TyreKind.Wet => _wet[watched], _ => null };
 
     /// <summary>The value below which this share of the laps lies.</summary>
-    private static float At(List<float> laps, float share)
+    private static float At(ReadOnlySpan<float> laps, float share)
     {
         Span<float> sorted = stackalloc float[Kept];
-        CollectionsMarshal.AsSpan(laps).CopyTo(sorted);
-        sorted = sorted[..laps.Count];
+        laps.CopyTo(sorted);
+        sorted = sorted[..laps.Length];
         sorted.Sort();
         return sorted[(int)MathF.Round((sorted.Length - 1) * share)];
     }
