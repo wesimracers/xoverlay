@@ -55,9 +55,6 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     /// <summary>The voice had said something wrong or left it out, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
-    /// <summary>It cannot wait, and only another one of its kind or the button may cut it off.</summary>
-    public bool IsUrgent { get; init; }
-
     /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
     public bool HasRoom { get; init; } = true;
     public bool HasIntroduced { get; set; }
@@ -142,12 +139,12 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     public void Said(string words) => _said.Append(words);
 
     /// <summary>The sentences the voice has not brought to their end.</summary>
-    /// <param name="broke">The line has let us down. An exact voice tells a whole sentence with its first sound, so the last one may lack most of its sound.</param>
+    /// <param name="broke">The line has let us down. Most voices tell a whole sentence with its first sound, so the last one may lack most of its sound.</param>
     public IReadOnlyList<string> Unsaid(bool broke = false)
     {
         var said = Split(_said.ToString()).Count(IsWhole);
-        // A live one tells word by word, or some words at once.
-        if (broke && said > 0 && _parts is [.., var last] && (Line is { Voice.Traits.SpeaksExactly: true } || last.Words.Trim().Contains(' ')) && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
+        // A live one tells word by word.
+        if (broke && said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
         var ends = 0;
         return [.. Given.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
     }

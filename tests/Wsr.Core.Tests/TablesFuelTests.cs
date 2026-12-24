@@ -290,7 +290,7 @@ public sealed class TablesFuelTests
         });
         // He comes in when there is less than 1.6 laps in the tank, so one lap later at the latest it would have been over.
         Assert.InRange(stoppedOn, 5, 12);
-        Assert.All(said.Where(lap => lap.Key < stoppedOn && lap.Value.StartsWith("STOP BY", StringComparison.Ordinal)), lap => Assert.InRange(int.Parse(lap.Value["STOP BY L".Length..].Split(' ')[0]), stoppedOn, stoppedOn + 1));
+        Assert.All(said.Where(lap => lap.Key < stoppedOn && lap.Value.StartsWith("STOP BY", StringComparison.Ordinal)), lap => Assert.InRange(int.Parse(lap.Value[(lap.Value.LastIndexOf('L') + 1)..]), stoppedOn, stoppedOn + 1));
         Assert.Contains(said.Values, text => text.StartsWith("STOP BY", StringComparison.Ordinal));
     }
 }
