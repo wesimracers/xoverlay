@@ -45,10 +45,10 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 - **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
 - **RaceState**: everything worked out from it. One instance for the running session, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
-- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file. Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home. What nobody saw stays a hole: those laps are `Incomplete`.
+- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file. Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home. Of a longer session the last six hours come back. A session that he has only watched has no entry in the history: its recording stays for six hours, in case he comes back to it. What nobody saw stays a hole: those laps are `Incomplete`, and in the first frame behind it `Session.Away` says how long it was. Whatever follows something from frame to frame must ask for it, or it makes up what happened meanwhile. `DayOneEveningTests` looks for that.
 - **While iRacing shows a replay** (`ReplayRace`): a second race state is fed from our recording up to the moment in the picture. `RaceState.OnScreen` is the one the driver is looking at: overlays and answers take it. Whatever acts for him (pit orders, checks) takes the running one.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
-- **Old telemetry** (`Learning`): the files that the games wrote before this app came are cut into laps, and those laps are driven once more through a race state of its own. So the same code finds the same things as on the track: fuel, corners, map, the normal lap. What was learned live is never replaced; an older game version is only a hint; for a car that was rebuilt since (`CarFacts.RebuiltIn`) only the map counts.
+- **Old telemetry** (`Learning`): the files that the games wrote before this app came are cut into laps, and those laps are driven once more through a race state of its own. So the same code finds the same things as on the track: fuel, corners, map, the normal lap, the pace of the class. What was learned live is never replaced; an older game version is only a hint; for a car that was rebuilt since (`CarFacts.RebuiltIn`) only the map counts.
 - Numbers of the game and texts of the game arrive at different moments. Facts of another session are never mixed with this one: `RaceInfo.SessionId` must match.
 - **Overlay**: turns the race state into a list of drawing commands, complete every time. Comparing it with the previous list gives the few rectangles to paint.
 
@@ -61,7 +61,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
-| Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
@@ -115,14 +115,6 @@ A hitch of the game is noted together with what this app did in that second. A s
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
-
-## The target lap
-
-- `race.Target` (`TargetBoard`) holds the lap to drive against. It compares at the same place of the road, corner by corner, and knows when the next braking or throttle point comes. Graph, sound and page take the braking points of a lap from one list, `TargetBraking.In`.
-- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment.
-- A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else.
-- iRacing's folders are only read, and every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
-- `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.
 
 ## Settings pages
 
