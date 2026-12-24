@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Wsr.Core.Net;
 using Wsr.Core.Util;
 
@@ -25,19 +26,16 @@ public sealed record UpdateState(UpdateStep Step, string Text, UpdateNews? News 
 /// </summary>
 public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, UpdateMemory memory, Version running, Version windows, TimeProvider clock)
 {
-    /// <summary>Why something was stopped, or not begun.</summary>
-    public const string AfterTheRace = "A game is running, so this waits. Try again after the race.";
-    private const int MostListBytes = 64 << 10, MostHops = 5;
+    private const int MostListBytes = 64 << 10, MostSealBytes = 1 << 10, MostHops = 5;
     private const string NobodyKnows = "Could not find out whether there is a newer version. wesimracers tries again later.";
-    private volatile UpdateState? _state;
+    private volatile UpdateState _state = memory.Unwanted.Length > 0 ? new(UpdateStep.Newest, WentBack(memory, running)) : new(UpdateStep.Unknown, "Not looked for a newer version yet.");
 
     /// <summary>On the thread that was at work, after every change of <see cref="State"/>.</summary>
     public event Action? Changed;
 
-    /// <summary>After a start it is what the last look has found.</summary>
     public UpdateState State
     {
-        get => _state ??= trust.Open(memory.List) is { } news ? Judge(news) : new(UpdateStep.Unknown, "Nobody has looked for a newer version yet.");
+        get => _state;
         private set
         {
             _state = value;
@@ -50,54 +48,48 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
 
     public async Task LookAsync(CancellationToken stop)
     {
-        // What was found stays on the page while the app looks again, and also when it reaches nobody.
-        if (State.News is null) State = new(UpdateStep.Looking, "Looking for a newer version.");
+        State = new(UpdateStep.Looking, "Looking for a newer version.");
         try
         {
-            using var answer = await GetAsync(UpdateNews.Address, stop).ConfigureAwait(false);
-            State = Learn(await answer.ReadAllAsync(stop, MostListBytes).ConfigureAwait(false));
+            var list = await ReadAsync(UpdateNews.Address, MostListBytes, stop).ConfigureAwait(false);
+            var seal = await ReadAsync(UpdateNews.Address + ".sig", MostSealBytes, stop).ConfigureAwait(false);
+            memory.Looked = clock.GetUtcNow();
+            State = Judge(list.Span, Encoding.ASCII.GetString(seal.Span));
             memory.Save();
         }
-        catch (Exception error)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             Log.Info($"looking for a new version: {error.GetType().Name}");
             if (State.Step == UpdateStep.Looking) State = new(UpdateStep.Unknown, NobodyKnows);
         }
     }
 
-    private UpdateState Learn(ReadOnlyMemory<byte> file)
-    {
-        memory.Looked = clock.GetUtcNow();
-        if (trust.Open(file.Span) is not { } news)
-        {
-            Log.Warn("The list of updates was not made by us and is ignored.");
-            return State.News is null ? new(UpdateStep.Unknown, "The answer from GitHub was not made by us, so it was ignored. You keep the version you have.") : State;
-        }
-        var state = Judge(news);
-        // One from the wrong time takes back what was known, but it does not count as the newest one seen.
-        if (state.Step == UpdateStep.Unknown) memory.List = [];
-        else (memory.List, memory.Newest) = (file.ToArray(), news.Published);
-        return state;
-    }
-
-    /// <summary>What a genuine list means for this PC.</summary>
-    private UpdateState Judge(UpdateNews news)
+    /// <summary>The signature comes first: before it fits, not even the reading of the list is worth a risk.</summary>
+    private UpdateState Judge(ReadOnlySpan<byte> list, string seal)
     {
         const double clocksMayDifferByDays = 2;
+        if (!trust.Fits(list, seal) || UpdateNews.Read(list) is not { Sound: true } news)
+        {
+            Log.Warn("The list of updates was not made by us and is ignored.");
+            return new(UpdateStep.Unknown, "The answer from GitHub was not made by us, so it was ignored. You keep the version you have.");
+        }
         var now = clock.GetUtcNow();
         if (news.Published < memory.Newest || news.Expires < now || (news.Published - now).TotalDays > clocksMayDifferByDays) return new(UpdateStep.Unknown, NobodyKnows);
+        memory.Newest = news.Published;
         if (news.Version <= running) return new(UpdateStep.Newest, "You have the newest version.");
         if (windows < news.MinWindows) return new(UpdateStep.Newest, $"You have the newest version for your Windows. {news.Version} needs a newer Windows.");
-        if (memory.Unwanted is { } unwanted && news.Version <= unwanted)
-            return new(UpdateStep.Newest, $"{(memory.DidNotStart ? $"{unwanted} did not start on this PC, so {running} is back. Nothing is lost." : $"You went back from {unwanted}.")} The version after it will be offered again.");
+        if (news.Version <= memory.UnwantedVersion) return new(UpdateStep.Newest, WentBack(memory, running));
         return new(UpdateStep.Found, $"Version {news.Version} is out.", news);
     }
 
+    private static string WentBack(UpdateMemory memory, Version running) => memory.DidNotStart
+        ? $"{memory.Unwanted} did not start on this PC, so {running} is back. Nothing is lost. The version after it will be offered again."
+        : $"You went back from {memory.Unwanted}. The version after it will be offered again.";
+
     /// <summary>
-    /// Puts the found version beside the program. The answer holds the file, so that nobody can write into it after the check:
+    /// Puts the found version beside the program. The answer holds the file, so that nobody can exchange it after the check:
     /// keep it until <see cref="TakeOver"/> is done. Null when it failed; <see cref="State"/> then says why.
     /// </summary>
-    /// <param name="stop">A game has started.</param>
     public async Task<IDisposable?> FetchAsync(CancellationToken stop)
     {
         if (State is not { Step: UpdateStep.Found, News: { } news }) return null;
@@ -106,19 +98,15 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
             State = new(UpdateStep.Fetching, $"Fetching {news.Version}.", news);
             await DownloadAsync(news, stop).ConfigureAwait(false);
             var file = new FileStream(program.Next, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (IsOurs(file, news)) return file;
-            file.Dispose();
+            if (await IsOursAsync(file, news, stop).ConfigureAwait(false)) return file;
+            await file.DisposeAsync().ConfigureAwait(false);
             Stay("The new version arrived damaged and was thrown away. You keep the version you have.");
-        }
-        catch (OperationCanceledException)
-        {
-            Stay(AfterTheRace);
         }
         catch (UnauthorizedAccessException)
         {
             Stay("wesimracers may not write into the folder it runs from. Fetch the new version from the project page.");
         }
-        catch (Exception error)
+        catch (Exception error) when (error is IOException or OperationCanceledException)
         {
             Log.Info($"fetching {news.Version}: {error.GetType().Name}");
             Stay("The new version did not arrive. Try again later.");
@@ -126,11 +114,11 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
         return null;
     }
 
-    private static bool IsOurs(FileStream file, UpdateNews news)
+    private static async Task<bool> IsOursAsync(FileStream file, UpdateNews news, CancellationToken stop)
     {
         try
         {
-            return file.Length == news.Size && Convert.ToHexString(SHA256.HashData(file)).Equals(news.Sha256, StringComparison.OrdinalIgnoreCase);
+            return file.Length == news.Size && Convert.ToHexString(await SHA256.HashDataAsync(file, stop).ConfigureAwait(false)).Equals(news.Sha256, StringComparison.OrdinalIgnoreCase);
         }
         catch (IOException)
         {
@@ -156,15 +144,29 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
     /// <summary>The new version is not used after all. The driver can try it again.</summary>
     public void Stay(string why)
     {
-        program.CleanUp();
+        program.CleanUp(keepPrevious: true);
         State = new(UpdateStep.Found, why, State.News);
     }
 
     /// <summary>The fetched version takes the place of the running one. The app then starts it and ends.</summary>
     public void TakeOver()
     {
-        memory.Tries(State.News!.Version);
-        program.TakeNext();
+        memory.Goes(running.ToString(), State.News!.Version.ToString());
+        try
+        {
+            program.TakeNext();
+        }
+        catch
+        {
+            memory.GoesBack("", didNotStart: false);
+            throw;
+        }
+    }
+
+    private async Task<ReadOnlyMemory<byte>> ReadAsync(string address, int most, CancellationToken stop)
+    {
+        using var answer = await GetAsync(address, stop).ConfigureAwait(false);
+        return await answer.ReadAllAsync(stop, most).ConfigureAwait(false);
     }
 
     /// <summary>GitHub sends every download on to another address, once or twice.</summary>
