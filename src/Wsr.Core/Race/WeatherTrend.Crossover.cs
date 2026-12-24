@@ -34,6 +34,9 @@ public sealed partial class WeatherTrend
         public bool HasOwn;
         /// <summary>Session time at which its newest round began.</summary>
         public double Since;
+        /// <summary>Its quickest round of the last four minutes and when that was, outside of races only.</summary>
+        public float Quick;
+        public double QuickAt;
     }
 
     /// <summary>The field at one moment: pace on dry and on wet tyres and the cars behind it, NaN when nobody drives on them. Reference = the game's reference lap for the player's car.</summary>
@@ -61,7 +64,11 @@ public sealed partial class WeatherTrend
     private Moment LookAtField(in WeatherSample weather)
     {
         if (!_recalled) Recall();
-        for (var car = 0; car < _pace.Length; car++) _pace[car] = PaceOf(car, ref _cars[car]);
+        for (var car = 0; car < _pace.Length; car++)
+        {
+            _pace[car] = PaceOf(car, ref _cars[car]);
+            if (!Race.Session.IsRace) _pace[car] = QuickOf(_pace[car], Race.Pits[car].LeftAt, ref _cars[car]);
+        }
         _middleOwn = MiddleOwn();
         var (dry, wet) = (Gather(TyreKind.Dry, -1), Gather(TyreKind.Wet, -1));
         LearnWhatIsNormal(dry, wet);
@@ -94,13 +101,25 @@ public sealed partial class WeatherTrend
         }
         if (known < EnoughParts) return float.NaN;
         // With another reference the same driving gives another number: what is normal for the car moves with it.
-        if (runner.Known > 0 && runner.Reference != reference) runner.Own += MathF.Log(runner.Reference / reference);
+        if (runner.Reference > 0 && runner.Reference != reference)
+        {
+            var moved = MathF.Log(runner.Reference / reference);
+            (runner.Own, runner.Quick) = (runner.Own + moved, runner.Quick + moved);
+        }
         (runner.Reference, runner.HasOwn) = (reference, isOwn);
         runner.Since = double.MaxNumber(Frame.SessionTime - (1.2 * round * Parts / known), Race.Pits[car].LeftAt);
         var (driven, usual, used) = (0f, 0f, 0);
         for (var part = 0; part < Parts; part++)
             if (Race.Field.PassedAt(car, part) > runner.Since && Race.Field.Time(car, part) is var time && time > 0) (driven, usual, used) = (driven + time, usual + lap[part], used + 1);
         return used < EnoughParts ? float.NaN : MathF.Log(driven / usual);
+    }
+
+    /// <summary>In practice and qualifying many roll through every other lap to cool tyres or to find a gap: there the quickest round of the last minutes shows what the tyres can do.</summary>
+    private float QuickOf(float pace, double leftAt, ref Runner runner)
+    {
+        if (float.IsNaN(pace)) return pace;
+        if (!(pace > runner.Quick) || !(runner.QuickAt > double.MaxNumber(Frame.SessionTime - FourMinutes, leftAt))) (runner.Quick, runner.QuickAt) = (pace, Frame.SessionTime);
+        return runner.Quick;
     }
 
     /// <summary>The car's own best dry lap of today, else the normal one of its class here or the game's reference lap for its model.</summary>
@@ -128,7 +147,10 @@ public sealed partial class WeatherTrend
         return true;
     }
 
-    /// <summary>The middle of the cars on one kind of tyre, with what is normal for each of them taken off. Strangers only help out when we know fewer than three.</summary>
+    /// <summary>
+    /// The middle of the cars on one kind of tyre, with what is normal for each of them taken off. Strangers only help out when
+    /// we know fewer than three. Outside of races it is the quicker quarter: there always some do not try.
+    /// </summary>
     /// <param name="classId">-1 = all classes.</param>
     private Group Gather(TyreKind kind, int classId)
     {
@@ -144,7 +166,8 @@ public sealed partial class WeatherTrend
             }
             if (strangers == 0) known = count;
         }
-        return new Group(Middle(paces[..count]), count, known, laps);
+        var pace = Middle(paces[..count]);
+        return new Group(count == 0 || Race.Session.IsRace ? pace : paces[count / 4], count, known, laps);
     }
 
     /// <summary>What is normal for the middle one of the cars we know: the best guess for a car we do not know. It moves with the game's reference lap while the track dries.</summary>
@@ -164,9 +187,10 @@ public sealed partial class WeatherTrend
         return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
     }
 
-    /// <summary>Once per lap of every car: is it quicker or slower than the others on the same tyres? A change of tyres does not change that.</summary>
+    /// <summary>Once per lap of every car: is it quicker or slower than the others on the same tyres? A change of tyres does not change that. Outside of races single laps say too little about it.</summary>
     private void LearnWhatIsNormal(in Group dry, in Group wet)
     {
+        if (!Race.Session.IsRace) return;
         for (var car = 0; car < _pace.Length; car++)
         {
             ref var runner = ref _cars[car];
@@ -207,7 +231,7 @@ public sealed partial class WeatherTrend
         var apart = nobody ? untried : own.Pace - other.Pace;
         var lap = Race.Laps[Race.Me].AverageOf(3);
         if (float.IsNaN(lap)) lap = Race.Laps[Race.Me].Last;
-        var needed = nobody ? unproven : Math.Max(close, oneCar * MathF.Sqrt((1f / own.Cars) + (1f / other.Cars)));
+        var needed = nobody || !Race.Session.IsRace ? unproven : Math.Max(close, oneCar * MathF.Sqrt((1f / own.Cars) + (1f / other.Cars)));
         var better = apart > 0 ? otherKind : kind;
         // What has been said stands until the opposite is true, or it would come and go.
         if (Crossover.Better == better) needed = 0;
@@ -215,7 +239,7 @@ public sealed partial class WeatherTrend
         return new Crossover
         {
             Active = changing || !nobody, Better = enough && MathF.Abs(apart) > needed ? better : TyreKind.Unknown, Gain = (1 - MathF.Exp(-apart)) * lap, GainTrend = TrendOfGain(kind, lap), Cars = other.Cars, Laps = nobody ? 0 : other.Laps,
-            Trust = other.Cars >= 3 || (other.Cars == 2 && other.Laps >= 4) ? Trust.Measured : Trust.Estimated,
+            Trust = Race.Session.IsRace && (other.Cars >= 3 || (other.Cars == 2 && other.Laps >= 4)) ? Trust.Measured : Trust.Estimated,
         };
     }
 

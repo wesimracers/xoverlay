@@ -98,9 +98,9 @@ internal sealed class ResourcesStage
         if (Live) (Shown[0], Shown[1], Shown[2], Shown[3], ShownTemp) = (Tread[0], Tread[1], Tread[2], Tread[3], Temp);
         if (RaceLaps > 0) Stage.Frame.LapLimit = RaceLaps;
         player.Driving = InTheCar;
-        if (!InTheCar) return;
-        (player.FuelLitres, player.FuelFraction, player.PitRequest, player.PitServiceActive) = (Fuel, Fuel / Capacity, Wishes, Service);
-        for (var zone = 0; zone < PlayerSample.Zones; zone++) (player.TyreWear[zone], player.CarcassTemp[zone]) = (Shown[zone / 3] + (zone % 3 * 0.01f), ShownTemp + (zone % 3));
+        // iRacing goes on showing what it has measured last.
+        for (var zone = 0; zone < PlayerSample.Zones && (InTheCar || !Live); zone++) (player.TyreWear[zone], player.CarcassTemp[zone]) = (Shown[zone / 3] + (zone % 3 * 0.01f), ShownTemp + (zone % 3));
+        if (InTheCar) (player.FuelLitres, player.FuelFraction, player.PitRequest, player.PitServiceActive) = (Fuel, Fuel / Capacity, Wishes, Service);
     }
 
     /// <summary>Laps' worth of fuel used up to a place.</summary>
