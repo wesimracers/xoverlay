@@ -62,7 +62,7 @@ public static class BillWords
     }
 
     /// <summary>
-    /// "Much of the pace that you lost sits in turn 5 and after turn 9." How much it was stands in the bill, and one number for it is enough.
+    /// "Much of the pace you lost is in turn 5 and after turn 9." How much it was stands in the bill, and one number for it is enough.
     /// Empty while nobody knows, and when the laps that were compared tell another story than the whole race.
     /// </summary>
     public static string OnTheLap(RaceBill bill)
@@ -72,8 +72,8 @@ public static class BillWords
         var (each, pace) = (bill.Sections.Sum(), bill.Lines.FirstOrDefault(line => line.Part == BillPart.Pace).Seconds / bill.Laps);
         if (MathF.Abs(each) < level && MathF.Abs(pace) < level) return "On a normal lap there was next to nothing between the two of you.";
         if (each / pace is not (> 0.5f and < 2)) return "";
-        var what = $"pace that you {(each > 0 ? "lost" : "won")}";
-        return bill.Places.Count == 0 ? $"The {what} is spread over the whole lap." : $"Much of the {what} sits {Format.List([.. bill.Places.Select(Where)])}.";
+        var what = $"pace you {(each > 0 ? "lost" : "won")}";
+        return bill.Places.Count == 0 ? $"The {what} is spread over the whole lap." : $"Much of the {what} is {Format.List([.. bill.Places.Select(Where)])}.";
     }
 
     private static string Where(Race.Place place) => SessionNumbers.WordsFor(place) is not { } words ? $"at {place.Fraction * 100:F0} % of the lap" : place.Kind == Race.PlaceKind.Turn ? $"in {words}" : words;
@@ -89,7 +89,7 @@ public static class BillWords
     {
         BillPart.Pace => $"{Side(line, mine: true)} against {Side(line, mine: false)} on a normal lap",
         BillPart.LapToLap => "The small rest of all other laps",
-        BillPart.InAndOutLaps => "What they cost beside the lane",
+        BillPart.InAndOutLaps => "What they cost outside the pit lane",
         BillPart.FirstLap => "From the green flag on, grid included",
         BillPart.NotSeen => $"{line.MyCount} of yours, {line.TheirCount} of theirs",
         _ => $"{Side(line, mine: true)} against {Side(line, mine: false)}",

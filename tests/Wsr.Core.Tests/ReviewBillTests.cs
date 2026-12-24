@@ -16,6 +16,7 @@ public sealed class ReviewBillTests
     [InlineData("dry")]
     [InlineData("lmu")]
     [InlineData("drying")]
+    [InlineData("late")]
     public void Every_bill_adds_up_to_the_tenth_and_to_the_real_gap_at_the_line(string kind)
     {
         var script = kind switch
@@ -27,6 +28,8 @@ public sealed class ReviewBillTests
         var simulator = new RaceSimulator(script with { RaceSeconds = 900, FuelAtStart = 0.25f });
         var race = new RaceState(NoKnowledge.Instance);
         var frame = new Frame();
+        // Somebody who comes late has not seen the first laps and the first stops.
+        simulator.RunUntil(kind == "late" ? 430 : 0, 0.25, frame, _ => { });
         simulator.RunUntil(1130, 0.25, frame, _ => race.Update(frame, simulator.Info));
         var cars = Enumerable.Range(0, simulator.CarCount).Select(car => BillCar.Of(race, car)).ToArray();
         var pairs = 0;
@@ -42,7 +45,8 @@ public sealed class ReviewBillTests
                 Assert.InRange(bill.Gap - truth, -0.09, 0.09);
             }
         }
-        Assert.Equal(cars.Length * (cars.Length - 1), pairs);
+        // In the few laps that somebody has seen who came late, some have none that is free.
+        Assert.InRange(pairs, cars.Length * (cars.Length - 1) / (kind == "late" ? 2 : 1), cars.Length * (cars.Length - 1));
         Assert.Contains(cars, car => car.Stops.Length > 0);
     }
 
@@ -259,8 +263,8 @@ public sealed class ReviewBillTests
     {
         var bill = Between(new Drive(20) { Lap = 91 }, new Drive(20)) with { Places = [new Place(PlaceKind.Turn, 5, "", 0.4f), new Place(PlaceKind.Share, 0, "", 0.78f)] };
         Assert.Equal("", BillWords.OnTheLap(bill));
-        Assert.Equal("Much of the pace that you lost sits in turn 5 and at 78 % of the lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f] }));
-        Assert.Equal("The pace that you lost is spread over the whole lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f], Places = [] }));
+        Assert.Equal("Much of the pace you lost is in turn 5 and at 78 % of the lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f] }));
+        Assert.Equal("The pace you lost is spread over the whole lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f], Places = [] }));
         foreach (var other in (float[][])[[-0.8f, 0.1f], [0.2f, 0.1f], [2, 0.4f]]) Assert.Equal("", BillWords.OnTheLap(bill with { Sections = other }));
         bill = Between(new Drive(20) { Lap = 90.01 }, new Drive(20)) with { Sections = [0.3f, -0.32f] };
         Assert.Equal("On a normal lap there was next to nothing between the two of you.", BillWords.OnTheLap(bill));

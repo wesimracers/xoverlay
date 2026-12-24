@@ -66,7 +66,7 @@ public sealed class AfterRacePage : Page
         else if (!app.Settings.Recording.On) ui.Paragraph("The data of your races is not kept now, so there is nothing to look back on. You can change that under General.");
         else
         {
-            ui.Paragraph("After your first race it stands here where every second went.", UiTheme.Strong, ui.Title);
+            ui.Paragraph("After your first race you see here where every second went.", UiTheme.Strong, ui.Title);
             ui.Space(8);
             ui.Paragraph("Normal laps, slow laps, the pit lane, the laps into and out of the pits: line by line against the winner of your class, to the tenth.");
         }

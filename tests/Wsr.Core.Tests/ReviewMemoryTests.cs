@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Wsr.Core.Demo;
 using Wsr.Core.History;
 using Wsr.Core.Model;
@@ -96,6 +97,45 @@ public sealed class ReviewMemoryTests : IDisposable
         var places = new Dictionary<int, int>();
         foreach (var (car, place) in Enumerable.Range(0, frame.CarCount).Where(car => frame.Cars[car].Position > 0).OrderBy(car => frame.Cars[car].Position).Select((car, i) => (car, i + 1)).ToList())
             (frame.Cars[car].Position, frame.Cars[car].ClassPosition) = (place, places[car < 2 ? 0 : 1] = places.GetValueOrDefault(car < 2 ? 0 : 1) + 1);
+    }
+
+    [Fact]
+    public void Ordinary_frames_leave_no_garbage()
+    {
+        using var evening = new Evening(_folder);
+        var (preparation, hitches) = (new PreparationWatch(), new HitchWatch());
+        evening.Run(400);
+        var step = 0;
+        Garbage.AssertNone(() =>
+        {
+            var bytes = 0L;
+            for (var until = step + 30; step < until; step++)
+            {
+                evening.Simulator.Step(1 / 60.0, evening.Frame);
+                evening.Race.Update(evening.Frame, evening.Simulator.Info);
+                bytes += Garbage.Of(() =>
+                {
+                    evening.Memory.After(evening.Race);
+                    preparation.Follow(evening.Race);
+                    hitches.Look(evening.Race.Frame);
+                });
+            }
+            return bytes;
+        });
+    }
+
+    /// <summary>A later version may have other parts of the bill.</summary>
+    [Fact]
+    public void What_an_older_file_does_not_have_is_empty_and_not_missing()
+    {
+        new RaceMemory(_folder, RunAtOnce.Instance).History.Add(new SessionRecord { Id = "261224-203015", Bills = [new RaceBill { Number = "3", Laps = 20, Gap = 4, Lines = [new(BillPart.Pace, 4, 90.2f, 90, 20, 20)] }] });
+        var file = Directory.GetFiles(Path.Combine(_folder, "history")).Single();
+        var json = JsonNode.Parse(File.ReadAllText(file))!;
+        foreach (var part in (string[])["Name", "Sections", "Places"]) Assert.True(json["Bills"]![0]!.AsObject().Remove(part));
+        File.WriteAllText(file, json.ToJsonString());
+        using var later = new RaceMemory(_folder, RunAtOnce.Instance);
+        var bill = Opened(later).Bills[0];
+        Assert.Equal(("3", 4, "", 0, 0), (bill.Number, bill.Gap, bill.Name, bill.Sections.Count, bill.Places.Count));
     }
 
     [Fact]

@@ -39,9 +39,9 @@ public sealed class ReviewSmoothnessTests
     [InlineData(1f, 1f, 160f, 0f, 156f, "One hitch, on lap 4, while this app was working in the background.")]
     [InlineData(1f, 1f, 0f, 0f, 350f, "One hitch, on lap 4, while this app was working in the background.")]
     [InlineData(1f, 1f, 0f, 12f, 16f, "One hitch, on lap 4, while this app was tidying up its memory.")]
-    [InlineData(2f, 2f, 5f, 0f, 16f, "One hitch, on lap 4. This app did no more than always.")]
+    [InlineData(2f, 2f, 5f, 0f, 16f, "One hitch, on lap 4. This app did no more than usual.")]
     [InlineData(0.1f, 0f, 0f, 0f, 0f, "One hitch, on lap 4. This app was asleep.")]
-    [InlineData(0.4f, 9f, 0f, 0f, 0f, "One hitch, on lap 4. This app did no more than always.")]
+    [InlineData(0.4f, 9f, 0f, 0f, 0f, "One hitch, on lap 4. This app did no more than usual.")]
     [InlineData(180f, 178f, 0f, 0f, 16f, "One hitch, on lap 4. This app was held up too.")]
     public void It_says_so_when_we_were_busy_ourselves(float step, float painting, float files, float cleanUp, float processor, string line)
     {
@@ -56,11 +56,11 @@ public sealed class ReviewSmoothnessTests
 
     /// <summary>On a slow PC, or with a voice that is worked out here.</summary>
     [Fact]
-    public void An_app_that_always_needs_that_much_did_no_more_than_always()
+    public void An_app_that_always_needs_that_much_did_no_more_than_usual()
     {
         var game = new Game { Own = new OwnSecond(0, 2, 1, 5, 0, 140) };
         game.Drive(400, second => game.Rate = second == 350 ? 70 : 120);
-        Assert.Equal("One hitch, on lap 4. This app did no more than always.", game.Report.Line);
+        Assert.Equal("One hitch, on lap 4. This app did no more than usual.", game.Report.Line);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class ReviewSmoothnessTests
             game.Own = new OwnSecond(0, second == 400 ? 30 : 1, second == 400 ? 28 : 1, 0, 0, second == 400 ? 31 : 2);
             game.Program = second > 300 ? "OBS" : "";
         });
-        Assert.Equal("Three hitches, on laps 3, 5 and 7. OBS was busy at the same time twice. This app was drawing at the same time once, otherwise it did no more than always.", game.Report.Line);
+        Assert.Equal("Three hitches, on laps 3, 5 and 7. OBS was busy at the same time twice. This app was drawing at the same time once, otherwise it did no more than usual.", game.Report.Line);
     }
 
     [Fact]

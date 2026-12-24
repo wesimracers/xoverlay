@@ -76,9 +76,9 @@ public sealed record SmoothnessReport(float Minutes, IReadOnlyList<Hitch> Hitche
     private string Ours()
     {
         var busy = Hitches.Where(hitch => hitch.WeWereBusy).Select(hitch => hitch.Own).ToList();
-        if (busy.Count == 0) return Hitches.All(hitch => hitch.Own == OwnWork.Asleep) ? "This app was asleep." : Hitches.Any(hitch => hitch.Own == OwnWork.KeptWaiting) ? "This app was held up too." : "This app did no more than always.";
+        if (busy.Count == 0) return Hitches.All(hitch => hitch.Own == OwnWork.Asleep) ? "This app was asleep." : Hitches.Any(hitch => hitch.Own == OwnWork.KeptWaiting) ? "This app was held up too." : "This app did no more than usual.";
         if (Hitches.Count == 1) return "";
-        return $"This app was {(busy.Distinct().Count() == 1 ? Doing(busy[0]) : "busy")} at the same time{Times(busy.Count)}{(busy.Count == Hitches.Count ? "" : ", otherwise it did no more than always")}.";
+        return $"This app was {(busy.Distinct().Count() == 1 ? Doing(busy[0]) : "busy")} at the same time{Times(busy.Count)}{(busy.Count == Hitches.Count ? "" : ", otherwise it did no more than usual")}.";
     }
 
     /// <summary>" both times", " once", " 3 times"; nothing when there was only one hitch.</summary>

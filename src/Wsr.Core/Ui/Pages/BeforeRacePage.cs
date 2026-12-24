@@ -109,7 +109,7 @@ public sealed class BeforeRacePage : Page
         var plan = now.Plans is [var best, ..] ? $"Plan {best.Letter}: {Small(StopsIn(best.Plan))}." : "";
         return now.Stage switch
         {
-            RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car, then you see here what I still have to learn about it on this track."),
+            RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car and you see here what I still have to learn about it on this track."),
             RaceStage.Practice when open.Count > 0 => (Shapes.Flag, UiTheme.Accent, open.Count == 1 ? "One thing would help me." : $"{Numbers[open.Count]} things would help me.", WhatToDo(open, now.LapSeconds)),
             RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "I know what this car needs on this track, and how fast you are."),
             RaceStage.BeforeStart => (Shapes.Check, UiTheme.Good, "Ready.", plan.Length > 0 ? plan : open.Count > 0 ? "I do not know this car on this track well yet. I learn while you drive." : "Have a good race."),
@@ -173,7 +173,7 @@ public sealed class BeforeRacePage : Page
 
     private static string NameOf(NeedKind kind) => kind switch
     {
-        NeedKind.PitLane => "The pit lane", NeedKind.Fuel => "Fuel for a lap", NeedKind.Pace => "Your pace", NeedKind.Map => "The corners", _ => "Slides and understeer",
+        NeedKind.PitLane => "The pit lane", NeedKind.Fuel => "Fuel per lap", NeedKind.Pace => "Your pace", NeedKind.Map => "The corners", _ => "Slides and understeer",
     };
 
     private static string HowTo(Need need)
@@ -184,7 +184,7 @@ public sealed class BeforeRacePage : Page
         {
             NeedKind.PitLane => "Drive through the pit lane once.",
             NeedKind.Fuel => $"Drive {laps} {(one ? "lap, it need" : "laps, they need")} not be fast.",
-            NeedKind.Pace => $"Drive {laps} clean {(one ? "lap" : "laps")} like in the race.",
+            NeedKind.Pace => $"Drive {laps} clean {(one ? "lap" : "laps")} at race pace.",
             NeedKind.Map => $"Drive {laps} clean {(one ? "lap" : "laps")}.",
             _ => "Stop at your box once and leave it again.",
         };
@@ -197,7 +197,7 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Your plans");
         if (now.Plans.Count == 0)
         {
-            ui.Paragraph(now.Stage == RaceStage.Racing ? "There are none: no stop is needed, or I know too little." : "They stand here as soon as I know what a lap needs and how long the race is.");
+            ui.Paragraph(now.Stage == RaceStage.Racing ? "There are none: no stop is needed, or I know too little." : "They appear here as soon as I know what a lap needs and how long the race is.");
             return;
         }
         var units = new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius);
@@ -287,7 +287,7 @@ public sealed class BeforeRacePage : Page
     private static (string Title, int Start, int Most) AboutRule(OwnRuleKind kind, Preparation now) => kind switch
     {
         OwnRuleKind.CalmUntilLap => ("Calm until lap", 10, 40),
-        OwnRuleKind.CarefulFromPoints => ("Careful from incident point", now.PointsLimit > 8 ? now.PointsLimit - 8 : 8, now.PointsLimit > 1 ? now.PointsLimit : 40),
+        OwnRuleKind.CarefulFromPoints => ("Careful from incident point", now.PointsLimit > 1 ? now.PointsLimit * 2 / 3 : 8, now.PointsLimit > 1 ? now.PointsLimit : 40),
         OwnRuleKind.LeaveRoomAtTurn => ("Leave room at turn", 1, now.Turns > 0 ? now.Turns : 25),
         _ => ("Stop no later than lap", now.Plans is [var plan, ..] && plan.Plan.Stops is [var stop, ..] ? stop.Lap + 2 : 25, 120),
     };

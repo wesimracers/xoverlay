@@ -70,6 +70,16 @@ public sealed class ReviewPageTests : IDisposable
         Assert.True(stage.Shows("P2  #61  Eva Silva"));
     }
 
+    /// <summary>In a race of a day he has hundreds of calls.</summary>
+    [Fact]
+    public void A_long_list_draws_only_what_is_in_sight()
+    {
+        var stage = After(ReviewStage.Race() with { Calls = [.. Enumerable.Range(1, 1000).Select(i => new CallNote(i, "Hold. Thirty seconds each way.", "", i % 3 == 0 ? true : null))] });
+        stage.ScrollTo("All of them", 600, 700).Click("All of them").Send(new UiEvent(UiEventKind.Wheel, 600, 700, Wheel: -6000));
+        Assert.True(stage.Shows("Hold. Thirty seconds each way."));
+        Assert.InRange(stage.List.Commands.Length, 50, 400);
+    }
+
     /// <summary>Every part of the bill can cost the most and every other one can work against it, over 24 hours too.</summary>
     [Fact]
     public void Whatever_decided_a_race_fits_into_the_picture()
@@ -187,7 +197,7 @@ public sealed class ReviewPageTests : IDisposable
     [Fact]
     public void Without_a_race_the_page_says_what_will_come()
     {
-        Assert.True(After().Shows("After your first race it stands here where every second went."));
+        Assert.True(After().Shows("After your first race you see here where every second went."));
         Assert.True(After([], app => app.Settings.Recording.On = false).Shows("The data of your races is not kept now"));
     }
 
@@ -327,7 +337,8 @@ public sealed class ReviewPageTests : IDisposable
         Assert.False(parked.Shows("Leave room at turn 1"));
         Assert.True(parked.Shows("Rules for a turn or for your stop belong to a track."));
         Assert.False(Before(ReviewStage.Grid() with { PointsLimit = -1 }).Shows("Careful from incident point"));      // this game counts none
-        Assert.True(Before(ReviewStage.Grid()).Shows("Careful from incident point 17"));
+        Assert.True(Before(ReviewStage.Grid()).Shows("Careful from incident point 16"));
+        Assert.True(Before(ReviewStage.Grid() with { PointsLimit = 4 }).Shows("Careful from incident point 2"));
     }
 
     [Fact]
