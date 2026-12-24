@@ -84,7 +84,7 @@ public sealed class AudioVoiceTests
     {
         var (first, second) = (new FakeEngine(24000, Voice("Maria", "pt-BR")), new FakeEngine(24000, Voice("Maria", "pt-BR")));
         first.Works.Reset();
-        var voice = new LocalVoice(() => first, () => second) { Hopeless = TimeSpan.FromSeconds(1.5) };
+        var voice = new LocalVoice(() => first, () => second) { Hopeless = TimeSpan.FromSeconds(0.3) };
         var failure = await Assert.ThrowsAsync<AiException>(() => Say(voice, "box", "pt-BR"));
         Assert.Equal((AiErrorKind.Timeout, true), (failure.Error.Kind, failure.Error.Retryable));
         Assert.NotEmpty(await Say(voice, "box", "pt-BR"));
@@ -106,7 +106,7 @@ public sealed class AudioVoiceTests
     {
         var (first, second) = (new FakeEngine(24000, Voice("Maria", "pt-BR")), new FakeEngine(24000, Voice("Maria", "pt-BR")));
         first.Works.Reset();
-        var voice = new LocalVoice(() => first, () => second) { Hopeless = TimeSpan.FromSeconds(1.5) };
+        var voice = new LocalVoice(() => first, () => second) { Hopeless = TimeSpan.FromSeconds(0.3) };
         var lost = Say(voice, "one", "pt-BR");
         var others = Task.WhenAll(Say(voice, "two", "pt-BR"), Say(voice, "three", "pt-BR"));
         await Assert.ThrowsAsync<AiException>(() => lost);
@@ -130,7 +130,7 @@ public sealed class AudioVoiceTests
     {
         using var stuck = new ManualResetEventSlim();
         var good = new FakeEngine(24000, Voice("Zira", "en-US"));
-        var voice = new LocalVoice(() => { stuck.Wait(); throw new InvalidOperationException(); }, () => good) { Hopeless = TimeSpan.FromSeconds(1.5) };
+        var voice = new LocalVoice(() => { stuck.Wait(); throw new InvalidOperationException(); }, () => good) { Hopeless = TimeSpan.FromSeconds(0.3) };
         // The first sentence, asked for while the search hangs, only comes later.
         Assert.NotEmpty(await Say(voice, "box", "en"));
         Assert.Single(voice.Voices);

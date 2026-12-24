@@ -6,13 +6,13 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 ## What it does
 
-**Overlays that stay calm.** Relative, standings, fuel, tyres, sectors, weather, strategy, map and eleven more. Grey is normal, colour means something. Gaps between classes are right, because each one is measured with the pace of the car behind. The lap count says how many laps you will really have done at the finish. Every game keeps its own places on your screen.
+**Overlays that stay calm.** Relative, standings, fuel, tyres, sectors, weather, strategy, map and eleven more. Grey is normal, colour means something. Gaps between classes are right, because each one is measured with the pace of the car behind. The lap count says how many laps you will really have done at the finish.
 
 **One panel for right now.** It shows the single thing that matters in this minute: a faster class coming, your box, a slippery corner, a duel, the stop window.
 
 **A race engineer.** Hold a button and ask, or let him speak first: after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. He works without any AI and without internet. With your own key for ChatGPT, Claude, Gemini or Grok he understands free speech and thinks along. English, Portuguese and Spanish.
 
-**A setup engineer.** Say what bothers you and how much time you have. You get a plan of test runs, the feeling counts first and then the times, and nothing is called better that is not proven. Setups that you download from a shop find their folder by themselves, for the right car and track.
+**A setup engineer.** Say what bothers you and how much time you have. You get a plan of test runs, the feeling counts first and then the times, and nothing is called better that is not proven.
 
 **Buttons.** Every button of a wheel, a button box, the keyboard or the mouse can press keys, start programs or control the app. Profiles switch by game and car.
 
