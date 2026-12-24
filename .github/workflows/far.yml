@@ -5,9 +5,9 @@ on:
 permissions: {}
 jobs:
   far:
-    runs-on: ubuntu-latest
-    timeout-minutes: 200
-    strategy: { fail-fast: false, matrix: { case: ["iracing","lmu","busy","rain"] } }
+    runs-on: windows-latest
+    timeout-minutes: 55
+    strategy: { fail-fast: false, matrix: { case: ["iracing-21","lmu-22"] } }
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

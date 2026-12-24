@@ -130,6 +130,7 @@ internal sealed class Evening : IDisposable
         _race++;
         _raceSeconds = new[] { 900, 1800, 3600, 7200 }[_random.Next(4)];
         _raceBegan = _clock.Elapsed.TotalSeconds - _random.Next(0, 300);
+        _seesSince = _clock.Elapsed.TotalSeconds;
         Say($"race {_race} over {_raceSeconds / 60} minutes begins at {RaceTime:F0} s");
     }
 
@@ -175,6 +176,7 @@ internal sealed class Evening : IDisposable
     private void StartApp()
     {
         _starts++;
+        _tookUp = false;
         _app = Process.Start(new ProcessStartInfo(_exe, ["--data", _data, "--background", "--no-sound"]) { UseShellExecute = false })!;
         _appSince = _clock.Elapsed.TotalSeconds;
         _settingsOpen = false;
@@ -236,8 +238,29 @@ internal sealed class Evening : IDisposable
         Problem(what);
     }
 
-    private int _stacks;
+    private int _stacks, _comebacks, _lost;
     private readonly bool _isAlone;
+    /// <summary>Since when the app has seen this race without a break, on our clock.</summary>
+    private double _seesSince;
+
+    /// <summary>After a restart in the middle of a race the app must find it again.</summary>
+    private void ComesBack(string after, bool isKnown)
+    {
+        if (!isKnown || _isAlone || RaceTime > _raceSeconds + 60) return;
+        for (var began = _clock.Elapsed.TotalSeconds; _clock.Elapsed.TotalSeconds - began < 25; Thread.Sleep(200))
+        {
+            ReadLog();
+            if (!_tookUp) continue;
+            _comebacks++;
+            Say($"  the race is known again, {_clock.Elapsed.TotalSeconds - _appSince:F1} s after the start of the app");
+            return;
+        }
+        _lost++;
+        Problem($"{after}: the race of before did not come back");
+    }
+
+    private bool KnowsRace => _clock.Elapsed.TotalSeconds - _seesSince > 100 && GameTalks;
+    private bool _tookUp;
 
     // ---- what has to be so ----
 
@@ -301,17 +324,21 @@ internal sealed class Evening : IDisposable
     {
         ["kill-app"] = (5, () =>
         {
+            var knows = KnowsRace;
             KillApp();
             Thread.Sleep(_random.Next(0, 25_000));
             StartApp();
             Settle("the app was killed and started again");
+            ComesBack("killed and started again", knows);
         }),
         ["close-app"] = (3, () =>
         {
+            var knows = KnowsRace;
             CloseApp();
             Thread.Sleep(_random.Next(0, 15_000));
             StartApp();
             Settle("the app was closed and opened again");
+            ComesBack("closed and opened again", knows);
         }),
         ["quick-restart"] = (3, () =>
         {
@@ -446,6 +473,7 @@ internal sealed class Evening : IDisposable
                 Say("  " + error.Message);
             }
             Say($"  {new DriveInfo(drive.Name).AvailableFreeSpace} bytes are free");
+            _seesSince = double.PositiveInfinity;
             var before = _random.Next(2) == 0;
             if (before) Thread.Sleep(_random.Next(10_000, 60_000));
             else
@@ -461,6 +489,7 @@ internal sealed class Evening : IDisposable
         ["read-only"] = (2, () =>
         {
             // Nothing can be written, or nothing can be opened at all.
+            _seesSince = double.PositiveInfinity;
             Icacls("/deny", _random.Next(3) == 0 ? "*S-1-1-0:(OI)(CI)(W,D)" : "*S-1-1-0:(OI)(CI)(WD,AD,WEA,WA,DE,DC)");
             if (_random.Next(2) == 0) Thread.Sleep(_random.Next(10_000, 40_000));
             else
@@ -479,12 +508,14 @@ internal sealed class Evening : IDisposable
             var threads = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => new Thread(() => { while (!over.IsCancellationRequested) Thread.SpinWait(1000); })).ToList();
             threads.ForEach(thread => thread.Start());
             _exempt = double.PositiveInfinity;
-            if (_random.Next(2) == 0)
+            if (_random.Next(3) > 0)
             {
+                var knows = KnowsRace;
                 KillApp();
                 Thread.Sleep(_random.Next(0, 5000));
                 StartApp();
                 Settle("a start on a busy PC", 60);
+                ComesBack("a start on a busy PC", knows);
             }
             else Thread.Sleep(_random.Next(5000, 30_000));
             over.Cancel();
@@ -517,13 +548,14 @@ internal sealed class Evening : IDisposable
             if (_random.Next(2) == 0) KillApp();
             else CloseApp();
             Break();
+            _seesSince = _clock.Elapsed.TotalSeconds;
             StartApp();
             Settle("files were broken");
         }),
         ["end-of-windows"] = (2, () =>
         {
             const uint asks = 0x11, ends = 0x16;
-            var (host, began) = (Host, Stopwatch.GetTimestamp());
+            var (host, began, knows) = (Host, Stopwatch.GetTimestamp(), KnowsRace);
             Win.SendMessageTimeout(host, asks, 0, 0, 0, 5000, out var may);
             var answered = Win.SendMessageTimeout(host, ends, 1, 0, 0, 20_000, out _) != 0;
             var took = Stopwatch.GetElapsedTime(began).TotalSeconds;
@@ -533,6 +565,7 @@ internal sealed class Evening : IDisposable
             Thread.Sleep(_random.Next(0, 5000));
             StartApp();
             Settle("Windows had ended");
+            ComesBack("Windows had ended", knows);
         }),
         ["keys"] = (3, () =>
         {
@@ -759,6 +792,7 @@ internal sealed class Evening : IDisposable
                 {
                     var level = line.Contains(" error ", StringComparison.Ordinal) ? "error" : line.Contains(" warn ", StringComparison.Ordinal) ? "warn" : line.Contains(" info ", StringComparison.Ordinal) && _logged.Count < 400 ? "info" : "";
                     if (level.Length == 0 || line.Length < 30) continue;
+                    _tookUp |= line.Contains("an earlier part of this session is taken up", StringComparison.Ordinal);
                     var what = line[24..].TrimEnd();
                     _logged[what] = _logged.GetValueOrDefault(what) + 1;
                     if (level != "info" && _logged[what] == 1) Say("LOG " + what);
@@ -847,6 +881,7 @@ internal sealed class Evening : IDisposable
         watcher.Join(3000);
         if (Win.KeysDown() is { Count: > 0 } keys) Problem($"at the end these keys are down: {string.Join(' ', keys)}");
         ReadLog();
+        Say($"{_comebacks} times the race came back after a restart, {_lost} times it did not");
         Say($"{counts.Values.Sum()} accidents: {string.Join(", ", counts.OrderByDescending(one => one.Value).Select(one => $"{one.Value} {one.Key}"))}");
         _back.Sort();
         if (_back.Count > 0) Say($"back again after {_back[_back.Count / 2]:F1} s in the middle, {_back[(int)(_back.Count * 0.9)]:F1} s in nine of ten, {_back[^1]:F1} s at most");
