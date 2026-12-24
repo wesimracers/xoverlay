@@ -62,7 +62,7 @@ public interface IHelpDesk
 public sealed class UpdatesPage : Page
 {
     public const string Name = "Help and updates";
-    internal const string LookTitle = "Look for a new version once a day", LookHelp = "Only while no game runs, and nothing installs itself. GitHub sees your internet address, nothing else.";
+    internal const string LookTitle = "Look for a new version once a day", LookHelp = "Only while no game runs, and nothing installs itself. GitHub sees your internet address.";
     /// <summary>As it was when the user unfolded it: exactly what he reads is what he copies.</summary>
     private string _report = "";
 
@@ -90,9 +90,9 @@ public sealed class UpdatesPage : Page
             using (ui.Scope(finding.Title))
             {
                 if (!ui.Row(finding.Title, finding.Text, 128, out var control)) continue;
-                var elsewhere = finding.Help.Length > 0 && finding.Help != Name;
-                if (finding.Serious) ui.List.Shape(IconIn(ui, elsewhere ? control : control with { X = control.Right - ui.Px(28) }), Shapes.Warning, UiTheme.Warn);
-                if (!elsewhere || !ui.ButtonAt(Box.FromEdges(control.X + ui.Px(40), control.Y + ((control.Height - ui.Px(34)) / 2), control.Right, control.Y + ((control.Height + ui.Px(34)) / 2)), "Show")) continue;
+                var leads = finding.Help.Length > 0;
+                if (finding.Serious) ui.List.Shape(IconIn(ui, leads ? control : control with { X = control.Right - ui.Px(28) }), Shapes.Warning, UiTheme.Warn);
+                if (!leads || !ui.ButtonAt(Box.FromEdges(control.X + ui.Px(40), control.Y + ((control.Height - ui.Px(34)) / 2), control.Right, control.Y + ((control.Height + ui.Px(34)) / 2)), "Show")) continue;
                 if (finding.Help.Contains(':')) ui.Host.OpenLink(finding.Help);
                 else ui.GoTo = finding.Help;
             }
@@ -168,8 +168,9 @@ public sealed class UpdatesPage : Page
         ui.Paragraph("On GitHub everybody can read what you write.", UiTheme.Soft, ui.Small);
         if (pressed is 0 or 1)
         {
-            ui.Host.WriteClipboard(_report);
             ui.Toast("The report is copied");
+            // Says so itself when another program holds the clipboard.
+            ui.Host.WriteClipboard(_report);
         }
         if (pressed == 1) ui.Host.OpenLink(ProblemReport.AddressFor(_report));
         if (pressed >= 0) desk.ForgetCrash();
