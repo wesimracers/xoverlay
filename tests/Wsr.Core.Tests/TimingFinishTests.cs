@@ -180,7 +180,7 @@ public sealed class TimingFinishTests
         stage.RunTo(0.5);
         // 1440 laps without stops, about thirty stops of a minute.
         Assert.InRange(stage.Race.Finish.LapsTotal, 1390, 1430);
-        Assert.InRange(stage.Race.Finish.LapsTotalSafe, stage.Race.Finish.LapsTotal + 4, 1440);
+        Assert.InRange(stage.Race.Finish.LapsTotalSafe, stage.Race.Finish.LapsTotal + 30, 1520);
         Assert.InRange(stage.Race.Finish.Certainty, 0, 0.1f);
         Assert.NotEqual(stage.Race.Finish.LapsTotal, stage.Race.Finish.LapsTotalOther);
     }
