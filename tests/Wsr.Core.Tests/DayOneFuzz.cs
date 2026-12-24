@@ -206,7 +206,7 @@ internal static class Wide
         }
     }
 
-    public static IEnumerable<string> Say() => Found.OrderByDescending(pair => pair.Value.Wrong / (double)(pair.Value.Same + pair.Value.Wrong + 1)).Select(pair => $"{pair.Key,-22} same {pair.Value.Same,7} unknown {pair.Value.Unknown,6} wrong {pair.Value.Wrong,6}  worst {pair.Value.Worst:F2}: {pair.Value.Example}");
+    public static IEnumerable<string> Say() => Found.Where(pair => pair.Value.Wrong > 0).OrderByDescending(pair => pair.Value.Wrong / (double)(pair.Value.Same + pair.Value.Wrong + 1)).Select(pair => $"{pair.Key,-22} same {pair.Value.Same,7} unknown {pair.Value.Unknown,6} wrong {pair.Value.Wrong,6}  worst {pair.Value.Worst:F2}: {pair.Value.Example}");
 
     private static double Or(int number) => number < 0 ? double.NaN : number;
 
