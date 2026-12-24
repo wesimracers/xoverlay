@@ -19,10 +19,18 @@ using Xunit.Abstractions;
 
 namespace Wsr.App.Tests;
 
+/// <summary>A whole race keeps a processor busy. It runs after the tests that wait for a real clock, or those would miss their moment.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WholeRace
+{
+    public const string Name = "race";
+}
+
 /// <summary>
 /// The engineer on the real thread of the race, with the real voices of Windows and a speaker that leads nowhere. What he does
 /// there is timed frame by frame. WSR_RACE_SECONDS=90 looks longer and prints more.
 /// </summary>
+[Collection(WholeRace.Name)]
 public sealed class EngineerRaceTests(ITestOutputHelper output)
 {
     private static readonly string[] Questions = ["fuel", "gap-ahead", "position", "last-lap", "tyres", "gap-behind", "weather", "pit", "damage"];

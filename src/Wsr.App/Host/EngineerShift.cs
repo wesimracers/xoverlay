@@ -88,6 +88,11 @@ internal sealed class EngineerShift : IAsyncDisposable
             if (value == _mayTalk) return;
             _mayTalk = value;
             _with.Race.Follow(value ? Watch : null);
+            // He looks at the race before the first command can reach him.
+            if (value) OnRaceThread(race =>
+            {
+                if (race.Live) Watch(race);
+            });
         }
     }
 

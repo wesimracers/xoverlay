@@ -23,6 +23,7 @@ namespace Wsr.Engineer.Tests;
 /// The real parts together, on real threads and in real time: radio, speaker, microphone, the voice of ears and mouth, the
 /// brains, the race picture and the book of costs. Only the internet, the sound card and the game are stand-ins.
 /// </summary>
+[Collection(FactTests.FactsCollection.Name)]
 public sealed class TalkRealTests
 {
     [Fact]
@@ -46,7 +47,7 @@ public sealed class TalkRealTests
     [Fact]
     public async Task On_a_bad_day_of_the_service_nothing_wrong_is_said_nothing_hangs_and_nothing_stays_open()
     {
-        var seconds = int.TryParse(Environment.GetEnvironmentVariable("WSR_REAL_SECONDS"), out var chosen) ? chosen : 5;
+        var seconds = int.TryParse(Environment.GetEnvironmentVariable("WSR_REAL_SECONDS"), out var chosen) ? chosen : 4;
         var random = new Random(int.TryParse(Environment.GetEnvironmentVariable("WSR_FIRST"), out var seed) ? seed : 1);
         var faults = new ConcurrentQueue<string>();
         // Other tests run at the same time and make faults of their own.

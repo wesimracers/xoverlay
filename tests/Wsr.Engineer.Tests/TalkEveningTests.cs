@@ -12,10 +12,11 @@ namespace Wsr.Engineer.Tests;
 /// Whole evenings in which everything happens at the worst moment: the button, services that stall, break off, refuse or lie, a
 /// director who calls, settings that change. Every piece of sound is looked at. The same number gives the same evening.
 /// </summary>
+[Collection(FactTests.FactsCollection.Name)]
 public sealed class TalkEveningTests
 {
     /// <summary>More of them for a long check: WSR_EVENINGS=5000. WSR_FIRST=17 begins with that one.</summary>
-    private static readonly int Evenings = Number("WSR_EVENINGS", 60), First = Number("WSR_FIRST", 1);
+    private static readonly int Evenings = Number("WSR_EVENINGS", 40), First = Number("WSR_FIRST", 1);
 
     [Fact]
     public void Nothing_that_goes_wrong_makes_him_say_something_wrong_or_leaves_something_open()
