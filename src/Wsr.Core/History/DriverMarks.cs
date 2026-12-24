@@ -20,7 +20,7 @@ public sealed class DriverMarks
         var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark));
         if (read is null && File.Exists(_path))
         {
-            var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
+            var kept = _path + ".unreadable";
             File.Copy(_path, kept, overwrite: true);
             Problem = $"Your marked drivers could not be read. The old file is kept as {Path.GetFileName(kept)}.";
         }

@@ -249,7 +249,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
             foreach (var part in _parts[_written..]) RecordingFile.Write(_file!, part);
             _file!.Flush();
             const int aboutAMinute = 12;
-            if (++_blocks % aboutAMinute == 0) CheckRoom(_file.Name);
+            if (++_blocks % aboutAMinute == 0) CheckRoom(_file.Length, _file.Name);
             if (_file is not null) _status = new RecorderStatus(Path.GetFileName(_file.Name), _file.Length, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -264,7 +264,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     {
         if (_name.Length == 0) return false;
         Directory.CreateDirectory(folder);
-        CheckRoom("");
+        CheckRoom(0, "");
         if (_failed) return false;
         var path = Path.Combine(folder, _name + RecordingFile.Ending);
         for (var n = 2; File.Exists(path); n++) path = Path.Combine(folder, $"{_name}-{n}{RecordingFile.Ending}");
@@ -275,10 +275,12 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         return true;
     }
 
-    private void CheckRoom(string inUse)
+    /// <summary>Older recordings make room for the one that is being written.</summary>
+    private void CheckRoom(long bytes, string inUse)
     {
-        if (!RecordingFolder.MakeRoom(folder, _mostBytes, inUse)) Stop($"The recording has reached the limit of {_mostBytes >> 20} MB. You can raise it in the settings.");
-        else if (FreeSpace() < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.");
+        if (bytes < _mostBytes) RecordingFolder.MakeRoom(folder, _mostBytes - bytes, inUse);
+        else Stop($"The recording has reached the limit of {_mostBytes >> 20} MB. You can raise it in the settings.");
+        if (!_failed && FreeSpace() < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.");
     }
 
     private long FreeSpace()

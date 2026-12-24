@@ -15,19 +15,18 @@ public static class RecordingFolder
 
     public static IEnumerable<FileInfo> All(string folder) => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*" + RecordingFile.Ending) : [];
 
-    /// <summary>Deletes the oldest recordings until the rest fits, first those without a mark. False when it does not fit even then.</summary>
-    /// <param name="inUse">Path of the file that is being written: it counts, but it stays.</param>
-    public static bool MakeRoom(string folder, long most, string inUse = "")
+    /// <summary>Deletes the oldest recordings until the rest fits, first those without a mark.</summary>
+    /// <param name="inUse">Path of the file that is being written. It stays and is not counted: Windows tells its size only after it has been closed.</param>
+    public static void MakeRoom(string folder, long most, string inUse = "")
     {
-        var files = All(folder).ToList();
+        var files = All(folder).Where(file => file.FullName != inUse).ToList();
         var sum = files.Sum(file => file.Length);
         foreach (var file in files.OrderBy(file => IsMarked(file.Name)).ThenBy(file => file.Name, StringComparer.Ordinal))
         {
-            if (sum <= most) return true;
+            if (sum <= most) return;
             var size = file.Length;
-            if (file.FullName != inUse && TryDelete(file)) sum -= size;
+            if (TryDelete(file)) sum -= size;
         }
-        return sum <= most;
     }
 
     private static bool IsMarked(string name) => Path.GetFileNameWithoutExtension(name).Contains(Marked, StringComparison.Ordinal);

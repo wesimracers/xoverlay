@@ -499,12 +499,28 @@ public sealed class MemoryRecordingTests : IDisposable
         Directory.CreateDirectory(_folder);
         foreach (var name in (string[])["261201-100000_a_marked", "261202-100000_b", "261203-100000_c", "261204-100000_d"]) File.WriteAllBytes(Path.Combine(_folder, name + ".wsr"), new byte[1000]);
         string[] Left() => [.. Directory.GetFiles(_folder).Select(file => Path.GetFileName(file)[14..15]).Order()];
-        Assert.True(RecordingFolder.MakeRoom(_folder, 4000));
+        RecordingFolder.MakeRoom(_folder, 4000);
         Assert.Equal(["a", "b", "c", "d"], Left());
-        Assert.True(RecordingFolder.MakeRoom(_folder, 2500, inUse: Path.Combine(_folder, "261202-100000_b.wsr")));
-        Assert.Equal(["a", "b"], Left());
-        Assert.False(RecordingFolder.MakeRoom(_folder, 500, inUse: Path.Combine(_folder, "261202-100000_b.wsr")));
+        RecordingFolder.MakeRoom(_folder, 2500, inUse: Path.Combine(_folder, "261202-100000_b.wsr"));
+        Assert.Equal(["a", "b", "d"], Left());
+        RecordingFolder.MakeRoom(_folder, 500, inUse: Path.Combine(_folder, "261202-100000_b.wsr"));
         Assert.Equal(["b"], Left());
+    }
+
+    [Fact]
+    public void A_recording_that_fills_all_the_room_ends_with_a_reason_and_leaves_the_others_alone()
+    {
+        Directory.CreateDirectory(_folder);
+        var other = Path.Combine(_folder, "261201-100000_a.wsr");
+        File.WriteAllBytes(other, new byte[1000]);
+        var live = new Live(_folder, Small);
+        live.Run(90, 0.1);
+        live.Recorder.Set(on: true, mostBytes: 20_000);
+        live.Run(130, 0.1);
+        Assert.Contains("reached the limit", live.Recorder.Status.Problem, StringComparison.Ordinal);
+        Assert.True(File.Exists(other));
+        live.End();
+        Assert.Equal(2, RecordingFolder.All(_folder).Count());      // what was recorded until then is still there
     }
 
     [Fact]
