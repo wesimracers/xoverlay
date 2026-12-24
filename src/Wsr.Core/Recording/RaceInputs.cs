@@ -34,7 +34,7 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
     public byte[] ToText()
     {
         var text = new StringBuilder(Encoding.UTF8.GetString(JsonSerializer.SerializeToUtf8Bytes(Settings, SettingsJson.Default.RaceSettings)).ReplaceLineEndings(" "));
-        foreach (var order in Orders) text.Append($"\norder\t{order.When}\t{order.Value:R}\t{order.Topic}\t{order.Side}\t{order.ForLaps}\t{order.Words.ReplaceLineEndings(" ").Replace('\t', ' ')}");
+        foreach (var order in Orders) text.Append($"\norder\t{order.Kind}\t{order.Value:R}\t{order.Laps}\t{order.Words.ReplaceLineEndings(" ").Replace('\t', ' ')}");
         foreach (var rain in Forecast) text.Append($"\nrain\t{rain.From:R}\t{rain.To:R}\t{rain.Chance:R}\t{rain.Rain:R}\t{rain.FromDriver}");
         return Encoding.UTF8.GetBytes(text.ToString());
     }
@@ -47,9 +47,7 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
         {
             switch (line.Split('\t'))
             {
-                case ["order", var when, var value, var topic, var side, var laps, var words] when Enum.TryParse<OrderWhen>(when, out var known):
-                    orders.Add(new Order(known, float.Parse(value), topic, Enum.Parse<Side>(side), int.Parse(laps), words));
-                    break;
+                case ["order", var kind, var value, var laps, var words]: orders.Add(new Order(Enum.TryParse<OrderKind>(kind, out var known) ? known : OrderKind.None, float.Parse(value), int.Parse(laps), words)); break;
                 case ["rain", var from, var to, var chance, var rain, var driver]: forecast.Add(new RainPoint(double.Parse(from), double.Parse(to), float.Parse(chance), float.Parse(rain), bool.Parse(driver))); break;
             }
         }
