@@ -351,7 +351,7 @@ public sealed class LapsEdgeTests
         (stage.Cars[0].LapTime, stage.Left) = (70, 4000);
         stage.RunTo(5.5);
         stage.Left = 0;
-        foreach (var car in stage.Cars) car.Position = car == stage.Cars[0] ? 2 : 1;
+        foreach (var car in stage.Cars) car.Place = car.ClassPlace = car == stage.Cars[0] ? 2 : 1;
         stage.RunTo(5.98);
         Assert.Equal(0, stage.Count(RaceEventKind.LastLap));
         stage.RunTo(6.02);
@@ -361,7 +361,7 @@ public sealed class LapsEdgeTests
         stage = LapsStage.Started(2);
         stage.RunTo(5.5);
         stage.Left = 0;
-        foreach (var car in stage.Cars) car.Position = car == stage.Cars[0] ? 1 : 2;
+        foreach (var car in stage.Cars) car.Place = car == stage.Cars[0] ? 1 : 2;
         stage.RunTo(6.02);
         Assert.Equal(0, stage.Count(RaceEventKind.LastLap));
     }
@@ -433,6 +433,19 @@ public sealed class LapsEdgeTests
         Assert.Equal([1, 2, 3, 4], stage.Laps(0).All.ToArray().Select(lap => lap.Number));
         Assert.Equal([LapMarks.First, 0, 0, 0], Marks(stage, 0));
         Assert.All(stage.Laps(0).All.ToArray(), lap => Assert.Equal(60, lap.Time, 0.01));
+    }
+
+    [Fact]
+    public void A_lap_counted_a_hair_before_the_line_ends_on_the_line()
+    {
+        // iRacing, one crossing in twenty: the counter is up, the place is still -0.00003, which its reader holds just below 1.
+        var stage = LapsStage.Started(1);
+        var car = stage.Cars[0];
+        car.Twist = sample => car.Distance > 1 && sample.LapFraction < 0.0017f ? sample with { LapFraction = MathF.BitDecrement(1) } : sample;
+        stage.RunTo(4.1);
+        Assert.Equal([LapMarks.First, 0, 0, 0], Marks(stage, 0));
+        for (var lap = 1; lap < 4; lap++) Assert.Equal(60, stage.Laps(0).All[lap].EndedAt - stage.Laps(0).All[lap - 1].EndedAt, 0.001);
+        Assert.Equal(stage.Laps(0).All[3].EndedAt, stage.Laps(0).RunningSince);
     }
 
     /// <summary>LMU: behind the line the distance runs on in the pit lane and is held just under one lap, while the counter goes up.</summary>

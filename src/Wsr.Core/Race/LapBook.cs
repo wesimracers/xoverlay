@@ -258,7 +258,8 @@ public sealed class LapBook : RaceModule
     {
         if (double.IsNaN(watch.RoseAt)) return;
         if (Math.Abs(watch.RoseAt - watch.Line) < Patience) End(car, ref watch, watch.Line);
-        else if (sample.HeldAtLine || watch.Held) End(car, ref watch, watch.RoseAt);
+        // The place stands still at the line, so the counter is all there is. In iRacing it only does for a single picture.
+        else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt);
         // Nobody saw the line: a tow, or the car was out of sight.
         else if (now - watch.RoseAt > Patience) End(car, ref watch, watch.RoseAt, LapMarks.Incomplete);
     }

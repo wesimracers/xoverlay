@@ -81,10 +81,10 @@ public sealed class PitBook : RaceModule
     private const float Creeping = 0.3f;
     private readonly CarPits[] _cars = new CarPits[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
-    /// <summary>The player's visit: tread of the tyres at the pit entry, tyres the crew has begun to change (null when we did not see all of it), when the car came to a stand, was ready and moved off.</summary>
+    /// <summary>The player's visit: tread of the tyres at the pit entry, tyres the crew has begun to change (iRacing) and whether we saw all of that, when the car came to a stand, was ready and moved off.</summary>
     private readonly float[] _tread = new float[PlayerSample.Wheels];
-    private PitService? _changed;
-    private PitService _wanted;
+    private PitService _wanted, _changed;
+    private bool _sawCrew;
     private double _stoodAt, _readyAt, _movedAt, _workFrom;
     private bool _started, _watching;
 
@@ -231,7 +231,7 @@ public sealed class PitBook : RaceModule
         (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);
         if (car != Race.Me) return;
-        _changed = (Frame.Known & KnownFacts.PitRequest) != 0 ? PitService.None : null;
+        (_changed, _sawCrew) = (PitService.None, (Frame.Known & KnownFacts.PitRequest) != 0);
         _stoodAt = _readyAt = _movedAt = double.NaN;
         for (var wheel = 0; wheel < _tread.Length; wheel++) _tread[wheel] = Tread(wheel);
     }
@@ -300,7 +300,7 @@ public sealed class PitBook : RaceModule
     private bool NewTyres(int car, in Watch watch, in CarSample sample, float stood, float energy)
     {
         if (sample.Tyre != watch.Tyre && sample.Tyre != TyreMark.Unknown && watch.Tyre != TyreMark.Unknown) return true;
-        if (car == Race.Me && _changed is { } changed) return changed != PitService.None;
+        if (car == Race.Me && _sawCrew) return _changed != PitService.None;
         if (car == Race.Me && !float.IsNaN(Tread(0)) && !float.IsNaN(_tread[0]) && Frame.Sim != Sim.IRacing)
         {
             for (var wheel = 0; wheel < _tread.Length; wheel++)
@@ -320,8 +320,8 @@ public sealed class PitBook : RaceModule
     {
         var known = (Frame.Known & KnownFacts.PitRequest) != 0;
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
-        if (!known) _changed = null;        // somebody else of the team sits in the car
-        else if (player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
+        _sawCrew &= known;      // not while somebody else of the team sits in the car
+        if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
         _wanted = wishes;
         var working = player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known));
         if (working) _readyAt = Frame.SessionTime;
