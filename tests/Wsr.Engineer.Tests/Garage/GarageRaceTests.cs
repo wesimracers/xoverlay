@@ -235,6 +235,47 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Equal("", _memory.SummaryOf(session));
     }
 
+    /// <summary>The app runs all day beside the clock.</summary>
+    [Fact]
+    public void Where_there_is_nothing_to_write_no_file_is_read_until_something_is_new()
+    {
+        Race();
+        Run(200);
+        var files = new Counted(_memory);
+        var writer = new SummaryWriter(files, RunAtOnce.Instance);
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            writer.Look(_settings, Nobody, drives: false);
+            return _memory.HasSummary(_memory.Newest(1)[0]);
+        }, 5000));
+        Thread.Sleep(50);
+        writer.Look(_settings, Nobody, drives: false);
+        var looks = files.Looks;
+        for (var i = 0; i < 100; i++) writer.Look(_settings, Nobody, drives: false);
+        Assert.Equal(looks, files.Looks);
+        Run(400);                       // the entry of the race is brought up to date now and then
+        writer.Look(_settings, Nobody, drives: false);
+        Assert.Equal(looks + 1, files.Looks);
+    }
+
+    private sealed class Counted(IRaceArchive files) : IRaceArchive
+    {
+        public int Looks { get; private set; }
+        public int Version => files.Version;
+
+        public IReadOnlyList<SessionRecord> Newest(int count)
+        {
+            Looks++;
+            return files.Newest(count);
+        }
+
+        public bool IsSettled(SessionRecord session) => files.IsSettled(session);
+        public string? NumbersOf(SessionRecord session) => files.NumbersOf(session);
+        public string? RecordingOf(SessionRecord session) => files.RecordingOf(session);
+        public bool HasSummary(SessionRecord session) => files.HasSummary(session);
+        public void KeepSummary(SessionRecord session, string text) => files.KeepSummary(session, text);
+    }
+
     [Fact]
     public void With_the_switch_off_nothing_is_written()
     {

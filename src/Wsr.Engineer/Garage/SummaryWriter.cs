@@ -31,8 +31,10 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     private readonly HashSet<string> _failed = [];
     private CancellationTokenSource? _stop;
     private int _busy;
-    /// <summary>The version of the archive he has looked at, and when. Written again as soon as there may be something new.</summary>
+    /// <summary>The version of the archive he has looked at, -1 when he shall look again at once.</summary>
     private volatile int _seen = -1;
+    /// <summary>The others of a race are still coming home: he looks again after a while. Else he reads no file until there is something new.</summary>
+    private volatile bool _waits;
     private long _lookedAt;
 
     /// <summary>A new text is there. On the worker.</summary>
@@ -51,8 +53,8 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             return;
         }
         var version = archive.Version;
-        if ((version == _seen && _clock.GetElapsedTime(_lookedAt) < LooksAgain) || Interlocked.Exchange(ref _busy, 1) == 1) return;
-        (_seen, _lookedAt) = (version, _clock.GetTimestamp());
+        if ((version == _seen && !(_waits && _clock.GetElapsedTime(_lookedAt) >= LooksAgain)) || Interlocked.Exchange(ref _busy, 1) == 1) return;
+        (_seen, _waits, _lookedAt) = (version, false, _clock.GetTimestamp());
         var stop = _stop = new CancellationTokenSource();
         worker.Run(() =>
         {
@@ -61,7 +63,8 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             {
                 foreach (var session in archive.Newest(Newest).Where(IsWanted))
                 {
-                    if (archive.NumbersOf(session) is not { } numbers) continue;
+                    _waits |= !archive.IsSettled(session);
+                    if (!archive.IsSettled(session) || archive.NumbersOf(session) is not { } numbers) continue;
                     isWriting = true;
                     _ = WriteAsync(session, numbers, settings, deep, stop.Token);
                     return;
@@ -81,7 +84,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     }
 
     private bool IsWanted(SessionRecord session) =>
-        session.Numbers.Count > 0 && _clock.GetUtcNow() - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && archive.IsSettled(session) && !archive.HasSummary(session);
+        session.Numbers.Count > 0 && _clock.GetUtcNow() - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && !archive.HasSummary(session);
 
     private async Task WriteAsync(SessionRecord session, string numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
     {
@@ -112,8 +115,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 _failed.Add(session.Id);
             }
             // Perhaps there is another one without a text.
-            if (fault is null) _seen = -1;
-            _busy = 0;
+            (_seen, _busy) = (-1, 0);
             if (fault is null) Written?.Invoke(session);
         });
     }
