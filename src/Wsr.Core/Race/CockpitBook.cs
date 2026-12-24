@@ -57,11 +57,13 @@ public sealed class CockpitBook : RaceModule
     public override void Begin()
     {
         if (Key is not { Track.Length: > 0, Car.Length: > 0 } key || Race.Knowledge.Load(key, CockpitJson.Default.CockpitDocument) is not { } document) return;
+        // A big update may have given the steps of a switch another meaning.
+        if (GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild)) return;
         for (var i = 0; i < Watched.Length; i++)
         {
             var name = Watched[i].ToString();
-            _dry[i].AddRange(document.Dry.GetValueOrDefault(name) ?? []);
-            _wet[i].AddRange(document.Wet.GetValueOrDefault(name) ?? []);
+            _dry[i].AddRange((document.Dry.GetValueOrDefault(name) ?? []).TakeLast(Kept));
+            _wet[i].AddRange((document.Wet.GetValueOrDefault(name) ?? []).TakeLast(Kept));
         }
     }
 

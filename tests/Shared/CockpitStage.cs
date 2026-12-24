@@ -15,7 +15,9 @@ namespace Wsr.Tests;
 /// </summary>
 internal sealed class CockpitStage
 {
-    private static readonly FontSet Fonts = new([new BuiltInFonts()], BuiltInFonts.Family);
+    /// <summary>Fonts keep what they have measured and belong to one thread, but test classes run side by side.</summary>
+    [ThreadStatic]
+    private static FontSet? s_fonts;
     private static readonly Place Turn9 = new(PlaceKind.Turn, 9, "", 0.6f), Turn5 = new(PlaceKind.Turn, 5, "", 0.3f), Named = new(PlaceKind.StraightAfterTurn, 0, "Eau Rouge", 0.1f);
     private static readonly PaceGoal Hold = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4);
     private static readonly NextMark Window = new(NextKind.StopWindow, 24, 29, -1);
@@ -31,6 +33,8 @@ internal sealed class CockpitStage
         Run(seconds);
     }
 
+    private static FontSet Fonts => s_fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+
     public RaceState Race { get; }
     public RaceInfo Info { get; }
     public OverlayContext Context { get; }
@@ -44,6 +48,13 @@ internal sealed class CockpitStage
             Game?.Invoke(frame);
             Race.Update(frame, Info);
         });
+        return this;
+    }
+
+    /// <summary>To the next moment at which the driver has a look to spare.</summary>
+    public CockpitStage Calm()
+    {
+        while (Race.Track.Busy) Run(0.1);
         return this;
     }
 
@@ -98,10 +109,14 @@ internal sealed class CockpitStage
     /// <summary>Everything that is written on it, from top left to bottom right.</summary>
     public static string TextsOf(DisplayList list)
     {
-        var texts = new List<(Box Box, string Text)>();
+        var texts = new List<(int Line, float Left, string Text)>();
         foreach (ref readonly var command in list.Commands)
-            if (command.Kind == DrawKind.Text) texts.Add((command.Box, list.TextOf(command).ToString()));
-        return string.Join(" | ", texts.OrderBy(text => text.Box.Y / 12).ThenBy(text => text.Box.X).Select(text => text.Text));
+        {
+            if (command.Kind != DrawKind.Text) continue;
+            var free = command.Box.Width - Fonts.ById(command.Resource).Measure(list.TextOf(command));
+            texts.Add(((command.Box.Y + (command.Box.Height / 2)) / 12, command.Box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), list.TextOf(command).ToString()));
+        }
+        return string.Join(" | ", texts.OrderBy(text => text.Line).ThenBy(text => text.Left).Select(text => text.Text));
     }
 
     /// <summary>Texts that are longer than their place and end with dots.</summary>
@@ -128,7 +143,7 @@ internal sealed class CockpitStage
     {
         var stage = new CockpitStage(sim, 70);
         stage.Game = game;
-        return stage.Run(5).Topic(NowTopic.None);
+        return stage.Run(5).Calm().Topic(NowTopic.None);
     }
 
     private static NowTopic Of(NowKind kind, int car = -1, int count = 0, float seconds = float.NaN, Place place = default, float value = float.NaN, float before = float.NaN, Trust trust = Trust.Measured) => new(kind, car, count, seconds, place, value, before, trust);
@@ -178,11 +193,11 @@ internal sealed class CockpitStage
     public static IEnumerable<(string Title, Overlay Overlay, CockpitStage Stage, OverlaySettings? Settings)> Signs()
     {
         foreach (var (title, flags) in ((string, TrackFlags)[])[("Red", TrackFlags.Red), ("Caution", TrackFlags.Caution), ("Green next lap", TrackFlags.Caution | TrackFlags.OneToGreen), ("Yellow", TrackFlags.Yellow), ("Debris", TrackFlags.Debris), ("Blue", TrackFlags.Blue)])
-            yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 92) { Game = frame => frame.Flags = flags }.Run(1), null);
+            yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 95) { Game = frame => frame.Flags = flags }.Run(1), null);
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
-        yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(500)), null);
-        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(170, 25)), null);
+        yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(600)), null);
+        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(300, 28)), null);
         yield return ("Alert: example", new AlertsOverlay(), With(At(), context => context.Example = true), null);
         foreach (var side in (SideBySide[])[SideBySide.Left, SideBySide.Both, SideBySide.TwoRight, SideBySide.Unknown])
             yield return ($"Side bars: {side}", new RadarOverlay(), At(Sim.IRacing, frame => Beside(frame, side)), null);
@@ -205,8 +220,9 @@ internal sealed class CockpitStage
     private static CockpitStage Ahead(Func<CockpitStage, Action<Frame>> game)
     {
         var stage = new CockpitStage(seconds: 130);
+        stage.Race.Settings.ClosingRate = 0.3f;
         stage.Game = game(stage);
-        return stage.Run(2);
+        return stage.Run(6.5);
     }
 
     private static CockpitStage With(CockpitStage stage, Action<OverlayContext> change)

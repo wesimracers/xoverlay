@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -158,14 +159,16 @@ public sealed class CockpitAlertsTests
     [Fact]
     public void A_car_that_comes_back_quickly_is_told_until_he_is_with_it()
     {
-        _stage.Game = _stage.ComesBack(200, 25);
+        // The driver wants to hear of it earlier than usual.
+        _stage.Race.Settings.ClosingRate = 0.3f;
+        _stage.Game = _stage.ComesBack(200, 28);
         var seen = Watch(8);
         var told = seen.Where(picture => picture.Text.Length > 0).ToList();
         Assert.NotEmpty(told);
         Assert.All(told, picture => Assert.StartsWith("CLOSING FAST", picture.Text));
         // In half seconds, and never "0.0 s".
-        Assert.All(told, picture => Assert.True(picture.Text == "CLOSING FAST" || float.Parse(picture.Text.Split(' ', '|')[^2]) >= 0.5f, picture.Text));
-        Assert.Equal("", After(1));
+        Assert.All(told, picture => Assert.True(float.Parse(picture.Text.Split(' ')[^2], CultureInfo.InvariantCulture) >= 0.5f, picture.Text));
+        Assert.Equal("", After(2));
     }
 
     [Fact]

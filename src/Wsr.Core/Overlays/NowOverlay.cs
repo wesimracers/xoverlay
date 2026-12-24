@@ -49,18 +49,31 @@ public sealed class NowOverlay : Overlay
         var middle = new Box(0, top.Bottom, list.Width, style.RowHeight);
         var bottom = middle.Offset(0, middle.Height);
         var (hasTopic, notice, isQuiet) = (topic.Kind != NowKind.None, race.Now - context.Notice.Clock < NoticeFor, _goal.Kind == GoalKind.None && _next.LastLap <= 0);
-        var speaks = notice || _voice != Voice.Silent || _tap.Length > 0;
-        // One piece of ground from the first line with something on it to the last one.
-        var ground = Box.FromEdges(0, hasTopic ? top.Y : speaks ? middle.Y : bottom.Y, list.Width, !isQuiet ? bottom.Bottom : speaks || hasTopic ? middle.Bottom : 0);
-        if (style.SeeThrough) list.Fill(ground, style.Theme.Panel);
+        var isWay = topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In;
         Span<char> buffer = stackalloc char[64];
-        var detail = hasTopic ? Topic(context, style, list, top, topic, buffer) : "";
-        if (!isQuiet) Quiet(race, style, list, bottom);
+        scoped ReadOnlySpan<char> detail = "";
+        if (hasTopic)
+        {
+            Ground(top);
+            detail = Topic(context, style, list, top, topic, buffer);
+        }
+        if (isWay || notice || _voice != Voice.Silent || _tap.Length > 0 || detail.Length > 0 || (hasTopic && !isQuiet)) Ground(middle);
+        if (!isQuiet)
+        {
+            Ground(bottom);
+            Quiet(race, style, list, bottom);
+        }
         var room = Tap(style, list, middle);
-        if (topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In) WayToTheBox(race, style, list, middle, topic);
+        if (isWay) WayToTheBox(race, style, list, middle, topic);
         else if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
         else if (_voice != Voice.Silent) Engineer(style, list, room);
         else list.Text(room, detail, style.Value, style.Theme.Text);
+
+        // Only behind lines with something on them; between two of them there is no gap.
+        void Ground(Box line)
+        {
+            if (style.SeeThrough) list.Fill(line, style.Theme.Panel);
+        }
     }
 
     // ---- top line ----
@@ -106,12 +119,12 @@ public sealed class NowOverlay : Overlay
                 var wet = (TyreKind)(int)topic.Before == TyreKind.Wet;
                 Sign(style, list, line, theme.PanelAlt, wet ? theme.Wet : theme.Key, Shapes.Tyre);
                 var gain = Format.Number(number, topic.Value, 1);
-                Headline(style, list, line, wet ? "WET" : "DRY", "tyres are quicker", topic.Trust == Trust.Measured ? Format.Line(second, $"{gain} s") : Format.Line(second, $"~{gain} s"), "");
-                return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap, {topic.Count} cars show it") : "a lap, not proven yet";
+                Headline(style, list, line, wet ? "WET TYRES" : "DRY TYRES", "", topic.Trust == Trust.Measured ? Format.Line(second, $"{gain} s") : Format.Line(second, $"~{gain} s"), "");
+                return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
             case NowKind.StopWindow:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
-                Headline(style, list, line, "ANY LAP", "for the stop", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
-                return "they all cost the same";
+                Headline(style, list, line, "ANY LAP", "", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
+                return "for your stop, they all cost the same";
             default: return "";
         }
     }

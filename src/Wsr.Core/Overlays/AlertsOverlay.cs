@@ -33,6 +33,9 @@ public sealed class AlertsOverlay : Overlay
     private int _epoch, _shown = -1;
     private double _since;
     private bool _greenSoon;
+    /// <summary>The danger and the gap that were seen last: a car may be gone before anybody can have read about it.</summary>
+    private TrafficItem _hazard;
+    private float _gap;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -56,6 +59,9 @@ public sealed class AlertsOverlay : Overlay
             Array.Fill(_began, double.NaN);
             Array.Fill(_told, double.NaN);
         }
+        if (race.Traffic.Hazards is [var hazard, ..]) _hazard = hazard;
+        // Half seconds: a number that runs down cannot be read, and only its size matters.
+        if (race.Traffic.ClosingFast) _gap = MathF.Max(1, MathF.Round(race.Traffic.ClosingGap * 2)) / 2;
         var kind = Choose(race, style.Order("order"));
         if (kind != _shown)
         {
@@ -121,7 +127,7 @@ public sealed class AlertsOverlay : Overlay
         }
     }
 
-    private static void Draw(RaceState race, OverlayStyle style, DisplayList list, string id, bool lit)
+    private void Draw(RaceState race, OverlayStyle style, DisplayList list, string id, bool lit)
     {
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
@@ -136,15 +142,10 @@ public sealed class AlertsOverlay : Overlay
                 list.Stroke(new Box(0, 0, list.Width, CardHeight(style)), Rgba.White, Math.Max(1, style.Unit / 2));
                 break;
             case "hazard":
-                if (race.Traffic.Hazards is not [var hazard, ..]) break;
-                Card(style, list, theme.Panel, theme.Key, amber, hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" },
-                    float.IsNaN(hazard.Seconds) ? "" : Format.Line(buffer, $"{Format.Number(number, Math.Max(1, hazard.Seconds))} s"));
+                Card(style, list, theme.Panel, theme.Key, amber, _hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" },
+                    Format.Line(buffer, $"{Format.Number(number, Math.Max(1, _hazard.Seconds))} s"));
                 break;
-            case "closing":
-                // Half seconds: a number that runs down cannot be read, and only its size matters.
-                var gap = MathF.Max(1, MathF.Round(race.Traffic.ClosingGap * 2)) / 2;
-                Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", float.IsNaN(gap) ? "" : Format.Line(buffer, $"{Format.Number(number, gap, 1)} s"));
-                break;
+            case "closing": Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", Format.Line(buffer, $"{Format.Number(number, _gap, 1)} s")); break;
             case "caution":
                 if ((race.Frame.Flags & TrackFlags.OneToGreen) != 0) Card(style, list, theme.FlagGreen, theme.Panel, lit ? theme.Panel : theme.FlagGreen, "GREEN NEXT LAP", "");
                 else Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.Panel : theme.FlagYellow, "CAUTION", "");
