@@ -54,7 +54,8 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        foreach (var overlay in AllOverlays.Create())
+        // Chat and pulse do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -418,6 +419,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.False(evening.Frame.Player.InReplay);
         Assert.True(double.IsNaN(evening.Frame.ReplayTime) && evening.Frame.WatchedCar == -1);
+        Assert.Equal(ReplayMoment.None, evening.Reader.Replay);
         evening.Also = game =>
         {
             game.Set("ReplayFrameNumEnd", 3600);
@@ -427,6 +429,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.True(evening.Frame.Player.InReplay);
         Assert.Equal((40.5, 0, 6), (evening.Frame.ReplayTime, evening.Frame.ReplaySession, evening.Frame.WatchedCar));
+        Assert.Equal(new ReplayMoment(evening.Reader.Info.EventKey, 40.5, 6), evening.Reader.Replay);
         Assert.True(evening.Frame.Cars[2].InWorld);
     }
 

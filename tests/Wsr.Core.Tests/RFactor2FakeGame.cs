@@ -62,8 +62,12 @@ internal sealed class FakeGame
         (_timing, _instruments, _rules) = _lmu ? (_main, _main, new Block(0)) : (new Block(77_824), new Block(245_760), new Block(49_152));
         (_session, _rows, _cars) = _lmu ? (1632, 2192, 128_468) : (12, 560, 16);
         Page = new LmuPage(Web, () => Now) { Patience = TimeSpan.FromSeconds(0.55) };
-        Reader = _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
+        Reader = NewReader(knowledge);
     }
+
+    /// <summary>Another one that looks at the same memory, as after a restart of the app.</summary>
+    public EngineReader NewReader(IKnowledge? knowledge = null) =>
+        _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
 
     public EngineReader Reader { get; }
     public Wsr.Tests.FakeWeb Web { get; } = new();
@@ -85,6 +89,11 @@ internal sealed class FakeGame
     public bool Driving = true, FixedSetup, SafetyCar;
     public string Text = "";
     public List<FakeCar> Cars { get; } = [];
+
+    /// <summary>The blocks, by the names under which Windows shows them.</summary>
+    public IReadOnlyList<(string Name, byte[] Data)> Blocks => _lmu
+        ? [(LmuReader.MemoryName, _main.Data), (LmuReader.GateName, _gate.Data)]
+        : [(RFactor2Reader.InstrumentMemory, _instruments.Data), (RFactor2Reader.TimingMemory, _timing.Data), (RFactor2Reader.RulesMemory, _rules.Data)];
 
     public bool Running { set => _main.Exists = _gate.Exists = _timing.Exists = _instruments.Exists = _rules.Exists = value; }
     /// <summary>Somebody holds LMU's lock.</summary>
@@ -291,6 +300,7 @@ internal sealed class FakeGame
         foreach (var car in Cars)
         {
             var i = car.Slot - 90;
+            if ((uint)i >= (uint)race.CarCount) continue;       // a guest the test looks after itself
             var seen = truth.Cars[i];
             var laps = Math.Max(0, Math.Floor(race.Distance(i)));
             (car.IsPlayer, car.Control) = (i == truth.PlayerIndex, i == truth.PlayerIndex ? (sbyte)0 : (sbyte)1);

@@ -1,0 +1,925 @@
+{
+  "order": ["rear-wing", "rear-flap", "dive-planes", "rear-ride-height", "front-ride-height", "rear-pushrod", "front-heave-spring", "rear-heave-spring", "front-roll-spring",
+    "front-bar", "rear-bar", "diff-preload", "diff-ramps", "diff-coast", "diff-drive", "diff-plates", "front-spring", "rear-spring", "front-torsion-bar", "rear-torsion-bar",
+    "front-slow-bump", "front-heave-slow-bump", "rear-slow-rebound", "rear-heave-slow-rebound", "front-slow-rebound", "front-heave-slow-rebound", "rear-slow-bump",
+    "rear-heave-slow-bump", "front-camber", "rear-camber", "front-toe", "rear-toe"],
+  "settings": {
+    "rear-wing": { "name": "Rear wing", "unit": "degrees", "where": "fast corners", "balance": "---", "effect": "More downforce and more drag. Most of it is at the rear, so fast corners get more understeer. Lower the front or raise the rear to keep the balance." },
+    "rear-flap": { "name": "Rear wing flap", "unit": "degrees", "where": "fast corners", "balance": "---", "effect": "Fine adjustment of the rear wing: more downforce and drag at the rear." },
+    "dive-planes": { "name": "Front dive planes", "where": "fast corners", "balance": "+++", "effect": "More downforce at the front and a lot of drag: more oversteer in fast corners." },
+    "wing-gurney": { "name": "Wing gurney", "where": "fast corners", "balance": "---", "effect": "A small edge on the rear wing: more downforce at the rear, more drag." },
+    "deck-gurney": { "name": "Deck gurney", "where": "fast corners", "balance": "---", "effect": "A small edge on the rear deck: more downforce at the rear, more drag." },
+    "front-ride-height": { "name": "Front ride height", "unit": "mm", "where": "fast corners", "balance": "---", "effect": "A higher front loses downforce and moves the balance to the rear. Lower gives more front grip until the floor touches the ground, then the grip is gone at once." },
+    "rear-ride-height": { "name": "Rear ride height", "unit": "mm", "where": "fast corners and braking", "balance": "+++", "effect": "A higher rear moves the balance to the front. It adds downforce up to the best height, and drag. Above the best height the car gets nervous under braking." },
+    "front-pushrod": { "name": "Front pushrod", "unit": "mm", "where": "fast corners", "higher": "unknown", "balance": "---", "effect": "Moves the front ride height without touching the preload of the springs." },
+    "rear-pushrod": { "name": "Rear pushrod", "unit": "mm", "where": "fast corners", "balance": "+++", "effect": "Moves the rear ride height without touching the preload of the springs. A higher rear moves the balance to the front." },
+    "front-heave-spring": { "name": "Front heave spring", "unit": "N/mm", "where": "fast corners and braking", "balance": "---", "effect": "Carries the downforce of the front and does nothing in roll. Stiffer keeps the front higher and steadier at speed, softer lets it sink and rides bumps better." },
+    "rear-heave-spring": { "name": "Rear third spring", "unit": "N/mm", "where": "fast corners", "balance": "+++", "effect": "Carries the downforce of the rear and does nothing in roll. Stiffer keeps the rear up at speed, softer lets it sink: less drag, less downforce, less rake." },
+    "front-heave-perch": { "name": "Front heave perch", "unit": "mm", "where": "fast corners", "higher": "less", "balance": "---", "effect": "Preloads the front heave spring and so raises the front. More preload also delays the point where the spring starts to work." },
+    "rear-heave-perch": { "name": "Rear third perch", "unit": "mm", "where": "fast corners", "higher": "less", "balance": "+++", "effect": "Preloads the rear third spring and so raises the rear." },
+    "front-roll-spring": { "name": "Front roll spring", "unit": "N/mm", "where": "slow and medium corners", "balance": "---", "effect": "Works like an anti-roll bar: stiffer holds the car flat in fast corners but costs front grip in slow ones." },
+    "front-roll-perch": { "name": "Front roll perch", "unit": "mm", "where": "garage", "higher": "unknown", "balance": "???", "effect": "Only takes the preload out of the roll spring after other changes: its deflection must be near zero to pass the inspection." },
+    "front-bar-size": { "name": "Front anti-roll bar size", "where": "whole corner", "balance": "---", "effect": "A stiffer front bar gives less roll and more understeer. A softer one gives front grip in slow and bumpy corners." },
+    "rear-bar-size": { "name": "Rear anti-roll bar size", "where": "whole corner", "balance": "+++", "effect": "A stiffer rear bar gives less roll and more oversteer. A softer one gives traction and calms the rear." },
+    "front-bar": { "name": "Front anti-roll bar", "where": "whole corner", "balance": "---", "effect": "Stiffer gives less roll and more understeer at every speed, softer gives front grip in slow and bumpy corners." },
+    "rear-bar": { "name": "Rear anti-roll bar", "where": "whole corner", "balance": "+++", "effect": "Stiffer gives less roll and more oversteer at every speed, softer gives traction and calms the rear." },
+    "diff-preload": { "name": "Differential preload", "unit": "Nm", "where": "entry and lifting off", "balance": "-??", "effect": "Always locks a little. More makes the rear calm when you lift and brake, and the car turns in less willingly." },
+    "diff-ramps": { "name": "Differential ramps", "where": "entry and exit", "higher": "less", "balance": "-??", "effect": "How hard the differential locks when you brake and accelerate. A smaller angle locks harder." },
+    "diff-coast": { "name": "Differential coast ramp", "unit": "degrees", "where": "entry", "higher": "less", "balance": "-??", "effect": "Locking when you are off the throttle. A smaller angle locks harder: calmer on entry, less rotation." },
+    "diff-drive": { "name": "Differential drive ramp", "unit": "degrees", "where": "exit", "higher": "less", "balance": "???", "effect": "Locking on the throttle. A smaller angle locks harder." },
+    "diff-plates": { "name": "Differential friction plates", "where": "entry and exit", "balance": "-??", "effect": "Multiplies the locking force. Twice the plates lock twice as hard." },
+    "front-diff-preload": { "name": "Front differential preload", "unit": "Nm", "where": "exit of fast corners", "higher": "unknown", "balance": "???", "effect": "Locks the front axle a little while the electric motor drives it." },
+    "front-spring": { "name": "Front springs", "unit": "N/mm", "where": "slow corners", "balance": "---", "effect": "Stiffer holds the front steady at speed but costs grip in slow and bumpy corners." },
+    "rear-spring": { "name": "Rear springs", "unit": "N/mm", "where": "slow corners", "balance": "+++", "effect": "Stiffer holds the rear up at speed but costs traction in slow and bumpy corners." },
+    "front-torsion-bar": { "name": "Front torsion bars", "unit": "mm", "where": "slow corners", "balance": "---", "effect": "The springs of the front corners. A thicker bar is stiffer: steady at speed, less grip in slow corners. Check the ride height afterwards." },
+    "rear-torsion-bar": { "name": "Rear torsion bars", "unit": "mm", "where": "slow corners", "balance": "+++", "effect": "The springs of the rear corners. A thicker bar is stiffer: steady at speed, less traction in slow corners. Check the ride height afterwards." },
+    "front-torsion-turns": { "name": "Front torsion bar turns", "unit": "turns", "where": "fast corners", "higher": "unknown", "balance": "---", "effect": "Preloads the front corner springs and raises the front. Turn left and right alike, or the corner weights shift." },
+    "rear-torsion-turns": { "name": "Rear torsion bar turns", "unit": "turns", "where": "fast corners", "higher": "unknown", "balance": "+++", "effect": "Preloads the rear corner springs and raises the rear. Turn left and right alike, or the corner weights shift." },
+    "front-perch": { "name": "Front spring perches", "unit": "mm", "where": "fast corners", "higher": "less", "balance": "---", "effect": "Raises the front. Change left and right alike, or the corner weights shift." },
+    "rear-perch": { "name": "Rear spring perches", "unit": "mm", "where": "fast corners", "higher": "less", "balance": "+++", "effect": "Raises the rear. Change left and right alike, or the corner weights shift." },
+    "front-bump-gap": { "name": "Front bump rubber gap", "unit": "mm", "where": "fast corners and bumps", "balance": "???", "effect": "How far the wheel moves before it meets the bump rubber. A small gap holds the car up at speed, a large one gives grip in slow and bumpy corners." },
+    "rear-bump-gap": { "name": "Rear bump rubber gap", "unit": "mm", "where": "fast corners and bumps", "balance": "???", "effect": "How far the wheel moves before it meets the bump rubber. A small gap keeps the floor off the ground, a large one gives traction. A sudden contact in a corner can make the rear step out." },
+    "front-slow-bump": { "name": "Front slow bump", "unit": "clicks", "where": "braking and turning in", "balance": "-??", "effect": "Slows the nose down when it dives. Stiffer supports the platform but adds understeer while braking and turning in." },
+    "rear-slow-bump": { "name": "Rear slow bump", "unit": "clicks", "where": "going on the throttle", "balance": "??-", "effect": "Slows the rear down when it squats. Stiffer loads the rear tyres sooner, with more understeer on the throttle." },
+    "front-slow-rebound": { "name": "Front slow rebound", "unit": "clicks", "where": "going on the throttle", "balance": "??-", "effect": "Holds the nose down when you accelerate. Stiffer adds understeer on the throttle, too stiff lets the front tyres skip." },
+    "rear-slow-rebound": { "name": "Rear slow rebound", "unit": "clicks", "where": "braking and turning in", "balance": "-??", "effect": "Holds the rear down when you brake. Stiffer is calmer on the brakes and turns in later, too stiff lets the rear tyres skip." },
+    "front-fast-bump": { "name": "Front fast bump", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "Stiffer holds the platform on smooth tracks, softer swallows kerbs and bumps." },
+    "rear-fast-bump": { "name": "Rear fast bump", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "Stiffer holds the platform on smooth tracks, softer swallows kerbs and bumps." },
+    "front-fast-rebound": { "name": "Front fast rebound", "unit": "clicks", "where": "after kerbs and bumps", "balance": "???", "effect": "How fast the wheel comes back after a kerb. Too soft bounces, too stiff leaves the wheel in the air." },
+    "rear-fast-rebound": { "name": "Rear fast rebound", "unit": "clicks", "where": "after kerbs and bumps", "balance": "???", "effect": "How fast the wheel comes back after a kerb. Too soft bounces, too stiff leaves the wheel in the air." },
+    "front-bump-slope": { "name": "Front fast bump slope", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "The shape of the fast bump. Low is flat and kind to kerbs, high gets stiffer the harder the hit. Set it before the fast bump clicks." },
+    "rear-bump-slope": { "name": "Rear fast bump slope", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "The shape of the fast bump. Low is flat and kind to kerbs, high gets stiffer the harder the hit. Set it before the fast bump clicks." },
+    "front-heave-slow-bump": { "name": "Front heave slow bump", "unit": "clicks", "where": "braking and turning in", "balance": "-??", "effect": "Slows the nose down when it dives. Stiffer adds understeer while braking and turning in." },
+    "front-heave-fast-bump": { "name": "Front heave fast bump", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "Stiffer holds the platform on smooth tracks, softer swallows kerbs and bumps." },
+    "front-heave-bump-slope": { "name": "Front heave fast bump slope", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "The shape of the fast bump: low is flat and kind to kerbs, high gets stiffer the harder the hit." },
+    "front-heave-slow-rebound": { "name": "Front heave slow rebound", "unit": "clicks", "where": "going on the throttle", "balance": "??-", "effect": "Holds the nose down when you accelerate. Stiffer adds understeer on the throttle." },
+    "front-heave-fast-rebound": { "name": "Front heave fast rebound", "unit": "clicks", "where": "after kerbs and bumps", "balance": "???", "effect": "How fast the front comes back after a kerb." },
+    "rear-heave-slow-bump": { "name": "Rear heave slow bump", "unit": "clicks", "where": "going on the throttle", "balance": "??-", "effect": "Slows the rear down when it squats. Stiffer loads the rear sooner, with more understeer on the throttle." },
+    "rear-heave-fast-bump": { "name": "Rear heave fast bump", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "Stiffer holds the platform on smooth tracks, softer swallows kerbs and bumps." },
+    "rear-heave-bump-slope": { "name": "Rear heave fast bump slope", "unit": "clicks", "where": "kerbs and bumps", "balance": "???", "effect": "The shape of the fast bump: low is flat and kind to kerbs, high gets stiffer the harder the hit." },
+    "rear-heave-slow-rebound": { "name": "Rear heave slow rebound", "unit": "clicks", "where": "braking and turning in", "balance": "-??", "effect": "Holds the rear down when you brake. Stiffer is calmer on the brakes and turns in later." },
+    "rear-heave-fast-rebound": { "name": "Rear heave fast rebound", "unit": "clicks", "where": "after kerbs and bumps", "balance": "???", "effect": "How fast the rear comes back after a kerb." },
+    "front-roll-slow-damping": { "name": "Front roll slow damping", "unit": "clicks", "where": "turning in and changing direction", "balance": "???", "effect": "How fast the front leans over. Stiffer loads the outer front tyre sooner." },
+    "front-roll-fast-damping": { "name": "Front roll fast damping", "unit": "clicks", "where": "kerbs with one wheel", "balance": "???", "effect": "Stiffness of the front when one wheel hits a kerb." },
+    "front-roll-bump-slope": { "name": "Front roll fast damping slope", "unit": "clicks", "where": "kerbs with one wheel", "balance": "???", "effect": "The shape of the fast damping: low is flat and kind to kerbs, high gets stiffer the harder the hit." },
+    "rear-roll-slow-damping": { "name": "Rear roll slow damping", "unit": "clicks", "where": "turning in and changing direction", "balance": "???", "effect": "How fast the rear leans over. Stiffer loads the outer rear tyre sooner." },
+    "rear-roll-fast-damping": { "name": "Rear roll fast damping", "unit": "clicks", "where": "kerbs with one wheel", "balance": "???", "effect": "Stiffness of the rear when one wheel hits a kerb." },
+    "front-camber": { "name": "Front camber", "unit": "degrees", "where": "middle of the corner", "higher": "less", "balance": "?+?", "effect": "More negative camber gives the front more grip in corners, but costs braking and tyre life." },
+    "rear-camber": { "name": "Rear camber", "unit": "degrees", "where": "middle of the corner", "higher": "less", "balance": "?-?", "effect": "More negative camber gives the rear more grip in corners, but costs traction, braking and tyre life." },
+    "front-toe": { "name": "Front toe", "unit": "mm", "where": "turning in", "balance": "-??", "effect": "Toe-in runs steady on the straights and turns in slower. Toe-out, the negative numbers, turns in quicker and is nervous on straights." },
+    "rear-toe": { "name": "Rear toe", "unit": "mm", "where": "entry and exit", "balance": "-?-", "effect": "Toe-in keeps the rear calm on entry and exit, but adds drag and heats the tyres. It counts for each wheel." },
+    "brake-bias": { "name": "Brake bias", "unit": "%", "where": "braking", "balance": "-??", "effect": "The share of the front. More to the front is stable and locks the front first, more to the rear helps the car turn in and can lock the rear." },
+    "brake-bias-target": { "name": "Brake bias target", "where": "braking", "balance": "-??", "effect": "Moves the whole brake bias from the seat: each click is half a percent, plus means to the front." },
+    "brake-bias-migration": { "name": "Brake bias migration", "where": "trail braking", "balance": "-??", "effect": "At full pedal the bias is as set. As you release the brake it moves by one percent per click, plus means to the front." },
+    "brake-migration-gain": { "name": "Brake migration gain", "where": "trail braking", "higher": "unknown", "balance": "???", "effect": "How strongly the bias migration works." },
+    "brake-pressure": { "name": "Most brake pressure", "where": "braking", "balance": "???", "effect": "The force at full pedal. Less makes it harder to lock a wheel." },
+    "brake-pads": { "name": "Brake pads", "where": "braking", "choices": ["Low", "Medium", "High"], "balance": "???", "effect": "More friction brakes harder with less pedal, but the wheels lock sooner and the pedal is harder to dose." },
+    "front-master-cylinder": { "name": "Front master cylinder", "unit": "mm", "where": "braking", "balance": "+??", "effect": "A larger one gives the front less pressure: the bias moves to the rear and the pedal gets heavier." },
+    "rear-master-cylinder": { "name": "Rear master cylinder", "unit": "mm", "where": "braking", "balance": "-??", "effect": "A larger one gives the rear less pressure: the bias moves to the front and the pedal gets heavier." },
+    "brake-pedal-ratio": { "name": "Brake pedal ratio", "where": "braking", "balance": "???", "effect": "Higher needs less force on the pedal but is harder to dose." },
+    "abs": { "name": "ABS", "where": "braking", "balance": "???", "effect": "More help means fewer and shorter lock-ups. Too much makes the braking distance longer." },
+    "traction-control": { "name": "Traction control", "where": "exit", "balance": "??-", "effect": "More help means less wheelspin and kinder rear tyres. Too much costs acceleration." },
+    "traction-control-gain": { "name": "Traction control gain", "where": "exit", "balance": "??-", "effect": "How hard the power is cut once the wheels spin." },
+    "traction-control-slip": { "name": "Traction control slip", "where": "exit", "balance": "??-", "effect": "How early it steps in. More help reacts to less wheelspin." },
+    "stability-control": { "name": "Driver aids", "where": "whole corner", "higher": "unknown", "balance": "???", "effect": "One switch for traction control, ABS and stability control together." },
+    "throttle-shape": { "name": "Throttle shape", "where": "exit", "higher": "unknown", "balance": "???", "effect": "How the pedal is turned into power. A matter of taste, it makes the car neither stronger nor weaker." },
+    "engine-map": { "name": "Engine map", "where": "exit", "higher": "unknown", "balance": "???", "effect": "How the engine answers." },
+    "power-steering": { "name": "Power steering", "where": "steering", "balance": "???", "effect": "More help makes the steering lighter. It does not change the balance." },
+    "hybrid-corner-share": { "name": "Hybrid drive in corners", "unit": "%", "where": "fast corners", "higher": "unknown", "balance": "???", "effect": "How much the electric motor drives the front wheels in fast corners: a tool for the balance there. Find the better side with a test." },
+    "electric-motor": { "name": "Electric motor map", "where": "exit and straights", "balance": "???", "effect": "More uses more battery on the throttle. The total power stays the same, it saves fuel." },
+    "regeneration": { "name": "Energy recovery", "where": "braking", "balance": "???", "effect": "More charges the battery harder under braking. A full battery takes nothing, and then the brakes have to do it alone." },
+    "gears": { "name": "Gears", "where": "straights", "higher": "unknown", "balance": "???", "effect": "Short gears accelerate better, long ones are for tracks with long straights." },
+    "front-packer": { "name": "Front packers", "where": "fast corners and bumps", "balance": "???", "effect": "Limit how far the front can sink, without changing the ride height in the garage." },
+    "rear-packer": { "name": "Rear packers", "where": "fast corners and bumps", "balance": "???", "effect": "Limit how far the rear can sink, without changing the ride height in the garage." },
+    "front-brake-duct": { "name": "Front brake ducts", "where": "tyres and brakes", "balance": "???", "effect": "More closed keeps heat in the front brakes and tyres." },
+    "rear-brake-duct": { "name": "Rear brake ducts", "where": "tyres and brakes", "balance": "???", "effect": "More closed keeps heat in the rear brakes and tyres." },
+    "water-radiator": { "name": "Water radiator", "where": "straights", "balance": "???", "effect": "More closed has less drag but the water gets hotter." },
+    "oil-radiator": { "name": "Oil radiator", "where": "straights", "balance": "???", "effect": "More closed has less drag but the oil gets hotter." }
+  },
+  "kinds": {
+    "gtp": {
+      "class": "GTP", "abs": false, "tractionControl": true, "hybrid": true,
+      "settings": {
+        "rear-wing": { "step": 1, "min": 12, "max": 17 }, "{}-heave-spring": { "step": 10 }, "{}-heave-perch {}-pushrod": { "step": 0.5 },
+        "{}-bar-size": { "choices": ["Disconnected", "Soft", "Medium", "Stiff"] }, "{}-bar": { "step": 1, "min": 1, "max": 5 },
+        "diff-preload": { "step": 5, "min": 0, "max": 150, "balance": "---" },
+        "diff-ramps": { "choices": ["40/65", "45/70", "50/75"], "balance": "-?-", "effect": "How hard the differential locks when you brake (first number) and accelerate (second number). Smaller angles lock harder and add understeer in both." },
+        "diff-plates": { "choices": ["2", "4", "6"], "balance": "-?-" }, "front-camber": { "step": 0.1, "min": -2.9, "max": 0 },
+        "rear-camber": { "step": 0.1, "min": -1.9, "max": 0 }, "front-toe": { "step": 0.1, "min": -3, "max": 3 }, "rear-toe": { "step": 0.1, "min": -2, "max": 3 },
+        "brake-bias": { "step": 0.25, "checked": true }, "brake-bias-target brake-bias-migration": { "step": 1, "min": -5, "max": 5 }, "brake-pads": {},
+        "{}-master-cylinder": { "choices": ["15.9", "16.8", "17.8", "19.1", "20.6", "22.2", "23.8"] }, "traction-control-slip traction-control-gain": { "step": 1 },
+        "gears": { "choices": ["Short", "Long"] }
+      },
+      "manualOrder": ["front-heave-spring", "rear-heave-spring", "rear-wing", "rear-pushrod", "front-bar", "rear-bar", "diff-preload"],
+      "cockpit": ["brake-bias", "brake-bias-target", "brake-bias-migration", "front-bar", "rear-bar", "traction-control-slip", "traction-control-gain"],
+      "controls": { "dcABS": "BrakeBiasMigration", "dcBrakeMisc": "BrakeBiasTarget" },
+      "dials": { "TractionControl": "traction-control-slip", "TractionControl2": "traction-control-gain" },
+      "notes": [
+        "In the garage the car must stand at least 30 mm high on dry tyres. Wet tyres have a rule of their own.",
+        "The anti-roll bars move on straights and in gentle bends only: turn them before the corner.",
+        "For more than one or two clicks of wing, load the setup for the next downforce level and start again from there.",
+        "Since June 2025 the full brake bias migration works, before it was half. Halve the migration of older setups and move the bias 1 to 1.25 percent to the front."
+      ]
+    },
+    "lmp2": {
+      "class": "LMP2", "abs": false, "tractionControl": true,
+      "settings": {
+        "rear-wing": { "step": 1, "min": 12, "max": 17 },
+        "dive-planes rear-heave-spring front-torsion-bar rear-spring {}-bar-size {}-bar {}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-pads {}-master-cylinder gears": {},
+        "brake-bias": { "step": 0.25, "checked": true }, "wing-gurney deck-gurney": { "choices": ["Off", "On"] },
+        "front-heave-spring": { "effect": "Carries the downforce of the front and does nothing in roll. Soft, medium and hard are bump rubbers that get stiffer as they compress, the numbers are ordinary springs." },
+        "front-heave-perch": { "name": "Front heave spring gap", "higher": "more", "balance": "+++", "effect": "How far the front sinks before the heave spring starts to work. A small gap holds the nose up sooner. It cannot be preloaded." },
+        "rear-heave-perch": { "name": "Rear third spring gap", "higher": "more", "balance": "---", "effect": "How far the rear sinks before the third spring starts to work. A small gap holds the rear up sooner. It cannot be preloaded." },
+        "front-torsion-turns": { "higher": "less" }, "rear-perch": { "step": 0.5 }, "diff-preload": { "step": 5, "balance": "--?" },
+        "diff-ramps": { "effect": "How hard the differential locks when you accelerate (first number) and brake (second number). Smaller angles lock harder." },
+        "diff-plates": { "balance": "-??" }, "traction-control-gain traction-control-slip throttle-shape": { "step": 1 },
+        "power-steering": { "step": 1, "min": 1, "max": 5, "checked": true }
+      },
+      "manualOrder": ["front-torsion-turns", "rear-perch", "rear-wing", "front-heave-spring", "rear-heave-spring", "front-bar", "rear-bar", "diff-plates", "diff-ramps",
+        "diff-preload"],
+      "cockpit": ["brake-bias", "traction-control-gain", "traction-control-slip", "throttle-shape", "power-steering"],
+      "dials": { "TractionControl": "traction-control-gain", "TractionControl2": "traction-control-slip" }
+    },
+    "lmp3": {
+      "class": "LMP3", "abs": false, "tractionControl": true,
+      "settings": {
+        "rear-wing {}-heave-spring {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-bias {}-master-cylinder": {},
+        "rear-flap {}-heave-perch front-pushrod {}-perch": { "step": 0.5 }, "dive-planes": { "choices": ["LDF", "MDF", "HDF"] },
+        "deck-gurney": { "choices": ["Off", "On"] }, "rear-pushrod": { "step": 0.5, "higher": "unknown" }, "{}-bar-size": { "unit": "mm" },
+        "{}-bar": { "choices": ["Soft", "Medium", "Hard"], "checked": true }, "diff-preload": { "step": 5, "balance": "--?" },
+        "traction-control": { "step": 1, "off": 0, "checked": true }, "throttle-shape": { "step": 1 }
+      },
+      "cockpit": ["brake-bias", "traction-control", "throttle-shape"],
+      "notes": [
+        "Set the balance of fast corners first, with wing and ride heights. Then the slow corners with bars and preload. Camber and toe can be tried at any time."
+      ]
+    },
+    "gt3": {
+      "class": "GT3", "abs": true, "tractionControl": true,
+      "settings": {
+        "rear-wing {}-ride-height {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
+        "{}-bump-gap": { "min": 5, "checked": true },
+        "diff-preload": { "step": 5, "balance": "-?+", "effect": "Always locks a little. More makes the rear calm when you lift and brake, but it steps out more suddenly on the throttle. It helps when one rear wheel spins out of slow corners." },
+        "diff-plates": { "step": 2, "balance": "-?+", "effect": "Multiplies the locking force. More plates: more understeer off the throttle, more oversteer on it, less spinning of the inner wheel on kerbs." },
+        "{}-camber {}-toe": { "step": 0.1 }, "abs traction-control": { "step": 1 }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control"],
+      "notes": [
+        "Since June 2026 the range of the traction control depends on the tyre: dry and wet tyres each have their own numbers, and the garage shows which ones are there.",
+        "Since December 2025 the ride height stays the same when a spring is changed.",
+        "Legal height is the lowest of the front splitter and the ride heights.",
+        "The rear wing and the anti-roll bars can be changed at a pit stop.",
+        "The best wing and the heights belong together. Take the correction for more or less wing from the calculator on the tyre and aero page: the numbers here do not hold for every wing."
+      ]
+    },
+    "gt4": {
+      "class": "GT4", "abs": true, "tractionControl": true, "rebuilt": "2026.12",
+      "settings": {
+        "rear-wing {}-bar {}-spring {}-camber {}-toe brake-bias": {}, "{}-perch": { "step": 0.25, "checked": true },
+        "front-slow-bump": { "name": "Front bump", "effect": "Slow and fast bump together. Stiffer turns in quicker with less front grip, softer is better on kerbs and bumps." },
+        "rear-slow-bump": { "name": "Rear bump", "balance": "???", "effect": "Slow and fast bump together. Too stiff costs traction out of corners, above all on bumpy tracks." },
+        "front-slow-rebound": { "name": "Front rebound", "effect": "Slow and fast rebound together. Stiffer holds the nose down when you accelerate, too stiff lets the front tyres skip." },
+        "rear-slow-rebound": { "name": "Rear rebound", "effect": "Slow and fast rebound together. Stiffer is calmer on the brakes, too stiff lets the rear tyres skip." },
+        "brake-pads": { "choices": ["Sprint", "Endurance"], "checked": true, "effect": "The two bite differently as they heat up. Neither wears faster." },
+        "abs traction-control": { "step": 1 }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control"],
+      "notes": [
+        "The whole class was rebuilt in September 2025: setups from before that are worth nothing now. The ranges of dampers and wings changed too, so read them in the garage.",
+        "The perches set the ride height: change the spring, then bring the height back.",
+        "Since December 2026 toe can be set finer and its legal range is narrower."
+      ]
+    },
+    "lmu": {
+      "abs": false, "tractionControl": true,
+      "settings": {
+        "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound diff-preload": {}, "{}-spring": { "unit": "" },
+        "front-toe": { "unit": "degrees", "higher": "unknown" }, "rear-toe": { "unit": "degrees" },
+        "traction-control": { "step": 1, "effect": "How much slip it allows before it steps in. The highest settings cost top speed." },
+        "traction-control-gain": { "name": "Power cut", "step": 1, "higher": "unknown", "effect": "How much power it takes away once it steps in." },
+        "{}-brake-duct oil-radiator water-radiator": { "unit": "%" },
+        "traction-control-slip": { "name": "Slip angle", "step": 1, "higher": "unknown", "effect": "How far the car may slide sideways before it steps in." },
+        "{}-packer {}-ride-height": { "unit": "cm", "step": 0.1 }, "brake-pressure": { "unit": "kgf", "step": 1 }, "{}-camber": { "step": 0.1 }
+      },
+      "cockpit": ["brake-bias", "traction-control", "traction-control-gain", "traction-control-slip"],
+      "dials": { "TractionControl2": "traction-control-gain", "TractionControl3": "traction-control-slip" },
+      "notes": ["LMU itself knows the lowest and the highest position of every setting on this car."]
+    },
+    "lmu-hypercar": {
+      "class": "Hypercar", "like": "lmu",
+      "settings": {
+        "rear-wing {}-heave-spring": { "unit": "" }, "{}-ride-height": { "unit": "cm", "step": 0.1, "checked": true }, "diff-preload": { "step": 5 },
+        "diff-coast": { "name": "Differential coast side", "unit": "%", "step": 5, "higher": "more", "effect": "Locking when you are off the throttle. A higher number locks harder: calmer on entry, less rotation." },
+        "diff-drive": { "name": "Differential power side", "unit": "%", "step": 5, "higher": "more", "effect": "Locking on the throttle. A higher number locks harder." }, "brake-bias": {},
+        "brake-bias-migration": { "unit": "%", "step": 0.5, "balance": "???", "effect": "How far the bias wanders while you brake. F means towards the front." }
+      },
+      "cockpit": ["brake-bias", "brake-bias-migration", "traction-control", "traction-control-gain", "traction-control-slip"],
+      "notes": ["Running out of virtual energy costs a stop of 100 seconds."]
+    },
+    "lmu-hybrid": {
+      "like": "lmu-hypercar", "hybrid": true,
+      "settings": {
+        "regeneration electric-motor": { "unit": "kW" }
+      },
+      "cockpit": ["brake-bias", "brake-bias-migration", "traction-control", "traction-control-gain", "traction-control-slip", "regeneration", "electric-motor"],
+      "notes": ["Do not let the battery fill up completely: then it brakes no more, and the wheels lock sooner. Do not let it run empty before a stop."]
+    },
+    "lmu-lmp2": {
+      "class": "LMP2", "like": "lmu",
+      "settings": {
+        "rear-wing front-heave-spring": { "unit": "" }, "diff-preload": { "step": 5 }, "brake-bias": {}
+      },
+      "notes": ["This class has no virtual energy: only the tank counts."]
+    },
+    "lmu-lmp3": {
+      "class": "LMP3", "like": "lmu",
+      "settings": {
+        "rear-wing brake-bias": {}, "{}-ride-height": { "unit": "mm", "step": 1 }, "{}-heave-spring": { "unit": "" }, "{}-packer": { "unit": "mm" },
+        "brake-pressure": { "unit": "kgf", "step": 2 },
+        "water-radiator": { "unit": "%", "effect": "More closed has less drag but the water gets hotter. Keep it below 120 degrees." },
+        "oil-radiator": { "unit": "%", "effect": "More closed has less drag but the oil gets hotter. Keep it below 120 degrees." }, "traction-control-slip": null
+      },
+      "cockpit": ["brake-bias", "traction-control", "traction-control-gain"],
+      "notes": ["The tyres want 85 to 95 degrees: steer that with the brake ducts.", "This class has no virtual energy: only the tank counts."]
+    },
+    "lmu-gte": { "class": "GTE", "like": "lmu", "settings": { "rear-wing": { "unit": "" }, "brake-bias": {} }, "notes": ["This class has no virtual energy: only the tank counts."] },
+    "lmu-gt3": {
+      "class": "LMGT3", "like": "lmu", "abs": true,
+      "settings": {
+        "rear-wing": {}, "{}-ride-height": { "unit": "cm", "step": 0.1, "checked": true }, "brake-bias": { "step": 0.25, "checked": true },
+        "brake-pressure": { "unit": "kgf", "step": 1, "checked": true },
+        "abs": { "step": 1, "higher": "unknown", "effect": "The maps are not more or less help: each one has its own character, and the word behind the number says which, for example balanced or understeer. After another map check the brake bias again." }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "traction-control-gain", "traction-control-slip"],
+      "notes": [
+        "The balance of performance sets the smallest and largest wing for each track, and the smallest legal ride height: about 50 mm.",
+        "The ride heights that are best in iRacing do not count here.",
+        "Running out of virtual energy costs a stop of 100 seconds."
+      ]
+    }
+  },
+  "cars": {
+    "Acura ARX-06": {
+      "kind": "gtp", "paths": ["acuraarx06gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/Acura-ARX-06-GTP-V2.pdf",
+      "rideHeight": { "front": 25, "rear": 45, "checked": true },
+      "settings": {
+        "rear-wing": { "step": 0.5, "min": 6, "max": 10 }, "front-heave-spring": { "min": 90 }, "rear-heave-spring": { "name": "Rear heave spring", "min": 60 },
+        "rear-heave-perch": { "name": "Rear heave perch" },
+        "{}-torsion-bar": { "choices": ["13.90", "14.34", "14.76", "15.14", "15.51", "15.86", "16.19", "16.51", "16.81", "17.11", "17.39", "17.67", "17.94", "18.20"] },
+        "{}-torsion-turns": { "higher": "more" }, "{}-bar": { "checked": true },
+        "{}-heave-slow-bump {}-heave-fast-bump {}-heave-bump-slope {}-heave-slow-rebound {}-heave-fast-rebound {}-roll-slow-damping {}-roll-fast-damping": { "step": 1 }
+      },
+      "dials": { "TractionControl": "traction-control-gain", "TractionControl2": "traction-control-slip" },
+      "notes": [
+        "TC1 is the gain and TC2 the slip on this car, the other way round than on the other GTP cars.",
+        "The hybrid system runs by itself since September 2025, there is no mode to choose."
+      ]
+    },
+    "BMW M Hybrid V8": {
+      "kind": "gtp", "paths": ["bmwlmdh"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/BMW-M-Hybrid-V8-V2.pdf",
+      "rideHeight": { "rear": 50, "note": "Run the front as low as it goes without touching the ground. Least drag with both ends low.", "checked": true },
+      "settings": {
+        "{}-heave-spring": { "min": 0, "max": 900 }, "front-heave-perch": { "min": -100, "max": 100 }, "{}-pushrod": { "min": -40, "max": 40 },
+        "front-torsion-bar": { "choices": ["13.90", "14.34", "14.76", "15.14", "15.51", "15.86", "16.19", "16.51", "16.81", "17.11", "17.39", "17.67", "17.94", "18.20"] },
+        "front-torsion-turns": { "higher": "less" }, "rear-spring": { "step": 5, "min": 100, "max": 300 }, "rear-perch": { "step": 0.5, "min": 25, "max": 45 },
+        "{}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound": { "step": 1, "min": 0, "max": 11 }
+      },
+      "notes": [
+        "TC LON is the slip and TC LAT the gain. The hybrid system runs by itself since September 2025, there is no mode to choose.",
+        "To pass the inspection the heave spring must be pressed together by 0.6 to 25 mm, the heave slider by 25 to 45 mm, the torsion bars by at most 24.9 mm, the front dampers by at most 19.9 mm, the rear springs by at most 24.9 mm and the rear dampers by at least 15 mm. One driver read these limits in March 2026.",
+        "Keep the front heave spring as soft as the ground allows. A soft rear third spring saves drag but costs downforce in the corners."
+      ]
+    },
+    "Cadillac V-Series.R": {
+      "kind": "gtp", "paths": ["cadillacvseriesrgtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/Cadillac-V-Series.R-GTP-V2.pdf",
+      "rideHeight": { "front": 20, "rear": 35, "note": "The least drag comes with the front near 30 mm.", "checked": true },
+      "settings": {
+        "front-torsion-bar": { "choices": ["13.90", "14.34", "14.76", "15.14", "15.51", "15.86", "16.19", "16.51", "16.81", "17.11", "17.39", "17.67", "17.94", "18.20"] },
+        "front-torsion-turns": { "higher": "less" }, "rear-spring": { "step": 5, "min": 105, "max": 300 }, "rear-perch": { "step": 0.5 }, "diff-ramps": null,
+        "diff-coast": { "step": 5 }, "diff-drive": { "step": 5, "balance": "??-" },
+        "throttle-shape": { "step": 1, "effect": "1 is linear. Higher numbers give less at the start and end of the pedal and more in the middle." },
+        "power-steering {}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound": { "step": 1 }
+      },
+      "notes": ["TC A is the slip and TC B the gain. The hybrid system runs by itself since September 2025, there is no mode to choose."]
+    },
+    "Porsche 963": {
+      "kind": "gtp", "paths": ["porsche963gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Porsche-963-GTP-V2.pdf",
+      "rideHeight": { "front": 25, "rear": 45, "checked": true },
+      "settings": {
+        "front-heave-spring": { "min": 150, "max": 600 }, "front-heave-perch": { "min": 40, "max": 90 }, "front-roll-spring": { "step": 10, "min": 50, "max": 300 },
+        "front-roll-perch": { "step": 0.5, "min": 0, "max": 50 }, "rear-spring": { "step": 5, "min": 105, "max": 280 }, "rear-perch": { "step": 0.5 },
+        "rear-heave-spring": { "min": 0, "max": 800 }, "front-bar-size": { "choices": ["Disconnected", "Connected"], "checked": true }, "front-bar": { "max": 13 },
+        "rear-bar": { "max": 16 },
+        "{}-heave-slow-bump {}-heave-fast-bump {}-heave-slow-rebound {}-heave-fast-rebound front-roll-slow-damping front-roll-fast-damping front-roll-bump-slope rear-slow-bump rear-fast-bump rear-bump-slope rear-slow-rebound rear-fast-rebound": { "step": 1 }
+      },
+      "notes": [
+        "TC LO is the slip and TC LA the gain. The hybrid system runs by itself since September 2025, there is no mode to choose.",
+        "Without the front anti-roll bar the car has more front grip, but then its dial does nothing on track.",
+        "The front has a roll spring instead of torsion bars. Its deflection must be near zero to pass the inspection."
+      ]
+    },
+    "Ferrari 499P": {
+      "kind": "gtp", "paths": ["ferrari499p"], "wheelbase": 3149,
+      "settings": {
+        "front-heave-spring": { "unit": "", "step": 1, "min": 0, "max": 8, "higher": "unknown", "effect": "Carries the downforce of the front and does nothing in roll. The number is a place in a list, not N/mm." },
+        "rear-heave-spring": { "name": "Rear heave spring", "unit": "", "step": 1, "min": 0, "max": 9, "higher": "unknown", "effect": "Carries the downforce of the rear and does nothing in roll. The number is a place in a list, not N/mm." },
+        "front-heave-perch rear-pushrod {}-bar traction-control-slip traction-control-gain": { "higher": "unknown" },
+        "rear-heave-perch": { "name": "Rear heave perch", "higher": "unknown" },
+        "front-torsion-bar": { "unit": "", "step": 1, "min": 0, "max": 18, "higher": "unknown", "effect": "The springs of the front corners. The number is a place in a list, not a thickness." },
+        "rear-torsion-bar": { "unit": "", "step": 1, "min": 0, "max": 18, "higher": "unknown", "effect": "The springs of the rear corners. The number is a place in a list, not a thickness." },
+        "{}-torsion-turns hybrid-corner-share": {}, "{}-bar-size": { "choices": ["Disconnected", "A", "B", "C", "D", "E"], "higher": "unknown" },
+        "diff-ramps": { "choices": ["Less Locking", "More Locking"], "higher": "more", "balance": "???" }, "diff-plates diff-preload": { "balance": "???" },
+        "front-diff-preload": { "step": 5, "min": -50, "max": 50 }, "brake-bias-target": null,
+        "brake-bias-migration": { "step": 1, "min": null, "max": null, "higher": "unknown", "effect": "Moves the bias while you release the brake." },
+        "brake-migration-gain": { "step": 0.5 }, "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "step": 1, "min": 0, "max": 40, "higher": "unknown" },
+        "{}-bump-slope": { "step": 1, "min": 0, "max": 11, "higher": "unknown" }
+      },
+      "manualOrder": [],
+      "cockpit": ["brake-bias", "brake-bias-migration", "brake-migration-gain", "front-bar", "rear-bar", "traction-control-slip", "traction-control-gain"],
+      "controls": { "dcABS": "BrakeBiasMigration", "dcBrakeMisc": null },
+      "notes": [
+        "There is no official manual for this car. Most directions are unknown: try one click and see what the garage or the car says.",
+        "The electric motor drives the front wheels, but only above about 190 km/h: below that it is a rear-wheel drive car and wants a patient foot.",
+        "The brake migration was always right on this car. The advice to halve it is for the other GTP cars."
+      ]
+    },
+    "Aston Martin Valkyrie": {
+      "kind": "gtp", "paths": ["amvalkyriegtp"], "hybrid": false,
+      "settings": null,
+      "controls": { "dcBrakeMisc": null },
+      "dials": null,
+      "notes": ["There is no official manual and no data for this car yet. It has no hybrid system."]
+    },
+    "Dallara P217": {
+      "kind": "lmp2", "paths": ["dallarap217"], "wheelbase": 3010, "kg": 950, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/UM-Dallara-P217-LMP2-V2.pdf",
+      "rideHeight": { "front": 5, "rear": 50, "note": "Every millimetre counts on this car. Over the target the rear gets nervous under braking.", "checked": true },
+      "wing": { "up": [-3, 3.5], "down": [2, -5], "most": 17, "checked": true },
+      "order": ["rear-wing", "front-torsion-turns", "rear-perch", "front-heave-spring", "rear-heave-spring", "front-bar", "rear-bar", "diff-preload", "diff-ramps", "diff-plates",
+        "rear-spring", "front-torsion-bar", "front-slow-bump", "rear-slow-rebound", "front-slow-rebound", "rear-slow-bump", "front-camber", "rear-camber", "front-toe", "rear-toe"],
+      "notes": [
+        "By top speed: under 270 km/h high downforce, 270 to 290 medium, over 290 low.",
+        "At Le Mans the low downforce body is fixed and the dive planes come off.",
+        "Dive planes and rear wing can be changed at a pit stop."
+      ]
+    },
+    "Ligier JS P320": {
+      "kind": "lmp3", "paths": ["ligierjsp320"], "wheelbase": 2860, "kg": 950, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Ligier-JS-P320-V2.pdf",
+      "notes": [
+        "The cross weight must be between 49.5 and 50.5 percent to pass the inspection.",
+        "The front springs can only be changed as a pair.",
+        "Dive planes and the wing flap can be changed at a pit stop."
+      ]
+    },
+    "Acura NSX GT3 Evo 22": {
+      "kind": "gt3", "paths": ["acuransxevo22gt3"], "wheelbase": 2642, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/Acura-GT3_Manual_V2.pdf",
+      "rideHeight": { "front": 40, "rear": 55, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1, 2], "down": [1, -2], "most": 11 },
+      "settings": {
+        "front-bar": { "step": 1, "min": 1, "max": 8, "checked": true }, "rear-bar": { "step": 1, "min": 1, "max": 5, "checked": true },
+        "abs": { "min": 2, "max": 12, "off": 1, "checked": true, "note": "2 to 7 are for dry, 8 to 12 for wet." },
+        "traction-control": { "off": 1, "note": "Low numbers are for dry, from 8 up for wet." },
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "step": 1, "min": 1, "max": 16, "checked": true }
+      },
+      "notes": ["The rear wing works more strongly since December 2025 than the manual says."]
+    },
+    "Aston Martin Vantage GT3 Evo": {
+      "kind": "gt3", "paths": ["amvantageevogt3"], "wheelbase": 2769, "kg": 1330, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Aston-Martin-GT3-Evo-V1.pdf",
+      "rideHeight": { "front": 35, "rear": 70, "note": "Least drag near 17.5 mm at both ends.", "checked": true },
+      "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 10.5, "checked": true },
+      "settings": {
+        "front-bar": { "higher": "less", "step": 1, "min": 1, "max": 8, "checked": true, "note": "The numbers run the other way round than at the rear: 8 is the softest, 1 the stiffest." },
+        "rear-bar": { "step": 1, "min": 1, "max": 8, "checked": true },
+        "abs": { "min": 1, "max": 11, "off": 0, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." },
+        "traction-control": { "off": 0, "note": "Low numbers are for dry, from 7 up for wet." },
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "less", "step": 1, "min": 0, "max": 18, "checked": true },
+        "power-steering": { "step": 1, "min": 1, "max": 5, "checked": true },
+        "throttle-shape": { "name": "Anti-lag", "higher": "more", "step": 1, "min": 1, "max": 5, "checked": true, "effect": "The red dial. More keeps the turbo ready, so the power comes sooner." }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape", "power-steering"],
+      "notes": ["The garage shows about 4 mm of rear height for one more degree of wing, the manual says 4.5.", "The front splitter must stay above 50 mm."]
+    },
+    "Audi R8 LMS Evo II GT3": {
+      "kind": "gt3", "paths": ["audir8lmsevo2gt3"], "wheelbase": 2700, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Audi-R8-LMS-EVO-II-GT3_Manual.pdf",
+      "rideHeight": { "front": 40, "rear": 62, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-2.4, 7.2], "down": [2.4, -7.2], "most": 7 },
+      "settings": {
+        "{}-bar": { "note": "Six choices from 1-1, the softest, to 3-3, the stiffest." },
+        "abs": { "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." },
+        "traction-control": { "off": 12, "note": "Low numbers are for dry, from 7 up for wet." },
+        "{}-slow-bump {}-slow-rebound": { "higher": "less", "step": 1, "min": 2, "max": 38, "checked": true },
+        "{}-fast-bump {}-fast-rebound": { "higher": "less", "step": 1, "min": 0, "max": 40, "checked": true },
+        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "3 is linear, 1 saves the most power for the end of the pedal." }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
+    },
+    "BMW M4 GT3 Evo": {
+      "kind": "gt3", "paths": ["bmwm4gt3"], "rebuilt": "2025.09", "wheelbase": 2916, "kg": 1285, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/BMW-M4-GT3-Manual_V3.pdf",
+      "rideHeight": { "front": 35, "rear": 80, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 6 },
+      "settings": {
+        "rear-wing": { "step": 1 }, "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown", "step": 1 },
+        "brake-bias": { "step": 0.25, "checked": true }, "abs": { "note": "Low numbers were for dry, from 7 up for wet." }
+      },
+      "notes": [
+        "The car became the Evo in September 2025: new anti-roll bars, new dampers, larger spring steps, bump rubbers, a differential that locks more on the throttle. The manual is older, so its numbers for these are not used here. Setups from before do not load."
+      ]
+    },
+    "Chevrolet Corvette Z06 GT3.R": {
+      "kind": "gt3", "paths": ["chevyvettez06rgt3"], "rebuilt": "2026.09", "wheelbase": 2718, "kg": 1335, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Chevrolet-Corvette-Z06-GT3_manual_V2.pdf",
+      "rideHeight": { "front": 37.5, "rear": 57.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4], "down": [1.5, -4], "most": 9.5 },
+      "settings": {
+        "{}-bar": { "higher": "less", "step": 1, "min": 0, "max": 6, "checked": true, "note": "6 is the softest, 0 the stiffest." },
+        "abs": { "min": 1, "max": 11, "off": 0, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." },
+        "traction-control": { "off": 0, "note": "Low numbers are for dry, from 7 up for wet." },
+        "{}-slow-bump {}-slow-rebound": { "higher": "less", "step": 1, "min": 0, "max": 30, "checked": true },
+        "{}-fast-bump {}-fast-rebound": { "higher": "less", "step": 1, "min": 0, "max": 22, "checked": true }, "{}-master-cylinder": null, "brake-pedal-ratio": {}
+      },
+      "notes": ["The rear suspension was changed in September 2026."]
+    },
+    "Ferrari 296 GT3": {
+      "kind": "gt3", "paths": ["ferrari296gt3"], "rebuilt": "2026.09", "wheelbase": 2660, "kg": 1350, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf",
+      "rideHeight": { "front": 37.5, "rear": 58.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1, 3], "down": [1, -3], "most": 10 },
+      "settings": {
+        "{}-bar": { "unit": "degrees" }, "{}-bar-size": {}, "abs": { "min": 2, "max": 12, "off": 1, "checked": true, "note": "2 to 7 are for dry, 8 to 12 for wet." },
+        "traction-control": { "off": 1, "note": "Low numbers are for dry, from 8 up for wet." },
+        "throttle-shape": { "step": 1, "min": 1, "max": 10, "checked": true, "effect": "1 is linear, up to 9 the curve gets rounder, 10 is linear again but sharper." },
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "step": 1 }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"],
+      "notes": [
+        "Since June 2025 there are softer anti-roll bars, bump rubbers, more springs and softer dampers than the manual shows. The rear suspension was changed in September 2026."
+      ]
+    },
+    "Lamborghini Huracan GT3 Evo": {
+      "kind": "gt3", "paths": ["lamborghinievogt3"], "wheelbase": 2645, "kg": 1285, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/UM-Lamborghini-Huracan-GT3-Evo-V3.pdf",
+      "rideHeight": { "front": 40, "rear": 62, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.2, 3.6], "down": [1.2, -3.6], "most": 12 },
+      "settings": {
+        "{}-bar": { "note": "Six choices from 1-1, the softest, to 3-3, the stiffest." },
+        "abs": { "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." },
+        "traction-control": { "off": 12 },
+        "front-slow-bump": { "name": "Front bump", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast bump together." },
+        "front-slow-rebound": { "name": "Front rebound", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast rebound together." },
+        "rear-slow-bump": { "name": "Rear bump", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast bump together." },
+        "rear-slow-rebound": { "name": "Rear rebound", "balance": "???", "effect": "Stiffer holds the rear down and steady at speed, softer gives it more grip on bumps.", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast rebound together." },
+        "{}-fast-bump {}-fast-rebound": null,
+        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "One end is linear, the other S-shaped, 2 is in between. An update of December 2023 turned the order round, and the manual does not say so." }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
+    },
+    "Lamborghini Temerario GT3": {
+      "kind": "gt3", "paths": ["lamborghinitemerariogt3"],
+      "settings": null,
+      "notes": ["New in December 2026. There is no official manual and no data for this car yet."]
+    },
+    "McLaren 720S GT3 Evo": {
+      "kind": "gt3", "paths": ["mclaren720sgt3"], "wheelbase": 2696, "kg": 1300, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Mclaren-720S-GT3_V2.pdf",
+      "rideHeight": { "front": 35, "rear": 70, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 10.5 },
+      "settings": {
+        "front-bar": { "higher": "unknown", "step": 1, "min": 1, "max": 8, "note": "The manual contradicts itself here. Try one click: softer means more front grip." },
+        "rear-bar": { "step": 1, "min": 1, "max": 7, "checked": true },
+        "abs": { "min": 2, "max": 12, "off": 1, "checked": true, "note": "2 to 7 are for dry, 8 to 12 for wet." },
+        "traction-control": { "off": 1, "note": "Low numbers are for dry, from 8 up for wet. TC1 and TC2 are one dial." },
+        "{}-slow-bump {}-slow-rebound": { "higher": "less", "step": 1, "min": 0, "max": 40, "checked": true },
+        "{}-fast-bump {}-fast-rebound": { "higher": "less", "step": 1, "min": 0, "max": 50, "checked": true },
+        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "2 is sharp at the start of the pedal, 3 is gentle and meant for rain." }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
+    },
+    "Mercedes-AMG GT3 2020": {
+      "kind": "gt3", "paths": ["mercedesamgevogt3"], "wheelbase": 2630, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/09/Mercedes-AMG-GT3-2020-Manual_V10.pdf",
+      "rideHeight": { "front": 40, "rear": 67.5, "note": "Least drag near 17.5 mm at both ends.", "checked": true },
+      "wing": { "up": [-1.2, 3.6], "down": [1.2, -3.6], "most": 9, "checked": true },
+      "settings": {
+        "front-bar": { "step": 1, "min": 1, "max": 6, "checked": true, "note": "Written D1, the softest, to D6." },
+        "rear-bar": { "step": 1, "min": 1, "max": 7, "checked": true, "note": "Written D1, the softest, to D7." },
+        "abs": { "higher": "less", "min": 1, "max": 11, "off": 12, "checked": true, "note": "Backwards to most cars: 7 to 11 are for dry and 7 helps the most, 1 to 5 are for wet and 1 is for heavy rain. The manual contradicts itself in one sentence." },
+        "traction-control": { "higher": "less", "min": 1, "max": 11, "off": 12, "checked": true, "note": "Backwards to most cars: 1 helps the most, 11 the least." },
+        "{}-master-cylinder": { "choices": ["15.9", "16.8", "17.8", "19.1", "20.6", "22.2", "23.8"], "checked": true },
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "step": 1, "min": 0, "max": 11, "checked": true }
+      },
+      "notes": ["The garage says 1 mm less front height or 2 mm more rear height for one more degree of wing, the manual says 1.2 or 3.6. Trust the calculator."]
+    },
+    "Ford Mustang GT3": {
+      "kind": "gt3", "paths": ["fordmustanggt3"], "wheelbase": 2777, "kg": 1315, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Mustang-GT3_Manual_V2.pdf",
+      "rideHeight": { "front": 37.5, "rear": 57.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4], "down": [1.5, -4], "most": 9 },
+      "settings": {
+        "{}-bar": { "step": 1, "min": 1, "max": 5, "checked": true },
+        "abs": { "min": 2, "max": 12, "off": 1, "checked": true, "note": "2 to 7 are for dry, 8 to 12 for wet." },
+        "traction-control": { "off": 1, "note": "Low numbers are for dry, from 8 up for wet." },
+        "throttle-shape": { "step": 1, "min": 1, "max": 10, "checked": true, "effect": "6 is linear, below 6 it starts gently, above 6 it starts sharply." },
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "step": 1, "min": 0, "max": 11, "checked": true }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
+    },
+    "Porsche 911 GT3 R (992)": {
+      "kind": "gt3", "paths": ["porsche992rgt3"], "rebuilt": "2026.12", "wheelbase": 2507, "kg": 1250, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf",
+      "settings": {
+        "traction-control": { "off": 0 }, "diff-plates": { "min": 4, "max": 12 },
+        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "3 is linear, 1 starts gently, 2 is in between." }, "abs": {},
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "less", "step": 1 }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"],
+      "notes": [
+        "The suspension was rebuilt in December 2026: the front and rear toe are set for each wheel now. Setups from before are not comparable.",
+        "On the dash the brake bias counts from 50: 4.00 means 54 percent."
+      ]
+    },
+    "Aston Martin Vantage GT4": {
+      "kind": "gt4", "paths": ["amvantagegt4"], "wheelbase": 2703, "kg": 1283, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Aston-Vantage-GT4-Manual_V4.pdf",
+      "settings": {
+        "{}-bar": { "step": 1, "min": 1, "max": 3 }, "abs traction-control": { "min": 1, "max": 11, "off": 0 }, "diff-preload": { "balance": "-??" },
+        "{}-slow-bump {}-slow-rebound": { "step": 1 }
+      },
+      "notes": ["The differential preload can be set since September 2026."]
+    },
+    "BMW M4 GT4 (F82)": {
+      "kind": "gt4", "paths": ["bmwm4gt4"], "wheelbase": 2808, "kg": 1440, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/BMW-M4-GT4-V2.pdf",
+      "settings": {
+        "front-bar": { "step": 1, "min": 1, "max": 3, "checked": true }, "rear-bar": { "step": 1, "min": 1, "max": 3 }, "abs traction-control": null,
+        "stability-control": { "name": "DSC", "choices": ["Off", "MDM", "On"], "higher": "more", "balance": "??-", "checked": true, "effect": "Stability control. On cuts the power hard, MDM lets the car move a little, Off does nothing." },
+        "engine-map": { "name": "FDS", "step": 1, "min": 1, "max": 2, "checked": true, "effect": "The curve of the pedal: 1 is linear, 2 starts gently. Neither is faster." },
+        "{}-slow-bump": { "step": 1, "min": 0, "max": 25 }, "{}-slow-rebound": { "step": 1, "min": 0, "max": 18 }
+      },
+      "cockpit": ["brake-bias", "stability-control", "engine-map"],
+      "dials": { "TractionControl": "stability-control", "ThrottleShape": "engine-map" },
+      "notes": ["What the game calls traction control is the DSC mode on this car."]
+    },
+    "BMW M4 GT4 Evo (G82)": {
+      "kind": "gt4", "paths": ["bmwm4evogt4"], "wheelbase": 2857, "kg": 1532, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/BMW-M4-G82-GT4-Manual-V2.pdf",
+      "settings": {
+        "front-bar": { "step": 1, "min": 1, "max": 5 }, "rear-bar": { "step": 1, "min": 0, "max": 5, "note": "0 takes the bar off: much less oversteer." },
+        "brake-bias": { "min": 45, "max": 65, "checked": true }, "abs": null,
+        "traction-control": { "min": 2, "max": 10, "off": 1, "checked": true, "note": "Only counts while the DSC is on TC." },
+        "stability-control": { "name": "DSC", "choices": ["Off", "On", "MDM", "TC"], "checked": true, "effect": "Off switches ABS and traction control off as well. On helps the most, MDM less. TC is MDM with your own traction control number." },
+        "throttle-shape": { "effect": "Dry is sharp at the start, wet starts gently, linear is even. A matter of taste." },
+        "{}-slow-bump {}-slow-rebound": { "higher": "unknown", "step": 1 }
+      },
+      "cockpit": ["brake-bias", "stability-control", "traction-control", "throttle-shape"],
+      "dials": { "Abs": "stability-control" },
+      "notes": ["What the game calls ABS is the DSC setting on this car.", "The damper numbers were negative in the manual and are positive now."]
+    },
+    "McLaren 570S GT4": {
+      "kind": "gt4", "paths": ["mclaren570sgt4"], "wheelbase": 2674, "kg": 1425, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/McLaren-570S-GT4-Manual-V2.pdf",
+      "settings": {
+        "{}-bar": { "step": 1, "min": 1, "max": 2 }, "brake-bias abs traction-control": null,
+        "stability-control": { "choices": ["Track", "Sport", "Normal"], "higher": "more", "balance": "--?", "checked": true, "effect": "Traction control, ABS and stability control in one. Normal helps the most and brakes with the most bias to the front, Track helps the least, has no stability control and turns in best." },
+        "{}-slow-bump {}-slow-rebound": { "step": 1 }
+      },
+      "cockpit": ["stability-control"],
+      "notes": ["The brake bias cannot be set since September 2025, it follows the driver aids."]
+    },
+    "Mercedes-AMG GT4": {
+      "kind": "gt4", "paths": ["mercedesamggt4"], "wheelbase": 2630, "kg": 1486, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Mercedes-AMG-GT4-Manual-V2.pdf",
+      "settings": {
+        "{}-bar {}-slow-bump {}-slow-rebound": { "step": 1 },
+        "abs traction-control": { "higher": "less", "min": 1, "max": 11, "off": 12, "note": "Backwards to most cars: 1 helps the most, 11 the least." },
+        "diff-preload": { "balance": "-??" }, "diff-plates": { "balance": "???" }
+      }
+    },
+    "Porsche 718 Cayman GT4": {
+      "kind": "gt4", "paths": ["porsche718gt4"], "wheelbase": 2476, "kg": 1331, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-718-Cayman-GT4-Manual-V5.pdf",
+      "settings": {
+        "front-bar {}-slow-bump {}-slow-rebound": { "step": 1 }, "rear-bar": { "step": 1, "min": 1, "max": 7 }, "abs": null,
+        "traction-control": { "choices": ["0", "1"], "checked": true, "effect": "A switch: 0 is off, 1 is on. Until December 2026 it was the other way round." },
+        "stability-control": { "higher": "more", "step": 1, "min": 1, "max": 11, "off": 0, "effect": "One dial for traction control and ABS: 11 helps the most, 0 switches both off." }
+      },
+      "cockpit": ["brake-bias", "stability-control", "traction-control"],
+      "dials": { "Abs": "stability-control" },
+      "notes": [
+        "What the game calls ABS is the dial for traction control and ABS together on this car.",
+        "Its first traction control is the switch for traction control, its second the switch for stability control: 0 is off, 1 is on."
+      ]
+    },
+    "Ford Mustang GT4": {
+      "kind": "gt4", "paths": ["fordmustanggt4"],
+      "settings": {
+        "{}-bar {}-slow-bump {}-slow-rebound": { "higher": "unknown", "step": 1 }, "abs": { "higher": "unknown" },
+        "traction-control": { "name": "Traction control, long", "higher": "unknown", "effect": "Works against wheelspin in a straight line." },
+        "traction-control-gain": { "name": "Traction control, lat", "step": 1, "higher": "unknown", "effect": "Works when the car slides sideways." },
+        "throttle-shape": { "step": 1 }
+      },
+      "cockpit": ["brake-bias", "abs", "traction-control", "traction-control-gain", "throttle-shape"],
+      "dials": { "TractionControl2": "traction-control-gain" },
+      "notes": ["There is no official manual for this car. Most directions are unknown: try one click and see what the garage or the car says."]
+    },
+    "Porsche 911 Cup (992.2)": {
+      "class": "CUP", "paths": ["porsche9922cup"], "abs": true, "tractionControl": true, "wheelbase": 2469, "kg": 1288, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Porsche-Cup-992.2-V1.pdf",
+      "settings": {
+        "front-bar": { "choices": ["1", "2", "3", "4", "7", "5", "6"], "checked": true, "note": "From soft to stiff it goes 1, 2, 3, 4, 7, 5, 6." },
+        "rear-bar": { "choices": ["1", "2", "3", "4", "5", "7", "6"], "checked": true, "note": "From soft to stiff it goes 1, 2, 3, 4, 5, 7, 6." },
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
+        "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
+      },
+      "cockpit": ["abs", "traction-control", "throttle-shape"],
+      "notes": ["The rear wing and the anti-roll bars can be changed at a pit stop."]
+    },
+    "Porsche 911 GT3 Cup (992.1)": {
+      "class": "CUP", "paths": ["porsche992cup"], "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-911-GT3-Cup-992_Manual.pdf",
+      "notes": [
+        "The size and weight in the official manual belong to the GT3 R, so they are not used.",
+        "The rear wing and the anti-roll bars can be changed at a pit stop."
+      ]
+    },
+    "Ferrari 296 Challenge": {
+      "class": "CUP", "paths": ["ferrari296challenge"], "abs": true, "tractionControl": true, "wheelbase": 2600, "kg": 1470, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Ferrari-296-Challenge.pdf",
+      "settings": {
+        "abs": { "step": 1, "min": 1, "max": 4, "checked": true, "note": "1 and 2 are for dry, 3 and 4 for wet. It cannot be switched off." },
+        "traction-control": { "name": "Traction control 1", "step": 1, "min": 1, "max": 4, "off": 0, "checked": true, "effect": "Works against wheelspin. 0 also switches the second one off." },
+        "traction-control-slip": { "name": "Traction control 2", "step": 1, "min": 1, "max": 4, "checked": true, "effect": "Works when the car slides sideways. Low numbers let it slide more and lock the differential harder on the throttle." }
+      },
+      "cockpit": ["abs", "traction-control", "traction-control-slip"],
+      "dials": { "TractionControl2": "traction-control-slip" }
+    },
+    "BMW M2 CS Racing": {
+      "class": "M2", "paths": ["bmwm2csr"], "abs": true, "tractionControl": true, "wheelbase": 2692, "kg": 1544, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/BMW-M2-CSR-Manual_V2.pdf",
+      "settings": {
+        "stability-control": { "name": "DSC", "choices": ["Off", "MDM", "On"], "higher": "more", "balance": "??-", "checked": true, "effect": "Stability control. On cuts the power hard, MDM lets the car move a little, Off does nothing." },
+        "throttle-shape": { "name": "FDS", "choices": ["Dry", "Wet"], "checked": true, "effect": "Dry gives more at the start of the pedal, wet starts gently. Neither is faster." }
+      },
+      "cockpit": ["stability-control", "throttle-shape"],
+      "dials": { "TractionControl": "stability-control" },
+      "notes": ["What the game calls traction control is the DSC mode on this car."]
+    },
+    "Toyota GR86": {
+      "class": "GR86", "paths": ["toyotagr86"], "abs": true, "tractionControl": true, "wheelbase": 2575, "kg": 1297, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Toyota_GR86_Manual_V2.pdf",
+      "settings": {
+        "abs traction-control": { "step": 1, "min": 1, "max": 3, "off": 0, "checked": true }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Mazda MX-5 Cup": { "class": "MX5", "paths": ["mx5 mx52016"], "wheelbase": 2311, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/02/Global-Mazda-MX5_Manual_V2.pdf" },
+    "Audi RS 3 LMS TCR": {
+      "class": "TCR", "paths": ["audirs3lms"], "abs": true, "wheelbase": 2665, "kg": 1397, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Audi_RS3_LMS_TCR_V2.pdf",
+      "settings": {
+        "abs": { "choices": ["0", "1"], "off": 0, "checked": true, "effect": "A switch: 0 is off, 1 is on." }
+      },
+      "cockpit": ["abs"]
+    },
+    "Honda Civic Type R TCR": {
+      "class": "TCR", "paths": ["hondacivictyper"], "abs": true, "wheelbase": 2700, "kg": 1406, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Honda-Civic-Type-R_TCR.pdf",
+      "settings": {
+        "abs": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true }
+      },
+      "cockpit": ["abs"]
+    },
+    "Hyundai Elantra N TCR": {
+      "class": "TCR", "paths": ["hyundaielantracn7"], "abs": true, "wheelbase": 2750, "kg": 1434, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Hyundai-Elantra-N-TCR_V3.pdf",
+      "settings": {
+        "abs": { "step": 1, "min": 1, "max": 5, "higher": "unknown", "checked": true, "effect": "Not more or less help but five situations: 1 dry, 2 damp, 3 wet, 4 behind the safety car, 5 emergency." }
+      },
+      "cockpit": ["abs"]
+    },
+    "Hyundai Veloster N TCR": {
+      "class": "TCR", "paths": ["hyundaivelostern"], "abs": true, "wheelbase": 2650, "kg": 1411, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Hyundai-Veloster-N-TC-Manual-V4.pdf",
+      "settings": {
+        "abs": { "step": 1, "min": 1, "max": 5, "higher": "unknown", "checked": true, "effect": "Not more or less help but five situations: 1 dry, 2 damp, 3 wet, 4 behind the safety car, 5 emergency." }
+      },
+      "cockpit": ["abs"]
+    },
+    "BMW M8 GTE": {
+      "class": "GTE", "paths": ["bmwm8gte"], "tractionControl": true, "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
+      "settings": {
+        "traction-control": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true },
+        "traction-control-slip": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true, "effect": "Works when the car slides sideways. More help reacts sooner." },
+        "engine-map": { "step": 1, "min": 1, "max": 12, "checked": true, "effect": "1 has the full power. 2 to 11 save more and more fuel, 12 is for the safety car." }
+      },
+      "cockpit": ["traction-control", "traction-control-slip", "engine-map"],
+      "dials": { "TractionControl2": "traction-control-slip" }
+    },
+    "Ferrari 488 GT3 Evo 2020": {
+      "class": "GT3", "paths": ["ferrarievogt3"], "abs": true, "tractionControl": true, "wheelbase": 2710, "kg": 1283, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Ferrari-488-GT3-EVO-2020.pdf",
+      "settings": {
+        "traction-control": { "step": 1, "min": 2, "max": 12, "off": 1 }
+      },
+      "cockpit": ["traction-control"]
+    },
+    "Ferrari 488 GT3": {
+      "class": "GT3", "paths": ["ferrari488gt3"], "abs": true, "tractionControl": true, "wheelbase": 2713, "kg": 1283, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Ferrari-488-GT3-Manual-V2.pdf",
+      "settings": {
+        "traction-control": { "step": 1, "min": 1, "max": 5, "off": 6 }, "abs": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Audi R8 LMS GT3": {
+      "class": "GT3", "paths": ["audir8gt3"], "abs": true, "tractionControl": true, "wheelbase": 2700, "kg": 1285, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Audi-R8-LMS-GT3-Manual.pdf",
+      "settings": {
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Mercedes-AMG GT3": {
+      "class": "GT3", "paths": ["mercedesamggt3"], "abs": true, "tractionControl": true, "wheelbase": 2635, "kg": 1285, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-GT3-Manual-V2.pdf",
+      "settings": {
+        "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 12, "note": "Backwards to most cars: 1 helps the most, 12 the least." },
+        "abs": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Porsche 911 GT3 R": {
+      "class": "GT3", "paths": ["porsche911rgt3"], "abs": true, "tractionControl": true, "wheelbase": 2459, "kg": 1280, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Porsche-911-GT3-R.pdf",
+      "settings": {
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0 }, "traction-control-slip": { "step": 1, "min": 0, "max": 11 }
+      },
+      "cockpit": ["abs", "traction-control", "traction-control-slip"],
+      "dials": { "TractionControl2": "traction-control-slip" }
+    },
+    "Ford GT GT3": {
+      "class": "GT3", "paths": ["fordgt gt3"], "abs": true, "tractionControl": true, "wheelbase": 2720, "kg": 1285, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-Ford-GT-GT3-V2.pdf",
+      "settings": {
+        "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
+        "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "McLaren MP4-12C GT3": {
+      "class": "GT3", "paths": ["mclarenmp4"], "abs": true, "tractionControl": true, "wheelbase": 2681, "kg": 1278, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-McLaren-MP4-12C-GT3-V3.pdf",
+      "settings": {
+        "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
+        "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Porsche Mission R": {
+      "class": "PMR", "paths": ["porschemissionr"], "abs": true, "tractionControl": true, "hybrid": false, "wheelbase": 2560, "kg": 1572, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/09/Porsche-Mission-R-real-Manual-V5-1.pdf",
+      "settings": {
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
+        "front-bar": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "1 is the stiffest, 3 the softest." }
+      },
+      "cockpit": ["abs", "traction-control"]
+    },
+    "Super Formula SF23": {
+      "class": "SF23", "paths": ["superformulasf23 toyota", "superformulasf23 honda"], "wheelbase": 3115, "kg": 600, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/04/Super-Formula-SF23_V4.pdf"
+    },
+    "Super Formula Lights": { "class": "SFL", "paths": ["superformulalights324"], "wheelbase": 2866, "kg": 587, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/Super-Formula-Lights_Manual_V1.pdf" },
+    "Dallara IR18": {
+      "class": "IR18", "paths": ["dallarair18"], "wheelbase": 3073, "kg": 845, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Dallara-IR18-V3.pdf",
+      "settings": {
+        "{}-bar brake-bias": {},
+        "engine-map": { "step": 1, "min": 1, "max": 8, "checked": true, "effect": "1 has the full power. 2 to 5 save more and more fuel, 6 and 7 are full power with another feel of the pedal, 8 is for cautions." }
+      },
+      "cockpit": ["brake-bias", "front-bar", "rear-bar", "engine-map"],
+      "controls": { "dcFuelMixture": "EngineMap" },
+      "notes": ["The weight jacker works on ovals only."]
+    },
+    "Dallara iR-01": { "class": "IR01", "paths": ["dallarair01"], "wheelbase": 3050, "kg": 600, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Dallara-iR01-Manual.pdf" },
+    "FIA F4": { "class": "F4", "paths": ["formulair04"], "wheelbase": 2745, "kg": 581, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/04/FIA-F4-Manual-V3.pdf" },
+    "Formula Vee": { "class": "FVEE", "paths": ["formulavee"], "wheelbase": 2090, "kg": 396, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Formula-Vee-Manual.pdf" },
+    "Mercedes-AMG W12": {
+      "class": "F1", "paths": ["mercedesw12"], "hybrid": true, "wheelbase": 3724, "kg": 833, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-F1-W12-E-Performance-V2.pdf",
+      "controls": { "dcPeakBrakeBias": "BrakeBiasMigration" },
+      "notes": ["Hybrid modes since September 2025: 0 qualifying, 1 attack, 2 balanced, 3 build."]
+    },
+    "Mercedes-AMG W13": {
+      "class": "F1", "paths": ["mercedesw13"], "hybrid": true,
+      "controls": { "dcPeakBrakeBias": "BrakeBiasMigration" },
+      "notes": ["Hybrid modes since September 2025: 0 qualifying, 1 attack, 2 balanced, 3 build."]
+    },
+    "Supercars Gen 3": {
+      "class": "V8SC", "paths": ["supercars fordmustanggen3", "supercars chevycamarogen3"], "wheelbase": 2767, "kg": 1340, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf"
+    },
+    "NASCAR Cup Next Gen": {
+      "class": "CUP", "paths": ["stockcars chevycamarozl12022", "stockcars fordmustang2022", "stockcars toyotacamry2022"], "wheelbase": 2794, "kg": 1456, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/NASCAR-NextGen-Cars-Manual-V2.pdf"
+    },
+    "NASCAR Cup Gen 6": {
+      "class": "CUP", "paths": ["stockcars camarozl12018", "stockcars fordmustang2019", "stockcars toyotacamry"], "wheelbase": 2794, "kg": 1451, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-NASCAR-Cup-Series.pdf"
+    },
+    "NASCAR Gen 4 Cup": {
+      "class": "GEN4", "paths": ["stockcars chevymontecarlo03", "stockcars fordtaurus03"], "wheelbase": 2794, "kg": 1542, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/NASCAR-Gen4-Cup-Cars.pdf"
+    },
+    "NASCAR O'Reilly Series": {
+      "class": "NXS", "paths": ["stockcars2 camaro2019", "stockcars2 mustang2019", "stockcars2 supra2019"], "wheelbase": 2794, "kg": 1556, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2026/03/UM-NASCAR-Oreilly_Manual_V1.pdf"
+    },
+    "NASCAR Truck Series": {
+      "class": "TRUC", "paths": ["trucks silverado2019", "trucks fordf150", "trucks toyotatundra2022"], "wheelbase": 2845, "kg": 1510,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/05/NASCAR-Trucks-Manual-V6.pdf"
+    },
+    "ARCA Menards Series": {
+      "class": "ARCA", "paths": ["stockcars2 arcachevy25", "stockcars2 arcaford25", "stockcars2 arcatoyota25"], "wheelbase": 2794, "kg": 1417, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/ARCA_25_Manual_V1.pdf"
+    },
+    "SRX": { "class": "SRX", "paths": ["srx"], "wheelbase": 2641, "kg": 1315, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/SRX_Manual_V3.pdf" },
+    "Late Model Stock": { "class": "LMS", "paths": ["latemodel2023"], "wheelbase": 2667, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Late-Model-Stock-Manual_V6.pdf" },
+    "Street Stock": {
+      "class": "SS", "paths": ["streetstock", "streetstock streetstock2", "streetstock streetstock3"], "wheelbase": 2667, "kg": 1372, "checked": true,
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/05/StreetStocks_Manual_V2.pdf"
+    },
+    "Mini Stock": { "class": "MINI", "paths": ["ministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Mini_Stock_Manual-V1.pdf" },
+    "Legends Ford '34 Coupe": { "class": "LEG", "paths": ["legends ford34c"], "wheelbase": 1854, "kg": 476, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Legends-Ford-Coupe_Manual_V1.pdf" },
+    "FIA Cross Car": { "class": "XC", "paths": ["crosscartn11"], "wheelbase": 2000, "kg": 340, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/FIA-Cross-Car-V1.pdf" },
+    "Dirt Mini Stock": { "class": "MINI", "paths": ["dirtministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Dirt_Mini_Stock_Manual.pdf" },
+    "Dirt Micro Sprint": {
+      "class": "MICR", "paths": ["dirtmicrosprint winged", "dirtmicrosprint nonwinged", "dirtmicrosprint winged outlaw", "dirtmicrosprint nonwinged outlaw"],
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/Dirt_Micro-Sprint_Manual.pdf"
+    },
+    "Dirt Big Block Modified": { "class": "BBM", "paths": ["dirtmodified bigblock", "dirtmodified 358"], "wheelbase": 2743, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Big-Block-Modified-V2.pdf" },
+    "Alpine A424 (LMU)": { "kind": "lmu-hybrid", "names": ["Alpine A424"], "wheelbase": 3148 },
+    "Aston Martin Valkyrie (LMU)": { "kind": "lmu-hypercar", "names": ["Aston Martin Valkyrie"], "notes": ["This car has no hybrid system."] },
+    "BMW M Hybrid V8 (LMU)": { "kind": "lmu-hybrid", "names": ["BMW M Hybrid V8", "BMW_M_Hybrid"], "wheelbase": 3148 },
+    "Cadillac V-Series.R (LMU)": { "kind": "lmu-hybrid", "names": ["Cadillac V-Series.R", "Cadillac_V_lmdh"], "wheelbase": 3148 },
+    "Ferrari 499P (LMU)": { "kind": "lmu-hybrid", "names": ["Ferrari 499P"], "wheelbase": 3149, "notes": ["The electric motor drives the front wheels, but only above 190 km/h."] },
+    "Genesis GMR-001 (LMU)": { "kind": "lmu-hybrid", "names": ["Genesis GMR-001"], "wheelbase": 3148 },
+    "Glickenhaus SCG 007 (LMU)": { "kind": "lmu-hypercar", "names": ["Glickenhaus SCG 007"], "notes": ["This car has no hybrid system."] },
+    "Isotta Fraschini Tipo 6 (LMU)": {
+      "kind": "lmu-hybrid", "names": ["Isotta Fraschini Tipo 6", "Isotta Fraschini TIPO6", "Isotta_TIPO6"], "wheelbase": 3150,
+      "notes": ["The electric motor drives the front wheels, but only above 190 km/h."]
+    },
+    "Lamborghini SC63 (LMU)": { "kind": "lmu-hybrid", "names": ["Lamborghini SC63"], "wheelbase": 3148 },
+    "Peugeot 9X8 (LMU)": {
+      "kind": "lmu-hybrid", "names": ["Peugeot 9X8"], "wheelbase": 3045,
+      "notes": ["The electric motor drives the front wheels, but only above 135 to 150 km/h, depending on the track."]
+    },
+    "Peugeot 9X8 2024 (LMU)": { "kind": "lmu-hybrid", "names": ["Peugeot 9X8 2024", "Peugeot 9X8 Evo"], "notes": ["The electric motor drives the front wheels, but only above 190 km/h."] },
+    "Porsche 963 (LMU)": { "kind": "lmu-hybrid", "names": ["Porsche 963"], "wheelbase": 3148 },
+    "Toyota GR010 (LMU)": {
+      "kind": "lmu-hybrid", "names": ["Toyota GR010", "Toyota TR010"],
+      "notes": ["The electric motor drives the front wheels, but only above 190 km/h."]
+    },
+    "Vanwall Vandervell 680 (LMU)": { "kind": "lmu-hypercar", "names": ["Vanwall Vandervell 680", "Vanwall 680"], "notes": ["This car has no hybrid system."] },
+    "Oreca 07 (LMU)": { "kind": "lmu-lmp2", "names": ["Oreca 07"], "wheelbase": 3005 },
+    "ADESS AD25 (LMU)": { "kind": "lmu-lmp3", "names": ["ADESS AD25", "ADESS-03"] },
+    "Duqueine D09 (LMU)": { "kind": "lmu-lmp3", "names": ["Duqueine D09", "Duqueine 09"] },
+    "Ginetta G61-LT-P325 Evo (LMU)": {
+      "kind": "lmu-lmp3", "names": ["Ginetta G61-LT-P3"],
+      "notes": [
+        "Use 80 to 85 percent of the brake pressure with pedals: it locks earlier than the Ligier and wants the bias further to the front.",
+        "Good in medium and fast corners, but stiff: it understeers in slow ones."
+      ]
+    },
+    "Ligier JS P325 (LMU)": {
+      "kind": "lmu-lmp3", "names": ["Ligier JS P325"],
+      "notes": [
+        "Use 85 to 91 percent of the brake pressure with pedals. It takes the brake bias further to the rear than the Ginetta.",
+        "Turns well in slow corners."
+      ]
+    },
+    "Aston Martin Vantage GTE (LMU)": {
+      "kind": "lmu-gte", "names": ["Aston Martin Vantage AMR", "Aston Martin Vantage AMR LMGTE", "Aston Martin Vantage GTE"],
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
+    "Chevrolet Camaro ZL1 (LMU)": {
+      "kind": "lmu", "class": "Innovative", "names": ["Chevrolet Camaro ZL1"],
+      "settings": null,
+      "notes": ["New in December 2026, the car of Garage 56 at Le Mans. There is no data for it yet."]
+    },
+    "Chevrolet Corvette C8.R (LMU)": { "kind": "lmu-gte", "names": ["Chevrolet Corvette C8.R", "Corvette C8.R"], "wheelbase": 2723 },
+    "Ferrari 488 GTE Evo (LMU)": { "kind": "lmu-gte", "names": ["Ferrari 488 GTE"], "wheelbase": 2710 },
+    "Porsche 911 RSR-19 (LMU)": {
+      "kind": "lmu-gte", "names": ["Porsche 911 RSR"],
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
+    "Aston Martin Vantage LMGT3 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Aston Martin Vantage AMR LMGT", "Aston Martin Vantage LMGT3", "AMR_LMGT3"], "wheelbase": 2769,
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
+    "BMW M4 LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["BMW M4 LMGT3"], "wheelbase": 2916 },
+    "Chevrolet Corvette Z06 LMGT3.R (LMU)": { "kind": "lmu-gt3", "names": ["Chevrolet Corvette Z06 LMGT3", "Corvette Z06 LMGT3"], "wheelbase": 2718 },
+    "Ferrari 296 LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Ferrari 296 LMGT3"], "wheelbase": 2660 },
+    "Ford Mustang LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Ford Mustang LMGT3"], "wheelbase": 2777 },
+    "Lamborghini Huracan LMGT3 Evo2 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Lamborghini Huracan LMGT3", "Lamborghini Huracán LMGT3", "Lamborghini_Huracan_GT3_Evo2"], "wheelbase": 2645,
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
+    "Lexus RC F LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Lexus RC F LMGT3", "Lexus_RCF_GT3"], "wheelbase": 2730 },
+    "McLaren 720S LMGT3 Evo (LMU)": {
+      "kind": "lmu-gt3", "names": ["McLaren 720S LMGT3", "McLaren 720S GT3 Challenge"], "wheelbase": 2696,
+      "settings": {
+        "{}-camber": { "step": null }, "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
+    "Mercedes-AMG LMGT3 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Mercedes-AMG LMGT3", "Mercedes_AMG_GT3"], "wheelbase": 2630,
+      "settings": {
+        "{}-brake-duct": { "unit": "mm", "higher": "unknown" }
+      }
+    },
+    "Porsche 911 GT3 R LMGT3 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Porsche 911 GT3 R LMGT3", "Porsche 911 LMGT3 R"], "wheelbase": 2507,
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    }
+  }
+}
