@@ -13,6 +13,7 @@ public sealed class DriverMarks
     private readonly string _path;
     private readonly IWorker _worker;
     private volatile DriverMark[] _all;
+    private volatile string _problem = "";
 
     public DriverMarks(string folder, IWorker worker)
     {
@@ -22,13 +23,13 @@ public sealed class DriverMarks
         {
             var kept = _path + ".unreadable";
             File.Copy(_path, kept, overwrite: true);
-            Problem = $"Your marked drivers could not be read. The old file is kept as {Path.GetFileName(kept)}.";
+            _problem = $"Your marked drivers could not be read. The old file is kept as {Path.GetFileName(kept)}.";
         }
         _all = read is null ? [] : [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))];
     }
 
     /// <summary>Shown on the page of the marks. Empty = all is well.</summary>
-    public string Problem { get; } = "";
+    public string Problem => _problem;
 
     /// <summary>Newest first.</summary>
     public IReadOnlyList<DriverMark> All => _all;
@@ -62,10 +63,12 @@ public sealed class DriverMarks
             try
             {
                 SafeFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes([.. all], HistoryJson.Default.ListDriverMark), keepOld: false);
+                _problem = "";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Log.Error("saving marked drivers", error);
+                _problem = "Your marked drivers could not be saved. Is the disk full?";
             }
         });
     }

@@ -267,7 +267,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         CheckRoom(0, "");
         if (_failed) return false;
         var path = Path.Combine(folder, _name + RecordingFile.Ending);
-        for (var n = 2; File.Exists(path); n++) path = Path.Combine(folder, $"{_name}-{n}{RecordingFile.Ending}");
+        for (var n = 2; File.Exists(path) || File.Exists(Path.Combine(folder, RecordingFolder.AsMarked(path))); n++) path = Path.Combine(folder, $"{_name}-{n}{RecordingFile.Ending}");
         _file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
         _files.Add(Path.GetFileName(path));
         RecordingFile.Begin(_file);
@@ -315,7 +315,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
             if (_marked)
             {
                 var marked = RecordingFolder.AsMarked(_files[^1]);
-                File.Move(file.Name, Path.Combine(folder, marked), overwrite: true);
+                File.Move(file.Name, Path.Combine(folder, marked));
                 _files[^1] = marked;
             }
             else if (_driven < LeastDriven && !_askedFor)

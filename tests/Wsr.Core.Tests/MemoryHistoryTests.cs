@@ -83,13 +83,18 @@ public sealed class MemoryHistoryTests : IDisposable
     {
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
+        evening.Race.Events.Add(RaceEventKind.DriverMark, evening.Race.Me);
+        evening.Run(101);
         evening.Memory.Recorder.SetByHand(false);
         evening.Run(110);
         evening.Memory.Recorder.SetByHand(true);
         evening.Run(130);
         evening.Race.End();
-        Assert.Equal(RecordingFolder.All(evening.Memory.Recordings).Select(file => file.Name).Order(), evening.Memory.History.All[0].Recordings.Order());
-        Assert.Equal(2, evening.Memory.History.All[0].Recordings.Count);
+        var entry = evening.Memory.History.All[0];
+        Assert.Equal(2, entry.Recordings.Count);
+        Assert.Equal(entry.Recordings.Append(entry.Marks[0].Clip).Order(), RecordingFolder.All(evening.Memory.Recordings).Select(file => file.Name).Order());
+        using var first = new ReplayReader(Path.Combine(evening.Memory.Recordings, entry.Recordings[0]));
+        Assert.InRange(first.EndSessionTime, 100, 106);         // the second part has not taken its place
     }
 
     [Theory]
@@ -132,6 +137,10 @@ public sealed class MemoryHistoryTests : IDisposable
             first.Run(131, facts);
             first.Race.End();
         }
+        // Here both runs begin in the same second and would get the same name.
+        var written = Assert.Single(Directory.GetFiles(Path.Combine(_folder, "history")));
+        File.WriteAllText(Path.Combine(_folder, "history", "261201-100000.json"), File.ReadAllText(written).Replace($"\"Id\": \"{Path.GetFileNameWithoutExtension(written)}\"", "\"Id\": \"261201-100000\"", StringComparison.Ordinal));
+        File.Delete(written);
         using var second = new Evening(_folder, Small);
         second.Simulator.RunUntil(140, 0.5, second.Frame, _ => { });
         second.Run(450, facts);                     // long enough for an entry in between
@@ -143,6 +152,20 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Equal(2, entry.Recordings.Count);
         Assert.All(entry.Recordings, name => Assert.True(File.Exists(Path.Combine(second.Memory.Recordings, name)), name));
         Assert.Single(Directory.GetFiles(Path.Combine(_folder, "history")));
+    }
+
+    [Fact]
+    public void What_was_erased_during_a_race_does_not_come_back_with_its_end()
+    {
+        var history = new HistoryStore(_folder, RunAtOnce.Instance);
+        history.Add(new SessionRecord { Id = "261224-200000", EventKey = "iracing-1234-2", People = [new(7, "Eva Silva", "", "7", "GT3", 1, [])] });
+        var later = new SessionRecord { Id = "261224-210000", EventKey = "iracing-1234-2" };
+        history.Add(later);
+        Assert.Equal(["261224-200000"], history.All.Select(entry => entry.Id));     // one session, restarted
+        history.EraseAll();
+        history.Add(later);
+        Assert.Equal(["261224-210000"], history.All.Select(entry => entry.Id));
+        Assert.DoesNotContain("Silva", string.Concat(Directory.GetFiles(_folder).Select(File.ReadAllText)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -313,6 +336,19 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Empty(marks.All);
         Assert.Contains("could not be read", marks.Problem, StringComparison.Ordinal);
         Assert.Contains(Directory.GetFiles(_folder), file => file.Contains("unreadable", StringComparison.Ordinal));
+        marks.Set(new DriverMark(Sim.IRacing, 5, "Eva", "", DateTimeOffset.Now));
+        Assert.Equal("", marks.Problem);
+    }
+
+    [Fact]
+    public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
+    {
+        File.WriteAllText(_folder, "a file where the folder should be");
+        var marks = new DriverMarks(_folder, RunAtOnce.Instance);
+        marks.Set(new DriverMark(Sim.IRacing, 5, "Eva", "", DateTimeOffset.Now));
+        Assert.Single(marks.All);
+        Assert.Contains("could not be saved", marks.Problem, StringComparison.Ordinal);
+        File.Delete(_folder);
     }
 
     // ---- reports ----

@@ -54,7 +54,7 @@ public static class Nameless
             {
                 Name = $"Driver {people.Of((driver.DriverId, driver.Name))}", TeamName = $"Team {teams.Of(driver.TeamName)}",
                 DriverId = driver.DriverId == 0 ? 0 : people.Of((driver.DriverId, driver.Name)), EntryId = entries.Of(driver.EntryId),
-                Rating = driver.Rating < 0 ? driver.Rating : driver.Rating / 100 * 100, Licence = driver.Licence.Split(' ')[0],
+                Rating = driver.Rating < 0 ? driver.Rating : (driver.Rating + 50) / 100 * 100, Licence = driver.Licence.Split(' ')[0],
             })],
         };
     }
