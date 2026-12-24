@@ -1,12 +1,16 @@
+using Wsr.Core.Buttons;
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
+using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
@@ -16,6 +20,7 @@ internal static class PageSheet
 {
     /// <summary>Invented settings of the old apps, so that the first start has something to find.</summary>
     private static readonly DirectoryInfo Old = Directory.CreateTempSubdirectory("wsr-lab");
+    private static readonly InputId Second = new(InputKind.Controller, 2, "wheel-hub");
 
     public static int Run(string folder, string only, string sizes, string scales)
     {
@@ -42,7 +47,7 @@ internal static class PageSheet
 
     private static readonly AppStatus Racing = new()
     {
-        Game = "iRacing", Connected = true, Track = "Watkins Glen International", Session = "Race", Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, CpuPercent = 0.21f, MemoryMb = 38,
+        Sim = Sim.IRacing, Game = "iRacing", Connected = true, Track = "Watkins Glen International", Session = "Race", Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, CpuPercent = 0.21f, MemoryMb = 38,
         Parts =
         [
             new("Engineer", Health.Good, "Ready. $0.12 this session.", "Engineer"), new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons"), new("Quiet while racing", Health.Good, "On. Nothing has disturbed you so far.", "Quiet"),
@@ -87,6 +92,18 @@ internal static class PageSheet
         ("look", at => Open(at, "Look")),
         ("look-check", at => Open(at, "Look").Wait().ScrollTo("Not sure?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Not sure?")),
         ("race", at => Open(at, "Race")),
+        ("before", at => Before(at, ReviewStage.Practice())),
+        ("before-known", at => Before(at, ReviewStage.Known())),
+        ("before-grid", at => Before(at, ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules())),
+        ("before-trouble", at => Before(at, ReviewStage.Practice(), app => app.Extras.Insert(0, new StandInDesk { CheckUp = Trouble }))),
+        ("before-nothing", at => Before(at, null, app => app.Status = Calm)),
+        ("after", at => After(at, ReviewStage.Race())),
+        ("after-more", at => After(at, ReviewStage.Race()).ScrollTo("How it is counted", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("How it is counted").ScrollTo("Every one of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Every one of them")
+            .ScrollTo("All of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("All of them").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -2400))),
+        ("after-won", at => After(at, ReviewStage.Won(), ReviewStage.Race() with { Id = "261223-203015", Track = "Circuit de Spa-Francorchamps", At = DateTimeOffset.Now.AddDays(-1) })),
+        ("after-out", at => After(at, ReviewStage.Out())),
+        ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
+        ("after-first", at => After(at)),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -94,6 +111,34 @@ internal static class PageSheet
         ("engineer-cost", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1).ScrollTo("What it costs", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("What it costs").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -480))),
         ("race-more", at => Open(at, "Race").Click("More").ScrollTo("Exact values", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Exact values")),
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
+        ("races", at => Open(at, "Races")),
+        ("races-more", at => Open(at, "Races").ScrollTo("Erase this session", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Erase this session").Turn(at, 3)),
+        ("races-first", at => Open(at, "Races", app => app.Extras.Insert(0, new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance)))),
+        ("car", at => Open(at, "Car")),
+        ("car-settings", at => Open(at, "Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
+        ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
+        ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
+        ("buttons-more", at => Open(at, "Buttons").Turn(at, 30)),
+        ("buttons-new", at => Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Press a key in the game")),
+        ("buttons-keys", at => Answer(Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Press a key in the game"), "Joy:wheel-hub:Button 2").Click("Take a free one").Click("Ctrl")),
+        ("buttons-jobs", at => Answer(Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Talk to the engineer"), "Joy:wheel-hub:Button 7")),
+        ("buttons-when", at => Open(at, "Buttons").Click("Button 5").Turn(at, 30)),
+        ("buttons-layer", at => Open(at, "Buttons").Click("Button 14").Turn(at, 30)),
+        ("buttons-profile", at => Open(at, "Buttons", app =>
+        {
+            app.Settings.Buttons = WholeApp.ButtonsWithProfiles();
+            Wheel(app).Now = Wheel(app).Now with { Profile = "Endurance", Situation = new Situation(Sim.LeMansUltimate, SessionKind.Race, "ferrari-499p", "HYPERCAR", "Ferrari 499P") };
+        }).Click("Settings of this profile")),
+        ("buttons-trouble", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Controllers = [], Missing = ["wheel-hub"], Problems = [ButtonWords.KeysDoNotArrive("Le Mans Ultimate", protectedByWindows: false)] })),
+        ("chat", at => Open(at, "Chat")),
+        ("chat-half", at => Chat(at, WholeApp.ChatHalfDone())),
+        ("chat-half-more", at => Chat(at, WholeApp.ChatHalfDone()).Turn(at, 9)),
+        ("chat-used", at => Chat(at, WholeApp.ChatInUse())),
+        ("chat-used-more", at => Chat(at, WholeApp.ChatInUse()).Turn(at, 8)),
+        ("stream", at => Open(at, "Stream and phone")),
+        ("stream-on", at => Open(at, "Stream and phone", app => (app.Settings.Stream.GarageCover, app.Settings.Stream.Page.On, app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true, true, true))),
+        ("stream-more", at => Open(at, "Stream and phone", app => (app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true)).Turn(at, 7)),
+        ("quiet-more", at => Open(at, "Quiet").Click("Other games")),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
@@ -136,6 +181,20 @@ internal static class PageSheet
         });
     }
 
+    private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
+    {
+        app.Extras.Add(new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance));
+        app.Extras.Add(new StandInPreparation(now));
+        prepare?.Invoke(app);
+    });
+
+    private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
+    {
+        var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
+        foreach (var race in races) memory.History.Add(race);
+        app.Extras.Add(memory);
+    }).Send(default);       // what was read from the disk stands there with the next drawing
+
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {
         var app = new StandInApp
@@ -150,10 +209,30 @@ internal static class PageSheet
         app.Settings.General.FirstRunDone = true;
         app.Settings.Race.RedlineByCar["porsche992rgt3"] = 9100;
         app.Settings.Engineer.SilentKinds = ["GapBehind"];
+        WholeApp.Furnish(app, Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName);
         prepare?.Invoke(app);
         app.Save();
-        return new Stage(app, [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()], at.Width, at.Height, at.Scale).Open(page);
+        // What is read from the disk stands there with the next drawing.
+        return new Stage(app, WholeApp.Pages(), at.Width, at.Height, at.Scale).Open(page).Send(default);
     }
+
+    /// <summary>Turns the mouse wheel over the page.</summary>
+    private static Stage Turn(this Stage stage, (int Width, int Height, float Scale) at, int notches) =>
+        stage.Move((int)((at.Width - 240) * at.Scale), (int)((at.Height - 60) * at.Scale)).Send(new UiEvent(UiEventKind.Wheel, (int)((at.Width - 240) * at.Scale), (int)((at.Height - 60) * at.Scale), Wheel: -120 * notches));
+
+    private static StandInWheel Wheel(StandInApp app) => app.Extras.OfType<StandInWheel>().First();
+
+    private static Stage Answer(Stage stage, string button)
+    {
+        Wheel(stage.App).Answer(button);
+        return stage.Send(default);
+    }
+
+    private static Stage Chat((int Width, int Height, float Scale) at, ChatView view) => Open(at, "Chat", app =>
+    {
+        WholeApp.SwitchChatOn(app.Settings);
+        app.Extras.Insert(0, new StandInChat(view));
+    });
 
 }
 

@@ -20,6 +20,8 @@ internal sealed unsafe class RawInput : IDisposable
         _window = User32.CreateWindowEx(0, "STATIC", "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
     }
 
+    public bool HearsKeys => _keys;
+
     public void Use(bool keys, bool mouse)
     {
         if (keys != _keys) Register(Keyboard, _keys = keys);
