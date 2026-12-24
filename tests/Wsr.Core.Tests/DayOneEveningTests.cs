@@ -45,7 +45,6 @@ public sealed class DayOneEveningTests : IDisposable
             for (var car = 0; sim == Sim.IRacing && car < frame.CarCount; car++)
                 if (frame.Cars[car].InWorld) frame.Cars[car].Outcome = CarOutcome.Running;
         };
-        var log = new List<string>();
         double Steady() => game.Clock + game.Wall;
         using var whole = new AppRun(Path.Combine(_folder, "whole"), new GameWindow(game, 1), Steady, time: new WallClock(Steady));
         var (app, visits, step) = (Open(), 100, new[] { 0.1, 0.25, 0.4 }[random.Next(3)]);
@@ -89,14 +88,7 @@ public sealed class DayOneEveningTests : IDisposable
 
         AppRun Open() => new(Path.Combine(_folder, "app"), game, time: new WallClock(game));
 
-        void Go(double seconds, bool both)
-        {
-            for (var until = game.Race.Time + seconds; game.Race.Time < until;)
-            {
-                game.Run(Math.Min(until, game.Race.Time + 3), step, both ? [whole, app] : [whole]);
-                if (game.Race.Time > 435) log.Add($"{game.Race.Time:F1}: {(both ? "sees" : "away")} world {game.Truth.Cars[10].InWorld} game {game.Truth.Cars[10].PitStops} | app world {app.Race.Frame.Cars[10].InWorld} frame {app.Race.Frame.Cars[10].PitStops} count {app.Race.Pits[10].Count} complete {app.Race.Pits[10].Complete} stint {app.Race.Pits[10].StintFrom} lane {app.Race.Pits[10].InLane} visiting {app.Race.Pits[10].Visiting} note {app.Comeback!.Note}");
-            }
-        }
+        void Go(double seconds, bool both) => game.Run(game.Race.Time + seconds, step, both ? [whole, app] : [whole]);
 
         void Watch(IGameReader other, double seconds, Action? goesOn = null)
         {
@@ -108,7 +100,7 @@ public sealed class DayOneEveningTests : IDisposable
         void Compare()
         {
             // Who has begun empty knows nothing in the first seconds.
-            if (game.Race.Time > 625) throw new InvalidOperationException(string.Join(" ; ", log));
+            if (!app.Race.Session.Settling) DayOneComebackTests.AssertNothingInvented(whole.Race, app.Race);
         }
     }
 }

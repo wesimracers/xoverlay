@@ -243,8 +243,8 @@ public sealed partial class PitBook : RaceModule
         // No pit lane is half a lap long: it has been out and is in again.
         var another = sample.LapsCompleted > watch.Lap || (lane && Way(watch, sample) > 0.5);
         if (watch.Open && lane) return another;
-        if ((watch.IsIn && !another) || gap <= LongAway) return false;
-        return sample.PitStops >= 0 ? sample.PitStops != pits.Count : !KeptGoing(car, watch, sample);
+        if (watch.IsIn && !another) return false;
+        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : gap > LongAway && !KeptGoing(car, watch, sample);
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
