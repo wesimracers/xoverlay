@@ -70,6 +70,8 @@ public sealed class ReplayReader : IGameReader
 
     /// <summary>Frames come when they came in the race, late ones at once.</summary>
     public bool RealTime { get; set; }
+    /// <summary>The race state gets the driver's settings of that time. False = those it has stay.</summary>
+    public bool WithSettings { get; set; } = true;
     /// <summary>Least seconds between two frames, 0 = every frame. What the game reported in the ones left out comes with the next one.</summary>
     public double Step { get; set; }
 
@@ -184,7 +186,7 @@ public sealed class ReplayReader : IGameReader
     {
         while (_inputs.TryPeek(out var next) && next.First <= _number)
         {
-            next.Inputs.GiveTo(race, _given);
+            next.Inputs.GiveTo(race, _given, WithSettings);
             _given = _inputs.Dequeue().Inputs;
         }
     }

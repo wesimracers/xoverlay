@@ -42,6 +42,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _overlayStep;
     private double _nextSearch, _nextStatus;
     private long _framesSeen;
+    /// <summary>Milliseconds.</summary>
     private double _worstStep;
 
     /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
@@ -98,7 +99,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         return answer.Task.WaitAsync(stop);
     }
 
-    /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile.</summary>
+    /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile: then it jumps ahead once.</summary>
     private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
 
     /// <summary>What was recorded before a restart is being played into the race state, without any pause.</summary>
@@ -109,17 +110,21 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         while (!_stop)
         {
             Wait();
-            var started = Clock;
+            var (began, started) = (Stopwatch.GetTimestamp(), Clock);
             Try("messages", _pumpStep);
             while (_posts.TryDequeue(out var action)) Try("post", action);
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
             if (CatchesUp) Try("the past", _pastStep);
             Try("overlays", _overlayStep);
-            _worstStep = Math.Max(_worstStep, Clock - started);
+            _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             if (started >= _nextStatus) Publish(started);
         }
-        Try("keeping what was learned", _race.End);
+        Try("keeping what was learned", () =>
+        {
+            _comeback?.End(_race);
+            _race.End();
+        });
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -211,7 +216,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _nextStatus = now + 1;
         var info = _race.Info;
         _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
-            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
+            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild, _comeback?.Note ?? "");
         _framesSeen = 0;
         _worstStep = 0;

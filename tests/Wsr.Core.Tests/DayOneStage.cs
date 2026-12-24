@@ -165,6 +165,7 @@ internal sealed class AppRun : IDisposable
     /// <summary>The driver quits, or Windows shuts down.</summary>
     public void Dispose()
     {
+        Comeback?.End(Race);
         Race.End();
         Memory.Dispose();
     }

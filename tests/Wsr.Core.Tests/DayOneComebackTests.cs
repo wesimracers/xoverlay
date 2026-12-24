@@ -4,6 +4,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
@@ -64,6 +65,27 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.True(second.Race.Laps[1].All[0].Time > 0, "The first lap is gone.");
         Assert.InRange(second.Race.Session.GreenAt, 19.9, 20.3);
         Assert.True(second.Race.Session.SawStart);
+    }
+
+    /// <summary>Falls over on the grid and is back when the race runs: how long it runs says the clock, and nobody claims to have seen the start.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing, 50)]
+    [InlineData(Sim.IRacing, 230)]
+    [InlineData(Sim.LeMansUltimate, 50)]
+    [InlineData(Sim.LeMansUltimate, 230)]
+    public void The_green_flag_that_nobody_saw_is_worked_out_from_the_clock(Sim sim, double back)
+    {
+        var game = Game(sim);
+        var first = Start(game);
+        game.Run(16, 0.25, first);
+        first.Crash();
+        game.Run(back, 0.25);
+        using var second = Start(game);
+        game.Run(500, 0.25, second);
+        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.InRange(second.Race.Session.GreenAt, 19.5, 20.5);
+        Assert.False(second.Race.Session.SawStart);
+        AssertHonest(game.Race, second.Race);
     }
 
     /// <summary>In the pit stop, on the grid, in the last lap, behind the flag, again and again.</summary>
@@ -367,6 +389,46 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.InRange(second.Race.Now - before, 119, 121);
         Assert.Equal(second.Race.Now, game.Clock + second.Comeback!.Ahead, 0.3);
         Assert.InRange(second.Race.Frame.Tick, 1800 + (100 * 60), 1800 + (110 * 60) + 200);
+    }
+
+    /// <summary>He has changed something meanwhile, perhaps because it was wrong.</summary>
+    [Fact]
+    public void The_settings_of_the_driver_stay_those_of_now()
+    {
+        var (game, app) = Crashed(400);
+        app.Crash();
+        using var second = Start(game);
+        var now = second.Race.Settings = new RaceSettings { MostFuelPerLap = 7 };
+        game.Run(420, 0.25, second);
+        Assert.True(second.Race.Session.SawStart);
+        Assert.Same(now, second.Race.Settings);
+    }
+
+    /// <summary>The app is closed after half a second, when only a part of the race is in again.</summary>
+    [Fact]
+    public void Who_closes_the_app_while_the_past_is_played_loses_nothing()
+    {
+        var game = Game(script: Small with { Incidents = [new(330, 4, IncidentCause.CarContact)] });
+        var app = Start(game);
+        game.Run(500, 0.25, app);
+        app.Dispose();
+        var before = Assert.Single(app.Memory.History.All);
+        app = new AppRun(_folder, game, time: new WallClock(game));
+        var frame = new Frame();
+        app.Reader.Read(frame);
+        frame.Clock = game.Clock;
+        Assert.True(app.Comeback!.Holds(app.Race, app.Reader, frame));
+        app.Comeback.Go(app.Race);
+        Assert.True(app.Comeback.IsFeeding);
+        app.Dispose();
+        app = Start(game);
+        var after = Assert.Single(app.Memory.History.All);
+        Assert.Equal((before.Laps, before.Minutes), (after.Laps, after.Minutes), (one, other) => one.Laps == other.Laps && MathF.Abs(one.Minutes - other.Minutes) < 0.01f);
+        game.Run(520, 0.25, app);
+        Assert.True(app.Race.Session.SawStart);         // it is tried again: nothing had gone wrong
+        app.Dispose();
+        Assert.Single(Recordings);
+        Assert.Equal(1, new KnowledgeStore(Path.Combine(_folder, "knowledge"), RunAtOnce.Instance).Load(new KnowledgeKey("incidents", Sim.IRacing, "demo-park", "GTP"), IncidentJson.Default.IncidentDocument)!.Visits);
     }
 
     /// <summary>A forecast read aloud, or an order: the driver will not say it again.</summary>

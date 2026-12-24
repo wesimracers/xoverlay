@@ -69,12 +69,19 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 
     // ---- race thread ----
 
-    /// <summary>The session or the app has ended as it should: its recording may be tried again.</summary>
+    /// <summary>The session has ended as it should: its recording may be tried again.</summary>
     public void AllIsWell()
     {
         if (!_isTried) return;
         _isTried = false;
         worker.Run(() => RecordingFolder.TryDelete(Tried));
+    }
+
+    /// <summary>The app ends, perhaps in the middle of it. A race state that has only half of the past must not teach anybody anything.</summary>
+    public void End(RaceState race)
+    {
+        if (_stage == Stage.Feeding) Stop(race, "");
+        AllIsWell();
     }
 
     /// <summary>Every frame of the game goes through here first. True = it is kept back, and nobody else may see it.</summary>
@@ -130,7 +137,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
             _note = NoteOn(_found.Reason);
             return;
         }
-        replay.SessionId = _session;
+        (replay.SessionId, replay.WithSettings) = (_session, false);
         recorder.KnownThen = replay.Knowledge;
         reader.GoOnFrom(_found.Facts, _found.Places);
         _fineFrom = replay.Step > 0 ? replay.EndSessionTime - LastPart : double.PositiveInfinity;

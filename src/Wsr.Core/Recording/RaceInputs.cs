@@ -24,9 +24,10 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
     }
 
     /// <param name="before">What was given to the race state last.</param>
-    public void GiveTo(RaceState race, RaceInputs? before)
+    /// <param name="withSettings">False = the driver's settings of now stay.</param>
+    public void GiveTo(RaceState race, RaceInputs? before, bool withSettings)
     {
-        race.Settings = Settings;
+        if (withSettings) race.Settings = Settings;
         if (before is null ? Forecast.Count > 0 : !Forecast.SequenceEqual(before.Forecast)) race.Weather.Take(Forecast);
         foreach (var gone in race.Orders.Open.Except(Orders).ToList()) race.Orders.Remove(gone);
         foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.Add(added);
