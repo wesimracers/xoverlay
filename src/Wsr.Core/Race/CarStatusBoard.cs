@@ -33,19 +33,13 @@ public readonly record struct PenaltyNote(PenaltyKind Kind, PenaltyReason Reason
 public sealed class CarStatusBoard : RaceModule
 {
     /// <summary>Seconds. In recorded races cars blinked out of the world for up to 5 s, two in three minutes, and came back.</summary>
-    private const double GoneAfter = 10, RetiredAfter = 120, StoppedAfter = 2, OffAfter = 0.5, OffForLong = 1.5, PaceWindow = 4, SameStory = 3;
+    private const double GoneAfter = 10, RetiredAfter = 120, StoppedAfter = 2, OffAfter = 0.5, PaceWindow = 4, SameStory = 3;
     private const float Underway = 15;
     private readonly State[] _cars = new State[Frame.MaxCars];
 
     public CarStatusBoard(RaceState race) : base(race) => Reset();
 
     public CarStatus this[int car] => _cars[car].Status;
-
-    /// <summary>
-    /// It stands, limps or has been off the track for more than a moment, also while its state tells something else: who has
-    /// crashed mostly has a repair flag too, and that comes first there.
-    /// </summary>
-    public bool IsInTrouble(int car) => _cars[car].Stopped || _cars[car].Slow || Race.Laps[car].Off >= OffForLong;
 
     /// <summary>Seconds the car has been in this state.</summary>
     public float Since(int car) => (float)(Frame.SessionTime - _cars[car].At);
