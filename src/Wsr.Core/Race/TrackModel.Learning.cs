@@ -112,7 +112,7 @@ public sealed partial class TrackModel
     {
         if ((lap.Marks & NotNormal) != 0 || !TryLap(lap, out var from, out var until)) return;
         var road = lap.Wetness >= 3 || TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wetRoad : _dryRoad;
-        var (samples, length, turns) = (Trace.Copy(from, until), Length, _turns);
+        var (samples, length, turns) = (Trace.Borrow(from, until), Length, _turns);
         TrackLap[] recent = [.. road.Laps], before = [.. _laps];
         Race.InBackground(() => Study(samples, length, recent, before, turns), lesson => Take(lesson, road));
     }
@@ -123,7 +123,7 @@ public sealed partial class TrackModel
         _drafting = true;
         // Behind the safety car drivers weave: that shows the way, but no corners.
         var rolls = Race.Session.IsRace && Race.Session.Phase < SessionPhase.Racing;
-        var (samples, length, turns) = (Trace.Copy(_stretchFrom, Trace.Count), Length, _turns);
+        var (samples, length, turns) = (Trace.Borrow(_stretchFrom, Trace.Count), Length, _turns);
         Race.InBackground(() => Study(samples, length, [], [], turns), lesson =>
         {
             Again();
@@ -138,15 +138,18 @@ public sealed partial class TrackModel
         void Again() => (_drafting, _stretch, _stretchFrom) = (false, 0, Trace.Count - 1);
     }
 
-    private static Lesson? Study(TraceSample[] samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
+    private static Lesson? Study(ArraySegment<TraceSample> samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
     {
         // In a spin the car turns where the road does not.
         const float spin = 0.5f;
-        if (Array.Exists(samples, sample => sample.Speed > Walking && MathF.Abs(sample.Side) > spin * sample.Speed) || TrackLap.From(samples, length) is not { } lap) return null;
+        var spins = samples.Any(sample => sample.Speed > Walking && MathF.Abs(sample.Side) > spin * sample.Speed);
+        var lap = spins ? null : TrackLap.From(samples, length);
+        var forces = samples.Select(sample => MathF.Abs(sample.Yaw * sample.Speed)).Where(float.IsFinite).Order().ToArray();
+        TrackTrace.GiveBack(samples);
+        if (lap is null) return null;
         var whole = before.Length < EnoughLaps ? TrackLap.Middle([.. before, lap]) : lap;
         var bends = TrackCorners.Find(whole.Curve, whole.Metres);
         bends = TrackCorners.Choose(bends, TrackTurns.Fit(turns, bends, whole.Metres), whole);
-        var forces = samples.Select(sample => MathF.Abs(sample.Yaw * sample.Speed)).Where(float.IsFinite).Order().ToArray();
         return new Lesson(lap, TrackLap.Middle([.. recent, lap]), whole, bends, forces.Length == 0 ? 0 : forces[(int)(forces.Length * 0.98f)]);
     }
 

@@ -381,8 +381,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         var track = Race.Track;
         if (!track.TryLap(lap, out var from, out var until)) return;
         var first = Math.Max(track.Trace.First, from - BeforeTheLap);
-        var samples = track.Trace.Copy(first, track.Trace.Count);
-        if (samples.Length == 0) return;
+        var samples = track.Trace.Borrow(first, track.Trace.Count);
+        if (samples.Count == 0) return;
         var version = _version;
         var hasCorners = version == track.Version && _cuts.Length == track.Corners.Count;
         var curve = TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wet : _dry;
@@ -390,7 +390,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
             [curve.Best(CornerSpeed.Slow), curve.Best(CornerSpeed.Medium), curve.Best(CornerSpeed.Fast)], [.. _slideTimes], track.HardestForce, _knowsGround,
             (Frame.Known & KnownFacts.Abs) != 0, (Frame.Known & KnownFacts.TractionControl) != 0, hasCorners ? _watched : []);
         // What happened since the line belongs to the next lap.
-        _slideTimes.RemoveAll(slide => slide.Until < samples[from - first].Time);
+        _slideTimes.RemoveAll(slide => slide.Until < samples[(int)(from - first)].Time);
         Race.InBackground(() => DrivingReview.Of(input), review => Take(review, lap, version));
     }
 

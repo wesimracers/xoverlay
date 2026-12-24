@@ -20,15 +20,15 @@ internal readonly record struct DrivingConditions(TyreKind Tyre, int Wetness, fl
 }
 
 /// <summary>One finished lap with everything needed to look at it in the background: copies only.</summary>
-/// <param name="Samples">From the straight before the first corner to the straight after the last one.</param>
+/// <param name="Samples">From the straight before the first corner to the straight after the last one. Borrowed.</param>
 /// <param name="LineFrom">The last sample before the lap; <paramref name="LineUntil"/> is the first one after it.</param>
 /// <param name="Cuts">For every corner the place where its section begins, in the middle of the straight before. The section ends where the next one begins.</param>
 /// <param name="BestSlip">Best front slip angle by <see cref="CornerSpeed"/>, NaN when unknown.</param>
 /// <param name="Slides">Session times of the slides.</param>
 /// <param name="HardestForce">Side force of a normal lap, see <see cref="TrackEffort.HardestForce"/>.</param>
 /// <param name="Watched">Places on long straights where the car is almost at its fastest.</param>
-internal sealed record LapToReview(TraceSample[] Samples, int LineFrom, int LineUntil, LapRecord Lap, float Length, IReadOnlyList<Corner> Corners, IReadOnlyList<float> Cuts, SlipRuler Ruler,
-    float[] BestSlip, (double From, double Until)[] Slides, float HardestForce, bool KnowsKerbs, bool KnowsAbs, bool KnowsTraction, float[] Watched);
+internal sealed record LapToReview(ArraySegment<TraceSample> Samples, int LineFrom, int LineUntil, LapRecord Lap, float Length, IReadOnlyList<Corner> Corners, IReadOnlyList<float> Cuts,
+    SlipRuler Ruler, float[] BestSlip, (double From, double Until)[] Slides, float HardestForce, bool KnowsKerbs, bool KnowsAbs, bool KnowsTraction, float[] Watched);
 
 /// <summary>The car near the end of a straight. Not free = it was held up, helped by a tow, or not at full throttle for long enough: then the speed means nothing.</summary>
 /// <param name="Steering">Degrees of the steering wheel, positive to the left. NaN where the road bends.</param>
@@ -56,6 +56,7 @@ internal sealed class DrivingReview
     public const float SlipStep = 0.25f;
 
     private readonly LapToReview _lap;
+    /// <summary>A borrowed array can be longer than what is in it: the length of the others counts.</summary>
     private readonly TraceSample[] _samples;
     /// <summary>Per sample: metres from the line, seconds that belong to it, and the angles in degrees, NaN where they cannot be told.</summary>
     private readonly float[] _metres, _seconds, _front, _rear, _balance;
@@ -63,8 +64,8 @@ internal sealed class DrivingReview
 
     private DrivingReview(LapToReview lap)
     {
-        (_lap, _samples) = (lap, lap.Samples);
-        var count = _samples.Length;
+        (_lap, _samples) = (lap, lap.Samples.Array!);
+        var count = lap.Samples.Count;
         (_metres, _seconds, _front, _rear, _balance, _slides) = (new float[count], new float[count], new float[count], new float[count], new float[count], new bool[count]);
         // The lap itself is lap 0, the sample before it still lies on the one before.
         var laps = -1;
@@ -92,7 +93,9 @@ internal sealed class DrivingReview
         var passes = new List<CornerPass>();
         for (var i = 0; i < lap.Corners.Count; i++)
             if (review.Pass(i) is { } pass) passes.Add(pass);
-        return new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
+        var found = new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
+        TrackTrace.GiveBack(lap.Samples);
+        return found;
     }
 
     /// <summary>1 when the car came over the line just before this sample.</summary>
@@ -103,7 +106,7 @@ internal sealed class DrivingReview
     private void FindAngles()
     {
         var (forward, side, yaw, steering) = (Smooth(sample => sample.Forward), Smooth(sample => sample.Side), Smooth(sample => sample.Yaw), Smooth(sample => sample.Steering));
-        for (var i = 0; i < _samples.Length; i++)
+        for (var i = 0; i < _rear.Length; i++)
         {
             // A car needs a moment to follow its steering wheel.
             var steered = steering[Math.Max(0, i - 1)];
@@ -116,7 +119,7 @@ internal sealed class DrivingReview
     /// <summary>Once forwards and once backwards: so nothing arrives late.</summary>
     private float[] Smooth(Func<TraceSample, float> part)
     {
-        var smooth = new float[_samples.Length];
+        var smooth = new float[_seconds.Length];
         var value = float.NaN;
         for (var i = 0; i < smooth.Length; i++) smooth[i] = value = Next(value, part(_samples[i]), _seconds[i]);
         value = float.NaN;
@@ -138,7 +141,7 @@ internal sealed class DrivingReview
         var ends = apex + (TrackCorners.Ahead(corner.Apex, _lap.Cuts[(index + 1) % _lap.Cuts.Count]) * _lap.Length);
         if (_lap.Cuts.Count == 1) ends = begins + _lap.Length;
         var (from, until) = (FirstAt(begins), FirstAt(ends));
-        if (from < 1 || until <= from || until >= _samples.Length) return null;
+        if (from < 1 || until <= from || until >= _metres.Length) return null;
         for (var i = from; i <= until; i++)
             if (_samples[i].Is(TraceMarks.Gap | TraceMarks.Pits)) return null;
         var (entry, exit) = (apex - (TrackCorners.Ahead(corner.Entry, corner.Apex) * _lap.Length), Math.Min(ends, apex + (TrackCorners.Ahead(corner.Apex, corner.Exit) * _lap.Length)));
@@ -207,7 +210,7 @@ internal sealed class DrivingReview
         return _samples[after].Time - (way > 0 ? _seconds[after] * (_metres[after] - metres) / way : 0);
     }
 
-    private float SpeedAt(float metres) => FirstAt(metres) is var i && i < _samples.Length ? _samples[i].Speed : float.NaN;
+    private float SpeedAt(float metres) => FirstAt(metres) is var i && i < _metres.Length ? _samples[i].Speed : float.NaN;
 
     /// <summary>Metres at which a pedal passed this value, just before the sample.</summary>
     private float Where(int i, Func<TraceSample, float> pedal, float value)
@@ -320,7 +323,7 @@ internal sealed class DrivingReview
         const double run = 3, end = 0.5;
         const float widest = 1500;
         var i = FirstAt(place * _lap.Length);
-        if (i < 1 || i >= _samples.Length) return default;
+        if (i < 1 || i >= _metres.Length) return default;
         var (speed, steering, yaw, count, isFree) = (0f, 0f, 0f, 0, false);
         for (var k = i; k >= 0 && !isFree; k--)
         {

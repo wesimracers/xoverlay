@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Wsr.Core.Race;
 
 /// <summary>What else was true at a moment of the trace.</summary>
@@ -35,7 +37,7 @@ internal struct TraceSample
 }
 
 /// <summary>
-/// The last minutes of the player's car, at most 80 readings per second. Whoever wants to look at a whole lap copies it out
+/// The last minutes of the player's car, at most 80 readings per second. Whoever wants to look at a whole lap borrows a copy
 /// and does so in the background. Every sample has a number, counted up from 0 within a session.
 /// </summary>
 internal sealed class TrackTrace
@@ -95,15 +97,23 @@ internal sealed class TrackTrace
         _ring = larger;
     }
 
-    /// <summary>For the background. Empty when a part of it has already been overwritten.</summary>
-    public TraceSample[] Copy(long from, long until)
+    /// <summary>
+    /// A copy for the background, empty when a part of it has already been overwritten. It must be given back: half a megabyte of
+    /// garbage on every lap would now and then make all threads of the app stand still for some milliseconds.
+    /// </summary>
+    public ArraySegment<TraceSample> Borrow(long from, long until)
     {
-        if (from < First || until > Count || until <= from) return [];
-        var copy = new TraceSample[until - from];
+        if (from < First || until > Count || until <= from) return ArraySegment<TraceSample>.Empty;
+        var copy = new ArraySegment<TraceSample>(ArrayPool<TraceSample>.Shared.Rent((int)(until - from)), 0, (int)(until - from));
         var start = (int)(from & (_ring.Length - 1));
-        var first = Math.Min(copy.Length, _ring.Length - start);
+        var first = Math.Min(copy.Count, _ring.Length - start);
         _ring.AsSpan(start, first).CopyTo(copy);
-        _ring.AsSpan(0, copy.Length - first).CopyTo(copy.AsSpan(first));
+        _ring.AsSpan(0, copy.Count - first).CopyTo(copy.AsSpan(first));
         return copy;
+    }
+
+    public static void GiveBack(ArraySegment<TraceSample> copy)
+    {
+        if (copy.Array is { Length: > 0 } array) ArrayPool<TraceSample>.Shared.Return(array);
     }
 }
