@@ -34,9 +34,10 @@ public sealed class CockpitMemoryTests
         for (var round = 0; round < 1500 && least > 0; round++)
         {
             if (round > 2) Thread.Sleep(20);
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 10; i++) draw();
-            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+            least = Math.Min(least, Garbage.Of(() =>
+            {
+                for (var i = 0; i < 10; i++) draw();
+            }));
         }
         return least;
     }

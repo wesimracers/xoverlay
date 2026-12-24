@@ -190,7 +190,7 @@ public sealed class AfterRacePage : Page
                 break;
             case 1 when _saving != Saving.Running:
                 _saving = Saving.Running;
-                memory.SavePicture($"{race.Id}_race-bill", ReviewPicture.Draw(race, bill, ui.Fonts), worked => _saving = worked ? Saving.Done : Saving.Failed);
+                memory.SavePicture($"{race.Id}_race-bill{(bill.Place > 0 ? $"-P{bill.Place}" : "")}", ReviewPicture.Draw(race, bill, ui.Fonts), worked => _saving = worked ? Saving.Done : Saving.Failed);
                 break;
         }
         if (ui.More("How it is counted")) ui.Document(string.Join('\n', BillWords.Rules.Select(rule => $"- {rule}")));
@@ -217,7 +217,7 @@ public sealed class AfterRacePage : Page
     {
         using var card = ui.Card("Where on the lap");
         var each = bill.Sections.Sum();
-        ui.Paragraph($"{(each >= 0 ? "You lost" : "You won")} {MathF.Abs(each):F1} s a lap in the last laps. {BillWords.OnTheLap(bill)}");
+        ui.Paragraph(MathF.Abs(each) < 0.05f ? "On a usual lap the two of you were level." : $"On a usual lap you {(each > 0 ? "lost" : "won")} {MathF.Abs(each):F1} s. {BillWords.OnTheLap(bill)}");
         ui.Space(8);
         // It takes a tenth of a second to fill the height: a few hundredths must not look like a disaster.
         const float tenth = 0.1f;

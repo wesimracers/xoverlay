@@ -8,6 +8,7 @@ using Wsr.Core.Games.IRacing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -35,11 +36,14 @@ internal sealed class DoctorService : IAppService
     private IReadOnlyList<PartStatus> _parts = [];
     private double _looked = double.NegativeInfinity;
     private bool _looking;
+    private volatile bool _isOther;
+    private int _epoch;
 
     public DoctorService(AppHost app, RaceLoop loop, IWorker worker, IKnowledge knowledge)
     {
         (_app, _loop, _worker, _grid) = (app, loop, worker, new GridCheck(knowledge));
         loop.Watch(_grid.Follow);
+        loop.Watch(NoticeSession);
         var data = app.Folders;
         Add(() => [Checks.Game(loop.Status.Problem)]);
         Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never)]);
@@ -63,6 +67,9 @@ internal sealed class DoctorService : IAppService
 
     public CheckUp Result => _result ?? CheckUp.Fine;
 
+    /// <summary>Gets what was found, for the grid; null as soon as it says nothing any more. Called on any thread.</summary>
+    public Action<CheckUp?>? Found { get; init; }
+
     public ServiceState State => _result is { } result ? new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short)
         : RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
         : new(ServiceHealth.Waiting, "Not looked yet.");
@@ -80,7 +87,8 @@ internal sealed class DoctorService : IAppService
         var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         var status = _loop.Status;
         // What was found on the grid says nothing about the race, and nothing about the time after it.
-        if (RaceIsOn) _result = null;
+        if (RaceIsOn) Keep(null);
+        if (_isOther) (_isOther, _looked) = (false, double.NegativeInfinity);
         // After a crash of the game the other facts are those of its last moment.
         if (RaceIsOn || status is { Connected: true, Moving: true }) return;
         // In the first second no part has said yet how it is.
@@ -89,9 +97,23 @@ internal sealed class DoctorService : IAppService
         (_missing, _parts) = (_app.Service<IButtonDesk>().Now.Missing, [.. _app.Status.Parts.Where(part => part.Name != Name)]);
         _worker.Run(() =>
         {
-            _result = CheckUp.Of(_checks);
+            Keep(CheckUp.Of(_checks));
             _app.Post(() => _looking = false);
         });
+    }
+
+    /// <summary>On the race thread: on the grid more is asked than in practice, so what was found there says nothing here.</summary>
+    private void NoticeSession(RaceState race)
+    {
+        if (race.Epoch == _epoch) return;
+        (_epoch, _isOther) = (race.Epoch, true);
+        Found?.Invoke(null);
+    }
+
+    private void Keep(CheckUp? found)
+    {
+        _result = found;
+        Found?.Invoke(found);
     }
 
     private string NameOf(string controller) => _settings.Buttons.Devices.Find(device => device.Id == controller)?.Name ?? "A controller";

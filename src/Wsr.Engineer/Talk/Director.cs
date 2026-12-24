@@ -30,6 +30,8 @@ public sealed partial class Director
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
     /// <summary>Whoever has heard this share of a sentence knows the rest.</summary>
     private const float MostlyHeard = 0.7f;
+    /// <summary>Seconds: two reasons for the same sentence within this time are one.</summary>
+    private const double Twice = 60;
     /// <summary>What he can say while the crew works, beyond his share.</summary>
     private const int MostInBox = 3;
     private const double PauseInBox = 1.5;
@@ -268,6 +270,8 @@ public sealed partial class Director
     /// <summary>Why this will not be said in this session, null when it may.</summary>
     private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
     {
+        // "Tell me when he pits": the order and the news are the same sentence.
+        if (_said?.Name == remark.Call && _said.Car == remark.Subject.Car && _now - _saidAt < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
         if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
         if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";

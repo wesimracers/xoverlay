@@ -3,6 +3,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
@@ -164,6 +165,19 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
+    public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
+    {
+        var nothing = new DirectorRace(knowledge: new TestShelf(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
+        nothing.Run(20);
+        foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
+        {
+            var before = nothing.Line.Heard.Count;
+            nothing.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: topic), nothing.Race);
+            Assert.True(nothing.Until(() => nothing.Line.Heard.Count > before, 14), topic);
+        }
+    }
+
+    [Fact]
     public void An_answer_waits_for_a_free_hand_but_not_longer_than_three_seconds()
     {
         var race = OnTrack();
@@ -254,6 +268,17 @@ public sealed class DirectorAnswerTests
         race.To(lap + 2, 0.5f);
         Assert.Equal(1, race.Times("answer.fuel"));
         Assert.Empty(race.Race.Orders.Open);
+    }
+
+    [Fact]
+    public void An_order_and_the_news_about_the_same_car_are_one_sentence()
+    {
+        var race = OnTrack();
+        var rival = race.Race.Standings.Mine!.Rows.ToArray().SkipWhile(row => row.Car != race.Race.Me).Skip(1).First().Car;
+        Assert.True(race.Race.Orders.Add(new Order(OrderWhen.RivalPits, Side: Side.Behind)));
+        race.Game = frame => (frame.Cars[rival].OnPitRoad, frame.Cars[rival].Spot) = (true, TrackSpot.PitLane);
+        race.Run(60);
+        Assert.Equal("Car behind is in the pits.", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "rival.pits").Text);
     }
 
     [Fact]

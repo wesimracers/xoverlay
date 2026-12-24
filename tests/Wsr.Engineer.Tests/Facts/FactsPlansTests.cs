@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
 
@@ -64,6 +65,35 @@ public sealed class FactsPlansTests : IDisposable
         foreach (var call in new[] { "box.now", "box.stay", "box.next", "box.soon", "box.changed", "plan.changed", "window.open", "box.clean-air", "tyres.free", "pit.ask" }) Assert.Null(Say(call));
         Assert.Equal("I don't have a plan yet. I need a few clean laps.", Say("answer.pit"));
         Assert.Equal("the strategist needs some clean laps first", Play.Whole().Text("not_known_yet.plan"));
+    }
+
+    /// <summary>"Two stops" with one made has one left, exactly like "one stop" before the race.</summary>
+    [Fact]
+    public async Task The_letter_of_a_plan_stays_right_after_a_stop()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 });
+        PlannedStop At(int lap) => new(lap, 40, float.NaN, 'D');
+        void Plan(params PlannedStop[] left)
+        {
+            FactsRace.Plant(play.Race.Strategy, "Letters", new (char, StopOption)[] { ('A', new StopOption { Stops = [At(20)] }), ('B', new StopOption { Stops = [At(20), At(50)] }) });
+            FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = left });
+        }
+
+        play.To(600);
+        Plan(At(21));
+        Assert.Equal("a", play.For("plan.letter").Text("plan.letter"));
+        Plan(At(21), At(48));
+        Assert.Equal("b", play.For("plan.letter").Text("plan.letter"));
+        Assert.True(play.Until(() => play.Race.Pits[play.Race.Me].Count == 1, 5000, 0.5));
+        Plan(At(51));
+        Assert.Equal("b", play.For("plan.letter").Text("plan.letter"));
+        Plan();
+        Assert.Equal("a", play.For("plan.letter").Text("plan.letter"));
+        Plan(At(40), At(51));
+        Assert.Null(play.For("plan.letter").Text("plan.letter"));
+        var plans = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":3,"tyres":"keep","fuel":-1}"""), play.Race, FactsRace.Rules, CancellationToken.None);
+        Assert.Equal((0, 1, 50), (plans.Value("plan_a.stops_left"), plans.Value("plan_b.stops_left"), plans.Value("plan_b.next_stop_on_lap")));
+        Assert.False(plans.Has("plan_a.next_stop_on_lap"));
     }
 
     [Fact]

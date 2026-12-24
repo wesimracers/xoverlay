@@ -1,3 +1,4 @@
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -23,6 +24,21 @@ public sealed class CockpitPictureTests
                 Assert.True(CockpitStage.CutOff(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}: {string.Join(", ", CockpitStage.CutOff(stage.Draw(overlay, size, settings)))}");
     }
 
+    /// <summary>Everything that a tap can mean beside everything that can stand there.</summary>
+    [Fact]
+    public void The_sign_for_the_tap_never_costs_a_word()
+    {
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var tap in (string[])["", "stop", "not this again", "confirm", "copy", "what was that", "what did I miss", "say again"])
+                foreach (var size in (float[])[11, 15, 22.5f])
+                {
+                    stage.Context.Tap = tap;
+                    var list = stage.Draw(new NowOverlay(), size);
+                    Assert.True(CockpitStage.CutOff(list) is [], $"{title}, {tap} at {size}: {string.Join(", ", CockpitStage.CutOff(list))}");
+                    Assert.True(CockpitStage.Covered(list) is [], $"{title}, {tap} at {size}");
+                }
+    }
+
     [Fact]
     public void The_narrow_panel_still_says_everything_in_its_top_line()
     {
@@ -41,10 +57,10 @@ public sealed class CockpitPictureTests
     {
         foreach (var (title, overlay, stage, settings) in All())
             foreach (var size in (float[])[11, 15, 22.5f, 30])
-                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}");
+                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}: {string.Join(", ", CockpitStage.Covered(stage.Draw(overlay, size, settings)))}");
         foreach (var (title, stage) in CockpitStage.Moments())
             foreach (var width in (string[])["70", "150"])
-                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide");
+                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide: {string.Join(", ", CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })))}");
     }
 
     [Fact]
@@ -109,7 +125,8 @@ public sealed class CockpitPictureTests
         Assert.Equal(0, alone.Top);
         Assert.InRange(alone.Bottom, quiet.Height * 0.4, quiet.Height * 0.55);
         // After six seconds he has read it.
-        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Says("Hold this pace, you have room.").Run(12).Calm().Topic(NowTopic.None).Draw(panel)));
+        stage.Says("Hold this pace, you have room.").Draw(panel);
+        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Run(7).Calm().Topic(NowTopic.None).Draw(panel)));
 
         static (int Top, int Bottom) Ground(DisplayList list)
         {
@@ -122,7 +139,7 @@ public sealed class CockpitPictureTests
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {
         var panel = new NowOverlay();
-        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f) });
+        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f), Trust = Trust.Measured });
         Assert.Equal("P4 | ahead | 0.8 s | you are quicker in T5", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | 62 L and new dry tyres? | TAP | set it", CockpitStage.TextsOf(stage.Says(proposal: "62 L and new dry tyres?", tap: "set it").Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | listening", CockpitStage.TextsOf(stage.Says("He stops first.", listens: true).Draw(panel)));
@@ -131,6 +148,37 @@ public sealed class CockpitPictureTests
         Assert.Equal("P4 | ahead | 0.8 s | gap 6.4 s | tread 62% (3 laps)", CockpitStage.TextsOf(proof));
         var inks = proof.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).ToDictionary(command => proof.TextOf(command).ToString(), command => command.Color);
         Assert.NotEqual(inks["gap 6.4 s"], inks["tread 62% (3 laps)"]);
+    }
+
+    /// <summary>First the tap goes down to the place of what comes next, then the words take the whole lower line, and after six seconds it is back.</summary>
+    [Fact]
+    public void A_long_sentence_gets_the_lower_line_as_long_as_it_stands_there()
+    {
+        var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None).Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LastLap, 41, 41, -1)));
+        Assert.Equal("Box this lap. Four new tyres and about sixty litres. | HOLD | 35 s / 53 s | TAP | say again",
+            CockpitStage.TextsOf(stage.Says("Box this lap. Four new tyres and about sixty litres.", tap: "say again").Draw(panel)));
+        Assert.Equal("Hold this pace. Thirty-five seconds to the car ahead and | fifty-three to the one behind. | TAP | say again",
+            CockpitStage.TextsOf(stage.Says("Hold this pace. Thirty-five seconds to the car ahead and fifty-three to the one behind.", tap: "say again").Draw(panel)));
+        stage.Context.Tap = "";
+        Assert.Equal("HOLD | 35 s / 53 s | L41 last lap", CockpitStage.TextsOf(stage.Run(7).Calm().Topic(NowTopic.None).Draw(panel)));
+    }
+
+    /// <summary>The first question on the grid is whether anything is wrong. Once the car moves nobody can put it right any more.</summary>
+    [Fact]
+    public void On_the_grid_stands_whether_all_is_well()
+    {
+        var (speed, stage) = (0f, new CockpitStage(seconds: 20));
+        stage.Game = frame => frame.Player.Speed = speed;
+        Assert.Equal("", CockpitStage.TextsOf(stage.Run(1).Draw(new NowOverlay())));      // nobody has looked yet
+        stage.Context.CheckUp = new CheckUp([new Finding(false, "The tank is not full", "It could take more.")]);
+        Assert.Equal("READY", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
+        stage.Context.CheckUp = new CheckUp([new Finding(true, "Windows saves power", "That slows the game down.")]);
+        Assert.Equal("Windows saves power | That slows the game down.", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
+        speed = 20;
+        Assert.Equal("", CockpitStage.TextsOf(stage.Run(1).Draw(new NowOverlay())));
+        speed = 0;
+        Assert.True(stage.Run(60).Race.Session.Racing);
+        Assert.Equal("", CockpitStage.TextsOf(stage.Topic(NowTopic.None).Draw(new NowOverlay())));
     }
 
     /// <summary>In braking zones and corners the driver must not see anything move, except when he has to do something.</summary>
@@ -151,6 +199,22 @@ public sealed class CockpitPictureTests
             (before, wasBusy) = (now, stage.Race.Track.Busy);
         }
         Assert.True(busy > 100 || !stage.Race.Track.Ready);
+    }
+
+    /// <summary>He speaks on a straight, but his last word can fall into a row of corners that is longer than any sentence stands.</summary>
+    [Fact]
+    public void What_was_said_while_he_was_busy_is_there_when_he_looks_again()
+    {
+        var (panel, busy) = (new NowOverlay(), true);
+        var stage = new CockpitStage().Calm();
+        stage.Game = frame => frame.Player.Throttle = busy ? 0.2f : frame.Player.Throttle;
+        stage.Topic(NowTopic.None).Draw(panel);
+        stage.Run(0.5).Says("Box this lap.").Topic(NowTopic.None);
+        Assert.True(stage.Race.Track.Busy);
+        Assert.Equal("", CockpitStage.TextsOf(stage.Run(9).Topic(NowTopic.None).Draw(panel)));
+        busy = false;
+        Assert.Equal("Box this lap.", CockpitStage.TextsOf(stage.Calm().Topic(NowTopic.None).Draw(panel)));
+        Assert.Equal("", CockpitStage.TextsOf(stage.Run(7).Calm().Topic(NowTopic.None).Draw(panel)));
     }
 
     [Theory]
