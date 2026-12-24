@@ -9,6 +9,8 @@ public sealed class UpdateFoldersTests : IDisposable
 
     private string Shared => Path.Combine(_root, "shared");
 
+    private string User(string name) => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
+
     private static void Put(string folder, string file, string text)
     {
         var path = Path.Combine(folder, file);
@@ -18,190 +20,113 @@ public sealed class UpdateFoldersTests : IDisposable
 
     private static string Get(string folder, string file) => File.ReadAllText(Path.Combine(folder, file));
 
-    /// <summary>A Windows user who has raced alone so far.</summary>
-    private string User(string name)
-    {
-        var own = Path.Combine(_root, name);
-        Put(own, "settings.json", $"overlays of {name}");
-        Put(own, "knowledge/iracing/pace.json", $"laps of {name}");
-        Put(own, "secrets.dat", $"keys of {name}");
-        Put(own, "logs/wesimracers.log", $"log of {name}");
-        Put(own, "quiet.json", $"something about the Windows of {name}");
-        Put(own, "telemetry-files.txt", $"files in the documents of {name}");
-        return own;
-    }
+    private static Folders Open(string own, string version = "1.4.0") => Folders.Open(own, new Version(version));
 
-    private Folders Start(string own, string version = "1.4.0") => Folders.Open(own, Shared, Path.GetFileName(own), new Version(version));
+    private static void Say(string own, string shared, bool leaving = false) => new DataPlace { SharedFolder = shared, Leaving = leaving }.Save(own);
 
-    /// <summary>What the switch on the page does. The shared folder is made at once, everything else happens at the next start.</summary>
-    private void Wish(string own, bool shares)
+    /// <summary>Anna has raced for a while and shares.</summary>
+    private string Anna()
     {
-        if (shares) Directory.CreateDirectory(Shared);
-        var place = DataPlace.Load(own);
-        place.Shares = shares;
-        place.Save(own);
-    }
-
-    private string Sharing(string name)
-    {
-        var own = User(name);
-        Wish(own, true);
-        Assert.Equal(new Folders(own, Shared), Start(own));
-        return own;
+        var anna = User("anna");
+        Put(anna, "settings.json", "Anna's overlays");
+        Put(anna, "knowledge/iracing/pace.json", "Anna's laps");
+        Put(anna, "secrets.dat", "Anna's keys");
+        Put(anna, "logs/wesimracers.log", "Anna's log");
+        Put(anna, "quiet.json", "a setting of Anna's Windows");
+        Directory.CreateDirectory(Shared);
+        Say(anna, Shared);
+        return anna;
     }
 
     [Fact]
     public void Who_shares_nothing_has_one_folder()
     {
-        var anna = User("anna");
-        Assert.Equal(new Folders(anna, anna), Start(anna));
+        var own = User("anna");
+        Assert.Equal(new Folders(own, own), Open(own));
     }
 
     [Fact]
     public void Sharing_begins_with_what_the_first_one_has_but_never_with_his_keys()
     {
-        var anna = Sharing("anna");
-        Assert.Equal(("overlays of anna", "laps of anna"), (Get(Shared, "settings.json"), Get(Shared, "knowledge/iracing/pace.json")));
-        Assert.Equal(["knowledge", "settings.json", "used by anna"], Directory.GetFileSystemEntries(Shared).Select(Path.GetFileName).Order());
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
+        var anna = Anna();
+        Assert.Equal(new Folders(anna, Shared), Open(anna));
+        Assert.Equal(("Anna's overlays", "Anna's laps"), (Get(Shared, "settings.json"), Get(Shared, "knowledge/iracing/pace.json")));
+        Assert.Equal(["knowledge", "newest-version", "settings.json"], Directory.GetFileSystemEntries(Shared).Select(Path.GetFileName).Order());
+        Assert.Equal("Anna's overlays", Get(anna, "settings.json"));
     }
 
     [Fact]
     public void Who_joins_later_uses_what_is_there_and_keeps_his_own()
     {
-        Sharing("anna");
-        var ben = Sharing("ben");
-        Assert.Equal(("overlays of anna", "overlays of ben"), (Get(Shared, "settings.json"), Get(ben, "settings.json")));
-        Assert.Equal(["anna", "ben"], Folders.UsersOf(Shared).Order());
+        Open(Anna());
+        var ben = User("ben");
+        Put(ben, "settings.json", "Ben's overlays");
+        Say(ben, Shared);
+        Assert.Equal(Shared, Open(ben).Data);
+        Assert.Equal(("Anna's overlays", "Ben's overlays"), (Get(Shared, "settings.json"), Get(ben, "settings.json")));
     }
 
     [Fact]
-    public void Who_leaves_takes_everything_along_as_it_is_now_and_the_last_one_takes_the_folder()
+    public void Who_leaves_takes_everything_along_as_it_is_now()
     {
-        var (anna, ben) = (Sharing("anna"), Sharing("ben"));
+        var anna = Anna();
+        Open(anna);
         Put(Shared, "settings.json", "changed together");
         Put(Shared, "recordings/race.wsr", "a race of both");
         Put(Shared, "shared-logins.dat", "keys of both");
-        Wish(anna, false);
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal(("changed together", "a race of both", "laps of anna", "keys of anna"), (Get(anna, "settings.json"), Get(anna, "recordings/race.wsr"), Get(anna, "knowledge/iracing/pace.json"), Get(anna, "secrets.dat")));
-        Assert.Equal("overlays of anna", Get(Directory.GetDirectories(anna, "before sharing*").Single(), "settings.json"));
-        Assert.Equal(["knowledge", "logs", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
-        // Ben goes on, and the next start of Anna is an ordinary one.
+        Say(anna, Shared, leaving: true);
+        Assert.Equal(new Folders(anna, anna, Left: Shared), Open(anna));
+        Assert.Equal(("changed together", "a race of both", "Anna's laps", "Anna's keys"), (Get(anna, "settings.json"), Get(anna, "recordings/race.wsr"), Get(anna, "knowledge/iracing/pace.json"), Get(anna, "secrets.dat")));
+        Assert.Equal("Anna's overlays", Get(anna, "before sharing/settings.json"));
+        Assert.False(File.Exists(Path.Combine(anna, "shared-logins.dat")));
+        // The others go on, and the next start of Anna is an ordinary one.
+        Assert.Equal("changed together", Get(Shared, "settings.json"));
         Put(Shared, "settings.json", "changed without her");
-        Assert.Equal(new Folders(anna, anna), Start(anna));
+        Assert.Equal(new Folders(anna, anna), Open(anna));
         Assert.Equal("changed together", Get(anna, "settings.json"));
-        Assert.Equal(new Folders(ben, Shared), Start(ben));
-
-        Wish(ben, false);
-        Assert.Equal(new Folders(ben, ben), Start(ben));
-        Assert.Equal("changed without her", Get(ben, "settings.json"));
-        Assert.False(Directory.Exists(Shared));
-    }
-
-    [Fact]
-    public void Whoever_changes_his_mind_before_the_next_start_has_everything_as_it_was()
-    {
-        var anna = User("anna");
-        Wish(anna, true);
-        Wish(anna, false);
-        // The switch tidies up at once: nobody else has come yet.
-        Assert.True(Folders.Leave(Shared, "anna"));
-        Assert.False(Directory.Exists(Shared));
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
-
-        // The same when there is a setup that he could have had.
-        Sharing("ben");
-        Wish(anna, true);
-        Wish(anna, false);
-        Assert.True(Folders.Leave(Shared, "anna"));
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal(("overlays of anna", "overlays of ben"), (Get(anna, "settings.json"), Get(Shared, "settings.json")));
-
-        // And the other way round: whoever wanted to leave and stays has never been away.
-        var ben = Path.Combine(_root, "ben");
-        Wish(ben, false);
-        Wish(ben, true);
-        Assert.Equal(new Folders(ben, Shared), Start(ben));
-    }
-
-    [Fact]
-    public void Somebody_who_was_invited_and_never_came_keeps_nobody_from_leaving_or_sharing_again()
-    {
-        var anna = Sharing("anna");
-        Wish(anna, false);
-        Start(anna);
-        Assert.False(Directory.Exists(Shared));
-        Put(anna, "settings.json", "newer overlays of anna");
-        Wish(anna, true);
-        Assert.Equal(new Folders(anna, Shared), Start(anna));
-        Assert.Equal("newer overlays of anna", Get(Shared, "settings.json"));
-    }
-
-    [Fact]
-    public void Whoever_is_switched_off_by_the_others_does_not_count_any_more()
-    {
-        var anna = Sharing("anna");
-        Sharing("ben");
-        Folders.KeepOnly(Shared, ["anna", "never came"]);
-        Assert.Equal(["anna"], Folders.UsersOf(Shared));
-        Wish(anna, false);
-        Start(anna);
-        Assert.False(Directory.Exists(Shared));
-    }
-
-    [Fact]
-    public void What_could_not_be_deleted_long_ago_does_not_come_back()
-    {
-        Put(Shared, "settings.json", "very old overlays");
-        Sharing("anna");
-        Assert.Equal("overlays of anna", Get(Shared, "settings.json"));
     }
 
     [Fact]
     public void A_shared_folder_that_is_gone_or_closed_leaves_the_user_with_his_own_and_one_word_about_it()
     {
-        var anna = Sharing("anna");
-        Directory.Delete(Shared, recursive: true);
-        var folders = Start(anna);
+        var anna = Anna();
+        Directory.Delete(Shared);
+        var folders = Open(anna);
         Assert.Equal((anna, anna), (folders.Own, folders.Data));
         Assert.Contains("gone or closed to you", folders.Problem);
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
+        Assert.Equal(new Folders(anna, anna), Open(anna));
+        Assert.Equal("Anna's overlays", Get(anna, "settings.json"));
     }
 
     [Fact]
     public void When_copying_breaks_off_the_user_stays_where_he_was_and_it_is_tried_again()
     {
-        var anna = User("anna");
+        var anna = Anna();
         // Something is in the way: a folder where a file belongs.
         Directory.CreateDirectory(Path.Combine(Shared, "settings.json", "in the way"));
-        Wish(anna, true);
-        var folders = Start(anna);
+        var folders = Open(anna);
         Assert.Equal(anna, folders.Data);
         Assert.Contains("could not be copied", folders.Problem);
-        Assert.Empty(Folders.UsersOf(Shared));
         Directory.Delete(Path.Combine(Shared, "settings.json"), recursive: true);
-        Assert.Equal(new Folders(anna, Shared), Start(anna));
+        Assert.Equal(new Folders(anna, Shared), Open(anna));
 
         Put(anna, "arriving", "a file where a folder belongs");
-        Wish(anna, false);
-        folders = Start(anna);
+        Say(anna, Shared, leaving: true);
+        folders = Open(anna);
         Assert.Equal((Shared, true), (folders.Data, folders.Problem.Length > 0));
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
+        Assert.Equal("Anna's overlays", Get(anna, "settings.json"));
     }
 
     [Fact]
-    public void Whoever_has_an_older_version_than_the_others_hears_about_it_as_long_as_that_is_true()
+    public void Whoever_has_an_older_version_than_the_others_hears_about_it()
     {
-        var (anna, ben) = (Sharing("anna"), Sharing("ben"));
-        Assert.Equal(new Version(1, 5, 0), (Start(ben, "1.5.0"), Start(anna)).Item2.Ahead);
-        Assert.Null(Start(anna, "1.5.1").Ahead);
-        Assert.Equal(new Version(1, 5, 1), Start(ben, "1.5.0").Ahead);
-        // Anna goes back, because the new one gave her trouble.
-        Start(anna, "1.4.0");
-        Assert.Null(Start(ben, "1.5.0").Ahead);
+        var anna = Anna();
+        Assert.Null(Open(anna).Ahead);
+        var ben = User("ben");
+        Say(ben, Shared);
+        Assert.Equal(new Version(1, 4, 0), Open(ben, "1.3.4").Ahead);
+        Assert.Null(Open(ben, "1.4.1").Ahead);
+        Assert.Equal(new Version(1, 4, 1), Open(anna).Ahead);
     }
 
     [Fact]
