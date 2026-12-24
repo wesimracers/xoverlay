@@ -387,7 +387,7 @@ public sealed class SetupLab : ITestBench
         else if (_test is { IsDone: true } && command == CommandKind.NextTestStep) _test = null;
         else if (_test?.Press(command) != true && command != CommandKind.NextTestStep)
             // Without a test: how the car is now, compared with the setup before.
-            Note(command switch { CommandKind.BetterThanBefore => Feeling.Better, CommandKind.WorseThanBefore => Feeling.Worse, _ => Feeling.Same }, FeelingPhase.Everywhere, "");
+            Note(command switch { CommandKind.BetterThanBefore => Feeling.Better, CommandKind.WorseThanBefore => Feeling.Worse, _ => Feeling.Same }, FeelingPhase.Everywhere);
     }
 
     /// <summary>He often says it in the garage: it belongs to the run he has just driven.</summary>
@@ -434,9 +434,9 @@ public sealed class SetupLab : ITestBench
 
     Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, _facts, Step);
 
-    void ITestBench.Note(Feeling feeling, FeelingPhase phase, string words) => Note(feeling, phase, words);
+    void ITestBench.Note(Feeling feeling, FeelingPhase phase) => Note(feeling, phase);
 
-    private void Note(Feeling feeling, FeelingPhase phase, string words) => Keep(new FeelingNote(_time.GetUtcNow(), 0, phase, feeling, 2, 0, _words.Length > 0 ? _words : words));
+    private void Note(Feeling feeling, FeelingPhase phase) => Keep(new FeelingNote(_time.GetUtcNow(), 0, phase, feeling, 2, 0, _words));
 
     void ITestBench.Check(Feeling answer, FeelingPhase phase, Evidence found) => _feelings.Check(answer, phase, found);
 
@@ -451,6 +451,7 @@ public sealed class SetupLab : ITestBench
         if (_titles.Setups != setups) _titles = (setups, SetupShelf.Titles(setups));
         var before = _view;
         var driven = book.Runs.GroupBy(run => run.Print).ToDictionary(runs => runs.Key, runs => runs.Sum(run => Judge.Counted(run).Count));
+        var said = book.Runs.SelectMany(run => run.Feelings.Where(note => note.Words.Length > 0).Select(note => (run.Print, Note: note))).ToLookup(words => words.Print, words => words.Note);
         var test = _test?.View();
         // As long as the driver has not said how it felt, no new number appears anywhere.
         var isAsking = test?.Phase is TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere;
@@ -460,7 +461,7 @@ public sealed class SetupLab : ITestBench
         _view = new LabView
         {
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = test,
-            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print)) : null!)],
+            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
             Reference = reference, Results = results, Corners = _cornerNames, Scores = _feelings.Scores, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [],
@@ -498,7 +499,7 @@ public sealed class SetupLab : ITestBench
         return new LabForAi
         {
             OnCar = onCar, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
-            Results = [.. view.Results.Select(result => ResultForAi(result, reference))],
+            Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
             Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result, Scores = view.Scores, Feelings = view.Feelings,
             Clicks = [.. _effects.Select(click => closed ? click with { From = float.NaN, To = float.NaN } : click)], ClicksDoNotHelp = _nothingHelps,
         };

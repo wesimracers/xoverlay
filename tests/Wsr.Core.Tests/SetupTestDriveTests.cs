@@ -32,7 +32,7 @@ public sealed class SetupTestDriveTests
 
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
         public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, Facts);
-        public void Note(Feeling feeling, FeelingPhase phase, string words) => Notes.Add((feeling, phase));
+        public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));
         public void Check(Feeling answer, FeelingPhase phase, Evidence found) { }
 
         public static ShelfSetup Known(SetupSheet sheet) => new(SetupReader.PrintOf(sheet), sheet.Name, SetupOrigin.Own, 0, true, "", default, default, 0, sheet);
@@ -201,6 +201,40 @@ public sealed class SetupTestDriveTests
         Assert.Equal(["3 > 5"], view.ToDo.Select(item => $"{item.Change.From} > {item.Change.To}"));
         // After it the way back leads to the new first setup, not to the old one.
         Assert.Equal("fixed + wing", view.Runs[view.At + 1].Who.Name);
+    }
+
+    [Fact]
+    public void Another_amount_of_fuel_is_asked_for_every_time_the_file_is_loaded()
+    {
+        var full = new Contender("shop", Gt3("shop", 1, ("Chassis/Rear/ArbBlades", "5"), ("Chassis/Rear/FuelLevel", "104.0 L")), [], "");
+        var light = full.Sheet with { Values = new Dictionary<string, string>(full.Sheet.Values) { ["Chassis/Rear/FuelLevel"] = "50.0 L" } };
+        var test = Begin([full], 90, thorough: true);
+        for (var round = 0; round < 2; round++)
+        {
+            Run(test, test.View().Runs[0].Laps);
+            if (round > 0) test.Press(Same);
+            if (round > 0) test.Press(Same);
+            _bench.Load(test, full.Sheet);
+            Assert.Equal((TestPhase.Load, "104.0 L", "50.0 L", false), test.View() is var view && view.ToDo.Single(item => item.Change.SettingId == "fuel") is var fuel ? (view.Phase, fuel.Change.From, fuel.Change.To, fuel.Done) : default);
+            _bench.Load(test, light);
+            Assert.Equal(TestPhase.Drive, test.View().Phase);
+            Run(test, test.View().Runs[0].Laps);
+            test.Press(Same);
+            test.Press(Next);
+            _bench.Load(test, _first.Sheet);
+        }
+    }
+
+    [Fact]
+    public void A_change_that_was_not_saved_under_a_new_name_still_gets_one_here()
+    {
+        var test = Begin([Wing, Bar], 60);
+        Run(test, 3);
+        _bench.Load(test, Wing.Sheet);
+        Run(test, 3);
+        test.Press(Better);
+        test.Press(Better);
+        Assert.Equal("fixed, rear wing 1 step more wing", test.View().First.Name);
     }
 
     [Fact]

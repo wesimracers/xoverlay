@@ -99,7 +99,7 @@ public sealed partial class SetupPage
         ui.List.Text(ui.Take(ui.Px(26)), $"with {test.Now.Name}", ui.Heading, UiTheme.Text);
         var line = ui.Take(ui.Px(40));
         for (var i = 0; i < wanted; i++) Circle(ui, line, i, 18, i < test.Laps);
-        if (test.LapNote.Length > 0) ui.List.Text(Box.FromEdges(line.X + (wanted * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), $"The last lap did not count: {test.LapNote}.", ui.Heading, UiTheme.Warn);
+        if (test.LapNote.Length > 0) ui.List.Text(Box.FromEdges(line.X + (wanted * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), $"Not counted: {test.LapNote}.", ui.Heading, UiTheme.Soft);
         if (test.At > 0) ui.Paragraph(test.Now.Feel.Length > 0 ? test.Now.Feel : "Where is it better than before, and where worse?", UiTheme.Text, ui.Heading);
         DrawAlso(ui, test);
     }

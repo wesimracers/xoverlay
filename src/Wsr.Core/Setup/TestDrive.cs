@@ -63,7 +63,7 @@ internal interface ITestBench
     /// <summary>The same change on another setup, null when it is at its end there.</summary>
     Contender? OnTopOf(Contender change, SetupSheet setup);
     /// <summary>The driver has said something, before any number was shown.</summary>
-    void Note(Feeling feeling, FeelingPhase phase, string words);
+    void Note(Feeling feeling, FeelingPhase phase);
     /// <summary>The numbers for his answer are there.</summary>
     /// <param name="found">The run he judged against the one before.</param>
     void Check(Feeling answer, FeelingPhase phase, Evidence found);
@@ -195,14 +195,14 @@ internal sealed class TestDrive
     private void Hear(CommandKind command)
     {
         _answer = command switch { CommandKind.BetterThanBefore => Feeling.Better, CommandKind.WorseThanBefore => Feeling.Worse, _ => Feeling.Same };
-        _bench.Note(_answer.Value, _where, "");
+        _bench.Note(_answer.Value, _where);
     }
 
     private void SayWhere(bool first)
     {
         var question = EitherOr.For(_complaint, _where)!;
         _where = first ? question.FirstPhase : question.SecondPhase;
-        _bench.Note(_complaint, _where, first ? question.First : question.Second);
+        _bench.Note(_complaint, _where);
     }
 
     /// <summary>The laps are driven. After the first run there is nothing to compare with yet.</summary>
@@ -291,7 +291,8 @@ internal sealed class TestDrive
         var (old, setup) = (_first, _driven[better]);
         var ahead = Without(better).Skip(_at + 1).SkipWhile(run => Now != old && run.Who == old).ToList();
         // He may not have saved the change under a name of its own.
-        _first = new Contender(setup.Name != old.Name ? setup.Name : $"{old.Name}, {SettingNames.InSentence(better.Name).Replace(":", "", StringComparison.Ordinal)}", setup.Sheet, [], better.Feel);
+        var name = better.Changes.Count == 0 ? better.Name : _driven.TryGetValue(old, out var was) && was.Name == setup.Name ? $"{old.Name}, {SettingNames.InSentence(better.Name).Replace(":", "", StringComparison.Ordinal)}" : setup.Name;
+        _first = new Contender(name, setup.Sheet, [], better.Feel);
         _driven[_first] = setup;
         var changed = ahead.Select(run => run.Who).Where(who => who != old).Distinct().ToDictionary(who => who, who => who.SettingId.Length > 0 ? _bench.OnTopOf(who, setup.Sheet) : who);
         // It is on the car already unless this was the way back: then the next change is made on it at once.
@@ -343,7 +344,8 @@ internal sealed class TestDrive
     private bool IsLoaded()
     {
         if (!_bench.ShowsSetups || _bench.OnCar(Now) is not { } onCar) return false;
-        return _driven.TryGetValue(Now, out var known) ? known.Print == onCar.Print : _toDo.All(change => IsMade(change, onCar));
+        // A setup that was loaded from its file again has the fuel of the file again.
+        return _driven.TryGetValue(Now, out var known) ? known.Print == onCar.Print && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
     }
 
     /// <summary>The change was made: exactly, or in any way where no exact number could be asked for.</summary>

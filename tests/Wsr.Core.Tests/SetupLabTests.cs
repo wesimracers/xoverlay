@@ -179,6 +179,11 @@ public sealed class SetupLabTests
         Assert.Equal([(5, FeelingPhase.Entry, Feeling.Understeer, 9), (0, FeelingPhase.Everywhere, Feeling.Better, notes[1].Lap)], notes.Select(note => (note.Corner, note.Phase, note.Feeling, note.Lap)));
         Assert.Equal(["o carro sai de frente na cinco, \"empurra\" muito", "um pouco melhor"], notes.Select(note => note.Words));
         Assert.True(notes[1].Lap > 0);
+        // He finds his words again beside the numbers, and so does the engineer.
+        Assert.Equal(notes.Select(note => note.Words), evening.View.Setups.Single(entry => entry.Title == "race_v3").Said.Select(note => note.Words));
+        Assert.Equal(notes.Select(note => note.Words), evening.Lab.ForAi().Said.Select(said => said.Note.Words));
+        Assert.All(evening.Lab.ForAi().Said, said => Assert.EndsWith("of unknown origin", said.Setup, StringComparison.Ordinal));
+        Assert.Contains("You said about Corner 5: \"o carro sai de frente", new SetupWindow(evening.Lab).Click("Results").Sentences, StringComparison.Ordinal);
     }
 
     [Fact]

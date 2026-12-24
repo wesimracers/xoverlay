@@ -20,7 +20,8 @@ internal sealed partial class PlacesJson : JsonSerializerContext;
 /// <param name="Title">See <see cref="SetupShelf.Titles"/>.</param>
 /// <param name="Restricted">Nothing of it goes to an AI.</param>
 /// <param name="LapsHere">Laps on this track that count.</param>
-internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Origin, bool Restricted, int LapsHere);
+/// <param name="Said">What the driver has said about it here last, in his own words.</param>
+internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Origin, bool Restricted, int LapsHere, IReadOnlyList<FeelingNote> Said);
 
 /// <summary>A setup against the one that everything is compared with.</summary>
 /// <param name="Other">A race lap of the one it is compared with, from the same evenings. Never compare race laps of different results.</param>
@@ -76,6 +77,9 @@ internal sealed record LabView
 /// <param name="Changes">Null when one of the two setups is restricted.</param>
 public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time, RaceLap Race, RaceLap Other, IReadOnlyList<SettingChange>? Changes);
 
+/// <summary>What the driver has said about a setup, in his own words. It may have been weeks ago.</summary>
+public sealed record WordsForAi(string Setup, FeelingNote Note);
+
 /// <summary>The running test as an AI may see it.</summary>
 /// <param name="Setup">Label of the setup that is driven or comes next.</param>
 /// <param name="ToDo">What to change in the garage, null when it would tell something about a restricted setup: then say that the list is on the screen.</param>
@@ -110,6 +114,7 @@ public sealed record LabForAi
     public TrialResult? TrialResult { get; init; }
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
+    public IReadOnlyList<WordsForAi> Said { get; init; } = [];
     /// <summary>What the clicks in the cockpit brought in this session.</summary>
     public IReadOnlyList<ClickEffect> Clicks { get; init; } = [];
     public bool ClicksDoNotHelp { get; init; }

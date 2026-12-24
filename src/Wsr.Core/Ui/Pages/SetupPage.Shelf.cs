@@ -132,6 +132,7 @@ public sealed partial class SetupPage
         {
             var chosen = view.Reference;
             if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, entry.Title))], $"{Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
+            DrawSaid(ui, view, reference);
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
         }
@@ -178,8 +179,15 @@ public sealed partial class SetupPage
         var corners = time.Corners.Where(corner => MathF.Abs(corner.Gain) > Math.Max(corner.Noise, Math.Max(0.02f, most / 4))).OrderByDescending(corner => MathF.Abs(corner.Gain)).Take(4).ToList();
         if (corners.Count > 0) ui.Paragraph($"Mostly here: {string.Join(", ", corners.Select(corner => $"{CornerName(view, corner.Corner)} {Seconds(corner.Gain)} {(corner.Gain > 0 ? "faster" : "slower")}"))}.");
         if (Math.Max(result.Race.Mistakes, result.Other.Mistakes) >= 0.01f) ui.Paragraph($"Mistakes cost {result.Race.Mistakes:0.00} s a lap with it, and {result.Other.Mistakes:0.00} s with the other one.");
+        DrawSaid(ui, view, view.Entry(result.Setup.Print));
         ui.Paragraph($"From {Count(time.Laps, "lap")} on {Count(time.Sessions, "evening")}, changed over {Count(time.Switches, "time")}.", UiTheme.Soft);
         ui.Space(12);
+    }
+
+    /// <summary>His own words beside the numbers.</summary>
+    private static void DrawSaid(Ui ui, LabView view, ShelfEntry? entry)
+    {
+        foreach (var note in entry?.Said ?? []) ui.Paragraph($"You said{(note.Corner > 0 ? $" about {CornerName(view, note.Corner)}" : "")}: \"{note.Words}\"");
     }
 
     private static void DrawScores(Ui ui, LabView view)
