@@ -21,7 +21,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | He speaks after corners, and only when the sentence is over before the next braking point | Talk while braking costs time and attention |
 | The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
 | Nothing of a bought setup goes to an AI unless the driver allows it | Many shops forbid it |
-| Keys are encrypted by Windows and never written anywhere else | A folder that is copied, shared or sent to somebody for help must not hold them |
+| Keys are encrypted by Windows and never written anywhere else. Those that several Windows users share are locked with a code | A folder that is copied, shared or sent to somebody for help must not hold them |
 | *Quiet* moves and hides ordinary windows only. Security questions of Windows, services and administrator rights are never touched | A program that hides security questions is unwanted software by Microsoft's own rules, and rightly so |
 | Notifications are left to Windows, which mutes them while a game fills the screen | We could not prove that a switch of our own works, and a switch that may do nothing is dishonest |
 | LMU's own web page on this PC is read only for the rain forecast and pit times, at most twice per session, only in the garage, only when the driver switched it on | The forecast is the one thing nobody can work out from the race. Other addresses of that page have made the game flicker or crash |

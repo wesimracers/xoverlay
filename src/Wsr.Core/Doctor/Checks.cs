@@ -84,7 +84,7 @@ public static class Checks
     public static IEnumerable<Finding?> SharedData(string problem, Version? ahead)
     {
         if (problem.Length > 0) yield return new(true, "Trouble with the shared data", problem, "General");
-        if (ahead is not null) yield return new(false, $"Somebody who shares your settings has version {ahead}", "Update too. An older version loses settings that it does not know.");
+        if (ahead is not null) yield return new(false, $"Somebody who shares your setup has version {ahead}", "Update too. An older version loses settings that it does not know.");
     }
 
     /// <param name="wanted">The driver talks to the engineer or answers his chat by voice.</param>

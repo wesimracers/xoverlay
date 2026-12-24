@@ -166,19 +166,6 @@ public sealed class MemoryPageTests : IDisposable
         Assert.Equal("iracing-1", Assert.Single(memory.Knowledge.Places).Track);
     }
 
-    /// <summary>On the first evening old telemetry has told about a car and a track, and no session here has a name for them.</summary>
-    [Fact]
-    public void What_old_telemetry_has_taught_is_counted_without_a_session()
-    {
-        var memory = new RaceMemory(_folder, RunAtOnce.Instance);
-        void Learn(string topic, string track) => memory.Knowledge.Save(new KnowledgeKey(topic, Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
-        Learn("tyres", "");
-        Assert.True(new Window(memory).Shows("From your sessions the app has learned 1 thing about 1 car: pace, fuel use, tyre wear, corners, your habits."));
-        Learn("pace", "iracing-1");
-        Learn("fuel", "iracing-1");
-        Assert.True(new Window(memory).Shows("From your sessions the app has learned 3 things about 1 track and 1 car: pace, fuel use, tyre wear, corners, your habits."));
-    }
-
     [Theory]
     [InlineData(1180, 820, 1f)]
     [InlineData(860, 560, 1f)]

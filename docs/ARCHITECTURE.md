@@ -13,7 +13,7 @@ This page is the contract between all parts. Read it before writing code.
 ## Hard rules
 
 - Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
-- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off as the driver has it in his settings (at first: in testing and practice). Never pedals, steering, in-car controls, camera, replay or game memory.
+- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off when the driver chose that. Never pedals, steering, in-car controls, camera, replay or game memory.
 - LMU's online services are never contacted. The page LMU serves on this PC is read for two things only, rain forecast and pit-stop times: at most twice per session, only in the garage, and only when the driver has switched it on.
 - No Windows service, no administrator rights, nothing that suppresses security prompts.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
@@ -99,7 +99,7 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 ## Setups from shops
 
 `Shops/ShopDesk` does everything on the worker and only while nobody drives; Windows itself watches the folder of the downloads, and with the switch off nobody does. `SetupSorter` decides where a file belongs: first what stands in the file, then the folders around it, then its name with the words of its own shop (`NameFacts`), then what came with it. What is not certain is a question for the driver, never a guess, so a new rule for names may only turn questions into answers. An answer is learned only when the word can mean nothing else next week. The facts about cars, tracks and shops are three text files beside the code.
-We never write over a file of the driver, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
+We only ever add files and never write over one that is there, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
 
 ## Before a race
 

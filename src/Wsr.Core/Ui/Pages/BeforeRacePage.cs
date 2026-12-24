@@ -110,12 +110,12 @@ public sealed class BeforeRacePage : Page
         var plan = now.Plans is [var best, ..] ? $"Plan {best.Letter}: {Small(StopsIn(best.Plan))}." : "";
         return now.Stage switch
         {
-            RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car, and you see here what the app still has to learn about it on this track."),
-            RaceStage.Practice when open.Count > 0 => (Shapes.Flag, UiTheme.Accent, open.Count == 1 ? "One thing is still missing." : $"{Numbers[open.Count]} things are still missing.", WhatToDo(open, now.LapSeconds)),
-            RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "The app knows what this car needs on this track, and how fast you are."),
-            RaceStage.BeforeStart => (Shapes.Check, UiTheme.Good, "Ready.", plan.Length > 0 ? plan : open.Count > 0 ? "The app does not know this car on this track well yet. It learns while you drive." : "Have a good race."),
+            RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car and you see here what I still have to learn about it on this track."),
+            RaceStage.Practice when open.Count > 0 => (Shapes.Flag, UiTheme.Accent, open.Count == 1 ? "One thing would help me." : $"{Numbers[open.Count]} things would help me.", WhatToDo(open, now.LapSeconds)),
+            RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "I know what this car needs on this track, and how fast you are."),
+            RaceStage.BeforeStart => (Shapes.Check, UiTheme.Good, "Ready.", plan.Length > 0 ? plan : open.Count > 0 ? "I do not know this car on this track well yet. I learn while you drive." : "Have a good race."),
             RaceStage.Racing => (Shapes.Flag, UiTheme.Accent, "The race is on.", plan.Length > 0 ? plan : "Everything here can wait until afterwards."),
-            _ => (Shapes.Flag, UiTheme.Accent, "The race is over.", "What the app has learned here today stays for the next time."),
+            _ => (Shapes.Flag, UiTheme.Accent, "The race is over.", "What I have learned here today stays for the next time."),
         };
 
         static string WhatToDo(List<Need> open, float lapSeconds)
@@ -132,7 +132,7 @@ public sealed class BeforeRacePage : Page
 
     private static void DrawNeeds(Ui ui, Preparation now, bool asks)
     {
-        using var card = ui.Card(asks ? "What is still missing" : "What the app knows about this car on this track");
+        using var card = ui.Card(asks ? "What I still need from you" : "What I know about this car on this track");
         foreach (var need in now.Needs)
         {
             var help = asks && need.IsOpen ? HowTo(need) : "";
@@ -227,7 +227,7 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Your plans");
         if (now.Plans.Count == 0)
         {
-            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or too little is known yet." : "They appear here as soon as it is known what a lap needs and how long the race is.");
+            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or I know too little yet." : "They appear here as soon as I know what a lap needs and how long the race is.");
             return;
         }
         var units = new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius);
@@ -284,8 +284,7 @@ public sealed class BeforeRacePage : Page
     private static void DrawRules(Ui ui, IAppModel app, Preparation now)
     {
         var rules = app.Settings.Race.OwnRules;
-        using var card = ui.Card("Your own rules", app.Settings.Engineer.On ? "Made now, with a cool head. When you are about to break one you hear it, at most twice in a race."
-            : "Made now, with a cool head. The engineer would remind you of them, but he is switched off.");
+        using var card = ui.Card("Your own rules", "Made now, with a cool head. When you are about to break one you hear it, at most twice in a race.");
         foreach (var kind in Enum.GetValues<OwnRuleKind>())
         {
             var here = kind is OwnRuleKind.LeaveRoomAtTurn or OwnRuleKind.StopNoLaterThanLap;
