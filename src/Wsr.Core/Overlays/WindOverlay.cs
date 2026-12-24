@@ -66,13 +66,13 @@ public sealed class WindOverlay : Overlay
             var reach = radius - (arrow / 2f);
             list.Shape(new Box((int)MathF.Round(x + (reach * sin) - (arrow / 2f)), (int)MathF.Round(y - (reach * cos) - (arrow / 2f)), arrow, arrow), Shapes.ArrowUp, ink, _from + MathF.PI);
         }
-        // The arrow already shows the side, so the word can be short.
-        if (word.StartsWith("FROM ", StringComparison.Ordinal)) word = word == "FROM LEFT" ? "LEFT" : "RIGHT";
-        int first = (int)MathF.Ceiling(style.Label.Measure(word)), second = (int)MathF.Ceiling(style.ValueBold.Measure(speed)), third = (int)MathF.Ceiling(style.Label.Measure(style.Units.SpeedUnit));
+        // The arrow already shows the side: "LEFT" is enough.
+        var side = word.AsSpan(word.StartsWith("FROM ", StringComparison.Ordinal) ? 5 : 0);
+        int first = (int)MathF.Ceiling(style.Label.Measure(side)), second = (int)MathF.Ceiling(style.ValueBold.Measure(speed)), third = (int)MathF.Ceiling(style.Label.Measure(style.Units.SpeedUnit));
         var row = new Box((list.Width - first - second - third - (2 * style.Unit)) / 2, (2 * radius) + (2 * style.Unit), list.Width, style.RowHeight - style.Unit);
         // Small letters stand on the same ground as the number.
         var drop = (style.ValueBold.CapHeight - style.Label.CapHeight) / 2;
-        list.Text(row.Offset(0, drop), word, style.Label, quiet);
+        list.Text(row.Offset(0, drop), side, style.Label, quiet);
         list.Text(row.Offset(first + style.Unit, 0), speed, style.ValueBold, ink);
         list.Text(row.Offset(first + second + (2 * style.Unit), drop), style.Units.SpeedUnit, style.Label, quiet);
     }

@@ -141,7 +141,7 @@ public sealed class CockpitNowTests
         Plan(stage.Race.Strategy, new StopOption { Stops = [new PlannedStop(stage.Frame.PlayerCar.Lap, 62, float.NaN, 'D')] });
         stage.Run(2, () => Assert.Equal(NowKind.None, Now(stage).Kind));
         Plan(stage.Race.Strategy, new StopOption { Stops = [new PlannedStop(lap + 1, 62, float.NaN, 'D')] });
-        stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 0.5);
+        stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 1.5);
         Assert.Equal((NowKind.BoxThisLap, 62f), (Now(stage).Kind, Now(stage).Value));
         stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 1.01);
         Assert.Equal(NowKind.None, Now(stage).Kind);

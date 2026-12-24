@@ -60,7 +60,7 @@ public sealed class DeltaOverlay : Overlay
         list.Text(new Box(side, bar.Y, middle, bar.Height), Format.Signed(buffer, delta, 2), font, float.IsNaN(delta) ? theme.Off : color, TextAlign.Center);
     }
 
-    /// <summary>"14 s ahead of Tuesday".</summary>
+    /// <summary>"14 s ahead of Tuesday" says more than a date.</summary>
     private static void LastRace(RaceState race, OverlayStyle style, DisplayList list, Box line)
     {
         var (theme, ahead) = (style.Theme, race.Delta.AgainstLastRace);
@@ -72,8 +72,7 @@ public sealed class DeltaOverlay : Overlay
         }
         Span<char> buffer = stackalloc char[48], number = stackalloc char[12];
         var seconds = MathF.Round(ahead.Value);
-        var day = (DateTimeOffset.Now.Date - at.LocalDateTime.Date).Days switch { 0 => "this morning's race", 1 => "yesterday", < 7 => Days[(int)at.LocalDateTime.DayOfWeek], _ => "your last race" };
-        if (at.LocalDateTime.Hour >= 12 && day.StartsWith("this", StringComparison.Ordinal)) day = "today's race";
+        var day = (DateTime.Today - at.LocalDateTime.Date).Days switch { 1 => "yesterday", > 1 and < 7 => Days[(int)at.LocalDateTime.DayOfWeek], _ => "your last race" };
         list.Text(line, Format.Line(buffer, $"{Format.Number(number, MathF.Abs(seconds))} s {(seconds < 0 ? "behind" : "ahead of")} {day}"), style.Value, theme.ForDelta(-seconds, 0.5f));
     }
 }
