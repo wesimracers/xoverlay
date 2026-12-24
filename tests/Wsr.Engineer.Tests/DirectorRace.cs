@@ -62,6 +62,8 @@ internal sealed class DirectorRace
     public StopOption? Plan { get; set; }
     public (int First, int Last) Window { get; set; } = (-1, -1);
 
+    /// <summary>Nobody is ever beside him: invented cars of the same pace can stay so for a whole lap.</summary>
+    public bool Alone { get; init; } = true;
     /// <summary>Has the last word on what the game shows.</summary>
     public Action<Frame>? Game { get; set; }
     /// <summary>Has the last word on what the modules say.</summary>
@@ -73,6 +75,7 @@ internal sealed class DirectorRace
     {
         _simulator.RunUntil(_simulator.Time + seconds, step, _frame, frame =>
         {
+            if (Alone) frame.Player.Beside = SideBySide.Clear;
             Game?.Invoke(frame);
             Race.Update(frame, Info);
             Planted.Set(Race.Strategy, nameof(StrategyDesk.Goal), Goal);

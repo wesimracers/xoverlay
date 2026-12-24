@@ -128,6 +128,9 @@ internal abstract class Notice(string kind)
 
     protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
 
+    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track.</summary>
+    internal static float LapTime(RaceState race) => race.Me >= 0 && race.Pace[race.Me].Typical is > 0 and var known ? known : 100;
+
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 

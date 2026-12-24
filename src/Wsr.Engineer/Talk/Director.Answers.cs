@@ -190,6 +190,7 @@ public sealed partial class Director
     private bool Agree()
     {
         if (_pits.State != PitDeskState.Waiting) return false;
+        _stops.Answer();
         _pits.Confirm();
         return true;
     }
@@ -253,6 +254,8 @@ public sealed partial class Director
 
     private bool HandleTap(RaceState race)
     {
+        // Whatever it means: he has heard that he is to come in.
+        _stops.Answer();
         if (_cut is { Remark: { } remark, Notice: { } notice } cut && _now - cut.At < JustCut)
         {
             _cut = default;
@@ -265,7 +268,7 @@ public sealed partial class Director
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
             case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree();
-            case TapMeaning.Copy: _stops.Answer(); break;
+            case TapMeaning.Copy: break;
             case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
             case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;
             case TapMeaning.SayAgain: SayAgain(race); break;
@@ -312,7 +315,8 @@ public sealed partial class Director
                 _puzzle = happened;
                 break;
             case RaceEventKind.PenaltyGiven: _puzzle = happened; break;
-            case RaceEventKind.PositionLost when !race.Pits[race.Me].InLane: _puzzle = happened; break;
+            // On the lap out of the pits it is the stop that has cost them.
+            case RaceEventKind.PositionLost when race.Pits[race.Me] is { InLane: false, StintLaps: not 0 }: _puzzle = happened; break;
             case RaceEventKind.PitEntered: _away = Here(race); break;
             case RaceEventKind.PitExited: _backAt = _now; break;
         }

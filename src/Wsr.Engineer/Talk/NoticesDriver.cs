@@ -208,7 +208,8 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     public override double Every => 1;
     public override bool Counts => false;
     public override bool AnyWords => false;
-    public override bool MayBeSilenced(Remark remark) => false;
+    /// <summary>What becomes of his press he must hear.</summary>
+    public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1;
 
     public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
 
