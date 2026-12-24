@@ -1,3 +1,4 @@
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -22,7 +23,7 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
         if (race.Me < 0 || info.Driver(race.Me) is not { } driver) return Empty;
         var stage = !race.Session.IsRace ? RaceStage.Practice : race.Laps[race.Me].Finished || race.Session.Phase == SessionPhase.CoolDown ? RaceStage.Over : race.Session.Racing ? RaceStage.Racing : RaceStage.BeforeStart;
         var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, info.Rules.IncidentPenaltyAt);
-        return new(stage, info.Track.Key, info.Track.Name, info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit);
+        return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit);
     }
 }
 
