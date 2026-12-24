@@ -30,7 +30,7 @@ public sealed class DayOnePageTests
     {
         var app = App(files: 214, isNew: true);
         var stage = Open(app);
-        Assert.True(stage.Shows("Read your old telemetry?") && stage.Shows("214 files of iRacing and Le Mans Ultimate from before today. Everything stays on this PC."));
+        Assert.True(stage.Shows("Read your old telemetry?") && stage.Shows("214 files of iRacing and Le Mans Ultimate. Everything stays on this PC."));
         if (answer.Length > 0) stage.Click(answer);
         Assert.Null(app.Settings.Recording.OldTelemetry);
         stage.Click("Next");

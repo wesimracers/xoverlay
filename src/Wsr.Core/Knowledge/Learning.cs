@@ -44,7 +44,7 @@ public sealed class Learning
     private bool _knowsAllCars;
     private volatile LearningState? _state;
 
-    /// <param name="folder">The data folder of the app.</param>
+    /// <param name="folder">Where it notes what was read: that of this Windows user, because everybody has files of his own.</param>
     /// <param name="files">With a worker that may be slow.</param>
     /// <param name="worker">The same one.</param>
     public Learning(string folder, IKnowledge knowledge, ITelemetryFiles files, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
