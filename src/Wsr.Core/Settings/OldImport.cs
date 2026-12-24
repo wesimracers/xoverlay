@@ -182,7 +182,7 @@ public static class OldImport
             var scale = (screen ?? screens[0]).Scale;
             (settings.Width, settings.Height) = ((int)(width * scale), (int)(height * scale));
         }
-        if (IsStartPlace(x, y, width, known, screens.FirstOrDefault(monitor => monitor.Primary) ?? screens[0])) return null;
+        if (IsStartPlace(x, y, width, height, known, screens.FirstOrDefault(monitor => monitor.Primary) ?? screens[0])) return null;
         if (screen is null) return false;
         var area = screen.Area;
         var place = new Box(area.X + (int)((x - area.X) * screen.Scale), area.Y + (int)((y - area.Y) * screen.Scale), (int)(width * screen.Scale), (int)(seen * screen.Scale));
@@ -197,10 +197,10 @@ public static class OldImport
     /// The old app moved windows too: its first start pushed all of them into the screen, and Relative and Standings grew to
     /// the left when their columns needed it. Such a place is no choice of the driver.
     /// </summary>
-    private static bool IsStartPlace(double x, double y, double width, OldWindow known, Screen main)
+    private static bool IsStartPlace(double x, double y, double width, double height, OldWindow known, Screen main)
     {
         var left = Math.Clamp(known.X, 0, Math.Max(0, (main.Work.Width / main.Scale) - known.Width));
-        var top = Math.Clamp(known.Y, 0, Math.Max(0, (main.Work.Height / main.Scale) - known.Height));
+        var top = Math.Clamp(known.Y, 0, Math.Max(0, (main.Work.Height / main.Scale) - height));
         return Math.Abs(y - top) <= 1 && (Math.Abs(x - left) <= 1 || Math.Abs(x - Math.Max(0, left + known.Width - width)) <= 1);
     }
 

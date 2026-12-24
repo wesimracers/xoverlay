@@ -14,17 +14,21 @@ public sealed class ChatSoundTests
     private readonly EngineerSettings _settings = new() { Language = "pt-BR", Volume = 0.8f };
     private ISpeechToText? _ears;
     private volatile bool _engineerTalks;
+    private int _began;
+    private readonly Action _begins;
+
+    public ChatSoundTests() => _begins = () => _began++;
 
     private ChatSound Sound => new(_mixer, _ => _ears is null ? null : (_ears, "model"), _mixer, _mixer, () => _engineerTalks);
 
     [Fact]
     public async Task The_chat_speaks_quieter_and_with_another_voice_than_the_engineer()
     {
-        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
+        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", _begins, default));
         Assert.Equal((0.6f, "second"), (_mixer.Volume, _mixer.Voice));
-        Assert.Equal((2, 0), (_mixer.Played, _mixer.Stops));
+        Assert.Equal((2, 0, 1), (_mixer.Played, _mixer.Stops, _began));
         _settings.VoiceName = "second";
-        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
+        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", _begins, default));
         Assert.Equal("first", _mixer.Voice);
     }
 
@@ -32,7 +36,7 @@ public sealed class ChatSoundTests
     public async Task The_first_message_waits_until_Windows_has_listed_its_voices()
     {
         _mixer.LooksUntilFound = 2;
-        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
+        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", _begins, default));
         Assert.Equal("second", _mixer.Voice);
     }
 
@@ -40,18 +44,18 @@ public sealed class ChatSoundTests
     public async Task A_PC_without_a_voice_says_what_to_do()
     {
         _mixer.Trouble = new AiException(new AiError(AiErrorKind.Unknown, "no-voice", "Windows has no voice for this language.", null, false));
-        Assert.Equal("Windows has no voice for this language.", (await Assert.ThrowsAsync<ChatException>(() => new ChatVoice(Sound, () => _settings).SayAsync("hello", default))).Message);
+        Assert.Equal("Windows has no voice for this language.", (await Assert.ThrowsAsync<ChatException>(() => new ChatVoice(Sound, () => _settings).SayAsync("hello", _begins, default))).Message);
     }
 
     [Fact]
     public async Task It_does_not_begin_while_the_engineer_talks_and_stops_when_he_begins()
     {
         _engineerTalks = true;
-        Assert.False(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
-        Assert.Equal(0, _mixer.Played);
+        Assert.False(await new ChatVoice(Sound, () => _settings).SayAsync("hello", _begins, default));
+        Assert.Equal((0, 0), (_mixer.Played, _began));
         _engineerTalks = false;
         _mixer.Endless = true;
-        var saying = new ChatVoice(Sound, () => _settings).SayAsync("a long story", default);
+        var saying = new ChatVoice(Sound, () => _settings).SayAsync("a long story", _begins, default);
         await Task.Delay(30);
         Assert.False(saying.IsCompleted);
         _engineerTalks = true;
