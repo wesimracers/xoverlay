@@ -52,15 +52,15 @@ public sealed class ChatSettings
 
 public sealed class StreamSettings
 {
-    /// <summary>Small web server on this PC for OBS and for phones. Off = no server at all.</summary>
+    /// <summary>Hides the game from viewers while a setup could be seen. With this, <see cref="Page"/> and <see cref="Phone"/> all off there is no web server at all.</summary>
     public bool GarageCover;
     /// <summary>Empty = no text.</summary>
     public string GarageText = "IN THE GARAGE";
     public string GarageColor = "#0E1116";
     public string GarageTextColor = "#F2F4F7";
-    /// <summary>What viewers see in OBS.</summary>
-    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
-    /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
+    /// <summary>What viewers see in OBS. They want names; the driver knows his rivals by number.</summary>
+    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true, Columns = [new() { Id = "name" }] }, ["relative"] = new() { On = true, Columns = [new() { Id = "name" }] } } };
+    /// <summary>The pit wall: overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands. As it is the driver's own screen, it takes his <see cref="AppSettings.Look"/>.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
     public int Port = 8765;
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>

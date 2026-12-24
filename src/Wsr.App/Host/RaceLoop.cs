@@ -33,6 +33,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly List<Action<RaceState>> _watchers = [];
     private IGameReader? _reader;
     private volatile bool _stop;
+    private bool _unreadable;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
@@ -51,6 +52,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     }
 
     public LoopStatus Status => _status;
+
+    /// <summary>A game runs, whether it gives data or not. Ask on the race thread.</summary>
+    public bool GameRuns => _reader is not null || _unreadable;
 
     public void Start() => _thread.Start();
 
@@ -126,9 +130,15 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void FindGame()
     {
         _nextSearch = Clock + 1;
+        _unreadable = false;
         foreach (var reader in _readers)
         {
-            if (!Runs(reader) || reader.Read(_frame) == ReadResult.NoGame) continue;
+            if (!Runs(reader)) continue;
+            if (reader.Read(_frame) == ReadResult.NoGame)
+            {
+                _unreadable |= reader.Problem is not null;
+                continue;
+            }
             _reader = reader;
             Log.Info($"connected to {reader.Sim}");
             return;
