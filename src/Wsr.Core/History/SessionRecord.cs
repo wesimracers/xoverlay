@@ -45,7 +45,8 @@ public sealed record SessionRecord
     public int CarsInClass { get; init; }
     public int Laps { get; init; }
     public float BestLap { get; init; } = float.NaN;
-    public int Stops { get; init; }
+    /// <summary>-1 when the app came too late to see them all.</summary>
+    public int Stops { get; init; } = -1;
     public int Incidents { get; init; } = -1;
 
     public float AirTemp { get; init; } = float.NaN;
@@ -74,7 +75,7 @@ public sealed record SessionRecord
     public SessionRecord After(SessionRecord earlier) => this with
     {
         Id = earlier.Id, At = earlier.At, Minutes = (float)(At.AddMinutes(Minutes) - earlier.At).TotalMinutes, StartedFrom = earlier.StartedFrom > 0 ? earlier.StartedFrom : StartedFrom,
-        Stops = Math.Max(Stops, earlier.Stops), Rain = Rain || earlier.Rain, Recordings = [.. earlier.Recordings.Union(Recordings)], Numbers = [.. earlier.Numbers.Union(Numbers)],
+        Rain = Rain || earlier.Rain, Recordings = [.. earlier.Recordings.Union(Recordings)], Numbers = [.. earlier.Numbers.Union(Numbers)],
         Marks = [.. earlier.Marks.Concat(Marks).DistinctBy(mark => mark.SessionTime)],
         People = [.. People.Select(person => earlier.People.FirstOrDefault(known => known.DriverId == person.DriverId && known.Name == person.Name) is { } known ? person with { NearAt = [.. known.NearAt.Union(person.NearAt)] } : person),
             .. earlier.People.Where(known => !People.Any(person => person.DriverId == known.DriverId && person.Name == known.Name))],

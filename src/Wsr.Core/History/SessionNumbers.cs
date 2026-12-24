@@ -11,7 +11,7 @@ namespace Wsr.Core.History;
 /// <param name="FuelPerLap">Litres, median of the laps that count for fuel.</param>
 internal sealed record StintNumbers(int FromLap, int ToLap, char Tyre, int PaceLaps, float Average, float Best, float FuelPerLap);
 
-/// <summary>A car of the driver's class, by its number: names have no place here.</summary>
+/// <summary>A car of the driver's class, by its number: names have no place here. Stops and LaneSeconds are -1 and NaN when we did not see them all.</summary>
 internal sealed record RivalNumbers(string Number, string Car, int Place, int Laps, float BestLap, float TypicalLap, int Stops, float LaneSeconds);
 
 /// <summary>
@@ -82,10 +82,10 @@ internal sealed record SessionNumbers
             var car = rows[i].Car;
             if (car == me || (i >= 3 && Math.Abs(i - mine) > 3) || race.Info.Driver(car) is not { } driver) continue;
             var laps = race.Laps[car];
-            var stops = race.Pits[car].Stops;
             var lane = 0f;
-            foreach (var stop in stops) lane += stop.LaneSeconds;
-            rivals.Add(new RivalNumbers(driver.CarNumber, driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, stops.Length, lane));
+            foreach (var stop in race.Pits[car].Stops) lane += stop.LaneSeconds;
+            var known = race.Pits[car].Count;
+            rivals.Add(new RivalNumbers(driver.CarNumber, driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, known, known < 0 ? float.NaN : lane));
         }
         return rivals;
     }
@@ -99,7 +99,7 @@ internal sealed record SessionNumbers
         {
             json.WriteStartObject();
             json.WriteNumber("format", 1);
-            json.WriteString("note", "What is missing is unknown. Lap marks say why a lap is not comparable. Fractions run from 0 at the line to 1.");
+            json.WriteString("note", "What is missing is unknown. Lap marks say why a lap is not comparable. Fractions run from 0 at the line to 1, wetness steps from 1 = dry to 7 = extremely wet.");
             WriteSession(json);
             WriteLaps(json);
             WriteDriving(json);
@@ -130,7 +130,7 @@ internal sealed record SessionNumbers
         json.WriteNumber("carsInClass", Session.CarsInClass);
         Known(json, "startedFrom", Session.StartedFrom);
         json.WriteNumber("laps", Session.Laps);
-        json.WriteNumber("stops", Session.Stops);
+        if (Session.Stops >= 0) json.WriteNumber("stops", Session.Stops);
         if (Session.Incidents >= 0) json.WriteNumber("incidentPoints", Session.Incidents);
         json.WriteEndObject();
 
@@ -167,11 +167,20 @@ internal sealed record SessionNumbers
             Known(json, "bestSeconds", stint.Best);
             Known(json, "fuelPerLapLitres", stint.FuelPerLap);
         });
-        List(json, "stops", Stops, stop =>
+        List(json, "pitVisits", Stops, stop =>
         {
             json.WriteNumber("lap", stop.Lap);
             Known(json, "laneSeconds", stop.LaneSeconds);
+            if (stop.Neutralised) json.WriteBoolean("underCaution", true);
+            if (stop.DriveThrough)
+            {
+                json.WriteBoolean("driveThrough", true);
+                return;
+            }
             Known(json, "standingSeconds", stop.StandSeconds);
+            Known(json, "fromPitEntryToStandingSeconds", stop.ApproachSeconds);
+            Known(json, "standingAfterTheWorkSeconds", stop.WaitSeconds);
+            json.WriteBoolean("newTyres", stop.NewTyres);
             Tyre(json, "tyreBefore", stop.TyreBefore);
             Tyre(json, "tyreAfter", stop.TyreAfter);
             Known(json, "fuelAddedLitres", stop.FuelAdded);
@@ -185,7 +194,7 @@ internal sealed record SessionNumbers
             json.WriteNumber("laps", rival.Laps);
             Known(json, "bestSeconds", rival.BestLap);
             Known(json, "typicalSeconds", rival.TypicalLap);
-            json.WriteNumber("stops", rival.Stops);
+            if (rival.Stops >= 0) json.WriteNumber("stops", rival.Stops);
             Known(json, "pitLaneSeconds", rival.LaneSeconds);
         });
         List(json, "laps", Laps, lap =>

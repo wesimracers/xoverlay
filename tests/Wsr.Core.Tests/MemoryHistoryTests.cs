@@ -174,13 +174,14 @@ public sealed class MemoryHistoryTests : IDisposable
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
         var near = evening.Race.Relative.Behind[0].Interval > -1.5f ? evening.Race.Relative.Behind[0].Car : evening.Race.Relative.Ahead[0].Car;
-        evening.Race.Events.Add(RaceEventKind.IncidentPoints, evening.Race.Me, value: 4);
+        var far = evening.Race.Relative.Ahead[^1].Car;
+        evening.Race.Events.Add(RaceEventKind.IncidentPoints, evening.Race.Me, far, value: 4);      // the game names a car that is gone again
         var lap = evening.Frame.PlayerCar.Lap;
         evening.Run(130);
         evening.Race.End();
         var people = Opened(evening.Memory, evening.Memory.History.All[0].Id).People;
         Assert.Equal([lap], people[0].NearAt);
-        Assert.Contains(people.TakeWhile(person => person.NearAt.Count > 0), person => person.Number == evening.Simulator.Info.Driver(near)!.CarNumber);
+        foreach (var car in new[] { near, far }) Assert.Contains(people.TakeWhile(person => person.NearAt.Count > 0), person => person.Number == evening.Simulator.Info.Driver(car)!.CarNumber);
     }
 
     [Fact]
@@ -408,12 +409,16 @@ public sealed class MemoryHistoryTests : IDisposable
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
         for (var lap = 1; lap <= 12; lap++) evening.Race.Laps[4].Add(new LapRecord(lap, 100 + (lap / 10f), lap == 1 ? LapMarks.First | LapMarks.Out : LapMarks.None, lap * 100, 'M', 1, (short)lap, (short)lap, float.NaN, 60 - lap, float.NaN, 30, 0));
+        evening.Race.Pits[4].Add(new PitStop(6, 600, 61.5f, 32, 'M', 'M', false, 40.25f, float.NaN, true, 14, 2.5f));
+        evening.Race.Pits[4].Add(new PitStop(9, 900, 27, 0, 'M', 'M', false, 0, float.NaN, false, float.NaN, float.NaN));
         evening.Race.End();
         var entry = evening.Memory.History.All[0];
         Assert.Equal([Path.Combine("demo-park-full", "demo-gt3", entry.Id + ".json")], entry.Numbers);
         var text = File.ReadAllText(Path.Combine(_folder, "summaries", entry.Numbers[0]));
         Assert.Contains("    {\"lap\":12,\"seconds\":101.2,\"tyre\":\"medium\",\"tyreLaps\":12,\"fuelLeftLitres\":48,\"trackCelsius\":30,\"wetnessStep\":1}", text, StringComparison.Ordinal);     // the unknown fuel use is left out
         Assert.Contains("\"marks\":\"Out, First\"", text, StringComparison.Ordinal);
+        Assert.Contains("{\"lap\":6,\"laneSeconds\":61.5,\"standingSeconds\":32,\"fromPitEntryToStandingSeconds\":14,\"standingAfterTheWorkSeconds\":2.5,\"newTyres\":true,", text, StringComparison.Ordinal);
+        Assert.Contains("{\"lap\":9,\"laneSeconds\":27,\"driveThrough\":true}", text, StringComparison.Ordinal);
         foreach (var driver in evening.Simulator.Info.Drivers) Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal);
         evening.Memory.Erase(entry);
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));

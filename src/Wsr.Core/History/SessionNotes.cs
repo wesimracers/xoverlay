@@ -53,7 +53,7 @@ internal sealed class SessionNotes
         SessionIndex = frame.SessionIndex;
         if (frame.Player.Incidents >= 0) _incidents = frame.Player.Incidents;
         while (race.Events.TryNext(ref _seenEvent, out var happened))
-            if (happened.Kind == RaceEventKind.IncidentPoints) NoteWhoWasNear(race);
+            if (happened.Kind == RaceEventKind.IncidentPoints && _me >= 0) NoteWhoWasNear(race, happened.Other);
         if (race.Now < _nextLook) return;
         _nextLook = race.Now + 1;
         LookAtCars(frame);
@@ -99,14 +99,17 @@ internal sealed class SessionNotes
         _rain |= weather.Rain > 0.01f;
     }
 
-    private void NoteWhoWasNear(RaceState race)
+    /// <param name="other">The car that the game names, or -1.</param>
+    private void NoteWhoWasNear(RaceState race, int other)
     {
-        if (_me < 0) return;
-        var lap = race.Frame.Cars[_me].Lap;
-        foreach (var rows in (ReadOnlySpan<int>)[1, -1])
+        if (other >= 0) Add(other);
+        if (race.Relative.Ahead is [var ahead, ..] && MathF.Abs(ahead.Interval) < Near) Add(ahead.Car);
+        if (race.Relative.Behind is [var behind, ..] && MathF.Abs(behind.Interval) < Near) Add(behind.Car);
+
+        void Add(int car)
         {
-            var side = rows > 0 ? race.Relative.Ahead : race.Relative.Behind;
-            if (side.Length > 0 && MathF.Abs(side[0].Interval) < Near && !_near.Contains((side[0].Car, lap))) _near.Add((side[0].Car, lap));
+            var note = (car, race.Frame.Cars[_me].Lap);
+            if (!_near.Contains(note)) _near.Add(note);
         }
     }
 
@@ -134,18 +137,10 @@ internal sealed class SessionNotes
             Track = TrackName(info.Track), TrackKey = info.Track.Key,
             Car = info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : mine?.CarName ?? "", CarPath = info.PlayerCar.Path, Class = mine?.ClassName ?? "",
             End = _end == SessionEnd.Left && _me >= 0 && race.Laps[_me].Finished ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
-            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : float.IsNaN(race.Laps[_me].Best) ? me.Best : race.Laps[_me].Best, Stops = _me < 0 ? 0 : CountStops(race.Pits[_me].Stops), Incidents = _incidents,
+            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : float.IsNaN(race.Laps[_me].Best) ? me.Best : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
             AirTemp = _temperature.Air, CoolestTrack = _temperature.Low, HottestTrack = _temperature.High, Driest = _wetness.Low, Wettest = _wetness.High, Rain = _rain,
             Marks = [.. _marks], People = People(race),
         };
-    }
-
-    private static int CountStops(ReadOnlySpan<PitStop> stops)
-    {
-        var count = 0;
-        foreach (var stop in stops)
-            if (!stop.DriveThrough) count++;
-        return count;
     }
 
     /// <summary>In a race everybody who drove since the green flag, elsewhere those who are there at the end. Who was near when points were given stands first, then the own class.</summary>

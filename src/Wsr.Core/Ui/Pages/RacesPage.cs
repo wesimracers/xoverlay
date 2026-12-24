@@ -158,7 +158,7 @@ public sealed class RacesPage : Page
         (string Label, string Value, float Share)[] facts =
         [
             (session.Kind == SessionKind.Race && session.StartedFrom > 0 ? $"Started {session.StartedFrom}" : "Place in class", session.ClassPlace > 0 ? $"{session.ClassPlace} of {session.CarsInClass}" : Format.Missing, 0.17f),
-            ("Laps", session.Laps.ToString(), 0.12f), ("Best lap", Format.LapTime(buffer, session.BestLap).ToString(), 0.17f), ("Stops", session.Stops.ToString(), 0.12f),
+            ("Laps", session.Laps.ToString(), 0.12f), ("Best lap", Format.LapTime(buffer, session.BestLap).ToString(), 0.17f), ("Stops", session.Stops < 0 ? Format.Missing : session.Stops.ToString(), 0.12f),
             ("Incidents", session.Incidents < 0 ? Format.Missing : $"{session.Incidents}x", 0.14f), ("Track", GroundOf(session) + temperature, 0.28f),
         ];
         var line = ui.Take(ui.Px(62));
