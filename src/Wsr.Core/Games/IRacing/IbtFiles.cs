@@ -15,17 +15,28 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
     {
-        var newest = await worker.RunAsync(() => Directory.Exists(folder)
-            ? new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(file => (file.Attributes & OnlyInCloud) == 0).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName).ToArray()
-            : [], stop).ConfigureAwait(false);
         var sessions = new List<List<Head>>();
-        foreach (var path in newest)
+        foreach (var path in await worker.RunAsync(() => Newest(files), stop).ConfigureAwait(false))
         {
             if (await worker.RunAsync(() => HeadOf(path), stop).ConfigureAwait(false) is not { } head) continue;
             if (sessions.Find(session => session[0].IsSameSession(head)) is { } known) known.Insert(0, head);
             else sessions.Add([head]);
         }
         return [.. sessions.Select(SessionOf)];
+    }
+
+    private string[] Newest(int files)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return [];
+            return [.. new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(file => (file.Attributes & OnlyInCloud) == 0).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName)];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("telemetry folder", error);
+            return [];
+        }
     }
 
     /// <summary>All laps, also those that were not driven to the end. A stop begins a new stint, and so does every file.</summary>
