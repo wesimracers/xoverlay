@@ -36,6 +36,23 @@ public sealed class MemoryPageTests : IDisposable
     }
 
     [Fact]
+    public void Nobody_is_told_that_there_are_no_races_while_they_are_being_read()
+    {
+        Memory();
+        var worker = new Later();
+        var window = new Window(new RaceMemory(_folder, worker));
+        Assert.True(window.Shows("One moment."));
+        Assert.Equal(0.2, window.RefreshEvery);
+        worker.Finish();
+        window.Send(default);
+        worker.Finish();                            // the newest one is opened at once
+        window.Send(default);
+        Assert.False(window.Shows("One moment."));
+        Assert.True(window.Shows("Eva Silva"));
+        Assert.Equal(2, window.RefreshEvery);
+    }
+
+    [Fact]
     public void One_wrong_click_erases_nothing()
     {
         var window = new Window(Memory());
@@ -129,6 +146,7 @@ public sealed class MemoryPageTests : IDisposable
 
         public RaceMemory Memory { get; }
         public bool Again => _ui.Again;
+        public double RefreshEvery => _shell.RefreshEvery;
         public AppSettings Settings { get; } = new();
         public AppStatus Status => AppStatus.Empty;
         public IReadOnlyList<Overlay> Overlays => [];

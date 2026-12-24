@@ -10,8 +10,11 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What this page needs from the app's memory. Nothing here waits for the disk: what is not there yet comes a moment later.</summary>
 public interface IPastRaces
 {
-    /// <summary>Newest first, without the people.</summary>
+    /// <summary>Newest first, without the people. Whoever asks first starts the reading.</summary>
     IReadOnlyList<SessionRecord> Sessions { get; }
+
+    /// <summary>False while more of them are being read.</summary>
+    bool IsComplete { get; }
 
     /// <summary>The whole record, null until it has been read.</summary>
     SessionRecord? Open(string id);
@@ -85,6 +88,7 @@ public sealed class RacesPage : Page
         List<SessionRecord> shown = [.. memory.Sessions.Where(session => !_races || session.Kind == SessionKind.Race)];
         if (memory.Running is { } running) shown.Insert(0, running);
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
+        _waiting = !memory.IsComplete;
         ReadOnlySpan<ListColumn> columns = [new("When", 2.2f), new("Track", 3.4f), new("Car", 3.2f), new(_races ? "" : "Session", _races ? 0.1f : 1.4f), new("Result", 2, TextAlign.Right)];
         using var scroll = ui.Scroll("sessions", ui.Take(ui.Px(32) + (shown.Count == 0 ? ui.Px(44) : Math.Min(shown.Count, RowsAtOnce) * ui.Px(32))));
         var clicked = ui.Table("sessions", columns, shown.Count, shown.FindIndex(session => IdOf(session) == _chosen), (row, column) => column switch
@@ -94,7 +98,7 @@ public sealed class RacesPage : Page
             2 => (shown[row].Car, UiTheme.Text),
             3 => (_races ? "" : KindOf(shown[row].Kind), UiTheme.Soft),
             _ => (IdOf(shown[row]) == Now ? "" : ResultOf(shown[row]), UiTheme.Strong),
-        }, _races ? "No race yet. After your first one it stands here, with everybody who was there." : "Nothing yet. After your first session it stands here.");
+        }, _waiting ? "One moment." : _races ? "No race yet. After your first one it stands here, with everybody who was there." : "Nothing yet. After your first session it stands here.");
         if (clicked < 0) return;
         (_chosen, _sure, _everybody) = (IdOf(shown[clicked]), "", false);
         ui.Changed();
@@ -106,8 +110,8 @@ public sealed class RacesPage : Page
         var session = _chosen == Now ? memory.Running : memory.Open(_chosen);
         if (session is null)
         {
-            _waiting = _chosen != Now;
             if (_chosen == Now) _chosen = "";
+            else _waiting = true;
             return;
         }
         using var card = ui.Card(_chosen == Now ? $"{session.Track}, now" : $"{session.Track}, {session.At:d MMMM yyyy}");

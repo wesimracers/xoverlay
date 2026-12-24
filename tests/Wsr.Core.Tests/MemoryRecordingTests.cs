@@ -639,17 +639,6 @@ public sealed class MemoryRecordingTests : IDisposable
         }
     }
 
-    /// <summary>Holds every job until it is told to do them.</summary>
-    private sealed class Later : IWorker
-    {
-        private readonly Queue<Action> _jobs = new();
-        public void Run(Action job) => _jobs.Enqueue(job);
-        public void Finish()
-        {
-            while (_jobs.TryDequeue(out var job)) job();
-        }
-    }
-
     private sealed class OneFact : IKnowledge
     {
         public Fact? Asked;

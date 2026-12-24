@@ -9,7 +9,7 @@ public sealed class MemoryKnowledgeTests : IDisposable
 {
     private static readonly KnowledgeKey Pace = new("pace", Sim.IRacing, "iracing-435", "acuraarx06gtp");
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-    private readonly Jobs _worker = new();
+    private readonly Later _worker = new();
 
     public void Dispose()
     {
@@ -198,16 +198,6 @@ public sealed class MemoryKnowledgeTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, content);
         return file;
-    }
-
-    private sealed class Jobs : IWorker
-    {
-        private readonly Queue<Action> _jobs = new();
-        public void Run(Action job) => _jobs.Enqueue(job);
-        public void Finish()
-        {
-            while (_jobs.TryDequeue(out var job)) job();
-        }
     }
 }
 

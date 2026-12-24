@@ -43,6 +43,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
 
     /// <summary>Without the one that is running: it has an entry too, but so far only for the case that the PC fails.</summary>
     IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
+    bool IPastRaces.IsComplete => History.IsComplete;
     SessionRecord? IPastRaces.Open(string id) => History.Open(id);
     RecorderStatus IPastRaces.Recording => Recorder.Status;
     public string Recordings => Recorder.Folder;

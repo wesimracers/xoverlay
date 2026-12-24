@@ -264,7 +264,7 @@ public sealed class MemoryHistoryTests : IDisposable
     [Fact]
     public void Past_sessions_come_newest_first_and_without_waiting_for_all_of_them()
     {
-        var jobs = new Jobs();
+        var jobs = new Later();
         var folder = Path.Combine(_folder, "history");
         Directory.CreateDirectory(folder);
         for (var i = 0; i < 120; i++) File.WriteAllText(Path.Combine(folder, $"26{1 + (i / 28):00}{1 + (i % 28):00}-200000.json"), $"{{ \"Id\": \"26{1 + (i / 28):00}{1 + (i % 28):00}-200000\", \"Laps\": {i} }}");
@@ -274,9 +274,7 @@ public sealed class MemoryHistoryTests : IDisposable
         jobs.One();
         Assert.Equal((49, false, 119), (history.All.Count, history.IsComplete, history.All[0].Laps));
         history.Add(new SessionRecord { Id = "270101-200000", Laps = 7 });
-        while (jobs.One())
-        {
-        }
+        jobs.Finish();
         Assert.Equal((121, true, 7, 0), (history.All.Count, history.IsComplete, history.All[0].Laps, history.All[^1].Laps));
     }
 
@@ -455,18 +453,6 @@ public sealed class MemoryHistoryTests : IDisposable
         list.Text(new Box(0, 0, 400, 14), "HEADER", font, Rgba.White);
         for (var i = cells.Length - 1; i >= 0; i--) list.Text(new Box(i * 80, 18 + (i % 2), 80, 20), cells[i], font, Rgba.White);
         return list;
-    }
-
-    private sealed class Jobs : IWorker
-    {
-        private readonly Queue<Action> _jobs = new();
-        public void Run(Action job) => _jobs.Enqueue(job);
-        public bool One()
-        {
-            if (!_jobs.TryDequeue(out var job)) return false;
-            job();
-            return true;
-        }
     }
 
     /// <summary>The app with an invented race: what the race loop does, step by step.</summary>
