@@ -66,8 +66,28 @@ public sealed class TablesFuelTests
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
         var picture = Draw(context);
-        Assert.Equal("TIGHT 2.6 L SHORT FOR ONE MORE LAP", picture.Lines[^1]);
-        Assert.Equal(0, picture.Count(DrawKind.Fill, picture.Style.Theme.Critical));
+        Assert.Equal("SHORT 2.6 L FOR ONE MORE LAP", picture.Lines[^1]);
+        Assert.Equal((0, 1), (picture.Count(DrawKind.Fill, picture.Style.Theme.Critical), picture.Count(DrawKind.Fill, picture.Style.Theme.Caution)));
+    }
+
+    /// <summary>With few columns there is less room for the sentence. "2.6 L" alone could be what is left.</summary>
+    [Fact]
+    public void A_sentence_that_is_cut_never_says_the_opposite()
+    {
+        var context = Tank(11.4f, 12.3f, 2.66f);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
+        var settings = new OverlaySettings { Columns = [.. new FuelOverlay().Spec.Columns.Where(column => column.Id is not ("left" or "to-go")).Select(column => new ColumnSettings { Id = column.Id, On = false })] };
+        Assert.Equal("SHORT 2.6 L", TablesStage.Draw(new FuelOverlay(), context, settings).Lines[^1]);
+    }
+
+    /// <summary>4.44 laps in the tank and 3.26 to go are 1.18, but the driver reads 4.4 and 3.3.</summary>
+    [Fact]
+    public void What_is_to_spare_is_the_difference_of_the_two_numbers_above_it()
+    {
+        var picture = Draw(Tank(4.44f, 3.26f));
+        Assert.StartsWith("4.4 3.3 ", picture.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("1.1 LAPS TO SPARE", picture.Lines[^1]);
     }
 
     /// <summary>Fuel burns unevenly round the lap, so the numbers waver a little. The words and the large number must not.</summary>
@@ -136,6 +156,7 @@ public sealed class TablesFuelTests
         var picture = Draw(Tank(11.4f, 24, known: 0));
         Assert.Equal("~ 11.4 24.0 24 L 2.91 ~ 2.87", picture.Lines[1]);
         Assert.Equal("STOP BY ~ L28", picture.Lines[^1]);
+        Assert.Equal("SHORT ~2.6 L TARGET ~ 2.66", Draw(Tank(11.4f, 12.3f, 2.66f, known: 0)).Lines[^1]);
         // After every stop on other tyres it is one again: the number must not become smaller for that.
         picture = Draw(Tank(38.8f, 60, known: 0));
         Assert.Equal(picture.Style.Hero, picture.Find("38.8").Font);
@@ -174,6 +195,21 @@ public sealed class TablesFuelTests
         var picture = Draw(context);
         Assert.Equal("STOP BY L28 4 FREE", picture.Lines[^1]);
         Assert.Equal(1, picture.Count(DrawKind.Shape, Theme.Standard.Text));
+    }
+
+    [Fact]
+    public void Tyres_that_are_gone_before_the_tank_is_empty_have_the_arrow()
+    {
+        var context = Tank(11.4f, 24);
+        TablesStage.Put(context.Race.Tyres, nameof(TyreBook.LapsLeft), Reading.Estimated(6.2f));
+        var picture = Draw(context);
+        Assert.Equal("STOP BY L28 TYRES ~ L23", picture.Lines[^1]);
+        Assert.Equal(1, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
+        // The arrow stands between the word and its number, as in front of the energy in LMU.
+        foreach (ref readonly var command in picture.List.Commands)
+            if (command.Kind == DrawKind.Shape) Assert.InRange(command.Box.X, picture.Find("TYRES").Box.Right - 2, picture.Find("L23").Left - command.Box.Width);
+        TablesStage.Put(context.Race.Tyres, nameof(TyreBook.LapsLeft), Reading.Estimated(12));
+        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
     }
 
     [Fact]
@@ -225,7 +261,7 @@ public sealed class TablesFuelTests
         var context = TablesStage.Alone(kind: SessionKind.Practice);
         Fill(context.Race.Fuel, 11.4f, float.NaN, add: float.NaN);
         var picture = Draw(context);
-        Assert.Equal("11.4 -- 2.91 2.87", picture.Lines[1]);
+        Assert.Equal("11.4 -- -- 2.91 2.87", picture.Lines[1]);
         Assert.Equal("FULL TANK 34 LAPS", picture.Lines[^1]);
     }
 

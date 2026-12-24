@@ -89,6 +89,38 @@ public sealed class TablesSectorsTests
     }
 
     [Fact]
+    public void The_driver_sees_his_place_also_when_he_is_not_among_the_best()
+    {
+        var context = TablesStage.Play(TablesStage.Script with { Player = 23 }, 420);
+        var race = context.Race;
+        var quicker = race.Standings.Mine!.Rows.ToArray().Count(row => TableParts.LastCounts(race, row.Car) && race.Laps[row.Car].Last < race.Laps[race.Me].Last);
+        Assert.True(quicker > 5, $"Only {quicker} cars are quicker.");
+        var picture = TablesStage.Draw(new SectorsOverlay(), context);
+        Assert.StartsWith($"{quicker + 1} {race.Info.Driver(race.Me)!.CarNumber} ", picture.Lines[1], StringComparison.Ordinal);
+        Assert.DoesNotContain(Rows(picture), row => row.Contains($" {race.Info.Driver(race.Me)!.CarNumber} ", StringComparison.Ordinal));
+    }
+
+    /// <summary>iRacing tells the lap time seconds after the line. That is when the driver looks.</summary>
+    [Fact]
+    public void Right_after_the_line_the_sectors_are_those_of_the_lap_that_has_just_ended()
+    {
+        const int me = 19;
+        string[]? waiting = null, known = null;
+        var overlay = new SectorsOverlay();
+        TablesStage.Play(TablesStage.Script, 420, after: context =>
+        {
+            if (known is not null || context.Race.Laps[me].All.Length < 2) return;
+            if (context.Race.Sectors.Waits(me)) waiting = Mine();
+            else if (waiting is not null) known = Mine();
+
+            string[] Mine() => TablesStage.Draw(overlay, context).Lines[1].Split(' ')[^5..];
+        });
+        Assert.Equal("--", waiting![3]);
+        Assert.Equal(waiting[..3], known![..3]);
+        Assert.Equal(Seconds(known[3]), Seconds(known[0]) + Seconds(known[1]) + Seconds(known[2]), 0.02);
+    }
+
+    [Fact]
     public void Three_on_dry_and_three_on_wet_tyres_when_there_are_both()
     {
         // Every second car of the class takes slicks early on the drying track.

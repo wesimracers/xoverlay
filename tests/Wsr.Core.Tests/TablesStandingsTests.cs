@@ -22,6 +22,16 @@ public sealed class TablesStandingsTests
         return string.Join(' ', rows.Concat(dots).OrderBy(row => row.Middle).Select(row => row.Text));
     }
 
+    /// <summary>What stands in a column of the row with this car number. The text is null when nothing does.</summary>
+    private static TableText Cell(TablePicture picture, string number, string column)
+    {
+        var (plates, cells) = (Left("number"), Left(column));
+        var y = picture.Texts.First(text => text.Text == number && text.Box.X == plates).Box.Y;
+        return picture.Texts.SingleOrDefault(text => text.Box.X == cells && text.Box.Y == y);
+
+        int Left(string id) => picture.Style.Columns.ToArray().Single(known => known.Spec.Id == id).X;
+    }
+
     private static OverlayContext Race(int player) => TablesStage.Play(TablesStage.Script with { Player = player }, 100);
 
     [Theory]
@@ -84,6 +94,22 @@ public sealed class TablesStandingsTests
                 var written = picture.Texts.Where(text => text.Box.Y == y).ToArray();
                 Assert.Equal(row.LapsDown > 0 ? $"{row.LapsDown}L" : Format.Number(buffer, row.GapToLeader, row.GapToLeader >= 99.95f ? 0 : 1).ToString(), Assert.Single(written, text => text.Box.X == gap.X).Text);
                 Assert.Equal(Format.Number(buffer, row.Interval, row.Interval >= 99.95f ? 0 : 1).ToString(), Assert.Single(written, text => text.Box.X == interval.X).Text);
+            }
+    }
+
+    [Fact]
+    public void A_quicker_class_is_no_loss_in_the_averages()
+    {
+        var context = new OverlayContext(TablesStage.Shared().Race) { Garage = true };
+        var race = context.Race;
+        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "average" }] });
+        foreach (var table in race.Standings.Classes)
+            foreach (var row in table.Rows)
+            {
+                if (row.Car == race.Me) continue;
+                var cell = Cell(picture, race.Info.Driver(row.Car)!.CarNumber, "average");
+                var seconds = double.Parse(cell.Text.Replace('\u2212', '-'));
+                Assert.Equal(table != race.Standings.Mine || Math.Abs(seconds) < 0.05 ? picture.Style.Theme.Text : seconds > 0 ? picture.Style.Theme.Loss : picture.Style.Theme.Gain, cell.Color);
             }
     }
 
@@ -199,12 +225,45 @@ public sealed class TablesStandingsTests
     [InlineData(6.4f, float.NaN, true, false, Trust.Estimated, "SAVE")]
     [InlineData(6.4f, 5.9f, true, true, Trust.Measured, "DMG")]
     [InlineData(float.NaN, float.NaN, false, false, Trust.Estimated, "NONE")]
+    [InlineData(float.NaN, 12.3f, false, false, Trust.Measured, "NONE")]
+    [InlineData(float.NaN, 12.3f, false, false, Trust.Unknown, "12L")]
     public void What_a_rival_has_to_do_next(float laps, float energy, bool saves, bool damaged, Trust trust, string expected)
     {
         var picture = TablesStage.Draw(new StandingsOverlay(), TablesStage.Shared());
         picture.List.Begin(100, 30, Rgba.Black);
         StandingsOverlay.Stop(picture.List, picture.Style, new Box(0, 0, 60, 30), RivalPlan.Unknown(0) with { LapsUntilStop = laps, EnergyLaps = energy, SavingFuel = saves, Damaged = damaged, Trust = trust }, isFresh: true);
         Assert.Equal([expected], picture.Lines);
+    }
+
+    [Fact]
+    public void His_own_stop_stands_there_too_until_he_can_go_to_the_end()
+    {
+        var context = TablesStage.Alone();
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.Available), true);
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.LapsKnown), 5);
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.LapsLeft), 9.4f);
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.Margin), -3f);
+        var picture = TablesStage.Draw(new StandingsOverlay(), context);
+        Assert.Equal("9L", Cell(picture, "7", "stop").Text);
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.Margin), 0.2f);
+        picture.Again();
+        Assert.Equal("NONE", Cell(picture, "7", "stop").Text);
+        // Outside of a race nobody has to stop.
+        Assert.Null(Cell(TablesStage.Draw(new StandingsOverlay(), TablesStage.Alone(kind: SessionKind.Practice)), "7", "stop").Text);
+    }
+
+    /// <summary>"253" says nothing at a glance, "2L" says that he is no danger.</summary>
+    [Fact]
+    public void Who_is_laps_behind_the_next_one_shows_laps_in_both_columns()
+    {
+        // The last one stands in the pits for repairs from his third lap on.
+        var context = TablesStage.Play(TablesStage.Script with { Field = [(DemoScript.Gt3, 5)], Player = 1, Plants = [new Plant(PlantKind.RepairFlag, 180, 200, 4, Strength: 420)] }, 780);
+        var race = context.Race;
+        var (row, number) = (race.Standings.Mine!.Rows[^1], race.Info.Driver(4)!.CarNumber);
+        Assert.Equal((4, 3), (row.Car, row.LapsDown));
+        var picture = TablesStage.Draw(new StandingsOverlay(), context);
+        Assert.Equal(("3L", $"{row.IntervalLaps}L"), (Cell(picture, number, "gap").Text, Cell(picture, number, "interval").Text));
+        Assert.InRange(row.IntervalLaps, 2, 3);
     }
 
     [Fact]

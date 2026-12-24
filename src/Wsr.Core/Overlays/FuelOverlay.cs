@@ -148,7 +148,6 @@ public sealed class FuelOverlay : Overlay
     /// <summary>Rounded up. A game that counts in gallons takes tenths of them.</summary>
     private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, Rgba color)
     {
-        if (float.IsNaN(plan.ToAdd)) return;
         var isGallons = plan.Kind == ResourceKind.Fuel && !style.Units.Metric;
         var amount = isGallons ? MathF.Ceiling((style.Units.Volume(plan.ToAdd) * 10) - 0.01f) / 10 : plan.ToAdd;
         WithUnit(style, list, cell, amount, isGallons ? 1 : 0, Unit(style, plan), plan.ToAdd > 0 ? color : style.Theme.Label, style.Key);
@@ -165,20 +164,23 @@ public sealed class FuelOverlay : Overlay
 
     // ---- the sentence ----
 
-    /// <summary>
-    /// Exactly one thing: what saving costs while the driver saves; else what is missing or to spare at the finish; else the
-    /// last lap on which he can stop. At the right a sign when tyres cost no time.
-    /// </summary>
+    /// <summary>The sentence, and at the right a sign when tyres cost no time.</summary>
     private void Outlook(OverlayStyle style, DisplayList list, RaceState race, ResourcePlan plan)
     {
         var line = new Line(style, list);
+        Say(ref line, style, race, plan);
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
+        if (race.Strategy.FreeTyres > 0) line.End(Shapes.Tyre, TableParts.Join(buffer, Format.Whole(number, race.Strategy.FreeTyres), " FREE"));
+    }
+
+    /// <summary>
+    /// Exactly one thing: what saving costs while the driver saves; else what is missing or to spare at the finish; else the
+    /// last lap on which he can stop.
+    /// </summary>
+    private void Say(ref Line line, OverlayStyle style, RaceState race, ResourcePlan plan)
+    {
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[24], number = stackalloc char[16], other = stackalloc char[16];
-        if (race.Strategy.FreeTyres > 0)
-        {
-            line.End(TableParts.Join(buffer, Format.Whole(number, race.Strategy.FreeTyres), " FREE"), theme.Text);
-            line.EndSign(Shapes.Tyre, style.Label.CapHeight + style.Unit, theme.Text);
-        }
         if (race.Strategy.Saving is { } bill)
         {
             line.Word("SAVING");
@@ -194,6 +196,7 @@ public sealed class FuelOverlay : Overlay
         _sentence.Take((byte)right, race.Now, right is Sentence.StopThisLap or Sentence.Nothing || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
         var unit = plan.Kind == ResourceKind.Energy ? " %" : style.Units.Metric ? " L" : " gal";
         var missing = TableParts.Join(other, Format.Number(number, Math.Max(0, InUnits(style, plan, -plan.Margin * plan.PerLap)), 1), unit);
+        missing = TableParts.Join(buffer, trust == Trust.Estimated ? "SHORT ~" : "SHORT ", missing);
         switch ((Sentence)_sentence.Value)
         {
             case Sentence.FullTank:
@@ -202,14 +205,15 @@ public sealed class FuelOverlay : Overlay
                 return;
             case Sentence.Spare or Sentence.Tight:
                 if (_sentence.Value == (byte)Sentence.Tight) line.Tag("TIGHT", theme.Caution, theme.Panel);
-                line.Number(Format.Number(number, Math.Max(0, plan.Margin), 1), trust, theme.Key, "LAPS TO SPARE");
+                // As the driver would work it out from the numbers above.
+                line.Number(Format.Number(number, Math.Max(0, Tenths(plan.LapsLeft) - Tenths(plan.LapsLeft - plan.Margin)), 1), trust, theme.Key, "LAPS TO SPARE");
                 return;
             case Sentence.ShortForOneMore:
-                line.Tag("TIGHT", theme.Caution, theme.Panel);
-                line.Number(missing, trust, theme.Key, "SHORT FOR ONE MORE LAP");
+                line.Tag(missing, theme.Caution, theme.Panel);
+                line.Word("FOR ONE MORE LAP");
                 return;
             case Sentence.Short:
-                line.Tag(TableParts.Join(buffer, "SHORT ", missing), theme.Critical, Rgba.White);
+                line.Tag(missing, theme.Critical, Rgba.White);
                 if (float.IsNaN(plan.SaveTarget)) return;
                 line.Word("TARGET");
                 line.Number(Format.Number(number, InUnits(style, plan, plan.SaveTarget), plan.Kind == ResourceKind.Fuel && !style.Units.Metric ? 3 : 2), trust, theme.Key);
@@ -224,8 +228,8 @@ public sealed class FuelOverlay : Overlay
         // Tyres that are gone before the tank is empty decide the stop.
         if (race.Tyres.LapsLeft is not { IsKnown: true, Value: var worn } || !(worn < plan.LapsLeft)) return;
         line.Word("TYRES");
+        line.First();
         line.Number(Format.With(buffer, 'L', Format.Whole(number, (int)(race.Frame.Cars[race.Me].RaceDistance + worn))), race.Tyres.LapsLeft.Trust, theme.Key);
-        line.Sign(Shapes.ChevronRight, theme.Key);
     }
 
     private static Sentence Choose(RaceState race, ResourcePlan plan, int stopBy)
@@ -250,11 +254,13 @@ public sealed class FuelOverlay : Overlay
 
     private static float InUnits(OverlayStyle style, ResourcePlan plan, float amount) => plan.Kind == ResourceKind.Fuel ? style.Units.Volume(amount) : amount;
 
-    /// <summary>Writes from the left, and signs from the right.</summary>
+    private static float Tenths(float value) => MathF.Round(value * 10, MidpointRounding.AwayFromZero) / 10;
+
+    /// <summary>Writes from the left. What does not fit any more is left out.</summary>
     private ref struct Line(OverlayStyle style, DisplayList list)
     {
-        private readonly int _y = list.Height - style.RowHeight;
-        private int _x = style.BarWidth + style.Unit, _right = list.Width - (2 * style.Unit);
+        private readonly int _y = list.Height - style.RowHeight, _right = list.Width - (2 * style.Unit);
+        private int _x = style.BarWidth + style.Unit;
 
         public void Word(string text) => Write(text, style.Label, style.Theme.Label, style.Unit);
 
@@ -272,22 +278,22 @@ public sealed class FuelOverlay : Overlay
             _x += width + (2 * style.Unit);
         }
 
-        public void Sign(int shape, Rgba color)
+        /// <summary>The arrow for what ends first.</summary>
+        public void First()
         {
             var size = style.Label.CapHeight + 2;
-            list.Shape(new Box(_x - (2 * style.Unit), _y + ((style.RowHeight - size) / 2), size, size), shape, color);
+            list.Shape(new Box(_x, _y + ((style.RowHeight - size) / 2), size, size), Shapes.ChevronRight, style.Theme.Key);
+            _x += size + style.Unit;
         }
 
-        public void End(scoped ReadOnlySpan<char> text, Rgba color)
+        /// <summary>A sign with its word at the right end.</summary>
+        public void End(int shape, scoped ReadOnlySpan<char> text)
         {
-            list.Text(new Box(_x, _y, _right - _x, style.RowHeight), text, style.Label, color, TextAlign.Right);
-            _right -= (int)MathF.Ceiling(style.Label.Measure(text)) + style.Unit;
-        }
-
-        public void EndSign(int shape, int size, Rgba color)
-        {
-            list.Shape(new Box(_right - size, _y + ((style.RowHeight - size) / 2), size, size), shape, color);
-            _right -= size + (2 * style.Unit);
+            var (size, width) = (style.Label.CapHeight + style.Unit, (int)MathF.Ceiling(style.Label.Measure(text)));
+            var left = _right - width - style.Unit - size;
+            if (left < _x) return;
+            list.Shape(new Box(left, _y + ((style.RowHeight - size) / 2), size, size), shape, style.Theme.Text);
+            list.Text(Box.FromEdges(left + size, _y, _right, _y + style.RowHeight), text, style.Label, style.Theme.Text, TextAlign.Right);
         }
 
         private void Write(scoped ReadOnlySpan<char> text, SizedFont font, Rgba color, int space)

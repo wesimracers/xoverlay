@@ -19,6 +19,8 @@ public sealed class StandingsOverlay : Overlay
     private const int FewestRows = 3;
     /// <summary>Seconds. LMU sends the energy of a rival five times a second: older than Fresh is grey. Who has won or lost a place has a small arrow for as long as News.</summary>
     private const double Fresh = 5, News = 5;
+    /// <summary>Laps until the next stop of a car that needs none.</summary>
+    private const float NoStop = float.PositiveInfinity;
     private readonly (double Until, bool Up)[] _moved = new (double, bool)[Frame.MaxCars];
     private RaceState? _race;
     private long _seen;
@@ -283,12 +285,12 @@ public sealed class StandingsOverlay : Overlay
                 case "gap": Gap(list, style, cell, race, row, index); break;
                 case "interval":
                     // He races the car ahead, not the leader.
-                    if (index > 0) Seconds(list, style, cell, race, row.Interval, me >= 0 && Math.Abs(index - me) <= 1);
+                    if (index > 0) Behind(list, style, cell, race, row.IntervalLaps, row.Interval, me >= 0 && Math.Abs(index - me) <= 1);
                     break;
-                case "stop" when race.Laps[row.Car].Finished: break;
+                case "stop" when !race.Session.IsRace || race.Laps[row.Car].Finished: break;
                 case "stop" when mine:
                     var tank = race.Energy.Limiting ? race.Energy : race.Fuel;
-                    LapsLeft(list, style, cell, tank.LapsLeft, tank.LapsKnown == 0 ? Trust.Estimated : Trust.Measured, theme.Key);
+                    LapsLeft(list, style, cell, tank.Margin >= 0 ? NoStop : tank.LapsLeft, tank.LapsKnown == 0 ? Trust.Estimated : Trust.Measured, theme.Key);
                     break;
                 case "stop": Stop(list, style, cell, race.Strategy.PlanOf(row.Car), race.Frame.SessionTime - race.Frame.Cars[row.Car].SeenAt < Fresh); break;
                 case "pit-time": PitTime(list, style, cell, race.Pits[row.Car]); break;
@@ -302,46 +304,45 @@ public sealed class StandingsOverlay : Overlay
 
     private static void Gap(DisplayList list, OverlayStyle style, Box cell, RaceState race, in StandingRow row, int index)
     {
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
-        if (index > 0 && row.LapsDown == 0)
-        {
-            Seconds(list, style, cell, race, row.GapToLeader, isKey: false);
-            return;
-        }
         if (index > 0)
         {
-            list.Text(cell, TableParts.Join(buffer, Format.Whole(number, row.LapsDown), "L"), style.Value, style.Theme.Text, TextAlign.Right);
+            Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, isKey: false);
             return;
         }
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
         // Who has finished has done that many laps, whatever the game goes on counting.
         var lap = race.Laps[row.Car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
         if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, row.Car), 2), style.Value, style.Theme.Label, TextAlign.Right);
         else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, style.Theme.Label, TextAlign.Right);
     }
 
-    /// <summary>Tenths in a race, hundredths where the best lap decides, whole seconds from a hundred on.</summary>
-    private static void Seconds(DisplayList list, OverlayStyle style, Box cell, RaceState race, float seconds, bool isKey)
+    /// <summary>Whole laps, else tenths in a race, hundredths where the best lap decides, whole seconds from a hundred on.</summary>
+    private static void Behind(DisplayList list, OverlayStyle style, Box cell, RaceState race, int laps, float seconds, bool isKey)
     {
-        Span<char> buffer = stackalloc char[16];
-        var decimals = seconds >= 99.95f ? 0 : race.Session.IsRace ? 1 : 2;
-        list.Text(cell, Format.Number(buffer, seconds, decimals), isKey ? style.ValueBold : style.Value, float.IsNaN(seconds) ? style.Theme.Off : isKey ? style.Theme.Key : style.Theme.Text, TextAlign.Right);
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
+        var text = laps > 0 ? TableParts.Join(buffer, Format.Whole(number, laps), "L") : Format.Number(buffer, seconds, seconds >= 99.95f ? 0 : race.Session.IsRace ? 1 : 2);
+        list.Text(cell, text, isKey ? style.ValueBold : style.Value, laps <= 0 && float.IsNaN(seconds) ? style.Theme.Off : isKey ? style.Theme.Key : style.Theme.Text, TextAlign.Right);
     }
 
-    /// <summary>When he must stop: "6L" measured, "~6L" our guess. Or why he may come earlier or later than that.</summary>
+    /// <summary>When he must stop: "6L" measured, "~6L" our guess, "NONE" when he can go to the end. Or why he may come earlier or later than that.</summary>
     /// <param name="isFresh">The game has told his energy a moment ago.</param>
     internal static void Stop(DisplayList list, OverlayStyle style, Box cell, in RivalPlan plan, bool isFresh)
     {
         var theme = style.Theme;
         if (plan.Damaged) TableParts.Tag(list, style, cell, "DMG", theme.Caution, theme.Panel);
         else if (plan.SavingFuel) TableParts.Tag(list, style, cell, "SAVE", theme.Line, theme.Key);
+        else if (plan.Trust != Trust.Unknown && float.IsNaN(plan.LapsUntilStop)) LapsLeft(list, style, cell, NoStop, plan.Trust, theme.Text);
         else if (!float.IsNaN(plan.EnergyLaps)) LapsLeft(list, style, cell, plan.EnergyLaps, isFresh ? Trust.Measured : Trust.Old, theme.Text);
-        else if (!float.IsNaN(plan.LapsUntilStop)) LapsLeft(list, style, cell, plan.LapsUntilStop, Trust.Estimated, theme.Text);
-        // Known, but no stop expected: he can go to the end.
-        else list.Text(cell, plan.Trust != Trust.Unknown ? "NONE" : Format.Missing, style.Label, plan.Trust != Trust.Unknown ? theme.Label : theme.Off, TextAlign.Center);
+        else LapsLeft(list, style, cell, plan.LapsUntilStop, Trust.Estimated, theme.Text);
     }
 
     private static void LapsLeft(DisplayList list, OverlayStyle style, Box cell, float laps, Trust trust, Rgba color)
     {
+        if (float.IsPositiveInfinity(laps))
+        {
+            list.Text(cell, "NONE", style.Label, style.Theme.Label, TextAlign.Center);
+            return;
+        }
         Span<char> buffer = stackalloc char[12], number = stackalloc char[10];
         TableParts.Value(list, style, cell, float.IsNaN(laps) ? Format.Missing : TableParts.Join(buffer, Format.Whole(number, (int)laps), "L"), float.IsNaN(laps) ? Trust.Unknown : trust, color, align: TextAlign.Center);
     }

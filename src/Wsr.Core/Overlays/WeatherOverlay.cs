@@ -120,8 +120,8 @@ public sealed class WeatherOverlay : Overlay
     private static void RainIn(DisplayList list, OverlayStyle style, Box cell, float seconds)
     {
         Span<char> number = stackalloc char[8];
-        var end = TableParts.Value(list, style, cell, Format.Whole(number, Math.Max(1, (int)MathF.Round(seconds / 60))), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
-        list.Text(Box.FromEdges(end + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
+        var minutes = TableParts.Value(list, style, cell, Format.Whole(number, Math.Max(1, (int)MathF.Round(seconds / 60))), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
+        list.Text(Box.FromEdges(minutes.Right + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
     }
 
     /// <summary>"DRY −1.2 s": what a lap on the other tyres would be shorter. The heading says on how many cars that rests.</summary>

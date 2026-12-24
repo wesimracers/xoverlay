@@ -89,6 +89,16 @@ public sealed class TablesInfoTests
     }
 
     [Fact]
+    public void Before_the_start_the_whole_race_is_left()
+    {
+        var grid = Draw(TablesStage.Alone(show: frame => (frame.Phase, frame.TimeRemaining) = (SessionPhase.Formation, double.NaN)));
+        Assert.Contains("LEFT", grid.Lines[0], StringComparison.Ordinal);
+        Assert.True(grid.Shows("1:00:00"));
+        var laps = Draw(TablesStage.Alone(show: frame => (frame.Phase, frame.LapLimit) = (SessionPhase.Formation, 30)));
+        Assert.Contains("TIME", laps.Lines[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Both_clocks_show_hours_and_minutes()
     {
         var picture = Draw(TablesStage.Alone(show: frame => frame.TimeOfDay = (9 * 3600) + 299));
@@ -141,6 +151,22 @@ public sealed class TablesInfoTests
         var picture = Draw(context);
         Assert.EndsWith("LIMITS", picture.Lines[0], StringComparison.Ordinal);
         Assert.EndsWith("21:07 " + expected, picture.Lines[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>The first drive-through is served. A plate that stays red until the flag warns of nothing any more.</summary>
+    [Fact]
+    public void After_a_penalty_for_track_limits_the_next_one_counts()
+    {
+        var points = 4.75f;
+        var context = TablesStage.Alone(Sim.LeMansUltimate, show: frame => frame.Cars[0].TrackLimitPoints = points);
+        context.Race.Update(context.Race.Frame, context.Race.Info with { Version = 2, Rules = new EventRules { TrackLimitAt = 5 } });
+        var picture = Draw(context);
+        Assert.True(picture.Shows("4.75/5"));
+        context.Race.Frame.Cars[0].TrackLimitPoints = points = 5.25f;
+        context.Race.Update(context.Race.Frame, context.Race.Info);
+        picture.Again();
+        Assert.EndsWith(" 5.25 /10", picture.Lines[^1], StringComparison.Ordinal);
+        Assert.Equal(0, picture.Count(DrawKind.Fill, picture.Style.Theme.Critical));
     }
 
     [Fact]

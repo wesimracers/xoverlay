@@ -44,10 +44,11 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             {
                 case "laps": Laps(list, style, cell, race); break;
                 case "time":
-                    // Over laps nobody waits for the clock, and in practice the driver wants to know how long he has been out.
-                    var countsDown = race.Session.Kind is SessionKind.Race or SessionKind.Qualifying && race.Frame.LapLimit <= 0 && !double.IsNaN(race.Session.TimeLeft);
+                    // Before the start all of it is left. Over laps nobody waits for the clock, and in practice the driver wants to know how long he has been out.
+                    var left = race.Session.Phase < SessionPhase.Racing ? race.Session.TimeLimit : race.Session.TimeLeft;
+                    var countsDown = race.Session.Kind is SessionKind.Race or SessionKind.Qualifying && race.Frame.LapLimit <= 0 && !double.IsNaN(left);
                     heading = countsDown ? "LEFT" : "TIME";
-                    Clock(list, style, cell, countsDown ? race.Session.TimeLeft : race.Session.TimeGone);
+                    Clock(list, style, cell, countsDown ? left : race.Session.TimeGone);
                     break;
                 case "game-clock": TimeOfDay(list, style, cell, race.Frame.TimeOfDay); break;
                 case "clock": TimeOfDay(list, style, cell, (float)_time.GetLocalNow().TimeOfDay.TotalSeconds); break;

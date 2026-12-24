@@ -122,9 +122,9 @@ public static class TableParts
 
     /// <summary>
     /// A number with its trust: a quiet "~" in front of estimates, old and unknown ones in grey. When it is too long for its
-    /// column it is written smaller: without its end it could be taken for another one. Returns where it ends.
+    /// column it is written smaller: without its end it could be taken for another one. Returns the place it takes.
     /// </summary>
-    public static int Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
+    public static Box Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
     {
         if (trust == Trust.Unknown) text = Format.Missing;
         var about = trust == Trust.Estimated ? (int)MathF.Ceiling(style.Value.Measure("~")) + (style.Unit / 4) : 0;
@@ -134,7 +134,7 @@ public static class TableParts
         if (about > 0) list.Text(new Box(left - about, cell.Y, about, cell.Height), "~", style.Value, style.Theme.Label);
         if (about > 0 && align == TextAlign.Center) cell = cell with { X = cell.X + about, Width = cell.Width - about };
         list.Text(align == TextAlign.Left ? cell with { X = left, Width = cell.Width - about } : cell, text, font, style.Theme.ForTrust(trust, color), align);
-        return left + width;
+        return new Box(left, cell.Y, width, cell.Height);
     }
 
     /// <summary>Puts two texts together, a number and its unit: "24" and "L".</summary>
@@ -187,10 +187,8 @@ public static class TableParts
     public static void Struck(DisplayList list, OverlayStyle style, Box cell, float seconds, int decimals)
     {
         Span<char> buffer = stackalloc char[16];
-        var text = Format.LapTime(buffer, seconds, decimals);
-        var width = Math.Min(cell.Width, (int)style.Value.Measure(text));
-        list.Text(cell, text, style.Value, style.Theme.Label, TextAlign.Right);
-        list.Fill(new Box(cell.Right - width, cell.Y + (cell.Height / 2), width, Math.Max(1, style.Unit / 3)), style.Theme.Label);
+        var place = Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), Trust.Measured, style.Theme.Label);
+        list.Fill(place with { Y = cell.Y + (cell.Height / 2), Height = Math.Max(1, style.Unit / 3) }, style.Theme.Label);
     }
 
     /// <summary>A dotted line on the border of two rows: places in between are left out.</summary>
@@ -320,7 +318,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
         Span<char> buffer = stackalloc char[12];
         var laps = (int)style.Number("average-laps");
         var difference = (_race.Me < 0 ? float.NaN : _race.Laps[_race.Me].AverageOf(laps)) - _race.Laps[car].AverageOf(laps);
-        list.Text(cell, Format.Signed(buffer, difference), style.Value, style.Theme.ForDelta(difference, 0.05f), TextAlign.Right);
+        // Another class is always quicker or slower: that is neither good nor bad.
+        list.Text(cell, Format.Signed(buffer, difference), style.Value, style.Theme.ForDelta(difference, _race.SameClass(car, _race.Me) ? 0.05f : float.PositiveInfinity), TextAlign.Right);
     }
 
     private void Rating(Box cell)
