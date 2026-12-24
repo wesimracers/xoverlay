@@ -49,8 +49,6 @@ public sealed class ChatSettings
     /// <summary>Words to hide besides the built-in insults. A star at the end stands for any ending.</summary>
     public List<string> HiddenWords = [];
     public bool ReadAloud;
-    /// <summary>Let the AI suggest or shorten replies. Sends chat text to the AI service.</summary>
-    public bool AiHelp;
 }
 
 public sealed class StreamSettings
