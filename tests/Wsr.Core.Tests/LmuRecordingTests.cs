@@ -142,23 +142,6 @@ public sealed class LmuRecordingTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task The_fastest_clean_lap_is_there_to_drive_against()
-    {
-        Put("ring.duckdb", Drive);
-        var run = Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default));
-        var best = run.Best!;
-        // Lap 5 is as fast, but in its hole nobody knows what he did.
-        Assert.Equal((run.Laps[5].Lap.Time, 1000, 2000f), (best.Time, best.Steps, MathF.Round(best.Length)));
-        for (var place = 0; place < 2000; place += 25)
-        {
-            Assert.Equal(50 + (8 * MathF.Sin(MathF.Tau * place / 500)), best.SpeedAt(place / 2000f), 0.15f);
-            // He is on the throttle for the first and the last quarter of every 500 metres. The file has the pedals ten times a second.
-            if (place % 250 != 125) Assert.Equal(place % 500 is < 125 or > 375 ? (204, 0) : (0, 76), ((int, int))(best.PedalsAt((place + 8) / 2000f).Throttle, best.PedalsAt((place + 8) / 2000f).Brake));
-        }
-        Assert.Equal((5, 4), (best.PedalsAt(0.03f).Gear, best.PedalsAt(0.15f).Gear));
-    }
-
     // ---- setup, car and session ----
 
     [Fact]

@@ -32,7 +32,7 @@ public sealed class PhrasesTests
                         if (!result.Ok) wrong.Add($"{call}: {text} {result.Complaint}");
                     }
         Assert.True(number > 400);
-        Assert.Empty(wrong);
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class PhrasesTests
                       from character in Enum.GetValues<Character>()
                       where !part.Wordings.Exists(wording => Phrases.IsFor(wording, language, character))
                       select $"{call} {language} {character}";
-        Assert.Empty(missing);
+        Assert.True(!missing.Any(), string.Join('\n', missing));
     }
 
     [Fact]
@@ -64,10 +64,10 @@ public sealed class PhrasesTests
     {
         var tooLong = new List<string>();
         foreach (var language in Enum.GetValues<Language>())
-            foreach (var call in Phrases.Calls)
+            foreach (var call in Phrases.Calls.Where(call => !call.StartsWith("sum.", StringComparison.Ordinal))) // these are only read
                 foreach (var sheet in SampleFacts.For(call, 0, Metric))
                     if (new Phrases(language, Character.Motivator, new SpeakingTime(language)).Say(call, sheet, room: 0) is { Seconds: > 5.5f } line) tooLong.Add($"{line.Text} {line.Seconds:0.0} s");
-        Assert.Empty(tooLong);
+        Assert.True(tooLong.Count == 0, string.Join('\n', tooLong));
     }
 
     [Fact]

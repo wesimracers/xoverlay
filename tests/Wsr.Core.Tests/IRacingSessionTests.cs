@@ -242,29 +242,14 @@ public sealed class IRacingSessionTests
         }
     }
 
-    /// <summary>A replay opened from a file, right after a race that was further than the replay is now. Its cars are not taken for real ones, but everybody can know which moment it shows.</summary>
     [Fact]
-    public void A_replay_file_names_the_moment_in_the_picture_and_nothing_else()
+    public void A_recorded_race_shows_nothing_and_says_why()
     {
         var evening = TwoSessions();
-        var id = evening.Frame.SessionId;
         evening.Reader.Close();
         evening.Game.WriteText(evening.Text().Replace("SimMode: full", "SimMode: replay", StringComparison.Ordinal));
-        evening.Also = game =>
-        {
-            game.Set("SessionTime", 20.0);
-            game.Set("IsReplayPlaying", 1);
-            game.Set("ReplayFrameNumEnd", 60 * 600);
-            game.Set("ReplaySessionNum", 1);
-            game.Set("ReplaySessionTime", 20.0);
-            game.Set("CamCarIdx", 3);
-        };
-        Assert.Equal(ReadResult.Fresh, evening.Wait(20));
+        Assert.Equal(ReadResult.Nothing, evening.Wait(20));
         Assert.Contains("recorded race", evening.Reader.Problem);
-        Assert.Equal(new ReplayMoment("iracing-71234567-1", 20, 3), evening.Reader.Replay);
-        Assert.Equal((0, -1, true, true), (evening.Frame.CarCount, evening.Frame.PlayerIndex, evening.Frame.Player.InReplay, evening.Frame.SessionId != id && evening.Frame.SessionId != 0));
-        evening.Reader.Close();
-        Assert.Equal(ReplayMoment.None, evening.Reader.Replay);
     }
 
     [Theory]

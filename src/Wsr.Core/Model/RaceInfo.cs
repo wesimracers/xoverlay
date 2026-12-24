@@ -47,8 +47,6 @@ public sealed record TrackInfo
 
     /// <summary>Stable key for files and learned data, for example "iracing-435".</summary>
     public string Key { get; init; } = "";
-    /// <summary>The game's own name of track and layout, as it stands in its files: "interlagos gp". Only iRacing has one.</summary>
-    public string Path { get; init; } = "";
     public string Name { get; init; } = "";
     public string Layout { get; init; } = "";
     public float LengthMetres { get; init; } = float.NaN;

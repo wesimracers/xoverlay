@@ -87,9 +87,9 @@ public sealed partial class Director
             case CommandKind.QuietEngineer: BeQuiet(race, !_quiet); return true;
             case CommandKind.ProveIt: ProveIt(); return true;
             case CommandKind.Mark: Answer(race, "radio.marked"); return true;
-            case CommandKind.Confirm: return Agree();
-            case CommandKind.Dismiss: return Refuse(race);
-            default: return false;
+            case CommandKind.Confirm: return Agree() || AskDesk(command.Kind, race);
+            case CommandKind.Dismiss: return (_pits.State != PitDeskState.Waiting && AskDesk(command.Kind, race)) || Refuse(race);
+            default: return AskDesk(command.Kind, race);
         }
     }
 
@@ -99,6 +99,19 @@ public sealed partial class Director
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
         Listen(race);
+        // "Better, the same or worse?" In the garage his words belong to the talk about the car first. What is a clear question or order goes its ordinary way, unless he was asked something.
+        var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
+        if (heard.Car is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
+        {
+            Reply(race);
+            return true;
+        }
+        // "How was it?" "Good." There is nothing in it to understand, but it is an answer. A longer one is better off with a brain.
+        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(race, CanThink && heard.Kind == HeardKind.Unsure) == true)
+        {
+            Reply(race);
+            return true;
+        }
         // "Ahead or behind?" "Behind."
         if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
         {
@@ -120,6 +133,9 @@ public sealed partial class Director
         }
     }
 
+    /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
+    public void BeginsToSpeak(RaceState race) => _desk?.BeginsToSpeak(race);
+
     private bool Ask(RaceState race, string topic)
     {
         if (!Phrases.Calls.Contains("answer." + topic)) return false;
@@ -133,16 +149,33 @@ public sealed partial class Director
             case "what-did-i-miss":
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
+            // First he feels, then he hears times.
+            case "last-lap" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             default: Answer(race, "answer." + topic); break;
         }
         return true;
     }
 
-    /// <summary>What he answers now, instead of what he was saying or has not answered yet.</summary>
-    private void Answer(RaceState race, string call, CallSubject? subject = null)
+    private bool AskDesk(CommandKind command, RaceState race)
+    {
+        if (_desk?.Handle(command, race) != true) return false;
+        Reply(race);
+        return true;
+    }
+
+    /// <summary>What the talk in the garage says to that at once. Whatever takes some thought comes a moment later, as something of his own.</summary>
+    private void Reply(RaceState race)
+    {
+        if (_desk!.TakeReplies() is { Count: > 0 } replies) Answer(race, [.. replies.Select(reply => (reply.Call, new CallSubject(-1) { Facts = reply.Facts }))]);
+    }
+
+    private void Answer(RaceState race, string call, CallSubject? subject = null) => Answer(race, [(call, subject ?? new CallSubject(-1))]);
+
+    /// <summary>What he answers now, one after the other, instead of what he was saying or has not answered yet.</summary>
+    private void Answer(RaceState race, ReadOnlySpan<(string Call, CallSubject Subject)> answers)
     {
         _answers.Clear();
-        _answers.Enqueue((call, subject ?? new CallSubject(-1)));
+        foreach (var answer in answers) _answers.Enqueue(answer);
         _askedAt = _now;
         if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
         if (_phrases is not null) SpeakAnswer(race, _settings());
@@ -164,8 +197,6 @@ public sealed partial class Director
             return false;
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
-        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race.
-        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && subject.Event.Kind == RaceEventKind.None ? race.OnScreen : race;
         try
         {
             if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
@@ -174,7 +205,7 @@ public sealed partial class Director
                 _answers.Enqueue(("missed.stops", subject));
                 if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
             }
-            if (Sentence(shown, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
+            if (Sentence(race, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
         }
         catch (Exception error)
         {
@@ -286,7 +317,7 @@ public sealed partial class Director
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
-            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree();
+            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree() || AskDesk(CommandKind.Confirm, race);
             case TapMeaning.Copy: break;
             case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
             case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;
@@ -303,7 +334,7 @@ public sealed partial class Director
     {
         if (!notice.Forget(remark))
         {
-            race.Orders.Mute(notice.Kind);
+            _off.Add(notice.Kind);
             if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
         }
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
@@ -315,7 +346,7 @@ public sealed partial class Director
     {
         if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
         if (race.Track.Busy && !_moment.Free) return;
-        var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
+        var meaning = _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss

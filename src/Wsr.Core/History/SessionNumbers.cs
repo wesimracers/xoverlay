@@ -21,12 +21,14 @@ internal readonly record struct Placed<T>(T What, float Fraction, string? Place)
 /// <summary>
 /// One session in numbers, for the summary that the engineer writes later and for people who like numbers: one file per
 /// session of more than ten laps in summaries / track / car. The unit is part of every name; what is unknown is left out.
-/// It holds no names of people. Of the setup it says only the name: the values of a bought setup must not travel this way.
+/// It holds no names of people. Of the setup it says only what the shelf calls it: neither the values nor the name of a bought setup may travel this way.
 /// </summary>
 internal sealed record SessionNumbers
 {
     public required SessionRecord Session { get; init; }
     public required RaceInfo Info { get; init; }
+    /// <summary>What the shelf calls the setup, empty when it does not know it.</summary>
+    public string Setup { get; init; } = "";
     public required LapRecord[] Laps { get; init; }
     public required PitStop[] Stops { get; init; }
     public required IReadOnlyList<RivalNumbers> Rivals { get; init; }
@@ -136,7 +138,7 @@ internal sealed record SessionNumbers
         json.WriteString("track", Session.Track);
         json.WriteString("car", Session.Car);
         json.WriteString("class", Session.Class);
-        json.WriteString("setup", Info.PlayerCar.SetupName);
+        if (Setup.Length > 0) json.WriteString("setup", Setup);
         json.WriteBoolean("fixedSetup", Info.Rules.FixedSetup);
         Known(json, "minutes", Session.Minutes);
         json.WriteEndObject();
