@@ -384,13 +384,15 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
 
     // ---- two cars ----
 
-    /// <summary>Seconds one car is in front of another in the race, whole laps included; negative when it is behind.</summary>
+    /// <summary>Seconds one car is in front of another in the race, whole laps included; negative when it is behind. Measured at this moment, whatever the table shows.</summary>
     public float Lead(int car, int other)
     {
         var laps = race.Frame.Cars[car].RaceDistance - race.Frame.Cars[other].RaceDistance;
         if (double.IsNaN(laps)) return float.NaN;
         var (behind, ahead) = laps >= 0 ? (other, car) : (car, other);
-        var seconds = race.Curves.Gap(behind, ahead).Value + ((float)Math.Floor(Math.Abs(laps)) * PaceOf(behind));
+        var seconds = race.Standings.LiveGap(behind, ahead);
+        // Side by side the game may still have the old order.
+        if (float.IsNaN(seconds)) seconds = race.Curves.Gap(behind, ahead).Value + ((float)Math.Floor(Math.Abs(laps)) * PaceOf(behind));
         return laps >= 0 ? seconds : -seconds;
     }
 

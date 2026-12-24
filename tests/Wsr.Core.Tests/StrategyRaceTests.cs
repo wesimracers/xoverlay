@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
 
@@ -204,9 +205,36 @@ public sealed class StrategyRaceTests
             {
                 if (car == race.Me || !race.SameClass(car, race.Me)) continue;
                 var laps = truth.Distance(car) - truth.Distance(race.Me);
-                Assert.Equal(laps, race.Strategy.Catch(race.Me, car).Gap / race.Pace[race.Me].Typical, 0.03);
+                // Half of the way is not quite half of the time.
+                Assert.Equal(laps, race.Strategy.Catch(race.Me, car).Gap / race.Pace[race.Me].Typical, 0.05);
             }
         });
+    }
+
+    /// <summary>With all stops made the net gap is just the gap: the measured one of this moment, also when his table shows those of the last line.</summary>
+    [Fact]
+    public void The_net_gap_starts_from_the_live_one_whatever_the_table_shows()
+    {
+        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 10)], RaceSeconds = 1500 };
+        var (live, line, simulator) = (new RaceState(NoKnowledge.Instance) { Settings = new RaceSettings { LiveGaps = true } }, new RaceState(NoKnowledge.Instance), new RaceSimulator(script));
+        var (compared, apart) = (0, 0);
+        simulator.RunUntil(1400, 1, new Frame(), frame =>
+        {
+            live.Update(frame, simulator.Info);
+            line.Update(frame, simulator.Info);
+            if (frame.SessionTime < 700 || live.Standings.Mine is not { } table || line.Standings.Mine is not { } other) return;
+            for (var i = 1; i < table.Count; i++)
+            {
+                var (car, ahead) = (table.Rows[i].Car, table.Rows[i - 1].Car);
+                if (car != live.Me && ahead != live.Me || !(table.Rows[i].Interval > 0)) continue;
+                var (sign, rival) = car == live.Me ? (1, ahead) : (-1, car);
+                Assert.Equal(sign * table.Rows[i].Interval, live.Strategy.PlanOf(rival).NetGap, 0.01f);
+                Assert.Equal(live.Strategy.PlanOf(rival).NetGap, line.Strategy.PlanOf(rival).NetGap, 0.01f);
+                compared++;
+                if (MathF.Abs(other.Rows[i].Interval - table.Rows[i].Interval) > 0.05f) apart++;
+            }
+        });
+        Assert.True(compared > 1000 && apart > 200, $"{compared} {apart}");
     }
 
     /// <summary>All start with a full tank. He comes in some laps before the others: that costs places on the road. With everybody's stops counted it costs only what it is worth.</summary>
