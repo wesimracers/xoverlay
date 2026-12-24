@@ -14,13 +14,13 @@ internal sealed record NameFacts
 
     /// <summary>Words that shops write beside car and track: series, and how a setup feels. They say nothing about where a file belongs.</summary>
     private static readonly FrozenSet<string> Beside = ("season imsa gts gt3s gt3e gtsprint gtendurance pesc impc pcc britcar creventic dtm vrse series fxd open final alt alternative bis caw qv rt hdf ldf highdownforce lowdownforce hybrid " +
-        "looser tighter loose tight balanced stable aggressive consistent pro lmgt3 hyp lap race setup setups iracing lmu new driver a b c d x and the for").Split(' ').ToFrozenSet();
+        "looser tighter loose tight balanced stable aggressive consistent sprint pro lmgt3 hyp lap race setup setups iracing lmu new driver a b c d x and the for").Split(' ').ToFrozenSet();
 
     /// <summary>Longer ones first.</summary>
     private static readonly (string Word, SetupKind Kind)[] Kinds =
     [
-        ("qualification", SetupKind.Qualifying), ("qualifying", SetupKind.Qualifying), ("qualify", SetupKind.Qualifying), ("quali", SetupKind.Qualifying), ("qual", SetupKind.Qualifying), ("endurance", SetupKind.Endurance),
-        ("enduro", SetupKind.Endurance), ("endu", SetupKind.Endurance), ("sprint", SetupKind.Race), ("race", SetupKind.Race), ("q", SetupKind.Qualifying), ("r", SetupKind.Race),
+        ("qualification", SetupKind.Qualifying), ("qualifying", SetupKind.Qualifying), ("qualify", SetupKind.Qualifying), ("quali", SetupKind.Qualifying), ("qualy", SetupKind.Qualifying), ("qual", SetupKind.Qualifying), ("endurance", SetupKind.Endurance),
+        ("enduro", SetupKind.Endurance), ("endu", SetupKind.Endurance), ("race", SetupKind.Race), ("q", SetupKind.Qualifying), ("r", SetupKind.Race),
     ];
 
     /// <summary>Id of the shop, empty when unknown.</summary>
@@ -57,6 +57,8 @@ internal sealed record NameFacts
         var setup = new SetupName { Week = downloaded is { } day ? RaceWeek.Of(year, season, week, day) : null };
         for (var i = 0; i < words.Length; i++)
             if (!taken[i] && Read(words[i], shop, setup) is { } more) (setup, taken[i]) = (more, true);
+        // Also the name of a series, so it counts only when nothing else tells more.
+        if (setup.Kind == SetupKind.Unknown && words.Contains("sprint")) setup = setup with { Kind = SetupKind.Race };
         return new NameFacts
         {
             Shop = shop, Setup = setup, Track = track?.Track, NamesSeveralTracks = track is { Track: null }, Cars = cars?.Folders ?? [], CarWords = cars?.Words ?? "",
@@ -155,8 +157,9 @@ internal sealed record NameFacts
             else if (rest.StartsWith("dry", StringComparison.Ordinal)) (isDry, rest) = (true, rest[3..]);
         }
         rest = rest.TrimStart('v');
-        // "Endu R02": a race of many hours.
+        // "Endu R02" is for a race of many hours, and "quali and race" for both, so it says nothing.
         if (setup.Kind == SetupKind.Endurance && kind == SetupKind.Race) kind = SetupKind.Endurance;
+        else if ((setup.Kind, kind) is (SetupKind.Qualifying, SetupKind.Race) or (SetupKind.Race, SetupKind.Qualifying)) kind = SetupKind.Unknown;
         if (rest.Length == word.Length || rest.Length > 2 || !rest.AsSpan().ContainsOnlyDigits()) return null;
         return setup with { Kind = kind, Safe = isSafe, Wet = isWet, Dry = isDry, Number = rest.Length > 0 ? int.Parse(rest) : setup.Number };
     }
