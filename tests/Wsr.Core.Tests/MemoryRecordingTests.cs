@@ -696,6 +696,11 @@ public sealed class MemoryRecordingTests : IDisposable
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
+        var (track, driving) = (race.Track, race.Driving);
+        text.Append($" {track.Zone} {track.Load} {track.Ready} {track.SecondsToBraking:R} {track.NextQuiet(3).StartsIn:R} {track.PitEntry:R} {track.PitExit:R} {track.Outline.Count}");
+        foreach (var corner in track.Corners) text.Append($" T{corner.Official}:{corner.BrakingStart:R}/{corner.Apex:R}/{corner.ApexSpeed:R}");
+        text.Append($" {driving.RearSlip:R} {driving.LastLap?.Time:R} {driving.LastLap?.FullThrottle:R} {driving.Slides.Count} {driving.Health.SinceLap}/{driving.Health.Laps}");
+        foreach (var pass in driving.LastPasses) text.Append($" {pass.Corner}:{pass.Time:R}/{pass.Lost:R}/{pass.BrakePoint:R}");
         return text.ToString();
     }
 

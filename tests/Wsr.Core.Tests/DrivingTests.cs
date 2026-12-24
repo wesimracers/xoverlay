@@ -523,10 +523,20 @@ public sealed class DrivingTests
     [Fact]
     public void On_ordinary_frames_nothing_is_allocated_and_whole_laps_are_left_to_the_background()
     {
+        // When another test causes a collection, the runtime counts the unused rest of this thread's buffer (up to 8 KB) as
+        // allocated, at any moment. What the code allocates comes at the same moment of every evening.
+        var moments = MomentsWithGarbage();
+        if (moments.Count > 0) moments.IntersectWith(MomentsWithGarbage());
+        Assert.Empty(moments);
+    }
+
+    private static HashSet<double> MomentsWithGarbage()
+    {
+        var moments = new HashSet<double>();
         var jobs = new Queue<Action>();
         var race = new RaceState(NoKnowledge.Instance, new Later(jobs));
         var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 12)], Player = 3, Formation = 10 });
-        var (ordinary, spent, seen, quiet) = (0, 0L, 0L, 0);
+        var (ordinary, seen, quiet) = (0, 0L, 0);
         simulator.RunUntil(420, 1 / 20.0, new Frame(), frame =>
         {
             race.Update(frame, simulator.Info);
@@ -542,11 +552,11 @@ public sealed class DrivingTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             race.Track.Update();
             race.Driving.Update();
-            spent += GC.GetAllocatedBytesForCurrentThread() - before;
+            if (GC.GetAllocatedBytesForCurrentThread() != before) moments.Add(simulator.Time);
             ordinary++;
         });
         Assert.True(ordinary > 5000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
-        Assert.Equal(0, spent);
+        return moments;
     }
 
     private sealed class Later(Queue<Action> jobs) : Util.IWorker
