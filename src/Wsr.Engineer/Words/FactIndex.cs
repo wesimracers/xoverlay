@@ -25,7 +25,6 @@ internal sealed class FactIndex
         var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
         foreach (var fact in sheet.Facts)
             if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other)) known[owner] = other;
-        var myClass = sheet.Facts.FirstOrDefault(fact => fact.Path == "me.class").Text;
         foreach (var fact in sheet.Facts)
         {
             var owner = known.Keys.Where(name => fact.Path.StartsWith(name, StringComparison.Ordinal) && fact.Path.Length > name.Length && fact.Path[name.Length] is '.' or '_').MaxBy(name => name.Length);
@@ -41,12 +40,22 @@ internal sealed class FactIndex
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
-                case "class" when fact.Text != myClass && car != 0: _classes.Add((tokens, car)); break;
+                case "class" when car != 0 || fact.Path == "me.class": _classes.Add((tokens, car)); break;
             }
         }
+        // The same number twice is the same car: the one behind may also be the one behind after a stop.
+        foreach (var name in _names.Keys) foreach (var cars in _numbers.Values) if ((cars & _names[name]) != 0) _names[name] |= cars;
         NameWorstTyre();
         HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));
+        if (Entries.Find(entry => entry.Fact.Path == "me.place") is { Fact.Value: >= 1 } mine)
+        {
+            if (mine.Fact.Value > 1 && Entries.Exists(entry => entry.Subject.HasFlag(Subject.Ahead))) Add("ahead.place", mine.Fact.Value - 1, Subject.Ahead);
+            if (Entries.Exists(entry => entry.Subject.HasFlag(Subject.Behind))) Add("behind.place", mine.Fact.Value + 1, Subject.Behind);
+        }
+
+        // Who is P4 has P3 ahead and P5 behind.
+        void Add(string path, float place, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, place, "", mine.Fact.Trust), car, Claim.None));
     }
 
     /// <summary>The worst tyre has a name too: "rear right, seventy percent" and "the worst is at seventy percent" are the same fact.</summary>
@@ -68,12 +77,20 @@ internal sealed class FactIndex
     /// <summary>A word that stands in one of the texts of the sheet.</summary>
     public bool IsGiven(string word) => _given.Contains(word);
 
+    /// <summary>The next car for position that has this place: "3.8 to P3".</summary>
+    public Subject CarsPlaced(FoundNumber number)
+    {
+        var cars = Subject.None;
+        foreach (var entry in Entries) if (entry.Fact.Kind == FactKind.Place && entry.Cars != 0 && number.Meanings is [{ Kind: FactKind.Place } place, ..] && place.Value == entry.Fact.Value) cars |= entry.Cars;
+        return cars;
+    }
+
     /// <summary>The cars with this number, or null when the sheet has none. The driver's own car gives <see cref="Subject.None"/>.</summary>
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
 
-    /// <summary>A class other than the driver's that starts at this token, "GT3".</summary>
+    /// <summary>A class that starts at this token, "GT3". The driver's own has no cars.</summary>
     public (Subject Cars, int Length)? ClassAt(List<Token> tokens, int at)
     {
         var found = Subject.None;

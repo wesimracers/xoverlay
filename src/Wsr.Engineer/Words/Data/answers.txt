@@ -367,8 +367,8 @@ es    any  Aún no tengo un plan. Necesito algunas vueltas limpias.
 [answer.rejoin] 1
 ? stop.now_place
 en    calm  If you stop now, you come out {stop.now_place}. | If you stop now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
-en    warm  Stop now and you come out {stop.now_place}. | Stop now and you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
-en    tough Stop now, you're out {stop.now_place}. | Stop now and you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
+en    warm  Stopping now, you come out {stop.now_place}. | Stopping now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
+en    tough If you stop now, {stop.now_place}. | If you stop now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
 pt-BR calm  Se parar agora, volta em {stop.now_place}. | Se parar agora, volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
 pt-BR warm  Parando agora, você volta em {stop.now_place}. | Parando agora, você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
 pt-BR tough Se parar agora, {stop.now_place}. | Se parar agora, volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
