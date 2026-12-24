@@ -57,23 +57,6 @@ public static class Hearing
         return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English)) : heard;
     }
 
-    /// <summary>
-    /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it. Null when there is none or more
-    /// than one, when it was about another car, or when only vague words speak for it: "where am I losing time" is not about his place,
-    /// and "the car slides at the back" not about the one behind.
-    /// </summary>
-    public static string? Nearest(string said, Language language)
-    {
-        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk;
-        var lexicon = Lexicon.For(language);
-        List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
-        var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
-        // A number asks for something particular: "what if I stop three laps later".
-        if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
-        var topic = TopicOf(words & ~(aside | Word.He));
-        return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
-    }
-
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
     public static IReadOnlyList<string> RacingWords(Language language) => [.. Lexicon.For(language)["racing-words"].Select(word => Lexicon.Variant(word, language))];
 
@@ -91,12 +74,10 @@ public static class Hearing
             var topic = (core & ~(Word.Stop | Word.Quiet | Word.Tell | Word.Every | (every ? Word.Laps : Word.None))) switch { Word.None => "", Word.Gap => "gap", var about => TopicOf(about) };
             return topic is null || (numbers.Count > 0 && !every) ? Heard.Unsure : new Heard(HeardKind.StopOrder, topic);
         }
-        // "When is the rain coming?" asks, "tell me when it rains" orders.
-        if ((core & (Word.Every | Word.Tell)) == 0) core &= ~Word.When;
-        if ((core & Word.Every) != 0 || ((core & Word.Tell) != 0 && ((core & Word.When) != 0 || numbers.Count > 0)))
+        if ((core & (Word.Every | Word.When)) != 0 || (core & Word.Tell) != 0 && numbers.Count > 0)
             return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
-        if ((numbers.Count > 0 && core != Word.Check) || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
+        if (numbers.Count > 0 || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
         if ((core & Word.Final) != 0)
         {
             if ((core & Word.Tell) != 0) return new Heard(HeardKind.Order, "", new Order(OrderWhen.LastLap));
@@ -166,8 +147,7 @@ public static class Hearing
     private static float? Seconds(FoundNumber number) => number.Can(FactKind.Seconds) ? ValueOf(number, FactKind.Seconds) : number.Bare ? (float)number.Meanings[0].Value : null;
 
     /// <summary>What all words together mean, or null when one of them means nothing to us.</summary>
-    /// <param name="lenient">Passes over words that mean nothing to us.</param>
-    private static Word? Meanings(List<Item> items, Lexicon lexicon, bool lenient = false)
+    private static Word? Meanings(List<Item> items, Lexicon lexicon)
     {
         var found = Word.None;
         for (var at = 0; at < items.Count;)
@@ -179,7 +159,7 @@ public static class Hearing
                 foreach (var pattern in lexicon.Patterns("hear." + word.ToString().ToLowerInvariant()))
                     if (pattern.Match(items, at, []) - at is var matched && matched > length) (best, length) = (word, matched);
             }
-            if (!lenient && ((length == 0 && items[at].Number is null) || lexicon.Patterns("hear.other").Any(pattern => pattern.Match(items, at, []) - at > length))) return null;
+            if ((length == 0 && items[at].Number is null) || lexicon.Patterns("hear.other").Any(pattern => pattern.Match(items, at, []) - at > length)) return null;
             found |= best;
             at += Math.Max(1, length);
         }
