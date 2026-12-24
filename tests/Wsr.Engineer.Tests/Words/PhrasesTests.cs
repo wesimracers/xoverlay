@@ -28,7 +28,7 @@ public sealed class PhrasesTests
                     {
                         // Another one of the six sets for every sentence.
                         var sheet = SampleFacts.For(part, number++ % SampleFacts.Sets, Metric);
-                        var result = new SentenceCheck(language, sheet).Check(agree.Agree(text, sheet), brief: text == wording.Short);
+                        var result = new SentenceCheck(language, sheet, isOurs: true).Check(agree.Agree(text, sheet), brief: text == wording.Short);
                         if (!result.Ok) wrong.Add($"{call}: {text} {result.Complaint}");
                     }
         Assert.True(number > 400);

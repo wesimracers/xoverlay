@@ -7,12 +7,11 @@ namespace Wsr.Core.Race;
 public sealed partial class TrackModel
 {
     /// <summary>Clean laps after which the corners are fixed, and after which they are not looked for again, in later sessions either.</summary>
-    internal const int FirstLaps = 2;
-    private const int EnoughLaps = 5;
+    private const int FirstLaps = 2, EnoughLaps = 5;
     /// <summary>Samples before a lap that may still be needed: its first corner begins on the straight before the line.</summary>
     private const int BeforeTheLap = 1500;
     /// <summary>A lap the game calls invalid still shows how the driver gets round.</summary>
-    internal const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow
+    private const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow
         | LapMarks.TrackChanged;
     /// <summary>m/s2. A lap that never pushes the car harder to the side says nothing about what is hard. Road cars in the rain still reach 6.</summary>
     private const float LeastForce = 5;
