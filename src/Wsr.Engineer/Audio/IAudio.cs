@@ -30,18 +30,18 @@ public interface ISpeaker
     void Configure(string deviceId, float volume, bool radio);
 
     /// <summary>
-    /// Adds sound (16 bit, mono) to the end of what is playing. Returns where it ends on the clock of <see cref="Heard"/>.
+    /// Adds sound (16 bit, mono, whole samples) to the end of what is playing. Returns where it ends on the clock of <see cref="Heard"/>.
     /// A whole clip starts at once, a stream when 0.2 s of it have arrived.
     /// </summary>
     TimeSpan Play(ReadOnlySpan<byte> pcm, int sampleRate);
 
-    /// <summary>All sound really heard since the app started. Stands still while nothing plays, never starts again at zero.</summary>
+    /// <summary>How much of the played sound was really heard since the app started, clicks not counted. Stands still in every pause, never starts again at zero.</summary>
     TimeSpan Heard { get; }
 
     /// <summary>Silence at once; forgets everything not played yet and returns <see cref="Heard"/>.</summary>
     TimeSpan Stop();
 
-    /// <summary>Until everything added so far was heard, stopped, or given up because there is no working speaker.</summary>
+    /// <summary>Until nothing is left to be heard, sound added meanwhile included: all was heard, stopped, or given up because no speaker works.</summary>
     Task WhenSilentAsync(CancellationToken stop);
 
     /// <summary>The short knock of the talk button: high when it goes down, low when it is let go.</summary>

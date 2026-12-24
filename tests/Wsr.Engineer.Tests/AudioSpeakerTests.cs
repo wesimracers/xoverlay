@@ -101,6 +101,46 @@ public sealed class AudioSpeakerTests
         Assert.StartsWith("Another program keeps the speaker for itself", speaker.Problem, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(SoundException.NotFound, "is not connected")]
+    [InlineData(SoundException.PulledOut, "is not connected")]
+    [InlineData(SoundException.InUse, "Another program keeps the chosen speaker")]
+    [InlineData(0x1234, "does not work")]
+    public async Task Why_the_default_speaker_talks_instead_is_said_truly(int code, string words)
+    {
+        var pc = new FakeSound { Plugged = { "desk", "headset", "usb" }, Faults = { ["headset"] = code } };
+        var speaker = Make(pc);
+        speaker.Configure("headset", 1, radio: false);
+        speaker.Play(Tones.Bytes(Tones.Sine(500, 0.2)), 24000);
+        await speaker.WhenSilentAsync(Never);
+        Assert.Contains(words, speaker.Problem, StringComparison.Ordinal);
+        await Tones.Until(() => pc.Open == 0, "the speaker is closed");
+        // Whoever chooses another one does not read about the old one any more.
+        speaker.Configure("usb", 1, radio: false);
+        Assert.Equal("", speaker.Problem);
+        // When the default does not work either, that is the problem.
+        speaker.Configure("headset", 1, radio: false);
+        pc.Faults["desk"] = SoundException.InUse;
+        speaker.Play(Tones.Bytes(Tones.Sine(500, 0.2)), 24000);
+        await speaker.WhenSilentAsync(Never);
+        Assert.StartsWith("Another program keeps the speaker for itself", speaker.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task After_a_busy_moment_of_the_PC_a_stop_becomes_quick_again()
+    {
+        var pc = new FakeSound { Plugged = { "desk" }, Stalls = 5 };
+        var speaker = Make(pc);
+        speaker.Play(Tones.Bytes(Tones.Sine(500, 1)), 24000);
+        for (var talk = 1; talk <= 7; talk++)
+        {
+            await Tones.Until(() => pc.Opened == talk && pc.Open == 0, "the speaker is closed");
+            speaker.Click(down: true);
+        }
+        // Milliseconds written ahead: so long he goes on talking after a stop.
+        Assert.Equal([60, 140, 120, 100, 80, 60, 60], pc.FirstWrites.Take(7).Select(count => count / 24));
+    }
+
     [Fact]
     public async Task A_driver_that_hangs_holds_nobody_up_and_gets_no_second_voice()
     {

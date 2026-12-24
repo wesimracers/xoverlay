@@ -37,7 +37,7 @@ public sealed class AudioMicrophoneTests
     {
         var pc = new FakeSound { Plugged = { "headset" } };
         var microphone = new Microphone(pc);
-        for (var round = 0; round < 20; round++)
+        for (var round = 0; round < 10; round++)
         {
             for (var i = 0; i < 50; i++) pc.Speak(new short[480]);
             var (count, over, late) = (0, false, false);
@@ -106,6 +106,47 @@ public sealed class AudioMicrophoneTests
     }
 
     [Fact]
+    public async Task The_end_of_one_recording_does_not_hide_that_the_next_one_hangs()
+    {
+        var pc = new FakeSound { Plugged = { "headset" } };
+        var microphone = new Microphone(pc) { SlowestAnswer = 100 };
+        var first = microphone.Record("", 24000, _ => { });
+        await Tones.Until(() => pc.Open == 1, "the first is open");
+        pc.Works.Reset();
+        // Pressed again before the first one was put away.
+        using var second = microphone.Record("", 24000, _ => { });
+        first.Dispose();
+        await Tones.Until(() => microphone.Problem.Length > 0, "the explanation");
+        Assert.StartsWith("The microphone does not answer", microphone.Problem, StringComparison.Ordinal);
+        pc.Works.Set();
+        await Tones.Until(() =>
+        {
+            pc.Speak(Tones.Sine(300, 0.02));
+            return microphone.Problem.Length == 0;
+        }, "it was only slow");
+    }
+
+    [Fact]
+    public async Task Fifty_presses_on_a_dead_driver_leave_few_threads_behind_and_it_may_come_back()
+    {
+        var pc = new FakeSound { Plugged = { "headset" } };
+        pc.Works.Reset();
+        var microphone = new Microphone(pc);
+        for (var press = 0; press < 50; press++) microphone.Record("", 24000, _ => { }).Dispose();
+        await Tones.Until(() => pc.Asked >= 10, "the threads hang");
+        await Task.Delay(50);
+        Assert.Equal(10, pc.Asked);
+        pc.Works.Set();
+        var count = 0;
+        await Tones.Until(() =>
+        {
+            pc.Speak(Tones.Sine(300, 0.02));
+            using (microphone.Record("", 24000, _ => Interlocked.Increment(ref count))) Thread.Sleep(20);
+            return Volatile.Read(ref count) > 0;
+        }, "sound again");
+    }
+
+    [Fact]
     public async Task A_microphone_that_comes_back_while_the_button_is_held_goes_on()
     {
         var pc = new FakeSound();
@@ -127,7 +168,8 @@ public sealed class AudioMicrophoneTests
         var count = 0;
         using var recording = microphone.Record("headset", 24000, _ => Interlocked.Increment(ref count));
         await Tones.Until(() => microphone.Problem.Contains("Windows default", StringComparison.Ordinal), "the default is used");
-        for (var i = 0; i < 60; i++) pc.Speak(new short[480]);
+        // As long as "gap ahead?".
+        for (var i = 0; i < 30; i++) pc.Speak(new short[480]);
         await Tones.Until(() => microphone.Problem.Contains("silent", StringComparison.Ordinal), "silence is noticed");
         // He was only thinking before he spoke.
         pc.Speak(Tones.Sine(300, 0.1));

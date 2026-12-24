@@ -17,7 +17,7 @@ public sealed class AudioMixerTests
         {
             _mixer = mixer;
             mixer.SpeakerChanged();
-            Run(0.12);
+            Run(0.22);
             Sound.Clear();
         }
 
@@ -125,7 +125,7 @@ public sealed class AudioMixerTests
     }
 
     [Fact]
-    public void A_stream_waits_for_a_reserve_and_for_a_larger_one_after_it_broke_off()
+    public void A_stream_waits_for_a_reserve_and_for_a_larger_one_until_the_internet_is_good_again()
     {
         var mixer = Clean();
         var room = new Room(mixer);
@@ -145,6 +145,13 @@ public sealed class AudioMixerTests
         var normal = Tones.LargestJump([.. room.Sound.TakeLast(50)]) + 1500;
         Assert.InRange(Tones.LargestJump(room.Run(1.5)), 0, normal);
         Assert.InRange(Start(), 0.2, 0.25);
+        for (var sentence = 0; sentence < 7; sentence++)
+        {
+            // These end the way people end a sentence.
+            mixer.Add(Tones.Bytes(new short[Rate / 20]), Rate);
+            room.Run(1);
+            Assert.InRange(Start(), 0.1, sentence < 5 ? 0.25 : 0.15);
+        }
     }
 
     [Fact]
@@ -158,29 +165,14 @@ public sealed class AudioMixerTests
     }
 
     [Fact]
-    public void Samples_cut_in_half_by_the_internet_are_put_together_again()
+    public void Half_a_sample_at_the_end_of_a_clip_does_not_turn_the_next_one_into_noise()
     {
-        var sound = Tones.Sine(440, 0.6);
-        var bytes = Tones.Bytes(sound);
-        var (whole, cut) = (Clean(), Clean());
-        var (roomWhole, roomCut) = (new Room(whole), new Room(cut));
-        whole.Add(bytes, Rate);
-        TimeSpan end = default;
-        for (var at = 0; at < bytes.Length;)
-        {
-            var length = Math.Min(bytes.Length - at, at == 0 ? 1 : 4801);
-            end = cut.Add(bytes.Slice(at, length), Rate);
-            at += length;
-        }
-        Assert.Equal(0.6, end.TotalSeconds, 4);
-        Assert.Equal(roomWhole.Run(1), roomCut.Run(1));
-        // A half left over from a stopped stream must not turn the next sentence into noise.
-        cut.Add(bytes[..4801], Rate);
-        cut.Stop();
-        cut.Add(bytes, Rate);
-        var next = roomCut.Run(1);
-        Assert.InRange(Tones.Strength([.. next.Skip(Rate / 5).Take(Rate / 5)], 440), 0.1, 1);
-        Assert.InRange(Tones.LargestJump(next), 0, 6000);
+        var mixer = Clean();
+        var room = new Room(mixer);
+        var tone = Tones.Bytes(Tones.Sine(440, 0.5));
+        mixer.Add(tone[..^1], Rate);
+        mixer.Add(tone, Rate);
+        Assert.InRange(Tones.Strength([.. room.Run(1).Skip(Rate * 6 / 10).Take(Rate * 3 / 10)], 440), 0.25, 0.35);
     }
 
     [Fact]
@@ -231,10 +223,46 @@ public sealed class AudioMixerTests
         _ = new Room(mixer);
         mixer.Add(Tones.Bytes(Tones.Sine(300, 0.5)), Rate);
         mixer.SpeakerChanged();
-        var sound = new short[Rate / 5];
+        var sound = new short[Rate * 3 / 10];
         mixer.Render(sound);
-        Assert.InRange(Level.Peak(sound.AsSpan(0, Rate * 9 / 100)), 0, 1);
-        Assert.True(Level.Peak(sound.AsSpan(Rate / 10)) > 5000);
+        Assert.InRange(Level.Peak(sound.AsSpan(0, Rate * 19 / 100)), 0, 1);
+        Assert.True(Level.Peak(sound.AsSpan(Rate / 5)) > 5000);
+    }
+
+    [Fact]
+    public void A_new_speaker_in_mid_sentence_wakes_up_first_and_misses_nothing()
+    {
+        var mixer = Clean();
+        var room = new Room(mixer);
+        var end = mixer.Add(Tones.Bytes(Tones.Sine(300, 2)), Rate);
+        room.Run(0.5);
+        mixer.SpeakerChanged();
+        var next = new short[Rate * 2];
+        mixer.Render(next);
+        Assert.InRange(Level.Peak(next.AsSpan(0, Rate * 19 / 100)), 0, 1);
+        var loud = room.Sound.Concat(next).Count(sample => Math.Abs((int)sample) > 200) / (double)Rate;
+        Assert.InRange(loud, 1.93, 2);
+        mixer.Report(next.Length, room.Now);
+        Assert.Equal(end, mixer.Heard(room.Now));
+    }
+
+    [Fact]
+    public void A_volume_that_was_changed_in_silence_counts_from_the_first_click()
+    {
+        var mixer = new Mixer();
+        mixer.Set(0, radio: false);
+        mixer.SpeakerChanged();
+        mixer.Click(down: true);
+        var sound = new short[Rate / 10];
+        mixer.Render(sound);
+        Assert.Equal(0, Level.Peak(sound));
+        // A volume that is no number is silence, not the end of all sound.
+        mixer.Set(float.NaN, radio: false);
+        mixer.Set(1, radio: false);
+        mixer.SpeakerChanged();
+        mixer.Click(down: true);
+        mixer.Render(sound);
+        Assert.InRange(Level.Peak(sound), 4000, 14000);
     }
 
     [Fact]
