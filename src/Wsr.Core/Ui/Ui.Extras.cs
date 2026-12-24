@@ -159,7 +159,7 @@ public sealed partial class Ui
             var box = new Box(_popupBox.X + Px(4) + (i % across * cell), _popupBox.Y + Px(4) + (i / across * cell), cell, cell).Inset(Px(4));
             var touch = Interact(HashCode.Combine(id, i), box, focusable: false);
             List.Fill(box, Rgba.Rgb(Palette[i]), Px(4));
-            if (touch.Hover) FocusRing(box, Px(4));
+            if (touch.Hover) List.Stroke(box.Inset(-Px(2)), UiTheme.Strong, Px(2), Px(6));
             if (!touch.Clicked) continue;
             _picked = (id, i);
             ClosePopup();
