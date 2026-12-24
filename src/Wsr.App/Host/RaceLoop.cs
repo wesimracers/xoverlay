@@ -201,7 +201,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     private void Publish(double now)
     {
-        Log.Info($"worst step {_worstStep * 1000:0.000}");
         _nextStatus = now + 1;
         var info = _race.Info;
         _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
@@ -214,7 +213,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>One broken part must never take the others down.</summary>
     private static void Try(string what, Action action)
     {
-        var began = Stopwatch.GetTimestamp();
         try
         {
             action();
@@ -223,7 +221,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Log.Error(what, error);
         }
-        if (Stopwatch.GetElapsedTime(began).TotalMilliseconds is > 1.5 and var took) Log.Info($"slow {what}: {took:0.00} ms");
     }
 
     public void Dispose()

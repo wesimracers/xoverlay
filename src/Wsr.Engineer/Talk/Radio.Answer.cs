@@ -2,6 +2,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -34,7 +35,8 @@ public sealed partial class Radio
         Settle();
         try
         {
-            if (Hearing.Understand(question.Text, _language) is { Kind: not HeardKind.Unsure } heard && await DirectAsync(heard, question)) _story.Asked(question.Text);
+            var heard = Hearing.Understand(question.Text, _language) with { Car = GarageWords.Read(question.Text, _language) };
+            if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }

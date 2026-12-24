@@ -1,0 +1,281 @@
+using Wsr.Core.Demo;
+using Wsr.Core.History;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Setup;
+using Wsr.Core.Setup.Cars;
+using Wsr.Core.Util;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Garage;
+using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Tests.GarageTests;
+
+/// <summary>A race that was really driven and kept, and the talk about it afterwards.</summary>
+public sealed class GarageRaceTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsr-garage-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly RaceMemory _memory;
+    private readonly RaceSimulator _truth;
+    private readonly RaceState _race;
+    private readonly AppSettings _settings = new();
+    private readonly StageLine _line = new();
+    private readonly GarageDesk _desk;
+    private readonly Director _director;
+    private readonly Frame _frame = new();
+    private bool _isOut;
+
+    public GarageRaceTests()
+    {
+        _memory = new RaceMemory(_folder, RunAtOnce.Instance);
+        _memory.Apply(_settings);
+        _truth = new RaceSimulator(DemoScript.Busy with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 9)], Player = 8, RaceSeconds = 1500, Seed = 7 });
+        _race = new RaceState(_memory.Knowledge);
+        var lab = new SetupLab(_memory.Knowledge, new CarLibrary(), RunAtOnce.Instance);
+        _desk = new GarageDesk(lab, () => _settings, archive: _memory) { Hears = true };
+        _director = new Director(_line, new StageDesk(), () => _settings, _desk);
+    }
+
+    public void Dispose()
+    {
+        _memory.Dispose();
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
+    private void Run(double seconds, double step = 0.2) => _truth.RunUntil(_truth.Time + seconds, step, _frame, frame =>
+    {
+        frame.Player.Beside = SideBySide.Clear;
+        if (_isOut) (frame.Player.Driving, frame.Player.InGarage) = (false, true);
+        _memory.Before(_race, frame, _truth.Info);
+        _race.Update(frame, _truth.Info);
+        _memory.After(_race);
+        _line.Step(_race.Now);
+        _director.Watch(_race);
+    });
+
+    /// <summary>To the flag, and out of the car.</summary>
+    private void Race()
+    {
+        for (var i = 0; i < 400 && !(_race.Me >= 0 && _race.Laps[_race.Me].Finished); i++) Run(10);
+        Assert.True(_race.Laps[_race.Me].Finished);
+        Run(20);
+        _isOut = true;
+        _line.Heard.Clear();
+    }
+
+    private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English) with { Car = GarageWords.Read(words, Language.English) }, _race);
+
+    private string Heard => string.Join('\n', _line.Heard.Select(heard => heard.Text));
+
+    // ---- the talk ----
+
+    [Fact]
+    public void In_the_garage_he_asks_how_it_was_and_then_tells_what_the_numbers_say()
+    {
+        Race();
+        Run(40);
+        Assert.Equal("How was it?", Heard);
+        Assert.True(Tell("Good."));
+        Run(60);
+        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
+        Assert.StartsWith("P two, two places gained since the start.", _line.Heard[1].Text, StringComparison.Ordinal);
+        Assert.Contains("behind the winner.", _line.Heard[2].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Whoever_cannot_answer_hears_it_without_being_asked()
+    {
+        _desk.Hears = false;
+        Race();
+        Run(80);
+        Assert.Equal(["debrief.result", "race.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
+    }
+
+    [Fact]
+    public void His_own_question_is_answered_at_once_and_he_is_not_asked_any_more()
+    {
+        Race();
+        Assert.True(Tell("How was my race?"));
+        Run(60);
+        Assert.DoesNotContain("debrief.ask", _line.Heard.Select(heard => heard.Call.Name));
+        Assert.StartsWith("P two", Heard, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Nobody_is_named_in_it_and_a_brain_gets_the_race_beside_the_picture_of_now()
+    {
+        Race();
+        Run(40);
+        var picture = _desk.Knows.Picture(_race, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false)).ToJson();
+        Assert.Contains("\"bill\":{\"behind_s\"", picture, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && picture.Contains(driver.Name, StringComparison.Ordinal));
+        var part = RaceStory.Part(_memory.NumbersOf(_memory.Newest(1)[0]), "rivals", 0, 5, new Units(true, true)).ToJson();
+        Assert.Contains("usual_time", part, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && part.Contains(driver.Name, StringComparison.Ordinal));
+    }
+
+    // ---- the text beside the numbers ----
+
+    private static readonly Chosen<IBrain> Nobody = new(null, "", "");
+
+    private Task<string> Text(SummaryWriter writer, Chosen<IBrain> brain) => writer.TextAsync(_memory.Newest(1)[0], _memory.NumbersOf(_memory.Newest(1)[0])!, _settings, brain, CancellationToken.None);
+
+    [Fact]
+    public async Task Without_a_brain_the_summary_is_plain_and_useful_in_every_language()
+    {
+        Race();
+        var writer = new SummaryWriter(_memory, RunAtOnce.Instance);
+        foreach (var (language, good, next) in new[] { ("en", "What was good", "For next time"), ("pt-BR", "O que foi bom", "Pra próxima vez"), ("pt-PT", "O que foi bom", "Para a próxima vez"), ("es-ES", "Lo que salió bien", "Para la próxima vez"), ("es-419", "Lo que salió bien", "Para la próxima vez") })
+        {
+            _settings.Engineer.Language = language;
+            var text = await Text(writer, Nobody);
+            Assert.Contains(good, text, StringComparison.Ordinal);
+            Assert.Contains(next, text, StringComparison.Ordinal);
+            Assert.Contains("P4", text, StringComparison.Ordinal);
+            Assert.InRange(text.Length, 300, 1200);
+            Assert.DoesNotContain("{", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Of_what_a_brain_writes_only_that_stays_what_the_numbers_show()
+    {
+        Race();
+        var brain = new Pen("""
+            good: You went from {race.start_place} to {race.place}, a strong drive. Your best lap was a 1:32.0.
+            time: Most of the {bill.behind_s} to the winner is {bill.most}. You lost forty seconds in the pits.
+            next: Look at your braking {corner_1.where}, there are {corner_1.lost_s} in it.
+            """);
+        var text = await Text(new SummaryWriter(_memory, RunAtOnce.Instance), new Chosen<IBrain>(brain, "deep", ""));
+        Assert.Contains("a strong drive", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("1:32.0", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("in the pits", text, StringComparison.Ordinal);
+        Assert.Contains("Look at your braking in turn 11", text, StringComparison.Ordinal);
+        // What it has left out comes from the fixed sentences.
+        Assert.Contains("What went wrong", text, StringComparison.Ordinal);
+        Assert.Contains("Incidents: 5 points in 15 laps.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.Got.Contains(driver.Name, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_summary_is_written_when_he_stands_and_never_while_he_drives_and_goes_with_its_session()
+    {
+        Race();
+        var writer = new SummaryWriter(_memory, RunAtOnce.Instance);
+        // The others are still coming home: gaps and places are not certain yet.
+        writer.Look(_settings, Nobody, drives: false);
+        Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
+        Run(200);
+        writer = new SummaryWriter(_memory, RunAtOnce.Instance);
+        writer.Look(_settings, Nobody, drives: true);
+        Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
+        writer.Look(_settings, Nobody, drives: false);
+        var session = _memory.Newest(1)[0];
+        Assert.True(SpinWait.SpinUntil(() => _memory.HasSummary(session), 5000));
+        var folder = Path.GetDirectoryName(Path.Combine(_folder, "summaries", session.Numbers[0]))!;
+        Assert.Equal([".json", ".txt"], Directory.EnumerateFiles(folder).Select(Path.GetExtension).Order());
+        Assert.Contains("Demo Park", ((Wsr.Core.Ui.Pages.IPastRaces)_memory).SummaryOf(session), StringComparison.Ordinal);
+        _memory.Erase(session);
+        Assert.Empty(Directory.EnumerateFiles(folder));
+        Assert.Equal("", _memory.SummaryOf(session));
+    }
+
+    [Fact]
+    public void With_the_switch_off_nothing_is_written()
+    {
+        _settings.SetupLab.Summaries = false;
+        Race();
+        Run(200);
+        new SummaryWriter(_memory, RunAtOnce.Instance).Look(_settings, Nobody, drives: false);
+        Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
+    }
+
+    // ---- questions on another day ----
+
+    private RadioSetup Reader(IBrain brain) => new(new EngineerParts(new(null, "", ""), new(brain, "deep", ""), new(null, "", ""), new(null, "", ""), new(null, "", ""), ""), new Mute(), _settings.Engineer, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false));
+
+    [Fact]
+    public async Task On_another_day_any_lap_and_any_rival_of_a_race_can_be_asked_about()
+    {
+        Race();
+        Run(200);
+        var session = _memory.Newest(1)[0];
+        Assert.NotNull(_memory.RecordingOf(session));
+        using var talk = new PastRaceTalk(_memory);
+        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}. Lap nine took {me_laps.lap_9_time}. Lap forty was slower.", "That's all I can see."]);
+        var answer = await talk.AskAsync(session, "What was my best lap?", Reader(brain));
+        // As something to read: numbers in digits.
+        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9]\\. Lap 9 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
+        Assert.Contains("rival_1", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("is over", brain.LastRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
+        // The next question goes on with the same talk, and the race is not read again.
+        File.Delete(_memory.RecordingOf(session)!);
+        Assert.Matches("1:[0-9]{2}", await talk.AskAsync(session, "And again?", Reader(new Planned(["""tool:list_laps {"car":"me","count":3}""", "It was {me_laps.best_lap_time}."]))));
+    }
+
+    [Fact]
+    public async Task Without_a_recording_the_numbers_have_to_do_and_what_they_do_not_know_he_does_not_say()
+    {
+        Race();
+        Run(200);
+        var session = _memory.Newest(1)[0];
+        File.Delete(_memory.RecordingOf(session)!);
+        using var talk = new PastRaceTalk(_memory);
+        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap five was a disaster, 2:31.7.", "That's all I can see."]);
+        var answer = await talk.AskAsync(session, "How was lap three?", Reader(brain));
+        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
+        Assert.Contains("there is none any more", brain.LastRequest, StringComparison.Ordinal);
+        // Nothing at all to say: then he says that.
+        Assert.Contains((await talk.AskAsync(session, "Who was at fault?", Reader(new Planned(["Number 38 hit you on purpose.", "It was number 38."])))).TrimEnd('.'), new[] { "I don't know that", "I can't tell you that" });
+    }
+
+    [Fact]
+    public async Task When_he_begins_to_drive_a_question_about_an_old_race_ends()
+    {
+        Race();
+        Run(200);
+        using var talk = new PastRaceTalk(_memory);
+        var asked = talk.AskAsync(_memory.Newest(1)[0], "How was it?", Reader(new Silent()));
+        await Task.Delay(300);
+        Assert.False(asked.IsCompleted);
+        talk.Tidy(drives: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+    }
+
+    /// <summary>Its service never answers.</summary>
+    private sealed class Silent : IBrain
+    {
+        public string Provider => "silent";
+        public IReadOnlyList<string> Recommended(bool quick) => [];
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
+        public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
+
+        public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop)
+        {
+            await Task.Delay(Timeout.Infinite, stop);
+            yield break;
+        }
+    }
+
+    /// <summary>A brain that always writes the same, and remembers what it was given.</summary>
+    private sealed class Pen(string text) : IBrain
+    {
+        public string Got { get; private set; } = "";
+        public string Provider => "test";
+        public IReadOnlyList<string> Recommended(bool quick) => [];
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
+        public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
+
+        public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop)
+        {
+            Got = request.Rules + string.Concat(request.History.OfType<RaceFacts>().Select(facts => facts.Json));
+            await Task.Yield();
+            yield return new BrainText(text);
+            yield return new BrainDone(StopReason.Finished, new BrainTurn("", "", text, [], default));
+        }
+    }
+}

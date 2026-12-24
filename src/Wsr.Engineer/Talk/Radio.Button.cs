@@ -220,7 +220,7 @@ public sealed partial class Radio
             if (driver is not { IsPaceCar: false, IsSpectator: false }) continue;
             if (driver.ClassName.Length > 0 && !words.Contains(driver.ClassName)) words.Add(driver.ClassName);
             if (_setup.Rules.Names && driver.CarIndex != race.Me && race.SameClass(driver.CarIndex, race.Me))
-                rivals.Add((Math.Abs(race.Standings.PlaceOf(driver.CarIndex) - race.Standings.PlaceOf(race.Me)), driver.Name));
+                rivals.Add((Math.Abs(race.Frame.Cars[driver.CarIndex].ClassPosition - race.Frame.PlayerCar.ClassPosition), driver.Name));
         }
         return [.. words, .. rivals.OrderBy(rival => rival.Away).Select(rival => rival.Name).Take(MostNames)];
     }
