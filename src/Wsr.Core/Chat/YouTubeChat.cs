@@ -263,7 +263,10 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
                 case "tombstone": to.Remove(item.Text("id")); break;
                 case "userBannedEvent": to.RemoveAuthor(what.Get("userBannedDetails").Get("bannedUserDetails").Text("channelId")); break;
                 case "chatEndedEvent": over = true; break;
-                case var kind: to.Add(Message(item, what, kind, earlier)); break;
+                case var kind:
+                    var message = Message(item, what, kind, earlier);
+                    if (message.Text.Length + message.Paid.Length > 0) to.Add(message);
+                    break;
             }
         }
         return over;

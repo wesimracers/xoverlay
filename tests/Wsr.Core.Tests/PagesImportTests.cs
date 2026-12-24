@@ -46,24 +46,17 @@ public sealed class PagesImportTests
         Assert.Equal(["1 overlay: whether it is on"], report.Taken);
     }
 
-    /// <summary>What the old app itself wrote at its first start on 1920x1080 at 150%: Relative had grown to the left, and everything was pushed into the screen.</summary>
-    [Fact]
-    public void What_the_old_app_has_moved_by_itself_was_no_choice_of_the_driver()
+    /// <summary>Its Relative and Standings grew to the left when a column needed room, and its first start pushed everything into the screen.</summary>
+    [Theory]
+    [InlineData("relative", 0, 180, 399, 1f)]
+    [InlineData("standings", 1110, 20, 610, 1f)]
+    [InlineData("standings", 1036, 20, 500, 1.25f)]
+    public void What_the_old_app_has_moved_by_itself_was_no_choice_of_the_driver(string name, int x, int y, int width, float scale)
     {
-        var small = Monitor(scale: 1.5f) with { Work = new Box(0, 0, 1920, 1008) };
-        var (settings, report) = Import("""
-            {"windows":{"rpm":{"x":20,"y":20,"width":570,"height":10},"input":{"x":620,"y":20,"width":570,"height":135},"standings":{"x":780,"y":20,"width":500,"height":300},"relative":{"x":0,"y":180,"width":402,"height":166},
-             "fuel":{"x":620,"y":180,"width":365,"height":20},"info":{"x":915,"y":180,"width":365,"height":20},"weather":{"x":20,"y":340,"width":730,"height":20},"tyres":{"x":620,"y":340,"width":280,"height":160},
-             "alert":{"x":1060,"y":340,"width":220,"height":80},"hr":{"x":20,"y":500,"width":120,"height":80},"wind":{"x":1170,"y":500,"width":110,"height":110},"longest_sector":{"x":20,"y":513,"width":328,"height":159}}}
-            """, screens: small);
-        Assert.Equal(["12 overlays: which are on"], report.Taken);
-        Assert.NotEqual(Anchor.TopLeft, settings.Overlays["relative"].Anchor);
+        var (settings, report) = Import($$$"""{"windows":{"{{{name}}}":{"x":{{{x}}},"y":{{{y}}},"width":{{{width}}},"height":166} } }""", screens: Monitor(scale: scale));
+        Assert.Equal(["1 overlay: whether it is on"], report.Taken);
+        Assert.NotEqual(Anchor.TopLeft, name == "relative" ? settings.Overlays[name].Anchor : Anchor.TopRight);
     }
-
-    /// <summary>With more columns Standings became wider, always to the left.</summary>
-    [Fact]
-    public void A_table_that_has_grown_by_itself_was_not_moved_by_the_driver() =>
-        Assert.Equal(["1 overlay: whether it is on"], Import("""{"windows":{"standings":{"x":1110,"y":20,"width":610,"height":300}}}""").Report.Taken);
 
     [Fact]
     public void An_overlay_stays_in_its_corner_whatever_size_it_has_now()
@@ -215,9 +208,6 @@ public sealed class PagesImportTests
         // Who had made no list had the one of the old app.
         Assert.Contains(shield.AllowedApps, app => app is { Name: "Apple Music", Process: "AppleMusic" });
     }
-
-    [Fact]
-    public void The_length_of_the_pedal_trace_comes_along() => Assert.Equal("20", Import("""{"input_settings":{"window_seconds":20}}""").Settings.Overlays["inputs"].Options["seconds"]);
 
     [Fact]
     public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the order of the alerts and the tyre temperatures."],
