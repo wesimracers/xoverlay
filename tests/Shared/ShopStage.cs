@@ -206,6 +206,8 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     public void Dispose()
     {
         Desk.Dispose();
+        // An add-on that still runs ends on another thread, and then its last words are written.
+        SpinWait.SpinUntil(() => !View.AddOns.Any(one => one.IsRunning), 10_000);
         Directory.Delete(Root, recursive: true);
     }
 
