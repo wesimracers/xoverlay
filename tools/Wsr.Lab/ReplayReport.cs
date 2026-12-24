@@ -64,7 +64,18 @@ internal static class ReplayReport
         race.End();
         costs.Sort();
         Console.WriteLine($"race thread: {costs[costs.Count / 2]:F1} us per frame, 99 of 100 below {costs[costs.Count * 99 / 100]:F1} us; worker {worker.Total.TotalMilliseconds / seconds:F2} ms per second");
-        Run(RecordingFolder.All(folder).Single().FullName, "");
+        var file = RecordingFolder.All(folder).Single().FullName;
+        Run(file, "");
+        foreach (var step in new[] { 0, 0.05, 0.1, 0.2, 10, 0, 0.05, 0.1, 0.2, 10 })
+        {
+            var clock = Stopwatch.StartNew();
+            using var replay = new ReplayReader(file) { Step = step };
+            var opened = clock.Elapsed.TotalMilliseconds;
+            var again = new RaceState(replay.Knowledge);
+            var frames = 0;
+            replay.Feed(again, new Frame(), each: _ => frames++);
+            Console.WriteLine($"step {step}: {frames} frames in {clock.Elapsed.TotalMilliseconds:F0} ms, opened in {opened:F1} ms, my laps {string.Join(' ', again.Laps[again.Me].All.ToArray().Select(lap => lap.Time.ToString("F3")))} fuel {again.Fuel.PerLap:F4}");
+        }
         Directory.Delete(folder, recursive: true);
         return 0;
     }

@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -60; WSR_EVENINGS=3000 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -150
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -20; dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=iracing time=1800 | grep -v "live "; dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=lmu time=1800 | grep -v "live "; nproc; cat /proc/cpuinfo | grep "model name" | head -1
