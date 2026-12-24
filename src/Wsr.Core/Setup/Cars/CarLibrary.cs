@@ -5,7 +5,7 @@ namespace Wsr.Core.Setup.Cars;
 
 /// <summary>
 /// The cars of iRacing and LMU: our facts, and on top of them those the user has written into a file of his own. Asking is
-/// quick and possible from any thread; files are only touched by the constructor, <see cref="ReadOwn"/> and <see cref="LookAgain"/>.
+/// quick and possible from any thread; files are only touched by the constructor and by <see cref="ReadOwn"/>.
 /// </summary>
 public sealed class CarLibrary : ICarLibrary
 {
@@ -13,9 +13,6 @@ public sealed class CarLibrary : ICarLibrary
     private static readonly JsonDocumentOptions Forgiving = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private readonly string _ownFile;
     private volatile CarReader _cars = null!;
-    /// <summary>When the file that was read had been written. Default = it could not be opened.</summary>
-    private DateTime _ownFrom;
-    private long _nextLook;
 
     /// <param name="ownFile">"my-cars.json" in the data folder. Empty = only our facts.</param>
     public CarLibrary(string ownFile = "")
@@ -36,19 +33,9 @@ public sealed class CarLibrary : ICarLibrary
     /// </param>
     public CarFacts? Find(string carPath) => _cars.Find(carPath);
 
-    /// <summary>For a page beside which he works in his file: reads it again when it has changed since the last time. Call it with every drawing: the disk is asked four times a second at most.</summary>
-    public void LookAgain()
-    {
-        const int pause = 250;
-        if (_ownFile.Length == 0 || Environment.TickCount64 < _nextLook) return;
-        _nextLook = Environment.TickCount64 + pause;
-        if (File.GetLastWriteTimeUtc(_ownFile) != _ownFrom) ReadOwn();
-    }
-
     /// <summary>Reads the user's file again, after he has changed it. A mistake in it never costs one of our facts.</summary>
     public void ReadOwn()
     {
-        if (_ownFile.Length > 0) _ownFrom = File.GetLastWriteTimeUtc(_ownFile);
         using var stream = typeof(CarLibrary).Assembly.GetManifestResourceStream("cars.json")!;
         var ours = JsonDocument.Parse(stream).RootElement;
         var problem = "";
@@ -63,7 +50,7 @@ public sealed class CarLibrary : ICarLibrary
             _cars = new CarReader(ours, null);
         }
         if (problem.Length > 0) _cars.Problems.Add(problem);
-        if (Problems.Count > 0 && _ownFrom != default) Log.Warn($"own car facts: {Problems.Count} entries cannot be used");
+        if (Problems.Count > 0) Log.Warn($"own car facts: {Problems.Count} entries cannot be used");
     }
 
     /// <summary>The user's file, made with an explained example when there is none yet. For a button that opens it in the editor.</summary>
@@ -95,9 +82,7 @@ public sealed class CarLibrary : ICarLibrary
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Error("reading the user's car facts", error);
-            // His editor may be writing it at this moment. The next look tries again.
-            _ownFrom = default;
-            problem = $"{name} cannot be opened right now. Close it in other programs, then it is read by itself.";
+            problem = $"{name} cannot be opened right now. Close it in other programs and try again.";
         }
         return null;
     }

@@ -13,6 +13,14 @@ public static class ButtonWords
         [("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage"),
         ("what-was-that", "what was that?"), ("what-did-i-miss", "what did I miss?")];
 
+    /// <summary>What a question or an order is about: "gap ahead" for "gap-ahead". A topic without words of its own keeps its name.</summary>
+    public static string TopicOf(string id)
+    {
+        foreach (var (known, title) in Questions)
+            if (known == id) return title;
+        return id;
+    }
+
     /// <summary>"Button 8", "Hat up", "Ctrl + F5", "Side button back".</summary>
     public static string NameOf(InputId input) => input.Kind switch
     {
