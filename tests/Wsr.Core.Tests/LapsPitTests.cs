@@ -377,6 +377,35 @@ public sealed class LapsPitTests
         Assert.Equal(15, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.2);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_crew_is_not_done_because_the_driver_gets_out(bool comesBack)
+    {
+        var stage = LapsStage.Started(1);
+        var (inside, wishes) = (true, PitService.AllTyres | PitService.Fuel);
+        stage.Cockpit = player =>
+        {
+            stage.Frame.Known = inside ? KnownFacts.PitRequest : KnownFacts.None;
+            player.Driving = inside;
+            if (inside) (player.PitRequest, player.PitServiceActive, player.InPitStall) = (wishes, stage.Cars[0].Stands, stage.Cars[0].Stands);
+        };
+        stage.RunTo(3.5);
+        stage.Stop(0, 20, () =>
+        {
+            inside = false;
+            stage.Run(10);
+            Assert.True(stage.Race.Pits.CrewAtWork);
+            inside = comesBack;
+            stage.Run(5);
+            wishes = PitService.None;
+        });
+        stage.Run(3);
+        Assert.False(stage.Race.Pits.CrewAtWork);
+        Assert.Equal((1, comesBack ? 1 : 0), (stage.Count(RaceEventKind.ServiceStarted), stage.Count(RaceEventKind.ServiceFinished)));
+        if (comesBack) Assert.Equal(25, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.3);
+    }
+
     [Fact]
     public void A_repair_known_before_the_box_is_not_work_yet()
     {
