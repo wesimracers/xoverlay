@@ -243,6 +243,68 @@ public sealed class CockpitNowTests
         Assert.Equal(NowKind.None, Now(stage).Kind);
     }
 
+    /// <summary>Six laps long any lap is as good as the other: that is news once, not ten minutes.</summary>
+    [Fact]
+    public void The_stop_window_is_told_when_it_opens()
+    {
+        var (stage, lit) = (Running(), 0);
+        var lap = stage.Frame.PlayerCar.Lap;
+        Window(stage.Race.Strategy, (lap + 1, lap + 4));
+        stage.Run(60 * 6, () =>
+        {
+            if (Now(stage).Kind != NowKind.StopWindow) return;
+            lit++;
+            Assert.Equal((lap + 1, lap + 4f), (Now(stage).Before, Now(stage).Value));
+            Assert.Equal(lap + 1, stage.Frame.PlayerCar.Lap);
+        });
+        Assert.InRange(lit * stage.Step, 19, 21);
+    }
+
+    /// <summary>He may have good reasons to stay out until his stop. Whoever hears the same for half an hour does not listen any more.</summary>
+    [Fact]
+    public void Better_tyres_are_told_once_and_again_when_they_pay_clearly_more()
+    {
+        var stage = Running();
+        NextLook(stage.Race.Weather) = double.MaxValue;
+        Assert.InRange(LitWith(1.2f), 19, 21);
+        Assert.Equal(0, LitWith(0.1f));
+        Assert.Equal(0, LitWith(2));
+        Assert.InRange(LitWith(2.3f), 19, 21);
+        // His own tyres are the better ones for a while: the next time it is news again.
+        Assert.Equal(0, LitWith(-0.5f));
+        Assert.InRange(LitWith(0.6f), 19, 21);
+
+        double LitWith(float gain)
+        {
+            var lit = 0;
+            Tyres(stage.Race.Weather, new Crossover { Better = gain > 0 ? TyreKind.Wet : TyreKind.Dry, Gain = gain, Cars = 5, Trust = Trust.Measured });
+            stage.Run(180, () => lit += Now(stage).Kind == NowKind.OtherTyres ? 1 : 0);
+            return lit * stage.Step;
+        }
+    }
+
+    /// <summary>The stop window opens, and three seconds later a faster car comes.</summary>
+    [Fact]
+    public void What_a_faster_car_has_covered_is_told_when_it_has_passed()
+    {
+        var stage = Running((Faster, -0.05));
+        Window(stage.Race.Strategy, (stage.Frame.PlayerCar.Lap, stage.Frame.PlayerCar.Lap + 4));
+        var seen = new List<NowKind>();
+        stage.Run(90, () => seen.Add(Now(stage).Kind));
+        var car = seen.IndexOf(NowKind.FasterBehind);
+        Assert.InRange(seen[..car].Count(kind => kind == NowKind.StopWindow) * stage.Step, 1, 5);
+        Assert.InRange(seen[car..].Count(kind => kind == NowKind.StopWindow) * stage.Step, 19, 21);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_nextLook")]
+    private static extern ref double NextLook(WeatherTrend weather);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Crossover")]
+    private static extern void Tyres(WeatherTrend weather, Crossover crossover);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Window")]
+    private static extern void Window(StrategyDesk desk, (int, int) window);
+
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Plan")]
     private static extern void Plan(StrategyDesk desk, StopOption? plan);
 

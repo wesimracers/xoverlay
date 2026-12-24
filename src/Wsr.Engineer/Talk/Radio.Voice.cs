@@ -86,7 +86,9 @@ public sealed partial class Radio
             }
             while (_press is { } press) await press.Over;
             var prepared = _prepared is { } early && ReferenceEquals(early.Call.Facts, call.Facts) ? early : null;
-            var isReady = prepared is { Line: { } made, Clip: not null } && (call.Line is null || call.Line.Text == prepared.Fixed) && made.Seconds <= call.Room + 0.3f;
+            // The sentence that the director has chosen for this moment always fits, other words may be longer.
+            var isReady = prepared is { Line: { } made, Clip: not null } && (call.Line is null || call.Line.Text == prepared.Fixed)
+                && (call.Line?.Text == made.Text || made.Seconds <= call.Room + 0.3f);
             var line = isReady ? prepared!.Line : call.Line ?? _phrases.Say(call.Name, call.Facts, call.Room);
             if (line is null || _race.Clock > call.Until || (urgency > 1 && (_onAir is not null || _question is not null)))
             {

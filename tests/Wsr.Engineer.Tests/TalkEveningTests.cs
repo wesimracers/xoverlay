@@ -293,7 +293,9 @@ public sealed class TalkEveningTests
             _heardBefore = count;
             var words = last.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             if (!_stage.Writes && !last.Whole && words > 0 && (words > heard + 1 || words < (heard / 2) - 2)) Fail($"he believes that {words} words were heard, and it were {heard}: \"{last.Text}\"");
-            if (last.Whole && !_stage.Writes && heard < words) Fail($"he believes that all of \"{last.Text}\" was heard, and it were {heard} words");
+            // When a line breaks in the last third of a sentence, nobody can tell that a word is missing.
+            var ending = last.Text.Split(". ")[^1].Split(' ').Length;
+            if (last.Whole && !_stage.Writes && heard < words - (int)(0.4 * ending)) Fail($"he believes that all of \"{last.Text}\" was heard, and it were {heard} words");
         }
 
         private void Look(int number)

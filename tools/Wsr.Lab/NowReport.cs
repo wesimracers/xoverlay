@@ -71,12 +71,14 @@ internal static class NowReport
         private OverlayStyle? _style;
         private string _kind = "", _text = "", _words = "";
         private double _since, _shortest = double.PositiveInfinity;
-        private int _paints, _paintsWhileBusy;
+        private int _paints, _paintsWhileBraking;
+        private bool _hasPedals;
         private long _pixels, _boxes;
 
         public void Look(OverlayContext context, string kind)
         {
             var race = context.Race;
+            _hasPedals |= race.Frame.Player.Brake > 0;
             if (_style is null || !ReferenceEquals(_info, race.Info)) (_info, _style) = (race.Info, CockpitStage.Dress(overlay, race.Info));
             (_now, _before) = (_before, _now);
             var (width, height) = overlay.Measure(context, _style);
@@ -86,7 +88,7 @@ internal static class NowReport
             if (!_dirty.IsEmpty)
             {
                 _paints++;
-                _paintsWhileBusy += race.Track.Busy ? 1 : 0;
+                _paintsWhileBraking += race.Track.Load == 3 ? 1 : 0;
                 _pixels += _dirty.Area;
                 _boxes += _dirty.Count;
             }
@@ -123,7 +125,7 @@ internal static class NowReport
         {
             var (lit, paints) = (_kinds.Sum(kind => kind.Value.Seconds), Math.Max(1.0, _paints));
             Console.WriteLine($"{title}: lit {lit / minutes / 0.6:F0}% of the time, the shortest {_shortest:F1} s");
-            Console.WriteLine($"  {_paints / minutes:F1} repaints a minute ({_paintsWhileBusy} of {_paints} while he was busy), {_boxes / paints:F1} places and {_pixels / paints:F0} pixels each");
+            Console.WriteLine($"  {_paints / minutes:F1} repaints a minute ({(_hasPedals ? $"{_paintsWhileBraking} of {_paints} while he braked" : "nobody knows how many while he braked: there are no pedals in it")}), {_boxes / paints:F1} places and {_pixels / paints:F0} pixels each");
             foreach (var (kind, (count, seconds)) in _kinds.OrderByDescending(kind => kind.Value.Seconds))
                 Console.WriteLine($"  {kind,-22} {count,4} times, {count / minutes * 60,5:F1} an hour, {seconds / count,5:F1} s each");
         }

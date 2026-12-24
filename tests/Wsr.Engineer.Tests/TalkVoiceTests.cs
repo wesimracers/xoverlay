@@ -74,6 +74,20 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
+    public void What_cannot_wait_for_a_better_place_uses_the_clip_that_is_on_its_way()
+    {
+        var stage = new TalkStage();
+        stage.Mouth.FirstSound = 1.5;
+        var call = new Call("box.now", stage.Facts, Room: 0, Line: new Line("box.now", 0, "Box this lap. Fuel and tyres.", [], 2));
+        stage.Radio.Prepare(call);
+        stage.Run(1.3);
+        stage.Radio.Say(call);
+        stage.UntilSilent();
+        Assert.InRange(stage.Speaker.Words[0].At, 1.5, 1.6);
+        Assert.Single(stage.Mouth.Made);
+    }
+
+    [Fact]
     public void A_shorter_form_than_the_prepared_one_is_said_as_it_is()
     {
         var stage = new TalkStage();
