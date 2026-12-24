@@ -76,19 +76,17 @@ internal static class ScoutReport
     private static void Planted(Tape tape, float longer)
     {
         const int fewest = 20;
-        if (tape.Times.Count(time => tape.CountAt(time) >= fewest) < tape.Times.Count / 20)
+        var moments = tape.Times.Where(time => time >= tape.Times[0] + Warm && time <= tape.Times[^1] - Patience && tape.CountAt(time) >= fewest).ToArray();
+        if (moments.Length < tape.Times.Count / 20)
         {
             Console.WriteLine($"slippery, {longer:P0} planted: not tried, there are hardly ever {fewest} cars on track");
             return;
         }
         var random = new Random(2);
         var (found, before, again) = (new List<double>(), 0, 0);
-        for (var n = 0; n < Starts;)
+        for (var n = 0; n < Starts; n++)
         {
-            var at = tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - Patience));
-            var patch = new SlowPatch(at, random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
-            if (tape.CountAt(patch.At) < fewest) continue;
-            n++;
+            var patch = new SlowPatch(moments[random.Next(moments.Length)], random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
             var race = new RaceState(NoKnowledge.Instance);
             var (seen, arrived, news) = (double.NaN, double.NaN, new HashSet<double>());
             tape.Play(race, patch.At - Warm + 100, patch.At + Patience, frame =>
