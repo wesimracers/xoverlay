@@ -15,24 +15,6 @@ internal static class Garbage
         Assert.True(rounds[^1] == 0, $"{string.Join(", ", rounds)} bytes");
     }
 
-    /// <summary>
-    /// Of ten times the same work, once nothing is new any more. After a whole evening of tests the translator has a long list
-    /// to work through first. Only for tests that run alone, see <see cref="Undisturbed"/>.
-    /// </summary>
-    public static long OnceTranslated(Action work)
-    {
-        var least = long.MaxValue;
-        for (var round = 0; round < 1500 && least > 0; round++)
-        {
-            if (round > 2) Thread.Sleep(20);
-            least = Math.Min(least, Of(() =>
-            {
-                for (var i = 0; i < 10; i++) work();
-            }));
-        }
-        return least;
-    }
-
     public static long Of(Action work)
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
