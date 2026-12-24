@@ -55,7 +55,7 @@ internal sealed class Parts : IDisposable
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, demo || played is not null ? null : memory.Comeback);
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);

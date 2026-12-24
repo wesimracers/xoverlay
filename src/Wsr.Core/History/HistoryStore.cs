@@ -6,7 +6,7 @@ namespace Wsr.Core.History;
 
 /// <summary>
 /// The past sessions, one file each. They are read only when somebody wants to see them, newest first and in portions; who
-/// was there is read when a session is opened, because it is most of the file. Lists are replaced as a whole.
+/// was there and what became of the race is read when a session is opened, because it is most of the file. Lists are replaced as a whole.
 /// </summary>
 public sealed class HistoryStore(string folder, IWorker worker)
 {
@@ -21,7 +21,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
     /// <summary>False while more are being read.</summary>
     public bool IsComplete => _complete;
 
-    /// <summary>Newest first, without the people. The first call starts the reading.</summary>
+    /// <summary>Newest first, as <see cref="SessionRecord.Short"/>. The first call starts the reading.</summary>
     public IReadOnlyList<SessionRecord> All
     {
         get
@@ -52,8 +52,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
     public void Add(SessionRecord record, Func<SessionRecord, SessionRecord>? complete = null) => worker.Run(() =>
     {
         if (complete is not null) record = complete(record);
-        // The first time it is stored in this run of the app: whatever is there was noted by an earlier one.
-        if (_before.Id != record.Id) _before = (record.Id, Read(PathOf(record.Id)) ?? (record.EventKey.Length == 0 ? null : Newest(5).FirstOrDefault(known => known.IsAbout(record.Id, record.EventKey, record.SessionIndex))));
+        if (_before.Id != record.Id) _before = (record.Id, record.EventKey.Length == 0 ? null : Newest(5).FirstOrDefault(known => known.Id != record.Id && known.IsAbout(record.Id, record.EventKey, record.SessionIndex)));
         if (_before.Earlier is { } earlier) record = record.After(earlier);
         try
         {
@@ -64,7 +63,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
             Log.Error("saving a session", error);
         }
         if (_opened?.Id == record.Id) _opened = record;
-        _all = [.. _all.Where(known => known.Id != record.Id).Append(record with { People = [] }).OrderByDescending(known => known.Id, StringComparer.Ordinal)];
+        _all = [.. _all.Where(known => known.Id != record.Id).Append(record.Short()).OrderByDescending(known => known.Id, StringComparer.Ordinal)];
     });
 
     public void Erase(string id) => worker.Run(() =>
@@ -98,7 +97,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
         foreach (var old in files.Skip(MostFiles)) RecordingFolder.TryDelete(old);
         var next = files.Take(MostFiles).Where(file => last is null || string.CompareOrdinal(file, last) < 0).Take(AtOnce).ToList();
         var known = _all.Select(record => record.Id).ToHashSet();
-        _all = [.. _all, .. next.Select(Read).OfType<SessionRecord>().Where(record => !known.Contains(record.Id)).Select(record => record with { People = [] })];
+        _all = [.. _all, .. next.Select(Read).OfType<SessionRecord>().Where(record => !known.Contains(record.Id)).Select(record => record.Short())];
         if (next.Count < AtOnce) _complete = true;
         else worker.Run(() => ReadFrom(next[^1]));
     }

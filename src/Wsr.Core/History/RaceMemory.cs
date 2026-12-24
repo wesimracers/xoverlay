@@ -1,7 +1,9 @@
+using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
+using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -15,7 +17,8 @@ namespace Wsr.Core.History;
 public sealed class RaceMemory : IPastRaces, IDisposable
 {
     private const int LeastLapsForNumbers = 11, MostReports = 30;
-    private const double ReportSeconds = 120, EntryEvery = 300;
+    /// <summary>Seconds. After the driver's own flag the others come home one after the other, so the entry is brought up to date more often for a while.</summary>
+    private const double ReportSeconds = 120, EntryEvery = 300, EntryAfterFlag = 10, FlagFor = 180;
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly SessionNotes _notes = new();
@@ -23,30 +26,35 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private long _seenEvent;
     private RaceInfo _present = RaceInfo.Empty;
     private int _me;
-    private double _nextEntry;
+    private double _nextEntry, _homeSince = double.NaN;
+    /// <summary>The entry of the running race was written after the driver had finished it.</summary>
+    private volatile bool _hasResult;
     private volatile IReadOnlyDictionary<string, long>? _files;
     private volatile bool _keep = true, _numbers = true;
 
-    /// <param name="time">For the tests.</param>
-    public RaceMemory(string folder, IWorker worker, TimeProvider? time = null)
+    public RaceMemory(string folder, IWorker worker)
     {
         (_folder, _worker) = (folder, worker);
         Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
-        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker, time);
+        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker);
         History = new HistoryStore(Path.Combine(folder, "history"), worker);
         Marks = new DriverMarks(folder, worker);
-        Comeback = new Comeback(Recorder, worker, time) { Each = race => _notes.Follow(race, _keep), Done = GoOn };
     }
 
     public KnowledgeStore Knowledge { get; }
     public Recorder Recorder { get; }
     public HistoryStore History { get; }
     public DriverMarks Marks { get; }
-    /// <summary>Brings the running session back after a restart of the app.</summary>
-    public Comeback Comeback { get; }
 
-    /// <summary>Without the one that is running: it has an entry too, but so far only for the case that the PC fails.</summary>
-    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
+    /// <summary>What the engineer has said in the running session, and how smooth it was. Asked on the race thread for every entry; whoever knows it puts it here at the start.</summary>
+    public Func<IReadOnlyList<CallNote>>? Calls { get; set; }
+    public Func<SmoothnessReport?>? Smoothness { get; set; }
+
+    /// <summary>The driver wants the data of his races kept.</summary>
+    public bool Keeps => _keep;
+
+    /// <summary>Without the one that is running: it has an entry too, but until the driver has finished only for the case that the PC fails.</summary>
+    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
     bool IPastRaces.IsComplete => History.IsComplete;
     SessionRecord? IPastRaces.Open(string id) => History.Open(id);
     RecorderStatus IPastRaces.Recording => Recorder.Status;
@@ -146,6 +154,25 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         }
     });
 
+    public void SavePicture(string name, Surface picture, Action<bool> done) => _worker.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(Reports);
+            Png.Save(Path.Combine(Reports, name + ".png"), picture);
+            done(true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("saving a picture", error);
+            done(false);
+        }
+        finally
+        {
+            picture.Dispose();
+        }
+    });
+
     public void Apply(AppSettings settings)
     {
         Recorder.Set(settings.Recording.On, Math.Max(100, settings.Recording.MaxTotalMb) * 1048576L);
@@ -175,22 +202,26 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
         Recorder.After(race);
+        FollowFlag(race);
         if (race.Now < _nextEntry) return;
-        _nextEntry = race.Now + EntryEvery;
+        _nextEntry = race.Now + (race.Now - _homeSince < FlagFor ? EntryAfterFlag : EntryEvery);
         Store(race);
     }
 
-    /// <summary>The race state is where an earlier run of the app has left it. What happened then has been noted then.</summary>
-    private void GoOn(RaceState race, DateTimeOffset began)
+    /// <summary>The first entry after the driver's own flag waits until the game has published his last lap.</summary>
+    private void FollowFlag(RaceState race)
     {
-        _notes.BeganAt(began);
-        (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
+        const double lastLapComesAfter = 5;
+        var home = race.Session.IsRace && race.Me >= 0 && race.Laps[race.Me].Finished;
+        if (home != double.IsNaN(_homeSince)) return;
+        (_homeSince, _hasResult) = (home ? race.Now : double.NaN, false);
+        if (home) _nextEntry = race.Now + lastLapComesAfter;
     }
 
     /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
     private void Mark(RaceState race)
     {
-        var clip = RecordingFolder.ClipFor(DateTimeOffset.Now);
+        var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
         Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
         _nextEntry = 0;     // into the entry at once
@@ -223,13 +254,16 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private void Store(RaceState race)
     {
         if (!_notes.Counts(race)) return;
-        var (record, session) = (_notes.Record(race), race.Info.SessionId);
+        var (record, session) = (_notes.Record(race) with { Calls = Calls?.Invoke() ?? [], Smoothness = Smoothness?.Invoke() }, race.Info.SessionId);
+        var make = race.Session.IsRace && _notes.Me >= 0 ? RaceBills.Of(race, _notes.Me, _notes.ClassPlaceOf) : static () => [];
+        IReadOnlyList<RaceBill> bills = [];
         var numbers = _numbers && _notes.Me >= 0 && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
         var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
         if (numbers is not null) record = record with { Numbers = [path] };
-        History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)] });
+        History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)], Bills = bills = make() });
+        _hasResult = race.Now >= _homeSince;
         CountFiles();
-        if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(), keepOld: false));
+        if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(bills), keepOld: false));
     }
 
     /// <summary>
