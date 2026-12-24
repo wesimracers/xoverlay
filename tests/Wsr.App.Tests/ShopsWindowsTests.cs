@@ -177,8 +177,9 @@ public sealed class ShopsWindowsTests : IDisposable
     {
         var mine = Directory.CreateDirectory(Path.Combine(_stage.Root, "my setups")).FullName;
         var folder = Directory.CreateDirectory(Path.Combine(_stage.Desk.AddOnFolder, "shop-example")).FullName;
+        // As Notepad saves it: the file keeps the mark at its beginning, without which PowerShell would read "José" wrongly.
         foreach (var file in Directory.GetFiles(Path.Combine(Root(), "samples", "shop-example")))
-            File.WriteAllText(Path.Combine(folder, Path.GetFileName(file)), File.ReadAllText(file).Replace(@"'C:\my-setups'", $"'{mine}'", StringComparison.Ordinal));
+            File.WriteAllBytes(Path.Combine(folder, Path.GetFileName(file)), Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(File.ReadAllBytes(file)).Replace(@"'C:\my-setups'", $"'{mine}'", StringComparison.Ordinal)));
         _stage.Desk.Look();
         _stage.Desk.Allow("shop-example", One.AddOn.Print);
         _stage.Pass(1).Desk.Fetch("shop-example");

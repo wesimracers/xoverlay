@@ -84,7 +84,7 @@ internal static class ShopEvening
     /// <param name="folder">An empty one.</param>
     public static void Prepare(string folder)
     {
-        var stage = new ShopStage(folder);
+        var stage = new ShopStage(Path.GetFullPath(folder));
         foreach (var item in Items) stage.Download(item.Name, item.Content, item.Page);
         Directory.Delete(stage.Own, recursive: true);
         var settings = new SettingsStore(folder);
