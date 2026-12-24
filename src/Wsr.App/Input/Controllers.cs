@@ -86,16 +86,21 @@ internal sealed unsafe class Controllers : IDisposable
             var (path, attempt, at) = _expected[i];
             if (at > now) continue;
             _expected.RemoveAt(i);
-            if (Controller.Examine(path, out var answers) is { } controller) Add(controller, now);
-            else if (!answers && attempt + 1 < Tries.Length) _expected.Add((path, attempt + 1, now + Tries[attempt + 1]));
+            if (Controller.Examine(path, out var answers) is { } controller) Add(controller, attempt, now);
+            else if (!answers) TryAgain(path, attempt, now);
         }
         for (var i = _present.Count - 1; i >= 0; i--)
         {
             var controller = _present[i];
             if (!controller.IsOpen || controller.Read(now, _changed)) continue;
             Remove(controller);
-            _expected.Add((controller.Info.Path, 1, now + Tries[1]));
+            TryAgain(controller.Info.Path, controller.Attempt, now);
         }
+    }
+
+    private void TryAgain(string path, int attempt, double now)
+    {
+        if (++attempt < Tries.Length) _expected.Add((path, attempt, now + Tries[attempt]));
     }
 
     private void Expect(string path, double now)
@@ -103,8 +108,9 @@ internal sealed unsafe class Controllers : IDisposable
         if (!_present.Exists(controller => controller.Info.Path == path)) _expected.Add((path, 0, now));
     }
 
-    private void Add(Controller controller, double now)
+    private void Add(Controller controller, int attempt, double now)
     {
+        controller.Attempt = attempt;
         _present.Add(controller);
         Moved?.Invoke(controller, true);
         if (_wanted(controller) && !controller.IsOpen) controller.Open(now);
@@ -118,15 +124,19 @@ internal sealed unsafe class Controllers : IDisposable
     }
 
     /// <summary>The addresses of all HID devices, keyboards and mice included. Small letters everywhere: Windows writes the same address in different ways.</summary>
-    private static List<string> All()
+    private static string[] All()
     {
-        var result = new List<string>();
-        if (InputApi.GetInterfaceListSize(out var length, InputApi.HidClass, 0, 0) != 0 || length < 2) return result;
-        var list = new char[length];
-        fixed (char* first = list)
-            if (InputApi.GetInterfaceList(InputApi.HidClass, 0, first, length, 0) != 0) return result;
-        result.AddRange(new string(list).ToLowerInvariant().Split('\0', StringSplitOptions.RemoveEmptyEntries));
-        return result;
+        // While Windows starts, devices come so quickly that the list can outgrow its size between the two questions.
+        const int tooSmall = 26, mostTries = 10;
+        var answer = tooSmall;
+        for (var tries = 0; answer == tooSmall && tries < mostTries; tries++)
+        {
+            if (InputApi.GetInterfaceListSize(out var length, InputApi.HidClass, 0, 0) != 0) break;
+            var list = new char[length + 1];
+            fixed (char* first = list) answer = InputApi.GetInterfaceList(InputApi.HidClass, 0, first, length, 0);
+            if (answer == 0) return new string(list).ToLowerInvariant().Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        }
+        return [];
     }
 
     /// <summary>Windows calls it while the input thread reads its messages: only notes what happened.</summary>
@@ -142,7 +152,7 @@ internal sealed unsafe class Controllers : IDisposable
 
     public void Dispose()
     {
-        _instance = null;
+        if (_instance == this) _instance = null;
         if (_notification != 0) InputApi.UnregisterDeviceNotification(_notification);
         User32.DestroyWindow(_window);
         foreach (var controller in _present) controller.Dispose();
