@@ -35,6 +35,9 @@ public sealed record SmoothnessReport(float Minutes, IReadOnlyList<Hitch> Hitche
 {
     private const int FullMemory = 90;
 
+    /// <summary>Two parts of one session, because the app was started again in between.</summary>
+    public static SmoothnessReport? Join(SmoothnessReport? one, SmoothnessReport? two) => one is null || two is null ? one ?? two : new(one.Minutes + two.Minutes, [.. one.Hitches, .. two.Hitches], one.More + two.More);
+
     /// <summary>"Two hitches, on laps 14 and 31. Memory was 94 % full both times. This app was asleep."</summary>
     public string Line
     {
