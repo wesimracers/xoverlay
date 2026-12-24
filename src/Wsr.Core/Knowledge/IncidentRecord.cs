@@ -9,6 +9,7 @@ namespace Wsr.Core.Knowledge;
 public sealed record IncidentRecord
 {
     public DateTimeOffset At { get; init; }
+    /// <summary>When and where it began, not when the game counted it.</summary>
     public double SessionTime { get; init; }
     public SessionKind Session { get; init; }
     public int Lap { get; init; }
@@ -21,12 +22,17 @@ public sealed record IncidentRecord
     public IncidentCause Cause { get; init; }
     public string Car { get; init; } = "";
     public string GameBuild { get; init; } = "";
+    /// <summary>Number of the session on this track in this class: the same number = the same session.</summary>
+    public int Visit { get; init; }
+    /// <summary>What was special at that moment: bit n is set for the <see cref="Condition"/> with the number n.</summary>
+    public int Conditions { get; init; }
 
     public float Wetness { get; init; }
     public float TrackTemp { get; init; } = float.NaN;
     public float HeadWind { get; init; } = float.NaN;
     public float SideWind { get; init; } = float.NaN;
-    public int TyreLaps { get; init; }
+    /// <summary>Laps on these tyres before the running one, -1 when unknown.</summary>
+    public int TyreLaps { get; init; } = -1;
     public float Tread { get; init; } = float.NaN;
     public TyreKind Tyre { get; init; }
     public float Fuel { get; init; } = float.NaN;
@@ -54,5 +60,14 @@ public enum Condition : byte { None, Wet, Damp, ColdTrack, HotTrack, HeadWind, T
 /// <param name="Count">Incidents plus close calls within the spot.</param>
 /// <param name="Sessions">In how many different sessions.</param>
 /// <param name="ByChance">Chance that a cluster like this is pure luck, 0..1. Above 0.05 it is only "happened here before".</param>
-/// <param name="Strength">How many times more often it happens under this condition than without it, NaN without a condition.</param>
-public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength);
+/// <param name="Strength">How many times more often it happens under this condition than without it, a careful estimate. NaN without a condition.</param>
+public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength)
+{
+    /// <summary>How many of <see cref="Count"/> happened under the condition, and the share of the driver's other passes here that had it too: "4 of 6, normally 1 of 5".</summary>
+    public int With { get; init; }
+    public float Usual { get; init; } = float.NaN;
+    /// <summary>Enough cases to call the condition a strong pattern. Otherwise it is a possible one, never a cause.</summary>
+    public bool Strong { get; init; }
+    /// <summary>A hot spot. Anything less only "happened here before".</summary>
+    public bool Proven => ByChance < 0.05f && Count >= 3 && Sessions >= 2;
+}

@@ -8,7 +8,7 @@ namespace Wsr.Core.Tests;
 internal sealed class LapsStage
 {
     public const float Length = 4000;
-    public readonly RaceState Race = new(NoKnowledge.Instance);
+    public readonly RaceState Race;
     public readonly Frame Frame = new();
     public readonly List<RaceEvent> Events = [];
     public readonly StageCar[] Cars;
@@ -22,8 +22,9 @@ internal sealed class LapsStage
     private long _seen;
 
     /// <param name="at">Laps car 0 has done when we come; every further car is a hundredth of a lap behind the one before.</param>
-    public LapsStage(int cars, SessionKind kind = SessionKind.Race, Sim sim = Sim.IRacing, double at = -0.1, SessionPhase phase = SessionPhase.Formation, double limit = 3600)
+    public LapsStage(int cars, SessionKind kind = SessionKind.Race, Sim sim = Sim.IRacing, double at = -0.1, SessionPhase phase = SessionPhase.Formation, double limit = 3600, IKnowledge? knowledge = null)
     {
+        Race = new RaceState(knowledge ?? NoKnowledge.Instance);
         Cars = [.. Enumerable.Range(0, cars).Select(i => new StageCar { Distance = at - (i * 0.01) })];
         Phase = phase;
         Frame.Sim = sim;

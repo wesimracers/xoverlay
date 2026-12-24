@@ -88,7 +88,7 @@ public sealed class RelativeBoard : RaceModule
         return Race.Session.IsRace ? (int)Math.Round(other.RaceDistance - here.RaceDistance - road) : 0;
     }
 
-    private static RelativeRole RoleOf(DriverEntry mine, DriverEntry other, int lapsApart)
+    internal static RelativeRole RoleOf(DriverEntry mine, DriverEntry other, int lapsApart)
     {
         if (mine.ClassId == other.ClassId) return lapsApart == 0 ? RelativeRole.Rival : RelativeRole.SameClassOtherLap;
         if (mine.ClassSpeed == other.ClassSpeed && (float.IsNaN(mine.ReferenceLap) || float.IsNaN(other.ReferenceLap))) return RelativeRole.Unknown;
