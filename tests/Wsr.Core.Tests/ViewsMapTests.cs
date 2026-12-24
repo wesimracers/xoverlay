@@ -139,6 +139,26 @@ public sealed class ViewsMapTests
         Assert.Equal(plain, Map(new TrackView { Outline = Circle, Corners = [] }).Count);
     }
 
+    [Fact]
+    public void The_open_ring_is_as_far_behind_as_a_stop_costs()
+    {
+        var stage = new ViewsStage(420);
+        var race = stage.Race;
+        foreach (var (place, loss) in new[] { (0.8f, 35f), (0.1f, 35f), (0.5f, 135f) })
+        {
+            stage.Frame.PlayerCar.LapFraction = place;
+            var overlay = new MapOverlay();
+            var list = stage.Draw(overlay, stage.Style(overlay, settings: new OverlaySettings { Options = { ["shape"] = "strip" } }), (style, into) => overlay.Draw(new TrackView { Outline = [], Corners = [], StopLoss = loss }, stage.Context, style, into));
+            var ring = list.Commands.ToArray().Last(command => command.Kind == DrawKind.Stroke && command.Color == Theme.Standard.Key).Box;
+            var lap = race.Curves.Seconds(race.Me, place, place - 0.0001f < 0 ? 0.9999f : place - 0.0001f).Value;
+            var back = (Middle(ring).X - 9) / (440f - 18);
+            Assert.InRange(race.Curves.Seconds(race.Me, back, place).Value, (loss % lap) - 1.5f, (loss % lap) + 1.5f);
+        }
+        // Nobody knows the price yet, or he does not want to see it.
+        Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [] }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+        Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [], StopLoss = 35 }, ("stop", "off")).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+    }
+
     /// <summary>Between two pictures only the cars move. The strip changes much less of the screen than the map.</summary>
     [Fact]
     public void Between_two_pictures_only_the_cars_move()

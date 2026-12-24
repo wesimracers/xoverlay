@@ -14,8 +14,21 @@ public readonly ref struct TrackView
     public ReadOnlySpan<TrapPlace> Traps { get; init; }
     /// <summary>Parts of the lap that are still wet, one bit for each of <see cref="FieldScout.Parts"/>.</summary>
     public ulong Damp { get; init; }
+    /// <summary>Seconds that a stop costs, null when nobody knows or no race is on.</summary>
+    public float? StopLoss { get; init; }
 
-    public static TrackView Of(RaceState race) => new() { Outline = race.Track.Outline, Corners = race.Track.Corners, Slippery = race.Field.Slippery, Traps = race.Field.Traps };
+    public static TrackView Of(RaceState race)
+    {
+        var damp = 0UL;
+        for (var part = 0; part < FieldScout.Parts; part++)
+            if (race.Weather.IsDamp(part)) damp |= 1UL << part;
+        var loss = race.Strategy.PitLoss;
+        return new TrackView
+        {
+            Outline = race.Track.Outline, Corners = race.Track.Corners, Slippery = race.Field.Slippery, Traps = race.Field.Traps, Damp = damp,
+            StopLoss = race.Session.Racing && race.Session.IsRace && loss.IsKnown && race.Me >= 0 && !race.Pits[race.Me].InLane ? loss.Value : null,
+        };
+    }
 }
 
 /// <summary>
@@ -45,6 +58,7 @@ public sealed class MapOverlay : Overlay
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
             new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),
+            new SwitchOption("stop", "Where a stop would put you", "An open ring: there you would be on the road if you had just lost the time of a stop.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
             new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn on"), ("180", "South"), ("270", "A quarter turn back")]),
         ],
@@ -65,7 +79,13 @@ public sealed class MapOverlay : Overlay
         }
         Fit(track.Outline, whole, style);
         Road(track, context.Race, style, list);
-        foreach (var layer in (ReadOnlySpan<Layer>)[Layer.Others, Layer.MyClass, Layer.Marked, Layer.Me]) Cars(layer, context, style, list);
+        foreach (var layer in (ReadOnlySpan<Layer>)[Layer.Others, Layer.MyClass, Layer.Marked]) Cars(layer, context, style, list);
+        if (AfterStop(track, context.Race, style) is { } back)
+        {
+            var (x, y) = At(back);
+            Ring(style, list, x, y);
+        }
+        Cars(Layer.Me, context, style, list);
     }
 
     // ---- the map ----
@@ -326,6 +346,34 @@ public sealed class MapOverlay : Overlay
         }
     }
 
+    /// <summary>The driver's sign without its middle: he is not there.</summary>
+    private static void Ring(OverlayStyle style, DisplayList list, float x, float y)
+    {
+        var ring = Square(x, y, style.Value.Size);
+        var pen = Math.Max(2, style.Value.Size / 7);
+        list.Stroke(ring.Inset(-1), style.Theme.Panel, pen + 2, ring.Width);
+        list.Stroke(ring, style.Theme.Key, pen, ring.Width);
+    }
+
+    /// <summary>The place on the lap that lies as many seconds behind the driver as a stop costs, at his own pace. Null when it is unknown or not wanted.</summary>
+    private static float? AfterStop(in TrackView track, RaceState race, OverlayStyle style)
+    {
+        if (track.StopLoss is not { } loss || !style.Switch("stop") || !race.Frame.PlayerCar.InWorld) return null;
+        var here = race.Frame.PlayerCar.LapFraction;
+        // On a short track a stop can cost more than a lap.
+        loss %= Behind(0.999f);
+        var (near, far) = (0f, 1f);
+        for (var i = 0; i < 12; i++)
+        {
+            var middle = (near + far) / 2;
+            if (Behind(middle) < loss) near = middle;
+            else far = middle;
+        }
+        return float.IsNaN(loss) ? null : here - near;
+
+        float Behind(float way) => race.Curves.Seconds(race.Me, here - way < 0 ? here - way + 1 : here - way, here).Value;
+    }
+
     private static Box Square(float x, float y, int size) => new((int)MathF.Round(x - (size / 2f)), (int)MathF.Round(y - (size / 2f)), size, size);
 
     private static int RankOf(RaceState race, int classId)
@@ -345,9 +393,12 @@ public sealed class MapOverlay : Overlay
         var lanes = Math.Max(1, race.Standings.Classes.Length);
         var mine = race.Me >= 0 && race.Info.Driver(race.Me) is { } me ? RankOf(race, me.ClassId) - 1 : -1;
         int numbers = style.Switch("corners") ? style.Label.LineHeight : 0, signs = style.Label.Size + 2, tall = style.Label.LineHeight + 4, low = Math.Max(6, (int)(style.Value.Size * 0.56f));
-        var height = numbers + signs + (mine < 0 ? 0 : tall) + ((lanes - (mine < 0 ? 0 : 1)) * low);
-        // Six classes in a low window: all lanes get thinner, that of the driver last.
-        while (height > whole.Height && low > 3) (low, height) = (low - 1, height - Math.Max(1, lanes - 1));
+        // Six classes in a low window: the lanes of the others get thinner, then the numbers go, then his own lane gives way.
+        while (Height() > whole.Height && low > 4) low--;
+        if (Height() > whole.Height) numbers = 0;
+        while (Height() > whole.Height && low > 2) low--;
+        while (Height() > whole.Height && tall > low) tall--;
+        var height = Height();
         var y = Math.Max(0, (whole.Height - height) / 2);
         if (track.Outline.Count < 3 && style.Choice("shape") == "map" && whole.Height > height + (3 * style.RowHeight))
             list.Text(new Box(0, y + height + unit, whole.Width, style.RowHeight), "The map comes after one lap", style.Label, theme.Label, TextAlign.Center);
@@ -393,9 +444,12 @@ public sealed class MapOverlay : Overlay
             else Tick(race, style, list, car, driver, x, new Box(0, tops[lane], 0, own ? tall : low));
         }
         if (race.Me < 0 || !race.Frame.PlayerCar.InWorld) return;
+        if (AfterStop(track, race, style) is { } back) Ring(style, list, Place(line, back < 0 ? back + 1 : back), tops[Math.Max(0, mine)] + (tall / 2f));
         var here = Place(line, race.Frame.PlayerCar.LapFraction);
         list.Fill(new Box((int)here - (thick / 2), line.Y - unit, thick, top - line.Y + unit), theme.Key);
         Dot(context, style, list, race.Me, race.Info.Driver(race.Me)!, here, tops[Math.Max(0, mine)] + (tall / 2f), low);
+
+        int Height() => numbers + signs + (mine < 0 ? lanes * low : tall + ((lanes - 1) * low));
     }
 
     private static float Place(Box line, float fraction) => line.X + (fraction * line.Width);

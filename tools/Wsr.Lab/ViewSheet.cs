@@ -84,7 +84,7 @@ internal static class ViewSheet
             var list = new DisplayList();
             list.Begin(width, height, style.Background);
             var special = context.Race.Info.Sim == Sim.LeMansUltimate;
-            overlay.Draw(TrackView.Of(context.Race) with { Damp = special ? 0b11110011100000UL : 0, Slippery = special ? [new(0.62f, 0.70f, 0.09f, 6, 0)] : [], Traps = special ? [new(0.345f, 9, 6, false), new(0.88f, 5, 4, false)] : [] }, context, style, list);
+            overlay.Draw(TrackView.Of(context.Race) with { StopLoss = 35, Damp = special ? 0b11110011100000UL : 0, Slippery = special ? [new(0.62f, 0.70f, 0.09f, 6, 0)] : [], Traps = special ? [new(0.345f, 9, 6, false), new(0.88f, 5, 4, false)] : [] }, context, style, list);
             return ($"{title}  {width} x {height}, {list.Count} pieces", list);
         }
     }
