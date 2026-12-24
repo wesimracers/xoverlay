@@ -105,7 +105,7 @@ internal static class EngineerReport
                 var (fuel, finish, plan) = (race.Fuel, race.Finish, race.Strategy.Plan);
                 if (numbers) Tell(race, race.Now, "", "", $"{fuel.Level:0.0} L, {fuel.PerLap:0.00} a lap, lasts {fuel.LapsLeft:0.0}, margin {fuel.Margin:0.0}; race {finish.LapsTotal} laps, at most {finish.LapsTotalSafe}, sure {finish.Certainty:0.00}; stops {(plan is null ? "?" : string.Join(", ", plan.Stops.Select(stop => stop.Lap)))}");
             }
-            if (Environment.GetEnvironmentVariable("CLOSE") is { } from && race.Frame.SessionTime > double.Parse(from) && race.Now > _debug + 3)
+            if (Environment.GetEnvironmentVariable("CLOSE") is { } close && race.Frame.SessionTime > double.Parse(close) && race.Now > _debug + 3)
             {
                 _debug = race.Now;
                 Tell(race, race.Now, "", "", $"{race.Session.Phase} won {race.Session.WonAt:0} {race.Fuel.Level:0.0} L lasts {race.Fuel.LapsLeft:0.00} margin {race.Fuel.Margin:0.00} to go {race.Finish.LapsToGo:0.00} total {race.Finish.LapsTotal} safe {race.Finish.LapsTotalSafe} left {race.Session.TimeLeft:0} plan {string.Join(",", race.Strategy.Plan?.Stops.Select(stop => stop.Lap) ?? [])} way {race.Track.PitEntry:0.00} completed {race.Frame.PlayerCar.LapsCompleted} frac {race.Frame.PlayerCar.LapFraction:0.00}");
