@@ -12,8 +12,6 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 public sealed class Director(IVoiceLine line, IPitDesk pits, Func<EngineerSettings> settings)
 {
-    private readonly (IVoiceLine Line, IPitDesk Pits, Func<EngineerSettings> Settings) _with = (line, pits, settings);
-
     /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special.</summary>
     public string Tap { get; private set; } = "";
 
@@ -23,6 +21,7 @@ public sealed class Director(IVoiceLine line, IPitDesk pits, Func<EngineerSettin
     /// <summary>On the race thread after every frame. Allocates nothing on ordinary frames.</summary>
     public void Watch(RaceState race)
     {
+        if (settings().On && line.State == LineState.Silent && pits.State == PitDeskState.Nothing) Tap = "";
     }
 
     /// <summary>Buttons: quick questions, say again, quiet, prove it, a tap, agree, no. On the race thread. False = not for him.</summary>
