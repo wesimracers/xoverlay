@@ -363,6 +363,8 @@ internal enum Trouble : byte
     Breaks,
     /// <summary>It says something else than it was given.</summary>
     Lies,
+    /// <summary>It is done in the middle of the sentence and does not know it.</summary>
+    Stops,
 }
 
 /// <summary>A voice that hears and speaks, in real time. Word for word or in its own words.</summary>
@@ -379,6 +381,8 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public double Opens { get; set; } = 0.3;
     public double Understands { get; set; } = 0.4;
     public double Begins { get; set; } = 0.4;
+    /// <summary>Seconds of nothing at all before it breaks off: the internet stands still.</summary>
+    public double Stalls { get; set; }
     /// <summary>What happens to the next question, and to the next sentence.</summary>
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
@@ -490,12 +494,14 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
                 if (voice.Exact) Post(turn, new LiveSaid(text + " "));
                 for (var word = 0; word < words.Length; word++)
                 {
-                    if (trouble == Trouble.Breaks && word == words.Length / 2)
+                    if (trouble is Trouble.Breaks or Trouble.Stops && word == words.Length / 2)
                     {
+                        await stage.Wait(voice.Stalls);
+                        if (_speaking != speaking || IsClosed) return;
                         _owed.Clear();
                         // All our voices report the end of what is still to be heard, and then why there is no more.
-                        Post(turn, new LiveSilent());
-                        Post(turn, new LiveFailed(voice.Error));
+                        if (word > 0) Post(turn, new LiveSilent());
+                        if (word == 0 || trouble == Trouble.Breaks) Post(turn, new LiveFailed(voice.Error));
                         return;
                     }
                     if (!voice.Exact) Post(turn, new LiveSaid(words[word] + " "));

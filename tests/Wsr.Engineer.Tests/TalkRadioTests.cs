@@ -375,11 +375,14 @@ public sealed class TalkRadioTests
         Assert.DoesNotContain(stage.Mouth.Made, text => text.Contains("Fuel", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void A_sentence_without_a_number_is_not_lost_either_when_the_voice_breaks_off()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void A_sentence_without_a_number_is_not_lost_either_when_the_voice_breaks_off(double stalls)
     {
         const string words = "Keep your eyes open and stay calm out there.";
         var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);
+        stage.Voice.Stalls = stalls;
         stage.Voice.OnSentence = () => Trouble.Breaks;
         stage.Direct = (_, _) =>
         {

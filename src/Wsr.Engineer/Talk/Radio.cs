@@ -28,6 +28,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private readonly SynchronizationContext _loop;
     private readonly long _born;
     private readonly CancellationTokenSource _gone = new();
+    /// <summary>He is switched off. True at once, while whoever waited for something still gets his turn: nobody may begin to speak then.</summary>
+    private volatile bool _isOver;
 
     // For everybody.
     private volatile bool _busy, _inCar;
@@ -121,13 +123,14 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Post(() =>
+        _loop.Post(_ =>
         {
+            _isOver = true;
             Quieten();
             _gone.CancelSoon();
             ended.TrySetResult();
-        });
-        if (!_gone.IsCancellationRequested) await ended.Task;
+        }, null);
+        await ended.Task;
         await _closing;
     }
 
@@ -143,7 +146,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     private void Post(Action work) => _loop.Post(_ =>
     {
-        if (!_gone.IsCancellationRequested) work();
+        if (!_isOver) work();
     }, null);
 
     /// <summary>Starts something that goes on by itself. A fault in it ends there, and not in the app.</summary>

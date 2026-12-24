@@ -19,6 +19,8 @@ public sealed partial class Radio
     private const double FirstSound = 4, FirstSoundOfWindows = 12;
     /// <summary>Nobody says a sentence this quickly: a live voice that reports silence sooner speaks of the sentence before.</summary>
     private const double TooSoon = 0.1;
+    /// <summary>A voice that breaks off reports silence first and in the same breath why. Until then nobody knows whether this was all.</summary>
+    private const double Afterwards = 0.05;
     /// <summary>For the sentence that this is another voice.</summary>
     private const float Introduction = 3;
 
@@ -94,7 +96,7 @@ public sealed partial class Radio
             var isReady = prepared is { Line: { } made, Clip: not null } && (call.Line is null || call.Line.Text == prepared.Fixed)
                 && (call.Line?.Text == made.Text || made.Seconds <= call.Room + 0.3f);
             var line = isReady ? prepared!.Line : call.Line ?? _phrases.Say(call.Name, call.Facts, call.Room);
-            if (line is null || _race.Clock > call.Until || (urgency > 1 && (_onAir is not null || _question is not null)))
+            if (line is null || _isOver || _race.Clock > call.Until || (urgency > 1 && (_onAir is not null || _question is not null)))
             {
                 Drop(call);
                 return;
@@ -285,15 +287,16 @@ public sealed partial class Radio
     private async Task EndAsync(Speech speech)
     {
         await speech.HasBegun;
+        if (speech.Line is not null) await Wait(Afterwards);
         await _speaker.WhenSilentAsync(speech.Stop);
         speech.IsEnding = false;
         if (speech.IsOver || speech.Owed > 0) return;
-        if (speech.Line is { Voice.Traits.SpeaksExactly: false } && !speech.IsCorrected && speech.SaidWrong(_language) is { Count: > 0 } wrong)
+        if (speech is { Line.Voice.Traits.SpeaksExactly: false, IsCorrected: false } && speech.Missed(_language) is ({ Count: > 0 } again, var isWrong))
         {
-            // He chose other words than ours and got a number wrong. Windows says it as it is.
+            // He chose other words than ours and got a number wrong, or he stopped before the end. Windows says it as it is.
             (speech.IsCorrected, speech.Line) = (true, null);
-            Give(speech, _phrases.Say("radio.correction", NoFacts)!.Text, patience: 0);
-            foreach (var text in wrong) Give(speech, text, patience: 0);
+            if (isWrong) Give(speech, _phrases.Say("radio.correction", NoFacts)!.Text, patience: 0);
+            foreach (var text in again) Give(speech, text, patience: 0);
             return;
         }
         Finish(speech, _speaker.Heard);
