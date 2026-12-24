@@ -4,37 +4,31 @@ using Wsr.Core.Race;
 namespace Wsr.Engineer.Facts;
 
 /// <summary>
-/// Who is in front of whom at this moment, and by how much. iRacing counts places and gaps only at the line: whoever stops behind it is
-/// told for most of a lap that he leads with the next car a second behind him, while that one is 40 seconds up the road. So from the green
-/// light until each of them has finished the road decides.
+/// Who is in front of whom at this moment, and by how much. In a class the standings know it, see <see cref="StandingsBoard"/>. iRacing counts
+/// gaps only at the line: whoever stops behind it would be told for most of a lap that the next car is a second behind him, while that one is 40
+/// seconds up the road. So until each of them has finished the road decides.
 /// </summary>
 internal sealed class RaceOrder(RaceState race)
 {
     private static readonly (float, int, Trust) Unknown = (float.NaN, 0, Trust.Unknown);
-    private readonly Dictionary<ClassTable, Line> _classes = [];
-    private Line? _all;
-
-    /// <summary>The same cars as the game counts them and as they really are.</summary>
-    private readonly record struct Line(int[] Game, int[] Road)
-    {
-        public int PlaceOf(int car, int byTheGame) => byTheGame > 0 ? byTheGame + Array.IndexOf(Road, car) - Array.IndexOf(Game, car) : 0;
-    }
+    private int[]? _all, _byTheGame;
 
     /// <summary>The first car of the driver's class, -1 when there is none.</summary>
     public int Leader => race.Standings.Mine is { Count: > 0 } mine ? In(mine)[0] : -1;
 
     /// <summary>The cars of a class, the first one in front.</summary>
-    public int[] In(ClassTable table) => LineOf(table).Road;
+    public int[] In(ClassTable table) => [.. table.Rows.ToArray().Select(row => row.Car)];
 
     /// <summary>His place in his class, 0 when nobody knows.</summary>
-    public int PlaceOf(int car) => TableOf(car) is { } table && race.Standings.TryRow(car, out var row) ? LineOf(table).PlaceOf(car, row.ClassPosition) : 0;
+    public int PlaceOf(int car) => race.Standings.PlaceOf(car);
 
     /// <summary>His place among all cars, 0 when nobody knows.</summary>
     public int PlaceInAll(int car)
     {
-        if (!race.Standings.TryRow(car, out var row)) return 0;
-        _all ??= Sort([.. race.Standings.Classes.ToArray().SelectMany(table => table.Rows.ToArray()).OrderBy(one => one.Position > 0 ? one.Position : int.MaxValue).Select(one => one.Car)]);
-        return _all.Value.PlaceOf(car, row.Position);
+        if (!race.Standings.TryRow(car, out var row) || row.Position <= 0) return 0;
+        _byTheGame ??= [.. race.Standings.Classes.ToArray().SelectMany(table => table.Rows.ToArray()).OrderBy(one => one.Position > 0 ? one.Position : int.MaxValue).Select(one => one.Car)];
+        _all ??= OnTheRoad(_byTheGame);
+        return row.Position + Array.IndexOf(_all, car) - Array.IndexOf(_byTheGame, car);
     }
 
     /// <summary>The next car of the class that still races, <paramref name="step"/> -1 = in front, +1 = behind. -1 when there is none.</summary>
@@ -83,20 +77,14 @@ internal sealed class RaceOrder(RaceState race)
         return null;
     }
 
-    private Line LineOf(ClassTable table)
-    {
-        if (!_classes.TryGetValue(table, out var line)) _classes[table] = line = Sort([.. table.Rows.ToArray().Select(row => row.Car)]);
-        return line;
-    }
-
     /// <summary>Cars that have finished or are not on the road keep the place the game gives them, the others change places among themselves.</summary>
-    private Line Sort(int[] game)
+    private int[] OnTheRoad(int[] game)
     {
         int[] road = [.. game];
-        if (race.Session is not { IsRace: true, Phase: SessionPhase.Racing or SessionPhase.Checkered }) return new Line(game, road);
+        if (race.Session is not { IsRace: true, Phase: SessionPhase.Racing or SessionPhase.Checkered }) return road;
         var places = Enumerable.Range(0, game.Length).Where(at => !double.IsNaN(Distance(game[at])) && !race.Laps[game[at]].Finished).ToList();
         foreach (var (at, car) in places.Zip(places.Select(at => game[at]).OrderByDescending(Distance).ToList())) road[at] = car;
-        return new Line(game, road);
+        return road;
     }
 
     private double Distance(int car) => race.Frame.Cars[car].RaceDistance;

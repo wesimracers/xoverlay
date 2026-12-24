@@ -19,7 +19,7 @@ public sealed partial class ChatDesk
 
     private void WatchForMarks(RaceState race)
     {
-        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.ClassPosition);
+        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Standings.PlaceOf(race.Me));
         if (!_marksByItself || !race.Session.IsRace)
         {
             _lastEvent = race.Events.LastNumber;
