@@ -73,7 +73,8 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
         try
         {
             using var limit = new Patience(Slow, clock, stop);
-            var clip = new Clip(text, await ReadAsync(setup.Windows, text, "", AiServices.VoiceNameFor(setup.Windows.Voices, setup.Settings), limit.Token), setup.Windows.SampleRate, Spare: true);
+            var voice = AiServices.VoiceNameFor(setup.Windows.Voices, setup.Settings);
+            var clip = new Clip(text, await ReadAsync(setup.Windows, text, "", voice, limit.Token), setup.Windows.SampleRate, Spare: true);
             if (setup.WindowsSpeaks)
             {
                 time.Learn(text, clip.Seconds);

@@ -65,7 +65,10 @@ public sealed class TalkRealTests
                 switch (random.Next(8))
                 {
                     case < 4: await car.AskAsync($"Is number {++questions} of my questions a good one?", held: random.Next(20, 700)); break;
-                    case 4: car.Radio.Say(new Call("fuel.low", new FactSheet(new(true, true), true), Until: car.Race.Clock + 5, Line: new Line("fuel.low", random.Next(0, 4), "Fuel is low. Think of it.", [], 2))); break;
+                    case 4:
+                        var line = new Line("fuel.low", random.Next(0, 4), "Fuel is low. Think of it.", [], 2);
+                        car.Radio.Say(new Call("fuel.low", new FactSheet(new(true, true), true), Until: car.Race.Clock + 5, Line: line));
+                        break;
                     case 5: car.Radio.Stop(); break;
                     case 6 when random.Next(3) == 0: car.Radio.Use(car.Setup(random.Next(3) == 0 ? "windows" : "xai", (Character)random.Next(3))); break;
                     case 7: car.Radio.Tick(); break;
@@ -94,7 +97,8 @@ public sealed class TalkRealTests
 /// <summary>A car with everything of the engineer in it that is real, and a race that stands still in its tenth minute.</summary>
 internal sealed class RealCar : IAsyncDisposable
 {
-    private static readonly OtherParts Others = new(_ => throw new InvalidOperationException(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), () => null!);
+    /// <summary>Nobody has a key for OpenAI here.</summary>
+    private static readonly OtherParts Others = new(_ => null!, () => null!, () => null!, () => null!, () => null!);
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-real-").FullName;
     private readonly LocalVoice _voice;
 

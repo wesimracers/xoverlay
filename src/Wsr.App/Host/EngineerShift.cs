@@ -140,7 +140,8 @@ internal sealed class EngineerShift : IAsyncDisposable
         switch (command.Kind)
         {
             case CommandKind.Talk or CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt when !_mayTalk:
-                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock });
+                var note = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock };
+                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = note);
                 return true;
             case CommandKind.Talk:
                 if (command.Released) _radio.Up();

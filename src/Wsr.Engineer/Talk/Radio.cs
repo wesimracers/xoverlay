@@ -137,7 +137,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     {
         var language = Languages.Parse(setup.Settings.Language);
         var time = new SpeakingTime(language);
-        return (setup, language, time, new Phrases(language, setup.Settings.Character, time), new Clips(setup, time, _clock), new Thinker(setup, _race, (heard, race) => Direct(heard, race), time, _clock));
+        var phrases = new Phrases(language, setup.Settings.Character, time);
+        return (setup, language, time, phrases, new Clips(setup, time, _clock), new Thinker(setup, _race, (heard, race) => Direct(heard, race), time, _clock));
     }
 
     private void Post(Action work) => _loop.Post(_ =>
@@ -185,7 +186,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     }
 
     /// <param name="who">Empty = a note of the app.</param>
-    private void Show(string text, string who) => Renew(_card with { Text = text, Speaker = who, Clock = _race.Clock });
+    private void Show(string text, string who) => Renew(_card with { Text = who == Engineer ? CardText.Of(text, _language) : text, Speaker = who, Clock = _race.Clock });
 
     private void Renew(EngineerCard card)
     {

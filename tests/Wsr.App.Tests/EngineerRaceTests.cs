@@ -77,14 +77,16 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
             var free = frames.Count(frame => frame.Bytes == 0);
             output.WriteLine($"worst step of the race thread per second, without him: {without}");
             output.WriteLine($"with him: {with}");
-            output.WriteLine($"his part of a frame in microseconds: {frames.Length} frames, half of them below {frames[frames.Length / 2].Microseconds:F1}, 99 % below {frames[frames.Length * 99 / 100].Microseconds:F0}, 99.9 % below {frames[frames.Length * 999 / 1000].Microseconds:F0}, the longest {frames[^1].Microseconds:F0}");
+            output.WriteLine($"his part of a frame in microseconds: {frames.Length} frames, half of them below {Share(0.5):F1}, 99 % below {Share(0.99):F0}, 99.9 % below {Share(0.999):F0}, the longest {frames[^1].Microseconds:F0}");
             output.WriteLine($"{free * 100.0 / frames.Length:F1} % of his frames allocate nothing, on average {frames.Average(frame => frame.Bytes):F0} bytes");
             output.WriteLine($"questions on the race thread: {race.Questions.Count}, the longest {race.Questions.DefaultIfEmpty().Max():F0} microseconds");
             foreach (var line in said) output.WriteLine(line);
 
             Assert.DoesNotContain(said, line => line.Contains(" error ", StringComparison.Ordinal));
             // A frame of 120 pictures per second has 8,333 microseconds for everybody.
-            Assert.True(frames[frames.Length / 2].Microseconds < 200, "he costs too much in every frame");
+            Assert.True(Share(0.5) < 200, "he costs too much in every frame");
+
+            double Share(double part) => frames[(int)(frames.Length * part)].Microseconds;
         }
         finally
         {
