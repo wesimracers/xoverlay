@@ -244,6 +244,14 @@ public sealed class GarageEveningTests
         Assert.Contains("_time\"", LookUp("list_laps", """{"car":"me","count":10}"""), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void As_long_as_there_is_nothing_to_say_the_race_thread_gets_no_garbage()
+    {
+        var stage = Garage(WantsSoftBar);
+        new GarageDriver(stage) { Minutes = 45 }.Evening(80);
+        Assert.True(stage.Quiet.Frames > 20_000 && stage.Quiet.Dear < stage.Quiet.Frames / 100, $"{stage.Quiet.Dear} of {stage.Quiet.Frames} frames");
+    }
+
     // ---- anything can happen ----
 
     /// <summary>More of them for a long check: WSR_EVENINGS=500. WSR_EVENING=37 begins with that one.</summary>

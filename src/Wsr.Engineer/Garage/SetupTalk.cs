@@ -183,8 +183,12 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>Its picture is replaced whenever something changes. Reading it takes a moment after a season of tests: on the worker.</summary>
     private void LookAtLab(RaceState race)
     {
+        if (!_isLooking && !ReferenceEquals(lab.News, _news)) ReadLab(race);
+    }
+
+    private void ReadLab(RaceState race)
+    {
         var news = lab.News;
-        if (_isLooking || ReferenceEquals(news, _news)) return;
         _isLooking = true;
         race.InBackground(lab.ForAi, seen =>
         {

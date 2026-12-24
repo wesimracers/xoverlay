@@ -280,13 +280,15 @@ public sealed partial class Director
     {
         // "Tell me when he pits": the order and the news are the same sentence.
         if (_spokenOf is { Remark: { } before } && before.Call == remark.Call && before.Subject.Car == remark.Subject.Car && _now - _spokenOf.At < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
-        if (_desk?.KeepsTimesBack == true && remark.Call.Split('.')[0] is "lap" or "pace" or "coach") return "a setup test was running: first he feels, then he hears times";
+        if (_desk?.KeepsTimesBack == true && TellsTimes(remark.Call)) return "a setup test was running: first he feels, then he hears times";
         if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
         if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
+
+    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal);
 
     /// <summary>Says it when this is the moment. True = nothing else may come before it.</summary>
     private bool Try(RaceState race, AppSettings settings, Notice notice, Remark remark)

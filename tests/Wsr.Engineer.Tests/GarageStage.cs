@@ -129,8 +129,16 @@ internal sealed class GarageStage
         Modules?.Invoke(Race);
         Lab.Follow(Race);
         Line.Step(Race.Now);
+        var (known, heard) = (Director.Calls.All.Count, Line.Heard.Count);
+        var before = GC.GetAllocatedBytesForCurrentThread();
         Director.Watch(Race);
+        var used = GC.GetAllocatedBytesForCurrentThread() - before;
+        // Whoever finds something to say builds a sentence.
+        if (Director.Calls.All.Count == known && Line.Heard.Count == heard) Quiet = (Quiet.Frames + 1, Quiet.Dear + (used > 0 ? 1 : 0));
     }
+
+    /// <summary>Frames in which he found nothing to say, and how many of them left garbage.</summary>
+    public (int Frames, int Dear) Quiet { get; private set; }
 
     private double _lapSeconds, _wentOut;
 

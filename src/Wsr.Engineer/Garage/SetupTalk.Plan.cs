@@ -59,7 +59,7 @@ internal sealed partial class SetupTalk
         if (_feeling is { } felt)
         {
             _feeling = null;
-            var known = _lab.Feelings.LastOrDefault(check => check.Note.Feeling == felt.Feeling && check.Note.Phase == felt.Phase)?.Agrees;
+            var known = DataShows(felt);
             _plan = new Plan { Complaint = felt.Feeling, Where = felt.Phase };
             var facts = Sheet().Feel(felt.Feeling, FeelingPhase.Everywhere);
             if (known is { } agrees) facts.Word("agrees", agrees ? "yes" : "no");
@@ -72,6 +72,8 @@ internal sealed partial class SetupTalk
             Ask(race, Asks.Time, "setup.open");
         }
     }
+
+    private bool? DataShows(FeelingNote felt) => _lab.Feelings.LastOrDefault(check => check.Note.Feeling == felt.Feeling && check.Note.Phase == felt.Phase)?.Agrees;
 
     /// <summary>One of the buttons for tests, or that for "yes", is on the wheel.</summary>
     private static bool HasButtons(AppSettings settings) =>

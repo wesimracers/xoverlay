@@ -73,12 +73,6 @@ pt-PT any  A afinação que está no carro é tua ou comprada?
 es-ES any  ¿El reglaje que llevas es tuyo o comprado?
 es-419 any  ¿La puesta a punto que llevas es tuya o comprada?
 
-[setup.closed] 1
-en    any  Copy. Its numbers stay on this PC. The lists are on your screen. | Copy. Its numbers stay on this PC, so look at your screen for the lists.
-pt-BR any  Copiado. Os números dele ficam neste PC, então as listas aparecem na sua tela.
-pt-PT any  Entendido. Os números dela ficam neste PC, por isso as listas aparecem no teu ecrã.
-es    any  Recibido. Sus números se quedan en este PC, así que mira las listas en tu pantalla.
-
 # What he would do with the time, and what that can show. Said before the first lap.
 [setup.first] 1
 ? test.setups=yes
@@ -93,10 +87,11 @@ pt-BR any  Eu começaria assim: {test.change}. | Eu começaria assim: {test.chan
 pt-PT any  Eu começava assim: {test.change}. | Eu começava assim: {test.change}. O resto que eu testava está no teu ecrã.
 es    any  Yo empezaría así: {test.change}. | Yo empezaría así: {test.change}. Lo demás que yo probaría está en tu pantalla.
 ?
-en    any  What I would try is on your screen.
-pt-BR any  O que eu testaria está na sua tela.
-pt-PT any  O que eu testava está no teu ecrã.
-es    any  Lo que yo probaría está en tu pantalla.
+en    any  What I would try is on your screen. | What I would try is on your screen. The numbers of this setup stay on this PC.
+pt-BR any  O que eu testaria está na sua tela. | O que eu testaria está na sua tela. Os números desse acerto ficam neste PC.
+pt-PT any  O que eu testava está no teu ecrã. | O que eu testava está no teu ecrã. Os números desta afinação ficam neste PC.
+es-ES any  Lo que yo probaría está en tu pantalla. | Lo que yo probaría está en tu pantalla. Los números de este reglaje se quedan en este PC.
+es-419 any  Lo que yo probaría está en tu pantalla. | Lo que yo probaría está en tu pantalla. Los números de esta puesta a punto se quedan en este PC.
 
 # What the time he has can show, said before the first lap.
 [setup.offer] 1
