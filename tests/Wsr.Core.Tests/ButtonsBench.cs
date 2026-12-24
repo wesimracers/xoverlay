@@ -16,18 +16,11 @@ internal sealed class ButtonsBench
     public ButtonsBench(ButtonSettings settings)
     {
         Settings = settings;
-        Contacts = new ContactFilter((input, down) =>
-        {
-            if (down) Engine.Press(input, _now);
-            else Engine.Release(input, _now);
-        });
         Use(settings.Profiles[0]);
     }
 
     public ButtonSettings Settings { get; }
     public ButtonEngine Engine { get; } = new();
-    /// <summary>Before the engine, as in the app. Only <see cref="Close"/> and <see cref="Open"/> go through it.</summary>
-    public ContactFilter Contacts { get; }
     /// <summary>Keys that are down now, by name.</summary>
     public HashSet<string> Down { get; } = [];
     public int Talking { get; private set; }
@@ -59,19 +52,6 @@ internal sealed class ButtonsBench
 
     public string Release(string input) => Do(engine => engine.Release(Id(input), _now));
 
-    /// <summary>The contact of the button closes, which is not always a press.</summary>
-    public string Close(string input) => Do(_ => Contacts.Press(Id(input), _now));
-
-    public string Open(string input) => Do(_ => Contacts.Release(Id(input), _now));
-
-    /// <summary>The finger leaves, if it has not yet. Returns what happened until everything is quiet.</summary>
-    public string Finish(string input)
-    {
-        Open(input);
-        Wait(3000);
-        return Log;
-    }
-
     /// <summary>Down for so many milliseconds. Returns what happened until everything is quiet.</summary>
     public string Click(string input, double milliseconds = 80)
     {
@@ -93,15 +73,11 @@ internal sealed class ButtonsBench
     public void Wait(double milliseconds)
     {
         var until = _now + (milliseconds / 1000);
-        while (Math.Min(Engine.NextDue, Contacts.NextDue) is var due && due <= until)
+        while (Engine.NextDue is var due && due <= until)
         {
             Assert.True(due >= _now - 1e-9, "the engine asks to be called in the past, that would never end");
             _now = Math.Max(_now, due);
-            Do(engine =>
-            {
-                Contacts.Tick(_now);
-                engine.Tick(_now);
-            });
+            Do(engine => engine.Tick(_now));
         }
         _now = until;
     }

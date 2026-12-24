@@ -12,14 +12,12 @@ public sealed partial class Ui
     /// <summary>
     /// Rows that the user can drag into another order, for example columns of an overlay. <paramref name="draw"/> draws
     /// one row into the box to the right of the handle. Returns true when a row was dropped at another place.
-    /// For the keyboard they are one stop, Alt and the arrow keys move a row.
     /// </summary>
     public bool Reorder<T>(string name, List<T> items, int rowHeight, Action<Box, int> draw)
     {
         var id = Id(name);
         var height = Px(rowHeight);
         var top = _region.Box.Y + _region.Y;
-        using var stop = OneStop(name);
         for (var i = 0; i < items.Count; i++)
         {
             var row = Take(height);
@@ -95,14 +93,13 @@ public sealed partial class Ui
         }
         var height = Px(32);
         var all = Take(rows * height);
+        var visible = all.Intersect(List.Clip);
+        if (visible.IsEmpty) return -1;
         var clicked = -1;
-        using var stop = OneStop(name);
-        for (var row = 0; row < rows; row++)
+        for (var row = Math.Max(0, (visible.Y - all.Y) / height); row < rows && all.Y + (row * height) < visible.Bottom; row++)
         {
             var line = new Box(all.X, all.Y + (row * height), all.Width, height);
-            var touch = Interact(HashCode.Combine(id, row), line, chosen: row == selected);
-            // The keyboard can go there, but nobody sees it now.
-            if (!line.Overlaps(List.Clip)) continue;
+            var touch = Interact(HashCode.Combine(id, row), line);
             if (row == selected) List.Fill(line, UiTheme.Selection, Px(4));
             else if (touch.Hover) List.Fill(line, UiTheme.Hover, Px(4));
             if (touch.Focused) FocusRing(line.Inset(Px(2)), Px(3));
@@ -127,13 +124,12 @@ public sealed partial class Ui
         var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(28), Px(40));
         var menu = Id("menu");
         Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * height), focusable: false);
-        using var stop = OneStop("menu", follows: true);
         for (var i = 0; i < entries.Length; i++)
         {
             var line = Take(height);
             var box = line.Inset(Px(8), Px(2));
+            var touch = Interact(Id(entries[i].Title), box);
             var on = i == selected;
-            var touch = Interact(Id(entries[i].Title), box, chosen: on);
             Describe(Id(entries[i].Title), UiRole.Entry, entries[i].Title, box, on: on, parent: menu);
             if (on) List.Fill(box, UiTheme.Card, Px(6));
             else if (touch.Hover) List.Fill(box, UiTheme.Hover, Px(6));
