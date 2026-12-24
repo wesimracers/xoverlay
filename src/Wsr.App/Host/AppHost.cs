@@ -52,8 +52,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         foreach (var service in _parts.Services) Bus.Add(service.Handle);
         _parts.Overlays.Moved += (id, place, screen) =>
         {
-            var (layout, game) = (_parts.Overlays.Layout?.Name ?? "", _parts.Overlays.Game);
-            Post(() => SavePlace(id, place, screen, layout, game));
+            var layout = _parts.Overlays.Layout?.Name ?? "";
+            Post(() => SavePlace(id, place, screen, layout));
         };
         _parts.Overlays.Clicked += Bus.Send;
     }
@@ -127,23 +127,22 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             var settings = Settings.EditOverlay(Overlays[i].Spec);
             if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
-            foreach (var places in Settings.Places.Values) places.TryAdd(Overlays[i].Spec.Id, OverlayPlace.Of(settings));
         }
         _store.Commit();
         _store.ForgetSteps();
     }
 
     /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
-    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName, Core.Model.Sim game)
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName)
     {
         _store.ReloadIfNewer();
-        if (Overlays.FirstOrDefault(overlay => overlay.Spec.Id == id)?.Spec is not { } spec) return;
+        if (!Settings.Overlays.TryGetValue(id, out var settings)) return;
         if (Settings.Layouts.Find(layout => layout.Name == layoutName) is { } own)
         {
-            if (!own.Overlays.TryGetValue(id, out var settings)) own.Overlays[id] = settings = Settings.Overlay(spec, null, game).Copy();
-            Placement.Store(settings, place, screen.Area, screen.Id);
+            if (!own.Overlays.TryGetValue(id, out var ownSettings)) own.Overlays[id] = ownSettings = settings.Copy();
+            settings = ownSettings;
         }
-        else Settings.Change(spec, game, settings => Placement.Store(settings, place, screen.Area, screen.Id));
+        Placement.Store(settings, place, screen.Area, screen.Id);
         Save();
     }
 
@@ -210,8 +209,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
-        // From now on what is moved in this game moves only here.
-        if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
@@ -219,6 +216,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             service.Check();
             var state = service.State;
+            if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
@@ -227,7 +225,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
+            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
             ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;

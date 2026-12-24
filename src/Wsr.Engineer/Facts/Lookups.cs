@@ -83,7 +83,7 @@ public static class Lookups
     // The four services understand different parts of JSON schemas. These few words work for all: every input is required,
     // nothing is nullable, limits stand in the description and are kept by us.
 
-    internal static ToolSpec Tool(string name, string description, params (string Name, string Kind, string Description, string[] Choices)[] inputs)
+    private static ToolSpec Tool(string name, string description, params (string Name, string Kind, string Description, string[] Choices)[] inputs)
     {
         var schema = AiJson.Write(json =>
         {
@@ -113,9 +113,9 @@ public static class Lookups
         return new ToolSpec(name, description, JsonElement.Parse(schema.Span));
     }
 
-    internal static (string, string, string, string[]) Text(string name, string description) => (name, "string", description, []);
+    private static (string, string, string, string[]) Text(string name, string description) => (name, "string", description, []);
 
     private static (string, string, string, string[]) Whole(string name, string description) => (name, "integer", description, []);
 
-    internal static (string, string, string, string[]) Choice(string name, string description, params string[] choices) => (name, "string", description, choices);
+    private static (string, string, string, string[]) Choice(string name, string description, params string[] choices) => (name, "string", description, choices);
 }

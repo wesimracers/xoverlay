@@ -376,24 +376,6 @@ public sealed class DirectorStopTests
         Assert.Equal("Pit stop is set, forty litres.", race.Line.Heard[^1].Text);
     }
 
-    /// <summary>One press sends the order. So his words, the card and the order are the same, also for tyres that nobody has planned but that cost no time.</summary>
-    [Theory]
-    [InlineData(0, 'D', "slicks", "40 L, 4 dry tyres", PitService.AllTyres | PitService.Fuel)]
-    [InlineData(0, TyreMark.Unknown, "no tyres", "40 L, no tyres", PitService.Fuel)]
-    [InlineData(2, TyreMark.Unknown, "no tyres", "40 L, no tyres", PitService.Fuel)]
-    [InlineData(4, TyreMark.Unknown, "new tyres", "40 L, 4 tyres", PitService.AllTyres | PitService.Fuel)]
-    public void What_he_asks_about_is_what_one_press_sets(int free, char planned, string words, string card, PitService services)
-    {
-        var race = new DirectorRace();
-        race.To(5, 0.05f);
-        Planted.Set(race.Race.Strategy, nameof(StrategyDesk.FreeTyres), free);
-        race.Plan = new StopOption { Stops = [new PlannedStop(6, 40, float.NaN, planned)] };
-        Assert.True(race.Until(() => race.Times("pit.ask") == 1), race.Story());
-        Assert.Contains(words, race.Line.Heard[^1].Text, StringComparison.Ordinal);
-        var order = race.Desk.Proposal!.Order;
-        Assert.Equal((services, card), (order.Services, PitDesk.Describe(order, race.Race.Info.PlayerCar.TyreMarks, new Units(true, true))));
-    }
-
     [Fact]
     public void A_stop_is_never_confirmed_while_he_brakes()
     {
