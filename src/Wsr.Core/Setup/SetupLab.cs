@@ -463,9 +463,13 @@ public sealed class SetupLab : ITestBench
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print)) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
             Reference = reference, Results = results, Corners = _cornerNames, Scores = _feelings.Scores, GarageNews = _news,
+            Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [],
             Feelings = isAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
         };
     }
+
+    private static Dictionary<int, (int, float)> HabitsIn(IReadOnlyList<TestRun> runs) => runs.Where(run => run.Passes.Count > 0).TakeLast(3).SelectMany(run => run.Passes).Where(pass => !pass.Traffic).GroupBy(pass => pass.Corner)
+        .ToDictionary(corner => corner.Key, corner => ((int)Judge.MiddleOf(corner.Select(pass => (double)pass.Gear)), (float)Judge.MiddleOf(corner.Select(pass => (double)pass.BrakePoint).Where(double.IsFinite))));
 
     /// <summary>All setups with laps against the one the driver chose, else the fixed one of the series, else the one with most laps. The best for a race first.</summary>
     private (long Reference, IReadOnlyList<SetupResult> Results) Results(IReadOnlyList<ShelfSetup> setups, Dictionary<long, int> laps)

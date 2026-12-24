@@ -59,6 +59,10 @@ internal sealed record LabView
     public IReadOnlyList<SetupResult> Results { get; init; } = [];
     /// <summary>What a corner is called, by its number.</summary>
     public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
+    /// <summary>What he does in a corner today, from his last runs: the gear at the slowest point and the metres before the corner where he brakes.</summary>
+    public IReadOnlyDictionary<int, (int Gear, float BrakePoint)> Habits { get; init; } = new Dictionary<int, (int, float)>();
+    /// <summary>The knobs in the cockpit as they stood in his last run, by <see cref="InCarControl"/>. NaN = the car does not have it. Empty without a run.</summary>
+    public IReadOnlyList<float> Controls { get; init; } = [];
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
     /// <summary>Settings that an update of the game has brought or taken away since the last visit.</summary>

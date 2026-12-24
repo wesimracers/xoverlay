@@ -30,7 +30,7 @@ public sealed partial class SetupPage
     /// <summary>Everything that a plan is made from. The page is drawn again with every movement of the mouse, but only thinks when something here is new.</summary>
     private readonly record struct PlanKey(IReadOnlyList<ShelfEntry> Setups, long First, Wish Wish, Feeling Complaint, FeelingPhase Where, string Wanted, int Minutes, bool IsThorough);
 
-    private (PlanKey Key, IReadOnlyList<Contender> Offers, IReadOnlyList<Contender> Chosen, Route Route) _plan;
+    private (PlanKey Key, IReadOnlyList<Contender> Offers, IReadOnlyList<Contender> Chosen, Route Route, IReadOnlyList<((string, int), string)> Ideas) _plan;
 
     private static readonly (Feeling, string)[] Complaints =
     [
@@ -110,7 +110,7 @@ public sealed partial class SetupPage
             if (_plan.Offers.Count == 0) ui.Paragraph(view.Facts is null ? "Nothing is known about this car, and without that nobody can say which way to turn. Choose a change yourself." : "No idea for this one. Choose a change yourself.", UiTheme.Soft);
             foreach (var idea in _plan.Offers.Take(MostOffers)) DrawOffer(ui, idea, string.Join(".  ", idea.Changes.Select((change, i) => i == 0 ? WayOf(change) : $"{change.Name} {WayOf(change)}")));
             var next = ("", 0);
-            if (ui.Choice("Your own idea", ref next, IdeasFor(view.Entry(_first)!.Setup.Sheet, view)))
+            if (ui.Choice("Your own idea", ref next, _plan.Ideas))
             {
                 _ownIdeas.Remove(next);
                 _ownIdeas.Insert(0, next);
@@ -164,7 +164,7 @@ public sealed partial class SetupPage
         // Without a word from the driver as many as there is time for.
         var room = Math.Max(1, Plan(offers).Others.Count());
         var chosen = offers.Where((offer, i) => _wanted.TryGetValue(offer.Name, out var wish) ? wish : i < room).ToList();
-        _plan = (key, offers, chosen, Plan(chosen));
+        _plan = (key, offers, chosen, Plan(chosen), _wish == Wish.Changes ? IdeasFor(first.Sheet, view) : []);
 
         Route Plan(IReadOnlyList<Contender> others) => Proposals.Plan(view, first, others, _minutes, _isThorough);
     }
@@ -218,6 +218,18 @@ public sealed partial class SetupPage
         _ => "knob",
     };
 
+    /// <summary>What he does now, so that he only has to say what he wants to try. NaN when it was not measured.</summary>
+    private float TodayOf(LabView view)
+    {
+        var (gear, brakePoint) = view.Habits.GetValueOrDefault(_corner, (0, float.NaN));
+        return _kind switch
+        {
+            TrialKind.Gear => gear > 0 ? gear : float.NaN,
+            TrialKind.BrakePoint => MathF.Round(brakePoint / 5) * 5,
+            _ => (int)_control < view.Controls.Count ? view.Controls[(int)_control] : float.NaN,
+        };
+    }
+
     private void DrawCornerPlan(Ui ui, SetupLab lab, LabView view)
     {
         using var card = ui.Card("One corner");
@@ -226,13 +238,22 @@ public sealed partial class SetupPage
             ui.Paragraph("Drive a few clean laps first, then the corners of this track are known.", UiTheme.Soft);
             return;
         }
-        if (!view.Corners.ContainsKey(_corner)) _corner = view.Corners.Keys.Min();
-        ui.Choice("Which corner?", ref _corner, [.. view.Corners.OrderBy(corner => corner.Key).Select(corner => (corner.Key, corner.Value))]);
-        var isNew = ui.Segments("What do you want to try?", ref _kind, [(TrialKind.Gear, "Gear"), (TrialKind.BrakePoint, "Braking point"), (TrialKind.Control, "A knob")]);
-        if (_kind == TrialKind.Control) isNew |= ui.Choice("Which knob?", ref _control, [.. Knobs.Select(knob => (knob, Sentence(ControlName(knob))))]);
-        var (least, most, step, unit) = _kind switch { TrialKind.Gear => (1f, 8f, 1f, ""), TrialKind.BrakePoint => (10f, 300f, 5f, "m"), _ => _control == InCarControl.BrakeBias ? (40f, 70f, 0.25f, "%") : (0f, 12f, 1f, "") };
-        if (isNew) (_today, _instead) = _kind switch { TrialKind.Gear => (2, 3), TrialKind.BrakePoint => (100, 90), _ => _control == InCarControl.BrakeBias ? (52, 51.5f) : (4, 3) };
-        ui.Slider("What you do today", ref _today, least, most, step, unit);
+        var isNew = !view.Corners.ContainsKey(_corner);
+        if (isNew) _corner = view.Corners.Keys.Min();
+        isNew |= ui.Choice("Which corner?", ref _corner, [.. view.Corners.OrderBy(corner => corner.Key).Select(corner => (corner.Key, corner.Value))]);
+        isNew |= ui.Segments("What do you want to try?", ref _kind, [(TrialKind.Gear, "Gear"), (TrialKind.BrakePoint, "Braking point"), (TrialKind.Control, "A knob")]);
+        if (_kind == TrialKind.Control) isNew |= ui.Choice("Which knob?", ref _control, [.. Knobs.Where(knob => view.Controls.Count == 0 || !float.IsNaN(view.Controls[(int)knob])).Select(knob => (knob, Sentence(ControlName(knob))))]);
+        var today = TodayOf(view);
+        // Fine steps need a short scale: five percent to both sides of where the bias is.
+        var bias = float.IsNaN(today) ? 52 : MathF.Round(today);
+        var (least, most, step, unit) = _kind switch { TrialKind.Gear => (1f, 8f, 1f, ""), TrialKind.BrakePoint => (10f, 300f, 5f, "m"), _ => _control == InCarControl.BrakeBias ? (bias - 5, bias + 5, 0.05f, "%") : (0f, 12f, 1f, "") };
+        if (isNew)
+        {
+            var by = _kind switch { TrialKind.Gear => 1, TrialKind.BrakePoint => -10, _ => _control == InCarControl.BrakeBias ? -0.5f : -1 };
+            _today = !float.IsNaN(today) ? today : _kind switch { TrialKind.Gear => 2, TrialKind.BrakePoint => 100, _ => _control == InCarControl.BrakeBias ? bias : 4 };
+            _instead = _today + by >= least && _today + by <= most ? _today + by : _today - by;
+        }
+        ui.Slider("What you do today", ref _today, least, most, step, unit, float.IsNaN(today) ? "" : "Measured in your last laps.");
         ui.Slider("What you want to try", ref _instead, least, most, step, unit);
         ui.Space(6);
         ui.Paragraph("Two laps as today, four the new way, two as today. Only this corner is timed, so two tenths show after eight laps.", UiTheme.Soft);

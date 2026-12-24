@@ -116,6 +116,19 @@ public sealed class SetupTrialTests
     }
 
     [Fact]
+    public void A_knob_counts_when_it_stands_nearer_to_what_was_asked_for()
+    {
+        var trial = new CornerTrial(new TrialPlan(3, TrialKind.Control, 53.25f, 52.75f, InCarControl.BrakeBias));
+        var pass = new CornerPass { Corner = 3, Lap = 1, Time = 7 };
+        Assert.False(trial.Take(pass, 52.75f));
+        Assert.False(trial.Take(pass, float.NaN));
+        Assert.True(trial.Take(pass, 53.3f) && trial.Take(pass, 53.2f));
+        Assert.True(trial.WantsSecond);
+        Assert.False(trial.Take(pass, 53.25f));
+        Assert.True(trial.Take(pass, 52.8f));
+    }
+
+    [Fact]
     public void Four_clicks_without_effect_are_enough_and_two_turns_of_one_knob_are_one_click()
     {
         var (random, clicks) = (new Random(4), new ClickBook());

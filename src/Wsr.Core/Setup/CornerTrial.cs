@@ -51,12 +51,8 @@ public sealed class CornerTrial(TrialPlan plan)
     private bool IsDone(CornerPass pass, float control)
     {
         var wanted = WantsSecond ? plan.Second : plan.First;
-        return plan.Kind switch
-        {
-            TrialKind.Gear => pass.Gear == wanted,
-            TrialKind.BrakePoint => MathF.Abs(pass.BrakePoint - wanted) < MathF.Abs(plan.First - plan.Second) / 2,
-            _ => MathF.Abs(control - wanted) < 0.01f,
-        };
+        // Nearer to what was asked for than to the other way.
+        return MathF.Abs(plan.Kind switch { TrialKind.Gear => pass.Gear, TrialKind.BrakePoint => pass.BrakePoint, _ => control } - wanted) < MathF.Abs(plan.First - plan.Second) / 2;
     }
 
     public TrialResult Result

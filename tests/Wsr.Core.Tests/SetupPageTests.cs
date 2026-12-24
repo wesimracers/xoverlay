@@ -169,6 +169,31 @@ public sealed class SetupPageTests
         static void Pass(SetupEvening evening, int lap, bool second) => Analysed(evening, new CornerPass { Corner = 2, Lap = lap, Time = second ? 7.2f + (lap * 0.01f) : 7.5f - (lap * 0.01f), Gear = (sbyte)(second ? 3 : 2) });
     }
 
+    [Fact]
+    public void The_corner_test_knows_already_what_he_does_today()
+    {
+        var evening = Two();
+        evening.Stage.Cockpit = player =>
+        {
+            evening.Sit(player);
+            player.Controls[(int)InCarControl.BrakeBias] = 53.25f;
+        };
+        evening.Drive(3);
+        KnowCorners(evening);
+        var lap = evening.Stage.Laps(0).All[^2].Number;
+        Analysed(evening, new CornerPass { Corner = 1, Lap = lap, Time = 7, Gear = 4, BrakePoint = 83 });
+        var window = new SetupWindow(evening.Lab).Click("One corner");
+        Assert.Contains("Measured in your last laps.", window.Text, StringComparison.Ordinal);
+        Assert.Contains("\n4\n", window.Text, StringComparison.Ordinal);
+        Assert.Contains("\n5\n", window.Text, StringComparison.Ordinal);
+        window.Click("Braking point");
+        Assert.Contains("85 m", window.Text, StringComparison.Ordinal);
+        Assert.Contains("75 m", window.Text, StringComparison.Ordinal);
+        window.Click("A knob");
+        Assert.Contains("53.25 %", window.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Traction control", window.Click("Brake bias").Text, StringComparison.Ordinal);       // this car has none
+    }
+
     private static void KnowCorners(SetupEvening evening)
     {
         typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[] { new Corner { Number = 1, Name = "Turn 1", Apex = 0.2f }, new Corner { Number = 2, Name = "The Loop", Apex = 0.6f } });
