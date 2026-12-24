@@ -201,7 +201,8 @@ public sealed class ResourcesFuelTests
     {
         // LMU goes on telling the level while the driver sits in front of the setup screen.
         var stage = new ResourcesStage(90, sim: Sim.LeMansUltimate, kind: SessionKind.Practice).Start();
-        stage.Stage.Cars[0].Stands = true;
+        var me = stage.Stage.Cars[0];
+        (me.Stands, me.Spot, me.OnPitRoad) = (true, TrackSpot.PitStall, true);
         var show = stage.Stage.Cockpit!;
         stage.Stage.Cockpit = player =>
         {
@@ -212,7 +213,7 @@ public sealed class ResourcesFuelTests
         stage.Fuel = 30;
         stage.Stage.Run(5);
         stage.Stage.Cockpit = show;
-        stage.Stage.Cars[0].Stands = false;
+        (me.Stands, me.Spot, me.OnPitRoad) = (false, TrackSpot.OnTrack, false);
         stage.RunTo(1.2);
         Assert.Equal(30 - stage.Fuel, FuelOf(stage).Used, 0.5);
     }
@@ -452,13 +453,15 @@ public sealed class ResourcesFuelTests
         stage.Stage.Cars[0].Energy = energy;
         stage.Start();
         var at = stage.Distance;
-        stage.Stage.Run(300, () =>
-        {
-            energy -= 0.04f * (float)(stage.Distance - at);
-            at = stage.Distance;
-            stage.Stage.Cars[0].Energy = energy;
-        });
+        stage.Stage.Run(150, Burn);
+        // LMU shows the energy of every car, also while a teammate drives.
+        stage.InTheCar = false;
+        stage.Stage.Run(90, Burn);
+        stage.InTheCar = true;
+        stage.Stage.Run(60, Burn);
         var plan = stage.Race.Energy;
+        Assert.Equal(60 - (energy * 100), plan.Used, 0.1);
+        Assert.True(float.IsNaN(stage.Race.Fuel.Used));
         Assert.Equal((true, 100f), (plan.Available, plan.Capacity));
         Assert.Equal(4, plan.PerLap, 0.05);
         Assert.Equal(((energy * 100) - 1) / 4, plan.LapsLeft, 0.05);
@@ -466,6 +469,13 @@ public sealed class ResourcesFuelTests
         stage.Fuel = 5;
         stage.Stage.Run(1);
         Assert.True(!plan.Limiting && stage.Race.Fuel.Limiting);
+
+        void Burn()
+        {
+            energy -= 0.04f * (float)(stage.Distance - at);
+            at = stage.Distance;
+            stage.Stage.Cars[0].Energy = energy;
+        }
     }
 
     [Fact]
