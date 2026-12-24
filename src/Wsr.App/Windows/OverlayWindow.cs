@@ -56,6 +56,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public bool Visible { get; private set; }
     /// <summary>The driver arranges overlays: the window can be dragged.</summary>
     public bool Movable { get; private set; }
+    /// <summary>He has it in his hand right now.</summary>
+    public bool Held => _grip is not null;
     /// <summary>While dragging: a proposed place goes in, the place to use comes out (snapping).</summary>
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
     public Action<OverlayWindow>? Dropped { get; set; }
