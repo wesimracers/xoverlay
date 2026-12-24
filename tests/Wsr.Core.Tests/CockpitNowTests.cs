@@ -19,7 +19,10 @@ public sealed class CockpitNowTests
         const double formation = 12, laps = 162;
         var stage = new LapsStage(cars.Length + 1, at: -0.3);
         for (var i = 0; i < cars.Length; i++)
-            (stage.Cars[i + 1].Distance, stage.Cars[i + 1].LapTime) = (stage.Cars[0].Distance + cars[i].Ahead - ((formation + laps) * ((1 / LapOf(cars[i].Class)) - (1 / LapOf(Mine)))), LapOf(cars[i].Class));
+        {
+            var lapTime = LapOf(cars[i].Class);
+            (stage.Cars[i + 1].Distance, stage.Cars[i + 1].LapTime) = (stage.Cars[0].Distance + cars[i].Ahead - ((formation + laps) * ((1 / lapTime) - (1 / LapOf(Mine)))), lapTime);
+        }
         stage.Info = stage.Info with
         {
             Drivers = [.. Enumerable.Range(0, cars.Length + 1).Select(i => (Index: i, Class: i == 0 ? Mine : cars[i - 1].Class)).Select(car => new DriverEntry
@@ -65,7 +68,7 @@ public sealed class CockpitNowTests
             shown.Add(Now(stage));
             changes.Add(stage.Time);
         });
-        Assert.Equal([NowKind.None, NowKind.FasterBehind, NowKind.None], shown.Select(topic => topic.Kind).Aggregate(new List<NowKind>(), (kinds, kind) => kinds.Count > 0 && kinds[^1] == kind ? kinds : [.. kinds, kind]));
+        Assert.Equal([NowKind.None, NowKind.FasterBehind, NowKind.None], shown.Select(topic => topic.Kind).Where((kind, i) => i == 0 || kind != shown[i - 1].Kind));
         var seconds = shown.Where(topic => topic.Kind == NowKind.FasterBehind).Select(topic => topic.Seconds).ToList();
         Assert.Equal(12, seconds[0]);
         Assert.InRange(seconds[^1], 0, 1);
@@ -192,6 +195,22 @@ public sealed class CockpitNowTests
         Assert.InRange(Now(stage).Value, 230, 260);
     }
 
+    [Theory]
+    [InlineData(SessionKind.Race, NowKind.PitLane)]
+    [InlineData(SessionKind.Practice, NowKind.None)]
+    public void Only_where_time_counts_he_is_sent_out_of_his_box(SessionKind kind, NowKind expected)
+    {
+        var stage = new LapsStage(1, kind, at: 0.1, phase: SessionPhase.Racing);
+        stage.Cockpit = player => (player.Speed, player.InPitStall, player.StallStatus) = (SpeedOf(stage), stage.Cars[0].Stands, stage.Cars[0].Stands ? PitStallStatus.Complete : PitStallStatus.None);
+        stage.RunTo(1.95);
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Slower) = (TrackSpot.PitLane, true, 2);
+        stage.RunTo(2.02);
+        Assert.Equal(NowKind.PitLane, Now(stage).Kind);
+        (stage.Cars[0].Stands, stage.Cars[0].Spot) = (true, TrackSpot.PitStall);
+        stage.Run(10);
+        Assert.Equal((StopStep.Go, expected), (stage.Race.Pits.Mine.Step, Now(stage).Kind));
+    }
+
     [Fact]
     public void After_his_flag_nothing_matters_any_more()
     {
@@ -235,12 +254,13 @@ public sealed class CockpitNowTests
     {
         var stage = Running((Faster, -0.03), (Mine, 0.012), (Slower, 0.05));
         stage.Run(10);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        Garbage.AssertNone(() => Garbage.Of(() =>
         {
-            stage.Frame.Clock += 0.3;
-            stage.Race.Moment.Update();
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 100; i++)
+            {
+                stage.Frame.Clock += 0.3;
+                stage.Race.Moment.Update();
+            }
+        }));
     }
 }
