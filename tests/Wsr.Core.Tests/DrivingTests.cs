@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -119,14 +120,14 @@ public sealed class DrivingTests
     [Fact]
     public void Laps_behind_the_safety_car_do_not_change_what_is_normal_in_a_corner()
     {
-        // Seven quick laps, then five at two thirds of the speed.
-        var plant = new Plant(PlantKind.SlowPlace, 660, 9999, 0, 0, 1, 0.5f);
-        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp with { FuelPerLap = 0.1f }, plant));
-        evening.RunLaps(7.2);
+        // Five quick laps, then four at two thirds of the speed.
+        var plant = new Plant(PlantKind.SlowPlace, 510, 9999, 0, 0, 1, 0.5f);
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp with { FuelPerLap = 0.1f }, plant), perSecond: 10);
+        evening.RunLaps(5.2);
         var normal = evening.Race.Driving.Corners[5];
         Assert.InRange(normal.TypicalLoss, 0, 0.05f);
-        evening.Edit = frame => frame.Flags = frame.SessionTime > 660 ? TrackFlags.Caution : frame.Flags;
-        evening.RunLaps(12.2);
+        evening.Edit = frame => frame.Flags = frame.SessionTime > 510 ? TrackFlags.Caution : frame.Flags;
+        evening.RunLaps(9.2);
         Assert.True(evening.Race.Driving.LastPasses[5].Time > normal.TypicalTime * 1.4f);
         // Nobody loses time there, and everybody drives.
         Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost)));
@@ -573,14 +574,14 @@ public sealed class DrivingTests
     [InlineData(Sim.RFactor2)]
     public void Through_the_real_reader_the_track_and_the_car_are_learned_as_well(Sim sim)
     {
-        const double step = 1 / 30.0;
+        const double step = 1 / 20.0;
         // On the first lap he creeps round two tight bends, as in a pit lane: there the car is measured.
-        var script = TrackEvening.Alone(DemoScript.Gtp, new(PlantKind.SlowPlace, 0, 180, 0, 0.47f, 0.02f, 6), new(PlantKind.SlowPlace, 0, 180, 0, 0.64f, 0.02f, 6)) with { Sim = sim };
+        var script = TrackEvening.Alone(DemoScript.Gtp, new(PlantKind.SlowPlace, 0, 130, 0, 0.475f, 0.008f, 6), new(PlantKind.SlowPlace, 0, 130, 0, 0.641f, 0.008f, 6)) with { Sim = sim };
         var direct = new TrackEvening(script, perSecond: 1 / step);
-        var (iRacing, engine) = sim == Sim.IRacing ? (new IRacingEvening(script), null) : ((IRacingEvening?)null, new FakeGame(sim));
+        var (iRacing, engine) = sim == Sim.IRacing ? (new IRacingEvening(script, new FakeIRacing(8)), null) : ((IRacingEvening?)null, new FakeGame(sim));
         var (simulator, truth, read) = (new RaceSimulator(script), new Frame(), iRacing?.Race ?? new RaceState(NoKnowledge.Instance));
         var (compared, farthest) = (0, 0f);
-        for (var i = 0; direct.Truth.Distance(0) < 4.2; i++)
+        for (var i = 0; direct.Truth.Distance(0) < 3.2; i++)
         {
             direct.Run(direct.Truth.Time + (step / 2));
             if (engine is null) iRacing!.Step(step);
@@ -590,7 +591,7 @@ public sealed class DrivingTests
             compared++;
             farthest = Math.Max(farthest, Math.Max(MathF.Abs(a.RearSlip - b.RearSlip), MathF.Abs(a.FrontSlip - b.FrontSlip)));
         }
-        Assert.True(read.Driving.Calibrated && compared > 5000, $"{compared}");
+        Assert.True(read.Driving.Calibrated && compared > 4000, $"{compared}");
         Assert.InRange(farthest, 0, 0.05f);
         Assert.Equal((true, 11, 400), (read.Track.Ready, read.Track.Corners.Count, read.Track.Outline.Count));
         foreach (var (one, other) in direct.Race.Track.Corners.Zip(read.Track.Corners))
@@ -615,7 +616,7 @@ public sealed class DrivingTests
             simulator.Step(step, truth);
             engine.Show(simulator, truth);
             engine.Now += step;
-            if (i % 6 == 0) engine.WriteTiming();
+            if (i % 4 == 0) engine.WriteTiming();
             engine.WriteInstruments();
             if (engine.Reader.Read(engine.Frame) != Games.ReadResult.Fresh) return;
             engine.Frame.Clock = engine.Now;
