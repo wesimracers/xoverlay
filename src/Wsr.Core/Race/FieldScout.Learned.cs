@@ -5,12 +5,13 @@ using Wsr.Core.Model;
 namespace Wsr.Core.Race;
 
 /// <summary>Where cars of one class left the track here, oldest first. Cars have only a number, so that nobody can be found again.</summary>
-internal sealed record TrapDocument(float[] DryPlaces, int[] DryCars, float[] WetPlaces, int[] WetCars, int Sessions) : KnowledgeDocument;
+/// <param name="Event"><see cref="RaceInfo.EventKey"/> of the newest of these sessions.</param>
+internal sealed record TrapDocument(float[] DryPlaces, int[] DryCars, float[] WetPlaces, int[] WetCars, int Sessions, string Event) : KnowledgeDocument;
 
 /// <summary>The normal dry lap of a class here in <see cref="FieldScout.Parts"/>: the best lap of the middle one of so many cars.</summary>
 internal sealed record DryLapDocument(float[] Seconds, int Cars) : KnowledgeDocument;
 
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(TrapDocument))]
 [JsonSerializable(typeof(DryLapDocument))]
 internal sealed partial class ScoutJson : JsonSerializerContext;
@@ -45,7 +46,7 @@ public sealed partial class FieldScout
             if (group.Dry.Count + group.Wet.Count > group.Learned)
             {
                 var (dry, wet) = (group.Dry.TakeLast(MostMoments).ToArray(), group.Wet.TakeLast(MostMoments).ToArray());
-                Race.Knowledge.Save(KeyOf("traps", group.Name), new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1) { GameBuild = Info.GameBuild }, ScoutJson.Default.TrapDocument);
+                Race.Knowledge.Save(KeyOf("traps", group.Name), new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1, Info.EventKey) { GameBuild = Info.GameBuild }, ScoutJson.Default.TrapDocument);
             }
             if (group.DryLapCars >= Math.Max(1, group.LearnedLapCars)) Race.Knowledge.Save(KeyOf("dry-lap", group.Name), new DryLapDocument([.. group.DryLap!], group.DryLapCars) { GameBuild = Info.GameBuild }, ScoutJson.Default.DryLapDocument);
         }
@@ -67,7 +68,7 @@ public sealed partial class FieldScout
         if (_groups.TryGetValue(driver.ClassId, out var known)) return known;
         var group = _groups[driver.ClassId] = new Group(NameOf(driver));
         if (Info.Track.Key.Length == 0) return group;
-        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !(Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0)) group.Take(traps);
+        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !(Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0)) group.Take(traps, sameSession: traps.Event.Length > 0 && traps.Event == Info.EventKey);
         if (Race.Knowledge.Load(KeyOf("dry-lap", group.Name), ScoutJson.Default.DryLapDocument) is { Seconds.Length: Parts } lap && Holds(lap)) (group.DryLap, group.LearnedLapCars) = ([.. lap.Seconds], lap.Cars);
         return group;
     }
@@ -180,17 +181,19 @@ public sealed partial class FieldScout
         public float[]? DryLap;
         public int DryLapCars, LearnedLapCars;
 
-        public void Take(TrapDocument document)
+        /// <param name="sameSession">The app was started again in the middle of it. The session is played once more from the recording, so its first part must not count twice.</param>
+        public void Take(TrapDocument document, bool sameSession)
         {
+            Session = sameSession ? document.Sessions - 1 : document.Sessions;
             Fill(Dry, document.DryPlaces, document.DryCars);
             Fill(Wet, document.WetPlaces, document.WetCars);
-            (Session, Learned) = (document.Sessions, Dry.Count + Wet.Count);
+            Learned = Dry.Count + Wet.Count;
         }
 
-        private static void Fill(List<Moment> moments, float[] places, int[] cars)
+        private void Fill(List<Moment> moments, float[] places, int[] cars)
         {
             for (var i = 0; i < Math.Min(places.Length, cars.Length); i++)
-                if (places[i] is >= 0 and < 1) moments.Add(new Moment(places[i], cars[i]));
+                if (places[i] is >= 0 and < 1 && cars[i] < Session * Frame.MaxCars) moments.Add(new Moment(places[i], cars[i]));
         }
     }
 }
