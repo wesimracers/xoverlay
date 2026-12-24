@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --logger 'console;verbosity=normal' -p:RunAnalyzers=false --filter 'FullyQualifiedName~Talk' 2>&1 | grep -vE '^\s*$|^  Passed '
+for e in 4200 4212 2034; do CAR=1 EVENINGS=$e dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter FullyQualifiedName~DayOneFuzz 2>&1 | grep 'FINISHED\|again\|whole\|good\|leader\|x note\|bad' | cut -c1-600 | tail -30; done

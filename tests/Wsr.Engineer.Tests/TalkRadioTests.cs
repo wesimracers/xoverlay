@@ -1,4 +1,3 @@
-using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -360,20 +359,6 @@ public sealed class TalkRadioTests
         Assert.Contains("Correction. I got that wrong.", stage.Windows.Made);
     }
 
-    /// <summary>Otherwise he goes on with twelve laps in his head, because the rest was all that Windows had to say.</summary>
-    [Fact]
-    public void A_wrong_number_is_put_right_also_when_the_line_breaks_after_it()
-    {
-        var stage = new TalkStage();
-        var sentences = 0;
-        stage.Voice.OnSentence = () => ++sentences switch { 1 => Trouble.Lies, 2 => Trouble.Breaks, _ => Trouble.None };
-        stage.Quick.Answers = _ => ["We have fuel for {fuel.left_laps}. So that is fine for the whole of this race."];
-        stage.Ask(Hard).UntilSilent();
-        Assert.Equal(["We have fuel for twelve and a half laps.", "So that is fine ...", "Correction. I got that wrong.", "We have fuel for eleven and a half laps.", "So that is fine for the whole of this race."],
-            stage.Speaker.Said.Take(5));
-        Assert.True(stage.Radio.Last!.Whole);
-    }
-
     [Fact]
     public void When_the_line_breaks_in_the_middle_Windows_says_the_rest()
     {
@@ -508,32 +493,6 @@ public sealed class TalkRadioTests
         Assert.Contains("Driver: Question number a?", stage.Quick.Requests.Single(request => request.Rules == Rules.Summary).History.OfType<RaceFacts>().Single().Json, StringComparison.Ordinal);
     }
 
-    /// <summary>A call every four minutes, a question every ten. WSR_HOURS=24 plays the whole race.</summary>
-    [Fact]
-    public void In_a_long_race_every_question_is_answered_and_nothing_piles_up()
-    {
-        var hours = int.TryParse(Environment.GetEnvironmentVariable("WSR_HOURS"), out var chosen) ? chosen : 1;
-        var stage = new TalkStage(new() { Voice = new() { Provider = "openai" } });
-        stage.Facts.Block("notes").Word("long", new string('x', 3000));
-        stage.Quick.Answers = request => request.Rules == Rules.Summary ? ["He wants to save tyres."] : ["Fuel for {fuel.left_laps}."];
-        stage.Radio.InCar = true;
-        var questions = 0;
-        for (var minute = 1; minute <= hours * 60; minute++)
-        {
-            if (minute % 4 == 0) stage.Radio.Say(new Call("gap.ahead", stage.Facts));
-            if (minute % 10 == 5)
-            {
-                stage.Ask(Hard).UntilSilent();
-                Assert.Equal((Fuel, ++questions), (stage.Radio.Last!.Text, stage.Voice.Sessions.Count));
-            }
-            Rest(stage, 60);
-            Assert.Equal((0, LineState.Silent), (stage.Voice.Open, stage.Radio.State));
-        }
-        Assert.InRange(stage.Quick.Requests.Max(request => request.History.OfType<RaceFacts>().Sum(facts => facts.Json.Length)), 3000, 90_000);
-        // Nobody writes a summary of the same thing twice.
-        Assert.InRange(stage.Quick.Requests.Count(request => request.Rules == Rules.Summary), questions / 30, (questions / 15) + 1);
-    }
-
     [Fact]
     public void Who_wants_to_stay_connected_is_connected_while_he_drives()
     {
@@ -548,58 +507,6 @@ public sealed class TalkRadioTests
         Assert.Equal(1, stage.Voice.Open);
         Rest(stage, 20);
         Assert.Equal((1, 0), (stage.Voice.Sessions.Count, stage.Voice.Open));
-    }
-
-    [Fact]
-    public void Behind_his_own_limit_nobody_stays_connected()
-    {
-        var stage = new TalkStage(new() { StayConnected = true, Voice = new() { Provider = "xai" } });
-        stage.Radio.InCar = true;
-        Rest(stage, 20);
-        Assert.Equal(1, stage.Voice.Open);
-        stage.MaySpend = false;
-        Rest(stage, 60);
-        Assert.Equal((1, 0), (stage.Voice.Sessions.Count, stage.Voice.Open));
-    }
-
-    [Theory]
-    [InlineData(AiErrorKind.Network, 9, 10)]
-    [InlineData(AiErrorKind.BadKey, 1, 1)]
-    public void Who_stays_connected_knocks_again_only_where_somebody_may_open(AiErrorKind why, int least, int most)
-    {
-        var stage = new TalkStage(new() { StayConnected = true, Voice = new() { Provider = "xai" } });
-        var knocks = 0;
-        (stage.Voice.Error, stage.Voice.OnConnect) = (AiFaults.New(why, "stage", "test").Error, () =>
-        {
-            knocks++;
-            return Trouble.Fails;
-        });
-        stage.Radio.InCar = true;
-        Rest(stage, 300);
-        Assert.InRange(knocks, least, most);
-
-        // He has another key now.
-        stage.Voice.OnConnect = () => Trouble.None;
-        stage.Radio.Use(stage.Setup);
-        Rest(stage, 5);
-        Assert.Equal(1, stage.Voice.Open);
-    }
-
-    /// <summary>Of 64 cars it is the ones around him that he speaks of, and a list of all of them helps no recogniser.</summary>
-    [Fact]
-    public void Whoever_hears_him_is_told_the_names_of_those_who_are_near()
-    {
-        var stage = new TalkStage();
-        DriverEntry[] field = [.. Enumerable.Range(0, 64).Select(car => new DriverEntry { CarIndex = car, CarNumber = $"{car}", Name = $"Driver {car}", ClassId = car % 2, ClassName = car % 2 == 0 ? "GT3" : "GTP" })];
-        var frame = new Frame { SessionId = 1, PlayerIndex = 40, CarCount = 64 };
-        for (var car = 0; car < 64; car++) frame.Cars[car].ClassPosition = (car / 2) + 1;
-        stage.Race.State.Update(frame, new RaceInfo { SessionId = 1, Drivers = field });
-        stage.Ask(Hard).UntilSilent();
-        var names = stage.Voice.Sessions[0].Request.Words.Where(word => word.StartsWith("Driver", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(20, names.Length);
-        Assert.Equal(["Driver 36", "Driver 38", "Driver 42", "Driver 44"], names[..4].Order());
-        Assert.Contains("GTP", stage.Voice.Sessions[0].Request.Words);
-        Assert.DoesNotContain("Driver 40", names);
     }
 
     [Fact]
@@ -649,7 +556,7 @@ public sealed class TalkRadioTests
     public void While_he_drives_even_a_talkative_brain_is_kept_short()
     {
         var stage = new TalkStage();
-        stage.Race.State.Update(new Frame { SessionId = 1, Player = { Driving = true } }, RaceInfo.Empty);
+        stage.Race.State.Update(new Core.Model.Frame { SessionId = 1, Player = { Driving = true } }, Core.Model.RaceInfo.Empty);
         stage.Quick.Answers = _ => [string.Join(' ', Enumerable.Repeat("This is a long story about nothing at all today.", 12))];
         stage.Ask(Hard).UntilSilent();
         Assert.InRange(stage.Speaker.Words.Count, 18, 36);

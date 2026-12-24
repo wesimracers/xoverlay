@@ -79,6 +79,8 @@ public sealed class RecordingSettings
     /// <summary>Keep the race data so that the review, the engineer and learning can use it. Off = no recording, no entry in the list of races, nothing learned; only what the driver marks or records by hand.</summary>
     public bool On = true;
     public int MaxTotalMb = 2000;
+    /// <summary>Learn from the telemetry files that the games have written before this app came. Null = he has not been asked. Needs <see cref="On"/>.</summary>
+    public bool? OldTelemetry;
     /// <summary>Marks in the replay buffer of OBS when something happens.</summary>
     public bool MarkObsReplay;
 }
