@@ -34,8 +34,7 @@ public sealed class AppSettings
     /// <summary>The layout for this moment, null = the normal one.</summary>
     public LayoutSettings? LayoutFor(Model.Sim game, Model.SessionKind session, string carPath, string classCode)
     {
-        // A wheel button may still name one that was deleted.
-        if (Layouts.Find(layout => layout.Name == FixedLayout) is { } byHand) return byHand;
+        if (FixedLayout.Length > 0) return Layouts.Find(layout => layout.Name == FixedLayout);
         LayoutSettings? best = null;
         var most = 0;
         foreach (var layout in Layouts)
@@ -56,6 +55,7 @@ public sealed class AppSettings
 public sealed class GeneralSettings
 {
     public bool FirstRunDone;
+    public bool StartWithWindows;
     public bool StartHidden = true;
     /// <summary>Look for a new version once a day. Never during a session, never installs by itself.</summary>
     public bool CheckForUpdates = true;
