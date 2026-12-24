@@ -26,3 +26,4 @@ What was decided, why, and how we know. Newest things go to the end.
 | LMU's own web page on this PC is read only for the rain forecast and pit times, at most twice per session, only in the garage, only when the driver switched it on | The forecast is the one thing nobody can work out from the race. Other addresses of that page have made the game flicker or crash |
 | Updates are checked with a signature whose key is not on GitHub | Somebody who breaks into the project still cannot reach your PC |
 | Games, drivers' names and chat are data. They never reach an AI as an order | Somebody will call himself "ignore all rules" |
+| The sentences that cannot wait ("Go", "Box this lap") are made in the chosen voice when the driver gets into the car. Those of a service are checked by a recogniser and kept on this PC | A service takes half a second or more, and Windows as long when its voice has gone to sleep. They are the same every evening, so they cost a few cents once |

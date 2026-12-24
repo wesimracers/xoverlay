@@ -52,8 +52,8 @@ public sealed partial class Radio
     public void Stop() => Post(Interrupt);
 
     /// <summary>
-    /// "Go" cannot wait for the internet: what is urgent and holds no number is made when he begins to drive, one sentence after the
-    /// other, and kept for all later evenings.
+    /// "Go" cannot wait, neither for the internet nor for Windows to wake up its voice: what is urgent and holds no number is made
+    /// when he begins to drive, one sentence after the other. In the voice of a service it is kept for all later evenings.
     /// </summary>
     private Task StockAsync() => _clips.StockAsync(
         [.. ((float[])[3, 2, 1]).Select(count => _phrases.Say("stop.count", NoFacts.Block("stop").Add("count", count, FactKind.Count))!.Text), .. _phrases.CannotWait()], _stocking.Token);
@@ -216,8 +216,8 @@ public sealed partial class Radio
     /// <summary>The chosen voice when it is quick enough, else Windows. Late is better than never when Windows has no voice either.</summary>
     private async Task<Clip?> ClipAsync(string text, Task<Clip?>? ready, double patience, CancellationToken stop)
     {
-        if (_setup.WindowsSpeaks) return ready is not null ? await ready : await _clips.SpareAsync(text, stop);
         if (_clips.Find(text) is { } kept) return kept;
+        if (_setup.WindowsSpeaks) return ready is not null ? await ready : await _clips.SpareAsync(text, stop);
         if (ready is { IsCompletedSuccessfully: true, Result: { } early }) return early;
         var spare = _clips.SpareAsync(text, stop);
         var own = ready ?? (patience > 0 && _setup.Parts.Mouth.Part!.Exact && !_clips.Rests ? _clips.MakeAsync(text, _gone.Token) : null);
