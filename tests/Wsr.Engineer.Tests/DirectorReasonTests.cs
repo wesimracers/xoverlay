@@ -19,7 +19,7 @@ public sealed class DirectorReasonTests
     /// <summary>What a module says from lap five on, and what he makes of it.</summary>
     public static TheoryData<string, string> Reasons => new()
     {
-        { "skip a stop", "door.skip-stop" }, { "other tyres", "door.tyres" }, { "undercut", "door.undercut" }, { "cover", "door.cover" }, { "far door", "" }, { "cheap door", "" },
+        { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "undercut", "door.undercut" }, { "cover", "door.cover" }, { "far door", "" }, { "cheap door", "" },
         { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" },
         { "points go", "points.budget" }, { "points gone", "limits.count" }, { "slicks", "tyres.switch" }, { "slicks maybe", "tyres.maybe" }, { "one car on slicks", "" },
         { "drying", "track.drying" }, { "rain soon", "rain.coming" }, { "last race", "last-race" }, { "damage", "answer.damage" },
@@ -33,6 +33,10 @@ public sealed class DirectorReasonTests
         switch (reason)
         {
             case "skip a stop": Open(DoorKind.SkipAStop, Lap + 2, 20); break;
+            case "saving already":
+                Open(DoorKind.SkipAStop, Lap + 2, 20);
+                race.Plan = OneStop with { Save = 0.1f };
+                break;
             case "other tyres": Open(DoorKind.OtherTyres, Lap + 2, 20); break;
             case "undercut": Open(DoorKind.Undercut, Lap + 2, 20); break;
             case "cover": Open(DoorKind.CoverRival, Lap + 2, 20); break;

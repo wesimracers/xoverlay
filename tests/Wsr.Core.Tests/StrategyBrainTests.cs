@@ -84,6 +84,17 @@ public sealed class StrategyBrainTests
         if (lap < 21) Assert.Single(_brain.Solve(input with { Fuel = new Supply(level * 0.75f, 3.56f, 54, 0.5f, 0.02f, 0) }).Plan!.Stops);
     }
 
+    /// <summary>In a recorded race the lap before the stop took some drops more than usual. The plan for the next lap became "box this lap" with 7% of it to go. He drove on and came in with 0.3 L.</summary>
+    [Theory]
+    [InlineData(7.26f, true, 7)]
+    [InlineData(7.26f, false, 6)]     // whoever plans anew keeps the whole reserve
+    [InlineData(6.9f, true, 6)]       // and half of it stays in the tank in any case
+    public void The_reserve_keeps_a_plan_from_changing_at_the_last_moment(float level, bool isPlanned, int lap)
+    {
+        var input = At(6, 12, 0) with { Share = 0.93f, Pace = 228, Fuel = new Supply(level, 6.46f, 48.5f, 0.5f, 0.06f, 32), Standing = isPlanned ? [new PlannedStop(7, 33, float.NaN, TyreMark.Unknown)] : null };
+        Assert.Equal(lap, _brain.Solve(input).Plan!.Stops[0].Lap);
+    }
+
     /// <summary>Short stops and tyres that fade fast: four stops are the quickest way, one more than he needs. Some drops less in the tank would make that a tenth cheaper, but win nothing.</summary>
     [Fact]
     public void Saving_that_wins_no_stop_is_not_asked_for()
@@ -329,6 +340,11 @@ public sealed class StrategyBrainTests
         var save = After(2, At(11, 38, 27.5f) with { GoalPossible = true, Cars = [Rival(7, -60, 100)] });
         Assert.Equal((GoalKind.Save, GoalReason.SavingReachesTheFlag), (save.Kind, save.Reason));
         Assert.InRange(save.Amount, 0.02f, 0.12f);
+        // Also in a sprint, and long before anybody knows how hard the others can push. Nobody else has to know, only the tank.
+        var sprint = _brain.Solve(At(11, 38, 27.5f)).Goal;
+        Assert.Equal((GoalKind.Save, GoalReason.SavingReachesTheFlag), (sprint.Kind, sprint.Reason));
+        Assert.Equal(PaceGoal.None, _brain.Solve(At(4, 31, 27.5f)).Goal);
+        Assert.Equal(PaceGoal.None, _brain.Solve(At(11, 38, 27.5f) with { Yellow = true }).Goal);
         // For whom saving is so dear that a stop costs less, there is nothing to save.
         Assert.NotEqual(GoalKind.Save, After(2, At(11, 38, 26.5f) with { GoalPossible = true, Cars = [Rival(7, -60, 100)], SavingPrice = 30 }).Kind);
     }

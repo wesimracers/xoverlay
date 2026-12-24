@@ -124,10 +124,8 @@ internal sealed class StrategyFilm
         RaceSeconds = race[^1].Facts.SessionTime - race[0].Facts.SessionTime;
         var length = race[0].Facts.TimeRemaining > 0 ? Math.Round(race[0].Facts.TimeRemaining / 60) * 60 : double.NaN;
         _frames.RemoveAll(frame => frame.Facts.SessionId != race[0].Facts.SessionId);
-        // The old app did not write down all of this. Half a tank is a common rule: so much is allowed as the player ever had, up to the next tenth.
-        // And where several classes race together, tyres are changed beside the fuel.
-        if (_frames.Max(frame => frame.Info.PlayerCar.TankLitres) is > 0 and var whole) _whole = whole;
-        _tank = _whole * (_frames.Max(frame => float.MaxNumber(0, frame.Facts.Player.FuelFraction)) is > 0 and var most ? MathF.Ceiling((most * 10) - 0.01f) / 10 : 1);
+        // The old app did not write down all of this. Where several classes race together, tyres are changed beside the fuel.
+        if (_frames.Select(frame => frame.Info.PlayerCar).MaxBy(car => float.MaxNumber(0, car.TankLitres)) is { TankLitres: > 0 } tank) (_tank, _whole) = (tank.TankLitres, tank.WholeTankLitres);
         var tag = race[^1].Info.Drivers.Where(driver => driver is { IsPaceCar: false }).DistinctBy(driver => driver!.ClassId).Count() > 1 ? "IMSA" : "";
         for (var i = 0; i < _frames.Count; i++)
         {

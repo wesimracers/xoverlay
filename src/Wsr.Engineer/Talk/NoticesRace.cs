@@ -239,13 +239,10 @@ internal sealed class DoorNotice() : Notice("last-chances")
         Drop();
     }
 
-    /// <summary>The plan goes through it: then he hears of the stop itself.</summary>
-    private static bool IsTaken(RaceState race, in Door door) => race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= door.LastLap && door.Kind switch
-    {
-        DoorKind.SkipAStop => false,
-        DoorKind.OtherTyres => TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me),
-        _ => true,
-    };
+    /// <summary>The plan goes through it: then he hears of the stop itself, or how much he has to save.</summary>
+    private static bool IsTaken(RaceState race, in Door door) => door.Kind == DoorKind.SkipAStop ? race.Strategy.Plan is { Save: > 0 }
+        : race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= door.LastLap
+            && (door.Kind != DoorKind.OtherTyres || (TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me)));
 
     protected override void Over(RaceState race, Remark remark) =>
         _told[(int)(remark.Call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival })] = LapOf(race) + LapsBefore;

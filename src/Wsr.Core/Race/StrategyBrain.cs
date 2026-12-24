@@ -196,13 +196,16 @@ internal sealed partial class StrategyBrain
     /// <param name="save">Share of the fuel saved per lap.</param>
     private StintProblem ProblemOf(float save)
     {
-        var (range, home, full, fill) = (float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, 0f);
+        var (range, spare, home, full, fill) = (float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, 0f);
         foreach (var (supply, rate) in Supplies())
         {
             var use = supply.PerLap * (1 - save);
             (range, home) = (Math.Min(range, AtTheLine(supply, supply.Reserve, use) / use), Math.Min(home, AtTheLine(supply, KeptToTheFlag(supply), use) / use));
+            spare = Math.Min(spare, AtTheLine(supply, supply.Reserve / 2, use) / use);
             (full, fill) = (Math.Min(full, (supply.Capacity - supply.Reserve) / use), Math.Max(fill, use / rate));
         }
+        // For this there is a reserve: some drops more than usual, and the stop that was planned for the next lap would come at the end of this one, with seconds to go.
+        if (_in.Standing is [{ Lap: var planned }, ..] && (int)(range + Hair) == planned - _in.Lap - 1 && spare + Hair >= planned - _in.Lap) range = planned - _in.Lap;
         if (_in.Lengths[0].Laps - _in.Lap <= (int)(home + Hair)) range = home;
         var second = _in.Pace / 95;
         // A tank that holds more than the race needs is as good as one that holds just that.

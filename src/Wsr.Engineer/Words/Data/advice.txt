@@ -86,8 +86,8 @@ es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, e
 en    calm  Save {goal.save_total_l} to the flag. | Save {goal.save_total_l} to the flag. Then we need no other stop.
 en    warm  Save {goal.save_total_l}, then we reach the flag. | Save {goal.save_total_l} to the flag, and we need no other stop.
 en    tough Save {goal.save_total_l}, or we stop again. | Save {goal.save_total_l} to the flag. Otherwise we have to stop again.
-pt-BR calm  Economiza {goal.save_total_l} até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada. Aí não precisa parar de novo.
-pt-BR warm  Economiza {goal.save_total_l}, aí vamos até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada, aí não precisa parar de novo.
+pt-BR calm  Economiza {goal.save_total_l} até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada. Assim a gente chega sem parar.
+pt-BR warm  Economiza {goal.save_total_l}, aí vamos até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada, aí a gente chega sem parar.
 pt-BR tough Economiza {goal.save_total_l}, senão paramos de novo. | Economiza {goal.save_total_l} até a bandeirada. Senão a gente vai ter que parar de novo.
 pt-PT calm  Poupa {goal.save_total_l} até ao fim. | Poupa {goal.save_total_l} até ao fim. Assim não paramos outra vez.
 pt-PT warm  Poupa {goal.save_total_l}, e vamos até ao fim. | Poupa {goal.save_total_l} até ao fim, e não paramos outra vez.
