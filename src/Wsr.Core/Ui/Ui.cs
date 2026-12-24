@@ -19,11 +19,11 @@ public sealed partial class Ui
     private readonly Dictionary<int, float> _scroll = [];
     private Region _region = new();
     private UiEvent _event;
-    private int _mouseX = -1, _mouseY = -1, _scope, _active, _focus, _lastBox;
+    private int _mouseX = -1, _mouseY = -1, _scope, _active, _focus;
     private int _popup, _popupAsked;
     private Box _popupBox;
     private Action? _popupDraw;
-    private bool _inPopup, _inToast, _focusMoved, _keyboard;
+    private bool _inPopup, _inToast, _focusMoved;
     private Box _toastBox;
 
     public Ui(FontSet fonts, IUiHost host, float scale)
@@ -41,7 +41,7 @@ public sealed partial class Ui
     public SizedFont BodyBold { get; private set; } = null!;
     public SizedFont Heading { get; private set; } = null!;
     public SizedFont Title { get; private set; } = null!;
-    public UiCursor Cursor { get; set; }
+    public UiCursor Cursor { get; private set; }
     /// <summary>A control changed something, so the page should run once more to show it.</summary>
     public bool Again { get; private set; }
     /// <summary>When set, only rows that mention these words appear. Cards without any stay away.</summary>
@@ -73,8 +73,7 @@ public sealed partial class Ui
         _event = happened;
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
-        if (happened.Kind is UiEventKind.Key or UiEventKind.Down) _keyboard = happened.Kind == UiEventKind.Key;
-        if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick or UiEventKind.Key) (_dragReported, Doubled) = (false, happened.Kind == UiEventKind.DoubleClick);
+        if (happened.Kind == UiEventKind.Down) _dragReported = false;
         SameStep = false;
         if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick && _popup != 0 && !_popupBox.Contains(_mouseX, _mouseY))
         {
@@ -86,17 +85,11 @@ public sealed partial class Ui
             ClosePopup();
             _event = default;
         }
-        if (_asked.Kind == UiActionKind.Close && _popup != 0) ClosePopup();
         Cursor = UiCursor.Arrow;
         Again = false;
         WakeAt = double.PositiveInfinity;
         _focusOrder.Clear();
         _regions.Clear();
-        _groups.Clear();
-        _described.Clear();
-        Nodes?.Clear();
-        ShowsSecret = false;
-        _editPlace = default;
         _region = new Region { Box = new Box(0, 0, width, height) };
         _scope = 17;
         _popupDraw = null;
@@ -116,9 +109,6 @@ public sealed partial class Ui
         if (_event.Kind == UiEventKind.Key && _event.Key == UiKey.Tab) MoveFocus(_event.Shift ? -1 : 1);
         if (_event.Kind == UiEventKind.Down && !_focusMoved) _focus = 0;
         if (_event.Kind is UiEventKind.Up) _active = 0;
-        // The box went away while somebody was writing in it, for example with the column it belongs to.
-        if (_editPlace.IsEmpty) _editId = 0;
-        _asked = default;
         if (_popupAsked != 0)
         {
             _popup = _popupAsked;
@@ -136,11 +126,8 @@ public sealed partial class Ui
 
     private bool _dragReported;
 
-    /// <summary>True when the running drag, or the text that is being typed, has already reported a change: join this one with the last undo step.</summary>
+    /// <summary>True when the running drag has already reported a change: join this one with the last undo step.</summary>
     public bool SameStep { get; private set; }
-
-    /// <summary>This press followed another one at the same place at once. It was meant for what stood there before: do nothing with it that cannot be taken back.</summary>
-    public bool Doubled { get; private set; }
 
     public void WakeIn(double seconds) => WakeAt = Math.Min(WakeAt, Host.Clock + seconds);
 
@@ -174,12 +161,6 @@ public sealed partial class Ui
             }
             clicked = _event.Kind == UiEventKind.Up && _active == id;
         }
-        if (!covered && (Asked(id, UiActionKind.Press) || Asked(id, UiActionKind.Focus)))
-        {
-            clicked = _asked.Kind == UiActionKind.Press;
-            if (focusable) Focus(id);
-            _reveal = box;
-        }
         var focused = _focus == id && !covered;
         if (focused && _event.Kind == UiEventKind.Key && _event.Key is UiKey.Enter or UiKey.Space && _event.Kind == UiEventKind.Key && focused) clicked = true;
         return new Touch(hover, _active == id, clicked, focused, started);
@@ -194,8 +175,7 @@ public sealed partial class Ui
     private void MoveFocus(int step)
     {
         if (_focusOrder.Count == 0) return;
-        // After Enter in a text box, Tab goes on from there and not from the top.
-        var at = _focusOrder.FindIndex(entry => entry.Id == (_focus != 0 ? _focus : _lastBox));
+        var at = _focusOrder.FindIndex(entry => entry.Id == _focus);
         at = at < 0 ? (step > 0 ? 0 : _focusOrder.Count - 1) : (at + step + _focusOrder.Count) % _focusOrder.Count;
         _focus = _focusOrder[at].Id;
         _focusMoved = true;
@@ -203,10 +183,8 @@ public sealed partial class Ui
         Again = true;
     }
 
-    /// <summary>Shows where the keyboard is. Whoever uses the mouse knows it already and does not see it.</summary>
-    public void FocusRing(Box box, float radius)
+    private void FocusRing(Box box, float radius)
     {
-        if (!_keyboard) return;
         var gap = Px(2);
         List.Stroke(box.Inset(-gap), UiTheme.Strong, Px(1.5f), radius + gap);
     }
@@ -275,30 +253,20 @@ public sealed partial class Ui
             _region.Any = false;
         }
         _cardTitle = $"{Path} {title}";
-        BeginGroup(Filter.Length > 0 ? _cardTitle : title);
         return new Scoped(this, before, ScopeKind.Card);
     }
 
     private string _cardTitle = "";
     private Box _reveal;
 
-    /// <summary>How far the page is scrolled down.</summary>
-    public float ScrollOffset { get; private set; }
-
-    /// <summary>Set it while drawing to go somewhere else on the page, for example to the top when the page shows something new.</summary>
-    public float? ScrollTo { get; set; }
-
     /// <summary>A part of the page with its own scroll position. Everything until dispose scrolls.</summary>
-    /// <param name="widest">In a wider view the content stands in the middle: the eye loses a line that runs across a large monitor. 0 = no limit.</param>
-    public Scoped Scroll(string name, Box view, int widest = 0)
+    public Scoped Scroll(string name, Box view)
     {
         var id = Id(name);
         _scroll.TryGetValue(id, out var offset);
-        ScrollOffset = offset;
         _regions.Push(_region);
-        var room = view.Width - Px(12);
-        var width = widest > 0 ? Math.Min(room, widest) : room;
-        _region = new Region { Box = new Box(view.X + ((room - width) / 2), view.Y - (int)offset, width, int.MaxValue / 4) };
+        var bar = Px(12);
+        _region = new Region { Box = new Box(view.X, view.Y - (int)offset, view.Width - bar, int.MaxValue / 4) };
         var clip = List.Clip;
         List.Clip = clip.Intersect(view);
         return new Scoped(this, _scope, ScopeKind.Scroll) { View = view, Clip = clip, ScrollId = id };
@@ -318,13 +286,12 @@ public sealed partial class Ui
         }
         if (_event.Kind == UiEventKind.Key && _popup == 0 && _focus == 0)
             offset += _event.Key switch { UiKey.PageDown => view.Height * 0.9f, UiKey.PageUp => -view.Height * 0.9f, UiKey.Home => -most, UiKey.End => most, _ => 0 };
-        if (!_reveal.IsEmpty && _reveal.X < view.Right && view.X < _reveal.Right)
+        if (!_reveal.IsEmpty)
         {
             if (_reveal.Y < view.Y) offset -= view.Y - _reveal.Y + Px(16);
             else if (_reveal.Bottom > view.Bottom) offset += _reveal.Bottom - view.Bottom + Px(16);
             _reveal = default;
         }
-        if (ScrollTo is { } wish) (offset, ScrollTo) = (wish, null);
         if (most > 0)
         {
             var track = new Box(view.Right - Px(8), view.Y + Px(2), Px(6), view.Height - Px(4));
@@ -348,12 +315,11 @@ public sealed partial class Ui
         var card = _region.Card - 1;
         var any = _region.Any || Filter.Length == 0;
         var top = _region.Box.Y - pad;
-        var height = _region.Y + pad + Px(10);
+        var height = _region.Y + (2 * pad);
         var x = _region.Box.X - pad;
         var width = _region.Box.Width + (2 * pad);
         var title = _region.Title;
         _region = _regions.Pop();
-        EndGroup(new Box(x, top, width, height));
         if (!any) return;
         List.Complete(card, new Box(x, top, width, height), UiTheme.Card, Px(6));
         if (Filter.Length > 0) List.Text(new Box(x + pad, top + Px(12), width - (2 * pad), Px(20)), title.Length > 0 ? $"{Path} > {title}" : Path, Small, UiTheme.Accent);
@@ -439,9 +405,6 @@ public sealed partial class Ui
     private double _toastUntil;
     private Action? _toastAction;
 
-    /// <summary>What the message at the bottom says now, empty when there is none.</summary>
-    public string Message => _toast;
-
     /// <summary>A short message at the bottom, with one optional button such as "Undo".</summary>
     public void Toast(string text, string button = "", Action? action = null)
     {
@@ -460,22 +423,18 @@ public sealed partial class Ui
         var buttonWidth = _toastButton.Length == 0 ? 0 : (int)MathF.Ceiling(BodyBold.Measure(_toastButton)) + pad;
         var width = textWidth + buttonWidth + (2 * pad);
         var box = new Box((List.Width - width) / 2, List.Height - Px(72), width, Px(44));
-        if (box.Overlaps(_editPlace)) box = box with { Y = Px(12) };
         _toastBox = box;
-        DescribeText(_toast, box);
         List.Fill(box, UiTheme.Strong, Px(6));
         List.Text(new Box(box.X + pad, box.Y, textWidth + 1, box.Height), _toast, Body, UiTheme.OnAccent);
         if (buttonWidth == 0) return;
         var button = new Box(box.Right - buttonWidth - (pad / 2), box.Y, buttonWidth, box.Height);
         List.Text(button, _toastButton, BodyBold, Rgba.Rgb(0x0B7A69), TextAlign.Center);
-        Describe(Id("toast"), UiRole.Button, _toastButton, button);
         _inToast = true;
         var clicked = Interact(Id("toast"), button).Clicked;
         _inToast = false;
         if (!clicked) return;
+        _toastAction?.Invoke();
         (_toast, _toastBox) = ("", default);
         Again = true;
-        // Last, because it may have something to say itself.
-        _toastAction?.Invoke();
     }
 }

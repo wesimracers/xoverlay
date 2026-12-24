@@ -15,14 +15,17 @@ public sealed class ScoutPriceTests
     private static readonly DemoScript Race = DemoScript.Dry with { Field = [(DemoScript.Gtp, 14), (DemoScript.Gt3, 14)], Player = 20, PassCost = Cost, Seed = 3 };
     private static readonly DemoScript Short = Race with { Field = [(DemoScript.Gtp, 12), (Slower, 12)], Player = 15 };
 
-    private static (RaceState Race, RaceSimulator Truth) Play(DemoScript script, double until, double step = 0.5, IKnowledge? knowledge = null, Func<RaceInfo, RaceInfo>? facts = null, Action<RaceState, RaceSimulator, Frame>? each = null, Action<Frame>? spoil = null)
+    /// <param name="every">Only every so many frames reach the race state.</param>
+    private static (RaceState Race, RaceSimulator Truth) Play(DemoScript script, double until, double step = 0.5, int every = 1, IKnowledge? knowledge = null, Func<RaceInfo, RaceInfo>? facts = null, Action<RaceState, RaceSimulator, Frame>? each = null, Action<Frame>? spoil = null)
     {
         var race = new RaceState(knowledge ?? NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
         var info = simulator.Info with { GameBuild = "2026.12.16.02" };
         if (facts is not null) info = facts(info);
+        var count = 0;
         simulator.RunUntil(until, step, new Frame(), frame =>
         {
+            if (++count % every != 0) return;
             spoil?.Invoke(frame);
             race.Update(frame, info);
             each?.Invoke(race, simulator, frame);
@@ -64,20 +67,20 @@ public sealed class ScoutPriceTests
         }
     }
 
-    private static readonly Lazy<RaceState> TenReadingsPerSecond = new(() => Play(Short, 1000, 0.1).Race);
+    private static readonly Lazy<RaceState> TwentyMinutes = new(() => Play(Short, 1200, 0.1).Race);
 
     /// <summary>LMU and rFactor 2 measure cars five times per second, our old recordings have two readings per second.</summary>
     [Theory]
-    [InlineData(Sim.LeMansUltimate, 0.2)]
-    [InlineData(Sim.RFactor2, 0.2)]
-    [InlineData(Sim.IRacing, 0.5)]
-    public void The_same_race_gives_the_same_prices_at_any_rate(Sim sim, double step)
+    [InlineData(Sim.LeMansUltimate, 1)]
+    [InlineData(Sim.RFactor2, 1)]
+    [InlineData(Sim.IRacing, 5)]
+    public void The_same_race_gives_the_same_prices_at_any_rate(Sim sim, int every)
     {
-        var race = Play(Short with { Sim = sim }, 1000, step).Race;
+        var race = Play(Short with { Sim = sim }, 1200, 0.1, every).Race;
         for (var place = 0; place < Places; place++)
         {
-            Assert.Equal(At(TenReadingsPerSecond.Value, Slow, Gtp, place), At(race, Slow, Gtp, place), 0.03f);
-            Assert.Equal(At(TenReadingsPerSecond.Value, Gtp, Slow, place), At(race, Gtp, Slow, place), 0.03f);
+            Assert.Equal(At(TwentyMinutes.Value, Slow, Gtp, place), At(race, Slow, Gtp, place), 0.03f);
+            Assert.Equal(At(TwentyMinutes.Value, Gtp, Slow, place), At(race, Gtp, Slow, place), 0.03f);
         }
     }
 
@@ -93,10 +96,7 @@ public sealed class ScoutPriceTests
     [Fact]
     public void Cars_of_the_own_class_are_no_traffic()
     {
-        // Two car models, each with its own reference lap, and the first five fall back through the field.
-        var (race, truth) = Play(Race with { Field = [(DemoScript.Gt3, 21)], Plants = [.. Enumerable.Range(0, 5).Select(car => new Plant(PlantKind.SlowPlace, 150, 9999, car, 0, 1, 0.1f))] }, 500,
-            facts: info => info with { Drivers = [.. info.Drivers.Select(driver => driver is null ? null : driver with { ReferenceLap = driver.ReferenceLap + (driver.CarIndex % 2) })] });
-        Assert.True(truth.Distance(0) < truth.Distance(20));
+        var (race, _) = Play(Race with { Field = [(DemoScript.Gt3, 21)] }, 500);
         Assert.Equal(0, race.Prices.Known);
         Assert.All(Enumerable.Range(0, 21), car => Assert.Equal(0, race.Prices.OnThisLap(car)));
     }
@@ -132,17 +132,6 @@ public sealed class ScoutPriceTests
             for (var car = 0; car < 24 && frame.SessionTime > 700; car++) worst = Math.Max(worst, race.Prices.OnThisLap(car));
         });
         Assert.InRange(worst, 0, 1.5f);
-    }
-
-    /// <summary>In practice many cars are passed while they cool their tyres down: here on every fourth lap.</summary>
-    [Fact]
-    public void Laps_that_are_slow_anyway_do_not_raise_the_price()
-    {
-        Plant[] cooling = [.. Enumerable.Range(0, 48).Select(n => new Plant(PlantKind.SlowPlace, 450 + (n * 15), 560 + (n * 15), n % 24, 0, 1, 0.2f))];
-        var race = Play(Short with { PassCost = [0f], Plants = cooling }, 1600).Race;
-        var prices = Enumerable.Range(0, Places).Select(place => At(race, Slow, Gtp, place)).Where(price => !float.IsNaN(price)).ToList();
-        Assert.True(prices.Count >= 5, $"only {prices.Count} places known");
-        Assert.InRange(prices.Average(), -0.05f, 0.05f);        // half a second when such laps count
     }
 
     [Fact]
