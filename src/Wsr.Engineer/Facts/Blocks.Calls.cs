@@ -274,7 +274,7 @@ internal sealed partial class Blocks
     private void StopFor(string call)
     {
         Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane) return;
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
         // Whoever cannot do another lap after this one comes in, whatever the plan says.
         var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);

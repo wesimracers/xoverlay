@@ -67,6 +67,25 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("the strategist needs some clean laps first", Play.Whole().Text("not_known_yet.plan"));
     }
 
+    /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
+    [Fact]
+    public void Nobody_is_called_into_a_closed_pit_lane()
+    {
+        PlantPlan(new PlannedStop(Lap, 40, float.NaN, 'D'));
+        Race.Frame.PitsOpen = false;
+        _undo.Add(() => Race.Frame.PitsOpen = true);
+        foreach (var call in new[] { "box.now", "box.empty", "box.clean-air", "box.next" }) Assert.Null(Say(call));
+        var whole = Play.Whole();
+        Assert.Equal("stay_out", whole.Text("stop.call"));
+        foreach (var (language, said) in new[]
+        {
+            (Language.English, "Stay out, the pit lane is closed."), (Language.Brazil, "Fica na pista, o box está fechado."), (Language.Portugal, "Fica em pista, as boxes estão fechadas."),
+            (Language.Spain, "Quédate en pista, los boxes están cerrados."), (Language.LatinAmerica, "Quédate en pista, los pits están cerrados."),
+        })
+            Assert.Equal("", new SentenceCheck(language, whole, "").Check(said).Complaint);
+        Assert.NotEqual("", new SentenceCheck(Language.English, whole).Check("Box now, the pit lane is open.").Complaint);
+    }
+
     /// <summary>"Two stops" with one made has one left, exactly like "one stop" before the race.</summary>
     [Fact]
     public async Task The_letter_of_a_plan_stays_right_after_a_stop()
