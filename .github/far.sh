@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~FactsExam' > out/log.txt 2>&1; grep -vE '^ +(Passed|at) |xUnit.net|^\s*$|^ +(Error Message|Stack Trace):' out/log.txt | cut -c1-900 | head -40
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter FullyQualifiedName~ReviewAttack --logger "console;verbosity=detailed" 2>&1 | grep -v "^\s*at System\|^\s*at Xunit\|^   at Invoke" | grep -E "error|FAIL|PASS|Failed |Passed |Assert|Expected|Actual|Standard Output|^ |ms for|Total|leader" | cut -c1-900 | head -230
