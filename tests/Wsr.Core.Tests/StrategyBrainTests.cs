@@ -84,6 +84,17 @@ public sealed class StrategyBrainTests
         if (lap < 21) Assert.Single(_brain.Solve(input with { Fuel = new Supply(level * 0.75f, 3.56f, 54, 0.5f, 0.02f, 0) }).Plan!.Stops);
     }
 
+    /// <summary>In a recorded race of 97 laps the tank just lasted for the last 34. With the fade that is usual in the class two stops looked quicker by a second, and he was to take half a tank. Nobody in the class did that.</summary>
+    [Theory]
+    [InlineData(0.065f, false, 1)]
+    [InlineData(0.12f, true, 2)]      // on these tyres it is worth it, and he has seen it
+    public void One_stop_more_than_he_needs_has_to_be_worth_it_for_sure(float fade, bool isKnown, int stops)
+    {
+        var input = At(63, 97, 1.7f) with { Lengths = [new(97, 0.7f), new(98, 0.3f)], Share = 0.03f, ClassName = "GTP", TyreAge = 32, Fade = fade, FadeKnown = isKnown, Drive = 30, Extra = 0 };
+        var answer = _brain.Solve(input with { Fuel = new Supply(4.6f, 2.6f, 89, 0.5f, 0.03f, 87), Crew = new PitTimes { LitresPerSecond = 2.2f, FourTyres = 20, TwoTyres = 10, TyresBesideFuel = true } });
+        Assert.Equal(stops, answer.Plan!.Stops.Count);
+    }
+
     /// <summary>In a recorded race the lap before the stop took some drops more than usual. The plan for the next lap became "box this lap" with 7% of it to go. He drove on and came in with 0.3 L.</summary>
     [Theory]
     [InlineData(7.26f, true, 7)]

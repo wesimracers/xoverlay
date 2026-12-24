@@ -556,5 +556,9 @@ public sealed class DirectorStopTests
         race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.1f, 5);
         race.Run(400);
         Assert.Equal(["goal.save"], race.Said);
+        // He has not saved enough: now every lap has to give much more.
+        race.Goal = race.Goal with { Amount = 0.2f };
+        race.Run(200);
+        Assert.Equal(["goal.save", "goal.save"], race.Said);
     }
 }

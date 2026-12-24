@@ -9,23 +9,27 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough.</summary>
+    private const float MuchMore = 1.5f;
     private GoalKind _told;
     private int _toldOn;
     private double _toldAt;
+    private float _toSave;
 
-    public override void Reset() => (_told, _toldOn, _toldAt) = (GoalKind.None, -LapsBetween, double.NegativeInfinity);
+    public override void Reset() => (_told, _toldOn, _toldAt, _toSave) = (GoalKind.None, -LapsBetween, double.NegativeInfinity, 0);
 
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
-        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || goal.Kind == _told || isSoon) Drop();
+        var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
+        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
 
     protected override void Over(RaceState race, Remark remark) =>
-        (_told, _toldOn, _toldAt) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now);
+        (_told, _toldOn, _toldAt, _toSave) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now, race.Strategy.Goal.Amount);
 
     /// <summary>"Hold" was right when nobody has taken his place meanwhile, all stops counted.</summary>
     public override Verdict? Judge(RaceState race, Remark remark)

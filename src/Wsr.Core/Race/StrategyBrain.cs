@@ -78,6 +78,8 @@ internal sealed partial class StrategyBrain
         var saving = SavingIdea(normal, out var share);
         if (best is null) return new StrategyAnswer { Rejoin = ExitsWith(1) };
         var least = saving is not null && saving.Cost < best.Cost ? saving : best;
+        // One more stop than he needs is a bet on tyres that fade. How fast they do is often only what is usual in the class, so it has to be nearly certain.
+        if (Cheapest(normal.Append(saving).OfType<Idea>().Where(idea => idea.Likely.Length < least.Likely.Length)) is { } fewer && Better(Sample(least), Sample(fewer)) < SureEnough) least = fewer;
         var plan = StandBy(least, normal, saving);
         // On the last lap nobody can stop any more, but the tank may still be short of the line.
         if (_worlds[0].Laps == 0 && ShareFor(0, 0) is > 0 and var rest) plan = plan with { Save = Math.Min(rest, ResourcePlan.MostSaving) };

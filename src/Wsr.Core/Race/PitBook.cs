@@ -321,7 +321,7 @@ public sealed partial class PitBook : RaceModule
             if (sample.PitStops < 0) LoseTrack(pits, ref watch);
             return;
         }
-        bool? tyres = stopped || watch.Blind ? NewTyres(car, watch, sample, stood, energy) : false;
+        bool? tyres = stopped || watch.Blind ? NewTyres(car, watch, sample, stood, fuel, energy) : false;
         var stop = new PitStop(watch.Lap, watch.EnteredAt, pits.LaneSeconds, stood, watch.Tyre, sample.Tyre, watch.Neutralised, mine && !float.IsNaN(Frame.Player.FuelLitres) ? fuel : float.NaN,
             energy, tyres == true, mine ? (float)(_stoodAt - watch.EnteredAt) : float.NaN, mine ? (float)Math.Max(0, _movedAt - _readyAt) : float.NaN);
         if (watch.Blind)
@@ -351,10 +351,11 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>
     /// The player's car shows it. For the others only another compound is proof; else four tyres take 20 s in iRacing and
-    /// 12 s in LMU, two take 10 and 4.5 s, and in LMU the time for the energy, 2.5% per second, comes on top. Null when a part
-    /// of the visit was not seen and the rest does not prove it. In practice such a car comes from the garage.
+    /// 12 s in LMU, two take 10 and 4.5 s, and in LMU the time for the energy, 2.5% per second, comes on top. So does that for the fuel
+    /// in iRacing, but only of the player's car anybody knows how much went in. Null when a part of the visit was not seen and the
+    /// rest does not prove it. In practice such a car comes from the garage.
     /// </summary>
-    private bool? NewTyres(int car, in Watch watch, in CarSample sample, float stood, float energy)
+    private bool? NewTyres(int car, in Watch watch, in CarSample sample, float stood, float fuel, float energy)
     {
         var (unsure, seen) = (watch.Blind && Race.Session.IsRace, car == Race.Me && SeesCrew);
         // What it had when it came in nobody saw either.
@@ -368,7 +369,8 @@ public sealed partial class PitBook : RaceModule
             return false;
         }
         if (sample.PenaltyCount < watch.Penalties) return false;
-        var changed = Frame.Sim == Sim.IRacing ? stood >= 18 : float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
+        var filling = car == Race.Me && fuel > 0 && !TyresBesideFuel && float.IsFinite(FillRate) ? fuel / FillRate : 0;
+        var changed = Frame.Sim == Sim.IRacing ? stood - filling >= (filling > 0 ? 9 : 18) : float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
         return changed || !unsure ? changed : null;
     }
 
