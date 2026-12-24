@@ -48,6 +48,8 @@ public abstract class Speaker
     private protected abstract Noun Position { get; }
     private protected abstract Noun Stop { get; }
     private protected abstract Noun Car { get; }
+    /// <summary>Of a setup.</summary>
+    private protected abstract Noun Changed { get; }
     private protected abstract Noun MetricSpeed { get; }
     private protected abstract Noun ImperialSpeed { get; }
 
@@ -148,6 +150,7 @@ public abstract class Speaker
                 Counted.Laps => Count((long)value, Lap),
                 Counted.Cars => Count((long)value, Car),
                 Counted.Stops => Count((long)value, Stop),
+                Counted.Changes => Count((long)value, Changed),
                 _ => Number((long)value),
             },
             FactKind.Corner => Named(new Place(PlaceKind.Turn, (int)value, "", 0)),

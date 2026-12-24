@@ -108,8 +108,9 @@ internal static class Recipes
     {
         if (!id.EndsWith("-ride-height", StringComparison.Ordinal) || HeightOf(sheet, EndOf(id)) is not { } now) return null;
         var millimetres = EndOf(id) == "front" ? 2 : 3;
+        var way = up > 0 ? now.Meaning.Up : now.Meaning.Down;
         return AimAt(sheet, now, now.Number + (up * millimetres * SetupReader.PerMillimetre(now.Unit))) is not { } change ? null
-            : new Contender($"{SettingNames.NameOf(id)}: {millimetres} mm {(up > 0 ? now.Meaning.Up : now.Meaning.Down)}", sheet, [change], FeelFor(Area.RideHeight), id, up);
+            : new Contender($"{SettingNames.NameOf(id)}: {millimetres} mm {way}", sheet, [change with { Words = way }], FeelFor(Area.RideHeight), id, up);
     }
 
     /// <summary>A screw that is turned until this end of the car stands so high. Null when there is none.</summary>

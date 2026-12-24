@@ -100,10 +100,23 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public bool IsWhole { get; init; }
     /// <summary>The first setup again, after something new.</summary>
     public bool IsWayBack { get; init; }
+    /// <summary>The part of the car that this run changes: says where it can be felt. Null when nothing is changed, and when it would tell something about a restricted setup.</summary>
+    public Area? Area { get; init; }
+    /// <summary>What he wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</summary>
+    public Feeling Complaint { get; init; } = Feeling.Good;
+    public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
     /// <summary>What he has changed besides. From then on it belongs to the test. Null when it would tell something about a restricted setup.</summary>
     public IReadOnlyList<SettingChange>? Also { get; init; } = [];
     /// <summary>The last lap was driven with another setup than the one that was asked for.</summary>
     public bool IsOtherSetup { get; init; }
+    /// <summary>What is on the car is still what he has driven in the run before.</summary>
+    public bool IsUnchanged { get; init; }
+    /// <summary>Laps of this run that did not count although nobody had expected that.</summary>
+    public int Lost { get; init; }
+    /// <summary>How it felt against the run before, null as long as he has not said it.</summary>
+    public Feeling? Answer { get; init; }
+    /// <summary>He has felt what is on trial better than the first setup.</summary>
+    public bool IsLiked { get; init; }
     /// <summary>What splits the two most likely causes of his complaint, as long as that is asked.</summary>
     public EitherOr? Either { get; init; }
     /// <summary>What became of his complaint: known many laps before the lap time is, so say which of the two is proven. Null like Found, and when it cannot be measured.</summary>
@@ -137,13 +150,17 @@ public sealed class PlanForAi
 /// <summary>The setup lab as an AI may see it. Nothing in here can lead back to a value of a restricted setup.</summary>
 public sealed record LabForAi
 {
-    /// <summary>A car on a track is known. Without one there is nothing to plan yet.</summary>
+    /// <summary>A car on a track and a setup for it are known. Without them there is nothing to plan yet.</summary>
     public bool IsReady { get; init; }
     /// <summary>The series has a fixed setup: nothing can be changed in the garage, only corners can be tried.</summary>
     public bool IsFixed { get; init; }
     public SetupForAi? OnCar { get; init; }
     /// <summary>His other setups of this car.</summary>
     public int Others { get; init; }
+    /// <summary>For the shortest fair comparison: there, over to the other setup, and back.</summary>
+    public int LeastMinutes { get; init; }
+    /// <summary>Ids of the settings in the order in which the manual of the car goes through them, where it is another one than ours.</summary>
+    public IReadOnlyList<string> ManualOrder { get; init; } = [];
     /// <summary>What a corner is called, by the number it has everywhere in here.</summary>
     public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
     /// <summary>What he does in a corner today, by the same number: the gear at the slowest point, and the metres before the corner where he brakes.</summary>

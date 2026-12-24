@@ -87,9 +87,9 @@ public sealed partial class Director
             case CommandKind.QuietEngineer: BeQuiet(race, !_quiet); return true;
             case CommandKind.ProveIt: ProveIt(); return true;
             case CommandKind.Mark: Answer(race, "radio.marked"); return true;
-            case CommandKind.Confirm: return Agree();
-            case CommandKind.Dismiss: return Refuse(race);
-            default: return false;
+            case CommandKind.Confirm: return Agree() || _desk?.Handle(command.Kind, race) == true;
+            case CommandKind.Dismiss: return (_pits.State != PitDeskState.Waiting && _desk?.Handle(command.Kind, race) == true) || Refuse(race);
+            default: return _desk?.Handle(command.Kind, race) == true;
         }
     }
 
@@ -99,6 +99,8 @@ public sealed partial class Director
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
         Listen(race);
+        // "Better, the same or worse?" In the garage his words belong to the talk about the car first.
+        if (heard.Car is { } words && _desk?.Take(words, race, CanThink) == true) return true;
         // "Ahead or behind?" "Behind."
         if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
         {
@@ -119,6 +121,9 @@ public sealed partial class Director
             default: return false;
         }
     }
+
+    /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
+    public void BeginsToSpeak(RaceState race) => _desk?.BeginsToSpeak(race);
 
     private bool Ask(RaceState race, string topic)
     {
@@ -275,7 +280,7 @@ public sealed partial class Director
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
-            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree();
+            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree() || _desk?.Handle(CommandKind.Confirm, race) == true;
             case TapMeaning.Copy: break;
             case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
             case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;
@@ -304,7 +309,7 @@ public sealed partial class Director
     {
         if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
         if (race.Track.Busy && !_moment.Free) return;
-        var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
+        var meaning = _pits.State == PitDeskState.Waiting || _desk?.WantsYes == true ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss

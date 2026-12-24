@@ -267,17 +267,6 @@ public sealed class SetupLab : ITestBench
         }
     }
 
-    /// <summary>
-    /// What is worth trying on the setup that is on the car, the most promising first, each with the corrections that belong to it: more than
-    /// fits into an evening. Null when that setup is restricted: then the list may only stand on the screen. Any thread.
-    /// </summary>
-    public IReadOnlyList<IReadOnlyList<SettingChange>>? Ideas(Feeling complaint, FeelingPhase where)
-    {
-        var view = _view;
-        if (view.IsFixed || Proposals.First(view) is not { } first) return [];
-        return _shelf.ForAi(first.Setup.Sheet).IsRestricted ? null : [.. Proposals.Changes(view, first, complaint, where).Select(idea => idea.Changes)];
-    }
-
     /// <summary>What helps against a complaint and can be turned from the seat, for a race: only what and which way, never a value of the setup. Any thread.</summary>
     public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where)
     {
@@ -422,7 +411,7 @@ public sealed class SetupLab : ITestBench
         }
         _run = run with { Laps = [.. run.Laps, lap] };
         _book.Take(_run);
-        _test?.Lap(WhyNot(lap, _run), isOut: (lap.Marks & LapMarks.Out) != 0);
+        _test?.Lap(WhyNot(lap, _run), isOut: (lap.Marks & LapMarks.Out) != 0, lap.Time);
     }
 
     /// <summary>The corners of a lap come some seconds after it. By then its run may be over.</summary>
@@ -484,9 +473,9 @@ public sealed class SetupLab : ITestBench
     private static string WhyNot(LapRecord lap, TestRun run) => lap.Marks switch
     {
         var marks when (marks & (LapMarks.Neutralised | LapMarks.First)) != 0 => "yellow or red flag",
-        var marks when (marks & LapMarks.Out) != 0 => "out lap",
-        var marks when (marks & LapMarks.In) != 0 => "in lap",
-        var marks when (marks & LapMarks.FreshTyres) != 0 || lap.TyreLaps == 1 => "first lap on fresh tyres",
+        var marks when (marks & LapMarks.Out) != 0 => TestDrive.OutLap,
+        var marks when (marks & LapMarks.In) != 0 => TestDrive.InLap,
+        var marks when (marks & LapMarks.FreshTyres) != 0 || lap.TyreLaps == 1 => TestDrive.ColdLap,
         var marks when (marks & LapMarks.OffTrack) != 0 => "off the track",
         var marks when (marks & LapMarks.Incident) != 0 => "incident points",
         var marks when (marks & LapMarks.Traffic) != 0 => "another car was just ahead",
@@ -589,7 +578,7 @@ public sealed class SetupLab : ITestBench
         var reference = view.Entry(view.Reference)?.Setup.Sheet;
         return new LabForAi
         {
-            IsReady = view.Place is not null, IsFixed = view.IsFixed, OnCar = onCar, Others = view.Setups.Count(setup => setup.Setup.Print != view.OnCar), Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
+            IsReady = view.Place is not null && view.Setups.Count > 0, IsFixed = view.IsFixed, OnCar = onCar, LeastMinutes = TestPlanner.LeastMinutes(double.IsNaN(view.Lap) ? UsualLap : view.Lap), ManualOrder = view.Facts?.ManualOrder ?? [], Others = view.Setups.Count(setup => setup.Setup.Print != view.OnCar), Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
             Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result, WantsSecond = view.Trial?.WantsSecond == true, LastPassCounted = view.Trial?.LastCounted != false, Scores = view.Scores, Feelings = view.Feelings,
             Clicks = closed ? [.. view.Clicks.Select(click => click with { From = float.NaN, To = float.NaN })] : view.Clicks, ClicksDoNotHelp = view.ClicksDoNotHelp,
@@ -608,7 +597,7 @@ public sealed class SetupLab : ITestBench
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
             mayTell ? test.Now.Feel : "", test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)(test.EndsAt - Clock))
         {
-            IsWhole = test.Now.Changes.Count == 0, IsWayBack = test.Now == test.First && test.At > 0, Also = mayTell ? test.Also : null, IsOtherSetup = test.IsOtherSetup, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
+            IsWhole = test.Now.Changes.Count == 0, IsWayBack = test.Now == test.First && test.At > 0, Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Where = test.Where, Also = mayTell ? test.Also : null, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],
             Kept = test.Runs[0] == test.First ? [] : _shelf.ChangesForAi(test.Runs[0].Sheet, test.First.Sheet)?.Where(SetupDifference.IsSetting).ToList(),
         };
