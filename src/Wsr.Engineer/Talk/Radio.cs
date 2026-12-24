@@ -108,10 +108,12 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     public void Tick() => Post(() =>
     {
         if (_inCar) _droveAt = Now;
+        if (_inCar && _clips.WantsStock) Go(StockAsync);
         if (_state != LineState.Silent) return;
-        var stays = _setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving;
-        if (_link is { } link && (link.EndsSoon || (link.Voice.Traits.BillsWhileOpen && !stays && Now - _quietSince > KeepLine))) CloseLine();
-        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { Traits.BillsWhileOpen: true } voice) Go(async () =>
+        // A line of ears and mouth opens nothing by itself, so it may always be there.
+        var stays = _setup is { Speaks: true, Line.Traits.BillsWhileOpen: false } || (_setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving);
+        if (_link is { } link && (link.EndsSoon || (!stays && Now - _quietSince > KeepLine))) CloseLine();
+        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { } voice) Go(async () =>
         {
             var names = await _race.AskAsync(Names, _gone.Token);
             if (_link is null && _setup.Line == voice) OpenLine(voice, names);
@@ -175,6 +177,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         GiveUp();
         _prepared?.Stop.CancelSoon();
         _prepared = null;
+        _stocking.CancelSoon();
+        _stocking = new();
         CloseLine();
     }
 
