@@ -406,4 +406,35 @@ public sealed class ResourcesFuelTests
         });
         Assert.True(stops > 0 && checks > 1000 && worst < 0.15f, $"{stops} stops, {checks} checks, worst {worst:F2} laps");
     }
+
+    /// <summary>Fuel and the finish together, over a timed race with one stop.</summary>
+    [Theory]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    public void What_it_asks_for_brings_the_car_home(int seed)
+    {
+        const int me = 1;
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(new DemoScript
+        {
+            Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+            Field = [(DemoScript.Gtp, 4)], Formation = 10, RaceSeconds = 900, FuelAtStart = 0.5f, Player = me, Seed = seed,
+        });
+        var claims = new List<(float Used, float Level, float ToAdd)>();
+        var (used, level) = (0f, float.NaN);
+        simulator.RunUntil(980, 0.1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            if (race.Finish.Finished) return;
+            if (frame.Player.FuelLitres < level) used += level - frame.Player.FuelLitres;
+            level = frame.Player.FuelLitres;
+            if (race.Fuel is { LapsKnown: >= 3, ToAddIsFullTank: false } fuel) claims.Add((used, level, fuel.ToAdd));
+        });
+        Assert.True(race.Finish.Finished && race.Pits[me].Stops.Length == 1 && claims.Count > 5000);
+        var more = claims.Select(claim => claim.ToAdd - Math.Max(0, used - claim.Used + 0.5f - claim.Level)).ToList();
+        // One more lap than most likely, and whole litres.
+        Assert.InRange(more.Min(), -0.01f, 2);
+        Assert.InRange(more.Max(), 0, (2 * race.Fuel.PerLap) + 1);
+    }
 }

@@ -38,7 +38,12 @@ internal sealed class ResourcesStage
         Fuel = fuel;
         Live = sim != Sim.IRacing;
         Stage = new LapsStage(cars, kind, sim, at: -0.3, knowledge: knowledge) { Step = 0.5, Cockpit = Fill, Known = KnownFacts.PitRequest };
-        Stage.Info = Stage.Info with { PlayerCar = new PlayerCarInfo { Path = "car", TankLitres = Capacity, FuelKgPerLitre = 0.75f } };
+        Stage.Info = Stage.Info with
+        {
+            PlayerCar = new PlayerCarInfo { Path = "car", TankLitres = Capacity, FuelKgPerLitre = 0.75f },
+            // iRacing has a reference lap for every car, so that the length of a race is known before the first lap.
+            Drivers = [.. Stage.Info.Drivers.Select(driver => driver! with { ReferenceLap = Live ? float.NaN : (float)Stage.Cars[0].LapTime })],
+        };
         _at = Stage.Cars[0].Distance;
     }
 
@@ -91,11 +96,7 @@ internal sealed class ResourcesStage
             for (var wheel = 0; wheel < 4; wheel++) Tread[wheel] -= Wear[wheel] * (float)(to - from);
         }
         if (Live) (Shown[0], Shown[1], Shown[2], Shown[3], ShownTemp) = (Tread[0], Tread[1], Tread[2], Tread[3], Temp);
-        if (RaceLaps > 0)
-        {
-            Stage.Frame.LapLimit = RaceLaps;
-            typeof(RaceFinish).GetProperty(nameof(RaceFinish.LapsTotalSafe))!.SetValue(Race.Finish, RaceLaps);
-        }
+        if (RaceLaps > 0) Stage.Frame.LapLimit = RaceLaps;
         player.Driving = InTheCar;
         if (!InTheCar) return;
         (player.FuelLitres, player.FuelFraction, player.PitRequest, player.PitServiceActive) = (Fuel, Fuel / Capacity, Wishes, Service);
