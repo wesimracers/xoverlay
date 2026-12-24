@@ -37,8 +37,10 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
     public static string CleanName(string raw, bool fromBrowser)
     {
         var name = raw[(raw.LastIndexOfAny(['/', '\\']) + 1)..];
-        var ending = Path.GetExtension(name).ToLowerInvariant();
-        var stem = string.Concat(Path.GetFileNameWithoutExtension(name).Where(letter => !char.IsControl(letter) && !char.IsSurrogate(letter) && !"<>:\"|?*".Contains(letter)));
+        var point = name.LastIndexOf('.');
+        if (point < 0) return "";
+        var ending = name[point..].ToLowerInvariant();
+        var stem = string.Concat(name[..point].Where(letter => !char.IsControl(letter) && !char.IsSurrogate(letter) && !"<>:\"|?*".Contains(letter)));
         if (fromBrowser && stem.EndsWith(')') && stem.LastIndexOf('(') is > 0 and var open && stem[(open + 1)..^1] is { Length: 1 or 2 } number && number.All(char.IsAsciiDigit)) stem = stem[..open];
         stem = stem.Trim(' ', '.');
         if (stem.Length > LongestName) stem = stem[..LongestName].TrimEnd(' ', '.');

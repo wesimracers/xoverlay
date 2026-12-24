@@ -7,6 +7,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
     <InternalsVisibleTo Include="Wsr.App.Tests" />
+    <InternalsVisibleTo Include="Wsr.Engineer.Tests" />
     <InternalsVisibleTo Include="Wsr.Lab" />
     <InternalsVisibleTo Include="Wsr.Pretender" />
     <EmbeddedResource Include="Assets/*;Web/*.html;Race/*.txt" LogicalName="%(Filename)%(Extension)" />

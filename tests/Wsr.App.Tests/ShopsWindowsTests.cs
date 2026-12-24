@@ -150,7 +150,7 @@ public sealed class ShopsWindowsTests : IDisposable
         Ready($"{Begin}$start = [Diagnostics.ProcessStartInfo]::new('ping', '-n 600 127.0.0.1')\n$start.UseShellExecute = $false\n$child = [Diagnostics.Process]::Start($start)\n\"child $($child.Id)\"\nexit 5");
         Fetch();
         Assert.StartsWith("It did not work: ", One.Result);
-        Assert.Empty(Process.GetProcessesByName("PING").Where(ping => ping.StartTime > DateTime.Now.AddMinutes(-1) && Runs(ping.Id)));
+        Assert.DoesNotContain(Process.GetProcessesByName("PING"), ping => ping.StartTime > DateTime.Now.AddMinutes(-1) && Runs(ping.Id));
     }
 
     private int Child()
@@ -204,7 +204,9 @@ public sealed class ShopsWindowsTests : IDisposable
         Directory.Move(Path.Combine(_stage.Root, "Documents"), Path.Combine(_stage.Own, "Documents"));
         Directory.Move(Path.Combine(_stage.Root, "UserData"), Path.Combine(_stage.Own, "UserData"));
         var downloads = Directory.CreateDirectory(Path.Combine(_stage.Own, "Downloads")).FullName;
-        File.WriteAllBytes(Path.Combine(downloads, "VRS_296GT3_Zolder_R1.sto"), ShopStage.Sto(1));     // an old one, from before
+        // One that has lain there for a long time, on a PC where the app has never run.
+        File.WriteAllBytes(Path.Combine(downloads, "VRS_296GT3_Zolder_R1.sto"), ShopStage.Sto(1));
+        File.Delete(SorterBook.PathIn(_stage.Own));
         using var app = Process.Start(App, ["--data", _stage.Own, "--background", "--no-sound"]);
         try
         {

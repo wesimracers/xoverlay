@@ -214,9 +214,16 @@ public sealed class ShopsNameTests
     [Theory]
     [InlineData("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://app.vrs.racing/\r\nHostUrl=https://storage.example.com/a?key=1", "vrs", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://files.gopaddock.gg/x.zip", "go", "")]
-    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=/downloads/week 2.zip\n", "", "/downloads/week 2.zip")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=about:internet", "", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://notvrs.racing/x", "", "")]
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=week 2.zip\n", "", "")]
     [InlineData("", "", "")]
     public void The_note_of_windows_tells_the_shop_and_nothing_else_is_taken_from_it(string mark, string shop, string zip) => Assert.Equal((shop, zip), SetupShops.OfMark(mark));
+
+    [Fact]
+    public void Explorer_notes_only_the_zip_it_has_unpacked()
+    {
+        var zip = Path.Combine(Path.GetTempPath(), "week 2.zip");
+        Assert.Equal(("", zip), SetupShops.OfMark($"[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl={zip}\r\n"));
+    }
 }

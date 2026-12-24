@@ -368,6 +368,8 @@ public sealed class ShopsSorterTests : IDisposable
     [InlineData("a:b|c?.STO", "abc.sto")]
     [InlineData("dots...sto", "dots.sto")]
     [InlineData("  .sto", "")]
+    [InlineData("C:evil.sto", "Cevil.sto")]
+    [InlineData("no ending", "")]
     public void Names_are_made_safe(string raw, string clean) => Assert.Equal(clean, Parcel.CleanName(raw, fromBrowser: true));
 
     [Fact]
