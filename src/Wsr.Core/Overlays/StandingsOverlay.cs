@@ -180,7 +180,7 @@ public sealed class StandingsOverlay : Overlay
         list.Fill(new Box(0, y, list.Width, style.RowHeight), theme.PanelAlt);
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
         var x = style.BarWidth + style.Unit;
-        var code = new Box(x, y, Math.Max(style.DigitsToPixels(5), (int)style.ValueBold.Measure(plate.Code) + (2 * style.Unit)), style.RowHeight);
+        var code = new Box(x, y, Math.Min(list.Width - x, Math.Max(style.DigitsToPixels(5), (int)style.ValueBold.Measure(plate.Code) + (2 * style.Unit))), style.RowHeight);
         TableParts.Plate(list, style, code, plate.Code, plate.Plate, plate.Ink);
         x = code.Right + (2 * style.Unit);
 
@@ -313,7 +313,8 @@ public sealed class StandingsOverlay : Overlay
             list.Text(cell, TableParts.Join(buffer, Format.Whole(number, row.LapsDown), "L"), style.Value, style.Theme.Text, TextAlign.Right);
             return;
         }
-        var lap = race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
+        // Who has finished has done that many laps, whatever the game goes on counting.
+        var lap = race.Laps[row.Car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
         if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, row.Car), 2), style.Value, style.Theme.Label, TextAlign.Right);
         else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, style.Theme.Label, TextAlign.Right);
     }

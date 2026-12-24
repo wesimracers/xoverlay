@@ -196,7 +196,7 @@ public static class TableParts
     /// <summary>A dotted line on the border of two rows: places in between are left out.</summary>
     public static void LeftOut(DisplayList list, OverlayStyle style, int y)
     {
-        var dots = Math.Min(MostDots, (int)((list.Width - (4 * style.Unit)) / style.Label.Measure("·")));
+        var dots = Math.Clamp((int)((list.Width - (4 * style.Unit)) / style.Label.Measure("·")), 0, MostDots);
         list.Text(new Box(style.BarWidth, y - (style.Unit / 2) - 1, list.Width - style.BarWidth, (style.Unit / 2 * 2) + 2), Dots.AsSpan(0, dots), style.Label, style.Theme.Off, TextAlign.Center);
     }
 

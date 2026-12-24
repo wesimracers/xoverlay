@@ -11,7 +11,7 @@ namespace Wsr.Core.Tests;
 /// <summary>What holds for every table overlay.</summary>
 public sealed class TablesTests
 {
-    private static readonly string[] Strange = ["Bartholomew Featherstonehaugh-Cholmondeley III", "山田 太郎", "Жуков Александр", "", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp; \u202Ereversed", "\ud83c half"];
+    private static readonly string[] Strange = ["Bartholomew Featherstonehaugh-Cholmondeley III", "山田 太郎", "Иванов Пример", "", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp; \u202Ereversed", "\ud83c half"];
 
     /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
     private sealed class WideFonts : IFontSource
@@ -93,6 +93,24 @@ public sealed class TablesTests
             using var surface = new Surface(picture.Width, picture.Height);
             Painter.PaintAll(surface, picture.List, picture.Fonts);
         }
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void Whatever_columns_the_driver_takes_away_does_no_harm(Sim sim)
+    {
+        var race = TablesStage.Shared(sim).Race;
+        foreach (var overlay in TablesStage.Tables)
+            foreach (var kept in (string[])["", .. overlay.Spec.Columns.Select(column => column.Id)])
+                foreach (var context in (OverlayContext[])[new(race), new(race) { Garage = true }, new(new RaceState(NoKnowledge.Instance)) { Example = true }])
+                {
+                    var settings = AllColumns(overlay);
+                    foreach (var column in settings.Columns) column.On = column.Id == kept;
+                    var picture = TablesStage.Draw(overlay, context, settings);
+                    if (kept.Length > 0) Assert.All(picture.Texts, text => Assert.InRange(text.Box.Right, 0, picture.Width));
+                }
     }
 
     [Theory]

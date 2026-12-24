@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; for i in 1 2 3; do DOTNET_TC_QuickJit=0 dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "^  Failed |Error Message|Total tests|Passed:|Failed:|^Expected|^Actual|bytes|^   Assert|Total time" -A2 | cut -c1-300 | head -60; echo "====== good code from the start"; done; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "^  Failed |Total time|Passed:"
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -60; dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll tables out/t scale=1.27 only=names,everything

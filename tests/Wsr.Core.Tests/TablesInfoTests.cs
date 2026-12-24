@@ -41,6 +41,10 @@ public sealed class TablesInfoTests
         Assert.True(context.Race.Laps[player].Finished);
         Assert.Equal(["/" + done], picture.Texts.Where(text => text.Text.StartsWith('/') && text.Text.Length <= 3).Take(1).Select(text => text.Text));
         Assert.Equal(done.ToString(), picture.Texts.First(text => text.Box.Y == picture.Style.HeaderHeight).Text);
+        // He gets out, and the game forgets his car.
+        context.Race.Frame.Cars[player].Lap = -1;
+        picture.Again();
+        Assert.Equal(done.ToString(), picture.Texts.First(text => text.Box.Y == picture.Style.HeaderHeight).Text);
         // From the start on the right number is among the one or two that are shown, and in the last three laps it stands alone.
         Assert.All(said, lap => Assert.Contains(done.ToString(), lap.Text[1..].Split('-')));
         Assert.All(said.Where(lap => lap.Lap > done - 3), lap => Assert.Equal("/" + done, lap.Text));
@@ -57,6 +61,16 @@ public sealed class TablesInfoTests
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), total);
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalOther), other);
         Assert.StartsWith(expected, Draw(context).Lines[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Races_of_more_than_a_hundred_laps_are_written_as_large_as_the_others()
+    {
+        var context = TablesStage.Alone(show: frame => frame.Cars[0].Lap = 88);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 104);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalOther), 105);
+        var picture = Draw(context);
+        Assert.Equal((picture.Style.ValueBold, picture.Style.Value), (picture.Find("88").Font, picture.Find("/104-105").Font));
     }
 
     [Fact]

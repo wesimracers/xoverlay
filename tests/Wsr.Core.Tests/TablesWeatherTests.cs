@@ -64,6 +64,10 @@ public sealed class TablesWeatherTests
         Assert.EndsWith(text.Replace("DRY ", "DRY  ", StringComparison.Ordinal).Replace("   ", "  ", StringComparison.Ordinal), picture.Lines[1], StringComparison.Ordinal);
         Assert.DoesNotContain("HIGH", picture.Lines[1], StringComparison.Ordinal);
         Assert.Equal(gain > 0 ? picture.Style.Theme.Gain : picture.Style.Theme.Loss, picture.Texts.Single(known => known.Text.EndsWith(" s", StringComparison.Ordinal)).Color);
+        // A rival who watches the stream has to find it out himself.
+        context.HidesPlans = true;
+        picture.Again();
+        Assert.EndsWith("HIGH", picture.Lines[1], StringComparison.Ordinal);
         // On slicks the question is the other one.
         var onSlicks = Under(Sky(3), tyre: 'D');
         TablesStage.Put(onSlicks.Race.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Gain = gain, Cars = cars, Trust = trust });
