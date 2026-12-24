@@ -87,10 +87,11 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     /// <summary>"Half a dozen", "a couple of laps".</summary>
     private FoundNumber? WholePhrase(int at)
     {
-        foreach (var (phrase, value) in _words.Whole)
+        foreach (var (phrase, value, isShare) in _words.Whole)
             if (Match(at, phrase))
             {
                 var next = at + phrase.Length;
+                if (isShare) return One(at, next, value, FactKind.Percent, "", 10);
                 var unit = UnitAt(next) ?? (_words.Fillers.Contains(T(next).Text) ? UnitAt(next + 1) : null);
                 return One(at, unit?.Next ?? next, value * (unit?.Unit.Scale ?? 1), unit?.Unit, unit?.Unit.Scale ?? 1);
             }
@@ -273,7 +274,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
             var last = i == numbers.Count - 1;
             var ofUnit = unit is not null && (last || i > 0 || label is null);
             var kind = ofUnit ? unit!.Value.Kind : i == 0 ? label : null;
-            if (numbers[i].Article && kind is null) continue;
+            if (numbers[i].Article && kind is null && !(last && fraction is not null)) continue; // "car nineteen a", but "car nineteen one point four"
             var scale = ofUnit ? unit!.Value.Scale : 1;
             parts.Add(new FoundNumber(0, 0, numbers[i].Digits, [new((numbers[i].Value + (last ? fraction ?? 0 : 0)) * scale, kind, scale)], [], Counts: ofUnit ? unit!.Value.Counts : Counted.Something));
         }
@@ -372,6 +373,9 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         }
         for (var length = 3; length > 1; length--)
             if (T(number.To + length - 1).Text is not ("de" or "que" or "than") && _words.Limits.TryGetValue(Join(number.To, length), out var limit)) return limit; // "or more", but not "eight laps more than you"
+            else // "Twelve laps of fuel at most."
+                for (var at = number.To + 1; at <= number.To + 3 && T(at - 1).Kind == TokenKind.Word; at++)
+                    if (T(at + length).Kind is TokenKind.Mark or TokenKind.None && _words.Limits.TryGetValue(Join(at, length), out limit) && limit is Limit.AtMost or Limit.AtLeast) return limit;
         return Limit.Exactly;
     }
 
