@@ -17,7 +17,10 @@ internal sealed class FactIndex
 
     public FactIndex(FactSheet sheet, Lexicon lexicon)
     {
-        var known = new Dictionary<string, Subject> { ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["road_ahead"] = Subject.RoadAhead, ["road_behind"] = Subject.RoadBehind, ["me"] = Subject.None };
+        var known = new Dictionary<string, Subject>
+        {
+            ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["road_ahead"] = Subject.RoadAhead, ["road_behind"] = Subject.RoadBehind, ["me"] = Subject.None,
+        };
         // Every "x.car" or "x_name" makes a car of all facts that start with x, "stop.now_ahead" for example.
         var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
         foreach (var fact in sheet.Facts)

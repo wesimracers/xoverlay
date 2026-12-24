@@ -21,7 +21,8 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
             else if (char.IsLetter(text[at])) Word(text, ref at, lexicon, tokens);
             else
             {
-                if (",;.:!?()%°#+/\u2026\u2013\u2014".Contains(text[at], StringComparison.Ordinal) || (text[at] == '-' && Digit(text, at + 1))) tokens.Add(new Token(TokenKind.Mark, text[at].ToString(), at, at + 1));
+                if (",;.:!?()%°#+/\u2026\u2013\u2014".Contains(text[at], StringComparison.Ordinal) || (text[at] == '-' && Digit(text, at + 1)))
+                    tokens.Add(new Token(TokenKind.Mark, text[at].ToString(), at, at + 1));
                 at++;
             }
         }
@@ -42,7 +43,8 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
             plain.Append(char.ToLowerInvariant(letter) switch
             {
                 'á' or 'à' or 'â' or 'ã' or 'ä' or 'å' => 'a', 'é' or 'ê' or 'è' or 'ë' or 'ě' => 'e', 'í' or 'ì' or 'î' or 'ï' => 'i', 'ó' or 'ô' or 'õ' or 'ò' or 'ö' or 'ø' or 'ő' => 'o',
-                'ú' or 'ü' or 'ù' or 'û' or 'ů' or 'ű' => 'u', 'ç' or 'č' or 'ć' => 'c', 'ñ' or 'ń' or 'ň' => 'n', 'š' or 'ś' => 's', 'ž' or 'ź' or 'ż' => 'z', 'ř' => 'r', 'ł' => 'l', 'ý' => 'y', '\u2019' => '\'',
+                'ú' or 'ü' or 'ù' or 'û' or 'ů' or 'ű' => 'u', 'ç' or 'č' or 'ć' => 'c', 'ñ' or 'ń' or 'ň' => 'n', 'š' or 'ś' => 's',
+                'ž' or 'ź' or 'ż' => 'z', 'ř' => 'r', 'ł' => 'l', 'ý' => 'y', '\u2019' => '\'',
                 var other => other,
             });
         return plain.ToString();

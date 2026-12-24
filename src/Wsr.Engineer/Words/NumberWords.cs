@@ -57,8 +57,8 @@ internal sealed class NumberWords
         Labels = AllLabels.SelectMany(label => words["label." + label.Name].Select(word => (word, label.Kind))).ToFrozenDictionary(pair => pair.word, pair => pair.Kind);
         OrdinalNouns = AllLabels.SelectMany(label => words["nth." + label.Name].Select(word => (word, (FactKind?)label.Kind)))
             .Concat(words["nth.other"].Select(word => (word, (FactKind?)null))).ToFrozenDictionary(pair => pair.word, pair => pair.Item2);
-        Limits = words["no-limit"].Select(word => (word, Limit.Exactly)).Concat(words["about"].Select(word => (word, Limit.About))).Concat(words["at-most"].Select(word => (word, Limit.AtMost))).Concat(words["at-least"].Select(word => (word, Limit.AtLeast)))
-            .ToFrozenDictionary(pair => pair.word, pair => pair.Item2);
+        Limits = new[] { ("no-limit", Limit.Exactly), ("about", Limit.About), ("at-most", Limit.AtMost), ("at-least", Limit.AtLeast) }
+            .SelectMany(list => words[list.Item1].Select(word => (word, list.Item2))).ToFrozenDictionary(pair => pair.word, pair => pair.Item2);
         (Hundred, Thousand, And, Point, Half, Articles, Double, Minus) = (Set("hundred"), Set("thousand"), Set("and"), Set("point"), Set("half"), Set("article"), Set("double"), Set("minus"));
         (Fillers, Range, Quarters, Thirds, Flat, Low, High) = (Set("filler"), Set("range"), Set("quarters"), Set("thirds"), Set("flat"), Set("low"), Set("high"));
         (InPlace, BeforePlace, Models, MayBeOrdinary) = (Set("in-place"), Set("before-place"), Set("model"), Set("often-no-place"));

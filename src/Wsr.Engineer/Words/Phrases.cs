@@ -65,13 +65,15 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     private bool IsMine(Wording wording) => IsFor(wording, language, character);
 
     internal static bool IsFor(Wording wording, Language language, Character character) =>
-        (wording.Character == "any" || wording.Character == Characters[(int)character]) && (wording.Language == language.Code() || (wording.Language.Length == 2 && language.Code().StartsWith(wording.Language, StringComparison.Ordinal)));
+        (wording.Character == "any" || wording.Character == Characters[(int)character])
+        && (wording.Language == language.Code() || (wording.Language.Length == 2 && language.Code().StartsWith(wording.Language, StringComparison.Ordinal)));
 
     private static bool Holds(string condition, FactSheet sheet)
     {
         var split = condition.Split('=');
         var path = split[0].TrimStart('!');
-        var known = sheet.Facts.Any(fact => (fact.Path == path || Slots.IsTwin(fact.Path, path)) && fact.Kind != FactKind.NotReported && (split.Length < 2 || fact.Text == split[1] || (float.TryParse(split[1], out var value) && fact.Value == value)));
+        var known = sheet.Facts.Any(fact => (fact.Path == path || Slots.IsTwin(fact.Path, path)) && fact.Kind != FactKind.NotReported
+            && (split.Length < 2 || fact.Text == split[1] || (float.TryParse(split[1], out var value) && fact.Value == value)));
         return known != (condition[0] == '!');
     }
 

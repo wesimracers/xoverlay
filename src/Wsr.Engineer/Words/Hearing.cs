@@ -55,14 +55,18 @@ public static class Hearing
     {
         None = 0, Gap = 1, Who = 2, Ahead = 4, Behind = 8, Leader = 0x10, Fuel = 0x20, Energy = 0x40, Laps = 0x80, Tyres = 0x100, Position = 0x200, Last = 0x400, Best = 0x800, Weather = 0x1000, Rain = 0x2000,
         Damage = 0x4000, Pit = 0x8000, Rejoin = 0x1_0000, Incidents = 0x2_0000, Again = 0x4_0000, Quiet = 0x8_0000, Talk = 0x10_0000, Check = 0x20_0000, Noted = 0x40_0000, Tell = 0x80_0000, When = 0x100_0000,
-        Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000, Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000,
+        Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000,
+        Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
     [
-        (Word.Gap | Word.Ahead, "gap-ahead"), (Word.Ahead, "gap-ahead"), (Word.Gap | Word.Behind, "gap-behind"), (Word.Behind, "gap-behind"), (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
-        (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"), (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"),
-        (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"), (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
+        (Word.Gap | Word.Ahead, "gap-ahead"), (Word.Ahead, "gap-ahead"), (Word.Gap | Word.Behind, "gap-behind"), (Word.Behind, "gap-behind"),
+        (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
+        (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
+        (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"),
+        (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
+        (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
         (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
     ];
 
@@ -82,9 +86,11 @@ public static class Hearing
         if (Meanings(items, lexicon) is not { } words) return Heard.Unsure;
         var numbers = items.Where(item => item.Number is not null).Select(item => item.Number!).ToList();
         var core = words & ~(Word.Filler | Word.Me | Word.He | Word.That);
-        if ((core & Word.Stop) != 0 && numbers.Count == 0 && TopicOf(core & ~(Word.Stop | Word.Tell | Word.Every)) is var stopped && (stopped is not null || (words & (Word.That | Word.Tell)) != 0 || core == Word.Stop))
-            return (core & ~(Word.Stop | Word.Tell | Word.Every)) == Word.None || stopped is not null ? new Heard(HeardKind.StopOrder, stopped ?? "") : Heard.Unsure;
-        if ((core & (Word.Every | Word.When)) != 0 || (core & Word.Tell) != 0 && numbers.Count > 0) return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
+        var rest = core & ~(Word.Stop | Word.Tell | Word.Every);
+        if ((core & Word.Stop) != 0 && numbers.Count == 0 && TopicOf(rest) is var stopped && (stopped is not null || (words & (Word.That | Word.Tell)) != 0 || core == Word.Stop))
+            return rest == Word.None || stopped is not null ? new Heard(HeardKind.StopOrder, stopped ?? "") : Heard.Unsure;
+        if ((core & (Word.Every | Word.When)) != 0 || (core & Word.Tell) != 0 && numbers.Count > 0)
+            return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
         if (numbers.Count > 0 || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
         if ((core & Word.Final) != 0)
@@ -127,7 +133,8 @@ public static class Hearing
             {
                 // "He is within a second" is about the car behind, "I'm within a second" about the one ahead.
                 if (side == Side.Unsaid && (words & Word.Gap) == 0) side = (words & Word.He) != 0 ? Side.Behind : (words & Word.Me) != 0 ? Side.Ahead : Side.Unsaid;
-                return new Order(seconds.Limit == Limit.AtLeast ? OrderWhen.GapOver : OrderWhen.GapUnder, limit, side == Side.Behind ? "gap-behind" : side == Side.Unsaid ? "" : side == Side.Leader ? "gap-leader" : "gap-ahead", side);
+                var gap = side switch { Side.Ahead => "gap-ahead", Side.Behind => "gap-behind", Side.Leader => "gap-leader", _ => "" };
+                return new Order(seconds.Limit == Limit.AtLeast ? OrderWhen.GapOver : OrderWhen.GapUnder, limit, gap, side);
             }
             if (numbers is [var laps] && laps.Can(FactKind.Laps) && conditions == Word.Fuel) return new Order(OrderWhen.FuelUnder, ValueOf(laps, FactKind.Laps), "fuel");
             if (numbers.Count > 0) return null;
@@ -147,7 +154,7 @@ public static class Hearing
             : one.Can(FactKind.Corner) ? new Order(OrderWhen.AtTurn, ValueOf(one, FactKind.Corner), say, SideOf(say)) : null;
     }
 
-    private static Side SideOf(string topic) => topic.EndsWith("ahead", StringComparison.Ordinal) ? Side.Ahead : topic.EndsWith("behind", StringComparison.Ordinal) ? Side.Behind : topic.EndsWith("leader", StringComparison.Ordinal) ? Side.Leader : Side.Unsaid;
+    private static Side SideOf(string topic) => topic[(topic.LastIndexOf('-') + 1)..] switch { "ahead" => Side.Ahead, "behind" => Side.Behind, "leader" => Side.Leader, _ => Side.Unsaid };
 
     private static double ValueOf(FoundNumber number, FactKind kind) => number.Meanings.First(meaning => meaning.Kind == kind).Value;
 

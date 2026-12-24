@@ -109,8 +109,12 @@ public sealed class CheckTests
                 if (answer.Passes(answer.Spoken(one, strangers[random.Next(strangers.Count)].Value))) otherPassed++;
             }
             // "Four seconds" for 3.7 is only rounded, "four point four" is wrong.
-            var off = one.Value + (one.Kind is FactKind.LapTime or FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LitresPerLap && one.Value is < 10 or > 80 ? MathF.Round(one.Value + 0.3f, 1) % 1 == 0 ? 0.7f : 0.3f
-                : one.Kind is FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Places ? 1 : MathF.Ceiling(3 + (one.Value * 0.13f)));
+            var off = one.Value + one.Kind switch
+            {
+                FactKind.LapTime or FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LitresPerLap when one.Value is < 10 or > 80 => MathF.Round(one.Value + 0.3f, 1) % 1 == 0 ? 0.7f : 0.3f,
+                FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Places => 1,
+                _ => MathF.Ceiling(3 + (one.Value * 0.13f)),
+            };
             if (SoundsLike(one, off)) continue;
             near++;
             if (answer.Passes(answer.Spoken(one, off))) nearPassed++;
@@ -167,7 +171,8 @@ public sealed class CheckTests
     [Theory]
     [InlineData("P four, six point one ahead of Ruiz.", "me.place behind.gap_s")]
     [InlineData("Copy.", "")]
-    public void The_facts_a_sentence_rests_on_are_kept_for_the_proof(string sentence, string paths) => Assert.Equal(paths, string.Join(' ', new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Facts.Select(fact => fact.Path)));
+    public void The_facts_a_sentence_rests_on_are_kept_for_the_proof(string sentence, string paths) =>
+        Assert.Equal(paths, string.Join(' ', new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Facts.Select(fact => fact.Path)));
 
     [Theory]
     [InlineData("Fourteen laps left in these tyres.", "About fourteen laps left in these tyres.")]
@@ -188,7 +193,8 @@ public sealed class CheckTests
     [InlineData("Box this lap.", ProblemKind.Claim)]
     [InlineData("It's raining.", ProblemKind.Claim)]
     [InlineData("Gap ahead, three point nine.", ProblemKind.Number)]
-    public void What_the_engineer_must_not_say_is_refused_by_its_reason(string sentence, ProblemKind kind) => Assert.Contains(new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Problems, problem => problem.Kind == kind);
+    public void What_the_engineer_must_not_say_is_refused_by_its_reason(string sentence, ProblemKind kind) =>
+        Assert.Contains(new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Problems, problem => problem.Kind == kind);
 
     [Fact]
     public void The_complaint_names_the_words_and_the_right_fact()

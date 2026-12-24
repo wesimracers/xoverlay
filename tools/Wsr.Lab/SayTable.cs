@@ -45,14 +45,21 @@ internal static class SayTable
     private static void Values(Language[] languages)
     {
         var facts = new FactSheet(new Units(true, true), true)
-            .Block("gap").Add("a", 0.04f, FactKind.Seconds, 2).Add("b", 0.1f, FactKind.Seconds, 1).Add("c", 0.5f, FactKind.Seconds, 1).Add("d", 1, FactKind.Seconds, 1).Add("e", 1.8f, FactKind.Seconds, 1).Add("f", 12.4f, FactKind.Seconds, 1).Add("g", 68, FactKind.Seconds, 1)
+            .Block("gap").Add("a", 0.04f, FactKind.Seconds, 2).Add("b", 0.1f, FactKind.Seconds, 1).Add("c", 0.5f, FactKind.Seconds, 1).Add("d", 1, FactKind.Seconds, 1)
+                .Add("e", 1.8f, FactKind.Seconds, 1).Add("f", 12.4f, FactKind.Seconds, 1).Add("g", 68, FactKind.Seconds, 1)
             .Block("lap").Add("a", 103.2f, FactKind.LapTime).Add("b", 80.1f, FactKind.LapTime).Add("c", 65, FactKind.LapTime).Add("d", 120, FactKind.LapTime)
-            .Block("fuel").Add("left", 11.6f, FactKind.Laps, 1).Add("left_2", 0.6f, FactKind.Laps, 1).Add("left_3", 1.5f, FactKind.Laps, 1).Add("left_4", 21.2f, FactKind.Laps, 1).Add("left", 31.4f, FactKind.Litres).Add("use", 2.71f, FactKind.LitresPerLap, 2)
+            .Block("fuel").Add("left", 11.6f, FactKind.Laps, 1).Add("left_2", 0.6f, FactKind.Laps, 1).Add("left_3", 1.5f, FactKind.Laps, 1).Add("left_4", 21.2f, FactKind.Laps, 1)
+                .Add("left", 31.4f, FactKind.Litres).Add("use", 2.71f, FactKind.LitresPerLap, 2)
             .Block("rate").Add("a", 0.3f, FactKind.SecondsPerLap, 1).Add("b", 1.2f, FactKind.SecondsPerLap, 1)
-            .Block("place").Add("a", 1, FactKind.Place).Add("b", 4, FactKind.Place).Add("c", 21, FactKind.Place).Add("d", 2, FactKind.Places).Add("lap", 71, FactKind.LapNumber).Add("stops", 1, FactKind.Count).Add("stops_2", 2, FactKind.Count)
+            .Block("place").Add("a", 1, FactKind.Place).Add("b", 4, FactKind.Place).Add("c", 21, FactKind.Place).Add("d", 2, FactKind.Places).Add("lap", 71, FactKind.LapNumber)
+                .Add("stops", 1, FactKind.Count).Add("stops_2", 2, FactKind.Count)
             .Block("car").Word("car", "63").Word("b.car", "827").Word("c.car", "007")
-            .Block("more").Add("a", 71, FactKind.Percent).Add("b", 1, FactKind.Points).Add("c", 16, FactKind.Points).Add("d", 27, FactKind.Celsius).Add("e", -3, FactKind.Celsius).Add("f", 67.5f, FactKind.Speed).Add("g", 80, FactKind.Metres).Add("h", 53 * 60, FactKind.Minutes).Add("i", 80 * 60, FactKind.Minutes).Add("j", 90, FactKind.Minutes, 1).Add("k", 7200, FactKind.Minutes).Add("gear", 3, FactKind.Gear)
-            .Block("where").Where("a", new Place(PlaceKind.Turn, 5, "", 0.3f)).Where("b", new Place(PlaceKind.Turn, 3, "Eau Rouge", 0.2f)).Where("c", new Place(PlaceKind.Turn, 1, "Curva do S", 0.1f)).Where("d", new Place(PlaceKind.StraightAfterTurn, 7, "", 0.5f)).Where("e", new Place(PlaceKind.Share, 0, "", 0.34f)).Facts;
+            .Block("more").Add("a", 71, FactKind.Percent).Add("b", 1, FactKind.Points).Add("c", 16, FactKind.Points).Add("d", 27, FactKind.Celsius).Add("e", -3, FactKind.Celsius)
+                .Add("f", 67.5f, FactKind.Speed).Add("g", 80, FactKind.Metres).Add("h", 53 * 60, FactKind.Minutes).Add("i", 80 * 60, FactKind.Minutes).Add("j", 90, FactKind.Minutes, 1)
+                .Add("k", 7200, FactKind.Minutes).Add("gear", 3, FactKind.Gear)
+            .Block("where").Where("a", new Place(PlaceKind.Turn, 5, "", 0.3f)).Where("b", new Place(PlaceKind.Turn, 3, "Eau Rouge", 0.2f))
+                .Where("c", new Place(PlaceKind.Turn, 1, "Curva do S", 0.1f)).Where("d", new Place(PlaceKind.StraightAfterTurn, 7, "", 0.5f))
+                .Where("e", new Place(PlaceKind.Share, 0, "", 0.34f)).Facts;
         foreach (var fact in facts)
         {
             Console.WriteLine($"\n{fact.Kind} {(fact.Kind == FactKind.Where ? fact.Where.ToString() : float.IsNaN(fact.Value) ? fact.Text : fact.Value.ToString("0.###"))}");

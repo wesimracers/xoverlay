@@ -76,6 +76,7 @@ public sealed class NumbersTests
         var (value, name) = wanted.Split(' ') is [var left, var right] ? (left, right) : throw new FormatException(wanted);
         if (name == "Name") return found.Digits == value && found.Can(FactKind.Name);
         FactKind? kind = name switch { "any" => null, "Stops" => FactKind.Count, _ => Enum.Parse<FactKind>(name) };
-        return found.Meanings.Any(meaning => Math.Abs(meaning.Value - double.Parse(value)) < 0.0001 && (kind is null || meaning.Kind == kind || (kind == FactKind.Seconds && meaning.Kind is null or FactKind.SecondsPerLap)));
+        return found.Meanings.Any(meaning => Math.Abs(meaning.Value - double.Parse(value)) < 0.0001
+            && (kind is null || meaning.Kind == kind || (kind == FactKind.Seconds && meaning.Kind is null or FactKind.SecondsPerLap)));
     }
 }

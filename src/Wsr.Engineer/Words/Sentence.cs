@@ -53,7 +53,8 @@ internal sealed class Sentence
                 clause.Add(new Item(token.Text, token.Start, Tokens[at + known.Length - 1].End, Cars: known.Cars));
                 at += known.Length - 1;
             }
-            else if (token.Kind == TokenKind.Word && (whole || !lexicon["split"].Contains(token.Text) || IsBetween())) clause.Add(new Item(token.Text, token.Start, token.End, Cars: char.IsUpper(text[token.Start]) ? facts?.CarsNamed(token.Text) ?? Subject.None : Subject.None));
+            else if (token.Kind == TokenKind.Word && (whole || !lexicon["split"].Contains(token.Text) || IsBetween()))
+                clause.Add(new Item(token.Text, token.Start, token.End, Cars: char.IsUpper(text[token.Start]) ? facts?.CarsNamed(token.Text) ?? Subject.None : Subject.None));
             else if (!whole && (token.Kind == TokenKind.Word || (token.Kind == TokenKind.Mark && !"%°#+".Contains(token.Text, StringComparison.Ordinal))))
             {
                 EndClause();

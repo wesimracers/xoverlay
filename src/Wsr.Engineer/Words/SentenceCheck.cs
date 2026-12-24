@@ -202,8 +202,9 @@ public sealed partial class SentenceCheck
     private List<Found<T>> Longest<T>(List<Item> clause, PatternSet<T> patterns, Func<T, T>? group) where T : struct, Enum
     {
         var found = patterns.Find(clause, _otherCar);
-        return found.FindAll(weak => !found.Exists(strong => strong.Beats(weak) && !strong.Meaning.Equals(weak.Meaning)
-            && (group is null ? strong.From <= weak.From && strong.To >= weak.To : strong.From < weak.To && weak.From < strong.To && (strong.Meaning.Equals(default(T)) || group(strong.Meaning).Equals(group(weak.Meaning))))));
+        return found.FindAll(weak => !found.Exists(strong => strong.Beats(weak) && !strong.Meaning.Equals(weak.Meaning) && (group is null
+            ? strong.From <= weak.From && strong.To >= weak.To
+            : strong.From < weak.To && weak.From < strong.To && (strong.Meaning.Equals(default(T)) || group(strong.Meaning).Equals(group(weak.Meaning))))));
     }
 
     private (int From, int To)? Find(List<Item> clause, string list)
@@ -250,7 +251,8 @@ public sealed partial class SentenceCheck
         var nearest = double.MaxValue;
         foreach (var meaning in number.Meanings)
             foreach (var entry in _facts.Entries)
-                if (Matching.Fits(meaning, entry.Fact, number.Limit, out var off) && off < nearest && CountsSame(number, entry) && !Conflicts(entry, With(view, meaning.Kind)) && Missing(entry, meaning.Kind, view, said) == 0) (best, nearest) = (entry, off);
+                if (Matching.Fits(meaning, entry.Fact, number.Limit, out var off) && off < nearest && CountsSame(number, entry) && !Conflicts(entry, With(view, meaning.Kind)) && Missing(entry, meaning.Kind, view, said) == 0)
+                    (best, nearest) = (entry, off);
         return best;
     }
 
@@ -263,7 +265,8 @@ public sealed partial class SentenceCheck
     {
         var possible = (from meaning in number.Meanings
                         from entry in _facts.Entries
-                        where !float.IsNaN(entry.Fact.Value) && Matching.SameKind(meaning, entry.Fact) && CountsSame(number, entry) && (view.OwnCars == 0 || entry.Cars != 0) && !Conflicts(entry, With(view, meaning.Kind))
+                        where !float.IsNaN(entry.Fact.Value) && Matching.SameKind(meaning, entry.Fact) && CountsSame(number, entry) && (view.OwnCars == 0 || entry.Cars != 0)
+                            && !Conflicts(entry, With(view, meaning.Kind))
                             && ((view.About & Meaning.Topic) == 0 || (view.About & Meaning.Topic & entry.Subject) != 0)
                         let missing = Missing(entry, meaning.Kind, view, said)
                         where (missing & (Meaning.Who | Meaning.Topic | Subject.Unknown)) == 0
@@ -295,8 +298,15 @@ public sealed partial class SentenceCheck
     {
         if (entry.Subject.HasFlag(Subject.Unknown)) return false;
         if (IsOthers(entry, view)) return true;
-        return (entry.Fact.Kind is not (FactKind.Points or FactKind.Count) && Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save)) || Clash(Meaning.Wheel) || (entry.Fact.Kind == FactKind.LapTime && Clash(Meaning.WhichLap))
-            || (entry.Fact.Kind == FactKind.Place && Clash(Subject.Overall | Subject.Net)) || (entry.Fact.Kind == FactKind.Places && Clash(Subject.Gained | Subject.Lost)) || (entry.Fact.Kind == FactKind.Celsius && Clash(Subject.Air | Subject.Track));
+        return Clash(Meaning.Wheel) || entry.Fact.Kind switch
+        {
+            FactKind.LapTime => Clash(Meaning.WhichLap),
+            FactKind.Place => Clash(Subject.Overall | Subject.Net),
+            FactKind.Places => Clash(Subject.Gained | Subject.Lost),
+            FactKind.Celsius => Clash(Subject.Air | Subject.Track),
+            FactKind.Points or FactKind.Count => false,
+            _ => Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save),
+        };
 
         bool Clash(Subject group) => (view.Own & group) != 0 && (view.Own & group & entry.Subject) == 0 && (entry.Subject & (group | Meaning.Topic)) != 0;
     }
@@ -324,7 +334,8 @@ public sealed partial class SentenceCheck
                 if (IsKind(first, FactKind.LapNumber) && IsKind(second, FactKind.Laps)) return at < other ? view : Only(view, Subject.Total);
                 if (IsPoints(first) && IsPoints(second) && !(first.Number?.Bare == true && second.Number?.Bare == true)) return Only(view, at < other ? Subject.SoFar : Subject.Limit);
             }
-            if (IsKind(first, FactKind.LapNumber) && IsKind(second, FactKind.LapNumber) && words.Exists(word => _lexicon["to-word"].Contains(word) || _lexicon["range-word"].Contains(word))) return Only(view, at < other ? Subject.Opens : Subject.Closes);
+            if (IsKind(first, FactKind.LapNumber) && IsKind(second, FactKind.LapNumber) && words.Exists(word => _lexicon["to-word"].Contains(word) || _lexicon["range-word"].Contains(word)))
+                return Only(view, at < other ? Subject.Opens : Subject.Closes);
         }
         foreach (var pattern in _lexicon.Patterns("rate"))
             for (var from = Math.Max(0, at - 5); from <= at; from++)
@@ -401,7 +412,8 @@ public sealed partial class SentenceCheck
         // Points are those of now and a lap time is that of the last lap, unless something else is said. Only fuel falls short.
         if (entry.Fact.Kind == FactKind.Points || entry.Cars != 0) need &= ~Subject.SoFar;
         if ((have & Meaning.WhichLap) == 0) need &= ~Subject.Last;
-        if ((entry.Subject & have & (Subject.Short | Subject.Spare | Subject.Save)) is not Subject.None and var amount && !have.HasFlag(Subject.ToGo) && !_facts.Entries.Exists(other => (other.Subject & amount) != 0 && (other.Subject & Meaning.Topic) != (entry.Subject & Meaning.Topic))) need &= ~Meaning.Topic;
+        if ((entry.Subject & have & (Subject.Short | Subject.Spare | Subject.Save)) is not Subject.None and var amount && !have.HasFlag(Subject.ToGo)
+            && !_facts.Entries.Exists(other => (other.Subject & amount) != 0 && (other.Subject & Meaning.Topic) != (entry.Subject & Meaning.Topic))) need &= ~Meaning.Topic;
         if (entry.Fact.Kind == FactKind.Laps) need &= ~Meaning.Edge;
         if (entry.Fact.Kind == FactKind.SecondsPerLap)
         {
@@ -420,7 +432,8 @@ public sealed partial class SentenceCheck
         if (need.HasFlag(Subject.AfterStop)) need &= ~Subject.Stop;
         if ((need & Meaning.Wheel) != 0) need &= ~Subject.Tyres;
         // "Closing by three tenths a lap" and "three tenths a lap faster" are two facts only when both are given.
-        if ((need & Meaning.Rate) != 0 && (have & Meaning.Rate) != 0 && !_facts.Entries.Exists(other => other.Cars == entry.Cars && (other.Subject & Meaning.Rate & ~need) != 0 && !float.IsNaN(other.Fact.Value))) need &= ~Meaning.Rate;
+        if ((need & Meaning.Rate) != 0 && (have & Meaning.Rate) != 0
+            && !_facts.Entries.Exists(other => other.Cars == entry.Cars && (other.Subject & Meaning.Rate & ~need) != 0 && !float.IsNaN(other.Fact.Value))) need &= ~Meaning.Rate;
         return need & ~Plain(have, entry);
     }
 
@@ -445,7 +458,10 @@ public sealed partial class SentenceCheck
 
     private string Explain(FoundNumber number, View view, Subject said)
     {
-        var fitting = (from meaning in number.Meanings from entry in _facts.Entries where Matching.Fits(meaning, entry.Fact, number.Limit, out _) && CountsSame(number, entry) select (Entry: entry, Missing: Missing(entry, meaning.Kind, view, said), Wrong: Conflicts(entry, With(view, meaning.Kind))))
+        var fitting = (from meaning in number.Meanings
+                       from entry in _facts.Entries
+                       where Matching.Fits(meaning, entry.Fact, number.Limit, out _) && CountsSame(number, entry)
+                       select (Entry: entry, Missing: Missing(entry, meaning.Kind, view, said), Wrong: Conflicts(entry, With(view, meaning.Kind))))
             .OrderBy(fit => fit.Wrong).ThenBy(fit => BitOperations.PopCount((ulong)fit.Missing)).ToList();
         if (fitting is [var nearest, ..]) return nearest.Wrong ? Misplaced(nearest.Entry, view) : Unclear(nearest.Entry, nearest.Missing);
         var paths = string.Join(", ", Meant(number, view, said).Take(3).Select(entry => $"{entry.Fact.Path} is {entry.Fact.Value:0.###}"));

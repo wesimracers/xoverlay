@@ -26,7 +26,8 @@ public sealed class SpeakerTests
     [InlineData(FactKind.LapNumber, 71, "lap seventy-one", "volta setenta e um", "volta setenta e um", "vuelta setenta y uno", "vuelta setenta y uno")]
     [InlineData(FactKind.Place, 1, "P one", "P um", "P um", "P uno", "P uno")]
     [InlineData(FactKind.Places, 2, "two places", "duas posições", "duas posições", "dos posiciones", "dos posiciones")]
-    [InlineData(FactKind.LitresPerLap, 2.71f, "two point seven one litres a lap", "dois vírgula setenta e um litros por volta", "dois vírgula setenta e um litros por volta", "dos coma setenta y uno litros por vuelta", "dos punto setenta y uno litros por vuelta")]
+    [InlineData(FactKind.LitresPerLap, 2.71f, "two point seven one litres a lap", "dois vírgula setenta e um litros por volta", "dois vírgula setenta e um litros por volta",
+        "dos coma setenta y uno litros por vuelta", "dos punto setenta y uno litros por vuelta")]
     [InlineData(FactKind.Percent, 71, "seventy-one percent", "setenta e um por cento", "setenta e um por cento", "setenta y uno por ciento", "setenta y uno por ciento")]
     [InlineData(FactKind.Points, 1, "one point", "um ponto", "um ponto", "un punto", "un punto")]
     [InlineData(FactKind.Celsius, -3, "minus three degrees", "menos três graus", "menos três graus", "menos tres grados", "menos tres grados")]
@@ -51,7 +52,8 @@ public sealed class SpeakerTests
     [InlineData("session.to_go_laps", 34.2f, "thirty-five laps")]
     [InlineData("tyres.good_for_laps", 14.9f, "fourteen and a half laps")]
     [InlineData("fuel.left_laps", 30.9f, "thirty laps")]
-    public void There_is_never_more_fuel_in_the_words_than_in_the_tank(string path, float laps, string words) => Assert.Equal(words, Speaker.For(Language.English).Say(new Fact(path, FactKind.Laps, laps, "", default)));
+    public void There_is_never_more_fuel_in_the_words_than_in_the_tank(string path, float laps, string words) =>
+        Assert.Equal(words, Speaker.For(Language.English).Say(new Fact(path, FactKind.Laps, laps, "", default)));
 
     [Fact]
     public void A_lap_time_without_its_minute_is_shorter() => Assert.Equal("quarenta e três dois", Speaker.For(Language.Brazil).LapTime(103.2, brief: true));
@@ -61,8 +63,10 @@ public sealed class SpeakerTests
     [InlineData(PlaceKind.Turn, 2, "Curva do Sol", "at Curva do Sol", "na Curva do Sol", "na Curva do Sol", "en la Curva do Sol", "en la Curva do Sol")]
     [InlineData(PlaceKind.Turn, 3, "S do Sol", "at S do Sol", "no S do Sol", "no S do Sol", "en la S do Sol", "en la S do Sol")]
     [InlineData(PlaceKind.Turn, 4, "Karussell", "at Karussell", "em Karussell", "em Karussell", "en Karussell", "en Karussell")]
-    [InlineData(PlaceKind.StraightAfterTurn, 7, "", "on the straight after turn seven", "na reta depois da curva sete", "na reta depois da curva sete", "en la recta después de la curva siete", "en la recta después de la curva siete")]
-    [InlineData(PlaceKind.Share, 0, "", "at thirty-four percent of the lap", "a trinta e quatro por cento da volta", "a trinta e quatro por cento da volta", "al treinta y cuatro por ciento de la vuelta", "al treinta y cuatro por ciento de la vuelta")]
+    [InlineData(PlaceKind.StraightAfterTurn, 7, "", "on the straight after turn seven", "na reta depois da curva sete", "na reta depois da curva sete",
+        "en la recta después de la curva siete", "en la recta después de la curva siete")]
+    [InlineData(PlaceKind.Share, 0, "", "at thirty-four percent of the lap", "a trinta e quatro por cento da volta", "a trinta e quatro por cento da volta",
+        "al treinta y cuatro por ciento de la vuelta", "al treinta y cuatro por ciento de la vuelta")]
     public void Places_bring_the_right_little_words(PlaceKind kind, int turn, string name, params string[] words)
     {
         foreach (var language in Enum.GetValues<Language>()) Assert.Equal(words[(int)language], Speaker.For(language).At(new Place(kind, turn, name, 0.34f)));

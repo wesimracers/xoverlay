@@ -59,7 +59,8 @@ internal sealed class Pattern
 
     private static bool Fits(string wanted, in Item item)
     {
-        if (wanted[0] == '#') return IsNumber(item) && (wanted.Length == 1 || KindOf(wanted) is var kind && (item.Fact?.Fact.Kind == kind || item.Number?.Can(kind) == true || (kind == FactKind.Seconds && item.Number?.Bare == true)));
+        if (wanted[0] == '#')
+            return IsNumber(item) && (wanted.Length == 1 || KindOf(wanted) is var kind && (item.Fact?.Fact.Kind == kind || item.Number?.Can(kind) == true || (kind == FactKind.Seconds && item.Number?.Bare == true)));
         return wanted[^1] == '~' ? item.Word.StartsWith(wanted.AsSpan(0, wanted.Length - 1), StringComparison.Ordinal) : item.Word == wanted;
     }
 
@@ -67,7 +68,9 @@ internal sealed class Pattern
 
     private static FactKind KindOf(string wanted) => wanted switch
     {
-        "#sec" => FactKind.Seconds, "#rate" => FactKind.SecondsPerLap, "#use" => FactKind.LitresPerLap, "#laps" => FactKind.Laps, "#lap" => FactKind.LapNumber, "#places" => FactKind.Places, "#place" => FactKind.Place, "#litres" => FactKind.Litres, "#points" => FactKind.Points, "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count,
+        "#sec" => FactKind.Seconds, "#rate" => FactKind.SecondsPerLap, "#use" => FactKind.LitresPerLap, "#laps" => FactKind.Laps, "#lap" => FactKind.LapNumber,
+        "#places" => FactKind.Places, "#place" => FactKind.Place, "#litres" => FactKind.Litres, "#points" => FactKind.Points,
+        "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count,
         _ => throw new FormatException($"{wanted} is no kind of number."),
     };
 }

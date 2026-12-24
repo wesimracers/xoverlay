@@ -10,7 +10,8 @@ namespace Wsr.Engineer.Words;
 /// </summary>
 public abstract class Speaker
 {
-    private static readonly Lazy<Speaker>[] All = [.. Enum.GetValues<Language>().Select(language => new Lazy<Speaker>(() => language.IsPortuguese() ? new PortugueseSpeaker(language) : language.IsSpanish() ? new SpanishSpeaker(language) : new EnglishSpeaker()))];
+    private static readonly Lazy<Speaker>[] All = [.. Enum.GetValues<Language>().Select(language => new Lazy<Speaker>(() =>
+        language.IsPortuguese() ? new PortugueseSpeaker(language) : language.IsSpanish() ? new SpanishSpeaker(language) : new EnglishSpeaker()))];
     private readonly Dictionary<string, string> _words = [];
 
     private protected Speaker(Language language)
@@ -144,7 +145,13 @@ public abstract class Speaker
             FactKind.Metres => value >= 1000 ? Decimal(value / 1000, 1, Kilometre) : Decimal(value, value < 10 ? 1 : 0, Metre),
             FactKind.Millimetres => Decimal(value, 1, Millimetre),
             FactKind.Points => Count((long)value, Point),
-            FactKind.Count => Meaning.CountedBy(fact.Path) switch { Counted.Laps => Count((long)value, Lap), Counted.Cars => Count((long)value, Car), Counted.Stops => Count((long)value, Stop), _ => Number((long)value) },
+            FactKind.Count => Meaning.CountedBy(fact.Path) switch
+            {
+                Counted.Laps => Count((long)value, Lap),
+                Counted.Cars => Count((long)value, Car),
+                Counted.Stops => Count((long)value, Stop),
+                _ => Number((long)value),
+            },
             FactKind.Corner => Named(new Place(PlaceKind.Turn, (int)value, "", 0)),
             FactKind.Sector => Sector((int)value),
             FactKind.Gear => Gear((int)value),
@@ -175,7 +182,8 @@ public abstract class Speaker
         {
             FactKind.Minutes when fact.Value >= 59.5 => About(words, fact.Value, feminine: true, countable: fact.Value >= 119.5), // "cerca de uma hora", "umas duas horas"
             FactKind.Laps or FactKind.Litres or FactKind.Minutes or FactKind.Metres or FactKind.Celsius or FactKind.Points => About(words, fact.Value, fact.Kind == FactKind.Laps, countable: fact.Value >= 2),
-            FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LapTime or FactKind.LitresPerLap or FactKind.Percent or FactKind.Share or FactKind.Speed or FactKind.Millimetres or FactKind.Angle => About(words, fact.Value, false, countable: false),
+            FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LapTime or FactKind.LitresPerLap or FactKind.Percent or FactKind.Share or FactKind.Speed or FactKind.Millimetres or FactKind.Angle
+                => About(words, fact.Value, false, countable: false),
             _ => words,
         };
     }

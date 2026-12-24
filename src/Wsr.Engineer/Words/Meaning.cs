@@ -63,7 +63,8 @@ internal static class Meaning
     public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4;
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
-    public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save | Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar;
+    public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save |
+        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar;
     /// <summary>Said with these, "a lap" is a number.</summary>
     public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
@@ -79,7 +80,8 @@ internal static class Meaning
     [
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.PlacesGained | Claim.PlacesLost,
-        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
+        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage,
+        Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
 
     private static readonly ConcurrentDictionary<string, Subject> Known = new();
@@ -88,35 +90,45 @@ internal static class Meaning
     private static readonly FrozenDictionary<string, Subject> Words = new Dictionary<string, Subject>
     {
         ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader,
-        ["fuel"] = Subject.Fuel, ["energy"] = Subject.Energy, ["tyres"] = Subject.Tyres, ["tyre"] = Subject.Tyres, ["tread"] = Subject.Tyres, ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
+        ["fuel"] = Subject.Fuel, ["energy"] = Subject.Energy, ["tyres"] = Subject.Tyres, ["tyre"] = Subject.Tyres, ["tread"] = Subject.Tyres,
+        ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
         ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
         ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
-        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost, ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster,
-        ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres, ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
+        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
+        ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster,
+        ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
+        ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
         ["chance"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
     }.ToFrozenDictionary();
 
     /// <summary>Words of a path that add nothing: units, and what the kind already says.</summary>
     private static readonly FrozenSet<string> Plain = FrozenSet.ToFrozenSet(
     [
-        "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session", "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
+        "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
+        "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
         "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
     private static readonly FrozenDictionary<string, Claim> Proves = new Dictionary<string, Claim>
     {
-        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack, ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
+        ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
+        ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
         ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
-        ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet, ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
+        ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
+        ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
         ["track very wet"] = Claim.TrackWet, ["track extremely wet"] = Claim.TrackWet, ["enough yes"] = Claim.Enough, ["enough no"] = Claim.ShortNow, ["call box"] = Claim.BoxNow, ["call stay out"] = Claim.StayOut,
         ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow, ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks, ["tyre medium"] = Claim.Slicks, ["tyre hard"] = Claim.Slicks, ["tyre wet"] = Claim.Wets,
-        ["last yes"] = Claim.FinalLap, ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag, ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
+        ["last yes"] = Claim.FinalLap, ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
+        ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
-        ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits, ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
-        ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged, ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
+        ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry,
+        ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
+        ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
+        ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
+        ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
     }.ToFrozenDictionary();
 
     /// <param name="words">A path, or its last part. The sheets use the same few hundred again and again.</param>

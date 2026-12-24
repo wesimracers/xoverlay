@@ -5,7 +5,8 @@ namespace Wsr.Engineer.Tests.Words;
 public sealed class SpeechTests
 {
     [Theory]
-    [InlineData(Language.English, "**Box** this lap! Gap 3.8s, 0.2 s/lap.\n- Fuel: 11.5 laps\n- Tyres: 71%", "Box this lap! Gap three point eight seconds, zero point two seconds a lap. Fuel: eleven point five laps. Tyres: seventy-one percent.")]
+    [InlineData(Language.English, "**Box** this lap! Gap 3.8s, 0.2 s/lap.\n- Fuel: 11.5 laps\n- Tyres: 71%",
+        "Box this lap! Gap three point eight seconds, zero point two seconds a lap. Fuel: eleven point five laps. Tyres: seventy-one percent.")]
     [InlineData(Language.English, "1. P4, car #63 at 1:43.2", "P four, car sixty-three at one forty-three two.")]
     [InlineData(Language.English, "BOX BOX vs. Moreau, 4th now 👍", "Box Box against Moreau, fourth now.")]
     [InlineData(Language.English, "See [the plan](http://x.y/z) & drive ~3 laps", "See the plan and drive about three laps.")]

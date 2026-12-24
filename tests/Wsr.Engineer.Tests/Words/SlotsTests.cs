@@ -36,7 +36,8 @@ public sealed class SlotsTests
     [InlineData(Language.Brazil, 2, 2, "Você pega ele em umas duas voltas.")]
     public void Two_ends_of_a_range_share_their_unit(Language language, float from, float to, string spoken)
     {
-        var sheet = new FactSheet(new Units(true, true), true).Block("ahead").Word("gap_trend", "closing").Add("catch_from", from, FactKind.Laps, 1, Trust.Estimated).Add("catch_to", to, FactKind.Laps, 1, Trust.Estimated);
+        var sheet = new FactSheet(new Units(true, true), true).Block("ahead").Word("gap_trend", "closing")
+            .Add("catch_from", from, FactKind.Laps, 1, Trust.Estimated).Add("catch_to", to, FactKind.Laps, 1, Trust.Estimated);
         var written = language == Language.English ? "You catch him in {ahead.catch_from_laps} to {ahead.catch_to_laps}." : "Você pega ele entre {ahead.catch_from_laps} e {ahead.catch_to_laps}.";
         Assert.Equal(spoken, new SentenceCheck(language, sheet).Check(written).Text);
     }

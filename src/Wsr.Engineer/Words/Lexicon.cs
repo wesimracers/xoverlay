@@ -41,8 +41,9 @@ internal sealed class Lexicon
         Claims = new PatternSet<Claim>(Named<Claim>());
 
         // "<gaps> * down" is one item for each word of the list "gaps".
-        IEnumerable<string> Each(string item) => item.IndexOf('<', StringComparison.Ordinal) is >= 0 and var open && item.IndexOf('>', open) is var close ? _lists[item[(open + 1)..close]].Select(word => item[..open] + word + item[(close + 1)..]) : [item];
-        static HashSet<string> WordsOf(IEnumerable<KeyValuePair<string, string[]>> lists) => [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1)];
+        IEnumerable<string> Each(string item) => item.Split('<', '>') is [var before, var list, var after] ? _lists[list].Select(word => before + word + after) : [item];
+        static HashSet<string> WordsOf(IEnumerable<KeyValuePair<string, string[]>> lists) =>
+            [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1)];
         FrozenDictionary<string, string> Pairs(string list) => this[list].Select(item => item.Split('=')).ToFrozenDictionary(pair => pair[0], pair => pair[1]);
         IEnumerable<(T, string)> Named<T>() where T : struct, Enum => _lists.Where(list => Enum.TryParse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true, out _))
             .SelectMany(list => list.Value.Select(item => (Enum.Parse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true), item)));

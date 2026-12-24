@@ -38,7 +38,9 @@ internal static class Slots
             }
             if (speaker.Say(entry.Fact, brief) is not { } words)
             {
-                problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", entry.Fact.Kind == FactKind.NotReported ? "The game does not report this. Say so, or leave it out." : "This word is not for speaking. Say it in your own words."));
+                problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", entry.Fact.Kind == FactKind.NotReported
+                    ? "The game does not report this. Say so, or leave it out."
+                    : "This word is not for speaking. Say it in your own words."));
                 continue;
             }
             if (entry.Fact.Kind == FactKind.Where) words = Place(text, filled, entry.Fact.Where, speaker, lexicon);
@@ -93,7 +95,8 @@ internal static class Slots
         }
         var units = lexicon.Numbers.Units;
         var words = Token.Split(from, lexicon);
-        if (lexicon["half"].Contains(words[0].Text) || words.FindLastIndex(word => units.ContainsKey(word.Text)) is not (>= 0 and var at) || !Token.Split(to, lexicon).Exists(word => units.TryGetValue(word.Text, out var unit) && unit == units[words[at].Text])) return;
+        if (lexicon["half"].Contains(words[0].Text) || words.FindLastIndex(word => units.ContainsKey(word.Text)) is not (>= 0 and var at)
+            || !Token.Split(to, lexicon).Exists(word => units.TryGetValue(word.Text, out var unit) && unit == units[words[at].Text])) return;
         var cut = words[at].End - (at > 0 ? words[at - 1].End : 0);
         text.Remove(first.Start + (at > 0 ? words[at - 1].End : 0), cut);
         filled[^2] = first with { End = first.End - cut };

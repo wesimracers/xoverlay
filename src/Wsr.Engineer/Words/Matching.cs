@@ -24,7 +24,8 @@ internal static class Matching
             Limit.AtLeast => real >= value - 0.001 && real <= value * 1.5,
             Limit.About when fact.Kind == FactKind.LapTime => off <= Math.Max(step, 0.5),
             Limit.About when fact.Kind == FactKind.LapNumber => off <= 1,
-            Limit.About => off <= Math.Max(Slack(value, step, fact.Kind) * (fact.Kind is FactKind.Seconds or FactKind.SecondsPerLap ? 1.5 : 1.002), real / (IsHopeful(value, real, fact) ? 25 : 10)) || Near(value, real, step, fact),
+            Limit.About => off <= Math.Max(Slack(value, step, fact.Kind) * (fact.Kind is FactKind.Seconds or FactKind.SecondsPerLap ? 1.5 : 1.002),
+                real / (IsHopeful(value, real, fact) ? 25 : 10)) || Near(value, real, step, fact),
             _ => Near(value, real, step, fact),
         };
     }

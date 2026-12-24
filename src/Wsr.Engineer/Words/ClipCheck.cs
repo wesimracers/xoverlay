@@ -29,7 +29,10 @@ public static class ClipCheck
         }
         var (words, heardWords) = (Words(tokens, numbers), Words(heardTokens, heardNumbers));
         foreach (var word in lexicon["must-hear"])
-            if (words.Count(one => one == word) is var often && heardWords.Count(one => one == word) is var really && often != really) return really < often ? $"\"{word}\" is missing." : $"\"{word}\" was not in the line.";
+        {
+            var (often, really) = (words.Count(one => one == word), heardWords.Count(one => one == word));
+            if (often != really) return really < often ? $"\"{word}\" is missing." : $"\"{word}\" was not in the line.";
+        }
         var wrong = Distance(words, heardWords);
         return wrong > (words.Count + WordsPerMistake - 1) / WordsPerMistake ? $"{wrong} of {words.Count} words are different." : null;
     }
@@ -39,7 +42,8 @@ public static class ClipCheck
 
     /// <summary>One meaning in common, or the same digits: "one forty-three two" often comes back as "143.2".</summary>
     private static bool IsSame(FoundNumber said, FoundNumber got) =>
-        said.Meanings.Any(one => got.Meanings.Any(other => Math.Abs(one.Value - other.Value) < 0.0001 && (one.Kind is null || other.Kind is null || one.Kind == other.Kind || (IsTime(one.Kind) && IsTime(other.Kind)))))
+        said.Meanings.Any(one => got.Meanings.Any(other => Math.Abs(one.Value - other.Value) < 0.0001
+            && (one.Kind is null || other.Kind is null || one.Kind == other.Kind || (IsTime(one.Kind) && IsTime(other.Kind)))))
         || (said.Digits.Length > 2 && Digits(said) == Digits(got));
 
     private static bool IsTime(FactKind? kind) => kind is FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LapTime or FactKind.Minutes;

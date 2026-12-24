@@ -17,9 +17,11 @@ public sealed class HearingTests
     [Fact]
     public void Every_topic_and_every_quick_button_has_an_answer()
     {
-        var topics = Picture.Lines("heard.txt").Select(line => Hearing.Understand(line[1], Languages.Parse(line[0]))).Where(heard => heard.Kind == HeardKind.Question).Select(heard => heard.Topic).Distinct().ToList();
+        var topics = Picture.Lines("heard.txt").Select(line => Hearing.Understand(line[1], Languages.Parse(line[0])))
+            .Where(heard => heard.Kind == HeardKind.Question).Select(heard => heard.Topic).Distinct().ToList();
         Assert.True(topics.Count > 15);
-        Assert.All(topics.Concat(["fuel", "gap-ahead", "gap-behind", "position", "last-lap", "tyres", "pit", "weather", "damage", "what-was-that", "what-did-i-miss"]), topic => Assert.Contains("answer." + topic, Phrases.Calls));
+        Assert.All(topics.Concat(["fuel", "gap-ahead", "gap-behind", "position", "last-lap", "tyres", "pit", "weather", "damage", "what-was-that", "what-did-i-miss"]),
+            topic => Assert.Contains("answer." + topic, Phrases.Calls));
     }
 
     [Theory]
@@ -49,7 +51,9 @@ public sealed class HearingTests
     {
         { Kind: HeardKind.Question } => heard.Topic,
         { Kind: HeardKind.StopOrder } => ("StopOrder " + heard.Topic).TrimEnd(),
-        { Order: { } order } => $"Order {order.When} {order.Value:0.##} {order.Side}" + (order.Topic.Length > 0 && order.When is OrderWhen.EveryLaps or OrderWhen.InLaps or OrderWhen.OnLap or OrderWhen.InMinutes ? " " + order.Topic : "") + (order.ForLaps > 0 ? $" for{order.ForLaps}" : ""),
+        { Order: { } order } => $"Order {order.When} {order.Value:0.##} {order.Side}"
+            + (order.Topic.Length > 0 && order.When is OrderWhen.EveryLaps or OrderWhen.InLaps or OrderWhen.OnLap or OrderWhen.InMinutes ? " " + order.Topic : "")
+            + (order.ForLaps > 0 ? $" for{order.ForLaps}" : ""),
         _ => heard.Kind.ToString(),
     };
 }

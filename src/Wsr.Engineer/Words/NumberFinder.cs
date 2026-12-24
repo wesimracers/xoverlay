@@ -21,7 +21,8 @@ internal readonly record struct NumberMeaning(double Value, FactKind? Kind, doub
 /// <param name="Scale">What the unit multiplies: 0.1 for tenths.</param>
 /// <param name="Vague">May only be an article: "uma volta" is one lap or a lap.</param>
 /// <param name="More">"Two more stops".</param>
-internal sealed record FoundNumber(int From, int To, string Digits, IReadOnlyList<NumberMeaning> Meanings, IReadOnlyList<FoundNumber> Parts, double Scale = 1, Limit Limit = Limit.Exactly, bool Vague = false, Counted Counts = Counted.Something, bool More = false)
+internal sealed record FoundNumber(int From, int To, string Digits, IReadOnlyList<NumberMeaning> Meanings, IReadOnlyList<FoundNumber> Parts, double Scale = 1, Limit Limit = Limit.Exactly,
+    bool Vague = false, Counted Counts = Counted.Something, bool More = false)
 {
     public bool Bare => Meanings.All(meaning => meaning.Kind is null);
 
@@ -78,7 +79,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
             next = model.Next;
             return null;
         }
-        if (_words.Minus.Contains(T(at).Text) && Row(at + 1, ref next) is { } below && below.Can(FactKind.Celsius)) return below with { From = at, Meanings = [.. below.Meanings.Select(meaning => meaning with { Value = -meaning.Value })] };
+        if (_words.Minus.Contains(T(at).Text) && Row(at + 1, ref next) is { } below && below.Can(FactKind.Celsius))
+            return below with { From = at, Meanings = [.. below.Meanings.Select(meaning => meaning with { Value = -meaning.Value })] };
         return WholePhrase(at) ?? HalfOf(at) ?? PlaceNumber(at) ?? Ordinal(at) ?? UnitAndHalf(at) ?? Share(at) ?? Row(at, ref next);
     }
 
@@ -110,7 +112,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         var before = T(at - 1).Text;
         if (_words.OrdinalNouns.TryGetValue(T(at + 1).Text, out var noun)) return noun is { } kind ? One(at, at + 2, value, kind, "") : null;
         var isAll = T(at - 1).Kind is TokenKind.None or TokenKind.Mark && T(at + 1) is { Kind: TokenKind.None } or { Text: "." }; // "Primeiro."
-        var isPlace = isAll || _words.InPlace.Contains(before) || _words.PlaceAfter.Any(phrase => Match(at + 1, phrase)) || (!_words.MayBeOrdinary.Contains(T(at).Text) && !_words.Units.ContainsKey(T(at).Text) && _words.BeforePlace.Contains(before));
+        var isPlace = isAll || _words.InPlace.Contains(before) || _words.PlaceAfter.Any(phrase => Match(at + 1, phrase))
+            || (!_words.MayBeOrdinary.Contains(T(at).Text) && !_words.Units.ContainsKey(T(at).Text) && _words.BeforePlace.Contains(before));
         return isPlace ? One(at, at + 1, value, FactKind.Place, "") : null;
     }
 
@@ -206,7 +209,9 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         if (single && follows is not null && label is { } also) meanings.Add(new(numbers[0].Value, also, 1));
         if (measure != Measure.Any) meanings = [.. meanings.Select(meaning => meaning with { Measure = measure })];
         Sharpen(meanings, at, ref to);
-        return new FoundNumber(at, to, digitsSaid.Length > 0 ? digitsSaid : first.Text, meanings, Parts(numbers, anyJoined, fraction, label, follows?.Unit), scale, Vague: single && numbers[0].Article && label is null && first.Text != "one" && kind is FactKind.Laps or FactKind.Count or FactKind.Places or FactKind.Points, Counts: follows?.Unit.Counts ?? Counted.Something, More: follows is not null && Match(unitAt, ["more"]));
+        var vague = single && numbers[0].Article && label is null && first.Text != "one" && kind is FactKind.Laps or FactKind.Count or FactKind.Places or FactKind.Points;
+        return new FoundNumber(at, to, digitsSaid.Length > 0 ? digitsSaid : first.Text, meanings, Parts(numbers, anyJoined, fraction, label, follows?.Unit), scale,
+            Vague: vague, Counts: follows?.Unit.Counts ?? Counted.Something, More: follows is not null && Match(unitAt, ["more"]));
     }
 
     /// <summary>Everything a row of whole numbers can mean. "Um e oito" is 1.8 and 1:08; "one thirty-two four" is 1:32.4; "six three" is 63.</summary>
@@ -258,14 +263,16 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     private static List<FoundNumber> Parts(List<Whole> numbers, bool joined, double? fraction, FactKind? label, Unit? unit)
     {
         var parts = new List<FoundNumber>();
-        if (numbers.Count < 2 || (label is null && unit is null && !joined) || (label is null && numbers[0].Value < 10 && (numbers.Count > 2 || fraction is not null || (numbers[1].Value is >= 10 and < 60 && unit is null)))) return parts; // a lap time is one number
+        var isTime = label is null && numbers.Count > 1 && numbers[0].Value < 10 && (numbers.Count > 2 || fraction is not null || (numbers[1].Value is >= 10 and < 60 && unit is null));
+        if (numbers.Count < 2 || (label is null && unit is null && !joined) || isTime) return parts;
         for (var i = 0; i < numbers.Count; i++)
         {
             var last = i == numbers.Count - 1;
             var ofUnit = unit is not null && (last || i > 0 || label is null);
             var kind = ofUnit ? unit!.Value.Kind : i == 0 ? label : null;
             if (numbers[i].Article && kind is null) continue;
-            parts.Add(new FoundNumber(0, 0, numbers[i].Digits, [new((numbers[i].Value + (last ? fraction ?? 0 : 0)) * (ofUnit ? unit!.Value.Scale : 1), kind, ofUnit ? unit!.Value.Scale : 1)], [], Counts: ofUnit ? unit!.Value.Counts : Counted.Something));
+            var scale = ofUnit ? unit!.Value.Scale : 1;
+            parts.Add(new FoundNumber(0, 0, numbers[i].Digits, [new((numbers[i].Value + (last ? fraction ?? 0 : 0)) * scale, kind, scale)], [], Counts: ofUnit ? unit!.Value.Counts : Counted.Something));
         }
         return parts;
     }
@@ -322,7 +329,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         if (WholeAt(and ? at + 1 : at) is not { } number) return false;
         if (UnitAt(number.Next) is { Unit: { Kind: FactKind.Seconds, Scale: < 1 } } unit) (seconds, step, at) = (seconds + (number.Value * unit.Unit.Scale), unit.Unit.Scale, unit.Next);
         // "Onze segundos e seis vírgula cinco" are two numbers.
-        else if (and && _words.TensNeedAnd && number is { Digit: true, Article: false } && UnitAt(number.Next) is null && !_words.Point.Contains(T(number.Next).Text)) (seconds, step, at) = (seconds + (number.Value / 10.0), 0.1, number.Next);
+        else if (and && _words.TensNeedAnd && number is { Digit: true, Article: false } && UnitAt(number.Next) is null && !_words.Point.Contains(T(number.Next).Text))
+            (seconds, step, at) = (seconds + (number.Value / 10.0), 0.1, number.Next);
         else return false;
         return true;
     }
@@ -371,8 +379,9 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         {
             var (first, second) = (found[i], found[i + 1]);
             if (second.From - first.To != 1 || !_words.Range.Contains(T(first.To).Text)) continue;
+            var canShare = (first.Scale == 1 && first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres) || second.Meanings.All(meaning => meaning.Step >= 1); // not "car 19 and 3.5"
             if (first.Bare && !second.Bare) found[i] = Lend(first, second);
-            else if (second.Bare && !first.Bare && ((first.Scale == 1 && first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres) || second.Meanings.All(meaning => meaning.Step >= 1))) found[i + 1] = Lend(second, first); // not "car 19 and 3.5"
+            else if (second.Bare && !first.Bare && canShare) found[i + 1] = Lend(second, first);
         }
 
         static FoundNumber Lend(FoundNumber to, FoundNumber from) =>
@@ -404,14 +413,20 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     /// <summary>"Three tenths a lap" and "two litres a lap" are other facts than three tenths and two litres.</summary>
     private static FoundNumber PerLap(FoundNumber number, int next)
     {
-        var meanings = number.Meanings.Where(meaning => meaning.Kind is null or FactKind.Seconds or FactKind.Litres).Select(meaning => meaning with { Kind = meaning.Kind == FactKind.Litres ? FactKind.LitresPerLap : FactKind.SecondsPerLap }).ToList();
+        var meanings = number.Meanings.Where(meaning => meaning.Kind is null or FactKind.Seconds or FactKind.Litres)
+            .Select(meaning => meaning with { Kind = meaning.Kind == FactKind.Litres ? FactKind.LitresPerLap : FactKind.SecondsPerLap }).ToList();
         return meanings.Count > 0 ? number with { To = next, Meanings = meanings, Parts = [] } : number;
     }
 
     private int? PerLapAt(int at)
     {
         foreach (var phrase in _words.PerLap)
-            if (Match(at, phrase) && !(_words.Limits.ContainsKey(string.Join(' ', phrase)) && T(at + phrase.Length + 1).Kind != TokenKind.None && (T(at + phrase.Length + 1).Kind != TokenKind.Word || WholeAt(at + phrase.Length + 1) is not null))) return at + phrase.Length; // not "por volta de dez"
+        {
+            if (!Match(at, phrase)) continue;
+            var next = at + phrase.Length;
+            var isAbout = _words.Limits.ContainsKey(string.Join(' ', phrase)) && T(next + 1).Kind != TokenKind.None && (T(next + 1).Kind != TokenKind.Word || WholeAt(next + 1) is not null); // "por volta de dez"
+            if (!isAbout) return next;
+        }
         return null;
     }
 
@@ -499,5 +514,6 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
 
     private static FoundNumber One(int at, int next, double value, FactKind kind, string digits, double step = 1) => new(at, next, digits, [new(value, kind, step)], []);
 
-    private static FoundNumber One(int at, int next, double value, Unit? unit, double step) => new(at, next, "", [new(value, unit?.Kind, step, unit?.Measure ?? Measure.Any)], [], unit?.Scale ?? 1, Counts: unit?.Counts ?? Counted.Something);
+    private static FoundNumber One(int at, int next, double value, Unit? unit, double step) =>
+        new(at, next, "", [new(value, unit?.Kind, step, unit?.Measure ?? Measure.Any)], [], unit?.Scale ?? 1, Counts: unit?.Counts ?? Counted.Something);
 }

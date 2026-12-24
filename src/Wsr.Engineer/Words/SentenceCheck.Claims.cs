@@ -29,7 +29,7 @@ public sealed partial class SentenceCheck
             // "The window is closing" is no car, "has already stopped" is not in the pits, "alcanza para" catches nobody.
             if (subjects.Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0)) continue;
             // "Last lap, one forty-three two" is the lap before.
-            if (word == Claim.FinalLap && read.Clauses.Exists(part => part.Items.Exists(item => item.Number is { } number && (number.Bare || number.Can(FactKind.LapTime)) || item.Fact?.Fact.Kind == FactKind.LapTime))) continue;
+            if (word == Claim.FinalLap && read.Clauses.Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
             // "He got past, we're down to P6": the place is ours. "You're the leader" names no other car.
             var cars = (word & OursUnlessNamed) != 0 ? view.OwnCars : view.Cars;
@@ -46,8 +46,9 @@ public sealed partial class SentenceCheck
             var opposite = evidence.Find(entry => (entry.Proves & claim) == 0);
             if (negated ? opposite is not null || evidence.Count == 0 && (claim & NeedsNoProof) != 0 : proven && (opposite is null || cars != 0 || (claim & AboutOneCar) == 0)) continue;
             if (evidence.Count == 0 && (claim & NeedsNoProof) != 0) continue;
+            var against = (negated ? evidence.Find(entry => (entry.Proves & claim) != 0) : opposite)?.Fact;
             problems.Add(new Problem(ProblemKind.Claim, words, proven && !negated ? "Say which car this is about."
-                : (negated ? evidence.Find(entry => (entry.Proves & claim) != 0) : opposite) is { } fact ? $"The facts say otherwise: {fact.Fact.Path} is {(fact.Fact.Text.Length > 0 ? fact.Fact.Text : fact.Fact.Value.ToString("0.###"))}."
+                : against is { } fact ? $"The facts say otherwise: {fact.Path} is {(fact.Text.Length > 0 ? fact.Text : fact.Value.ToString("0.###"))}."
                 : "Nothing in the facts shows this."));
         }
     }
@@ -59,7 +60,7 @@ public sealed partial class SentenceCheck
     {
         foreach (var (claim, from, to, _) in Longest(clause, _lexicon.Claims, null))
             if (claim is Claim.Closing or Claim.Growing && ActorOf(clause, from, to) is not Actor.Nobody and var actor)
-                return (actor == Actor.Me == (claim == Claim.Closing), _facts.HasRivals) switch { (true, true) => Subject.Ahead, (true, false) => Subject.RoadAhead, (false, true) => Subject.Behind, _ => Subject.RoadBehind };
+                return actor == Actor.Me == (claim == Claim.Closing) ? _facts.HasRivals ? Subject.Ahead : Subject.RoadAhead : _facts.HasRivals ? Subject.Behind : Subject.RoadBehind;
         return Subject.None;
     }
 

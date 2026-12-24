@@ -52,6 +52,7 @@ public sealed class SentenceStream
         var from = dot;
         while (from > start && char.IsLetterOrDigit(_open[from - 1])) from--;
         var word = _open.ToString(from, dot - from);
-        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "No" or "Dr" or "Mr" || (word.Length is 1 or 2 && word.All(char.IsAsciiDigit) && (from == start || _open[from - 1] == '\n'));
+        return (word.Length == 1 && char.IsUpper(word[0])) || word is "vs" or "approx" or "aprox" or "St" or "No" or "Dr" or "Mr"
+            || (word.Length is 1 or 2 && word.All(char.IsAsciiDigit) && (from == start || _open[from - 1] == '\n'));
     }
 }
