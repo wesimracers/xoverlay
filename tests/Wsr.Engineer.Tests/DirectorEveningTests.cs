@@ -25,9 +25,9 @@ public sealed class DirectorEveningTests
         12 after T11  Go, go, go.
         13 after T1   Out in P fourteen.
         13 after T6   You lost eight seconds waiting at the box.
-        14 after T1   He is out, four point nine behind you.
+        14 after T1   Car behind is back out, four point nine.
         15 after T6   Low grip from the straight after turn six.
-        16 after T1   He is out, two tenths behind you.
+        16 after T1   Car behind is back out, two tenths.
         19 after T6   We have a penalty: black flag.
         20 after T6   Black flag. Box this lap.
         21 after T1   Penalty served.

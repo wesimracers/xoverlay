@@ -94,7 +94,7 @@ internal sealed class Moment
         // Somebody new, or one who was on the other side before.
         if ((ahead >= 0 && ahead != _ahead) || (behind >= 0 && behind != _behind)) _fightSince = now;
         (_ahead, _behind) = (ahead, behind);
-        _fight = (ahead >= 0 || behind >= 0) && now - _fightSince is > FightFor and < Train;
+        _fight = race.Session.IsRace && (ahead >= 0 || behind >= 0) && now - _fightSince is > FightFor and < Train;
         _arrives = race.Traffic.FasterBehind is [{ MeetsIn: < Arrives }, ..];
 
         static int CloseRival(ReadOnlySpan<RelativeRow> rows, int known) => rows is [{ Role: RelativeRole.Rival } row, ..] && MathF.Abs(row.Interval) < (row.Car == known ? Away : Near) ? row.Car : -1;
