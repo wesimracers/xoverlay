@@ -135,6 +135,53 @@ public sealed class MemoryRecordingTests : IDisposable
         Assert.True(race.Curves.CellTimes(1).Length > 0);
     }
 
+    /// <summary>The app was restarted in the middle of the race: every lap and stop of every car is still there.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void After_a_restart_the_books_are_the_same_as_without_one(Sim sim)
+    {
+        var live = new Live(_folder, Small with { Sim = sim, FuelAtStart = 0.09f });
+        live.Run(330, 0.25);
+        live.Recorder.End();
+        using var replay = new ReplayReader(OnlyFile());
+        var (race, frame) = (new RaceState(replay.Knowledge), new Frame());
+        replay.Feed(race, frame);
+        live.Simulator.RunUntil(480, 0.25, live.Frame, _ =>
+        {
+            new FrameBlock().Write(live.Frame);
+            live.Race.Update(live.Frame, live.Simulator.Info);
+            race.Update(live.Frame, live.Simulator.Info);
+        });
+        var stops = 0;
+        for (var car = 0; car < live.Frame.CarCount; car++)
+        {
+            Assert.Equal(live.Race.Laps[car].All, race.Laps[car].All);
+            Assert.Equal(live.Race.Pits[car].Stops, race.Pits[car].Stops);
+            Assert.Equal((live.Race.Laps[car].Best, live.Race.Pits[car].StintLaps, live.Race.Status[car]), (race.Laps[car].Best, race.Pits[car].StintLaps, race.Status[car]));
+            stops += race.Pits[car].Stops.Length;
+        }
+        Assert.True(stops > 5, $"only {stops} stops");
+        Assert.True(race.Laps[1].All.Length >= 3);
+    }
+
+    [Fact]
+    public void Events_of_a_replay_are_those_of_the_race()
+    {
+        var live = new Live(_folder, Small with { FuelAtStart = 0.09f });
+        live.Run(330, 0.25);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        var seen = 0L;
+        var again = new List<string>();
+        Play(replay, race =>
+        {
+            while (race.Events.TryNext(ref seen, out var happened)) again.Add($"{happened.Kind} {happened.Car} {happened.Lap} {happened.Value:F3} {happened.SessionTime:F3}");
+        });
+        Assert.Equal(replay.Events.Select(happened => $"{happened.Kind} {happened.Car} {happened.Lap} {happened.Value:F3} {happened.SessionTime:F3}"), again);
+        Assert.Contains(again, happened => happened.StartsWith("PitExited", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_jump_lands_exactly_at_the_moment_also_backwards()
     {

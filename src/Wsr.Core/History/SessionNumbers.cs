@@ -151,7 +151,7 @@ internal sealed record SessionNumbers
         Known(json, "bestSectorsTogetherSeconds", Ideal);
         Known(json, "classBestSeconds", ClassBest);
         Known(json, "fuelPerLapLitres", FuelPerLap);
-        Known(json, "lostInTrafficSecondsEstimated", LostInTraffic);
+        if (LostInTraffic > 0) Known(json, "lostInTrafficSecondsEstimated", LostInTraffic);
         json.WriteEndObject();
     }
 
@@ -196,6 +196,7 @@ internal sealed record SessionNumbers
             Tyre(json, "tyre", lap.Tyre);
             Known(json, "tyreLaps", lap.TyreLaps);
             Known(json, "fuelUsedLitres", lap.FuelUsed);
+            Known(json, "fuelLeftLitres", lap.FuelLeft);
             Known(json, "energyUsedPercent", lap.EnergyUsed);
             Known(json, "trackCelsius", lap.TrackTemp);
             Known(json, "wetnessStep", lap.Wetness);
