@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v m 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|rror\(s\)" | sort -u; out/app/wesimracers.exe --check out/check; echo "check $?"; rm -rf out/app
+EVENINGS=5000-6000 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'bad, \|BAD\|error' | cut -c1-300 | head -60
