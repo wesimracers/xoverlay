@@ -39,7 +39,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
     private double _nextSearch, _nextStatus;
     private long _framesSeen;
-    private double _worstStep;
+    private double _worstStep, FollowWorst;
+    private long FollowBytes;
 
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays)
     {
@@ -181,7 +182,13 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _race.Update(frame, info);
         _framesSeen++;
         foreach (var watcher in _watchers) Show(watcher);
-        if (_follower is { } follower) Show(follower);
+        if (_follower is { } follower)
+        {
+            var (t, b) = (Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
+            Show(follower);
+            FollowBytes += GC.GetAllocatedBytesForCurrentThread() - b;
+            FollowWorst = Math.Max(FollowWorst, Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+        }
     }
 
     private void Show(Action<RaceState> watcher)
@@ -203,6 +210,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
+        Log.Info($"TRIAL step {_worstStep * 1000:0.00} frames {_framesSeen} follower {FollowWorst:0.000} bytes {FollowBytes}");
+        (FollowWorst, FollowBytes) = (0, 0);
         _framesSeen = 0;
         _worstStep = 0;
     }

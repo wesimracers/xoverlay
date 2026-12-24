@@ -31,6 +31,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
     /// <summary>What the parts were chosen for.</summary>
     private string _choices = "";
     private bool _knowsWindowsVoices;
+    private int _trial;
 
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
     public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, IWeb web, EngineerLogins logins, string folder)
@@ -106,6 +107,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
         if (_shift is not { } shift) return;
         Arrange(_settings);
         shift.Tick();
+        string[] all = ["fuel", "gap-ahead", "position", "last-lap", "tyres", "gap-behind", "weather", "pit", "damage"];
+        if (++_trial % 4 == 0) Handle(new AppCommand(CommandKind.QuickAsk, all[_trial / 4 % all.Length]));
     }
 
     private void Arrange(AppSettings settings)

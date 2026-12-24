@@ -80,9 +80,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     public double PassedAt(int car, int part) => _runners[car]?.EndedAt[part] ?? double.NaN;
 
     /// <summary>
-    /// The same part on the car's best clean lap of this session on dry tyres and a dry track (measured). Without one, an
-    /// estimate: the normal dry lap of its class here, from this or an earlier session, else the game's reference lap of its
-    /// model at this moment.
+    /// The same part on the car's best clean dry lap of this session (measured). Without one, an estimate: the normal dry lap
+    /// of its class here, from this or an earlier session, else the game's reference lap of its model at this moment.
     /// </summary>
     public Reading DryTime(int car, int part)
     {
@@ -254,8 +253,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         for (var part = 0; part < Parts; part++)
         {
             var level = LevelOf(part, out var cars);
+            if (cars > 0) known[count++] = level;
             _level[part] = cars >= FewestCars || IsNoticed(part) ? level : float.NaN;
-            if (!float.IsNaN(_level[part])) known[count++] = level;
         }
         _middle = count >= Parts / 2 ? Middle(known[..count]) : float.NaN;
         _lately = LevelLately();
@@ -274,9 +273,9 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         CollectStretches();
     }
 
-    /// <summary>Two neighbouring parts are slower than the rest of the lap, and at least four cars show it.</summary>
-    private bool IsNews(int part, int next) =>
-        _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars;
+    /// <summary>Two neighbouring parts are slower than the rest of the lap, at least four cars show it, and it is not over already.</summary>
+    private bool IsNews(int part, int next) => _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy
+        && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars && !IsOver(part) && !IsOver(next);
 
     private int CountOnTrack()
     {
