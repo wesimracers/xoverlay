@@ -126,21 +126,33 @@ public sealed class TalkVoiceTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
 
-        static void Go(TalkStage stage)
+    /// <summary>It is quick, but after half a minute without work Windows lets go of its voice, and a long stop takes longer than that.</summary>
+    [Fact]
+    public void The_voice_of_Windows_does_not_have_to_wake_up_for_go()
+    {
+        var stage = new TalkStage(new() { Voice = new() { Provider = "windows" } });
+        stage.Windows.FirstSound = 0.5;
+        stage.Radio.InCar = true;
+        Rest(stage, 30);
+        Go(stage);
+    }
+
+    /// <summary>The crew counts him in and waves him off, and every word is there at its moment.</summary>
+    private static void Go(TalkStage stage)
+    {
+        var (words, windows) = (stage.Speaker.Words.Count, stage.Windows.Made.Count);
+        foreach (var (name, count) in (ReadOnlySpan<(string, int)>)[("stop.count", 3), ("stop.go", 0)])
         {
-            var (words, windows) = (stage.Speaker.Words.Count, stage.Windows.Made.Count);
-            foreach (var (name, count) in (ReadOnlySpan<(string, int)>)[("stop.count", 3), ("stop.go", 0)])
-            {
-                stage.Radio.Say(new Call(name, new FactSheet(new(true, true), true).Block("stop").Add("count", count, FactKind.Count)));
-                var at = stage.Now;
-                stage.UntilSilent();
-                Assert.InRange(stage.Speaker.Words[words].At - at, 0, 0.03);
-                words = stage.Speaker.Words.Count;
-            }
-            Assert.Equal(["Three.", "Go, go, go."], stage.Speaker.Said.TakeLast(2));
-            Assert.Equal(windows, stage.Windows.Made.Count);
+            stage.Radio.Say(new Call(name, new FactSheet(new(true, true), true).Block("stop").Add("count", count, FactKind.Count)));
+            var at = stage.Now;
+            stage.UntilSilent();
+            Assert.InRange(stage.Speaker.Words[words].At - at, 0, 0.03);
+            words = stage.Speaker.Words.Count;
         }
+        Assert.Equal(["Three.", "Go, go, go."], stage.Speaker.Said.TakeLast(2));
+        Assert.Equal(windows, stage.Windows.Made.Count);
     }
 
     [Fact]

@@ -25,7 +25,6 @@ internal sealed class EnglishSpeaker() : Speaker(Language.English)
     private protected override Noun Position => new("place", "places");
     private protected override Noun Stop => new("stop", "stops");
     private protected override Noun Car => new("car", "cars");
-    private protected override Noun Changed => new("change", "changes");
     private protected override Noun MetricSpeed => new("kilometre an hour", "kilometres an hour");
     private protected override Noun ImperialSpeed => new("mile an hour", "miles an hour");
 
