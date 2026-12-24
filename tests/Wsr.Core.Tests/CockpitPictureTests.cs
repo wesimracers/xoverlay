@@ -37,6 +37,17 @@ public sealed class CockpitPictureTests
     }
 
     [Fact]
+    public void Nothing_is_written_over_anything_else()
+    {
+        foreach (var (title, overlay, stage, settings) in All())
+            foreach (var size in (float[])[11, 15, 22.5f, 30])
+                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}");
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var width in (string[])["70", "150"])
+                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide");
+    }
+
+    [Fact]
     public void Everything_stays_inside_of_its_window()
     {
         foreach (var (title, overlay, stage, settings) in All())

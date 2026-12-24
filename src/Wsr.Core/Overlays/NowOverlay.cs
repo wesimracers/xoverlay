@@ -63,9 +63,14 @@ public sealed class NowOverlay : Overlay
             Ground(bottom);
             Quiet(race, style, list, bottom);
         }
+        // On the way to the box only the metres count.
+        if (isWay)
+        {
+            WayToTheBox(race, style, list, middle, topic);
+            return;
+        }
         var room = Tap(style, list, middle);
-        if (isWay) WayToTheBox(race, style, list, middle, topic);
-        else if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
+        if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
         else if (_voice != Voice.Silent) Engineer(style, list, room);
         else list.Text(room, detail, style.Value, style.Theme.Text);
 

@@ -127,6 +127,26 @@ internal sealed class CockpitStage
         return string.Join(" | ", texts.OrderBy(text => text.Line).ThenBy(text => text.Left).Select(text => text.Text));
     }
 
+    /// <summary>Texts that something else is written over or painted over.</summary>
+    public static List<string> Covered(DisplayList list)
+    {
+        var (covered, seen) = (new List<string>(), new List<(Box Box, string Text)>());
+        foreach (ref readonly var command in list.Commands)
+        {
+            var box = command.Box;
+            if (command.Kind == DrawKind.Text)
+            {
+                var (font, text) = (Fonts.ById(command.Resource), list.TextOf(command).ToString());
+                var (wide, free) = ((int)font.Measure(text), Math.Max(0, box.Width - (int)font.Measure(text)));
+                box = new Box(box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), box.Y + ((box.Height - font.CapHeight) / 2), Math.Min(wide, box.Width), font.CapHeight);
+            }
+            foreach (var (other, text) in seen)
+                if (!box.Intersect(other).IsEmpty) covered.Add(text);
+            if (command.Kind == DrawKind.Text) seen.Add((box, list.TextOf(command).ToString()));
+        }
+        return covered;
+    }
+
     /// <summary>Texts that are longer than their place and end with dots.</summary>
     public static List<string> CutOff(DisplayList list)
     {
@@ -180,7 +200,7 @@ internal sealed class CockpitStage
         yield return ("Repair flag", At(Sim.IRacing, frame => frame.Cars[7].Flags |= CarFlags.Repair).Topic(Of(NowKind.Penalty, 7)));
         yield return ("Cut", At(Sim.IRacing, frame => frame.Cars[7].Flags |= CarFlags.Warning).Topic(Of(NowKind.Penalty, 7)));
         foreach (var metres in (float[])[85, 40, 15])
-            yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window));
+            yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window).Says("Copy.", tap: "say again"));
         yield return ("Too far left", At(Sim.IRacing, frame => frame.Player.StallStatus = PitStallStatus.TooFarLeft).Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Misplaced }));
         yield return ("The crew works", At().Topic(Of(NowKind.PitLane, 7, value: 14)).Stop(OwnStop.None with { Step = StopStep.Work, WorkLeft = 14 }).Says("You are fighting the car in P four."));
         yield return ("Go", At().Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Go, Enough = true }));
