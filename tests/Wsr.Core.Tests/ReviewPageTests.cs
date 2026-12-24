@@ -146,7 +146,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = After(ReviewStage.Race() with { Bills = [], Calls = [], Smoothness = null });
         Assert.True(stage.Shows("P4"));
-        Assert.True(stage.Shows("Too short to say where the time went."));
+        Assert.True(stage.Shows("I have seen too little of this race."));
         Assert.False(stage.Shows("Your engineer"));
         Assert.False(stage.Shows("Did the game run smoothly?"));
     }
@@ -182,6 +182,16 @@ public sealed class ReviewPageTests : IDisposable
         var stage = Before(ReviewStage.Practice(), app => app.Status = AppStatus.Empty);
         Assert.True(stage.Shows("This PC is ready."));
         Assert.False(stage.Shows("What I still need from you"));
+    }
+
+    [Fact]
+    public void Until_the_race_thread_has_looked_nothing_wrong_is_shown()
+    {
+        var preparation = new StandInPreparation(null);
+        var stage = Open("Before the race", app => app.Extras.Add(preparation));
+        Assert.False(stage.Shows("This PC is ready."));
+        preparation.Now = ReviewStage.Grid();
+        Assert.True(stage.Send(default).Shows("Ready."));
     }
 
     [Fact]
@@ -230,6 +240,17 @@ public sealed class ReviewPageTests : IDisposable
     }
 
     [Fact]
+    public void After_the_flag_it_is_one_click_to_the_bill()
+    {
+        _memory.History.Add(ReviewStage.Race());
+        var stage = Before(ReviewStage.Grid() with { Stage = RaceStage.Over });
+        Assert.True(stage.Shows("The race is over."));
+        Assert.False(stage.Shows("Your plans"));
+        stage.Click("Where every second went").Send(default);
+        Assert.True(stage.Shows("96.4 s behind the winner."));
+    }
+
+    [Fact]
     public void Every_plan_is_one_line_with_its_price()
     {
         var stage = Before(ReviewStage.Grid());
@@ -268,7 +289,7 @@ public sealed class ReviewPageTests : IDisposable
     [Fact]
     public void Rules_that_cannot_work_are_not_offered()
     {
-        var parked = Before(null);
+        var parked = Before(Preparation.Empty);
         Assert.True(parked.Shows("Calm until lap 10"));
         Assert.False(parked.Shows("Leave room at turn 1"));
         Assert.True(parked.Shows("Rules for a turn or for your stop belong to a track."));
@@ -299,7 +320,7 @@ public sealed class ReviewPageTests : IDisposable
         Assert.Null(watch.Now);         // the first look only says that somebody is there
         Drive(7);
         var first = watch.Now;
-        Assert.Equal((RaceStage.BeforeStart, simulator.Info.Track.Name), (first!.Stage, first.Track));
+        Assert.Equal((RaceStage.BeforeStart, "Demo Park Full"), (first!.Stage, first.Track));
         Drive(DemoScript.Dry.Formation + 60);
         var second = watch.Now;
         Assert.NotSame(first, second);
@@ -319,7 +340,7 @@ public sealed class ReviewPageTests : IDisposable
         Func<Stage>[] scenes =
         [
             () => After([ReviewStage.Race()], null, width, height, scale), () => After([ReviewStage.Won()], null, width, height, scale), () => After([ReviewStage.Out()], null, width, height, scale),
-            () => After([], null, width, height, scale), () => Before(ReviewStage.Practice(), null, width, height, scale), () => Before(ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules(), width, height, scale), () => Before(null, null, width, height, scale),
+            () => After([], null, width, height, scale), () => Before(ReviewStage.Practice(), null, width, height, scale), () => Before(ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules(), width, height, scale), () => Before(Preparation.Empty, null, width, height, scale),
         ];
         foreach (var scene in scenes)
         {

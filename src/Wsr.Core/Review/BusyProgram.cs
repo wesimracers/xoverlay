@@ -9,7 +9,7 @@ public static class BusyProgram
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
         ["MsMpEng"] = "Windows' virus scanner", ["MpDefenderCoreService"] = "Windows' virus scanner", ["TiWorker"] = "Windows Update", ["TrustedInstaller"] = "Windows Update", ["MoUsoCoreWorker"] = "Windows Update",
-        ["SearchIndexer"] = "The search of Windows", ["SearchProtocolHost"] = "The search of Windows", ["SearchFilterHost"] = "The search of Windows", ["CompatTelRunner"] = "A check-up by Windows", ["svchost"] = "A service of Windows",
+        ["SearchIndexer"] = "The search of Windows", ["SearchProtocolHost"] = "The search of Windows", ["SearchFilterHost"] = "The search of Windows", ["CompatTelRunner"] = "Windows' own check-up", ["svchost"] = "The services of Windows",
         ["dwm"] = "The desktop of Windows", ["explorer"] = "The desktop of Windows", ["System"] = "Windows itself", ["Memory Compression"] = "Windows itself", ["Registry"] = "Windows itself", ["audiodg"] = "The sound of Windows",
         ["obs64"] = "OBS", ["chrome"] = "Chrome", ["msedge"] = "Edge", ["msedgewebview2"] = "Edge", ["firefox"] = "Firefox", ["steamwebhelper"] = "Steam", ["steam"] = "Steam", ["CrewChiefV4"] = "Crew Chief", ["SimHubWPF"] = "SimHub",
         ["vrserver"] = "SteamVR", ["vrcompositor"] = "SteamVR", ["nvcontainer"] = "The NVIDIA app", ["NVIDIA Overlay"] = "The NVIDIA app",

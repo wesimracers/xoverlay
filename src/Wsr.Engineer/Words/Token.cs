@@ -8,7 +8,8 @@ internal enum TokenKind : byte { None, Word, Whole, Decimal, Clock, Mark }
 /// <summary>A word, a number in digits or a mark of a sentence.</summary>
 /// <param name="Text">Words in lower case without accents, numbers and marks as written.</param>
 /// <param name="Step">Of a number: how finely it was written, 0.1 for "1.8".</param>
-internal readonly record struct Token(TokenKind Kind, string Text, int Start, int End, double Value = 0, double Step = 1)
+/// <param name="Hangs">A small pronoun that hangs on the verb before it: the "lhe" of "tirar-lhe", the "te" of "alcanzarte".</param>
+internal readonly record struct Token(TokenKind Kind, string Text, int Start, int End, double Value = 0, double Step = 1, bool Hangs = false)
 {
     public static readonly Token None = new(TokenKind.None, "", 0, 0);
 
@@ -88,20 +89,49 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
     /// <summary>The last word or words of a text, in any case.</summary>
     public static bool EndsWith(string text, string word) => text.EndsWith(word, StringComparison.OrdinalIgnoreCase) && (text.Length == word.Length || !char.IsLetterOrDigit(text[^(word.Length + 1)]));
 
-    /// <summary>English short forms become two words: "you're" is "you are".</summary>
+    /// <summary>
+    /// What is two words in truth becomes two: "you're" is "you are", "alcanzarte" is "alcanzar te". And "a chegar" of Portugal becomes the
+    /// "chegando" of Brazil, so that the lists need only one of them.
+    /// </summary>
     private static void Word(string text, ref int at, Lexicon lexicon, List<Token> tokens)
     {
         var start = at;
         while (at < text.Length && (char.IsLetter(text[at]) || (text[at] is '\'' or '\u2019' && at + 1 < text.Length && char.IsLetter(text[at + 1])))) at++;
         var word = Fold(text.AsSpan(start, at - start));
-        if (word == "se" && start > 0 && text[start - 1] == '-') return; // "aproximar-se": no "if"
-        var cut = word.IndexOf('\'', StringComparison.Ordinal);
-        var second = cut < 0 ? "" : word[cut..] switch { "'s" => "is", "'re" => "are", "'ve" => "have", "'ll" => "will", "'m" => "am", "'d" => "would", "'t" => "not", _ => "" };
-        if (second == "not") word = word[..cut] switch { "can" => "can", "won" => "will", var other => other.TrimEnd('n') };
-        else if (second.Length > 0) word = word[..cut];
-        Add(word, start, second.Length > 0 ? start + cut : at);
-        if (second.Length > 0) Add(second, start + cut, at);
+        var hangs = start > 0 && text[start - 1] == '-' && lexicon.Pronouns.Contains("-" + word);
+        if (hangs && word == "se") return; // "aproximar-se": no "if"
+        if (Apart(word, lexicon) is var (first, second, length))
+        {
+            Add(first, start, at - length, false);
+            Add(second, at - length, at, lexicon.Pronouns.Contains(second));
+            return;
+        }
+        if (lexicon.Progressive == "a" && IsInfinitive(word) && tokens is [.., { Text: "a" } a])
+        {
+            tokens.RemoveAt(tokens.Count - 1);
+            (word, start) = (word[..^1] + "ndo", a.Start);
+        }
+        Add(word, start, at, hangs);
 
-        void Add(string part, int from, int to) => tokens.Add(new Token(TokenKind.Word, lexicon.Same.GetValueOrDefault(part, part), from, to));
+        void Add(string part, int from, int to, bool hanging) => tokens.Add(new Token(TokenKind.Word, lexicon.Same.GetValueOrDefault(part, part), from, to, Hangs: hanging));
     }
+
+    /// <summary>The two words in one, and how many letters the second takes in the text.</summary>
+    private static (string First, string Second, int Length)? Apart(string word, Lexicon lexicon)
+    {
+        if (lexicon.Apart.TryGetValue(word, out var both)) return (both.Split(' ')[0], both.Split(' ')[1], 0);
+        var cut = word.IndexOf('\'', StringComparison.Ordinal);
+        if (cut > 0)
+        {
+            var second = word[cut..] switch { "'s" => "is", "'re" => "are", "'ve" => "have", "'ll" => "will", "'m" => "am", "'d" => "would", "'t" => "not", _ => "" };
+            var first = second != "not" ? word[..cut] : word[..cut] switch { "can" => "can", "won" => "will", var other => other.TrimEnd('n') };
+            return second.Length > 0 ? (first, second, word.Length - cut) : null;
+        }
+        foreach (var pronoun in lexicon.Pronouns)
+            if (word.Length >= pronoun.Length + 5 && word.EndsWith(pronoun, StringComparison.Ordinal) && word[..^pronoun.Length] is var verb && (IsInfinitive(verb) || verb.EndsWith("ndo", StringComparison.Ordinal))) // "alcanzarte", not "parte"
+                return (verb, pronoun, pronoun.Length);
+        return null;
+    }
+
+    private static bool IsInfinitive(string word) => word is [_, .., 'a' or 'e' or 'i', 'r'] or "ir";
 }

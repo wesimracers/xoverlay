@@ -71,7 +71,7 @@ public sealed class CarPits
 /// practice or towing is not a stop: a stop is driven in and out. A car that blinks out of the world in its box, as at a
 /// driver swap or a lost connection, is still in the same visit.
 /// </summary>
-public sealed partial class PitBook : RaceModule
+public sealed class PitBook : RaceModule
 {
     /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen.</summary>
     private const double Flicker = 5, LeftForGood = 1, Blink = 10;
@@ -130,7 +130,6 @@ public sealed partial class PitBook : RaceModule
     {
         _started = _watching = CrewAtWork = false;
         for (var car = 0; car < _cars.Length; car++) Forget(car);
-        ForgetMine();
     }
 
     public override void Forget(int car)
@@ -150,8 +149,6 @@ public sealed partial class PitBook : RaceModule
             if (!sample.InWorld) Miss(_cars[car], ref _watches[car]);
             else if (sample.SeenAt != _watches[car].SeenAt) Follow(car, _cars[car], ref _watches[car], sample);
         }
-        if (Race.Me >= 0) FollowMine(Race.Me, Frame.Player);
-        else Mine = OwnStop.None;
     }
 
     /// <summary>Nothing before the green flag is a stop, and whoever stands in the pits then starts from there.</summary>
@@ -284,7 +281,6 @@ public sealed partial class PitBook : RaceModule
         var mine = car == Race.Me;
         var stop = new PitStop(watch.Lap, watch.EnteredAt, pits.LaneSeconds, stood, watch.Tyre, sample.Tyre, watch.Neutralised, mine && !float.IsNaN(Frame.Player.FuelLitres) ? fuel : float.NaN,
             energy, tyres, mine ? (float)(_stoodAt - watch.EnteredAt) : float.NaN, mine ? (float)Math.Max(0, _movedAt - _readyAt) : float.NaN);
-        if (mine && watch.Driven && !stop.DriveThrough) Lost = LossOf(stop);
         if (watch.Driven) pits.Add(stop);
         if (watch.Driven && !stop.DriveThrough)
         {
