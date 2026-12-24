@@ -50,8 +50,8 @@ public sealed class QuietPage : Page
                 var item = list[i];
                 using (ui.Scope($"{item.Program}{item.Result}"))
                 {
-                    if (ui.Row($"{item.Program}  {(item.Times > 1 ? $"{item.Times} times" : "")}", $"{Words(item.Result)} at {item.Last:HH:mm}. {InterruptionAdvice.For(item.Program, item.Result)}", ui.Px(84), out var control)
-                        && item.Path.Length > 0 && ui.ButtonAt(control, "Allow"))
+                    if (ui.Row($"{item.Program}  {(item.Times > 1 ? $"{item.Times} times" : "")}", $"{Words(item.Result)} at {item.Last:HH:mm}. {InterruptionAdvice.For(item.Program, item.Result)}", 84, out var control)
+                        && item.Path.Length > 0 && ui.ButtonAt(control.Inset(0, (control.Height - ui.Px(32)) / 2), "Allow"))
                     {
                         settings.AllowedApps.Add(new AllowedApp { Name = item.Program, Process = item.Program, Path = item.Path });
                         changed = true;
@@ -70,7 +70,7 @@ public sealed class QuietPage : Page
                 var allowed = settings.AllowedApps[i];
                 using (ui.Scope(i.ToString()))
                 {
-                    if (!ui.Row(allowed.Name.Length > 0 ? allowed.Name : allowed.Process, allowed.Path, ui.Px(92), out var control) || !ui.ButtonAt(control, "Remove")) continue;
+                    if (!ui.Row(allowed.Name.Length > 0 ? allowed.Name : allowed.Process, allowed.Path, 92, out var control) || !ui.ButtonAt(control.Inset(0, (control.Height - ui.Px(32)) / 2), "Remove")) continue;
                     settings.AllowedApps.RemoveAt(i);
                     changed = true;
                     break;
