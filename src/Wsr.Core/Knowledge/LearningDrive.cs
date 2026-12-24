@@ -25,52 +25,73 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
     private readonly Shelf _shelf = new(known);
 
     /// <summary>There is something to learn from it.</summary>
-    public static bool IsWorthIt(RecordedRun run) => run.Laps.Count(lap => lap.Lap.CountsForFuel) > FewestLaps || run.Laps.Count(IsNormal) >= FewestLaps;
+    public static bool IsWorthIt(RecordedRun run) => run.Laps.Any(lap => lap.Lap.CountsForFuel || IsNormal(lap));
+
+    /// <summary>It teaches enough on its own. Two laps for a try and in again only do together with others.</summary>
+    public static bool IsWhole(RecordedRun run) => run.Laps.Count(lap => lap.Lap.CountsForFuel) > FewestLaps || run.Laps.Count(IsNormal) >= FewestLaps;
 
     private static bool IsNormal(RunLap lap) => lap.Trace.Count > 0 && lap.Lap.Time > 0 && (lap.Lap.Marks & TrackModel.NotNormal) == 0;
 
     /// <summary>Since these laps the car has got other tyres or another suspension: they only tell where the track goes.</summary>
     public bool IsOutdated(RecordedRun run) => sim == Sim.IRacing && cars.Find(run.Car.Path)?.RebuiltIn is { Length: > 0 } rebuilt && string.CompareOrdinal(run.GameBuild, rebuilt) < 0;
 
-    /// <param name="runs">Oldest first.</param>
-    public void Teach(IReadOnlyList<RecordedRun> runs, CancellationToken stop)
+    /// <param name="runs">Oldest first, each with the number of its session.</param>
+    public void Teach(IReadOnlyList<(RecordedRun Run, long Session)> runs, CancellationToken stop)
     {
-        var good = runs.Where(run => !IsOutdated(run)).ToList();
+        var good = runs.Where(run => !IsOutdated(run.Run)).ToList();
         foreach (var kind in (ReadOnlySpan<ResourceKind>)[ResourceKind.Fuel, ResourceKind.Energy]) TeachUse(kind, good);
-        foreach (var run in runs)
+        foreach (var part in PartsOf(runs))
         {
-            Drive(run, stop);
-            if (IsOutdated(run)) _shelf.Drop(OfTheCar);
+            Drive(part, stop);
+            if (IsOutdated(part[^1])) _shelf.Drop(OfTheCar);
             // A best lap of another version of the game is no measure for today.
-            else if (run.GameBuild.Length == 0 || GameUpdate.Between(sim, run.GameBuild, now)) _shelf.Drop(BestLap);
+            else if (part[^1].GameBuild.Length == 0 || GameUpdate.Between(sim, part[^1].GameBuild, now)) _shelf.Drop(BestLap);
         }
         _shelf.Keep();
     }
 
+    /// <summary>What is driven in one go: the drives of one session, and a drive that has too few laps for itself together with the next.</summary>
+    private List<List<RecordedRun>> PartsOf(IReadOnlyList<(RecordedRun Run, long Session)> runs)
+    {
+        var (parts, session) = (new List<List<RecordedRun>>(), 0L);
+        foreach (var (run, began) in runs)
+        {
+            if (parts is [.., var last] && IsOutdated(last[^1]) == IsOutdated(run) && !GameUpdate.Between(sim, last[^1].GameBuild, run.GameBuild)
+                && (began == session || last.Sum(known => known.Laps.Count(IsNormal)) < FewestLaps)) last.Add(run);
+            else parts.Add([run]);
+            session = began;
+        }
+        return parts;
+    }
+
     /// <summary>Session by session, as <see cref="ResourcePlan"/> does it.</summary>
-    private void TeachUse(ResourceKind kind, List<RecordedRun> runs)
+    private void TeachUse(ResourceKind kind, List<(RecordedRun Run, long Session)> runs)
     {
         var (note, build) = (new UseNote(), "");
-        foreach (var run in runs)
+        foreach (var session in runs.GroupBy(run => run.Session, run => run.Run))
         {
-            var before = build.Length > 0 && GameUpdate.Between(sim, build, run.GameBuild) ? note.AsHint() : note;
-            var after = before.With([.. run.Laps.Select(lap => lap.Lap)], kind, mostFuel);
-            if (!ReferenceEquals(after, before)) (note, build) = (after, run.GameBuild);
+            var version = session.First().GameBuild;
+            var before = build.Length > 0 && GameUpdate.Between(sim, build, version) ? note.AsHint() : note;
+            var after = before.With([.. session.SelectMany(run => run.Laps).Select(lap => lap.Lap)], kind, mostFuel);
+            if (!ReferenceEquals(after, before)) (note, build) = (after, version);
         }
         if (float.IsNaN(note.Dry.PerLap) && float.IsNaN(note.Wet.PerLap)) return;
         note = note with { GameBuild = build };
-        var key = new KnowledgeKey(kind == ResourceKind.Fuel ? "fuel" : "energy", sim, runs[^1].Track.Key);
-        foreach (var name in (ReadOnlySpan<string>)[runs[^1].Car.Path, runs[^1].Class])
+        var newest = runs[^1].Run;
+        var key = new KnowledgeKey(kind == ResourceKind.Fuel ? "fuel" : "energy", sim, newest.Track.Key);
+        foreach (var name in (ReadOnlySpan<string>)[newest.Car.Path, newest.Class])
             if (name.Length > 0) Shelf.Add(known, key with { Car = name }, note, ResourceJson.Default.UseNote);
     }
 
     // ---- once more round the track ----
 
-    private void Drive(RecordedRun run, CancellationToken stop)
+    private void Drive(IReadOnlyList<RecordedRun> runs, CancellationToken stop)
     {
-        var normal = run.Laps.Where(IsNormal).ToList();
+        var (run, normal) = (runs[^1], runs.SelectMany(each => each.Laps.Where(IsNormal).Select(lap => (Lap: lap, Run: each))).ToList());
         if (normal.Count == 0 || !(run.Track.LengthMetres > 0)) return;
-        var best = normal.Where(lap => (lap.Lap.Marks & LapMarks.Invalid) == 0).MinBy(lap => lap.Lap.Time);
+        var best = normal.Where(lap => (lap.Lap.Lap.Marks & LapMarks.Invalid) == 0).MinBy(lap => lap.Lap.Lap.Time).Lap;
+        // Every file counts its metres from a point of its own.
+        var origins = runs.Where(each => each.Laps.Any(IsNormal)).ToDictionary(each => each, each => each.Laps.First(IsNormal).Trace[0]);
         var (race, frame) = (new RaceState(_shelf), new Frame());
         var info = new RaceInfo
         {
@@ -79,10 +100,10 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
         };
         var car = new Car(race, frame, info);
         car.Vanish(Away);
-        foreach (var lap in normal.Where((lap, i) => ReferenceEquals(lap, best) || i >= normal.Count - MostLaps))
+        foreach (var (lap, from) in normal.Where((lap, i) => ReferenceEquals(lap.Lap, best) || i >= normal.Count - MostLaps))
         {
             stop.ThrowIfCancellationRequested();
-            car.Drive(lap);
+            car.Drive(lap, origins[from]);
             // As long as a lap: a shorter one would be the best of all.
             car.Vanish(lap.Lap.Time);
         }
@@ -116,9 +137,10 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
         /// <summary>
         /// The lap from line to line, with some seconds before and behind it: the end of the lap itself, and its beginning.
         /// </summary>
-        public void Drive(RunLap lap)
+        /// <param name="origin">Where its metres are counted from.</param>
+        public void Drive(RunLap lap, in TracePoint origin)
         {
-            var trace = new Way(lap, info.Track.LengthMetres);
+            var trace = new Way(lap, info.Track.LengthMetres, origin);
             var (start, seconds) = (_clock + Before, (double)lap.Lap.Time);
             for (; _clock < start + seconds + Behind; _clock += Step)
             {
@@ -139,15 +161,15 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
     private sealed class Way
     {
         private readonly RunLap _lap;
-        private readonly float _length;
+        private readonly float _length, _x, _y;
         private readonly double[] _times;
         private readonly float[] _heading, _yaw;
         private int _at;
 
-        public Way(RunLap lap, float length)
+        public Way(RunLap lap, float length, in TracePoint origin)
         {
             var trace = lap.Trace;
-            (_lap, _length) = (lap, length);
+            (_lap, _length, _x, _y) = (lap, length, origin.X, origin.Y);
             _times = [.. trace.Select(point => (double)point.Time), Math.Max(lap.Lap.Time, trace[^1].Time + 0.001)];
             _heading = [.. trace.Select((_, i) => HeadingAt(trace, i))];
             _yaw = [.. trace.Select((point, i) => !float.IsNaN(point.YawRate) ? point.YawRate : point.Speed > 5 ? point.LatAccel / point.Speed : 0)];
@@ -175,7 +197,7 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
             var (player, record) = (frame.Player, _lap.Lap);
             ref var car = ref frame.Cars[0];
             (car.SeenAt, car.LapFraction, car.Spot, car.Outcome, car.Tyre, car.Position, car.ClassPosition) = (frame.SessionTime, place, TrackSpot.OnTrack, CarOutcome.Running, record.Tyre, 1, 1);
-            (car.Speed, car.X, car.Z) = (Mix(from.Speed, to.Speed), Mix(from.X, to.X), Mix(from.Y, to.Y));
+            (car.Speed, car.X, car.Z) = (Mix(from.Speed, to.Speed), Mix(from.X, to.X) - _x, Mix(from.Y, to.Y) - _y);
             if ((record.Marks & LapMarks.Invalid) != 0 && round == 0) car.Flags |= CarFlags.LapInvalid;
             (player.Driving, player.Speed, player.ForwardSpeed, player.Gear) = (true, car.Speed, car.Speed, share < 0.5f ? from.Gear : to.Gear);
             (player.Throttle, player.Brake, player.Steering, player.LatAccel) = (Mix(from.Throttle, to.Throttle), Mix(from.Brake, to.Brake), Mix(from.Steering, to.Steering), Mix(from.LatAccel, to.LatAccel));

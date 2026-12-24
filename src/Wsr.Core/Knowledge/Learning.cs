@@ -29,9 +29,11 @@ public sealed record LearningState(int Sessions, int Cars, int Tracks, int Pairs
 /// </summary>
 public sealed class Learning
 {
-    /// <summary>Drives that count for one car on one track, and files that are opened to find them: some are only a lap to the pits and back.</summary>
+    /// <summary>Whole drives that count for one car on one track, and files that are opened to find them: many are only a try of two laps.</summary>
     private const int Drives = 3, MostFiles = 8;
     private const long PerEvening = 2L << 30;
+    /// <summary>Seconds. Every file has a clock of its own, so the same session seems to begin at slightly different times.</summary>
+    private const long SameSession = 120;
     private readonly IKnowledge _knowledge;
     private readonly ITelemetryFiles _files;
     private readonly ICarLibrary _cars;
@@ -59,8 +61,8 @@ public sealed class Learning
     /// <summary>Null until the files were counted. Any thread.</summary>
     public LearningState? State => _state;
 
-    /// <summary>Gets every drive that was read and still counts for the car, except races: for the comparison of setups. On the worker.</summary>
-    public Action<Sim, RecordedRun>? Driven { get; set; }
+    /// <summary>Gets every drive that was read and still counts for the car, except races, and the same as a run for the comparison of setups. On the worker.</summary>
+    public Action<Sim, RecordedRun, TestRun>? Driven { get; set; }
 
     /// <summary>There is something to do on this evening, as far as anybody knows without looking at the files.</summary>
     public bool HasWork => !_log.IsOver(_time.GetLocalNow()) && !(_state is { EnoughForToday: true } && _log.ReadOn(_time.GetLocalNow()) > 0);
@@ -89,10 +91,11 @@ public sealed class Learning
         {
             _state = _state! with { Read = _pairs.Count(known => _log.IsDone(known.Name)), EnoughForToday = false };
             if (_log.IsDone(pair.Name)) continue;
-            var runs = new List<RecordedRun>();
+            // The oldest first, and when its session began.
+            var runs = new List<(RecordedRun Run, DateTimeOffset Began)>();
             foreach (var head in pair.Files.Take(MostFiles))
             {
-                if (runs.Count == Drives) break;
+                if (runs.Count(run => LearningDrive.IsWhole(run.Run)) == Drives) break;
                 if (head.Bytes > PerEvening) continue;
                 if (_log.ReadOn(_time.GetLocalNow()) + head.Bytes > PerEvening)
                 {
@@ -101,9 +104,8 @@ public sealed class Learning
                     return;
                 }
                 _log.Note(_time.GetLocalNow(), head.Bytes);
-                runs.AddRange(await RunsOf(head, stop).ConfigureAwait(false));
+                foreach (var run in await RunsOf(head, stop).ConfigureAwait(false)) runs.Insert(0, (run, head.Began));
             }
-            runs.Reverse();
             await _worker.RunAsync(() => Teach(pair.Sim, runs, mostFuel, stop), stop).ConfigureAwait(false);
             _log.Finish(pair.Name);
         }
@@ -127,6 +129,10 @@ public sealed class Learning
         }
     }
 
+    /// <summary>As the setup lab writes down a run that is driven live.</summary>
+    private static TestRun AsTest(RecordedRun run, long session) =>
+        new(run.Setup is { } setup ? $"{setup.Name}#{setup.UpdateCount}" : "", run.At, run.GameBuild, [], [.. run.Laps.Select(lap => lap.Lap)], [], []) { Print = run.SetupPrint, Session = session };
+
     private static int SessionsIn(List<TelemetryHead> heads)
     {
         var sessions = 0;
@@ -135,23 +141,26 @@ public sealed class Learning
             var last = DateTimeOffset.MinValue;
             foreach (var head in pair.OrderBy(head => head.Began))
             {
-                if (head.Began - last > TimeSpan.FromMinutes(2)) sessions++;
+                if ((head.Began - last).TotalSeconds > SameSession) sessions++;
                 last = head.Began;
             }
         }
         return sessions;
     }
 
-    private bool Teach(Sim sim, List<RecordedRun> runs, float mostFuel, CancellationToken stop)
+    private bool Teach(Sim sim, List<(RecordedRun Run, DateTimeOffset Began)> runs, float mostFuel, CancellationToken stop)
     {
         try
         {
             var today = _time.GetLocalNow();
             // iRacing's versions are dates.
             var drive = new LearningDrive(_knowledge, _cars, sim, mostFuel, sim == Sim.IRacing ? $"{today:yyyy.MM.dd}" : "");
-            if (runs.Count > 0) drive.Teach(runs, stop);
-            foreach (var run in runs)
-                if (run is { Kind: not SessionKind.Race, Car.Path.Length: > 0 } && !drive.IsOutdated(run)) Driven?.Invoke(sim, run);
+            var known = new List<(RecordedRun Run, long Session)>();
+            foreach (var (run, began) in runs)
+                known.Add((run, known is [.., var last] && Math.Abs(began.ToUnixTimeSeconds() - last.Session) <= SameSession ? last.Session : began.ToUnixTimeSeconds()));
+            if (known.Count > 0) drive.Teach(known, stop);
+            foreach (var (run, session) in known)
+                if (run is { Kind: not SessionKind.Race, Car.Path.Length: > 0 } && !drive.IsOutdated(run)) Driven?.Invoke(sim, run, AsTest(run, session));
             return true;
         }
         catch (Exception error) when (error is not OperationCanceledException)

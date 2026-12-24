@@ -116,14 +116,14 @@ public sealed class DayOneLearningTests : IDisposable
         var files = new Files();
         files.Add("Spa", "gt3", days: 40, laps: 9);
         files.Add("Spa", "gt3", days: 30, laps: 9);
-        files.Add("Spa", "gt3", days: 20, laps: 1);        // to the pits and back
+        files.Add("Spa", "gt3", days: 20, laps: 0);        // to the pits and back
         files.Add("Spa", "gt3", days: 10, laps: 9);
         files.Add("Spa", "gt3", days: 9, laps: 9);
         files.Add("Monza", "gt3", days: 3, laps: 9);
         files.Add("Monza", "gtp", days: 90, laps: 9);
         files.Add("Monza", "gt3", days: -2, laps: 9);      // since the app is there it learns while he drives
         var (learner, driven) = (Learner(files), new List<string>());
-        learner.Driven = (_, run) => driven.Add($"{run.Track.Name} {run.Car.Path} {(Installed - run.At).TotalDays}");
+        learner.Driven = (_, run, _) => driven.Add($"{run.Track.Name} {run.Car.Path} {(Installed - run.At).TotalDays}");
         await learner.GoOnAsync(200, default);
         Assert.Equal(["Monza 3", "Spa 9", "Spa 10", "Spa 20", "Spa 30", "Monza 90"], files.Read);
         Assert.Equal(["Monza gt3 3", "Spa gt3 30", "Spa gt3 10", "Spa gt3 9", "Monza gtp 90"], driven);     // the oldest teaches first
@@ -133,6 +133,28 @@ public sealed class DayOneLearningTests : IDisposable
         files.Read.Clear();
         await Learner(files).GoOnAsync(200, default);
         Assert.Empty(files.Read);
+    }
+
+    /// <summary>Whoever tries setups goes out for two laps and comes in again. On the track they are one session, and here too; on their own such drives would say nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Short_drives_teach_together(bool oneSession)
+    {
+        for (var i = 0; i < 4; i++) Write($"try{i}.ibt", laps: 2, new Shelf(), oneSession ? Installed.AddDays(-9).AddSeconds(i * 20) : Installed.AddDays(-9 + i), seed: i + 1);
+        var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
+        await learner.GoOnAsync(20, default);
+        Assert.Equal($"{(oneSession ? "1 session" : "4 sessions")}, 1 car, 1 track. All of it is read.", learner.State!.Text);
+        // A session of two laps teaches no use of fuel, on the track neither.
+        Assert.Equal(oneSession, _shelf.Load(new KnowledgeKey("fuel", Sim.IRacing, "iracing-900", "demogtp"), ResourceJson.Default.UseNote) is { Dry.Laps: >= 4 });
+        var track = _shelf.Load(new KnowledgeKey("track", Sim.IRacing, "iracing-900"), TrackJson.Default.TrackDocument)!;
+        Assert.Equal((5, 800), (track.Corners.Count, track.Shape.Count));
+        Assert.True(track.Laps >= 2, $"{track.Laps} laps");
+        Assert.InRange(_shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "iracing-900", "demogtp"), TrackJson.Default.TrackPaceDocument)!.Seconds.Sum(), 40, 50);
+        // Every file counts its metres from another point: the map has no step at the line.
+        var points = track.Shape.Count / 2;
+        var steps = Enumerable.Range(0, points).Select(i => MathF.Sqrt(MathF.Pow(track.Shape[(i + 1) % points] - track.Shape[i], 2) + MathF.Pow(track.Shape[points + ((i + 1) % points)] - track.Shape[points + i], 2))).ToList();
+        Assert.InRange(steps.Max(), 0, 2.5f * steps.Average());
     }
 
     [Fact]
@@ -261,36 +283,64 @@ public sealed class DayOneLearningTests : IDisposable
     {
         Write("race.ibt", laps: 5, new Shelf(), Installed.AddDays(-3), session: 1);
         var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
-        learner.Driven = (_, _) => Assert.Fail("A race is no test.");
+        learner.Driven = (_, _, _) => Assert.Fail("A race is no test.");
         await learner.GoOnAsync(20, default);
         Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
         Assert.Contains(_shelf.Keys, key => key.Topic == "track");
     }
 
+    /// <summary>He has compared two setups on one evening, long before he had this app. Where they come from only he can say.</summary>
+    [Fact]
+    public async Task Old_drives_are_runs_in_the_setup_lab_and_the_setups_wait_on_the_shelf()
+    {
+        var files = new Files();
+        var (one, other) = (SetupStage.Gt3("baseline"), SetupStage.Gt3("race_v3", 1, ("Chassis/Rear/ArbBlades", "5")));
+        files.Add("Spa", "demogt3", days: 9, laps: 9, setup: one, began: 1_800_000_100);
+        files.Add("Spa", "demogt3", days: 8.98, laps: 8, setup: other, began: 1_800_000_101.5);
+        files.Add("Spa", "demogt3", days: 2, laps: 9, setup: one, began: 1_800_090_000);
+        var lab = new SetupLab(_shelf, NoCars.Instance, RunAtOnce.Instance);
+        var learner = Learner(files);
+        learner.Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup);
+        await learner.GoOnAsync(200, default);
+        var runs = new RunBook(_shelf, Sim.IRacing, "spa", "demogt3").Runs;
+        Assert.Equal([("baseline#1", 9, 1_800_000_100L), ("race_v3#1", 8, 1_800_000_100L), ("baseline#1", 9, 1_800_090_000L)], runs.Select(run => (run.Setup, run.Laps.Count, run.Session)));
+        Assert.Equal((runs[0].Print, true), (runs[2].Print, runs[0].Print != runs[1].Print && runs[0].Print != 0));
+        var shelf = new SetupShelf(_shelf, NoCars.Instance);
+        Assert.Equal([("baseline", 18, SetupOrigin.Unknown), ("race_v3", 8, SetupOrigin.Unknown)], shelf.Of(Sim.IRacing, "demogt3").Select(setup => (setup.Name, setup.Laps, setup.Told)).Order());
+        Assert.Null(lab.Shelf.ChangesForAi(one, other));
+
+        // Read once more, nothing is there twice.
+        learner.Forget();
+        await learner.GoOnAsync(200, default);
+        Assert.Equal(3, new RunBook(_shelf, Sim.IRacing, "spa", "demogt3").Runs.Count);
+        Assert.Equal(18, new SetupShelf(_shelf, NoCars.Instance).Of(Sim.IRacing, "demogt3").Single(setup => setup.Name == "baseline").Laps);
+    }
+
     /// <summary>Telemetry files that exist only as heads and as invented laps.</summary>
     private sealed class Files : ITelemetryFiles
     {
-        private readonly Dictionary<string, (TelemetryHead Head, int Laps)> _files = [];
+        private readonly Dictionary<string, (TelemetryHead Head, int Laps, SetupSheet? Setup)> _files = [];
 
         public List<string> Read { get; } = [];
         public string Harmful { get; set; } = "";
 
-        public void Add(string track, string car, double days, int laps, long bytes = 1000)
+        /// <param name="began">When the session began, as its file says.</param>
+        public void Add(string track, string car, double days, int laps, long bytes = 1000, SetupSheet? setup = null, double began = double.NaN)
         {
             var at = Installed.AddDays(-days);
-            var head = new TelemetryHead(Sim.IRacing, at, at.AddMinutes(-5), track, car, true, $"{track} {days}", bytes);
-            _files[head.File] = (head, laps);
+            var head = new TelemetryHead(Sim.IRacing, at, double.IsNaN(began) ? at.AddMinutes(-5) : DateTimeOffset.UnixEpoch.AddSeconds(began), track, car, true, $"{track} {days}", bytes);
+            _files[head.File] = (head, laps, setup);
         }
 
         public Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<TelemetryHead>>([.. _files.Values.Select(file => file.Head).OrderByDescending(head => head.At)]);
 
         public Task<IReadOnlyList<RecordedRun>> RunsAsync(RecordedSession session, CancellationToken stop)
         {
-            var (head, laps) = _files[Assert.Single(session.Files)];
+            var (head, laps, setup) = _files[Assert.Single(session.Files)];
             Read.Add(head.File);
             if (head.Track == Harmful) throw new InvalidOperationException("Nobody thought of this.");
             var driven = Enumerable.Range(1, laps).Select(lap => new RunLap(new LapRecord(lap, 100, LapMarks.None, lap * 100, 'D', 1, (short)lap, (short)lap, 2, 90 - (2 * lap), float.NaN, 30, 0), [])).ToList();
-            return Task.FromResult<IReadOnlyList<RecordedRun>>([new RecordedRun(head.At, SessionKind.Practice, "2026.12.16.02", new TrackInfo { Key = head.Track.ToLowerInvariant(), Name = head.Track, LengthMetres = 5000 }, new PlayerCarInfo { Path = head.Car }, 7, driven)]);
+            return Task.FromResult<IReadOnlyList<RecordedRun>>([new RecordedRun(head.At, SessionKind.Practice, "2026.12.16.02", new TrackInfo { Key = head.Track.ToLowerInvariant(), Name = head.Track, LengthMetres = 5000 }, new PlayerCarInfo { Path = head.Car }, setup is null ? 0 : SetupReader.PrintOf(setup), driven) { Setup = setup }]);
         }
 
         public Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop) => throw new NotSupportedException();

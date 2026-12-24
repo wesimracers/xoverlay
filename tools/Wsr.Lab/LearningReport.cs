@@ -28,8 +28,11 @@ internal static class LearningReport
         Console.WriteLine($"{heads.Count} files, {heads.Sum(head => head.Bytes) / 1e6:F0} MB, looked through in {clock.Elapsed.TotalSeconds:F2} s");
         var learning = new Learning(target, knowledge, files, cars, RunAtOnce.Instance)
         {
-            Driven = (_, run) => Console.WriteLine($"  a run for the setups: {run.Car.Path} at {run.Track.Name}, {run.At:yyyy-MM-dd}, {run.GameBuild}, {run.Laps.Count} laps, best {run.Laps.Min(lap => lap.Lap.IsClean ? lap.Lap.Time : float.NaN):F3}, setup \"{run.Car.SetupName}\" {run.SetupPrint:x}"),
+            Driven = (_, run, test) => Console.WriteLine($"  a run for the setups: {run.Car.Path} at {run.Track.Name}, {run.At:yyyy-MM-dd HH:mm}, {run.GameBuild}, session {test.Session}, {test.Laps.Count} laps, best {test.Laps.Where(lap => lap.IsClean).Select(lap => lap.Time).DefaultIfEmpty(float.NaN).Min():F3}, setup \"{run.Car.SetupName}\" {test.Print:x}"),
         };
+        foreach (var head in heads)
+            foreach (var run in files.RunsAsync(new RecordedSession(head.At, head.Track, head.Car, "", [head.File]), default).GetAwaiter().GetResult())
+                Console.WriteLine($"  {run.At:yyyy-MM-dd HH:mm} {run.Kind} {run.Car.Name} at {run.Track.Name}: {string.Join(", ", run.Laps.Select(lap => $"{lap.Lap.Time:F1} {(lap.Lap.IsClean ? "clean" : lap.Lap.Marks)}"))}");
         clock.Restart();
         var before = Process.GetCurrentProcess().TotalProcessorTime;
         learning.GoOnAsync(1000, default).GetAwaiter().GetResult();
