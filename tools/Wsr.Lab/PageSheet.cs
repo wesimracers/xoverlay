@@ -26,15 +26,17 @@ internal static class PageSheet
     private static readonly DirectoryInfo Old = Directory.CreateTempSubdirectory("wsr-lab");
     private static readonly InputId Second = new(InputKind.Controller, 2, "wheel-hub");
 
-    public static int Run(string folder, string only, string sizes, string scales)
+    /// <param name="memory">Data folder with real races: only the pages about them are drawn then.</param>
+    public static int Run(string folder, string only, string sizes, string scales, string memory)
     {
+        var scenes = memory.Length == 0 ? Scenes : [.. new[] { ("races", "Races"), ("after", "After the race") }.SelectMany(page => new[] { 0, 700, 1400 }.Select(down => ($"{page.Item1}-{down}", Real(page.Item2, memory, down))))];
         Directory.CreateDirectory(folder);
         foreach (var size in sizes.Split(','))
         {
             var width = int.Parse(size[..size.IndexOf('x', StringComparison.Ordinal)]);
             var height = int.Parse(size[(size.IndexOf('x', StringComparison.Ordinal) + 1)..]);
             foreach (var scale in scales.Split(',').Select(float.Parse))
-                foreach (var (name, prepare) in Scenes)
+                foreach (var (name, prepare) in scenes)
                 {
                     if (only.Length > 0 && !only.Split(',').Any(wish => name.StartsWith(wish, StringComparison.Ordinal))) continue;
                     var stage = prepare((width, height, scale));
@@ -220,6 +222,13 @@ internal static class PageSheet
             if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
+
+    private static Func<(int Width, int Height, float Scale), Stage> Real(string page, string memory, int down) => at =>
+    {
+        var stage = Open(at, page, app => app.Extras.Insert(0, new RaceMemory(memory, RunAtOnce.Instance))).Wait();
+        for (var turns = 0; turns < down / 100; turns++) stage.Send(new UiEvent(UiEventKind.Wheel, at.Width / 2, at.Height / 2, Wheel: -120));
+        return stage;
+    };
 
     private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
     {
