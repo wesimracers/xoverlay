@@ -26,7 +26,8 @@ public sealed class UpdateDoctorTests
         Assert.Equal("All is well.", CheckUp.Fine.Line);
         Assert.Equal("All is well.", Look(new Finding(false, "A hint", "Not important.")).Line);
         Assert.Equal("This PC runs on its battery. Plug it in. On the battery Windows slows the game down.", Look(null, new Finding(false, "A hint", "Not important."), Checks.Power(new(OnBattery: true, Saving: true))).Line);
-        Assert.EndsWith(" And 1 more.", Look(new Finding(true, "One", "Do this."), new Finding(true, "Two", "Do that.")).Line);
+        var two = Look(new Finding(false, "A hint", "Not important."), new Finding(true, "One", "Do this."), new Finding(true, "Two", "Do that."));
+        Assert.Equal(("One. Do this. And 1 more.", "One. And 1 more."), (two.Line, two.Short));
     }
 
     [Fact]
@@ -99,7 +100,16 @@ public sealed class UpdateDoctorTests
         Assert.Null(Checks.Controllers([], gameRuns: true));
         Assert.False(Checks.Controllers(["Left box"], gameRuns: false)!.Serious);
         var missing = Checks.Controllers(["Left box", "Wheel"], gameRuns: true)!;
-        Assert.Equal((true, "Left box and Wheel are not connected"), (missing.Serious, missing.Title));
+        Assert.Equal((true, "Left box and Wheel are not connected", "Some of your buttons need them. Plug them in or switch them on."), (missing.Serious, missing.Title, missing.Text));
+    }
+
+    [Fact]
+    public void Nothing_that_can_wait_is_an_alarm()
+    {
+        var hints = CheckUp.Of([() => [Checks.Crash(closedByItself: true)], () => Checks.SharedData("", new Version(1, 5, 0))]);
+        Assert.Equal((true, 2), (hints.Ready, hints.Findings.Count));
+        Assert.Empty(CheckUp.Of([() => [Checks.Crash(closedByItself: false)], () => Checks.SharedData("", null)]).Findings);
+        Assert.False(CheckUp.Of([() => Checks.SharedData("The setup that you shared is gone.", null)]).Ready);
     }
 
     [Fact]
@@ -137,10 +147,10 @@ public sealed class UpdateDoctorTests
     [InlineData(80, 100, float.NaN, -3, null)]
     [InlineData(80, 100, 2.5f, float.NaN, null)]
     // The whole race would fit into the tank.
-    [InlineData(40, 100, 2.5f, -4, "40 litres are 4 laps short. With 10 litres more you would not have to stop.")]
+    [InlineData(40, 100, 2.5f, -4, "40 litres are about 4 laps short. With about 10 litres more you would not have to stop.")]
     // It takes a stop anyway: only a tank that is clearly not full is worth a word.
     [InlineData(98, 100, 2.5f, -30, null)]
-    [InlineData(60, 100, 2.5f, -30, "60 litres of 100 litres. A full tank takes you 16 laps further before the first stop.")]
+    [InlineData(60, 100, 2.5f, -30, "60 litres of 100 litres. A full tank takes you about 16 laps further before the first stop.")]
     [InlineData(60, float.NaN, 2.5f, -30, null)]
     public void Fuel_on_the_grid_is_compared_with_the_race(float level, float capacity, float perLap, float margin, string? expected) =>
         Assert.Equal(expected, Checks.Tank(level, capacity, perLap, margin, metric: true)?.Text);
@@ -153,9 +163,12 @@ public sealed class UpdateDoctorTests
     [InlineData("IMSA", "", "Here the tyres are changed while the tank fills.")]
     public void Other_pit_rules_than_last_time_are_mentioned(string now, string? before, string? expected)
     {
-        var found = Checks.PitRules(now, before);
+        var found = Checks.PitRules(now, before, stops: true);
         Assert.Equal(expected is null, found is null);
-        if (expected is not null) Assert.StartsWith(expected, found!.Text);
+        if (expected is null) return;
+        Assert.StartsWith(expected, found!.Text);
+        // In a race without a stop nobody needs to think of it.
+        Assert.Equal((true, false), (found.Serious, Checks.PitRules(now, before, stops: false)!.Serious));
     }
 
     private sealed class Remembers : IKnowledge
@@ -239,7 +252,7 @@ public sealed class UpdateDoctorTests
         Assert.Contains("IOException in TypeInitializationException 0x", report);
         Assert.Contains("- Wsr.Core.Tests.UpdateDoctorTests.Broken", report);
         Assert.Contains("Monitors: 2560 x 1440 at 125%", report);
-        Assert.Contains("Parts: Buttons attention", report);
+        Assert.Contains("Parts: Buttons (attention)", report);
     }
 
     private const string Entry = "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Application Error'/><EventID Qualifiers='0'>1000</EventID><TimeCreated SystemTime='2027-01-12T17:58:01.1234567Z'/><Computer>JOHANNA-PC</Computer></System><EventData><Data>wesimracers.exe</Data><Data>1.4.0.0</Data><Data>67a1b2c3</Data><Data>nvwgf2umx.dll</Data><Data>32.0.15.6109</Data><Data>66f0e0d0</Data><Data>c0000005</Data><Data>00000000001a2b3c</Data><Data>1f2c</Data><Data>01db650f</Data><Data>C:\\Users\\Johanna\\AppData\\Local\\Programs\\wesimracers\\wesimracers.exe</Data><Data>C:\\Windows\\x.dll</Data><Data>5f0c</Data></EventData></Event>";
@@ -253,6 +266,7 @@ public sealed class UpdateDoctorTests
         var names = 0;
         var named = Fault.OfWindows(string.Join("", Entry.Split("<Data>").Select((piece, i) => i == 0 ? piece : $"<Data Name='N{names++}'>{piece}")));
         Assert.Equal(fault.Kind, named?.Kind);
+        Assert.Equal(fault.Where, Fault.OfWindows(Entry.Replace(">c0000005<", ">0xc0000005<", StringComparison.Ordinal).Replace(">0000000000", ">0x0000000000", StringComparison.Ordinal))?.Where);
         Assert.Null(Fault.OfWindows("<Event/>"));
         Assert.Null(Fault.OfWindows(""));
     }
@@ -261,8 +275,10 @@ public sealed class UpdateDoctorTests
     public void A_long_report_travels_by_clipboard_instead_of_in_the_address()
     {
         Assert.Contains("wesimracers%201.4.0", ProblemReport.AddressFor("wesimracers 1.4.0"));
-        var address = ProblemReport.AddressFor(new string('ä', 3000));
-        Assert.True(address.Length < 6000);
+        // Windows opens nothing longer than 2083 letters. A crash with a few errors is more than that.
+        var fault = Fault.Of(Broken("x"), "1.4.0") with { Where = [.. Enumerable.Repeat("Wsr.Core.Settings.SettingsStore.ReloadIfNewer", 12)] };
+        var address = ProblemReport.AddressFor(new ProblemReport { Windows = new Version(10, 0, 26100), Crash = fault, Errors = [fault, fault] }.Write());
+        Assert.True(address.Length <= 2083);
         Assert.Contains("clipboard", address);
     }
 

@@ -42,7 +42,7 @@ public sealed record ProblemReport
         text.AppendLine($"Game: {(Game.Length == 0 ? "none" : $"{Game} {Fault.Numbers(GameBuild)}")}");
         text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}");
         text.AppendLine($"Overlays: {(Overlays.Count == 0 ? "none" : string.Join(", ", Overlays))}");
-        text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} {part.Health.ToString().ToLowerInvariant()}"))}");
+        text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Health.ToString().ToLowerInvariant()})"))}");
         if (Crash is { } crash) Describe(text, $"Closed by itself on {crash.At.ToLocalTime():d MMM HH:mm}, version {crash.Version}", [crash]);
         if (Errors.Count > 0) Describe(text, "Errors since the start", Errors);
         return text.ToString().ReplaceLineEndings("\n").TrimEnd();
@@ -61,7 +61,8 @@ public sealed record ProblemReport
     /// <summary>The page on GitHub where a report is written, with the text already in it when it is not too long for an address.</summary>
     public static string AddressFor(string report)
     {
-        const int longest = 6000;
+        // Windows opens no longer ones, and says nothing about it.
+        const int longest = 2000;
         const string page = "https://github.com/wesimracers/xoverlay/issues/new?title=Problem%20report&body=";
         var full = page + Uri.EscapeDataString($"What happened:\n\n\n```\n{report}\n```");
         return full.Length <= longest ? full : page + Uri.EscapeDataString("What happened:\n\n\nThe report is on your clipboard: paste it here with Ctrl + V.");

@@ -29,18 +29,20 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     private readonly UpdateMemory _memory;
     private readonly ProgramFile _program = new(Environment.ProcessPath!);
     private readonly Updater _updater;
-    private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<Fault> _errors = new();
     private readonly long _started = Stopwatch.GetTimestamp();
+    /// <summary>What is going on with versions, and how to end it.</summary>
+    private Task _work = Task.CompletedTask;
+    private CancellationTokenSource _stop = new();
     private double _nextLook = FirstLookAfterSeconds, _gameAskedAt = double.NegativeInfinity;
     private bool _wanted, _proven, _gameRuns;
-    private volatile bool _busy;
 
     public UpdateService(AppHost app, RaceLoop loop, DoctorService doctor, IWeb web)
     {
         (_app, _loop, _doctor) = (app, loop, doctor);
+        _program.CleanUp();
+        Previous = Program.VersionOf(_program.Previous) is { } before && before != Program.Version ? before.ToString() : "";
         _memory = UpdateMemory.Load(app.Folders.Own);
-        _program.CleanUp(keepPrevious: _memory.Previous.Length > 0);
         _updater = new Updater(web, new UpdateSeal(UpdateSeal.Known, Native.BCrypt.Fits), _program, _memory, Program.Version, Environment.OSVersion.Version, TimeProvider.System);
         _updater.Changed += () => app.Post(() => MainWindow.Current?.Refresh());
         Log.Failed += Remember;
@@ -49,7 +51,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         if (Home == ProgramHome.Installed && place.Version != Program.Version) Works(() => place.Register(Program.Version));
         // The program may lie somewhere else since the user has switched this on.
         if (StartsWithWindows == true) StartWithWindows(true);
-        doctor.Add(() => [Checks.Update(Update), Crashed ? new Finding(true, "wesimracers closed by itself the last time", "The page Help and updates has a report about it. It helps to find the fault.", UpdatesPage.Name) : null]);
+        doctor.Add(() => [Checks.Update(Update), Checks.Crash(Crashed)]);
         if (Home != ProgramHome.Loose || Program.IsTest) return;
         // An installed one that is newer would have taken over by now.
         InstalledVersion = place.Version?.ToString() ?? "";
@@ -62,7 +64,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     string IAppService.Page => UpdatesPage.Name;
 
     public ServiceState State => !CanUpdate || !_wanted ? new(ServiceHealth.Off, $"Version {Version}")
-        : Update is { Step: UpdateStep.Found, News: { } news } ? new(ServiceHealth.Good, $"Version {news.Version} is out. You decide when.")
+        : Update.News is { } news ? new(ServiceHealth.Good, $"Version {news.Version} is out. You decide when.")
         : _memory.DidNotStart ? new(ServiceHealth.Waiting, $"{_memory.Unwanted} did not start here, so {Version} is back.")
         : new(ServiceHealth.Good, $"Version {Version}");
 
@@ -82,14 +84,19 @@ internal sealed class UpdateService : IAppService, IHelpDesk
 
     public void Check()
     {
+        if (!_work.IsCompleted)
+        {
+            if (GameRuns) _stop.Cancel();
+            return;
+        }
         if (!_proven && Uptime > ProvenAfterSeconds)
         {
             _proven = true;
-            Works(() => _memory.Proven(Version));
+            Works(() => _memory.Proven(Program.Version));
         }
-        if (!_wanted || !CanUpdate || _busy || Uptime < _nextLook) return;
+        if (!_wanted || !CanUpdate || Uptime < _nextLook) return;
         _nextLook = Uptime + LookAgainAfterSeconds;
-        if (_updater.Due && !GameRuns) Look();
+        if (_updater.Due) Look();
     }
 
     // ---- versions ----
@@ -97,7 +104,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     public string Version { get; } = Program.Version.ToString();
     public bool CanUpdate => UpdateSeal.Known.Count > 0;
     public UpdateState Update => _updater.State;
-    public string Previous => _memory.Previous.Length > 0 && File.Exists(_program.Previous) ? _memory.Previous : "";
+    public string Previous { get; }
 
     /// <summary>Also a game that is only in its menu: nobody wants the app to start again while he waits for his race.</summary>
     public bool GameRuns
@@ -110,18 +117,20 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         }
     }
 
-    public void Look() => Work(() => _updater.LookAsync(_stop.Token));
+    public void Look() => Work(_updater.LookAsync);
 
     /// <summary>Fetches, checks and tries the new version before anything is touched. Only then do the files change places.</summary>
-    public void TakeUpdate() => Work(async () =>
+    public void TakeUpdate() => Work(async stop =>
     {
-        var held = await _updater.FetchAsync(_stop.Token).ConfigureAwait(false);
-        if (held is null) return;
-        var starts = Program.CanStart(_program.Next);
+        if (await _updater.FetchAsync(stop).ConfigureAwait(false) is not { } held) return;
+        var why = stop.IsCancellationRequested ? Updater.AfterTheRace : Program.CanStart(_program.Next) ? "" : NotAllowed;
         _app.Post(() =>
         {
             using (held)
-                if ((!starts ? NotAllowed : GameRuns ? "A game has started in the meantime. Try again after the race." : Exchange()) is { Length: > 0 } why) _updater.Stay(why);
+            {
+                if (why.Length == 0) why = stop.IsCancellationRequested || GameRuns ? Updater.AfterTheRace : Exchange();
+                if (why.Length > 0) _updater.Stay(why);
+            }
         });
     });
 
@@ -130,23 +139,24 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     {
         if (!Works(_updater.TakeOver)) return "The program file could not be exchanged. You keep the version you have.";
         if (Leave(_program.Path)) return "";
-        Works(_program.TakePrevious);
-        Works(() => _memory.GoesBack("", didNotStart: false));
+        Works(() => _program.TakePrevious(keep: false));
         return NotAllowed;
     }
 
     public void GoBack()
     {
-        var before = Previous;
-        if (GameRuns || _busy || before.Length == 0) return;
-        if (Works(_program.TakePrevious))
+        if (GameRuns) return;
+        _stop.Cancel();
+        if (Works(() => _program.TakePrevious(keep: true)))
         {
-            Works(() => _memory.GoesBack(Version, didNotStart: false));
-            if (Leave(_program.Path)) return;
-            Works(_program.TakePrevious);
-            Works(() => _memory.GoesBack(before, didNotStart: false));
+            if (Leave(_program.Path))
+            {
+                Works(() => _memory.GoesBack(Program.Version, didNotStart: false));
+                return;
+            }
+            Works(() => _program.TakePrevious(keep: true));
         }
-        Note = $"{before} could not be put back. You keep {Version}.";
+        Note = $"{Previous} could not be put back. You keep {Version}.";
     }
 
     /// <summary>Starts the program file and ends. False when Windows does not allow it.</summary>
@@ -157,21 +167,23 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         return true;
     }
 
-    private void Work(Func<Task> work)
+    /// <summary>One thing at a time: a new wish ends what is going on, and so does a game that starts, see <see cref="Check"/>.</summary>
+    private void Work(Func<CancellationToken, Task> work)
     {
-        if (_busy || GameRuns) return;
-        _busy = true;
-        _ = Task.Run(async () =>
+        if (GameRuns) return;
+        _stop.Cancel();
+        var (before, stop) = (_work, _stop = new CancellationTokenSource());
+        _work = Task.Run(async () =>
         {
+            await before.ConfigureAwait(false);
             try
             {
-                await work().ConfigureAwait(false);
+                await work(stop.Token).ConfigureAwait(false);
             }
             catch (Exception error)
             {
                 Log.Error("updates", error);
             }
-            _busy = false;
         });
     }
 
@@ -187,22 +199,9 @@ internal sealed class UpdateService : IAppService, IHelpDesk
 
     public void Install()
     {
-        if (GameRuns)
-        {
-            Note = "A game is running. Do this after the race.";
-            return;
-        }
-        var place = Installation.Usual;
-        var older = place.Version?.ToString() ?? "";
-        if (!Works(() => place.Put(_program.Path, Program.Version)))
-        {
-            Note = "wesimracers could not be copied into your program folder. It goes on running from here.";
-            return;
-        }
-        // It runs right now, so it needs no trial.
-        Works(() => _memory.Goes(older, Version));
-        Works(() => _memory.Proven(Version));
-        if (!Leave(place.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";
+        if (GameRuns) Note = "A game is running. Do this after the race.";
+        else if (!Works(() => Installation.Usual.Put(_program.Path, Program.Version))) Note = "wesimracers could not be copied into your program folder. It goes on running from here.";
+        else if (!Leave(Installation.Usual.Program)) Note = "wesimracers is installed, but Windows does not let it start from there. It goes on running from here.";
     }
 
     public void StayHere()
@@ -216,7 +215,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     public void Remove() => Works(() => Process.Start(_program.Path, "--uninstall").Dispose());
 
     /// <summary>A program that was started for a test, or from a stick, leaves no traces in Windows.</summary>
-    public bool? StartsWithWindows => Home == ProgramHome.Portable || Program.IsTest ? null : Installation.Usual.StartsWithWindows;
+    public bool? StartsWithWindows => Program.StaysInItsFolder ? null : Installation.Usual.StartsWithWindows;
 
     public void StartWithWindows(bool on) => Works(() => Installation.Usual.StartWithWindows(on, _program.Path));
 
@@ -267,8 +266,8 @@ internal sealed class UpdateService : IAppService, IHelpDesk
     {
         Log.Failed -= Remember;
         _stop.Cancel();
-        // Whoever closes the app after a look at the new version has seen it work.
-        Works(() => _memory.Proven(Version));
         _stop.Dispose();
+        // Whoever closes the app after a look at the new version has seen it work.
+        Works(() => _memory.Proven(Program.Version));
     }
 }
