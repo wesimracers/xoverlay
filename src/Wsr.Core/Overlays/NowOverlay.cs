@@ -67,10 +67,9 @@ public sealed class NowOverlay : Overlay
 
         if (topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In)
         {
-            // Only the metres count now, unless he would stand there for nothing.
+            // Only the metres count now.
             Ground(style, list, middle);
-            if (race.Session.IsRace && race.Pits.NothingOrdered) list.Text(middle.Inset(2 * style.Unit, 0), "no fuel, no tyres ordered", style.ValueBold, style.Theme.Caution);
-            else WayToTheBox(race, style, list, middle, topic);
+            WayToTheBox(race, style, list, middle, topic);
             if (HasQuietLine) Quiet(race, style, list, middle.Offset(0, middle.Height), _next);
             return;
         }
@@ -492,8 +491,6 @@ public sealed class NowOverlay : Overlay
         var race = context.Race;
         if (race.Track.Busy && ReferenceEquals(race, _race)) return;
         if (context.Card.Clock != _card.Clock || !ReferenceEquals(race, _race)) _cardAt = race.Now;
-        // He asks something: a sentence from before that would look like the answer.
-        if (context.Card.Listening && !_card.Listening) _cardAt = double.NegativeInfinity;
         (_race, _card, _tap, _goal) = (race, context.Card, context.Tap, race.Strategy.Goal);
         var fresh = race.Now - _cardAt < SentenceFor && race.Now - _card.Clock < StillNews;
         _voice = _card.Listening ? Voice.Listening : _card.Proposal.Length > 0 ? Voice.Proposal : fresh && _card.Proof.Count > 0 ? Voice.Proof : fresh && _card.Text.Length > 0 ? Voice.Sentence

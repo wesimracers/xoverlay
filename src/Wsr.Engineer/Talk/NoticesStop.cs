@@ -1,0 +1,349 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Engineer.Facts;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>
+/// When to come in. One owner for everything about it, so that "box" is never said twice and never against what he said before: then it is
+/// a change of plan.
+/// </summary>
+internal sealed class StopNotice() : Notice("stops")
+{
+    /// <summary>Seconds to the pit entry: from when on he is told, how early the sentence must be over, and when it is too late for this lap.</summary>
+    private const float CalledFrom = 75, OverBefore = 3, TooLate = 7;
+    /// <summary>Once more, when he has not answered and so little is left.</summary>
+    private const float AgainFrom = 16;
+    /// <summary>Whoever stays out two laps in a row knows what he is doing.</summary>
+    private const int MostLaps = 2;
+    private const int WorthTelling = 3, ChangesPerStint = 2;
+
+    private int _told = -1, _times, _laps, _changes, _made;
+    /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
+    private (int First, int Last) _window = (-1, -1);
+    private double _toldAt;
+    private string _toldAs = "";
+    /// <summary>What he believes about the next stop: the lap, and how many stops are left. -1 = he has heard nothing yet.</summary>
+    private (int Lap, int Left) _plan = (-1, -1);
+    private char _letter;
+    private double _planSince;
+
+    public override bool MayBeSilenced(Remark remark) => remark.Urgency > 0;
+    /// <summary>He was told to box and has not said that he heard it.</summary>
+    public bool Waiting { get; private set; }
+
+    /// <summary>The driver has said "copy".</summary>
+    public void Answer() => Waiting = false;
+
+    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, _made, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', 0, false);
+
+    public override void Look(RaceState race)
+    {
+        if (!IsRacing(race) || race.Pits[race.Me].InLane)
+        {
+            Drop();
+            Waiting = false;
+            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps) = (-1, 0);
+            return;
+        }
+        // After a drive-through all he was told about the stop is still right.
+        if (StopsMade(race) is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
+        var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
+        var plan = IsOutLap(race) ? null : race.Strategy.Plan;
+        var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
+        // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
+        var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
+        var isDue = empty || (next >= 0 && next <= lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
+        // Whoever comes in while the pits are closed gets a penalty.
+        var isOpen = race.Frame.PitsOpen;
+        if (isDue && isOpen) CallIn(race, lap, seconds, empty);
+        else if (_told == lap && way > 0 && (plan is not null || !isOpen))
+        {
+            // He was told to come in on this lap, and that is not right any more.
+            _told = -1;
+            Waiting = false;
+            if (seconds > TooLate) Want(race, "box.changed", seconds);
+        }
+        else if (!isOpen && Waits is { Urgency: 0, Call: not "box.changed" }) Drop("the pits were closed");
+        else if (Waits is null or { Urgency: > 0 })
+        {
+            if (plan is null) Drop();
+            else TellPlan(race, plan, lap, next);
+        }
+        if (Waits is { Urgency: 0 } remark) remark.Latest = race.Now + seconds - OverBefore - remark.Needs - Lead;
+    }
+
+    /// <param name="empty">Another lap is impossible: he hears that, and he hears it as often as it takes.</param>
+    private void CallIn(RaceState race, int lap, float seconds, bool empty)
+    {
+        if (!(seconds < CalledFrom) || (_laps >= MostLaps && !empty)) return;
+        if (_told != lap)
+        {
+            if (seconds < TooLate) return;
+            Want(race, empty ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
+        }
+        else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.clean-air" ? "box.now" : _toldAs, seconds);
+    }
+
+    private static bool IsClean(RaceState race) => race.Strategy.Rejoin is [{ TrafficCost: < 0.5f }, ..];
+
+    /// <summary>The window when it opens, the last lap before a stop he has heard nothing about, and a plan that is a new one.</summary>
+    private void TellPlan(RaceState race, StopOption plan, int lap, int next)
+    {
+        var (first, last) = race.Strategy.Window;
+        var now = (Lap: next, Left: plan.Stops.Count);
+        // The plan they have agreed on before the race counts as told. Without one there is nothing that could be new.
+        if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
+        var isExpected = _window.Last > 0 && now.Lap >= _window.First && now.Lap <= _window.Last + 1;
+        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling) && !isExpected;
+        if (!isNew) _planSince = race.Now;
+        if (LetterOf(race, plan) is var letter && letter != _letter)
+        {
+            // Two words are enough for a plan they have agreed on before the race.
+            if (_letter == '\0') _letter = letter;
+            else if (letter != '\0') Want(race, "plan.letter", 120, new(-1, Event: new RaceEvent { Value = letter }), urgency: 2);
+        }
+        else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
+        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
+        else if (isNew && race.Now - _planSince > 20 && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
+        else if (Waits is not null) Drop();
+    }
+
+    /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres. Those he has made already are only in the plans of before the race.</summary>
+    private static char LetterOf(RaceState race, StopOption plan)
+    {
+        var (letters, made) = (race.Strategy.Letters, StopsMade(race));
+        for (var i = 0; i < letters.Count; i++)
+        {
+            var (letter, agreed) = letters[i];
+            var same = agreed.Stops.Count == made + plan.Stops.Count;
+            for (var stop = 0; same && stop < plan.Stops.Count; stop++) same = TyreMark.KindOf(agreed.Stops[made + stop].Tyres) == TyreMark.KindOf(plan.Stops[stop].Tyres);
+            if (same) return letter;
+        }
+        return '\0';
+    }
+
+    private static int StopsMade(RaceState race)
+    {
+        var made = 0;
+        foreach (ref readonly var stop in race.Pits[race.Me].Stops)
+            if (!stop.DriveThrough) made++;
+        return made;
+    }
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        var plan = race.Strategy.Plan;
+        if (plan is not null) (_plan, _letter) = ((plan.Stops is [var next, ..] ? next.Lap : -1, plan.Stops.Count), LetterOf(race, plan));
+        switch (remark.Call)
+        {
+            case "plan.letter": break;
+            case "window.any": _window = race.Strategy.Window; break;
+            case "box.next": _window = (LapOf(race) + 1, LapOf(race) + 1); break;
+            case "plan.changed": _changes++; break;
+            case "box.changed": break;
+            default:
+                if (_told != LapOf(race)) (_told, _times, _laps) = (LapOf(race), 0, _laps + 1);
+                (_toldAt, _toldAs, _times, Waiting) = (race.Now, remark.Call, _times + 1, remark.Fate == Fate.Said);
+                break;
+        }
+    }
+}
+
+/// <summary>
+/// The settings for the next stop: put on the card one lap before, and said once, because nothing is set until the driver has pressed.
+/// Then he hears whether the game has taken it. Where the game takes no such orders he hears the numbers.
+/// </summary>
+internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts) : Notice("stops")
+{
+    private const float WorthChanging = 2;
+    private PitOrder? _order;
+    private PitDeskState _state;
+    /// <summary>For which stop he has said it, and for which one the driver has said no. By the stops before it.</summary>
+    private int _toldFor, _refusedFor;
+
+    /// <summary>What was proposed when the game took it: by the time he hears of it other numbers may be right.</summary>
+    public FactSheet? Taken { get; private set; }
+
+    public override double Every => 1;
+    public override bool Counts => false;
+    public override bool AnyWords => false;
+    /// <summary>What becomes of his press he must hear.</summary>
+    public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1;
+
+    public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
+
+    /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
+    public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
+
+    public override void Look(RaceState race)
+    {
+        if (pits.State != _state)
+        {
+            _state = pits.State;
+            Taken = pits.Proposal?.Facts;
+            // He has pressed and waits for it, however long it takes until there is a place for it.
+            if (_state == PitDeskState.Set) Want(race, "pit.set", 90, urgency: 1);
+            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
+        }
+        if (Waits is { Call: "pit.set" or "pit.failed" }) return;
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
+        {
+            Drop();
+            _order = null;
+            return;
+        }
+        var stop = race.Pits[race.Me].Stops.Length;
+        var isNews = _toldFor != stop;
+        if (!pits.Supported)
+        {
+            if (isNews) Want(race, "pit.tell", 100);
+            return;
+        }
+        var (fuel, services, tyre) = OrderFor(race, next);
+        if (IsSet(race, fuel, services, tyre) || _refusedFor == stop)
+        {
+            // He has set it himself: then there is nothing to press.
+            if (pits.State == PitDeskState.Waiting) pits.Dismiss();
+            Drop();
+            return;
+        }
+        // The card changes only while he has eyes for it.
+        if (!race.Track.Busy && (pits.State == PitDeskState.Nothing || (pits.State == PitDeskState.Waiting && (_order is null || _order.Services != services || (_order.TyreIndex ?? -1) != tyre || MathF.Abs((_order.FuelLitres ?? 0) - fuel) >= WorthChanging))))
+        {
+            _order = new PitOrder(fuel > 0 ? fuel : null, services, tyre < 0 ? null : tyre);
+            pits.Propose(new PitProposal(_order, facts("pit.ask", race)));
+        }
+        if (pits.State == PitDeskState.Waiting && isNews) Want(race, "pit.ask", 100);
+        else if (pits.State != PitDeskState.Waiting) Drop();
+    }
+
+    /// <summary>What the plan wants, and beside it only what the driver has ticked himself: the windscreen and a fast repair.</summary>
+    private static (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
+    {
+        var fuel = stop.Fuel > 0 ? MathF.Ceiling(stop.Fuel) : 0;
+        var tyres = stop.Tyres != TyreMark.Unknown || race.Strategy.FreeTyres == 4;
+        var services = (race.Frame.Player.PitRequest & (PitService.Windscreen | PitService.FastRepair)) | (fuel > 0 ? PitService.Fuel : 0) | (tyres ? PitService.AllTyres : 0);
+        var marks = race.Info.PlayerCar.TyreMarks;
+        var index = -1;
+        for (var i = 0; i < marks.Count && index < 0 && stop.Tyres != TyreMark.Unknown; i++)
+            if (marks[i] == stop.Tyres) index = i;
+        return (fuel, services, index);
+    }
+
+    /// <summary>The driver has it like that already.</summary>
+    private static bool IsSet(RaceState race, float fuel, PitService services, int tyre)
+    {
+        const PitService asked = PitService.AllTyres | PitService.Fuel;
+        var player = race.Frame.Player;
+        return (race.Frame.Known & KnownFacts.PitRequest) != 0 && (player.PitRequest & asked) == (services & asked) && !(fuel > 0 && MathF.Abs(player.PitFuelRequest - fuel) >= WorthChanging)
+            && (tyre < 0 || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _toldFor = remark.Call is "pit.ask" or "pit.tell" ? race.Pits[race.Me].Stops.Length : _toldFor;
+}
+
+/// <summary>From the pit entry until the car drives again: every word at its second.</summary>
+internal sealed class PitWorkNotice() : Notice("pit-work")
+{
+    private const double Again = 4, Settled = 0.4;
+    private StopStep _step;
+    private double _since, _toldAt;
+    private int _counted;
+    private bool _worked;
+
+    public override double Every => 0;
+    public override bool Counts => false;
+
+    public override void Reset() => (_step, _since, _toldAt, _counted, _worked) = (StopStep.None, 0, double.NegativeInfinity, 3, false);
+
+    public override void Look(RaceState race)
+    {
+        var stop = race.Pits.Mine;
+        if (stop.Step != _step)
+        {
+            Drop();
+            if (stop.Step == StopStep.In) (_counted, _worked) = (3, false);
+            _worked |= stop.Step is StopStep.Work or StopStep.Optional;
+            // A penalty is served without a crew: nobody waves him off. In practice he may stand as long as he likes.
+            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
+            if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
+            (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
+        }
+        if (stop.Step == StopStep.In && _counted > 0 && stop.ToBrake <= _counted - 1 + Lead && !DrivesThrough(race))
+        {
+            _counted = Math.Min(_counted - 1, Math.Max(0, (int)MathF.Ceiling(stop.ToBrake - Lead)));
+            Want(race, "stop.count", 0.5, new(-1, Event: new RaceEvent { Number = _counted + 1, Value = _counted + 1 }), latest: 0);
+        }
+        if (stop.Step != StopStep.Misplaced || race.Now - _since < Settled || race.Now - _toldAt < Again) return;
+        var call = race.Frame.Player.StallStatus switch
+        {
+            PitStallStatus.TooFarLeft => "stall.left", PitStallStatus.TooFarRight => "stall.right", PitStallStatus.TooFarForward => "stall.forward", PitStallStatus.TooFarBack => "stall.back",
+            PitStallStatus.BadAngle => "stall.angle", _ => "",
+        };
+        if (call.Length > 0) Want(race, call, 2, latest: 0);
+    }
+
+    /// <summary>He serves a penalty without standing. Whether iRacing's black flag asks for a stop nobody tells us: most do not.</summary>
+    private static bool DrivesThrough(RaceState race) => race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.StopAndGo;
+
+    private static bool PaysOff(RaceState race) => race.Frame.Player.OptionalRepairSeconds < race.Driving.Health.SecondsPerLap * race.Finish.LapsToGo;
+
+    protected override void Over(RaceState race, Remark remark) => _toldAt = race.Now;
+}
+
+/// <summary>While the crew works he has time for the race: who has stopped already, and how much is still to go.</summary>
+internal sealed class BoxNotice() : Notice("talk-in-the-box")
+{
+    /// <summary>Seconds of work that must be left, and how long he tries: when there is nothing to tell the next one comes.</summary>
+    private const float LongEnough = 15, Tries = 3;
+    private static readonly string[] Talks = ["missed.stops", "answer.laps"];
+    private int _next;
+
+    public override bool Counts => false;
+
+    public override void Reset() => _next = 0;
+
+    public override void Look(RaceState race)
+    {
+        var stop = race.Pits.Mine;
+        if (stop.Step != StopStep.Work || !IsRacing(race))
+        {
+            Drop();
+            _next = 0;
+        }
+        // Where the game does not tell how long it takes, "go" cuts him off when it must.
+        else if (Waits is null && _next < Talks.Length && !(stop.WorkLeft < LongEnough))
+            Want(race, Talks[_next++], Tries, new(-1, Event: new RaceEvent { Kind = RaceEventKind.PitExited, Car = -1, Clock = LastOut(race) }), urgency: 3, tries: true);
+    }
+
+    /// <summary>On our clock: since he drove out of his last stop, or since the start.</summary>
+    private static double LastOut(RaceState race) =>
+        race.Pits[race.Me].Stops is [.., var last] ? race.Now - race.Frame.SessionTime + last.EnteredAt + last.LaneSeconds : double.NegativeInfinity;
+}
+
+/// <summary>Back on the track: where he is now, and what the stop has cost. Once per stop, so it needs no share of the calls.</summary>
+internal sealed class AfterStopNotice() : Notice("after-the-stop")
+{
+    private const float WorthTelling = 3;
+    private bool _review;
+
+    public override bool Counts => false;
+
+    public override void Reset() => _review = false;
+
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        if (happened.Car != race.Me || !IsRacing(race)) return;
+        if (happened.Kind == RaceEventKind.PitEntered) Drop();
+        if (happened.Kind != RaceEventKind.PitExited || !(happened.Before >= 2)) return;
+        _review = race.Pits.Lost.Total > WorthTelling;
+        Want(race, "stop.out", 90, new(-1, Event: happened));
+    }
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        if (_review) Want(race, "stop.review", 150);
+        _review = false;
+    }
+}

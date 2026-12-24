@@ -109,13 +109,11 @@ internal sealed class CockpitStage
     public DisplayList Draw(Overlay overlay, float valuePixels = 15, OverlaySettings? settings = null, LookSettings? look = null) =>
         Draw(overlay, Dress(overlay, Info, valuePixels, settings, look), new DisplayList());
 
-    public DisplayList Draw(Overlay overlay, OverlayStyle style, DisplayList list) => Draw(Context, overlay, style, list);
-
-    public static DisplayList Draw(OverlayContext context, Overlay overlay, OverlayStyle style, DisplayList list)
+    public DisplayList Draw(Overlay overlay, OverlayStyle style, DisplayList list)
     {
-        var (width, height) = overlay.Measure(context, style);
+        var (width, height) = overlay.Measure(Context, style);
         list.Begin(width, height, style.Background);
-        overlay.Compose(context, style, list);
+        overlay.Compose(Context, style, list);
         return list;
     }
 
@@ -215,7 +213,6 @@ internal sealed class CockpitStage
         foreach (var metres in (float[])[85, 40, 15])
             yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres))
                 .Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window).Says("Copy.", tap: "say again"));
-        yield return ("Pit lane, nothing ordered", At(Sim.IRacing, frame => frame.Known |= KnownFacts.PitRequest).Topic(Of(NowKind.PitLane, 7, value: 85)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = 85, ToBrake = 3 }));
         yield return ("Pit lane for the first time", At().Topic(Of(NowKind.PitLane, 7, value: 85, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = 85, ToBrake = 3 }));
         yield return ("Too far left", At(Sim.IRacing, frame => frame.Player.StallStatus = PitStallStatus.TooFarLeft).Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Misplaced }));
         yield return ("The crew works", At().Topic(Of(NowKind.PitLane, 7, value: 14, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.Work, WorkLeft = 14 }).Says("You are fighting the car in P four."));
@@ -229,7 +226,7 @@ internal sealed class CockpitStage
             .Says("Hold this pace. Thirty-five seconds to the car ahead and fifty-three to the one behind.", tap: "say again"));
         yield return ("The longest one", At().Plan(Hold, Window)
             .Says("Cuatro vueltas con estos neum\u00E1ticos. El m\u00E1s gastado es el delantero izquierdo, al cuarenta y cinco por ciento. A\u00FAn duran cuatro vueltas.", tap: "what did I miss"));
-        yield return ("He thinks", At().Says(thinks: true));
+        yield return ("He thinks", At().Says("He stops first.", thinks: true).Run(7).Calm().Topic(NowTopic.None));
         yield return ("A proposal waits", At().Plan(Hold, Window).Says(proposal: "62 L and new dry tyres?", tap: "set it"));
         yield return ("He listens", At().Topic(Of(NowKind.Fight, 8, 0, -0.4f, default, 5, 0)).Plan(Hold, Window).Says(listens: true));
     }

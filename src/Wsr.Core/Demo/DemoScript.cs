@@ -34,6 +34,8 @@ public sealed record DemoScript
     /// <summary>Lap-to-lap spread of the drivers as a share of the lap time.</summary>
     public float Noise { get; init; } = 0.004f;
     public float FuelAtStart { get; init; } = 1f;
+    /// <summary>The crews change tyres while the fuel flows, as in iRacing's IMSA series. False = afterwards.</summary>
+    public bool TyresBesideFuel { get; init; }
     /// <summary>What goes wrong on purpose. Where two disagree, the later one in the list counts.</summary>
     public IReadOnlyList<Plant> Plants { get; init; } = [];
     /// <summary>
