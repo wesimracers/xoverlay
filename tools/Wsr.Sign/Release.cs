@@ -51,7 +51,7 @@ internal static class Release
         return notes.Length > 0 ? notes : throw new ReleaseException($"docs/CHANGES.md says nothing about {version}. Write \"## {version}\" there, and below it a line with \"- \" for everything that is new.");
     }
 
-    /// <summary>Writes "update.txt" beside the program file.</summary>
+    /// <summary>Writes "update.json" and "update.json.sig" beside the program file.</summary>
     /// <param name="keys">Public keys that the apps know.</param>
     public static UpdateNews Sign(string program, Version version, IReadOnlyList<string> notes, ECDsa key, IReadOnlyList<string> keys, DateTimeOffset now)
     {
@@ -60,9 +60,11 @@ internal static class Release
         if (!keys.Contains(own)) throw new ReleaseException("The apps do not know this key: its public half is not in update-keys.txt.");
         if (content.AsSpan().IndexOf(Encoding.ASCII.GetBytes(own)) < 0) throw new ReleaseException("This program file was built before your key was in update-keys.txt. It could never be updated, so it must not be released. Build it again.");
         var news = new UpdateNews(version, now, now.AddDays(DaysValid), LeastWindows, $"{UpdateNews.Downloads}v{version}/wesimracers.exe", content.Length, Convert.ToHexStringLower(SHA256.HashData(content)), notes);
-        var file = UpdateSeal.Close(key, JsonSerializer.SerializeToUtf8Bytes(news, UpdateJson.Default.UpdateNews));
-        if (new UpdateSeal(keys, UpdateSeal.DotNet).Open(file) is null) throw new ReleaseException("The apps would not fetch this file. Is it really the program?");
-        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(program))!, "update.txt"), file);
+        if (!news.Sound) throw new ReleaseException("The apps would not fetch this file. Is it really the program?");
+        var list = JsonSerializer.SerializeToUtf8Bytes(news, UpdateJson.Default.UpdateNews);
+        var target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(program))!, "update.json");
+        File.WriteAllBytes(target, list);
+        File.WriteAllText(target + ".sig", UpdateSeal.Sign(key, list));
         return news;
     }
 }
