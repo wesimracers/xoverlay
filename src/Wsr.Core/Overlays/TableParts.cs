@@ -122,9 +122,9 @@ public static class TableParts
 
     /// <summary>
     /// A number with its trust: a quiet "~" in front of estimates, old and unknown ones in grey. When it is too long for its
-    /// column it is written smaller: without its end it could be taken for another one. Returns where it ends.
+    /// column it is written smaller: without its end it could be taken for another one.
     /// </summary>
-    public static int Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
+    public static void Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
     {
         if (trust == Trust.Unknown) text = Format.Missing;
         var about = trust == Trust.Estimated ? (int)MathF.Ceiling(style.Value.Measure("~")) + (style.Unit / 4) : 0;
@@ -134,7 +134,6 @@ public static class TableParts
         if (about > 0) list.Text(new Box(left - about, cell.Y, about, cell.Height), "~", style.Value, style.Theme.Label);
         if (about > 0 && align == TextAlign.Center) cell = cell with { X = cell.X + about, Width = cell.Width - about };
         list.Text(align == TextAlign.Left ? cell with { X = left, Width = cell.Width - about } : cell, text, font, style.Theme.ForTrust(trust, color), align);
-        return left + width;
     }
 
     /// <summary>Puts two texts together, a number and its unit: "24" and "L".</summary>

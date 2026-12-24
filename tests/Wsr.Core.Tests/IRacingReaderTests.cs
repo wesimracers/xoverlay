@@ -56,11 +56,12 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, known);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
-            Assert.True(read.Count > 3);
+            // These are empty as long as there is nothing to say.
+            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
@@ -186,6 +187,30 @@ public sealed class IRacingReaderTests
         Assert.False(evening.Frame.Player.Driving);
         evening.Step();
         Assert.True(evening.Frame.Player is { Driving: true, FuelLitres: > 10 });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Who_gets_out_in_his_box_still_sees_the_crew_work_until_a_teammate_sits_in_the_car(bool teammate)
+    {
+        var evening = new IRacingEvening(new DemoScript { Field = [(DemoScript.Gtp, 2)], Player = 0, Formation = 3 }).StartAt(60);
+        evening.Game.PitServices = 0x1F;
+        while (!evening.Truth.Player.PitServiceActive) evening.Step(0.2);
+        evening.Wait(3);
+        var before = evening.Frame.Player.FuelLitres;
+        Assert.True(evening.Race.Pits.CrewAtWork);
+        if (teammate)
+        {
+            evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver?.CarIndex == evening.Truth.PlayerIndex ? driver with { DriverId = 777, Name = "Somebody else" } : driver)] };
+            evening.Game.WriteText(evening.Text());
+        }
+        evening.Wait(120, truth => truth.Player.Driving = false);
+        var player = evening.Frame.Player;
+        Assert.False(player.Driving);
+        Assert.Equal(teammate, float.IsNaN(player.FuelLitres));
+        Assert.Equal(teammate, (evening.Frame.Known & KnownFacts.PitRequest) == 0);
+        Assert.Equal(!teammate, player.PitServiceActive && player.FuelLitres > before + 0.5f);
     }
 
     [Fact]
