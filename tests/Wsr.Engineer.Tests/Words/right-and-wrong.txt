@@ -190,3 +190,5 @@ en | no | You'd come out {stop.now_place}, {stop.now_ahead_gap_s} ahead of {stop
 en | yes | {ahead.gap_s} behind {ahead.name}, {behind.gap_s} ahead of {behind.name}.
 pt-BR | yes | Você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do {stop.now_ahead_car} e {stop.now_behind_gap_s} na frente do {stop.now_behind_car}.
 es-ES | yes | Saldrías {stop.now_place}, {stop.now_ahead_gap_s} detrás del {stop.now_ahead_car}.
+en | yes | You're not losing time to Moreau.
+en | no | You're not gaining on Moreau.

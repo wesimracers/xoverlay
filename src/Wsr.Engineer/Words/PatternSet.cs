@@ -7,7 +7,7 @@ internal readonly record struct Found<T>(T Meaning, int From, int To, int Parts)
     public bool Beats(Found<T> other) => (To - From, Parts).CompareTo((other.To - other.From, other.Parts)) > 0;
 }
 
-/// <summary>Patterns with a meaning each, kept by the first letters of their first word: every clause is held against a thousand of them.</summary>
+/// <summary>Patterns with a meaning each, kept by the first letters of their first word: every clause is held against a few thousand of them.</summary>
 internal sealed class PatternSet<T> where T : struct, Enum
 {
     private const int KeyLength = 3;

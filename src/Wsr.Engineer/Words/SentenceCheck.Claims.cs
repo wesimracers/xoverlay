@@ -37,13 +37,13 @@ public sealed partial class SentenceCheck
             var who = ActorOf(clause, from, to) is not Actor.Nobody and var actor ? actor : before;
             var claim = Resolve(word, who, Find(clause, "him") is not null, cars, view);
             if (claim == Claim.None) continue;
+            var negated = IsNegated(clause, from);
             // "You're losing three tenths a lap to Moreau": the gap grows, or he is faster.
-            if (word is Claim.Gaining or Claim.Losing && Proves(who == Actor.Other == (word == Claim.Losing) ? Claim.MeFaster : Claim.HimFaster, cars)) continue;
+            if (word is Claim.Gaining or Claim.Losing && !negated && Proves(who == Actor.Other == (word == Claim.Losing) ? Claim.MeFaster : Claim.HimFaster, cars)) continue;
             var group = GroupOf(claim);
             var evidence = _facts.Entries.Where(entry => (entry.Proves & group) != 0 && Concerns(entry, claim, cars)).ToList();
             var proven = evidence.Exists(entry => (entry.Proves & claim) != 0);
             var opposite = evidence.Find(entry => (entry.Proves & claim) == 0);
-            var negated = IsNegated(clause, from);
             if (negated ? opposite is not null || evidence.Count == 0 && (claim & NeedsNoProof) != 0 : proven && (opposite is null || cars != 0 || (claim & AboutOneCar) == 0)) continue;
             if (evidence.Count == 0 && (claim & NeedsNoProof) != 0) continue;
             problems.Add(new Problem(ProblemKind.Claim, words, proven && !negated ? "Say which car this is about."
