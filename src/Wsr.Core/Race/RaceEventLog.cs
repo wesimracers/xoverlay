@@ -26,7 +26,7 @@ public enum RaceEventKind : byte
     PositionGained, PositionLost,
     /// <summary>The car turned in from the track. Comes when it is sure, at most 5 s later.</summary>
     PitEntered,
-    /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, Before = seconds standing.</summary>
+    /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, NaN when we did not see it come in; Before = seconds standing.</summary>
     PitExited,
     /// <summary>From wet to dry tyres or back at a stop we saw, told by <see cref="TyreBook"/>. Value and Before = <see cref="TyreKind"/>.</summary>
     TyreKindChanged,
@@ -43,7 +43,16 @@ public enum RaceEventKind : byte
     /// <summary>Another person drives the same car.</summary>
     DriverChanged,
     // The player
-    IncidentPoints, NearMiss, OffTrack, DriverMark, BlueFlag, ClosingFast, SetupChanged,
+    /// <summary>An incident of the player. Value = points added, NaN where the game has none (LMU, rFactor 2); Other = the other car when the game says it. In iRacing one incident can cost points several times. The whole record: <see cref="IncidentBook.Session"/>.</summary>
+    IncidentPoints,
+    /// <summary>A close call, told when it is over: some seconds later. It is the newest record in <see cref="IncidentBook.Session"/>.</summary>
+    NearMiss,
+    /// <summary>The player has been off the track for 0.3 s.</summary>
+    OffTrack,
+    DriverMark, BlueFlag,
+    /// <summary>The alarm begins: once, also when several cars are in it. Other = the car ahead, Value = seconds to it.</summary>
+    ClosingFast,
+    SetupChanged,
     /// <summary>Other = (int)<see cref="InCarControl"/>, Value and Before = its setting. Once when the driver has stopped turning.</summary>
     ControlChanged,
     /// <summary>Less than two laps left and the flag is farther away. Other = (int)<see cref="ResourceKind"/>, Value = laps.</summary>
@@ -155,11 +164,15 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         WatchControls(me, player);
     }
 
-    /// <summary>In the garage the games show other numbers, so a control counts only after five seconds of driving.</summary>
+    /// <summary>In the garage the games show other numbers and a new setup brings its own, so we compare only what is seen from five seconds of driving on.</summary>
     private void WatchControls(int me, PlayerSample player)
     {
         if (!player.Driving) _drivingSince = double.NaN;
-        else if (double.IsNaN(_drivingSince)) _drivingSince = Race.Now;
+        else if (double.IsNaN(_drivingSince))
+        {
+            _drivingSince = Race.Now;
+            Array.Clear(_controls);
+        }
         if (!(Race.Now - _drivingSince > 5)) return;
         for (var i = 0; i < _controls.Length; i++)
         {
@@ -187,15 +200,16 @@ internal struct Steady<T> where T : struct, IEquatable<T>
 {
     private T _next;
     private double _since;
-    private bool _known;
 
+    /// <summary>A value has been taken.</summary>
+    public bool Known { get; private set; }
     public T Value { get; private set; }
 
     /// <summary>True once when the value has really changed. The first value is no change.</summary>
     public bool Take(T value, double clock, double seconds, out T before)
     {
         before = Value;
-        if (!_known) (_known, Value, _next, _since) = (true, value, value, clock);
+        if (!Known) (Known, Value, _next, _since) = (true, value, value, clock);
         if (!value.Equals(_next)) (_next, _since) = (value, clock);
         if (value.Equals(Value) || clock - _since < seconds) return false;
         Value = value;

@@ -28,8 +28,10 @@ public struct TrafficItem
     public float Metres;
     /// <summary>Seconds until they are side by side, NaN when they will not meet within a minute.</summary>
     public float MeetsIn;
-    /// <summary>Place on the lap where they meet, NaN when unknown. To show or say it: <see cref="TrackModel.PlaceAt"/>.</summary>
+    /// <summary>Place on the lap where they meet, NaN when unknown.</summary>
     public float MeetsAt;
+    /// <summary>Corner number of that place, 0 when on a straight or unknown.</summary>
+    public int MeetsCorner;
     /// <summary>The place may be named: it is less than eight seconds away, and forecasts like this one have been right often enough. That of a car that stands is known.</summary>
     public bool PlaceSure;
     public HazardKind Hazard;
@@ -194,7 +196,8 @@ public sealed class TrafficRadar : RaceModule
         group.Mixed |= !Race.SameClass(group.Car, car);
     }
 
-    private static void Forecast(ref TrafficItem item, float seconds, float place, bool sure) => (item.MeetsIn, item.MeetsAt, item.PlaceSure) = (seconds, place, sure);
+    private void Forecast(ref TrafficItem item, float seconds, float place, bool sure) =>
+        (item.MeetsIn, item.MeetsAt, item.MeetsCorner, item.PlaceSure) = (seconds, place, Race.Track.CornerAt(place)?.Number ?? 0, sure);
 
     private void FindHazards(int me)
     {
