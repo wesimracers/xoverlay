@@ -199,6 +199,25 @@ public sealed class LapsNewsTests
     }
 
     [Fact]
+    public void Another_setup_and_another_driver_are_told_once()
+    {
+        var stage = LapsStage.Started(2);
+        stage.Run(10);
+        void Show(int count, string driver) => stage.Info = stage.Info with
+        {
+            Version = stage.Info.Version + 1, Setup = new SetupSheet("car", "race", count, new Dictionary<string, string>()), Drivers = [stage.Info.Drivers[0], stage.Info.Drivers[1]! with { Name = driver }],
+        };
+        Show(3, "Driver 1");        // the first sheet is no change
+        stage.Run(5);
+        Assert.Equal(0, stage.Count(RaceEventKind.SetupChanged) + stage.Count(RaceEventKind.DriverChanged));
+        Show(4, "Somebody else");
+        stage.Run(5);
+        Show(4, "Somebody else");
+        stage.Run(5);
+        Assert.Equal((1, 1, 1), (stage.Count(RaceEventKind.SetupChanged), stage.Count(RaceEventKind.DriverChanged), stage.Count(RaceEventKind.DriverChanged, 1)));
+    }
+
+    [Fact]
     public void A_setting_changed_in_the_garage_is_no_turn_of_a_dial()
     {
         var stage = new LapsStage(1, SessionKind.Practice, at: 0.2, phase: SessionPhase.Racing);

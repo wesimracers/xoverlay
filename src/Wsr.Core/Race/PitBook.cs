@@ -312,7 +312,10 @@ public sealed class PitBook : RaceModule
         return float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
     }
 
-    /// <summary>iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. An empty list = the work is done.</summary>
+    /// <summary>
+    /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. The work is done
+    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is.
+    /// </summary>
     private void WatchCrew(int me, PlayerSample player)
     {
         var known = (Frame.Known & KnownFacts.PitRequest) != 0;
@@ -320,8 +323,7 @@ public sealed class PitBook : RaceModule
         if (!known) _changed = null;        // somebody else of the team sits in the car
         else if (player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
         _wanted = wishes;
-        var repairs = player is { InPitStall: true, RepairSeconds: > 0 };
-        var working = repairs || (player.PitServiceActive && (wishes != 0 || !known));
+        var working = player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {

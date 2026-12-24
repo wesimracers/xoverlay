@@ -364,6 +364,21 @@ public sealed class LapsPitTests
     }
 
     [Fact]
+    public void The_crew_is_done_when_the_game_says_so_although_a_wish_is_left()
+    {
+        // A quick repair was on the list, but there is nothing to repair.
+        var stage = LapsStage.Started(1);
+        var (wishes, status) = (PitService.Fuel | PitService.FastRepair, PitStallStatus.InProgress);
+        stage.Known = KnownFacts.PitRequest;
+        stage.Cockpit = player => (player.PitRequest, player.PitServiceActive, player.InPitStall, player.StallStatus) = (wishes, stage.Cars[0].Stands, stage.Cars[0].Stands, status);
+        stage.RunTo(2.5);
+        stage.Stop(0, 30, () => (wishes, status) = (PitService.FastRepair, PitStallStatus.Complete));
+        stage.Run(3);
+        Assert.Equal(15, stage.Pits(0).Stops[0].WaitSeconds, 0.2);
+        Assert.Equal(15, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.2);
+    }
+
+    [Fact]
     public void A_repair_known_before_the_box_is_not_work_yet()
     {
         var stage = LapsStage.Started(1);

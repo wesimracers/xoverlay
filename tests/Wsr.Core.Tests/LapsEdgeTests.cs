@@ -540,6 +540,7 @@ public sealed class LapsEdgeTests
             Assert.InRange(stage.Events.Count, 2, 200);
         }
         Util.Log.Written -= Listen;
-        lock (problems) Assert.Empty(problems.Where(text => text.Contains("Book", StringComparison.Ordinal) || text.Contains("Tracker", StringComparison.Ordinal) || text.Contains("Status", StringComparison.Ordinal) || text.Contains("Events", StringComparison.Ordinal)));
+        string[] ours = [nameof(SessionTracker), nameof(LapBook), nameof(PitBook), nameof(CarStatusBoard), nameof(RaceEventLog)];
+        lock (problems) Assert.DoesNotContain(problems, text => ours.Any(name => text.Contains(name + ":", StringComparison.Ordinal)));
     }
 }

@@ -113,8 +113,11 @@ public sealed class CarStatusBoard : RaceModule
         if (sample.InWorld) state.AwayFrom = double.NaN;
         else if (double.IsNaN(state.AwayFrom)) state.AwayFrom = now;
         WatchRetirement(car, ref state, sample, running);
-        if (!sample.InWorld) return;
-
+        if (!sample.InWorld)
+        {
+            state.Pace = float.NaN;
+            return;
+        }
         WatchPenalties(car, ref state, sample, back);
         state.Ran |= running && !Race.Pits[car].InLane;
         WatchStop(car, ref state, sample, running);

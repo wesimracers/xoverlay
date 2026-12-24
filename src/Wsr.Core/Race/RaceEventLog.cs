@@ -25,7 +25,7 @@ public enum RaceEventKind : byte
     PositionGained, PositionLost,
     /// <summary>The car turned in from the track. Comes when it is sure, at most 5 s later.</summary>
     PitEntered,
-    /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, Before = seconds standing.</summary>
+    /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, NaN when we did not see it come in; Before = seconds standing.</summary>
     PitExited,
     /// <summary>From wet to dry tyres or back at a stop. Value and Before = <see cref="TyreKind"/>.</summary>
     TyreKindChanged,
