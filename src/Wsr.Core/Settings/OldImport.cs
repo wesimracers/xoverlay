@@ -3,6 +3,7 @@ using System.Text.Json;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Settings;
 
@@ -75,6 +76,17 @@ public static class OldImport
         ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"),
     ];
 
+    /// <summary>What starts anew here, with its old start values: whoever had changed it should know.</summary>
+    private static readonly (string Settings, string InWords, (string Name, double Start)[] Values)[] NotTaken =
+    [
+        ("alert_settings", "the order of the alerts", [("priority_alert", 1), ("priority_yellow", 2), ("priority_dirty", 3), ("priority_blue", 4)]),
+        ("tyre_settings", "the tyre temperatures", [("cold_temp", 60), ("warm_temp", 75), ("ideal_high", 95), ("hot_temp", 105)]),
+        ("input_settings", "the length of the input trace", [("window_seconds", 12)]),
+    ];
+
+    /// <summary>Allowed as long as the driver had not made a list of his own: name and program.</summary>
+    private const string AllowedFromTheStart = "Apple Music:AppleMusic,Notes:Microsoft.Notes,Notepad:Notepad,Snipping Tool:SnippingTool,Windows PowerShell:powershell,PowerShell:pwsh,Console windows:conhost,OpenConsole:OpenConsole,Windows Terminal:WindowsTerminal";
+
     /// <param name="into">Is changed: everything else in it stays as it is.</param>
     /// <param name="overlays">The overlays of this app; settings for others are kept for a later version.</param>
     /// <param name="screens">The monitors as they are now, the one with the game first.</param>
@@ -89,6 +101,8 @@ public static class OldImport
             TakeRaceRules(old, into.Race, taken);
             TakeProtection(Child(old, "race_protection"), into.Shield, taken, left);
             TakeGarageCover(old, into.Stream, taken);
+            var anew = NotTaken.Where(entry => entry.Values.Any(value => (Number(Child(old, entry.Settings), value.Name) ?? value.Start) != value.Start)).Select(entry => entry.InWords).ToArray();
+            if (anew.Length > 0) left.Add($"Not taken over: {Format.List(anew)}.");
             if (Text(Child(old, "heart_settings"), "widget_url").Length > 0) left.Add("Heart rate: connect Pulsoid once more.");
             if (Flag(Child(Child(old, "windows"), "racechat"), "enabled") == true) left.Add("Race chat: sign in once more. The old sign-ins work only in the old app.");
         }
@@ -100,13 +114,14 @@ public static class OldImport
 
     // ---- look ----
 
+    /// <summary>The font size at which digits are as tall as they were in the old font, Consolas, at this many points.</summary>
+    private static float PixelsOf(double points, Screen screen) => (float)points * (96 / 72f) * screen.Scale * (0.64f / 0.7f);
+
     /// <summary>Text is at least as large as it was, and never smaller than what is easy to read from the driver's seat.</summary>
     private static void TakeLook(JsonElement old, LookSettings look, Screen screen)
     {
         var ui = Child(old, "ui");
-        const float pointsToPixels = 96 / 72f, digitsOfConsolas = 0.64f / 0.7f;
-        if (Number(ui, "font_size") is { } points and > 0 and < 100)
-            look.TextSize = MathF.Round(Math.Clamp((float)points * pointsToPixels * screen.Scale * digitsOfConsolas / screen.ValuePixels(look), 1, 2) * 20) / 20;
+        if (Number(ui, "font_size") is { } points and > 0 and < 100) look.TextSize = MathF.Round(Math.Clamp(PixelsOf(points, screen) / screen.ValuePixels(look), 1, 2) * 20) / 20;
         if (Text(ui, "font_family") is { Length: > 0 and < 64 } font && font != "Consolas") look.Font = font;
         // Rows follow the text by themselves now. Only somebody who had set them wanted them closer or wider.
         const double usual = 18 / 10.0;
@@ -132,7 +147,9 @@ public static class OldImport
             count++;
             settings.On = Flag(window, "enabled") ?? true;
             settings.ShowInGarage = Flag(window, "show_in_garage") ?? settings.ShowInGarage;
-            if (Number(window, "font_size") is { } own and > 0) settings.TextSize = Math.Clamp(MathF.Round((float)(own / globalPoints), 2), 0.6f, 2);
+            // A smaller one stays smaller than the others. A larger one gets the size it had, unless that is reached already.
+            if (Number(window, "font_size") is { } own and > 0)
+                settings.TextSize = Math.Clamp(MathF.Round(own < globalPoints ? (float)(own / globalPoints) : Math.Max(1, PixelsOf(own, screens[0]) / (screens[0].ValuePixels(into.Look) * into.Look.TextSize)), 2), 0.6f, 2);
             switch (Place(window, known, rowHeight, spec, settings, screens))
             {
                 case true: moved++; break;
@@ -143,7 +160,7 @@ public static class OldImport
         foreach (var (group, name, start, overlay, option) in Options)
             if (overlays.FirstOrDefault(spec => spec.Id == overlay) is { } spec && Number(Child(old, group), name) is { } value && value != start) TakeOption(spec, option, value, into.EditOverlay(spec));
         if (count > 0) taken.Add($"{(count == 1 ? "1 overlay: whether it is on" : $"{count} overlays: which are on")}{(moved > 0 ? ", and the places on the screen" : "")}");
-        if (columns.Count > 0) taken.Add($"Your columns in {string.Join(" and ", columns)}");
+        if (columns.Count > 0) taken.Add($"Your columns in {Format.List(columns)}");
         if (outside.Count > 0) left.Add($"{string.Join(", ", outside)}: the old place is outside of your screens now, so {(outside.Count == 1 ? "it has its" : "they have their")} start place.");
     }
 
@@ -164,7 +181,7 @@ public static class OldImport
             var scale = (screen ?? screens[0]).Scale;
             (settings.Width, settings.Height) = ((int)(width * scale), (int)(height * scale));
         }
-        if (x == known.X && y == known.Y) return null;
+        if (IsStartPlace(x, y, width, known, screens.FirstOrDefault(monitor => monitor.Primary) ?? screens[0])) return null;
         if (screen is null) return false;
         var area = screen.Area;
         var place = new Box(area.X + (int)((x - area.X) * screen.Scale), area.Y + (int)((y - area.Y) * screen.Scale), (int)(width * screen.Scale), (int)(seen * screen.Scale));
@@ -175,7 +192,21 @@ public static class OldImport
             x >= monitor.Area.X && y >= monitor.Area.Y && x < monitor.Area.X + (monitor.Area.Width / monitor.Scale) && y < monitor.Area.Y + (monitor.Area.Height / monitor.Scale);
     }
 
-    /// <summary>Order, headings and widths, but only when the driver had changed the columns at all. Returns true when he had.</summary>
+    /// <summary>
+    /// The old app moved windows too: its first start pushed all of them into the screen, and Relative and Standings grew to
+    /// the left when their columns needed it. Such a place is no choice of the driver.
+    /// </summary>
+    private static bool IsStartPlace(double x, double y, double width, OldWindow known, Screen main)
+    {
+        var left = Math.Clamp(known.X, 0, Math.Max(0, (main.Work.Width / main.Scale) - known.Width));
+        var top = Math.Clamp(known.Y, 0, Math.Max(0, (main.Work.Height / main.Scale) - known.Height));
+        return Math.Abs(y - top) <= 1 && (Math.Abs(x - left) <= 1 || Math.Abs(x - Math.Max(0, left + known.Width - width)) <= 1);
+    }
+
+    /// <summary>
+    /// Order, headings and widths, but only when the driver had changed which columns there are; of headings alone only the
+    /// headings. Returns true when something came along.
+    /// </summary>
     private static bool TakeColumns(JsonElement group, OldWindow known, OverlaySpec spec, OverlaySettings settings)
     {
         if (known.Columns.Length == 0 || !group.TryGet("columns", out var list) || list.ValueKind != JsonValueKind.Array) return false;
@@ -192,16 +223,19 @@ public static class OldImport
             same &= at < start.Length && start[at].Id == id && (on == usual.On || id == "num");
             at++;
             if (New(id, spec) is not { } now || columns.Exists(done => done.Id == now.Id)) continue;
-            var label = Text(column, "label");
+            // Headings were always shown in capitals, and one that was emptied became the id.
+            var label = Text(column, "label").ToUpperInvariant();
             var width = Number(column, "width") ?? 0;
-            // The seconds on the road were broken there, so many drivers had switched them off. They are the point of this overlay.
             columns.Add(new ColumnSettings
             {
-                Id = now.Id, On = on || now.Id == "interval", Header = label == usual.Label || label.Length > 12 ? "" : label,
-                Digits = usual.Width > 0 && width > 0 && Math.Abs(width - usual.Width) > 2 ? Math.Clamp(MathF.Round((float)(now.Digits * width / usual.Width), 1), 1, 60) : 0,
+                // The seconds on the road were broken there, so many drivers had switched them off. They are the point of this overlay.
+                Id = now.Id, On = on || now.Id == "interval", Header = label == usual.Label?.ToUpperInvariant() || label == id.ToUpperInvariant() || label.Length > 12 ? "" : label,
+                // A narrower one fitted the old font, here it would cut off numbers. The car number was widened by the old app itself.
+                Digits = usual.Width > 0 && id != "num" && width > usual.Width + 2 ? Math.Min(MathF.Round((float)(now.Digits * width / usual.Width), 1), 60) : 0,
             });
         }
-        if (same || columns.Count == 0) return false;
+        if (same) columns = [.. spec.Columns.Select(now => new ColumnSettings { Id = now.Id, On = now.OnByDefault, Header = columns.Find(column => column.Id == now.Id)?.Header ?? "" }).Where(column => column.Header.Length > 0)];
+        if (columns.Count == 0) return false;
         settings.Columns = columns;
         return true;
     }
@@ -255,16 +289,19 @@ public static class OldImport
         if (old.ValueKind != JsonValueKind.Object) return;
         shield.On = Flag(old, "enabled") ?? shield.On;
         shield.LockFocus = Flag(old, "focus_timeout") ?? shield.LockFocus;
-        shield.MovePopupsToOtherMonitor = Flag(old, "redirect_always") ?? shield.MovePopupsToOtherMonitor;
         shield.BlockAll = Flag(old, "block_elevation") ?? shield.BlockAll;
-        if (Text(old, "alert_monitor") is { Length: > 0 } monitor && monitor != "auto") shield.OtherMonitor = monitor;
+        if (old.TryGet("alert_monitor", out var target) && target.ValueKind == JsonValueKind.String)
+        {
+            // Empty was "hide them". The switch "redirect_always" was something else: also without a game.
+            var monitor = target.GetString()!;
+            (shield.MovePopupsToOtherMonitor, shield.OtherMonitor) = (monitor.Length > 0, monitor == "auto" ? "" : monitor);
+        }
         shield.OwnActionGrace = Within(old, "input_grace_ms", 0, 15000, shield.OwnActionGrace * 1000) / 1000;
-        if (old.TryGet("allowed_apps", out var apps) && apps.ValueKind == JsonValueKind.Array)
-            foreach (var app in apps.EnumerateArray())
-            {
-                var allowed = new AllowedApp { Name = Text(app, "label"), Process = Text(app, "process"), Path = Text(app, "path") };
-                if ((allowed.Process.Length > 0 || allowed.Path.Length > 0) && !shield.AllowedApps.Exists(known => known.Process == allowed.Process && known.Path == allowed.Path)) shield.AllowedApps.Add(allowed);
-            }
+        IEnumerable<AllowedApp> apps = old.TryGet("allowed_apps", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(app => new AllowedApp { Name = Text(app, "label"), Process = Text(app, "process"), Path = Text(app, "path") })
+            : AllowedFromTheStart.Split(',').Select(text => text.Split(':')).Select(parts => new AllowedApp { Name = parts[0], Process = parts[1] });
+        foreach (var app in apps)
+            if ((app.Process.Length > 0 || app.Path.Length > 0) && !shield.AllowedApps.Exists(known => known.Process == app.Process && known.Path == app.Path)) shield.AllowedApps.Add(app);
         taken.Add("The programs that may come to the front while you race");
         if (shield.On) left.Add("Notifications and security questions of Windows are not held back by this app. Its page Quiet says how to keep them away.");
     }

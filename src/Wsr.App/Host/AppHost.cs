@@ -218,7 +218,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
-            Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
+            Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
             ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };

@@ -46,34 +46,31 @@ public sealed class GeneralPage : Page
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))
         {
-            changed |= ui.Choice("Processor", ref settings.Limits.MaxCpuPercent, With(Processor, settings.Limits.MaxCpuPercent, "0.# \\%"), $"Now {app.Status.CpuPercent:F1} %. Above the limit the overlays update less often.");
-            changed |= ui.Choice("Memory", ref settings.Limits.MaxMemoryMb, With(Memory, settings.Limits.MaxMemoryMb, "0 MB"), $"{(app.Status.MemoryMb > 0 ? $"Now {app.Status.MemoryMb:F0} MB. " : "")}Above the limit the app gives back what it can spare.");
+            changed |= ui.Choice("Processor", ref settings.Limits.MaxCpuPercent, Ui.OrNow(Processor, settings.Limits.MaxCpuPercent, "0.# \\%"), $"Now {app.Status.CpuPercent:F1} %. Above the limit the overlays update less often.");
+            changed |= ui.Choice("Memory", ref settings.Limits.MaxMemoryMb, Ui.OrNow(Memory, settings.Limits.MaxMemoryMb, "0 MB"), $"{(app.Status.MemoryMb > 0 ? $"Now {app.Status.MemoryMb:F0} MB. " : "")}Above the limit the app gives back what it can spare.");
         }
         using (ui.Card("Recording"))
         {
             changed |= ui.Toggle("Keep the data of my races", ref settings.Recording.On, "Only on this PC. The review, the engineer and everything the app learns need it.");
-            if (settings.Recording.On) changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, With(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
+            if (settings.Recording.On) changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
         }
         using (ui.Card("About"))
         {
-            ui.Value("wesimracers", $"Version {typeof(GeneralPage).Assembly.GetName().Version?.ToString(3)}", help: "Free for everybody and open source (MIT licence).");
+            ui.Value("Version", typeof(GeneralPage).Assembly.GetName().Version?.ToString(3) ?? "", help: "Free for everybody and open source (MIT licence). The engineer is an AI, and so are its voices.");
             if (ui.Button("Project page", ButtonLook.Quiet)) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
-            if (ui.More("When something is wrong"))
+            if (ui.More())
             {
-                changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
-                if (ui.Button("Show the first start again"))
+                if (ui.Row("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", 110, out var place)
+                    && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Ask again"))
                 {
                     settings.General.FirstRunDone = false;
                     changed = true;
                 }
+                changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
             }
         }
         if (changed) app.Save(ui.SameStep);
     }
-
-    /// <summary>The usual choices, and the present value when somebody wrote another one into the file.</summary>
-    private static IReadOnlyList<(T, string)> With<T>((T Value, string)[] usual, T now, string format) where T : IFormattable =>
-        usual.Any(choice => choice.Value.Equals(now)) ? usual : [(now, now.ToString(format, null)), .. usual];
 
     private void DrawSharing(Ui ui, IAppModel app)
     {

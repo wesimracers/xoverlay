@@ -65,6 +65,11 @@ internal static class PageSheet
             return stage.Click(code.X - (int)(40 * at.Scale), code.Y + 10).Move(code.X, code.Bottom + (int)(60 * at.Scale));
         }),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
+        ("overlays-moving", at => Open(at, "Overlays", app =>
+        {
+            (app.Status, app.Settings.FixedLayout) = (app.Status with { Arranging = true }, "Night race");
+            app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race" });
+        }).Click("Normal layout").Click("Night race")),
         ("look", at => Open(at, "Look")),
         ("look-check", at => Open(at, "Look").Wait().ScrollTo("Not sure?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Not sure?")),
         ("race", at => Open(at, "Race")),
@@ -147,8 +152,8 @@ internal static class PretendOverlays
         yield return new Table(new() { Id = "tyres", Title = "Tyres", Purpose = "Temperature and tread of every tyre.", Rate = 1, InGarageByDefault = true, Columns = [new("left", "FL", "Left side", 9), new("right", "FR", "Right side", 9)] }, ["82 88 91|87 85 80", "90 93 96|95 91 88"], -1);
         yield return new Table(new() { Id = "map", Title = "Track map", Purpose = "Where is everybody?", Rate = 5, FreeSize = (220, 160) }, ["map"], -1);
         yield return new Table(new() { Id = "radar", Title = "Side warning", Purpose = "A car is beside you.", Rate = 10, FreeSize = (60, 120), SeeThrough = true }, ["side"], -1);
-        yield return new Table(new() { Id = "traffic", Title = "Traffic", Purpose = "Who comes from behind, and when?", Rate = 5, Columns = [new("class", "CLASS", "Class", 5), new("number", "#", "Car", 4), new("time", "IN", "Seconds until it is here", 5)] }, ["GTP|31|4.2", "GTP|10|6.0"], -1);
-        yield return new Table(new() { Id = "pit", Title = "Pit stop", Purpose = "Where will you come back?", Rate = 1, Columns = [new("lap", "LAP", "Lap", 4), new("place", "BACK", "Place after the stop", 6)] }, ["21|P9"], -1);
+        yield return new Table(new() { Id = "now", Title = "Now", Purpose = "The one thing that matters in this minute.", Rate = 5, OnByDefault = true, FreeSize = (300, 66) }, ["GTP 31 in 4 s, T9", "HOLD 35 s / 53 s"], -1);
+        yield return new Table(new() { Id = "strategy", Title = "Strategy", Purpose = "When to stop, and where you will come back.", Rate = 1, Columns = [new("plan", "PLAN", "Plan", 4), new("lap", "STOP", "Lap of the stop", 5), new("place", "BACK", "Place after the stop", 6)] }, ["A|L31|P9", "B|L27|P11"], 0);
         yield return new Table(new() { Id = "heart", Title = "Heart rate", Purpose = "Your pulse, for you and your viewers.", Rate = 1, SeeThrough = true, WorksWithoutGame = true, FreeSize = (120, 40) }, ["142"], -1);
         yield return new Table(new() { Id = "wind", Title = "Wind", Purpose = "Where does it push the car?", Rate = 2, SeeThrough = true, FreeSize = (96, 96) }, ["HEAD 18"], -1);
         yield return new Table(new() { Id = "engineer", Title = "Engineer", Purpose = "What the engineer said last, and what it proposes.", Rate = 2, FreeSize = (320, 60) }, ["Fuel is fine to lap 31."], -1);

@@ -53,6 +53,8 @@ public sealed class SettingsStore
             _undo.AddLast(_saved);
             if (_undo.Count > UndoSteps) _undo.RemoveFirst();
         }
+        // One step back must not ask the questions of the first start again.
+        if (Master.General.FirstRunDone && !_current.General.FirstRunDone) ForgetSteps();
         Publish(now);
     }
 

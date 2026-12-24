@@ -46,6 +46,18 @@ public sealed class PagesImportTests
         Assert.Equal(["1 overlay: whether it is on"], report.Taken);
     }
 
+    /// <summary>Its Relative and Standings grew to the left when a column needed room, and its first start pushed everything into the screen.</summary>
+    [Theory]
+    [InlineData("relative", 0, 180, 399, 1f)]
+    [InlineData("standings", 1110, 20, 610, 1f)]
+    [InlineData("standings", 1036, 20, 500, 1.25f)]
+    public void What_the_old_app_has_moved_by_itself_was_no_choice_of_the_driver(string name, int x, int y, int width, float scale)
+    {
+        var (settings, report) = Import($$$"""{"windows":{"{{{name}}}":{"x":{{{x}}},"y":{{{y}}},"width":{{{width}}},"height":166} } }""", screens: Monitor(scale: scale));
+        Assert.Equal(["1 overlay: whether it is on"], report.Taken);
+        Assert.NotEqual(Anchor.TopLeft, name == "relative" ? settings.Overlays[name].Anchor : Anchor.TopRight);
+    }
+
     [Fact]
     public void An_overlay_stays_in_its_corner_whatever_size_it_has_now()
     {
@@ -101,12 +113,34 @@ public sealed class PagesImportTests
             """);
         var columns = settings.Overlays["relative"].ColumnsInOrder(Relative).Where(column => settings.Overlays["relative"].Columns.Exists(chosen => chosen.Id == column.Spec.Id)).ToArray();
         Assert.Equal(["last", "number", "interval", "best"], columns.Select(column => column.Spec.Id));
-        Assert.Equal(["LAST", "Nr", "INT", "BEST"], columns.Select(column => column.Header));
+        // They were always shown in capitals.
+        Assert.Equal(["LAST", "NR", "INT", "BEST"], columns.Select(column => column.Header));
         Assert.Equal([14f, 4.2f, 5.8f, 7f], columns.Select(column => column.Digits));
         // The seconds on the road never worked there, so "off" was no choice.
         Assert.Equal([true, true, true, false], columns.Select(column => column.On));
         Assert.Equal("4", settings.Overlays["relative"].Options["ahead"]);
         Assert.Contains("Your columns in Relative", report.Taken);
+    }
+
+    [Fact]
+    public void Of_changed_headings_alone_only_the_headings_come_along()
+    {
+        var changed = OldColumns.Replace("\"LAST\"", "\"Runde\"", StringComparison.Ordinal).Replace("\"SDr\"", "\"ir\"", StringComparison.Ordinal);
+        var (settings, report) = Import($$$"""{"relative_settings":{"columns":[{{{changed}}}]},"windows":{"relative":{} } }""");
+        var (now, fresh) = (settings.Overlays["relative"].ColumnsInOrder(Relative), new OverlaySettings().ColumnsInOrder(Relative));
+        Assert.Equal(fresh.Select(column => (column.Spec.Id, column.On, column.Digits)), now.Select(column => (column.Spec.Id, column.On, column.Digits)));
+        Assert.Equal(["RUNDE"], now.Select(column => column.Header).Except(fresh.Select(column => column.Header)));
+        Assert.Contains("Your columns in Relative", report.Taken);
+    }
+
+    /// <summary>14 points were 17 pixels. 18.5 are easy to read on this monitor, and all overlays have them now.</summary>
+    [Fact]
+    public void A_table_with_larger_text_of_its_own_is_as_large_as_it_was_and_not_larger()
+    {
+        var screen = Monitor(width: 2560, height: 1440, pitch: 0.233f);
+        var (settings, _) = Import("""{"ui":{"font_size":10},"windows":{"relative":{"font_size":14},"rpm":{"font_size":8},"fuel":{"font_size":20}}}""", screens: screen);
+        Assert.Equal((1f, 0.8f), (settings.Overlays["relative"].TextSize, settings.Overlays["rpm"].TextSize));
+        Assert.Equal(20 * 96 / 72f * 0.914f, settings.Overlays["fuel"].TextSize * screen.ValuePixels(settings.Look), 0.2f);
     }
 
     [Theory]
@@ -162,6 +196,22 @@ public sealed class PagesImportTests
         Assert.Equal(["The programs that may come to the front while you race", "The garage cover for OBS, at the same address"], report.Taken);
         Assert.Contains(report.Left, line => line.Contains("not held back", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("\"alert_monitor\":\"\"", false, "")]
+    [InlineData("\"alert_monitor\":\"auto\",\"redirect_always\":false", true, "")] // That switch only said: also without a game.
+    [InlineData("\"alert_monitor\":\"X\",\"redirect_always\":false", true, "X")]
+    public void Pop_ups_go_where_they_went(string old, bool moves, string monitor)
+    {
+        var shield = Import($$$"""{"race_protection":{ {{{old}}} }}""").Settings.Shield;
+        Assert.Equal((moves, monitor), (shield.MovePopupsToOtherMonitor, shield.OtherMonitor));
+        // Who had made no list had the one of the old app.
+        Assert.Contains(shield.AllowedApps, app => app is { Name: "Apple Music", Process: "AppleMusic" });
+    }
+
+    [Fact]
+    public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the order of the alerts and the tyre temperatures."],
+        Import("""{"alert_settings":{"priority_alert":3,"flash_hz":9},"tyre_settings":{"cold_temp":60.0,"hot_temp":110},"input_settings":{"window_seconds":12}}""").Report.Left);
 
     [Theory]
     [InlineData("")]

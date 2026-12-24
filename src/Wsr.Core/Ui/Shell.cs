@@ -40,8 +40,9 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         }
         if (happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.Z } && !ui.Typing)
         {
+            var before = app.Settings;
             app.Undo();
-            ui.Toast("Last change undone");
+            ui.Toast(ReferenceEquals(before, app.Settings) ? "There is nothing to undo" : "Last change undone");
         }
         var side = ui.Px(212);
         list.Fill(new Box(0, 0, side, height), UiTheme.Side);

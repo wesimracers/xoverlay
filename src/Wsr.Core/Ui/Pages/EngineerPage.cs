@@ -88,9 +88,8 @@ public sealed class EngineerPage : Page
         if (engineer.On)
         {
             changed |= DrawWarning(ui, engineer);
-            DrawKeys(ui, app);
+            changed |= DrawKeys(ui, app, engineer);
             changed |= DrawManner(ui, app, engineer);
-            changed |= DrawPrivacy(ui, engineer);
             changed |= DrawCost(ui, app, engineer);
             using (ui.Card())
                 if (ui.More("Who does what, devices")) changed |= DrawCrew(ui, app, engineer);
@@ -109,12 +108,16 @@ public sealed class EngineerPage : Page
         return true;
     }
 
-    public const string WarningText = "The engineer reads, calculates and talks. It never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI among the "
-        + "software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using it in official races is your own decision.";
+    public const string WarningText = "The engineer is an AI, and so is its voice. It reads, calculates and talks. It never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI "
+        + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using it in official races is your own decision.";
+
+    /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
+    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell it the names of drivers", ref engineer.SendNames,
+        "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
 
     // ---- keys ----
 
-    private void DrawKeys(Ui ui, IAppModel app)
+    private bool DrawKeys(Ui ui, IAppModel app, EngineerSettings engineer)
     {
         var secrets = app.Service<ISecretStore>();
         var plan = app.Service<IPlanSignIn>();
@@ -131,7 +134,7 @@ public sealed class EngineerPage : Page
             {
                 if (ui.IconAt(Box.FromEdges(place.Right - ui.Px(32), place.Y, place.Right, place.Bottom), $"Remove the key of {service.Name}", Shapes.Trash)) _removing = service.Id;
             }
-            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger)) secrets.Write(service.Id, null);
+            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger) && !ui.Doubled) secrets.Write(service.Id, null);
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
         if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Its voice needs a key.", 220, out var end))
@@ -140,9 +143,10 @@ public sealed class EngineerPage : Page
             if (open) ui.Host.OpenLink("https://chatgpt.com/settings/usage");
             if (ui.ButtonAt(Box.FromEdges(end.X + manage + ui.Px(16), end.Y, end.Right, end.Bottom).Inset(0, (end.Height - ui.Px(32)) / 2), "Sign out")) plan.SignOut();
         }
-        if (ui.Filter.Length > 0 || (!first && !ui.More("Add another key"))) return;
+        var changed = !first && DrawNames(ui, engineer);
+        if (!ui.Matches("Add an API key", "ChatGPT Claude Gemini Grok sign in") || (!first && !ui.More("Add another key"))) return changed;
         _keyBox.Draw(ui, app);
-        if (plan.SignedIn) return;
+        if (plan.SignedIn) return changed;
         ui.Space(6);
         const string button = "Sign in with ChatGPT";
         var width = ui.ButtonWidth(button, -1);
@@ -152,6 +156,7 @@ public sealed class EngineerPage : Page
         var line = ui.Take(Math.Max(ui.Px(36), lines * ui.Px(18)));
         if (ui.ButtonAt(line with { Width = width, Height = ui.Px(34) }, button)) plan.Begin();
         using (ui.Column(new Box(line.Right - beside, line.Y + Math.Max(0, (ui.Px(34) - (lines * ui.Px(18))) / 2), beside, line.Height))) ui.Paragraph(about, UiTheme.Soft, ui.Small);
+        return changed;
     }
 
     // ---- how it talks ----
@@ -159,7 +164,9 @@ public sealed class EngineerPage : Page
     private static bool DrawManner(Ui ui, IAppModel app, EngineerSettings engineer)
     {
         using var card = ui.Card("How it talks");
-        var changed = ui.Choice("Voice", ref engineer.Voice.Provider, Offers(app, talks: true, automatic: false), VoiceCost(engineer));
+        var changed = ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], VoiceCost(engineer));
+        // Another company does not know them.
+        if (changed) (engineer.Voice.Model, engineer.VoiceName) = ("", "");
         changed |= ui.Choice("Language", ref engineer.Language, Languages);
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
@@ -167,7 +174,7 @@ public sealed class EngineerPage : Page
             engineer.TalkLevel switch { TalkLevel.Quiet => "Speaks first about once in five laps, and when something cannot wait.", TalkLevel.Talkative => "Speaks first up to once per lap.", _ => "Speaks first about once in two laps." });
         changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
             engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
-        if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0.5f, 4, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
+        if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0, 3, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
         foreach (var kind in engineer.SilentKinds.ToArray())
         {
             var words = string.Concat(kind.Select(letter => letter == '-' ? " " : char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : $"{letter}")).Trim();
@@ -208,21 +215,14 @@ public sealed class EngineerPage : Page
         return offers;
     }
 
-    private static bool DrawPrivacy(Ui ui, EngineerSettings engineer)
-    {
-        using var card = ui.Card("What the AI service gets to know");
-        return ui.Toggle("Names of drivers", ref engineer.SendNames,
-            "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
-    }
-
     // ---- money ----
 
     private static bool DrawCost(Ui ui, IAppModel app, EngineerSettings engineer)
     {
         var (session, month) = app.Service<IEngineerDesk>().Spent;
         using var card = ui.Card("Cost", "You pay the AI company directly, nothing to us.");
-        var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, SessionLimits, $"This session: ${session:F2}");
-        changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, MonthLimits, $"This month: ${month:F2}. At the limit it goes on with fixed sentences and the Windows voice.");
+        var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, Ui.OrNow(SessionLimits, engineer.SessionLimit, "$0.##"), $"This session: ${session:F2}");
+        changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, Ui.OrNow(MonthLimits, engineer.MonthlyLimit, "$0.##"), $"This month: ${month:F2}. At the limit it goes on with fixed sentences and the Windows voice.");
         if (ui.Filter.Length == 0 && ui.More("What it costs"))
             ui.Document("- An answer while you drive: less than one cent. A long talk about strategy or setup: a few cents.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
                 + "- Live voice of ChatGPT: about 30 cents for the same race, about $2.25 when it stays connected all the time.\n- With a ChatGPT plan thinking costs nothing extra.\nPrices of December 2026. The amounts above are counted by this app; the bill of the company is what counts.");
@@ -267,19 +267,22 @@ public sealed class EngineerPage : Page
 
 /// <summary>One of the AI companies a driver can have a key of.</summary>
 /// <param name="Id">As in the settings, and the name under which its key is stored.</param>
+/// <param name="KeyStarts">How its keys begin.</param>
 /// <param name="Note">What the driver must know when he uses its key.</param>
-internal sealed record AiService(string Id, string Name, string Does, string KeyPage, string KeyStart, string Note = "")
+internal sealed record AiService(string Id, string Name, string Does, string KeyPage, string[] KeyStarts, string Note = "")
 {
     public static readonly AiService[] All =
     [
-        new("openai", "ChatGPT", "Thinks, talks and listens", "https://platform.openai.com/settings/organization/api-keys", "sk-"),
-        new("anthropic", "Claude", "Thinks", "https://platform.claude.com/settings/keys", "sk-ant-"),
-        new("google", "Gemini", "Thinks, talks and listens", "https://aistudio.google.com/api-keys", "AIza", "Use a paid one: with a free key people at Google may read along, and it ends after 20 questions a day."),
-        new("xai", "Grok", "Thinks, talks and listens", "https://console.x.ai/team/default/api-keys", "xai-"),
+        new("openai", "ChatGPT", "Thinks, talks and listens", "https://platform.openai.com/settings/organization/api-keys", ["sk-"]),
+        new("anthropic", "Claude", "Thinks", "https://platform.claude.com/settings/keys", ["sk-ant-"]),
+        // Since May 2026 all new keys begin with "AQ.".
+        new("google", "Gemini", "Thinks, talks and listens", "https://aistudio.google.com/api-keys", ["AIza", "AQ."],
+            "Only from 18 years on, and in the EU, the UK and Switzerland only with a paid key. With a free one people at Google may read along, and it ends after a few questions a day."),
+        new("xai", "Grok", "Thinks, talks and listens", "https://console.x.ai/team/default/api-keys", ["xai-"]),
     ];
 
-    /// <summary>Whose key this looks like, null when it could be anybody's.</summary>
-    public static AiService? OwnerOf(string key) => All.Where(service => key.StartsWith(service.KeyStart, StringComparison.Ordinal)).MaxBy(service => service.KeyStart.Length);
+    /// <summary>Whose key this looks like, null when it could be anybody's. Keys of Claude begin like those of ChatGPT and go on, so the last one that fits is meant.</summary>
+    public static AiService? OwnerOf(string key) => All.LastOrDefault(service => service.KeyStarts.Any(start => key.StartsWith(start, StringComparison.Ordinal)));
 }
 
 /// <summary>One box for the keys of all companies: it finds out whose key was pasted and stores it. The key is never shown again.</summary>
@@ -288,9 +291,12 @@ internal sealed class KeyBox
     /// <summary>A key that could be anybody's. Only here until the driver says whose it is.</summary>
     private string _strange = "";
 
+    /// <summary>A key is not stored yet, because only the driver knows whose it is.</summary>
+    public bool Waits => _strange.Length > 0;
+
     public void Draw(Ui ui, IAppModel app)
     {
-        if (_strange.Length > 0)
+        if (Waits)
         {
             ui.Paragraph("Whose key is this?");
             ui.Space(4);
@@ -304,9 +310,9 @@ internal sealed class KeyBox
         if (ui.TextBoxAt(ui.Take(ui.Px(36)), "Key", ref key, "Paste a key here. That is all it needs.", secret: true, most: 400))
         {
             key = key.Trim().Trim('"', '\'');
-            if (AiService.OwnerOf(key) is { } owner) Keep(ui, app, owner, key);
-            else if (key.Length >= 20 && !key.Contains(' ')) _strange = key;
-            else if (key.Length > 0) ui.Toast("That does not look like a key. Copy it again, all of it.");
+            if (!Ui.LooksLikeKey(key)) ui.Toast("That does not look like a key. Copy it again, all of it.");
+            else if (AiService.OwnerOf(key) is { } owner) Keep(ui, app, owner, key);
+            else _strange = key;
         }
         var line = ui.Take(ui.Px(36));
         const string before = "Get a key:";
@@ -323,6 +329,6 @@ internal sealed class KeyBox
     {
         app.Service<ISecretStore>().Write(service.Id, key);
         app.Service<IEngineerDesk>().TryKey(service.Id);
-        ui.Toast($"Key of {service.Name} saved. Your engineer is ready.");
+        ui.Toast($"Key of {service.Name} saved.");
     }
 }

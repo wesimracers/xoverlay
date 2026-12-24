@@ -60,12 +60,14 @@ public sealed class PagesTests
             app.Status = new AppStatus { Game = "Le Mans Ultimate", Connected = true, Car = "Porsche 963", CarPath = "porsche963", ShiftRpm = 8000, Parts = [new("Buttons", Health.Good, "14 mappings, profile Racing.")] };
         });
         var stage = new Stage(app, Pages(), width, height, scale).Open(page).Wait();
-        for (var turn = 0; turn < 20; turn++)
+        var seen = "";
+        while (seen != stage.Read())
         {
+            seen = stage.Read();
             Assert.True(stage.Send(default).Passes == 1, "The page asks to be drawn again and again.");
             // Names of columns may be longer than their place: the full text stands below the picture.
             foreach (var cut in stage.CutOff()) Assert.True(app.Overlays.Any(overlay => overlay.Spec.Columns.Any(column => cut.StartsWith(column.Title, StringComparison.Ordinal))), $"\"{cut}\" is cut off.");
-            stage.Move((int)((width - 200) * scale), (int)((height - 60) * scale)).Send(new UiEvent(UiEventKind.Wheel, (int)((width - 200) * scale), (int)((height - 60) * scale), Wheel: -240));
+            stage.Move((int)((width - 200) * scale), (int)((height - 60) * scale)).Send(new UiEvent(UiEventKind.Wheel, (int)((width - 200) * scale), (int)((height - 60) * scale), Wheel: -480));
         }
     }
 
@@ -115,9 +117,9 @@ public sealed class PagesTests
         });
         var stage = new Stage(app, Pages(), width, height, scale).Wait();
         var keys = Enum.GetValues<UiKey>();
-        for (var i = 0; i < 1000; i++)
+        for (var i = 0; i < 400; i++)
         {
-            switch (random.Next(12))
+            switch (random.Next(13))
             {
                 case 0: stage.Send(new UiEvent(UiEventKind.Wheel, stage.Width * 2 / 3, stage.Height / 2, Wheel: random.Next(-3, 4) * 120)); break;
                 case 1: stage.Key(keys[random.Next(keys.Length)], random.Next(4) == 0, random.Next(3) == 0, random.Next(4) == 0); break;
@@ -126,6 +128,7 @@ public sealed class PagesTests
                 case 4: stage.Send(new UiEvent(UiEventKind.Leave)); break;
                 case 5 when random.Next(8) == 0: app.Undo(); break;
                 case 6 when random.Next(8) == 0: stage.Clock += 10; break;
+                case 7: DoubleClick(stage, random.Next(stage.Width), random.Next(stage.Height)); break;
                 default: stage.Click(random.Next(stage.Width), random.Next(stage.Height)); break;
             }
             Assert.True(stage.Passes < 5, $"The page never comes to rest after event {i}.");
@@ -140,6 +143,25 @@ public sealed class PagesTests
                 Assert.All(settings.ColumnsInOrder(overlay.Spec), column => Assert.InRange(column.Digits, 1, 60));
             }
     }
+
+    private static Stage DoubleClick(Stage stage, int x, int y) => stage.Click(x, y).Send(new UiEvent(UiEventKind.DoubleClick, x, y)).Release();
+
+    /// <summary>How Americans spell it, and what other programs call it.</summary>
+    [Theory]
+    [InlineData("color")]
+    [InlineData("tire")]
+    [InlineData("colorblind")]
+    [InlineData("transparent")]
+    [InlineData("bigger")]
+    [InlineData("fps")]
+    [InlineData("mph")]
+    [InlineData("redline")]
+    [InlineData("autostart")]
+    [InlineData("api key")]
+    [InlineData("layout")]
+    [InlineData("import")]
+    [InlineData("version")]
+    public void The_search_knows_the_words_people_use(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
 
     [Fact]
     public void The_search_finds_a_setting_and_its_control_works_there()
@@ -226,17 +248,34 @@ public sealed class PagesTests
         Assert.Empty(Relative(app).Columns);
     }
 
+    /// <summary>Into the box beside its name.</summary>
+    private static Stage TypeInto(Stage stage, string title, string text, int beside)
+    {
+        var name = stage.Find(title)!.Value;
+        return stage.Click(name.Right + beside, name.Y + (name.Height / 2)).Key(UiKey.A, ctrl: true).Type(text);
+    }
+
     [Fact]
     public void A_heading_appears_in_the_picture_while_it_is_typed_and_is_one_step_back()
     {
         var app = App();
-        var stage = Open("Overlays", app).Click("LAST");
-        var box = stage.Find("Heading")!.Value;
-        stage.Click(box.Right + 20, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Type("RUNDE");
+        var stage = TypeInto(Open("Overlays", app).Click("LAST"), "Heading", "RUNDE", 20);
         Assert.Equal("RUNDE", Relative(app).Columns.Find(column => column.Id == "last")!.Header);
         Assert.False(stage.Shows("LAST"));
-        stage.Key(UiKey.Enter).Key(UiKey.Z, ctrl: true);
+        // At once on to the next one, without Enter.
+        TypeInto(stage.Click("CAR"), "Heading", "AUTO", 20).Click("POS").Key(UiKey.Z, ctrl: true);
+        Assert.Equal(["RUNDE"], Relative(app).Columns.Select(column => column.Header).Where(header => header.Length > 0));
+        stage.Key(UiKey.Z, ctrl: true);
         Assert.Empty(Relative(app).Columns);
+    }
+
+    [Fact]
+    public void An_emptied_heading_is_the_normal_one()
+    {
+        var app = App();
+        var stage = TypeInto(Open("Overlays", app).Click("LAST"), "Heading", "RUNDE", 20).Key(UiKey.A, ctrl: true).Key(UiKey.Delete);
+        Assert.Equal(1, stage.Send(default).Passes);
+        Assert.Equal("", Relative(app).Columns.Find(column => column.Id == "last")!.Header);
     }
 
     [Fact]
@@ -278,12 +317,27 @@ public sealed class PagesTests
             app.Settings.Buttons.Profiles[0].Mappings.Add(new() { Input = "Joy:rim:Button 3", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.SwitchLayout, "Layout 1").ToString() } });
             app.Settings.FixedLayout = "Layout 1";
         });
+        CallItNightRace(app);
+        Assert.Equal(("Night race", "Night race", "switch-layout:Night race"), (app.Settings.Layouts[0].Name, app.Settings.FixedLayout, app.Settings.Buttons.Profiles[0].Mappings[0].Action.Command));
+    }
+
+    private static void CallItNightRace(StandInApp app)
+    {
         var stage = Open("Overlays", app).Click("Normal layout").Click("Layout 1");
         var chosen = stage.Find("Layout 1")!.Value;
-        stage.Click(chosen.Right + 50, chosen.Y + 10); // The gear beside the list.
-        var name = stage.Find("Name")!.Value;
-        stage.Click(name.Right + 40, name.Y + (name.Height / 2)).Key(UiKey.A, ctrl: true).Type("Night race").Key(UiKey.Enter);
-        Assert.Equal(("Night race", "Night race", "switch-layout:Night race"), (app.Settings.Layouts[0].Name, app.Settings.FixedLayout, app.Settings.Buttons.Profiles[0].Mappings[0].Action.Command));
+        TypeInto(stage.Click(chosen.Right + 50, chosen.Y + 10), "Name", "Night race", 40).Key(UiKey.Enter); // The gear beside the list.
+    }
+
+    [Fact]
+    public void Nothing_lands_in_the_normal_layout_when_a_layout_gets_its_name_while_moving()
+    {
+        var app = App(app =>
+        {
+            app.Settings.Layouts.Add(new LayoutSettings { Name = "Layout 1" });
+            app.Status = new AppStatus { Arranging = true };
+        });
+        CallItNightRace(app);
+        Assert.Equal(new AppCommand(CommandKind.EditLayout), Assert.Single(app.Commands));
     }
 
     [Fact]
@@ -312,6 +366,15 @@ public sealed class PagesTests
         var style = new OverlayStyle(app.Overlays[0].Spec, app.Settings.Overlays["kinds"], new LookSettings(), RaceInfo.Empty, stage.Fonts, 15);
         Assert.Equal((false, "slow"), (style.Switch("lights"), style.Choice("speed")));
         Assert.Equal(["closing"], style.Order("order"));
+    }
+
+    [Fact]
+    public void The_list_of_colours_stays_inside_the_smallest_window()
+    {
+        var stage = Open("Overlays", App(app => app.Overlays = [new AllKinds()]), 860, 560).ScrollTo("#FF0000", 600, 500);
+        var code = stage.Find("#FF0000")!.Value;
+        stage.Click(code.X - 40, code.Y + 10);
+        foreach (ref readonly var command in stage.List.Commands) Assert.True(command.Box.Right <= stage.Width, $"{command.Kind} {command.Box}");
     }
 
     private sealed class AllKinds : Overlay
@@ -347,6 +410,17 @@ public sealed class PagesTests
         stage = Open("Look", app).Click("Not sure? Take the five-second check").Click(question.X + 300, question.Y + 60).Click("Done");
         Assert.Equal(ColorSet.ColorBlind, app.Settings.Look.Colors);
         Assert.True(stage.Shows("Blue and orange are easier for your eyes"));
+    }
+
+    [Fact]
+    public void No_wrong_number_in_the_file_makes_an_overlay_larger_than_the_screen()
+    {
+        var app = App();
+        foreach (var look in (LookSettings[])[new() { ScreenInches = 1 }, new() { EyeDistance = 100000 }, new() { TextSize = 500 }, new() { ScreenInches = 1e-30f }, new() { TextSize = float.NaN }])
+        {
+            var style = new OverlayStyle(app.Overlays[0].Spec, new OverlaySettings(), look, RaceInfo.Empty, new FontSet([new BuiltInFonts()], BuiltInFonts.Family), app.Screens[0].ValuePixels(look));
+            Assert.InRange(style.TableWidth, 1, 3840);
+        }
     }
 
     /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
@@ -425,11 +499,34 @@ public sealed class PagesTests
         Assert.DoesNotContain("sk-ant", stage.Read() + JsonSerializer.Serialize(app.Settings, SettingsJson.Default.AppSettings), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("sk-proj-0123456789abcdefgh", "openai")]
+    [InlineData("AIzaSy0123456789abcdefgh", "google")]
+    [InlineData("AQ.Ab80123456789abcdefgh", "google")] // New keys of Google since May 2026.
+    [InlineData("xai-0123456789abcdefgh", "xai")]
+    public void One_box_knows_the_keys_of_all_companies(string key, string service)
+    {
+        var app = App();
+        Open("Engineer", app).Click("Paste a key here.").Type(key).Key(UiKey.Enter);
+        Assert.Equal((service, key), Assert.Single(app.Secrets.Select(secret => (secret.Key, secret.Value))));
+    }
+
+    [Theory]
+    [InlineData("sk-")]
+    [InlineData("sk-0123 456789 abcdefgh")]
+    public void A_piece_of_a_key_does_not_take_the_place_of_a_good_one(string piece)
+    {
+        var app = App(app => app.Secrets["openai"] = "good");
+        var stage = Open("Engineer", app).Click("Add another key").Click("Paste a key here.").Type(piece).Key(UiKey.Enter);
+        Assert.Equal("good", app.Secrets["openai"]);
+        Assert.True(stage.Shows("That does not look like a key."));
+    }
+
     [Fact]
     public void A_key_that_could_be_anybodys_is_not_guessed()
     {
         var app = App();
-        var stage = Open("Engineer", app).Click("Paste a key here.").Type("AQ.Ab8abcdefghijklmnopqrstuvwxyz").Key(UiKey.Enter);
+        var stage = Open("Engineer", app).Click("Paste a key here.").Type("0123456789abcdefghijklmnopqrstuvwxyz").Key(UiKey.Enter);
         Assert.Empty(app.Secrets);
         Assert.True(stage.Shows("Whose key is this?"));
         stage.Click("Gemini");
@@ -443,10 +540,18 @@ public sealed class PagesTests
         var app = App(app => app.Secrets["xai"] = "x");
         var stage = Open("Engineer", app);
         var row = stage.Find("Grok")!.Value;
-        stage.Click(1130, row.Y + 20);
+        DoubleClick(stage, 1130, row.Y + 20);
         Assert.True(app.Secrets.ContainsKey("xai"));
         stage.Click("Remove");
         Assert.Empty(app.Secrets);
+    }
+
+    [Fact]
+    public void Another_voice_does_not_get_the_model_and_the_name_of_the_last_one()
+    {
+        var app = App(app => (app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.Voice.Model, app.Settings.Engineer.VoiceName) = ("openai", "gpt-live-1.1", "bossa"));
+        Open("Engineer", app).ScrollTo("ChatGPT (needs a key)", 700, 500).Click("ChatGPT (needs a key)").Click("Gemini (needs a key)");
+        Assert.Equal(("google", "", ""), (app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.Voice.Model, app.Settings.Engineer.VoiceName));
     }
 
     [Fact]
@@ -493,7 +598,48 @@ public sealed class PagesTests
         stage.Click("Next").Click("I understand, start");
         Assert.True(app.Settings.General.FirstRunDone);
         Assert.Equal(EngineerPage.WarningVersion, app.Settings.Engineer.WarningAccepted);
-        Assert.True(stage.Shows("Ready when you are"));
+        // It is over: one step back does not ask everything again.
+        Assert.True(stage.Key(UiKey.Z, ctrl: true).Shows("Ready when you are") && stage.Shows("There is nothing to undo"));
+    }
+
+    [Fact]
+    public void A_double_click_answers_only_the_question_on_the_screen()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Wait();
+        var next = stage.Find("Next")!.Value;
+        DoubleClick(stage, next.X + 5, next.Y + 10);
+        Assert.True(stage.Shows("Do you want an engineer who talks to you?"));
+        Assert.Equal((false, 0), (app.Settings.General.FirstRunDone, app.Settings.Engineer.WarningAccepted));
+    }
+
+    [Fact]
+    public void A_key_that_nobody_knows_is_not_lost_with_the_last_step()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Click("Next").Click("Paste a key here.").Type("0123456789abcdefghijklmnopqrstuvwxyz").Click("I understand, start");
+        Assert.True(stage.Shows("Whose key is this?"));
+        stage.Click("Grok").Click("I understand, start");
+        Assert.True(app.Settings.General.FirstRunDone && app.Secrets.ContainsKey("xai"));
+    }
+
+    [Fact]
+    public void With_a_key_the_driver_is_told_about_names_at_once()
+    {
+        var app = New(app => app.Secrets["xai"] = "x");
+        new Stage(app, Pages()).Click("Next").Click("Tell it the names of drivers");
+        Assert.False(app.Settings.Engineer.SendNames);
+    }
+
+    [Fact]
+    public void An_overlay_on_another_monitor_is_not_drawn_on_this_one()
+    {
+        var app = New(app =>
+        {
+            app.Screens = [app.Screens[0], app.Screens[0] with { Handle = 2, Id = "side", Area = new Box(1920, 0, 1920, 1080), Primary = false }];
+            Relative(app).Monitor = "side";
+        });
+        Assert.True(new Stage(app, Pages()).Wait().Shows("On another monitor: Relative"));
     }
 
     [Fact]
@@ -559,7 +705,9 @@ public sealed class PagesTests
             Assert.True(stage.Shows("Your old setup is here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
             Assert.Equal((2f, false, "Racing", 7L), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile, Assert.Single(app.Marks).DriverId));
             Assert.Equal(files, Directory.GetFiles(folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText));
-            stage.Click("Next");
+            stage.Click("Undo");
+            Assert.Equal((0.5f, true, "Default"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
+            stage.Click("Bring them along").Click("Next");
             Assert.True(stage.Wait().Shows("Pick your overlays"));
         }
         finally

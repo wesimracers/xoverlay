@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
@@ -39,6 +40,8 @@ public sealed record AppStatus
 {
     public static readonly AppStatus Empty = new();
 
+    public Sim Sim { get; init; }
+    /// <summary>Its name for the driver.</summary>
     public string Game { get; init; } = "";
     public bool Connected { get; init; }
     public string Problem { get; init; } = "";
