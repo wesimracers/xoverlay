@@ -32,7 +32,7 @@ public static class VoiceChoice
         {
             var distance = Distance(voices[i], language, order);
             if (distance < 0) continue;
-            scores[i] = voices[i].Name == wished ? -1 : (distance * 2) + (voices[i].Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
+            scores[i] = wished.Length > 0 && voices[i].Name == wished ? -1 : (distance * 2) + (voices[i].Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
             var place = fitting.Count;
             while (place > 0 && scores[fitting[place - 1]] > scores[i]) place--;
             fitting.Insert(place, i);

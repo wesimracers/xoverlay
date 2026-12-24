@@ -10,15 +10,15 @@ namespace Wsr.Engineer.Audio;
 /// </summary>
 public sealed class Speaker(ISoundSystem system) : ISpeaker
 {
-    /// <summary>How far the sound is written ahead: enough for a busy PC, short enough for a quick stop.</summary>
-    private const int FirstAhead = Mixer.Rate * 6 / 100, MostAhead = Mixer.Rate * 16 / 100;
+    /// <summary>How far the sound is written ahead: enough for a busy PC, short enough for a quick stop. It follows the PC up and down in steps.</summary>
+    private const int LeastAhead = Mixer.Rate * 6 / 100, MostAhead = Mixer.Rate * 16 / 100, AheadStep = Mixer.Rate / 50;
     private readonly Mixer _mixer = new();
     private readonly DeviceList _devices = new(system.Speakers);
     private readonly Lock _gate = new();
     /// <summary>Null = no thread, nothing open. A thread that finds another one here has been left behind.</summary>
     private volatile Thread? _thread;
     private volatile string _deviceId = "", _problem = "";
-    private int _ahead = FirstAhead, _hangs;
+    private int _ahead = LeastAhead, _hangs;
     private double _alive, _restUntil;
 
     /// <summary>Seconds after the last sound. An answer comes sooner, so the click and the answer share one open speaker.</summary>
@@ -37,7 +37,8 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     {
         _mixer.Set(volume, radio);
         if (_deviceId == deviceId) return;
-        _deviceId = deviceId;
+        // What was wrong with the old one says nothing about this one.
+        (_deviceId, _problem) = (deviceId, "");
         lock (_gate) _restUntil = 0;
     }
 
@@ -116,6 +117,7 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                         if (!StillMine()) return;
                         (_problem, tookSound, nextLook) = (problem, Now, Now + (KeepOpen / 4));
                         _mixer.SpeakerChanged();
+                        _ahead = Math.Max(LeastAhead, _ahead - AheadStep);
                         Write(open, _ahead);
                     }
                     else if (Refill(open)) (tookSound, failingSince, _hangs) = (Now, double.NaN, 0);
@@ -181,22 +183,20 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
 
     private (IOpenSpeaker Open, string Problem) Open(string asked)
     {
-        SoundException? first = null;
-        foreach (var id in asked.Length > 0 ? [asked, ""] : (string[])[""])
+        try
         {
-            try
-            {
-                var open = system.OpenSpeaker(id);
-                return (open, first?.Code == SoundException.InUse ? "Another program keeps the chosen speaker for itself, so the Windows default is used."
-                    : first is not null ? "The chosen speaker is not connected, so the Windows default is used."
-                    : open.Muted ? "wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it." : "");
-            }
-            catch (SoundException fault)
-            {
-                first ??= fault;
-            }
+            var open = system.OpenSpeaker(asked);
+            return (open, open.Muted ? "wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it." : "");
         }
-        throw first!;
+        catch (SoundException fault) when (asked.Length > 0)
+        {
+            return (system.OpenSpeaker(""), fault.Code switch
+            {
+                SoundException.NotFound or SoundException.PulledOut => "The chosen speaker is not connected, so the Windows default is used.",
+                SoundException.InUse => "Another program keeps the chosen speaker for itself, so the Windows default is used.",
+                _ => "The chosen speaker does not work, so the Windows default is used.",
+            });
+        }
     }
 
     /// <summary>False when the speaker has taken nothing since the last time.</summary>
@@ -206,8 +206,8 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
         var (samples, time) = open.Heard;
         if (!StillMine()) return false;
         _mixer.Report(samples, time);
-        // It ran dry: this PC is very busy. Stay further ahead from now on.
-        if (waiting == 0) _ahead = Math.Min(MostAhead, _ahead + (Mixer.Rate / 50));
+        // It ran dry: this PC is very busy.
+        if (waiting == 0) _ahead = Math.Min(MostAhead, _ahead + AheadStep);
         if (waiting >= _ahead) return false;
         Write(open, _ahead - waiting);
         return true;

@@ -10,7 +10,6 @@ namespace Wsr.Engineer.Tests;
 /// </summary>
 internal sealed class FakeSound : ISoundSystem
 {
-    public const int Lost = unchecked((int)0x88890004);
     private readonly Lock _gate = new();
     private readonly Queue<short[]> _spoken = new();
     public List<string> Plugged { get; } = [];
@@ -22,8 +21,14 @@ internal sealed class FakeSound : ISoundSystem
     public bool Muted { get; set; }
     /// <summary>The speaker opens and takes sound, but its clock stands still.</summary>
     public bool Frozen { get; set; }
+    /// <summary>So many times in a row the PC is so busy that everything written is already gone.</summary>
+    public int Stalls { get; set; }
+    /// <summary>How much every speaker got before it started.</summary>
+    public List<int> FirstWrites { get; } = [];
     public int Open;
     public int Opened;
+    /// <summary>How often somebody wanted to open something.</summary>
+    public int Asked;
 
     public IReadOnlyList<AudioDevice> Speakers()
     {
@@ -62,6 +67,7 @@ internal sealed class FakeSound : ISoundSystem
 
     private string Find(string id)
     {
+        Interlocked.Increment(ref Asked);
         Works.Wait();
         lock (_gate)
         {
@@ -74,7 +80,7 @@ internal sealed class FakeSound : ISoundSystem
     private void MustBeThere(string id)
     {
         Works.Wait();
-        lock (_gate) if (!Plugged.Contains(id)) throw new SoundException(Lost);
+        lock (_gate) if (!Plugged.Contains(id)) throw new SoundException(SoundException.PulledOut);
     }
 
     private sealed class Out : IOpenSpeaker
@@ -97,7 +103,7 @@ internal sealed class FakeSound : ISoundSystem
             get
             {
                 _pc.MustBeThere(Id);
-                if (!_pc.Frozen) _fetched = Math.Min(_written, _fetched + 1200);
+                if (!_pc.Frozen) _fetched = _pc.Stalls-- > 0 ? _written : Math.Min(_written, _fetched + 1200);
                 return (int)(_written - _fetched);
             }
         }
@@ -108,9 +114,10 @@ internal sealed class FakeSound : ISoundSystem
         {
             if (Id == _pc.Accident.Id && _written >= _pc.Accident.After) _pc.Unplug(Id);
             _pc.MustBeThere(Id);
-            _written += sound.Length;
             lock (_pc._gate)
             {
+                if (_written == 0) _pc.FirstWrites.Add(sound.Length);
+                _written += sound.Length;
                 if (!_pc.Heard.TryGetValue(Id, out var all)) _pc.Heard[Id] = all = [];
                 all.AddRange(sound);
             }

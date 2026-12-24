@@ -11,8 +11,8 @@ public sealed class Mixer
     public const int Rate = RadioEffect.Rate;
     private const int Part = Rate / 200, Fade = Part;
     private const float FadeStep = 1f / Fade;
-    /// <summary>A speaker that was just opened gets this long to wake up before the first word, and so does a radio channel.</summary>
-    private const int LeadIn = Rate / 10;
+    /// <summary>Time from opening to the first word: for a speaker, because many headsets sleep and swallow the first sound, and for the radio channel.</summary>
+    private const int WakeUp = Rate / 5, LeadIn = Rate / 10;
     /// <summary>The channel stays open this long after the last word, because the next sentence often follows at once.</summary>
     private const int LeadOut = Rate / 4;
     /// <summary>A stream starts when this much has arrived, or when nothing has followed for a while: then it was a whole clip.</summary>
@@ -20,19 +20,16 @@ public sealed class Mixer
     private static readonly float[] ClickDown = MakeClick(1700), ClickUp = MakeClick(1150);
     private readonly Lock _gate = new(), _adding = new();
     private readonly VoiceClock _clock = new();
-    private readonly RadioEffect _effect = new();
     private readonly Queue<short[]> _voice = new();
     private readonly float[] _rest = new float[Fade];
+    private RadioEffect _effect = new();
     private short[] _piece = [];
     private float[] _click = [];
     private Resampler? _resampler;
-    private byte? _halfSample;
-    private volatile bool _cut;
     private bool _talking, _radio = true;
     /// <summary>All in samples: how much voice waits, how much of it must wait before a start, and how long ago things happened.</summary>
     private int _waiting, _reserve = FirstReserve, _sinceSpeaker, _sinceAdd, _sinceOpen, _sinceVoice, _sinceSound;
     private int _pieceAt, _clickAt, _restAt = Fade;
-    private long _lastAdd;
     private float _fade, _volume = 1, _volumeWanted = 1;
 
     /// <summary>Something is left to be played or to be heard.</summary>
@@ -51,7 +48,8 @@ public sealed class Mixer
 
     public void Set(float volume, bool radio)
     {
-        var level = Math.Clamp(volume, 0, 1);
+        // Math.Clamp would let "not a number" through, and he would be silent for good.
+        var level = volume > 0 ? Math.Min(volume, 1) : 0;
         // Half the slider sounds half as loud.
         lock (_gate) (_volumeWanted, _radio) = (level * level, radio);
     }
@@ -61,12 +59,9 @@ public sealed class Mixer
     {
         lock (_adding)
         {
-            var sound = Whole(pcm);
-            if (sampleRate != Rate)
-            {
-                if (_resampler?.From != sampleRate) _resampler = new Resampler(sampleRate, Rate);
-                sound = _resampler.Convert(sound);
-            }
+            var samples = MemoryMarshal.Cast<byte, short>(pcm);
+            if (sampleRate != Rate && _resampler?.From != sampleRate) _resampler = new Resampler(sampleRate, Rate);
+            var sound = sampleRate == Rate ? samples.ToArray() : _resampler!.Convert(samples);
             lock (_gate)
             {
                 if (sound.Length > 0) _voice.Enqueue(sound);
@@ -125,12 +120,13 @@ public sealed class Mixer
         }
     }
 
+    /// <summary>Another speaker begins with silence: it wakes up first, also in the middle of a sentence.</summary>
     public void SpeakerChanged()
     {
         lock (_gate)
         {
             _clock.Restart();
-            (_fade, _sinceSpeaker) = (0, 0);
+            (_effect, _talking, _fade, _sinceSpeaker, _volume) = (new RadioEffect(_radio), false, 0, 0, _volumeWanted);
         }
     }
 
@@ -143,11 +139,9 @@ public sealed class Mixer
     /// <summary>The next samples for the speaker.</summary>
     public void Render(Span<short> sound)
     {
-        lock (_gate)
-        {
-            Span<float> part = stackalloc float[Part];
-            for (var at = 0; at < sound.Length; at += Part) Render(sound[at..Math.Min(sound.Length, at + Part)], part);
-        }
+        Span<float> part = stackalloc float[Part];
+        for (var at = 0; at < sound.Length; at += Part)
+            lock (_gate) Render(sound[at..Math.Min(sound.Length, at + Part)], part);
     }
 
     private void Render(Span<short> sound, Span<float> part)
@@ -176,7 +170,7 @@ public sealed class Mixer
         _sinceOpen = _effect.Open ? _sinceOpen + length : 0;
         if (_waiting > 0) (_effect.Open, _sinceVoice) = (true, 0);
         else if (_sinceVoice > LeadOut) _effect.Open = false;
-        if (_talking || _waiting == 0 || _restAt < Fade || _sinceSpeaker < LeadIn || (_radio && _sinceOpen < LeadIn)) return;
+        if (_talking || _waiting == 0 || _restAt < Fade || _sinceSpeaker < WakeUp || (_radio && _sinceOpen < LeadIn)) return;
         _talking = _waiting >= _reserve || _sinceAdd > NothingFollows;
     }
 
@@ -194,8 +188,8 @@ public sealed class Mixer
         }
         _waiting -= count;
         _talking = _waiting > 0;
-        // Speech ends quietly. If it breaks off loudly, the internet was too slow: collect more before the next start.
-        if (!_talking && loudest > 0.03f) _reserve = Math.Min(MostReserve, _reserve + (Rate / 10));
+        // Speech ends quietly. If it breaks off loudly, the internet was too slow: collect more before the next start, and less again when all goes well.
+        if (!_talking) _reserve = loudest > 0.03f ? Math.Min(MostReserve, _reserve + (Rate / 10)) : Math.Max(FirstReserve, _reserve - (Rate / 50));
         return count;
     }
 
@@ -210,28 +204,7 @@ public sealed class Mixer
         _voice.Clear();
         _clock.Settle();
         _effect.Mute();
-        (_piece, _pieceAt, _waiting, _talking, _fade, _cut) = ([], 0, 0, false, 0, true);
-    }
-
-    /// <summary>
-    /// Pieces from the internet may break in the middle of a sample. The half waits for its other half; without it everything
-    /// that follows would be noise. A half that belongs to something older is thrown away.
-    /// </summary>
-    private short[] Whole(ReadOnlySpan<byte> pcm)
-    {
-        var now = Environment.TickCount64;
-        if (_cut || now - _lastAdd > 1000) _halfSample = null;
-        (_cut, _lastAdd) = (false, now);
-        var start = _halfSample is null ? 0 : 1;
-        var sound = new short[(pcm.Length + start) / 2];
-        var bytes = MemoryMarshal.AsBytes(sound.AsSpan());
-        if (bytes.Length > 0)
-        {
-            bytes[0] = _halfSample ?? 0;
-            pcm[..(bytes.Length - start)].CopyTo(bytes[start..]);
-        }
-        if (pcm.Length > 0) _halfSample = ((pcm.Length + start) & 1) == 0 ? null : pcm[^1];
-        return sound;
+        (_piece, _pieceAt, _waiting, _talking, _fade) = ([], 0, 0, false, 0);
     }
 
     private static TimeSpan Time(long samples) => new(samples * TimeSpan.TicksPerSecond / Rate);
