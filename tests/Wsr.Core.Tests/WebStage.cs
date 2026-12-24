@@ -26,6 +26,8 @@ internal sealed class WebStage : IDisposable
         Pages.Apply(settings, new LookSettings());
     }
 
+    /// <summary>Empty = the sign on the door is off.</summary>
+    public string DoorCode { get; init; } = "";
     public OverlayContext Driver { get; }
     public WebPages Pages { get; }
     public double Clock { get; private set; } = 5000;
@@ -58,7 +60,7 @@ internal sealed class WebStage : IDisposable
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Host"] = host };
         if (live) (headers["Origin"], headers["Sec-WebSocket-Key"]) = (origin, "dGhlIHNhbXBsZSBub25jZQ==");
         var request = new LocalRequest("GET", path, new Dictionary<string, string>(), headers, IPAddress.Loopback);
-        return path.StartsWith("/wall", StringComparison.Ordinal) ? Pages.AnswerHome(request, "192.168.1.20", "k7qm2") : Pages.AnswerHere(request);
+        return path.StartsWith("/wall", StringComparison.Ordinal) || path.StartsWith("/door", StringComparison.Ordinal) ? Pages.AnswerHome(request, "192.168.1.20", "k7qm2", DoorCode) : Pages.AnswerHere(request);
     }
 
     /// <summary>Opens a page the way a browser does. It is there after the next pass of the race thread.</summary>
