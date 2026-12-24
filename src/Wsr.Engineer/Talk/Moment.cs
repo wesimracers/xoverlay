@@ -11,7 +11,7 @@ namespace Wsr.Engineer.Talk;
 internal sealed class Moment
 {
     /// <summary>Seconds. On a track that is not known yet nobody can say how long the straight is: something short, and only right after a corner.</summary>
-    private const float ShortWithoutMap = 3, AfterCornerWithoutMap = 0.5f, FreshWithoutMap = 1;
+    private const float ShortWithoutMap = 3.5f, AfterCornerWithoutMap = 0.5f, FreshWithoutMap = 1;
     /// <summary>Another car that is so close (seconds) leaves room for a short sentence only.</summary>
     private const float Near = 1;
     /// <summary>A faster car that is with the driver in so many seconds, and a rival closer than this for so long: then only what is over soon.</summary>

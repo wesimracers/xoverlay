@@ -9,7 +9,8 @@ namespace Wsr.Lab;
 internal sealed class SmoothTape(string[] files, double seconds)
 {
     private const int Pieces = 5;
-    private float _fastest = 60;
+    private float _fastest = 60, _side = 1;
+    private bool _turns;
 
     /// <param name="each">Gets the same frame every time.</param>
     public void Play(Action<Frame, RaceInfo> each)
@@ -60,7 +61,12 @@ internal sealed class SmoothTape(string[] files, double seconds)
         _fastest = Math.Max(_fastest, player.Speed);
         // Steady and far from the top speed: he is in a corner.
         (player.Brake, player.Throttle) = gain < -4 ? (0.6f, 0f) : gain < -0.8f ? (0f, 0f) : gain < 0.8f && player.Speed < _fastest * 0.75f ? (0f, 0.5f) : (0f, 1f);
-        (player.LongAccel, player.YawRate, player.Steering) = (gain, 0, 0);
+        // The slower and the steadier, the harder he turns. Every corner to the other side, so that two of them do not become one.
+        var force = player.Speed < _fastest * 0.75f ? 14 * Math.Max(0, 1 - (MathF.Abs(gain) / 8)) : 0;
+        if (force == 0 && _turns) _side = -_side;
+        _turns = force > 0;
+        (player.LongAccel, player.YawRate, player.Steering) = (gain, _side * force / Math.Max(player.Speed, 5), 0);
+        (player.ForwardSpeed, player.SideSpeed) = (player.Speed, 0);
     }
 
     private static void Copy(Frame from, Frame to)
