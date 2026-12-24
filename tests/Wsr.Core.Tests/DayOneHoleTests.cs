@@ -304,7 +304,7 @@ public sealed class DayOneHoleTests
     {
         var stage = new LapsStage(3, sim: Sim.LeMansUltimate, at: 9.6, phase: SessionPhase.Checkered);
         stage.Cars[2].Distance = 9.1;
-        foreach (var car in stage.Cars) car.Outcome = CarOutcome.Finished;
+        foreach (var car in stage.Cars) (car.Outcome, car.LastLap, car.BestLap) = (CarOutcome.Finished, 60, 60);
         stage.Run(12);
         Assert.True(float.IsNaN(GapOf(stage, 1)) && float.IsNaN(GapOf(stage, 2)), $"{GapOf(stage, 1)} {GapOf(stage, 2)}");
     }
