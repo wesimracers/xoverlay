@@ -140,8 +140,7 @@ spare = sobra~ | sobrando | de sobra | folga | extra | reserva | margem | a mais
 add = coloca~ | botar | por no tanque | precisa~ #litres | precisa~ de #litres | coloque | bota~ | poe | por mais | adiciona~ | enche~ | completa~ | reabastec~ | abastec~ | mete | metes | meter | metemos | pomos | botamos | pondo | por no tanque | precisa por | colocar | vai entrar | por #litres
 tank = tamanho do tanque | tanque cheio | capacidade | cabe~ | tanque leva | deposito cheio | deposito leva | o tanque é
 use = gastando | gastas | gastamos | gasta # | consum~ | por volta | a cada volta | usa | usando | cada volta
-save = economiza~ | poupa~ | poupar | reduz~ | a menos por volta
-target = alvo | meta | baixa para | baixar para | cair para | reduz para | reduzir para | objetivo
+save = alvo | meta | economiza~ | poupa~ | poupar | baixa para | baixar para | cair para | reduz~ | objetivo
 stint = #laps neles | eles tem #laps | ^ tem #laps | #laps em cima | nesses pneus | jogo tem #laps | jogo * tem #laps | jogo ja tem #laps | jogo * fez #laps | depois de #laps | apos #laps | nestes pneus | nos pneus | com esses pneus | com estes pneus | stint | ja fez #laps | ja fizeram #laps
   | rodaram #laps | ja rodaram | fizeram #laps | ja tem #laps | pneu~ tem #laps | pneu~ ja tem #laps | pneu~ tem ja #laps | idade | de uso | de vida | desde a parada | desde a paragem | fizeram | rodados | ja levam | pneus de #laps | pneus com #laps | pneu de #laps | pneu com #laps | usados ha #laps
   | levas #laps nos | leva #laps nos
@@ -281,7 +280,7 @@ common = trafego | todos | todo | toda | todas | alguem | tempo | estrategia | e
 say = tyre dry=slicks | tyre wet=pneus de chuva | tyre soft=macios | tyre medium=médios | tyre hard=duros | tyre keep=os mesmos pneus | dry=seca | mostly dry=quase seca | very lightly wet=levemente úmida / ligeiramente húmida | lightly wet=um pouco molhada | moderately wet=molhada | very wet=muito molhada
   | extremely wet=encharcada | lf=dianteiro esquerdo | rf=dianteiro direito | lr=traseiro esquerdo | rr=traseiro direito | braking=na freada / na travagem | middle=no meio da curva | exit=na saída | drive through=drive-through | stop and go=stop and go
   | time=punição de tempo / penalização de tempo | pit speeding=por excesso de velocidade nos boxes / por excesso de velocidade nas boxes | track limits=por limites de pista | contact=por contato / por contacto | jump start=por queimar a largada / por falsa partida
-  | too much energy=por gasto excessivo de energia | incident points=por pontos de incidente | black flag=bandeira preta | left=esquerda | right=direita
+  | too much energy=por gasto excessivo de energia | left=esquerda | right=direita
 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
