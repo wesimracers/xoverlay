@@ -9,11 +9,7 @@ namespace Wsr.Lab;
 /// <summary>Plays an invented race up to a moment and draws every overlay over a picture of a road, one below the other.</summary>
 internal static class OverlaySheet
 {
-    public static DemoScript Script(string scene) => scene switch
-    {
-        "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins,
-        "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, "rf2" => DemoScript.Busy with { Sim = Sim.RFactor2 }, _ => DemoScript.Busy,
-    };
+    public static DemoScript Script(string scene) => scene switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, _ => DemoScript.Busy };
 
     public static int Run(string output, string scene, double seconds, float scale, string only)
     {
@@ -30,16 +26,24 @@ internal static class OverlaySheet
             overlay.Compose(context, style, list);
             pictures.Add(($"{overlay.Spec.Title}  {width} x {height}{(overlay.HasData(context) ? "" : "  (hidden: no data)")}", list));
         }
-        const int gap = 22, titleHeight = 20, column = 760;
+        var size = Save(output, pictures, fonts);
+        Console.WriteLine($"{pictures.Count} overlays, {size.Width} x {size.Height}, race time {seconds:F0} s");
+        return 0;
+    }
+
+    /// <summary>Pictures with their titles over a road at noon, in columns.</summary>
+    public static (int Width, int Height) Save(string output, IReadOnlyList<(string Title, DisplayList List)> pictures, FontSet fonts, int limit = 1100)
+    {
+        const int gap = 22, titleHeight = 20, column = 260;
         var label = fonts.Get(BuiltInFonts.Family, 500, 13);
         var sheet = new DisplayList();
-        int x = gap, y = gap, right = column, bottom = 0, limit = 1100;
+        int x = gap, y = gap, right = 0, bottom = 0;
         var places = new List<(string Title, DisplayList List, int X, int Y)>();
         foreach (var (title, list) in pictures)
         {
             if (y > gap && y + titleHeight + list.Height > limit) (x, y) = (right + gap, gap);
             places.Add((title, list, x, y));
-            right = Math.Max(right, x + Math.Max(list.Width, 260));
+            right = Math.Max(right, x + Math.Max(list.Width, column));
             y += titleHeight + list.Height + gap;
             bottom = Math.Max(bottom, y);
         }
@@ -53,7 +57,6 @@ internal static class OverlaySheet
         using var surface = new Surface(sheet.Width, sheet.Height);
         Painter.PaintAll(surface, sheet, fonts);
         Png.Save(output, surface);
-        Console.WriteLine($"{places.Count} overlays, {sheet.Width} x {sheet.Height}, race time {seconds:F0} s");
-        return 0;
+        return (sheet.Width, sheet.Height);
     }
 }
