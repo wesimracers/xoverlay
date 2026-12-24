@@ -37,8 +37,10 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     public float ClassBest(int classId, int sector) => At(_classes.GetValueOrDefault(classId), sector);
     /// <summary>Sum of the car's best sectors.</summary>
     public float Ideal(int car) => _cars[car] is { } sectors && Count > 0 ? SumOf(sectors.Best) : float.NaN;
-    /// <summary>Sector times of the running lap, NaN for sectors not finished yet.</summary>
-    public float Running(int car, int sector) => At(_cars[car]?.Running, sector);
+    /// <summary>Sector times of the running lap, NaN for sectors not finished yet. While the car <see cref="Waits"/>: those of the lap that has just ended.</summary>
+    public float Running(int car, int sector) => At(Waits(car) ? _cars[car]!.Done : _cars[car]?.Running, sector);
+    /// <summary>The car has just crossed the line, and the game has not said yet what time that was and whether it counts.</summary>
+    public bool Waits(int car) => _cars[car] is { Waiting: true };
 
     public override void Reset()
     {
@@ -65,6 +67,12 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
             else if (sample.InWorld) FollowGame(sectors, sample, driver.ClassId);
             if (sample.OnPitRoad && sectors.Sector >= 0) sectors.Pits |= 1 << sectors.Sector;
             if (sectors.Waiting) Check(car, sectors, driver.ClassId);
+            else if (Race.Laps[car].All.Length > sectors.Laps)
+            {
+                // Nobody has seen how this lap ended.
+                sectors.Laps = Race.Laps[car].All.Length;
+                Array.Fill(sectors.Last, float.NaN);
+            }
         }
         Current = Race.Me < 0 || !Frame.Cars[Race.Me].InWorld ? -1 : byPlace ? SectorAt(starts, Frame.Cars[Race.Me].LapFraction) : Frame.Cars[Race.Me].Sector;
     }
@@ -118,7 +126,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
             sectors.Waiting = Frame.SessionTime - sectors.EndedAt < LongestWait;
             return;
         }
-        sectors.Waiting = false;
+        (sectors.Waiting, sectors.Laps) = (false, Race.Laps[car].All.Length);
         (sectors.Last, sectors.Done) = (sectors.Done, sectors.Last);
         if (float.IsNaN(sectors.Last[Count - 1])) sectors.Last[Count - 1] = lap.Time - SumOf(sectors.Last.AsSpan(0, Count - 1));
         if (!(Math.Abs(SumOf(sectors.Last) - lap.Time) <= Tolerance) || sectors.Last.AsSpan(0, Count).ContainsAnyInRange(float.NegativeInfinity, 0))
@@ -212,6 +220,8 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
         /// <summary>The finished lap waits for its time; it ended at.</summary>
         public bool Waiting;
         public double EndedAt;
+        /// <summary>Laps in the book when <see cref="Last"/> came in.</summary>
+        public int Laps;
 
         public CarSectors() => Clear();
 
@@ -219,7 +229,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
         {
             foreach (var times in (ReadOnlySpan<float[]>)[Running, Done, Last, OnBest, Best]) Array.Fill(times, float.NaN);
             BestLap = float.PositiveInfinity;
-            (Sector, Since, Pits, DonePits, Waiting, EndedAt) = (-1, double.NaN, 0, 0, false, double.NaN);
+            (Sector, Since, Pits, DonePits, Waiting, EndedAt, Laps) = (-1, double.NaN, 0, 0, false, double.NaN, 0);
         }
     }
 }
