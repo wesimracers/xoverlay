@@ -73,6 +73,9 @@ public static class Hearing
         return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English)) : heard;
     }
 
+    /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
+    public static IReadOnlyList<string> RacingWords(Language language) => [.. Lexicon.For(language)["racing-words"].Select(word => Lexicon.Variant(word, language))];
+
     private static Heard Read(string said, Lexicon lexicon)
     {
         var items = new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items).ToList();

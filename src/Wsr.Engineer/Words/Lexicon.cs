@@ -60,6 +60,13 @@ internal sealed class Lexicon
 
     public static Lexicon For(Language language) => Loaded[language == Language.English ? 0 : language.IsPortuguese() ? 1 : 2].Value;
 
+    /// <summary>"Freada / travagem": the first is for Brazil and Spain, the second for Portugal and Latin America.</summary>
+    public static string Variant(string item, Language language)
+    {
+        var variants = item.Split('/');
+        return variants[language is Language.Portugal or Language.LatinAmerica ? variants.Length - 1 : 0].Trim();
+    }
+
     /// <summary>The lines of a file in Data, without comments and empty lines.</summary>
     public static IEnumerable<string> Lines(string file)
     {

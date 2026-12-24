@@ -36,6 +36,14 @@ public sealed class HearingTests
         foreach (var language in Enum.GetValues<Language>()) Assert.Equal(new Heard(HeardKind.Question, "gap-ahead"), Hearing.Understand("gap ahead?", language));
     }
 
+    [Fact]
+    public void The_recogniser_gets_the_racing_words_of_the_drivers_country()
+    {
+        Assert.All(Enum.GetValues<Language>(), language => Assert.InRange(Hearing.RacingWords(language).Distinct().Count(), 50, 100));
+        Assert.Contains("freada", Hearing.RacingWords(Language.Brazil));
+        Assert.Contains("travagem", Hearing.RacingWords(Language.Portugal));
+    }
+
     /// <summary>"Order GapUnder 1.5 Behind", "fuel", "SayAgain".</summary>
     private static string Text(Heard heard) => heard switch
     {

@@ -179,7 +179,7 @@ growing = pull~ away | pull~ clear | edg~ away | edg~ clear | eas~ away | gettin
 steady = steady | stable | static | holding at | holding steady | holding station | hold~ * <gaps> | holding | constant | no change | no real change | no difference | nothing changing | nothing changed | not * changed | not * changing | not * moved | not * moving | same <gaps> | <gaps> * the same
   | <gaps> * consistent | consistent <gaps> | <gaps> * level | staying the same | stays the same | remains the same | about the same | same as before | unchanged | maintain~ * <gaps> | keep~ * <gaps> | nothing changes | nothing has changed | stays at | staying at | remains at | remaining at
   | no movement | not much change
-# These say nothing about cars, although a word of another list is in them.
+# These say nothing of all that, although shorter words of the other lists are in them.
 none = open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages | opening lap | opening laps | opening stint
   | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
@@ -308,3 +308,8 @@ hear.filler = turn | corner | the | a | an | is | are | am | what | what is | ho
   | and | with | there | do | does | s | your | you | will | would | any | about | status | state | much | many | left | looking | doing | well | then | just | from | down | under | over | below | within | than | less | more | above | goes | gets | drops | drop | falls | is it | be | read | check | tell
   | still | time | been | was | have | has | going | go | like | the car | car | my car | our car | need | where | which | behind us | ahead of us | up | out | number | starts | comes | begins | pits | boxes | lead | open | man | bro | buddy | okay
 hear.other = what lap are | which lap are | what lap is | how many laps have | feel | full | few | fast | faster | catch | why | could | should | push | save
+
+# Racing words a recogniser should expect.
+racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height
+  | downforce | kerb | chicane | apex | hairpin | marbles | dirty air | slipstream | safety car | pace car | full course yellow | blue flag | backmarker | lapped car | class leader | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go | incident points | track limits
+  | virtual energy | fuel save | gallons | litres | P one

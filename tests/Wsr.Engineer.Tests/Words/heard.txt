@@ -350,3 +350,8 @@ es-ES | ¿Qué me he perdido? | what-did-i-miss
 es-ES | avísame cuando pueda beber | Order CanDrink 0 Unsaid
 es-419 | ¿Qué pasó? | what-was-that
 es-419 | ¿Qué me perdí? | what-did-i-miss
+en | remind me at turn 7 | Order AtTurn 7 Unsaid
+pt-BR | me lembra na curva cinco | Order AtTurn 5 Unsaid
+pt-PT | lembra-me na curva cinco | Order AtTurn 5 Unsaid
+es-ES | recuérdamelo en la curva cinco | Order AtTurn 5 Unsaid
+es-419 | recuérdame en la curva cinco | Order AtTurn 5 Unsaid

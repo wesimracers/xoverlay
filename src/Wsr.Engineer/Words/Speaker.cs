@@ -19,15 +19,9 @@ public abstract class Speaker
         foreach (var item in Lexicon.For(language)["say"])
         {
             var pair = item.Split('=');
-            _words[pair[0]] = Mine(pair[1]);
+            _words[pair[0]] = Lexicon.Variant(pair[1], language);
         }
-        Places = new PlaceWords(Lexicon.For(language), [.. Lexicon.For(language)["place-article"].Select(Mine)], Named);
-
-        string Mine(string item)
-        {
-            var variants = item.Split('/');
-            return variants[language is Language.Portugal or Language.LatinAmerica ? variants.Length - 1 : 0].Trim();
-        }
+        Places = new PlaceWords(Lexicon.For(language), [.. Lexicon.For(language)["place-article"].Select(item => Lexicon.Variant(item, language))], Named);
     }
 
     public static Speaker For(Language language) => All[(int)language].Value;
@@ -165,9 +159,10 @@ public abstract class Speaker
         };
     }
 
-    /// <summary>A name or a setting: "A. Moreau", "54.5".</summary>
+    /// <summary>A name or a setting: "Moreau" for "A. Moreau", "fifty-four point five".</summary>
     private string Outside(string text)
     {
+        while (text.Length > 3 && char.IsLetter(text[0]) && text[1] == '.') text = text[2..].TrimStart();
         var words = SpeechText.Clean(text, Language).TrimEnd('.');
         return words.Length > 0 && text.Length > 0 && !char.IsLetter(text[0]) ? char.ToLowerInvariant(words[0]) + words[1..] : words;
     }

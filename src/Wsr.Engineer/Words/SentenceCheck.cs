@@ -196,13 +196,14 @@ public sealed partial class SentenceCheck
 
     /// <summary>
     /// Of patterns that compete for the same words the longest wins: "1.8 behind Moreau" is ahead of us, "behind" alone is behind.
-    /// Without groups, short ones inside a longer one never count: "wet tyres" says nothing about the track.
+    /// Without groups, short ones inside a longer one never count: "wet tyres" says nothing about the track. The list "none" beats
+    /// all: "por volta da volta 71" is no "por volta".
     /// </summary>
     private List<Found<T>> Longest<T>(List<Item> clause, PatternSet<T> patterns, Func<T, T>? group) where T : struct, Enum
     {
         var found = patterns.Find(clause, _otherCar);
         found.RemoveAll(weak => found.Exists(strong => strong.Length > weak.Length && !strong.Meaning.Equals(weak.Meaning)
-            && (group is null ? strong.From <= weak.From && strong.To >= weak.To : strong.From < weak.To && weak.From < strong.To && group(strong.Meaning).Equals(group(weak.Meaning)))));
+            && (group is null ? strong.From <= weak.From && strong.To >= weak.To : strong.From < weak.To && weak.From < strong.To && (strong.Meaning.Equals(default(T)) || group(strong.Meaning).Equals(group(weak.Meaning))))));
         return found;
     }
 

@@ -79,7 +79,7 @@ no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | p
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = y | e | pero | mientras | porque | pues | asi | entonces | quien | aunque
-together = stop and go | lift and coast | delantero izquierdo | delantero derecho | delantera izquierda | delantera derecha | trasero izquierdo | trasero derecho | trasera izquierda | trasera derecha | en torno a | en torno a la | cerca de | cerca de la | cerca del | alrededor de | alrededor de la
+together = stop and go | lift and coast | delantero izquierdo | delantero derecho | delantera izquierda | delantera derecha | trasero izquierdo | trasero derecho | trasera izquierda | trasera derecha
  
 if = si | cuando | hasta que | en cuanto | siempre que | en caso
 not = no | nunca | nadie | ni | sin | nada | ningun | ninguna | tampoco
@@ -183,10 +183,10 @@ growing = alej<ar> | escap<ar> | aument<ar> | ampli<ar> | ensanch<ar> | agrand<a
 steady = estable | estabiliz~ | mantiene en | se mantiene | mantiene la <gaps> | manteniendo la <gaps> | constante | sin cambio | sin cambios | sin variacion | no * mueve | no * movido | no * cambia | no * cambiado | no * varia | no * variado | nada cambia | nada ha cambiado | apenas cambia
   | apenas se mueve | apenas varia | apenas ha cambiado | misma <gaps> | <gaps> * igual | <gaps> * la misma | todo igual | todo sigue igual | mantiene igual | igual que antes | sigue la misma | es la misma | pista * igual | sigue a #sec | sigue en #sec | continua a #sec | no hay cambio~
   | no hay novedad~ | sin novedad | sin novedades | nada nuevo
-# These say nothing about cars, although a word of another list is in them.
-none = aumenta el ritmo | aumentar el ritmo | aumentando el ritmo | aumenta la velocidad | aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | abre la curva | abrir la curva | abre la trazada | abrir la trazada | abre el volante | abrir el volante | abre la entrada
-  | abre la salida | abre paso | alcanza el limite | alcanzar el limite | alcanza la temperatura | alcanzar la temperatura | recorta la curva | recortar la curva | acorta la frenada | acortar la frenada | acerca el coche | acerca el auto | se va largo | te vas largo | se va de atras | se va de delante | se va de adelante
-  | se te va de atras | se te va el coche | se te va el auto | se te va la trasera | se te va la cola
+# These say nothing of all that, although shorter words of the other lists are in them.
+none = aumenta el ritmo | aumentar el ritmo | aumentando el ritmo | aumenta la velocidad | aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | abre la curva | abrir la curva | abre la trazada | abrir la trazada | abre el volante
+  | abrir el volante | abre la entrada | abre la salida | abre paso | alcanza el limite | alcanzar el limite | alcanza la temperatura | alcanzar la temperatura | recorta la curva | recortar la curva | acorta la frenada | acortar la frenada | acerca el coche | acerca el auto | se va largo
+  | te vas largo | se va de atras | se va de delante | se va de adelante | se te va de atras | se te va el coche | se te va el auto | se te va la trasera | se te va la cola | en torno a la vuelta # | cerca de la vuelta # | alrededor de la vuelta # | sobre la vuelta #
 gaining = ganando | ganas | gana | quitando | quitandole | quitas | quita | recuperando | recuperas | sacando | sacas | saca
 losing = perdiendo | pierdes | pierde | cediendo | cedes | cede | dejando
 faster-now = #rate * sobre ti | #rate * sobre @ | te mete # | te esta metiendo # | te viene metiendo # | mas rapido | mas rapidos | mas ritmo | mejor ritmo | ritmo mejor | mas veloz | mas velocidad | mejor que tu | mas coche | mejor coche | mejor auto
@@ -316,3 +316,9 @@ hear.filler = curva | por | durante | el | la | los | las | un | una | es | esta
   | mas | menos | debajo | encima | por debajo | por encima | pase | sea | este | baje | suba | caiga | llegue | entre | haya | quede | supere | situacion | estado | nivel | vamos | coche | auto | mi coche | mi auto | el coche | el auto | solo | aqui | hoy | saber | quiero | necesito | bien | todo | carrera | va | van | son | ser
   | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el
 hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro
+
+# Racing words a recogniser should expect. Spain / Latin America.
+racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción
+  | ABS | barra estabilizadora | caída | convergencia | amortiguador | altura | carga aerodinámica | piano | chicane | vértice | horquilla | frenada | salida/largada | parrilla/grilla | relanzamiento | aire sucio | rebufo/succión | coche de seguridad/auto de seguridad | safety car
+  | full course yellow | bandera azul | bandera amarilla | doblado | líder de la clase | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive through | stop and go | puntos de incidentes | límites de pista | energía virtual | repostar/recargar | litros | ventana de parada
+  | reglaje/puesta a punto

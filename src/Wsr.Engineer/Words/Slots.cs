@@ -76,7 +76,7 @@ internal static class Slots
     private static void JoinRange(StringBuilder text, List<Filled> filled, Lexicon lexicon)
     {
         var (first, second) = (filled[^2], filled[^1]);
-        if (first.Fact.Fact.Kind == FactKind.Where || !IsRange(text.ToString(), first, second, lexicon)) return;
+        if (float.IsNaN(first.Fact.Fact.Value) || !IsRange(text.ToString(), first, second, lexicon)) return;
         var (from, to) = (text.ToString(first.Start, first.End - first.Start), text.ToString(second.Start, second.End - second.Start));
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {

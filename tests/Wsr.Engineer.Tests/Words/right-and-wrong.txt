@@ -178,3 +178,15 @@ es-419 | yes | En la salida se te va de atrás.
 es-419 | no | Moreau se te va.
 en | no | You're half a second a lap quicker than Moreau.
 en | yes | You're two tenths a lap quicker than Moreau.
+pt-BR | yes | Combustível para cerca de doze voltas.
+pt-BR | yes | Paramos por volta da volta setenta.
+pt-PT | yes | Paramos perto da volta setenta e dois.
+es-ES | yes | Combustible para cerca de doce vueltas.
+es-ES | yes | Paramos en torno a la vuelta setenta.
+es-419 | yes | Paramos cerca de la vuelta setenta y dos.
+es-419 | no | Paramos cerca de la vuelta setenta y cuatro.
+en | yes | You'd come out {stop.now_place}, {stop.now_ahead_gap_s} behind {stop.now_ahead_car}.
+en | no | You'd come out {stop.now_place}, {stop.now_ahead_gap_s} ahead of {stop.now_ahead_car}.
+en | yes | {ahead.gap_s} behind {ahead.name}, {behind.gap_s} ahead of {behind.name}.
+pt-BR | yes | Você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do {stop.now_ahead_car} e {stop.now_behind_gap_s} na frente do {stop.now_behind_car}.
+es-ES | yes | Saldrías {stop.now_place}, {stop.now_ahead_gap_s} detrás del {stop.now_ahead_car}.
