@@ -304,6 +304,29 @@ public sealed class DirectorAnswerTests
         Assert.StartsWith("Push", race.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_question_whose_facts_go_wrong_gets_an_answer_too()
+    {
+        var race = new DirectorRace(facts: (call, state, rules, subject) => call == "answer.position" ? throw new InvalidOperationException("planted") : Engineer.Facts.RacePicture.For(call, state, rules, subject));
+        race.To(5, 0.05f);
+        Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "position"), race.Race));
+        race.Run(8);
+        Assert.Equal(["radio.unknown"], race.Said);
+    }
+
+    [Fact]
+    public void What_waits_is_said_in_the_language_he_has_just_chosen()
+    {
+        var race = OnTrack();
+        Assert.True(race.Until(() => race.Race.Track.Load >= 3));
+        race.Goal = Push;
+        // It is ready, and its place comes in a few seconds.
+        Assert.True(race.Until(() => race.Line.Prepared.Any(call => call.Name == "goal.push"), 300), race.Story());
+        race.Settings.Engineer.Language = "es-ES";
+        Assert.True(race.Until(() => race.Times("goal.push") == 1), race.Story());
+        Assert.StartsWith("Aprieta", race.Line.Heard[^1].Text);
+    }
+
     [Theory]
     // He holds the wheel in a long bend: he has asked and wants to know.
     [InlineData(2, SpeakPlace.AfterCorner, true)]

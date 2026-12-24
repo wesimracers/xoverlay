@@ -84,5 +84,5 @@ jobs:
           **How to start:** download `wesimracers.exe` and open it. Windows may say "Windows protected your PC", because the app is new. Click *More info* and then *Run anyway*. If your virus scanner names a virus, do not run it and tell us.
           Whoever wants to be sure that the file was made here: `gh attestation verify wesimracers.exe -R wesimracers/xoverlay`
           EOF
-          gh release create "v$VERSION" app/wesimracers.exe "symbols-$VERSION.zip" --draft --title "wesimracers $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          gh release create "v$VERSION" app/wesimracers.exe app/licences.txt "symbols-$VERSION.zip" --draft --title "wesimracers $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           echo "The draft is ready. Go on with step 3 in docs/RELEASING.md." >> "$GITHUB_STEP_SUMMARY"
