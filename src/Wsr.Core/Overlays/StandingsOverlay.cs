@@ -28,7 +28,7 @@ public sealed class StandingsOverlay : Overlay
         Id = "standings", Title = "Standings", Purpose = "Where are you in your class, and who decides your race?", Rate = 2, OnByDefault = true, InGarageByDefault = true,
         Columns =
         [
-            CarColumns.Position with { Digits = 3 }, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating with { OnByDefault = false }, CarColumns.Gained, CarColumns.Best,
+            CarColumns.Position with { Digits = 3.4f }, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating with { OnByDefault = false }, CarColumns.Gained, CarColumns.Best,
             CarColumns.Average, CarColumns.Last with { Digits = 7.4f }, CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop,
             new("pit-time", "PIT", "Seconds in the pit lane at the last stop", 4.4f, OnByDefault: false),
             new("stop", "STOP", "Laps until he has to stop, saving, or damaged", 4.4f, Align: TextAlign.Center, Audience: Audience.NotRivals),
@@ -246,7 +246,7 @@ public sealed class StandingsOverlay : Overlay
         var from = me < 0 ? top : Math.Clamp(me - (int)style.Number("ahead"), top, table.Count - (rows - top));
         for (var i = 0; i < rows; i++)
             Row(context, style, list, y + (i * style.RowHeight), table, i < top ? i : from + i - top, me, fastest, isFolded);
-        if (from > top && rows > top) TableParts.LeftOut(list, style, y + (top * style.RowHeight));
+        if (top > 0 && from > top && rows > top) TableParts.LeftOut(list, style, y + (top * style.RowHeight));
     }
 
     private void Row(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable table, int index, int me, int fastest, bool isFolded)
@@ -285,7 +285,12 @@ public sealed class StandingsOverlay : Overlay
                     // He races the car ahead, not the leader.
                     if (index > 0) Seconds(list, style, cell, race, row.Interval, me >= 0 && Math.Abs(index - me) <= 1);
                     break;
-                case "stop": Stop(list, style, cell, race, row.Car); break;
+                case "stop" when race.Laps[row.Car].Finished: break;
+                case "stop" when mine:
+                    var tank = race.Energy.Limiting ? race.Energy : race.Fuel;
+                    LapsLeft(list, style, cell, tank.LapsLeft, tank.LapsKnown == 0 ? Trust.Estimated : Trust.Measured, theme.Key);
+                    break;
+                case "stop": Stop(list, style, cell, race.Strategy.PlanOf(row.Car), race.Frame.SessionTime - race.Frame.Cars[row.Car].SeenAt < Fresh); break;
                 case "pit-time": PitTime(list, style, cell, race.Pits[row.Car]); break;
                 default: cells.Draw(column.Spec.Id, cell); break;
             }
@@ -322,27 +327,22 @@ public sealed class StandingsOverlay : Overlay
     }
 
     /// <summary>When he must stop: "6L" measured, "~6L" our guess. Or why he may come earlier or later than that.</summary>
-    private static void Stop(DisplayList list, OverlayStyle style, Box cell, RaceState race, int car)
+    /// <param name="isFresh">The game has told his energy a moment ago.</param>
+    internal static void Stop(DisplayList list, OverlayStyle style, Box cell, in RivalPlan plan, bool isFresh)
     {
-        if (race.Laps[car].Finished) return;
         var theme = style.Theme;
-        var plan = race.Strategy.PlanOf(car);
-        if (plan.Damaged || plan.SavingFuel)
-        {
-            TableParts.Tag(list, style, cell, plan.Damaged ? "DMG" : "SAVE", plan.Damaged ? theme.Caution : theme.Line, plan.Damaged ? theme.Panel : theme.Key);
-            return;
-        }
-        var own = race.Energy.Limiting ? race.Energy : race.Fuel;
-        var (laps, trust) = car == race.Me ? (own.LapsLeft, own.LapsKnown == 0 ? Trust.Estimated : Trust.Measured)
-            : !float.IsNaN(plan.EnergyLaps) ? (plan.EnergyLaps, race.Frame.SessionTime - race.Frame.Cars[car].SeenAt > Fresh ? Trust.Old : Trust.Measured) : (plan.LapsUntilStop, Trust.Estimated);
-        if (float.IsNaN(laps))
-        {
-            // Known, but no stop expected: he can go to the end.
-            list.Text(cell, plan.Trust != Trust.Unknown ? "NONE" : Format.Missing, style.Label, plan.Trust != Trust.Unknown ? theme.Label : theme.Off, TextAlign.Center);
-            return;
-        }
+        if (plan.Damaged) TableParts.Tag(list, style, cell, "DMG", theme.Caution, theme.Panel);
+        else if (plan.SavingFuel) TableParts.Tag(list, style, cell, "SAVE", theme.Line, theme.Key);
+        else if (!float.IsNaN(plan.EnergyLaps)) LapsLeft(list, style, cell, plan.EnergyLaps, isFresh ? Trust.Measured : Trust.Old, theme.Text);
+        else if (!float.IsNaN(plan.LapsUntilStop)) LapsLeft(list, style, cell, plan.LapsUntilStop, Trust.Estimated, theme.Text);
+        // Known, but no stop expected: he can go to the end.
+        else list.Text(cell, plan.Trust != Trust.Unknown ? "NONE" : Format.Missing, style.Label, plan.Trust != Trust.Unknown ? theme.Label : theme.Off, TextAlign.Center);
+    }
+
+    private static void LapsLeft(DisplayList list, OverlayStyle style, Box cell, float laps, Trust trust, Rgba color)
+    {
         Span<char> buffer = stackalloc char[12], number = stackalloc char[10];
-        TableParts.Value(list, style, cell, TableParts.Join(buffer, Format.Whole(number, (int)laps), "L"), trust, car == race.Me ? theme.Key : theme.Text, align: TextAlign.Center);
+        TableParts.Value(list, style, cell, float.IsNaN(laps) ? Format.Missing : TableParts.Join(buffer, Format.Whole(number, (int)laps), "L"), float.IsNaN(laps) ? Trust.Unknown : trust, color, align: TextAlign.Center);
     }
 
     private static void PitTime(DisplayList list, OverlayStyle style, Box cell, CarPits pits)
