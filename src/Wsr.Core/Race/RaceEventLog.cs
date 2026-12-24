@@ -16,6 +16,8 @@ public enum RaceEventKind : byte
     StrategyChanged, CrossoverNear, TyresAging,
     /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
     LapAnalysed,
+    /// <summary>One of the driver's orders is due. Value = its place in the list when it fired.</summary>
+    OrderDue,
 }
 
 /// <summary>Something that happened. Small on purpose: whoever reads it looks up the details in the race state.</summary>

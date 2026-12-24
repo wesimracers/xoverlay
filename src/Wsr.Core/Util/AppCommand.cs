@@ -12,7 +12,7 @@ public enum CommandKind : byte
     // Engineer
     /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
     Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
-    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage.</summary>
+    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, what-was-that, what-did-i-miss.</summary>
     QuickAsk,
     /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
     Confirm, Dismiss,

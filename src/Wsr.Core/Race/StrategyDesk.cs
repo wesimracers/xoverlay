@@ -58,11 +58,50 @@ public readonly record struct PlanQuestion(int StopInLaps, float? Fuel, float? E
 /// <param name="CleanLaps">Clean laps behind it, of the car that has fewer.</param>
 public readonly record struct CatchForecast(float Gap, float PerLap, float Laps, float Earliest, float Latest, int Horizon, float Expected, float Low, float High, float Chance, int CleanLaps, Trust Trust);
 
+public enum GoalKind : byte { None, Push, Hold, Save }
+
+public enum GoalReason : byte { None, CarBehindIsAThreat, CarAheadIsInReach, NobodyNear, SavingSkipsAStop, SavingReachesTheFlag, PointsNearlyGone }
+
+/// <summary>How hard to drive now, with its reason. None while nobody can know: early, in short races, in changing weather, under yellow.</summary>
+/// <param name="Car">The car that decides it, -1 when none.</param>
+/// <param name="Ahead">Net gaps in seconds to the next car of the class in front and behind, all stops counted.</param>
+/// <param name="Amount">Save: litres (or percent of energy) per lap.</param>
+public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car, float Ahead, float Behind, float Amount, int SinceLap)
+{
+    public static readonly PaceGoal None = new(GoalKind.None, GoalReason.None, -1, float.NaN, float.NaN, float.NaN, -1);
+}
+
+/// <summary>What saving fuel or energy has cost so far, beside the price of one more stop. Said as "while saving", never "because of saving".</summary>
+/// <param name="PerLap">Seconds a saving lap costs against the driver's own normal laps.</param>
+/// <param name="ExtraStop">Seconds one more stop would cost.</param>
+/// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
+public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust);
+
+public enum DoorKind : byte { SkipAStop, OtherTyres, Undercut, CoverRival, LongerStint }
+
+/// <summary>A choice that will soon be gone.</summary>
+/// <param name="LastLap">The last lap on which it can still be taken.</param>
+/// <param name="Worth">Seconds.</param>
+/// <param name="Need">What it asks for: saving per lap as a share (0.03 = 3%), else NaN.</param>
+public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, float Need, int Car);
+
+public enum NextKind : byte { StopWindow, PlannedStop, RivalStop, LeaderLapsMe, LastLap, LowSun }
+
+/// <summary>Something to come within the next laps, for the strip. Only what is at least 70% sure.</summary>
+public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap, int Car);
+
 /// <summary>What a rival will probably do next.</summary>
 /// <param name="LapsUntilStop">Most likely laps until the next stop, NaN when none is expected.</param>
 /// <param name="StopSoon">Chance of a stop within the next three laps.</param>
 /// <param name="StopsOwed">Stops the car still needs, as a decimal number.</param>
-public readonly record struct RivalPlan(int Car, float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, Trust Trust);
+/// <param name="NetGap">Seconds between him and the player with everybody's remaining stops counted, positive = he is ahead.</param>
+/// <param name="Threat">Chance that the order between the two still changes before the flag, 0..1. Below 0.05 he is not the player's race.</param>
+/// <param name="EnergyLaps">Laps his virtual energy lasts (LMU), NaN elsewhere.</param>
+/// <param name="Damaged">Repair flag, a fast repair used, or a confirmed loss of pace.</param>
+public readonly record struct RivalPlan(int Car, float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
+{
+    public static RivalPlan Unknown(int car) => new(car, float.NaN, float.NaN, float.NaN, false, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
+}
 
 /// <summary>
 /// The strategist. Finds the best stops with exact search, compares options with the same random events for all of them,
@@ -80,6 +119,19 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     public (int First, int Last) Window { get; private set; } = (-1, -1);
     /// <summary>What happens if the player stops at the end of this lap.</summary>
     public RejoinForecast IfStopNow { get; private set; } = RejoinForecast.Unknown;
+    /// <summary>The same for each of the next laps, index 0 = this lap, at most 8. Empty when unknown.</summary>
+    public IReadOnlyList<RejoinForecast> Rejoin { get; private set; } = [];
+    /// <summary>Tyres that cost no time at the next stop, because filling takes longer: 0, 2 or 4.</summary>
+    public int FreeTyres { get; private set; }
+    /// <summary>Push, hold or save.</summary>
+    public PaceGoal Goal { get; private set; } = PaceGoal.None;
+    /// <summary>Null while the driver does not save, or when nothing can be said.</summary>
+    public SavingBill? Saving { get; private set; }
+    /// <summary>Choices about to disappear, the most urgent first, at most three.</summary>
+    public IReadOnlyList<Door> Doors { get; private set; } = [];
+    public IReadOnlyList<NextMark> Next { get; private set; } = [];
+    /// <summary>Plan A, B and C as agreed before the race. The letter stays with the idea while its laps move.</summary>
+    public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
     /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race: nobody can know then.</summary>
@@ -96,7 +148,7 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     /// </summary>
     public Task<StopOption?> TryAsync(PlanQuestion plan, CancellationToken stop) => Task.FromResult<StopOption?>(null);
 
-    public RivalPlan PlanOf(int car) => new(car, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
+    public RivalPlan PlanOf(int car) => RivalPlan.Unknown(car);
 
     public override void Reset()
     {

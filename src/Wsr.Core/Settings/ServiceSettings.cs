@@ -59,6 +59,8 @@ public sealed class StreamSettings
     public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
     /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
+    /// <summary>A page for an old phone on the door: "Racing, free at about 21:48". No names, no race data.</summary>
+    public bool Door;
     public int Port = 8765;
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
