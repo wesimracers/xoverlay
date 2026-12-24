@@ -133,9 +133,18 @@ public sealed class TablesInfoTests
         Assert.Equal(0, Points(20, 25).Count(DrawKind.Fill, theme.Critical));
         var last = Points(21, 25);
         Assert.True(last.Shows("21/25"));
-        Assert.Equal(2, last.Count(DrawKind.Fill, theme.Critical));     // the plate and the bar
+        Assert.Equal((1, 0), (last.Count(DrawKind.Fill, theme.Critical), last.Count(DrawKind.Fill, theme.Line)));     // the plate says it all, without a bar
         // After the drive-through at 25 the next one comes at 35.
         Assert.Equal(theme.Caution, Points(27, 35).Find("27").Color);
+    }
+
+    /// <summary>In the last hours of a long race both can have three digits. What he has got is certain, the lap is a guess.</summary>
+    [Fact]
+    public void The_lap_on_which_the_points_are_gone_never_covers_them()
+    {
+        Assert.EndsWith(" 21/25 ~L127", Points(21, 25, 0.9f, 127).Lines[^1], StringComparison.Ordinal);
+        Assert.EndsWith(" 121/125", Points(121, 125, 0.9f, 527).Lines[^1], StringComparison.Ordinal);
+        Assert.EndsWith(" 112 /125", Points(112, 125, 0.9f, 527).Lines[^1], StringComparison.Ordinal);
     }
 
     [Theory]

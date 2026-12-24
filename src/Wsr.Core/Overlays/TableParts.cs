@@ -78,7 +78,7 @@ public static class TableParts
     /// The one state worth knowing about a car, in one place: a filled sign for what is happening now, a quiet "L31" for what
     /// lies behind it, the lap of its last stop. In the pit lane with the seconds since it came in.
     /// </summary>
-    public static void Status(DisplayList list, OverlayStyle style, Box cell, CarStatus status, float laneSeconds, int lastStopLap)
+    public static void Status(DisplayList list, OverlayStyle style, Box cell, CarStatus status, float laneSeconds, int lastStopLap, Rgba quiet)
     {
         var theme = style.Theme;
         var (word, fill, ink) = status switch
@@ -99,7 +99,7 @@ public static class TableParts
         Span<char> buffer = stackalloc char[16], number = stackalloc char[10];
         if (word.Length == 0)
         {
-            if (lastStopLap >= 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, theme.Label, TextAlign.Center);
+            if (lastStopLap >= 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, quiet, TextAlign.Center);
             return;
         }
         scoped ReadOnlySpan<char> text = word;
@@ -113,11 +113,11 @@ public static class TableParts
     }
 
     /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet. The game's own letter wins when it has one.</summary>
-    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark)
+    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark, Rgba quiet)
     {
         var kind = TyreMark.KindOf(mark);
         if (kind == TyreKind.Unknown) mark = '-';
-        list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
+        list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => quiet, _ => style.Theme.Off }, TextAlign.Center);
     }
 
     /// <summary>
@@ -247,7 +247,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     /// <summary>From here on the order between the two can still change, so he is worth a fight.</summary>
     private const float MyRace = 0.1f;
     private readonly RaceState _race = context.Race;
-    private readonly Rgba _quiet = car == context.Race.Me ? style.Theme.Key : style.Theme.Text;
+    /// <summary>On the lighter ground of the player's row everything is one step brighter.</summary>
+    private readonly Rgba _quiet = car == context.Race.Me ? style.Theme.Key : style.Theme.Text, _label = car == context.Race.Me ? style.Theme.LabelOnMine : style.Theme.Label;
 
     /// <summary>Place in class, 0 = unknown.</summary>
     public int Place { get; init; }
@@ -282,10 +283,10 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
                 var points = car == _race.Me && _race.Incidents.Points >= 0 ? Reading.Measured(_race.Incidents.Points) : _race.Status.Incidents(car);
                 TableParts.Value(list, style, cell, Format.Number(buffer, points.Value), points.Trust, _quiet);
                 break;
-            case "tyre": TableParts.Tyre(list, style, cell, _race.Tyres.Mark(car)); break;
-            case "status": TableParts.Status(list, style, cell, _race.Status[car], _race.Pits[car].LaneSeconds, _race.Pits[car].LastStopLap); break;
+            case "tyre": TableParts.Tyre(list, style, cell, _race.Tyres.Mark(car), _quiet); break;
+            case "status": TableParts.Status(list, style, cell, _race.Status[car], _race.Pits[car].LaneSeconds, _race.Pits[car].LastStopLap, _label); break;
             case "penalty":
-                if (_race.Status[car] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning) TableParts.Status(list, style, cell, _race.Status[car], float.NaN, -1);
+                if (_race.Status[car] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning) TableParts.Status(list, style, cell, _race.Status[car], float.NaN, -1, _label);
                 break;
             case "since-stop":
                 var laps = _race.Pits[car].StintLaps;
@@ -338,7 +339,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
         if (!_race.Standings.TryRow(car, out var row)) return;
         Span<char> buffer = stackalloc char[12];
         var theme = style.Theme;
-        if (row.PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? theme.Label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
+        if (row.PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
         else list.Text(cell, Format.Missing, style.Value, theme.Off, TextAlign.Right);
     }
 }

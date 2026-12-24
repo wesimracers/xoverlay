@@ -282,10 +282,13 @@ public sealed class StandingsOverlay : Overlay
                     var (up, size) = (_moved[row.Car].Up, 3 * style.Unit);
                     list.Shape(new Box(cell.X - (style.Unit / 2), cell.Y + ((cell.Height - size) / 2), size, size), up ? Shapes.TriangleUp : Shapes.TriangleDown, up ? theme.Gain : theme.Loss);
                     break;
-                case "gap": Gap(list, style, cell, race, row, index); break;
+                case "gap" when index == 0: LeadersLap(list, style, cell, race, row.Car, mine ? theme.LabelOnMine : theme.Label); break;
+                case "gap": Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, mine ? theme.Key : theme.Text, style.Value); break;
+                case "interval" when index == 0: break;
                 case "interval":
                     // He races the car ahead, not the leader.
-                    if (index > 0) Behind(list, style, cell, race, row.IntervalLaps, row.Interval, me >= 0 && Math.Abs(index - me) <= 1);
+                    var isNext = me >= 0 && Math.Abs(index - me) <= 1;
+                    Behind(list, style, cell, race, row.IntervalLaps, row.Interval, isNext ? theme.Key : theme.Text, isNext ? style.ValueBold : style.Value);
                     break;
                 case "stop" when !race.Session.IsRace || race.Laps[row.Car].Finished: break;
                 case "stop" when mine:
@@ -302,26 +305,22 @@ public sealed class StandingsOverlay : Overlay
 
     // ---- cells ----
 
-    private static void Gap(DisplayList list, OverlayStyle style, Box cell, RaceState race, in StandingRow row, int index)
+    /// <summary>The leader is behind nobody: on which lap he is, or his best lap where that decides.</summary>
+    private static void LeadersLap(DisplayList list, OverlayStyle style, Box cell, RaceState race, int car, Rgba color)
     {
-        if (index > 0)
-        {
-            Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, isKey: false);
-            return;
-        }
         Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
         // Who has finished has done that many laps, whatever the game goes on counting.
-        var lap = race.Laps[row.Car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
-        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, row.Car), 2), style.Value, style.Theme.Label, TextAlign.Right);
-        else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, style.Theme.Label, TextAlign.Right);
+        var lap = race.Laps[car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[car].Lap : 0;
+        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, car), 2), style.Value, color, TextAlign.Right);
+        else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, color, TextAlign.Right);
     }
 
     /// <summary>Whole laps, else tenths in a race, hundredths where the best lap decides, whole seconds from a hundred on.</summary>
-    private static void Behind(DisplayList list, OverlayStyle style, Box cell, RaceState race, int laps, float seconds, bool isKey)
+    private static void Behind(DisplayList list, OverlayStyle style, Box cell, RaceState race, int laps, float seconds, Rgba color, SizedFont font)
     {
         Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
         var text = laps > 0 ? TableParts.Join(buffer, Format.Whole(number, laps), "L") : Format.Number(buffer, seconds, seconds >= 99.95f ? 0 : race.Session.IsRace ? 1 : 2);
-        list.Text(cell, text, isKey ? style.ValueBold : style.Value, laps <= 0 && float.IsNaN(seconds) ? style.Theme.Off : isKey ? style.Theme.Key : style.Theme.Text, TextAlign.Right);
+        list.Text(cell, text, font, laps <= 0 && float.IsNaN(seconds) ? style.Theme.Off : color, TextAlign.Right);
     }
 
     /// <summary>When he must stop: "6L" measured, "~6L" our guess, "NONE" when he can go to the end. Or why he may come earlier or later than that.</summary>
@@ -340,7 +339,7 @@ public sealed class StandingsOverlay : Overlay
     {
         if (float.IsPositiveInfinity(laps))
         {
-            list.Text(cell, "NONE", style.Label, style.Theme.Label, TextAlign.Center);
+            list.Text(cell, "NONE", style.Label, color, TextAlign.Center);
             return;
         }
         Span<char> buffer = stackalloc char[12], number = stackalloc char[10];

@@ -71,12 +71,21 @@ public sealed class TablesTests
         {
             var picture = TablesStage.Draw(overlay, TablesStage.Shared(sim), AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts);
             var window = new Box(0, 0, picture.Width, picture.Height);
-            foreach (var text in picture.Texts)
+            var texts = picture.Texts;
+            foreach (var text in texts)
             {
                 Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id}: \"{text.Text}\" is cut off.");
                 Assert.True(text.Box.Intersect(window) == text.Box, $"{overlay.Spec.Id}: \"{text.Text}\" leaves the window.");
             }
+            NothingCovers(picture);
         }
+    }
+
+    private static void NothingCovers(TablePicture picture)
+    {
+        var texts = picture.Texts;
+        foreach (var text in texts)
+            foreach (var other in texts) Assert.False(text.Covers(other), $"\"{text.Text}\" and \"{other.Text}\" stand on each other.");
     }
 
     [Fact]
@@ -186,6 +195,35 @@ public sealed class TablesTests
             var picture = TablesStage.Draw(overlay, nothing, settings);
             foreach (var text in picture.Texts) Assert.False(text.Text.Any(char.IsDigit) && text.Text is not ("S1" or "S2" or "S3"), $"{overlay.Spec.Id} says \"{text.Text}\".");
         }
+    }
+
+    /// <summary>In the last hour of a race of 24 hours the numbers are as large as in any other one.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing, 11)]
+    [InlineData(Sim.IRacing, 14)]
+    [InlineData(Sim.IRacing, 19)]
+    [InlineData(Sim.LeMansUltimate, 26)]
+    public void A_race_round_the_clock_fits(Sim sim, int pixels)
+    {
+        var context = TablesStage.Alone(sim, show: frame => (frame.TimeRemaining, frame.Cars[0].Lap, frame.Cars[0].LapsCompleted) = ((23 * 3600) + 3599, 512, 511));
+        var race = context.Race;
+        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotal), 815);
+        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalOther), 816);
+        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalSafe), 827);
+        foreach (var plan in (ResourcePlan[])[race.Fuel, race.Energy])
+            foreach (var (name, value) in new (string, object)[] { (nameof(ResourcePlan.Available), true), (nameof(ResourcePlan.LapsLeft), 38.8f), (nameof(ResourcePlan.Margin), 38.8f - 303.4f), (nameof(ResourcePlan.ToAdd), 118f), (nameof(ResourcePlan.PerLap), 13.44f), (nameof(ResourcePlan.LastLap), 13.51f), (nameof(ResourcePlan.LapsKnown), 5) })
+                TablesStage.Put(plan, name, value);
+        foreach (var (name, value) in new (string, object)[] { (nameof(IncidentBook.Points), 121), (nameof(IncidentBook.NextPenaltyAt), 125), (nameof(IncidentBook.TrackLimitPoints), 14.25f), (nameof(IncidentBook.TrackLimitAt), 15f), (nameof(IncidentBook.PenaltyChance), 0.9f), (nameof(IncidentBook.GoneAtLap), Reading.Estimated(527)) })
+            TablesStage.Put(race.Incidents, name, value);
+        var info = TablesStage.Draw(new InfoOverlay(), context, pixels: pixels);
+        NothingCovers(info);
+        Assert.Equal((info.Style.ValueBold, info.Style.Value), (info.Find("512").Font, info.Find("/815-816").Font));
+        Assert.Equal(info.Style.ValueBold, info.Find("23:59:59").Font);
+        var fuel = TablesStage.Draw(new FuelOverlay(), context, pixels: pixels);
+        Assert.Equal((fuel.Style.Hero, fuel.Style.Key, fuel.Style.Key), (fuel.Texts.First(text => text.Text == "38.8").Font, fuel.Texts.First(text => text.Text == "303.4").Font, fuel.Texts.First(text => text.Text == "118").Font));
+        Assert.Equal("STOP BY L550", fuel.Lines[^1]);
+        Assert.True(fuel.Find("TO GO +12") is var heading && heading.Font.Measure(heading.Text) <= heading.Box.Width);
+        NothingCovers(fuel);
     }
 
     /// <summary>Columns and options that people know from Overlay Manager, by the names their settings are carried over with.</summary>

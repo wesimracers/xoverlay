@@ -13,8 +13,8 @@ public sealed class WeatherOverlay : Overlay
 {
     /// <summary>Degrees in ten minutes from which on the track is said to change.</summary>
     private const float Changing = 1;
-    /// <summary>Seconds. Rain that is further away changes no decision yet.</summary>
-    private const float Soon = 3600;
+    /// <summary>Seconds. Rain that is further away changes no decision yet, and rain that is so close may begin at any moment.</summary>
+    private const float Soon = 3600, Now = 30;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -56,8 +56,10 @@ public sealed class WeatherOverlay : Overlay
                     break;
                 case "condition": list.Text(cell, InWords(weather.Wetness), style.Value, weather.Wetness > 0 ? theme.Text : theme.Off); break;
                 case "rain" when !(weather.Rain > 0) && race.Weather is { RainIn: < Soon and var seconds, ForecastTrust: Trust.Estimated }:
-                    RainIn(list, style, cell, seconds);
-                    title = "RAIN IN";
+                    // The forecast says now and the sky says no: both stand there.
+                    if (seconds < Now) Rain(list, style, cell, weather.Rain);
+                    else RainIn(list, style, cell, seconds);
+                    title = seconds < Now ? "RAIN DUE" : "RAIN IN";
                     color = theme.Text;
                     break;
                 case "rain": Rain(list, style, cell, weather.Rain); break;
@@ -120,7 +122,7 @@ public sealed class WeatherOverlay : Overlay
     private static void RainIn(DisplayList list, OverlayStyle style, Box cell, float seconds)
     {
         Span<char> number = stackalloc char[8];
-        var minutes = TableParts.Value(list, style, cell, Format.Whole(number, Math.Max(1, (int)MathF.Round(seconds / 60))), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
+        var minutes = TableParts.Value(list, style, cell, Format.Whole(number, (int)MathF.Round(seconds / 60, MidpointRounding.AwayFromZero)), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
         list.Text(Box.FromEdges(minutes.Right + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
     }
 

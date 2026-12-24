@@ -76,7 +76,10 @@ public sealed class TablesWeatherTests
 
     [Theory]
     [InlineData(720, 0f, "RAIN IN", "~ 12 min")]
-    [InlineData(10, 0f, "RAIN IN", "~ 1 min")]
+    [InlineData(45, 0f, "RAIN IN", "~ 1 min")]
+    // It should rain by now. "In a minute" would be wrong for as long as it does not.
+    [InlineData(10, 0f, "RAIN DUE", "0%")]
+    [InlineData(-300, 0f, "RAIN DUE", "0%")]
     // It rains already, or it is so far away that nobody plans with it.
     [InlineData(720, 0.4f, "RAIN", "40%")]
     [InlineData(5000, 0f, "RAIN", "0%")]

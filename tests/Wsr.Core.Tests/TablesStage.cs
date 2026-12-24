@@ -80,6 +80,10 @@ internal readonly record struct TableText(string Text, Box Box, SizedFont Font, 
 {
     /// <summary>Where the ink begins: texts at the right edge of their cell start late.</summary>
     public int Left => Align == TextAlign.Right ? Box.Right - (int)Font.Measure(Text) : Align == TextAlign.Center ? Box.X + ((Box.Width - (int)Font.Measure(Text)) / 2) : Box.X;
+
+    public bool Covers(in TableText other) => other != this && Left + 1 < other.Left + Other(other) && other.Left + 1 < Left + Other(this) && Math.Abs(Box.Y + (Box.Height / 2) - other.Box.Y - (other.Box.Height / 2)) < Font.CapHeight;
+
+    private static int Other(in TableText text) => (int)text.Font.Measure(text.Text);
 }
 
 /// <summary>An overlay with its window: draws again and again like the app, and tells what is written where.</summary>

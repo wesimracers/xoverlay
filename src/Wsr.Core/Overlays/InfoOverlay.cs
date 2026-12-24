@@ -21,11 +21,11 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         Id = "info", Title = "Info", Purpose = "How long is it still, and how close is a penalty?", Rate = 2, OnByDefault = true,
         Columns =
         [
-            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 9.8f, Align: TextAlign.Left),
+            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 10.8f, Align: TextAlign.Left),
             new("time", "TIME", "Time left (gone: in practice and in races over laps)", 7.2f, Align: TextAlign.Left),
             new("game-clock", "SIM", "Time of day in the game", 4.8f, Align: TextAlign.Left),
             new("clock", "PC", "Time of day here", 4.8f, Align: TextAlign.Left),
-            new("incidents", "INC", "Points before a penalty (in LMU for track limits)", 9.4f, Align: TextAlign.Left, Not: Sim.RFactor2),
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits)", 10, Align: TextAlign.Left, Not: Sim.RFactor2),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
@@ -103,8 +103,8 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     }
 
     /// <summary>
-    /// "14/25" with a bar that shows the way to the limit without reading, and "~L80" as soon as the points will probably not
-    /// last. Filled when a single contact is a penalty.
+    /// "14/25" with a bar that shows the way to the limit without reading, or filled when a single contact is a penalty. And "~L80"
+    /// as soon as the points will probably not last.
     /// </summary>
     private void Points(DisplayList list, OverlayStyle style, Box cell, RaceState race)
     {
@@ -126,22 +126,28 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             return;
         }
         var end = Format.With(rest, '/', Write(number, limit));
-        var isLast = limit - points <= (isLimits ? 1 : OneContact);
-        var isClose = isLast || points >= limit * Close;
-        if (isLast)
+        int right;
+        if (limit - points <= (isLimits ? 1 : OneContact))
         {
             var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
             text.CopyTo(number);
             end.CopyTo(number[text.Length..]);
             TableParts.Plate(list, style, plate, number[..(text.Length + end.Length)], theme.Critical, Rgba.White);
+            right = plate.Right;
         }
-        else TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key);
+        else
+        {
+            var isClose = points >= limit * Close;
+            right = TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key);
+            var height = Math.Max(2, style.Unit / 2);
+            var track = new Box(cell.X, cell.Bottom - (2 * height), cell.Width, height);
+            list.Fill(track, theme.Line);
+            list.Fill(track with { Width = (int)(track.Width * Math.Clamp(points / limit, 0, 1)) }, isClose ? theme.Caution : theme.Label);
+        }
         _likely = book.PenaltyChance >= (_likely ? NoLongerLikely : LikelyPenalty);
-        if (_likely && book.GoneAtLap.IsKnown)
-            list.Text(cell, Format.With(rest, '~', Format.With(number, 'L', Format.Whole(first, (int)book.GoneAtLap.Value))), style.Label, theme.Text, TextAlign.Right);
-        var height = Math.Max(2, style.Unit / 2);
-        var track = new Box(cell.X, cell.Bottom - (2 * height), cell.Width, height);
-        list.Fill(track, theme.Line);
-        list.Fill(track with { Width = (int)(track.Width * Math.Clamp(points / limit, 0, 1)) }, isLast ? theme.Critical : isClose ? theme.Caution : theme.Label);
+        if (!_likely || !book.GoneAtLap.IsKnown) return;
+        var gone = Format.With(rest, '~', Format.With(number, 'L', Format.Whole(first, (int)book.GoneAtLap.Value)));
+        // What he has got is certain, the lap is a guess: when there is no room for both the guess stays away.
+        if (style.Label.Measure(gone) <= cell.Right - right - style.Unit) list.Text(cell, gone, style.Label, theme.Text, TextAlign.Right);
     }
 }
