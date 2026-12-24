@@ -12,7 +12,7 @@ internal sealed class CarReader
 {
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
         CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings",
-            "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual"],
+            "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual", "rebuilt"],
         SettingWords = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
     private readonly JsonElement _ours;
     private readonly List<Lazy<CarFacts>> _cars = [];
@@ -127,6 +127,8 @@ internal sealed class CarReader
             ControlNames = Map(key, layers, "controls").Where(pair => IsControl(key, pair.Value)).ToDictionary(pair => pair.Key, pair => Enum.Parse<InCarControl>(pair.Value)),
             Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
             Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],
+            RebuiltIn = Last(key, layers, "rebuilt", "", "a year and a month: \"2026.12\"", json =>
+                json.ValueKind == JsonValueKind.String && json.GetString() is [_, _, _, _, '.', _, _] month && month.All(letter => letter == '.' || char.IsAsciiDigit(letter)) ? (true, month) : (false, "")),
             ManualUrl = Last(key, layers, "manual", "", "an address that begins with https://", json =>
                 json.ValueKind == JsonValueKind.String && json.GetString() is { } address && address.StartsWith("https://", StringComparison.Ordinal) ? (true, address) : (false, "")),
         };
