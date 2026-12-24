@@ -206,14 +206,30 @@ public sealed class ScoutTests
     public void One_shower_is_one_piece_of_news(int seed, float place)
     {
         var (begun, was, since) = (0, false, new HashSet<double>());
-        var script = Race with { Field = [(DemoScript.Gtp, 6), (DemoScript.Gt3, 16)], Player = 10, Seed = seed, Plants = [Slow(750, 990, place)] };
-        Play(script, 990, each: (race, _, _) =>
+        var script = Race with { Field = [(DemoScript.Gtp, 6), (DemoScript.Gt3, 16)], Player = 10, Seed = seed, Plants = [Slow(750, 960, place)] };
+        Play(script, 1080, each: (race, _, _) =>
         {
             foreach (var stretch in race.Field.Slippery) since.Add(stretch.Since);
             if (!race.Field.Slippery.IsEmpty && !was) begun++;
             was = !race.Field.Slippery.IsEmpty;
         });
-        Assert.Equal((1, 1, true), (begun, since.Count, was));
+        Assert.Equal((1, 1, false), (begun, since.Count, was));
+    }
+
+    /// <summary>A car stands there for minutes. When it is gone, nobody knows any more how slippery the place is.</summary>
+    [Fact]
+    public void A_place_that_nobody_could_judge_for_two_minutes_is_forgotten()
+    {
+        var before = false;
+        Play(Race with { Plants = [Slow(560, 640, 0.4f, 0.2f)] }, 790, each: (race, _, frame) =>
+        {
+            if (frame.SessionTime < 620) before |= !race.Field.Slippery.IsEmpty;
+            else if (frame.SessionTime > 623) Assert.True(race.Field.Slippery.IsEmpty);
+        }, spoil: (_, frame) =>
+        {
+            for (var car = 20; car < 23 && frame.SessionTime is > 620 and < 770; car++) frame.Cars[car] = frame.Cars[car] with { Spot = TrackSpot.OffTrack, LapFraction = 0.41f + ((car - 20) * 0.025f), Speed = 0 };
+        });
+        Assert.True(before);
     }
 
     [Fact]
