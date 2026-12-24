@@ -32,9 +32,6 @@ internal static class Program
 
     private static string[] TestFolder { get; } = [.. Environment.GetCommandLineArgs().SkipWhile(arg => arg != Data).Take(2)];
 
-    /// <summary>Nothing of it may show up anywhere else on this PC: not in Windows' lists, not in the folder that several users share.</summary>
-    public static bool StaysInItsFolder => IsPortable || IsTest;
-
     public static CrashWatch Crash { get; private set; } = null!;
 
     /// <summary>Clipboard, file dialogs and voices of Windows need a thread of this kind.</summary>
@@ -76,9 +73,10 @@ internal static class Program
             Log.Flush();
         };
         Crash.Begin();
-        var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
+        var folders = Folders.Open(OwnFolder, Version);
+        if (folders.Left.Length > 0) Task.Run(() => Leave(folders.Left));
         int result;
-        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1)))
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
         {
             result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
             Crash.End();
@@ -93,6 +91,19 @@ internal static class Program
         : IsPortable ? Path.Combine(AppContext.BaseDirectory, "data")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
 
+    /// <summary>The app does not wait for this, and can do without it: when he shares again, <see cref="DataHome"/> moves aside what is left.</summary>
+    private static void Leave(string shared)
+    {
+        try
+        {
+            DataHome.Leave(shared);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("leaving the shared folder", error);
+        }
+    }
+
     // ---- more than one copy ----
 
     /// <summary>
@@ -102,7 +113,7 @@ internal static class Program
     private static bool HandsOver(string[] args)
     {
         var place = Installation.Usual;
-        if (StaysInItsFolder || place.Is(Environment.ProcessPath!) || place.Version is not { } installed) return false;
+        if (IsPortable || IsTest || place.Is(Environment.ProcessPath!) || place.Version is not { } installed) return false;
         if (installed < Version || (installed == Version && Shortened(FileVersionInfo.GetVersionInfo(place.Program).ProductVersion ?? "") != FullVersion)) return false;
         return Run(place.Program, args);
     }
@@ -124,8 +135,7 @@ internal static class Program
     /// <summary>For the moments before the settings are read.</summary>
     public static bool AnyGameRuns => Programs.Runs(new ShieldSettings().Games);
 
-    /// <summary>What Windows shows as the version of a program file. Null when there is no such file.</summary>
-    public static Version? VersionOf(string program)
+    private static Version? VersionOf(string program)
     {
         if (!File.Exists(program)) return null;
         var info = FileVersionInfo.GetVersionInfo(program);
@@ -161,9 +171,9 @@ internal static class Program
         try
         {
             var memory = UpdateMemory.Load(OwnFolder);
-            if (!memory.FailsAgain(Version) || !File.Exists(program.Previous)) return false;
-            program.TakePrevious(keep: false);
-            memory.GoesBack(Version, didNotStart: true);
+            if (!memory.FailsAgain(Version.ToString()) || !File.Exists(program.Previous)) return false;
+            program.TakePrevious();
+            memory.GoesBack(Version.ToString(), didNotStart: true);
             Log.Warn($"{Version} did not start twice, the version before is back");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

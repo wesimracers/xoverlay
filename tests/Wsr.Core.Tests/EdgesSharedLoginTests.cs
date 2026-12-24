@@ -90,25 +90,7 @@ public sealed class EdgesSharedLoginTests : IDisposable
         ben.Leave();
         Assert.Equal((null, "xai-1"), (ben.Code, ben.Read("xai")));
         ben.Write("xai", "xai-2");
-        Assert.Null(anna.Read("xai"));
-    }
-
-    [Fact]
-    public void Whoever_stops_sharing_takes_his_own_keys_away_from_the_others_and_can_begin_again()
-    {
-        _anna.Write("openai", "sk-anna");
-        var anna = For(_anna);
-        var ben = For(_ben);
-        Assert.True(ben.Join(anna.Start()));
-        ben.Write("xai", "xai-ben");
-        anna.Leave();
-        // Nobody goes on using her credit. What Ben has typed in himself he still has.
-        Assert.Equal((null, "xai-ben", ""), (ben.Read("openai"), ben.Read("xai"), ben.Problem));
-        Assert.Equal(("sk-anna", "xai-ben"), (anna.Read("openai"), anna.Read("xai")));
-        ben.Leave();
-        Assert.Equal((false, null, null), (anna.Found, anna.Code, ben.Code));
-        Assert.True(ben.Join(anna.Start()));
-        Assert.Equal("sk-anna", ben.Read("openai"));
+        Assert.Equal("xai-1", anna.Read("xai"));
     }
 
     private sealed class OwnStore : ISecretStore

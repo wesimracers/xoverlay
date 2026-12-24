@@ -1,3 +1,5 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -avE "^\s*$|^\s+Passed |\[xUnit.net|Results File" | cut -c1-400 | tail -40; dotnet publish src/Wsr.App -c Release -o pub/app 2>&1 | grep -E "error|warning" | cut -c1-300 | tail -20; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | tail -5; powershell -ExecutionPolicy Bypass -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null; ./tools/beside-a-game.ps1 -App pub/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games"
+dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head
+for i in 0 1 2 3; do ( first=$(( 1 + i * 2600 )); WSR_PROGRESS=$PWD/out/progress-$i.txt WSR_EVENINGS=2600 WSR_FIRST=$first timeout 330 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter FullyQualifiedName~TalkEvening --logger 'console;verbosity=normal' > out/run-$i.txt 2>&1; echo "process $i: $? at $(cat out/progress-$i.txt)" ) & done; wait
+grep -hE '^ *evening|heard|line' out/run-*.txt | grep -E '^ *evening' | cut -c1-250 | head -30; true

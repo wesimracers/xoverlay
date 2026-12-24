@@ -305,6 +305,11 @@ pt-PT any  Ainda não sei quantas voltas faltam.
 es    any  Aún no sé cuántas vueltas quedan.
 
 [answer.tyres] 1
+? tyres.new=yes
+en    any  Fresh tyres, just fitted.
+pt-BR any  Pneus novos, acabaram de ser trocados.
+pt-PT any  Pneus novos, acabados de montar.
+es    any  Neumáticos nuevos, recién puestos.
 ? tyres.worst_tread_pct tyres.worst
 en    calm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on them. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left.
 en    warm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
@@ -367,8 +372,8 @@ es    any  Aún no tengo un plan. Necesito algunas vueltas limpias.
 [answer.rejoin] 1
 ? stop.now_place
 en    calm  If you stop now, you come out {stop.now_place}. | If you stop now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
-en    warm  Stopping now, you come out {stop.now_place}. | Stopping now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
-en    tough If you stop now, {stop.now_place}. | If you stop now, you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
+en    warm  Stop now and you come out {stop.now_place}. | Stop now and you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
+en    tough Stop now, you're out {stop.now_place}. | Stop now and you come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car.
 pt-BR calm  Se parar agora, volta em {stop.now_place}. | Se parar agora, volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
 pt-BR warm  Parando agora, você volta em {stop.now_place}. | Parando agora, você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
 pt-BR tough Se parar agora, {stop.now_place}. | Se parar agora, volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
@@ -550,6 +555,11 @@ en    any  {penalty.kind}. The game gives no reason.
 pt-BR any  {penalty.kind}. O jogo não diz por quê.
 pt-PT any  {penalty.kind}. O jogo não diz porquê.
 es    any  {penalty.kind}. El juego no dice por qué.
+? penalty.open=yes
+en    any  A penalty. The game gives no reason.
+pt-BR any  Uma punição. O jogo não diz por quê.
+pt-PT any  Uma penalização. O jogo não diz porquê.
+es    any  Una sanción. El juego no dice por qué.
 ? event.points event.where
 en    any  {event.points}, {event.where}.
 pt    any  {event.points} de incidente, {event.where}.
