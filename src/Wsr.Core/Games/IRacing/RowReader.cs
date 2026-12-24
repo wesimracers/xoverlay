@@ -20,8 +20,6 @@ internal sealed class RowReader
     /// <summary>Seconds after the line in which the game's own lap clock cannot be trusted.</summary>
     private const float OldLapClock = 5;
     private const float LineAhead = 0.9999999f;
-    /// <summary>In place of the number of a session while a replay file is open.</summary>
-    private const long ReplayFile = 1;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
     private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
         Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST"), Rumble = [.. Wheels.Select(wheel => $"Tire{wheel}_RumblePitch")];
@@ -155,25 +153,10 @@ internal sealed class RowReader
         player.DriverMark = row.Yes("DriverMarker");
         var shown = row.Whole("ReplaySessionNum");
         player.InReplay = row.Yes("IsReplayPlaying") && (row.Whole("ReplayFrameNumEnd", 0) > LiveView || shown != frame.SessionIndex);
-        if (player.InReplay) FillMoment(frame, row);
-    }
-
-    private static void FillMoment(Frame frame, in Row row)
-    {
+        if (!player.InReplay) return;
         frame.ReplayTime = row.Double("ReplaySessionTime");
-        frame.ReplaySession = row.Whole("ReplaySessionNum");
+        frame.ReplaySession = shown;
         frame.WatchedCar = row.Whole("CamCarIdx");
-    }
-
-    /// <summary>
-    /// A replay opened from a file: no session runs, and nobody takes its cars for real ones. The number is another one than
-    /// that of every session, so the last one is over; when the driver comes back to it, its recording brings it back.
-    /// </summary>
-    public void FillReplay(Frame frame, in Row row)
-    {
-        frame.Clear();
-        (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, ReplayFile, true);
-        FillMoment(frame, row);
     }
 
     /// <summary>Everything the game only knows while the driver sits in the car.</summary>
