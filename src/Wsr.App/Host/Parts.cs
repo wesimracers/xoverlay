@@ -73,7 +73,7 @@ internal sealed class Parts : IDisposable
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
-        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
+        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [recording, buttons, chat, pages, telemetry, lmu, quiet, doctor, updates];

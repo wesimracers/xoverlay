@@ -1,3 +1,4 @@
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -23,6 +24,8 @@ public sealed class OverlayContext(RaceState race)
     public string Tap { get; set; } = "";
     /// <summary>What the driver just switched, shown for two seconds.</summary>
     public Notice Notice { get; set; } = Notice.None;
+    /// <summary>For the grid: whether anything is still wrong before the race. Null = nobody has looked, or the race is on.</summary>
+    public CheckUp? CheckUp { get; set; }
     /// <summary>Cars of marked drivers, by car index. Worked out again for every new <see cref="RaceInfo"/>.</summary>
     public IReadOnlySet<int> MarkedCars { get; set; } = new HashSet<int>();
 }
