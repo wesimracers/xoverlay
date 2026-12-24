@@ -13,7 +13,7 @@ public enum TyreZone : byte { Left, Middle, Right }
 public sealed partial class TyreBook : RaceModule
 {
     private const int Zones = PlayerSample.Zones, Wheels = PlayerSample.Wheels;
-    /// <summary>With half of the tread gone a tyre costs real time: in a recorded race one with 62% left was 1.4 seconds a lap slower than a new one.</summary>
+    /// <summary>With half of the tread gone a tyre costs real time, a second a lap and more.</summary>
     private const float Worn = 0.5f;
     /// <summary>Tread does not grow: more than this is another tyre.</summary>
     private const float NewTread = 0.002f;

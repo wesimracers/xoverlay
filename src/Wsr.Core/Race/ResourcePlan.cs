@@ -23,7 +23,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private const int ThirstyLaps = 10, MostLaps = 50;
     /// <summary>Percent. A car without energy stands for 100 seconds in LMU.</summary>
     private const float EnergyReserve = 1;
-    /// <summary>Fuel for a lap behind the pace car as a share of a racing lap: 0.4 to 0.63 in three recorded races. Energy is not counted before the green flag.</summary>
+    /// <summary>Fuel for a lap behind the pace car as a share of a racing lap, measured: 0.4 to 0.63. Energy is not counted before the green flag.</summary>
     private const float FormationLap = 0.6f;
     private const float MostSaving = 0.15f;
     /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>

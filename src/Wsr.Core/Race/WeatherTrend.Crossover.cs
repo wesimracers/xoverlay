@@ -289,7 +289,7 @@ public sealed partial class WeatherTrend
         {
             var paces = Info.Drivers.Where(driver => driver?.ClassName == name).Select(driver => WetPaceOf(Race.Laps[driver!.CarIndex].All)).Where(pace => pace is > 1.04f and < 1.35f).Order().ToList();
             if (paces.Count < 3) continue;
-            foreach (var track in new[] { Info.Track.Key, "" }) Race.Knowledge.Save(Key(track, name), new WetNote { Pace = paces[paces.Count / 2], Cars = paces.Count, GameBuild = Info.GameBuild }, ResourceJson.Default.WetNote);
+            foreach (var track in new[] { Info.Track.Key, "" }) Race.Knowledge.Save(Key(track, name), new WetNote { Pace = paces[paces.Count / 2], GameBuild = Info.GameBuild }, ResourceJson.Default.WetNote);
         }
     }
 

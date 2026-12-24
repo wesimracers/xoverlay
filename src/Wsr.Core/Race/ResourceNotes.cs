@@ -137,5 +137,4 @@ internal sealed record TyreNote : KnowledgeDocument
 internal sealed record WetNote : KnowledgeDocument
 {
     public float Pace { get; init; } = float.NaN;
-    public int Cars { get; init; }
 }

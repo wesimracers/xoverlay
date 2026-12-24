@@ -277,7 +277,7 @@ public sealed class ResourcesTyreTests
         Assert.Equal((2, 6), (stage.Race.Tyres.LapsOf(1), stage.Race.Tyres.LapsOf(0)));
     }
 
-    /// <summary>iRacing only sends the nearest cars. With 25 of them the wet race of the recordings had 600 car minutes on the wrong tyres, and then wets were "faster" on a dry track.</summary>
+    /// <summary>iRacing only sends the nearest cars. Whoever changed far away was counted with his old tyres for the rest of the race, and wets became "faster" on a dry track.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]      // it was last seen in its box, already with the other number, and got the first tyres back

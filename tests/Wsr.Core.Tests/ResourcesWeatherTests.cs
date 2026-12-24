@@ -138,7 +138,6 @@ public sealed class ResourcesWeatherTests
         {
             var note = notes.Load(new KnowledgeKey("wet-tyres", Sim.IRacing, "demo-park", name), ResourceJson.Default.WetNote)!;
             Assert.Equal(1.13, note.Pace, 0.02);        // 12.5 to 13% in the simulator, against the best lap a little more
-            Assert.True(note.Cars >= 3);
         }
     }
 
