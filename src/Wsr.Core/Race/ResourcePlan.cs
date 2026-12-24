@@ -126,13 +126,12 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         Level = Available ? level : float.NaN;
         if (Available)
         {
-            var share = Frame.Player.FuelFraction;
-            Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : share > 0 ? Level / share : float.NaN;
+            Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : Level / Frame.Player.FuelFraction;
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
         }
-        // In the garage the driver changes the filling himself. Out on the track it may be a teammate who burns it.
-        _level = Frame.Player.Driving || !Race.Pits[_me].InLane ? Level : float.NaN;
+        // In the garage the driver changes the filling himself.
+        _level = Frame.Player.Driving ? Level : float.NaN;
         Learn(Race.Laps[_me].All, Race.Settings);
         Plan(Race.Settings);
     }

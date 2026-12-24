@@ -1,14 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsPackable>false</IsPackable><RootNamespace>Wsr.Core.Tests</RootNamespace><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
-  <!-- Good code from the start: tests for garbage see what the finished program does, and all tests together take half the time. -->
-  <PropertyGroup><TieredCompilationQuickJit>false</TieredCompilationQuickJit></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Wsr.Core/Wsr.Core.csproj" />
-    <ProjectReference Include="../../tools/Wsr.Sign/Wsr.Sign.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
