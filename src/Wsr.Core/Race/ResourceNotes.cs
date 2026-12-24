@@ -75,7 +75,7 @@ internal sealed record UseNote : KnowledgeDocument
 internal sealed class TyreUse
 {
     public char Tyre { get; init; }
-    /// <summary>0 dry, 1 damp, 2 wet.</summary>
+    /// <summary>See <see cref="TyreNote.TrackOf"/>.</summary>
     public int Track { get; init; }
     public float[] Lost { get; init; } = new float[PlayerSample.Wheels];
     public float[] Laps { get; init; } = new float[PlayerSample.Wheels];
@@ -89,13 +89,15 @@ internal sealed record TyreNote : KnowledgeDocument
 {
     /// <summary>Earlier sessions together count for so many laps: one stint of today weighs more. Those of another car or an older game hardly count.</summary>
     public const float KeepLaps = 10, KeepAsHint = 1;
+    public const int DryTrack = 0;
 
     public List<TyreUse> Uses { get; init; } = [];
 
     [JsonIgnore]
     public bool HasNews { get; private set; }
 
-    public static int TrackOf(int wetness) => wetness switch { <= 2 => 0, 3 => 1, _ => 2 };
+    /// <summary>Tyres wear differently on a dry, a damp and a wet track: 0, 1 and 2.</summary>
+    public static int TrackOf(int wetness) => wetness switch { <= 2 => DryTrack, 3 => 1, _ => 2 };
 
     public TyreUse For(char tyre, int track)
     {

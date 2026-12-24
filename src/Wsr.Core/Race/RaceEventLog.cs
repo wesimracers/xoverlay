@@ -28,7 +28,7 @@ public enum RaceEventKind : byte
     PitEntered,
     /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, Before = seconds standing.</summary>
     PitExited,
-    /// <summary>From wet to dry tyres or back at a stop. Value and Before = <see cref="TyreKind"/>.</summary>
+    /// <summary>From wet to dry tyres or back at a stop we saw, told by <see cref="TyreBook"/>. Value and Before = <see cref="TyreKind"/>.</summary>
     TyreKindChanged,
     /// <summary>A lasting change, confirmed by several laps. Value = seconds per lap, positive = slower; Before = the normal lap until then.</summary>
     PaceSlower, PaceFaster,

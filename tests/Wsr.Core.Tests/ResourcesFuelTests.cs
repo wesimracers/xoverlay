@@ -172,6 +172,31 @@ public sealed class ResourcesFuelTests
     }
 
     [Fact]
+    public void Fuel_that_came_in_while_the_driver_was_out_of_the_car_counts()
+    {
+        // Recorded: he got out as soon as the car stood, and in again before the tank was full.
+        var stage = new ResourcesStage(60).Start();
+        stage.RunTo(8.94);
+        stage.Stage.Stop(0, 4, () =>
+        {
+            stage.Stage.Run(5, () => stage.Fuel += 1);
+            stage.InTheCar = false;
+            stage.Stage.Run(10, () => stage.Fuel += 1);
+            stage.InTheCar = true;
+            stage.Stage.Run(5, () => stage.Fuel += 1);
+        });
+        stage.RunTo(11.5);
+        Assert.Equal(40, stage.Race.Pits[0].Stops[^1].FuelAdded, 0.1);
+        Assert.All(stage.Race.Laps[0].All.ToArray(), lap => Assert.Equal(3, lap.FuelUsed, 0.2));
+        // Who takes over a filled car does not know what came in.
+        stage.InTheCar = false;
+        stage.RunTo(15.94);
+        stage.Stage.Stop(0, 20, () => stage.InTheCar = true);
+        stage.Stage.Run(5);
+        Assert.True(float.IsNaN(stage.Race.Pits[0].Stops[^1].FuelAdded));
+    }
+
+    [Fact]
     public void Fuel_taken_out_in_the_garage_is_not_used_up()
     {
         // LMU goes on telling the level while the driver sits in front of the setup screen.
@@ -203,21 +228,32 @@ public sealed class ResourcesFuelTests
         Assert.Equal(3, FuelOf(stage).PerLap, 0.02);
     }
 
-    [Fact]
-    public void The_formation_lap_does_not_count_as_a_lap_of_racing()
+    /// <summary>The grid is right behind the line or, for a short formation lap, far away from it. Laps = what iRacing counts at the line for some seconds.</summary>
+    [Theory]
+    [InlineData(-1.015, 1.015, true)]
+    [InlineData(-1.015, 1.015, false)]
+    [InlineData(-0.98, 0.98, false)]
+    [InlineData(-0.57, 0.57, true)]
+    public void Before_the_green_flag_the_rest_of_the_formation_lap_is_planned_too(double grid, double toCome, bool waiting)
     {
         var notes = new Notebook();
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9);
         yesterday.Race.End();
-        // 20 laps at 3 litres and half a litre in reserve: with 62.4 there is enough also after the rest of the formation lap.
+        // 20 laps at 3 litres and half a litre in reserve.
         var today = new ResourcesStage(62.4f, knowledge: notes) { RaceLaps = 20, PerLap = 1.7f };
-        today.Stage.Cars[0].Distance = -0.95;
-        today.Stage.Cars[0].Laps = -1;
+        var me = today.Stage.Cars[0];
+        (me.Distance, me.Laps, me.Stands, today.Stage.Phase) = (grid, -1, true, SessionPhase.WarmUp);
         today.Stage.Run(8);
-        var toCome = 0.6 * -today.Distance;
-        Assert.Equal(((today.Fuel - 0.5) / 3) - 20 - toCome, FuelOf(today).Margin, 0.02);
-        Assert.InRange(FuelOf(today).Margin, 0, 0.2f);
+        if (!waiting)
+        {
+            (me.Stands, today.Stage.Phase) = (false, SessionPhase.Formation);
+            while (today.Distance < -0.9) today.Stage.Run(0.5);
+            me.Laps = 0;
+            today.Stage.Run(3);
+            toCome = -today.Distance;
+        }
+        Assert.Equal(((today.Fuel - 0.5) / 3) - 20 - (0.6 * toCome), FuelOf(today).Margin, 0.02);
         Assert.Equal(0, FuelOf(today).ToAdd);
     }
 
@@ -294,6 +330,23 @@ public sealed class ResourcesFuelTests
         Assert.True(changes <= 1, $"{changes} changes in five laps");
     }
 
+    [Fact]
+    public void The_refill_stands_still_while_the_finish_is_undecided()
+    {
+        var stage = new ResourcesStage(50) { RaceLaps = 40 }.Start();
+        stage.RunTo(6);
+        var told = new List<float>();
+        for (var i = 0; i < 20; i++)
+        {
+            stage.RaceLaps = i % 2 == 0 ? 41 : 40;
+            stage.Stage.Run(4, () => told.Add(FuelOf(stage).ToAdd));
+        }
+        Assert.Equal(told.Order(), told);      // up once, never down
+        Assert.Equal(3, told[^1] - told[0], 1.0);
+        stage.Stage.Run(20);
+        Assert.Equal(3, told[^1] - FuelOf(stage).ToAdd, 1.0);
+    }
+
     [Theory]
     [InlineData(29.3f, true)]     // a tenth less per lap
     [InlineData(24.6f, false)]    // a quarter less: not worth talking about
@@ -333,6 +386,40 @@ public sealed class ResourcesFuelTests
         Assert.Equal((3.6f, 0), ((float)Math.Round(FuelOf(stranger).PerLap, 2), FuelOf(stranger).LapsKnown));
         stranger.RunTo(8.2);
         Assert.Equal((3f, 1), ((float)Math.Round(FuelOf(stranger).PerLap, 2), FuelOf(stranger).LapsKnown));
+    }
+
+    [Fact]
+    public void A_wrong_compound_number_does_not_stop_the_learning()
+    {
+        // iRacing, recorded: three cars showed wets for hours at full dry pace. One of them could be the driver's.
+        var stage = new ResourcesStage(80).Start();
+        stage.RunTo(6.5);
+        (stage.Stage.Cars[0].Tyre, stage.PerLap) = ('W', 3.4f);
+        stage.RunTo(14.2);
+        Assert.Equal(TyreKind.Dry, stage.Race.Tyres.Kind(0));
+        Assert.Equal(3.4, FuelOf(stage).PerLap, 0.02);
+        Assert.Equal((stage.Fuel - 0.5) / 3.4, FuelOf(stage).LapsLeft, 0.05);
+    }
+
+    [Fact]
+    public void What_was_learned_counts_also_when_the_game_names_the_car_a_moment_later()
+    {
+        var notes = new Notebook();
+        var yesterday = new ResourcesStage(60, knowledge: notes).Start();
+        yesterday.RunTo(9.5);
+        yesterday.Stop(10, PitService.AllTyres);
+        yesterday.Stage.Run(5);
+        yesterday.Race.End();
+        var today = new ResourcesStage(60, knowledge: notes);
+        var car = today.Stage.Info.PlayerCar;
+        today.Stage.Info = today.Stage.Info with { PlayerCar = PlayerCarInfo.Unknown };
+        today.Start().Stage.Run(20);
+        Assert.True(float.IsNaN(FuelOf(today).PerLap));
+        today.Stage.Info = today.Stage.Info with { Version = 2, PlayerCar = car };
+        today.Stage.Run(1);
+        Assert.Equal(3, FuelOf(today).PerLap, 0.02);
+        Assert.Equal(0.01, today.Race.Tyres.WearPerLap(Wheel.LeftFront).Value, 0.0005);
+        Assert.Equal(today.Tread[0], today.Race.Tyres.Tread(Wheel.LeftFront).Value, 0.003);
     }
 
     [Fact]

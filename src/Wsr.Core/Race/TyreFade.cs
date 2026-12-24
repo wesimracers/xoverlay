@@ -15,14 +15,14 @@ internal static class TyreFade
     /// <summary>Known to this many seconds per lap, or not at all.</summary>
     private const float Sure = 0.0125f;
 
-    /// <summary>Seconds per lap that one more lap of age costs, never below 0, and the laps it rests on. (NaN, 0) while it cannot be told.</summary>
+    /// <summary>Seconds per lap that one more lap of age costs on a dry track, never below 0, and the laps it rests on. (NaN, 0) while it cannot be told.</summary>
     public static (float PerLap, int Laps) Find(RaceState race, int me, char tyre)
     {
         Span<Point> points = stackalloc Point[MostLaps];
         var laps = race.Laps[me].All;
         var count = 0;
         for (var i = laps.Length - 1; i >= 0 && count < MostLaps && laps[^1].EndedAt - laps[i].EndedAt < LookBack; i--)
-            if (laps[i] is { CountsForPace: true, Wetness: <= 2, TyreLaps: > 0, FuelUsed: > 0 } lap && lap.Tyre == tyre && lap.EndedAt > 0)
+            if (laps[i] is { CountsForPace: true, TyreLaps: > 0, FuelUsed: > 0 } lap && TyreNote.TrackOf(lap.Wetness) == TyreNote.DryTrack && lap.Tyre == tyre && lap.EndedAt > 0)
                 points[count++] = new Point(lap.EndedAt, lap.Time - Known(lap.TrafficCost), lap.FuelLeft + (lap.FuelUsed / 2), lap.TyreLaps);
         points = points[..count];
         if (count < FewestLaps) return (float.NaN, 0);

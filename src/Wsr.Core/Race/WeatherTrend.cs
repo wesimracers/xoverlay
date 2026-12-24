@@ -136,7 +136,7 @@ public sealed partial class WeatherTrend : RaceModule
         {
             if (!Info.RubberText.TryGetValue(session, out var text) || text.Length == 0) continue;
             var carried = text.EndsWith("carry over", StringComparison.OrdinalIgnoreCase);
-            if (Rubber.Length == 0 || !carried) Rubber = text.Replace(" usage", "", StringComparison.OrdinalIgnoreCase).Replace(" carry over", "", StringComparison.OrdinalIgnoreCase);
+            if (Rubber.Length == 0 || !carried) Rubber = text.Replace("usage", "", StringComparison.OrdinalIgnoreCase).Replace("carry over", "", StringComparison.OrdinalIgnoreCase).Trim();
             if (!carried) return;
         }
     }
@@ -155,8 +155,9 @@ public sealed partial class WeatherTrend : RaceModule
     }
 
     /// <summary>
-    /// The game's reference lap, its steps, and the pace of the larger group on the same tyres against four minutes ago. Water
-    /// that nobody adds to dries up: after a step down that goes on until the field on dry tyres does not get faster any more.
+    /// The game's reference lap, its steps, and the pace of the larger group on the same tyres against four minutes ago. A step
+    /// counts for ten minutes. Water that nobody adds to dries up: without rain a step down counts until the next one, or until
+    /// the field on dry tyres does not get faster any more.
     /// </summary>
     private TrackTrend TrendOf(in Moment now, in WeatherSample weather)
     {
@@ -174,7 +175,7 @@ public sealed partial class WeatherTrend : RaceModule
         if (reference < -water) return TrackTrend.Drying;
         if (Race.Now - _wetterAt < TenMinutes || slower > (Track == TrackTrend.GettingWetter ? hardly : clearly)) return TrackTrend.GettingWetter;
         if (slower < (Track == TrackTrend.Drying ? -hardly : -clearly)) return TrackTrend.Drying;
-        if (!Raining && !double.IsNaN(_drierAt) && !(onDry && MathF.Abs(slower) < hardly)) return TrackTrend.Drying;
+        if (Race.Now - _drierAt < (Raining ? TenMinutes : double.PositiveInfinity) && !(onDry && MathF.Abs(slower) < hardly)) return TrackTrend.Drying;
         return double.IsNaN(before.At) ? TrackTrend.Unknown : TrackTrend.Steady;
     }
 

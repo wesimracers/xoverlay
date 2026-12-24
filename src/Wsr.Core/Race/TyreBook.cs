@@ -20,8 +20,8 @@ public sealed partial class TyreBook : RaceModule
     private const float FewestLaps = 2, AgingLaps = 3;
 
     private readonly float[] _temps = new float[Zones], _tread = new float[Wheels], _atLine = new float[Wheels], _rates = new float[Wheels];
-    /// <summary>The last certain tread of each tyre and where it was certain: when it was fitted, or measured.</summary>
-    private readonly (float Tread, double At, double Clock)[] _certain = new (float, double, double)[Wheels];
+    /// <summary>The last certain tread of each tyre and where it was certain: when it was fitted, or measured. Lost = what it has lost since then as far as we know.</summary>
+    private readonly (float Tread, double At, double Clock, double Lost)[] _certain = new (float, double, double, double)[Wheels];
     private TyreNote _note = new();
     private KnowledgeKey? _key;
     private KnowledgeKey _classKey;
@@ -41,12 +41,11 @@ public sealed partial class TyreBook : RaceModule
     /// <summary>Tread left in the worst zone, 0..1.</summary>
     public Reading Tread(Wheel wheel)
     {
-        var (tread, at, clock) = _certain[(int)wheel];
+        var (tread, at, clock, lost) = _certain[(int)wheel];
         if (Live || float.IsNaN(tread)) return Aged(tread, clock);
-        var (laps, age) = ((float)(_distance - at), (float)(Race.Now - clock));
-        if (laps <= 0) return new Reading(tread, Trust.Measured, age);
-        var lost = laps * _rates[(int)wheel];
-        return float.IsNaN(lost) ? new Reading(tread, Trust.Old, age) : new Reading(Math.Max(0, tread - lost), Trust.Estimated, age);
+        var age = (float)(Race.Now - clock);
+        if (_distance <= at) return new Reading(tread, Trust.Measured, age);
+        return double.IsNaN(lost) ? new Reading(tread, Trust.Old, age) : new Reading((float)Math.Max(0, tread - lost), Trust.Estimated, age);
     }
 
     /// <summary>Tread lost per lap, 0..1, of the compound now fitted.</summary>
@@ -84,6 +83,8 @@ public sealed partial class TyreBook : RaceModule
         _classKey = _key.Value with { Car = Info.Driver(_me)?.ClassName ?? "" };
         if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.TyreNote) is { } note) _note = note.AsStart(GameUpdate.Between(Info.Sim, note.GameBuild, Info.GameBuild) ? TyreNote.KeepAsHint : TyreNote.KeepLaps);
         else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.TyreNote) is { } hint) _note = hint.AsStart(TyreNote.KeepAsHint);
+        ShowRates();
+        ShowFade();
     }
 
     public override void Store()
@@ -104,7 +105,7 @@ public sealed partial class TyreBook : RaceModule
         }
         if (Race.Me != _me) ForgetOwn(Race.Me);
         if (_key is null) Recall();
-        if (Frame.PlayerCar.InWorld) _distance = Frame.PlayerCar.RaceDistance;
+        if (Frame.PlayerCar.InWorld) Drive(Frame.PlayerCar.RaceDistance);
         Measure();
         NoticeNewTyres(Race.Pits[_me]);
         FollowLaps(Race.Laps[_me].All);
@@ -116,7 +117,7 @@ public sealed partial class TyreBook : RaceModule
         (_me, _tyresFrom, _laps, _readLap, _track, _mark) = (me, -1, 0, -1, 0, TyreMark.Unknown);
         (_distance, _readAt, _met, _agingTold) = (0, double.NaN, false, false);
         foreach (var values in (ReadOnlySpan<float[]>)[_temps, _tread, _atLine, _rates]) Array.Fill(values, float.NaN);
-        Array.Fill(_certain, (float.NaN, 0, 0));
+        Array.Fill(_certain, (float.NaN, 0, 0, 0));
         Fade = LapsLeft = Reading.Unknown;
     }
 
@@ -128,6 +129,13 @@ public sealed partial class TyreBook : RaceModule
     }
 
     // ---- the player's tyres ----
+
+    /// <summary>Lap by lap at the rate of the track as it is now: tread that a wet track has cost does not come back when it dries.</summary>
+    private void Drive(double distance)
+    {
+        for (var wheel = 0; wheel < Wheels; wheel++) _certain[wheel].Lost += (distance - _distance) * _rates[wheel];
+        _distance = distance;
+    }
 
     /// <summary>A new measurement: every frame in a live game, in iRacing when the numbers change.</summary>
     private void Measure()
@@ -142,15 +150,15 @@ public sealed partial class TyreBook : RaceModule
         for (var wheel = 0; wheel < Wheels; wheel++)
         {
             var tread = Math.Min(player.TyreWear[wheel * 3], Math.Min(player.TyreWear[(wheel * 3) + 1], player.TyreWear[(wheel * 3) + 2]));
-            if (float.IsNaN(tread) || (tread == _tread[wheel] && !Live)) continue;
+            if (!(tread >= 0) || (tread == _tread[wheel] && !Live)) continue;
             news = true;
             _tread[wheel] = tread;
             if (Live && !(tread <= _certain[wheel].Tread + NewTread)) _atLine[wheel] = float.NaN;
             // What iRacing shows when we come is from before, and nobody knows which set it was.
             if (!Live && !_met) continue;
-            var (before, at, _) = _certain[wheel];
+            var (before, at, _, _) = _certain[wheel];
             if (!Live && _distance - at >= FewestLaps && before > tread) Learn(wheel, before - tread, (float)(_distance - at), (int)(_distance - at));
-            _certain[wheel] = (tread, _distance, Race.Now);
+            _certain[wheel] = (tread, _distance, Race.Now, 0);
         }
         if (!news) return;
         if (Live || _met) (_readAt, _readLap) = (Race.Now, (int)Math.Floor(_distance));
@@ -166,8 +174,8 @@ public sealed partial class TyreBook : RaceModule
         if (Live) return;
         var changed = double.IsNaN(pits.LeftAt) || Race.Pits.TyresChanged == PitService.None ? PitService.AllTyres : Race.Pits.TyresChanged;
         for (var wheel = 0; wheel < Wheels; wheel++)
-            if (_tyresFrom < 0) _certain[wheel] = (float.NaN, 0, 0);
-            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, Math.Max(_distance, _tyresFrom), Race.Now);
+            if (_tyresFrom < 0) _certain[wheel] = (float.NaN, 0, 0, 0);
+            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, Math.Max(_distance, _tyresFrom), Race.Now, 0);
     }
 
     private void FollowLaps(ReadOnlySpan<LapRecord> laps)
@@ -177,10 +185,11 @@ public sealed partial class TyreBook : RaceModule
         if (laps.Length == 0) return;
         for (var wheel = 0; wheel < Wheels && Live; wheel++)
         {
-            if (_atLine[wheel] >= _tread[wheel]) Learn(wheel, _atLine[wheel] - _tread[wheel], 1, 1);
+            // A lap through the pits or behind a safety car costs less, and may end on other tyres.
+            if (laps[^1].CountsForFuel && _atLine[wheel] >= _tread[wheel]) Learn(wheel, _atLine[wheel] - _tread[wheel], 1, 1);
             _atLine[wheel] = _tread[wheel];
         }
-        if (_mark != TyreMark.Unknown && TyreFade.Find(Race, _me, _mark) is { Laps: > 0 } fade) _note.For(_mark, TyreNote.TrackOf(laps[^1].Wetness)).Fade = fade.PerLap;
+        if (_mark != TyreMark.Unknown && TyreFade.Find(Race, _me, _mark) is { Laps: > 0 } fade) _note.For(_mark, TyreNote.DryTrack).Fade = fade.PerLap;
         ShowFade();
     }
 
@@ -216,7 +225,12 @@ public sealed partial class TyreBook : RaceModule
 
     private void ShowRates()
     {
-        for (var wheel = 0; wheel < Wheels; wheel++) _rates[wheel] = _note.RateOf(_mark, _track, wheel);
+        for (var wheel = 0; wheel < Wheels; wheel++)
+        {
+            _rates[wheel] = _note.RateOf(_mark, _track, wheel);
+            // Laps driven before anybody knew a rate count at this one.
+            if (double.IsNaN(_certain[wheel].Lost)) _certain[wheel].Lost = (_distance - _certain[wheel].At) * _rates[wheel];
+        }
     }
 
     private void ShowFade() => Fade = Reading.Estimated(_note.FadeOf(_mark, _track));

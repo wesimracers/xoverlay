@@ -39,7 +39,7 @@ public enum LapMarks : ushort
 /// <summary>One finished lap of one car.</summary>
 /// <param name="Time">Lap time in seconds as the game reports it, or measured by us when it does not. NaN when unknown.</param>
 /// <param name="EndedAt">Session time of the line crossing, from <see cref="RaceState.Passed"/>. When it was not seen (Incomplete): when the game counted the lap.</param>
-/// <param name="Tyre">What the game said, see <see cref="TyreMark"/>. Not checked: for wet against dry ask <see cref="TyreBook.Kind"/>.</param>
+/// <param name="Tyre">The compound it was driven on as far as we believe the game, see <see cref="TyreBook.Mark"/>.</param>
 /// <param name="StintLap">1 for the first lap after a stop.</param>
 /// <param name="TyreLaps">Laps on these tyres, 1 = first; not StintLap after a stop for fuel only. -1 when unknown.</param>
 /// <param name="FuelUsed">Litres, own car only.</param>
@@ -294,7 +294,7 @@ public sealed class LapBook : RaceModule
         if (points > watch.Points && watch.Points >= 0) watch.Marks |= LapMarks.Incident;
         watch.Points = points;
         watch.Invalid = (sample.Flags & CarFlags.LapInvalid) != 0 || (car == Race.Me && Frame.Player.LapInvalid);
-        if (!sample.OnPitRoad && sample.Tyre != TyreMark.Unknown) watch.Tyre = sample.Tyre;
+        if (!sample.OnPitRoad && Race.Tyres.Mark(car) is not TyreMark.Unknown and var tyre) watch.Tyre = tyre;
         watch.Marks |= PitMarks(Race.Pits[car], watch.From, sample.SeenAt);
         if (sample.Outcome == CarOutcome.Finished && Race.Session.IsRace) laps.Finished = true;
     }

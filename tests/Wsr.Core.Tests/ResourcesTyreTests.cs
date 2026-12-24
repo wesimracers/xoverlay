@@ -51,6 +51,35 @@ public sealed class ResourcesTyreTests
         Assert.Equal(0.853, stage.Tread[0], 0.004);
     }
 
+    /// <summary>Recorded: he got out before the crew began, and in again when only the fuel was still missing.</summary>
+    [Theory]
+    [InlineData(PitService.AllTyres, true)]
+    [InlineData(PitService.None, true)]
+    [InlineData(PitService.AllTyres, false)]        // a team mate drives on; then the time in the box tells it
+    public void New_tyres_are_noticed_when_the_driver_gets_out_during_the_stop(PitService tyres, bool comesBack)
+    {
+        var stage = new ResourcesStage(80).Start();
+        stage.RunTo(9.94);
+        stage.Wishes = tyres | PitService.Fuel;
+        stage.Stage.Stop(0, 4, () =>
+        {
+            stage.Tread.CopyTo(stage.Shown, 0);
+            stage.Stage.Run(2);
+            (stage.InTheCar, stage.Stage.Known) = (false, KnownFacts.None);
+            if (tyres != PitService.None) Array.Fill(stage.Tread, 1);
+            stage.Stage.Run(22);
+            (stage.InTheCar, stage.Stage.Known) = (comesBack, comesBack ? KnownFacts.PitRequest : KnownFacts.None);
+            (stage.Wishes, stage.Service) = (PitService.Fuel, true);
+            stage.Stage.Run(10);
+            stage.Wishes = PitService.None;
+            stage.Stage.Run(2);
+            stage.Service = false;
+        });
+        stage.RunTo(14.5);
+        Assert.Equal(tyres == PitService.None ? 14 : 4, TyresOf(stage).Laps);
+        Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.005);
+    }
+
     [Fact]
     public void Two_new_tyres_are_two_new_tyres()
     {
@@ -117,6 +146,50 @@ public sealed class ResourcesTyreTests
         wet.Stage.Cars[0].Tyre = 'W';
         wet.Start().RunTo(1.5);
         Assert.Equal(Trust.Unknown, TyresOf(wet).WearPerLap(Wheel.RightFront).Trust);
+    }
+
+    [Fact]
+    public void Tread_that_a_damp_track_has_cost_does_not_come_back_when_it_dries()
+    {
+        var notes = new Notebook();
+        var evening = new ResourcesStage(80, knowledge: notes).Start();
+        evening.RunTo(10.5);
+        evening.Stop(20, PitService.AllTyres);
+        evening.Stage.Weather = evening.Stage.Weather with { Wetness = 3 };
+        Array.Fill(evening.Wear, 0.02f);
+        evening.RunTo(20.5);
+        evening.Stop(20, PitService.AllTyres);
+        evening.Race.End();
+
+        var next = new ResourcesStage(80, knowledge: notes);
+        next.Stage.Weather = next.Stage.Weather with { Wetness = 3 };
+        Array.Fill(next.Wear, 0.02f);
+        next.Start().RunTo(8);
+        var before = TyresOf(next).Tread(Wheel.LeftFront).Value;
+        Assert.Equal(next.Tread[0], before, 0.006);
+        next.Stage.Weather = next.Stage.Weather with { Wetness = 1 };
+        Array.Fill(next.Wear, 0.01f);
+        next.Stage.Run(5);
+        Assert.InRange(TyresOf(next).Tread(Wheel.LeftFront).Value, before - 0.002f, before);
+        next.RunTo(14);
+        Assert.Equal(next.Tread[0], TyresOf(next).Tread(Wheel.LeftFront).Value, 0.006);
+    }
+
+    [Fact]
+    public void A_used_set_from_the_garage_is_no_wear()
+    {
+        var stage = new ResourcesStage(80, sim: Sim.LeMansUltimate, kind: SessionKind.Practice).Start();
+        stage.RunTo(4.9);
+        var car = stage.Stage.Cars[0];
+        car.Away = true;
+        stage.Stage.Run(60);
+        Array.Fill(stage.Tread, 0.7f);
+        (car.Away, car.Spot, car.OnPitRoad, car.Distance) = (false, TrackSpot.PitStall, true, 5.02);
+        stage.Stage.Run(5);
+        (car.Spot, car.OnPitRoad) = (TrackSpot.OnTrack, false);
+        stage.RunTo(8.5);
+        Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 0.0005);
+        Assert.Equal(20, TyresOf(stage).LapsLeft.Value, 6.0);
     }
 
     [Fact]
@@ -202,6 +275,51 @@ public sealed class ResourcesTyreTests
         Assert.Equal(('W', TyreKind.Wet, 0), (stage.Race.Tyres.Mark(1), stage.Race.Tyres.Kind(1), stage.Race.Tyres.LapsOf(1)));
         stage.RunTo(6.2, 1);
         Assert.Equal((2, 6), (stage.Race.Tyres.LapsOf(1), stage.Race.Tyres.LapsOf(0)));
+    }
+
+    /// <summary>iRacing only sends the nearest cars. With 25 of them the wet race of the recordings had 600 car minutes on the wrong tyres, and then wets were "faster" on a dry track.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]      // it was last seen in its box, already with the other number, and got the first tyres back
+    public void A_car_that_changed_its_tyres_out_of_sight_is_believed_when_it_comes_back(bool seenInTheBox)
+    {
+        var stage = LapsStage.Started(4);
+        var car = stage.Cars[2];
+        stage.RunTo(5.5);
+        car.Away = true;
+        stage.Run(60);
+        car.Tyre = 'W';
+        if (seenInTheBox)
+        {
+            (car.Away, car.Spot, car.OnPitRoad, car.Stands, car.Distance) = (false, TrackSpot.PitStall, true, true, 6.02);
+            stage.Run(30);
+            Assert.Equal('D', stage.Race.Tyres.Mark(2));        // in the box nothing is decided yet
+            (car.Away, car.Stands, car.Tyre) = (true, false, 'D');
+            stage.Run(60);
+        }
+        (car.Away, car.Spot, car.OnPitRoad, car.Distance) = (false, TrackSpot.OnTrack, false, stage.Cars[0].Distance - 1.3);
+        stage.Run(8);
+        Assert.Equal(car.Tyre, stage.Race.Tyres.Mark(2));
+        Assert.Equal(-1, stage.Race.Tyres.LapsOf(2));
+    }
+
+    [Fact]
+    public void A_wrong_number_does_not_become_true_out_of_sight()
+    {
+        var stage = LapsStage.Started(4);
+        stage.RunTo(3.5);
+        stage.Cars[2].Tyre = 'W';
+        stage.RunTo(5.5);
+        stage.Cars[2].Away = true;
+        stage.Run(60);
+        stage.Cars[2].Away = false;
+        stage.Run(30);
+        Assert.Equal('D', stage.Race.Tyres.Mark(2));
+        // And when it shows the truth again after a stop, nobody has changed from wets to dry tyres.
+        stage.RunTo(stage.Cars[2].Distance + 0.1, 2);
+        stage.Stop(2, 30, () => stage.Cars[2].Tyre = 'D');
+        stage.Run(5);
+        Assert.Equal(('D', 0), (stage.Race.Tyres.Mark(2), stage.Count(RaceEventKind.TyreKindChanged)));
     }
 
     [Fact]

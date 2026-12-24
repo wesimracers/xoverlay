@@ -193,7 +193,7 @@ public struct CarSample
     /// <summary>World position in metres (LMU, rFactor 2), for the track map.</summary>
     public float X, Z;
 
-    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && !float.IsNaN(LapFraction);
+    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction >= 0;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
     public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }

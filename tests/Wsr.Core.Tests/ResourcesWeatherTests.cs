@@ -219,6 +219,21 @@ public sealed class ResourcesWeatherTests
         Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
     }
 
+    [Fact]
+    public void In_less_rain_the_track_can_dry_too()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        stage.Weather = Sky(5, 0.3f);
+        stage.Run(900);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+        stage.Weather = Sky(4, 0.1f);
+        stage.Run(90);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
+        stage.Run(700);
+        Assert.Equal((true, TrackTrend.Steady), (stage.Race.Weather.Raining, stage.Race.Weather.Track));      // as wet as this rain makes it
+    }
+
     /// <summary>iRacing's reference lap moves with the water. It needs nobody else on the track.</summary>
     [Theory]
     [InlineData(4, -0.1f, TrackTrend.Drying)]
@@ -306,6 +321,7 @@ public sealed class ResourcesWeatherTests
     [InlineData("high usage", "carry over", "high")]
     [InlineData("low usage", "moderate carry over", "low")]
     [InlineData("", "slight carry over", "slight")]
+    [InlineData("", "carry over", "")]
     [InlineData("low usage", "moderately high usage", "moderately high")]
     public void Carried_over_rubber_is_that_of_the_session_before(string before, string now, string expected)
     {

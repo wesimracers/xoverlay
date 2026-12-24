@@ -23,7 +23,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private const int ThirstyLaps = 10, MostLaps = 50;
     /// <summary>Percent. A car without energy stands for 100 seconds in LMU.</summary>
     private const float EnergyReserve = 1;
-    /// <summary>What a lap behind the pace car costs as a share of a racing lap: 0.47 and 0.57 in recorded races.</summary>
+    /// <summary>Fuel for a lap behind the pace car as a share of a racing lap: 0.4 to 0.63 in three recorded races. Energy is not counted before the green flag.</summary>
     private const float FormationLap = 0.6f;
     private const float MostSaving = 0.15f;
     /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>
@@ -31,6 +31,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// <summary>In one half of the lap more flows than in the other. Without some play the rounded number would jump up and down.</summary>
     private const float Play = 0.3f;
     private const float LowLaps = 2;
+    /// <summary>Seconds. A lap more in the forecast counts at once, a lap less when it has stayed so: the refill must not jump to and fro.</summary>
+    private const double CalmTotal = 15;
 
     private UseNote _earlier = new();
     private KnowledgeKey? _key;
@@ -38,7 +40,9 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private RaceSettings? _settings;
     private int _me = -1, _seen;
     private float _level = float.NaN, _thirsty = float.NaN;
-    private bool _met, _wet, _low;
+    /// <summary>What the finish forecast has said for a while, and whether the car has left its place on the grid.</summary>
+    private Steady<int> _total;
+    private bool _met, _wet, _low, _rolling;
 
     public ResourceKind Kind { get; } = kind;
     /// <summary>The car has this resource and we know its level.</summary>
@@ -76,8 +80,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public override void Reset()
     {
         (_earlier, _key) = (new UseNote(), null);
-        (_settings, _me, _seen, _level, _thirsty) = (null, -1, 0, float.NaN, float.NaN);
-        _met = _wet = _low = Available = ToAddIsFullTank = false;
+        (_settings, _me, _seen, _level, _thirsty, _total) = (null, -1, 0, float.NaN, float.NaN, default);
+        _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
         Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
         LapsKnown = 0;
     }
@@ -93,6 +97,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         _classKey = _key.Value with { Car = Info.Driver(_me)?.ClassName ?? "" };
         if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.UseNote) is { } note) _earlier = GameUpdate.Between(Info.Sim, note.GameBuild, Info.GameBuild) ? note.AsHint() : note;
         else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.UseNote) is { } hint) _earlier = hint.AsHint();
+        _settings = null;       // work it out again
     }
 
     /// <summary>What was loaded stays as it was: storing twice counts nothing twice.</summary>
@@ -116,8 +121,9 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         }
         if (Race.Me != _me) (_me, _seen, _met) = (Race.Me, 0, false);
         if (_key is null) Recall();
-        Level = Kind == ResourceKind.Fuel ? Frame.Player.FuelLitres : Frame.PlayerCar.EnergyFraction * 100;
-        Available = !float.IsNaN(Level);
+        var level = Kind == ResourceKind.Fuel ? Frame.Player.FuelLitres : Frame.PlayerCar.EnergyFraction * 100;
+        Available = level >= 0;
+        Level = Available ? level : float.NaN;
         if (Available)
         {
             Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : Level / Frame.Player.FuelFraction;
@@ -198,14 +204,18 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         Race.Events.Add(RaceEventKind.TankLow, _me, (int)Kind, LapsLeft);
     }
 
-    /// <summary>Laps to the latest flag that is still likely, with the rest of this one. NaN outside of races and while nobody knows.</summary>
+    /// <summary>Laps to the latest flag that is still likely, with the rest of this one and of the formation lap. NaN outside of races and while nobody knows.</summary>
     private float LapsToGo()
     {
         ref readonly var car = ref Frame.PlayerCar;
         var total = Race.Finish.LapsTotalSafe;
+        // Who waits right behind the line has a whole formation lap to come, who waits half a lap away only the rest.
+        _rolling |= car.LapFraction < 0.9f;
         if (!Race.Session.IsRace || total < 0 || !car.InWorld) return float.NaN;
         if (Race.Laps[_me].Finished) return 0;
-        if (car.LapsCompleted < 0) return total + ((1 - car.LapFraction) * (Race.Session.Racing ? 1 : FormationLap));
-        return Math.Max(0, total - car.LapsCompleted - car.LapFraction);
+        _total.Take(total, Race.Now, total > _total.Value ? 0 : CalmTotal, out _);
+        // In the formation lap iRacing counts a lap at the line and takes it back some seconds later.
+        if (Race.Session.Phase < SessionPhase.Racing) return _total.Value + (Kind == ResourceKind.Fuel ? FormationLap * (1 - car.LapFraction + (_rolling ? 0 : 1)) : 0);
+        return Math.Max(0, _total.Value - car.LapsCompleted - car.LapFraction);
     }
 }
