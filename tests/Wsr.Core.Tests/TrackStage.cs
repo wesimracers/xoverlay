@@ -60,7 +60,7 @@ internal sealed class TrackEvening
         Assert.Empty(Faults);
     }
 
-    /// <summary>Until the player has done so many laps, and some seconds more.</summary>
+    /// <summary>Until the player has driven so many laps.</summary>
     public void RunLaps(double laps, Action<Frame>? each = null)
     {
         while (Truth.Distance(Race.Frame.PlayerIndex < 0 ? 0 : Race.Frame.PlayerIndex) < laps) Run(Truth.Time + _step, each);

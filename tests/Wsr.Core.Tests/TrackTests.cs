@@ -88,7 +88,7 @@ public sealed class TrackTests
         Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.PaceDocument));
         var qualifying = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         qualifying.Run(20);
-        // The shape of the way out of the pits is good enough for a map, its corners are not.
+        // The shape of any lap is good enough for a map, its corners are not.
         Assert.Equal((false, 0, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
         qualifying.RunLaps(2.1);
         Assert.False(qualifying.Race.Track.Ready);
@@ -131,7 +131,7 @@ public sealed class TrackTests
             Assert.InRange(MathF.Sqrt(MathF.Pow(shape[i].X - (x - start.X), 2) + MathF.Pow(shape[i].Y - (y - start.Y), 2)), 0, 8);
         }
         Assert.InRange(MathF.Sqrt((shape[399].X * shape[399].X) + (shape[399].Y * shape[399].Y)), 5, 25);
-        // The first straight leads north, the third corner of the lap is behind a long way to the east.
+        // The first straight leads north, and behind the first corner the way goes east.
         Assert.Equal(0, MathF.Sin(evening.Race.Track.DirectionAt(0.02f)), 0.1f);
         Assert.Equal(1, MathF.Sin(evening.Race.Track.DirectionAt(0.12f)), 0.1f);
     }
@@ -250,7 +250,7 @@ public sealed class TrackTests
             {
                 foreach (var (at, forecast, mayTalk) in asked)
                 {
-                    // Two corners are flat out, and a corner taken without brakes is none of these.
+                    // The flat-out corners in between do not count.
                     Assert.Equal(frame.SessionTime - at, forecast, 0.3 + (0.02 * forecast));
                     if (mayTalk) Assert.True(frame.SessionTime - at > 3 + 1.2, $"a call of three seconds would have ended {frame.SessionTime - at - 3:F1} s before braking");
                     checkedCalls++;
@@ -322,7 +322,7 @@ public sealed class TrackTests
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         var track = evening.Race.Track;
-        // The connection is gone for a second on every lap, once by the clock and once by the car itself.
+        // For a second of every lap nobody sits in the car.
         evening.Edit = frame => frame.Player.Driving = frame.PlayerCar.LapFraction is not (> 0.5f and < 0.52f);
         evening.RunLaps(3.1);
         Assert.Equal((false, 0, 0), (track.Ready, track.Corners.Count, track.Outline.Count));

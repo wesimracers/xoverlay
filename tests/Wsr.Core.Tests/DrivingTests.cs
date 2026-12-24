@@ -12,9 +12,9 @@ public sealed class DrivingTests
     private const float Wheelbase = 3.1f, ToRear = 1.5f, Steering = 13 * Wheelbase;
 
     /// <summary>One simulated car that has been measured on an earlier evening.</summary>
-    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null)
+    private static TrackEvening Measured(DemoScript script, double perSecond = 20)
     {
-        shelf ??= new TrackShelf();
+        var shelf = new TrackShelf();
         shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([new(ToRear, Steering, 60), new(ToRear, Steering, 60)], [], [], [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
         evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
@@ -83,12 +83,12 @@ public sealed class DrivingTests
         Assert.Equal(truth, passes[5].Lost, 0.04f);
         Assert.All(passes.Where(pass => pass.Corner != 6), pass => Assert.InRange(pass.Lost, 0, 0.04f));
         var summary = evening.Race.Driving.Corners[5];
-        Assert.Equal((6, truth), (summary.Corner, summary.TypicalTime - summary.BestTime), Close);
-        Assert.Equal(0, summary.Slides);
+        // The corners are known since the third lap.
+        Assert.Equal((6, 4, 0), (summary.Corner, summary.Passes, summary.Slides));
+        Assert.Equal(passes[5].Lost, passes[5].Time - summary.BestTime, 0.001f);
+        Assert.InRange(summary.TypicalLoss, 0, passes[5].Lost);
         Assert.InRange(summary.BrakePointSpread, 0, 3);
     }
-
-    private static readonly IEqualityComparer<(int, float)> Close = EqualityComparer<(int, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.4f);
 
     [Fact]
     public void A_car_ahead_other_weather_and_a_full_tank_are_not_compared_with_the_best_pass()
@@ -244,7 +244,7 @@ public sealed class DrivingTests
     }
 
     [Fact]
-    public void A_quick_change_of_direction_a_twitch_and_a_gust_are_no_slides_but_a_spin_is_one()
+    public void A_quick_change_of_direction_a_twitch_and_hard_cornering_are_no_slides_but_a_spin_is_one()
     {
         // The hands are already in the next bend while the car still turns: rear slip is small.
         Assert.Empty(Slides((1, 2, 0.5f, 1, 0, false), (0.7, 0.7f, -0.6f, 1, 0, false), (1, 2, 0.5f, 1, 0, false)));
@@ -273,8 +273,10 @@ public sealed class DrivingTests
         Assert.Equal(0.486f, slide.Fraction, 0.001f);
         Assert.InRange(slide.PeakAngle, 6, 9);
         Assert.True(busy);
-        Assert.Equal((1, slide.Seconds), (evening.Race.Driving.LastLap!.Slides, evening.Race.Driving.LastLap!.SlideSeconds), Close);
-        Assert.InRange(evening.Race.Driving.LastPasses[5].SlideSeconds, 0.3f, 1);
+        Assert.InRange(slide.Seconds, 0.3f, 1);
+        Assert.Equal(1, evening.Race.Driving.LastLap!.Slides);
+        Assert.Equal(slide.Seconds, evening.Race.Driving.LastLap.SlideSeconds, 0.05f);
+        Assert.Equal(slide.Seconds, evening.Race.Driving.LastPasses[5].SlideSeconds, 0.05f);
         Assert.Equal(1, evening.Race.Driving.Corners[5].Slides);
         Assert.Equal(0, evening.Race.Driving.LastPasses[3].SlideSeconds);
     }
@@ -430,23 +432,27 @@ public sealed class DrivingTests
         var jobs = new Queue<Action>();
         var race = new RaceState(NoKnowledge.Instance, new Later(jobs));
         var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 12)], Player = 3, Formation = 10 });
-        var (ordinary, wasteful, seen, inLap) = (0, 0, 0L, 0);
+        var (ordinary, spent, seen, quiet) = (0, 0L, 0L, 0);
         simulator.RunUntil(420, 1 / 20.0, new Frame(), frame =>
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
             race.Update(frame, simulator.Info);
-            var spent = GC.GetAllocatedBytesForCurrentThread() - before;
-            var happened = race.Events.LastNumber != seen || jobs.Count > 0;
+            // A lap that ends somewhere is no ordinary moment, and what it started may arrive in the next one.
+            quiet = race.Events.LastNumber != seen || jobs.Count > 0 ? 0 : quiet + 1;
             seen = race.Events.LastNumber;
-            // A lap that ends somewhere is no ordinary frame, and what it started may arrive in the next one.
-            inLap = happened ? 0 : inLap + 1;
             while (jobs.TryDequeue(out var job)) job();
-            if (inLap < 3 || simulator.Time < 120) return;
+            if (quiet < 3 || simulator.Time < 120) return;
+            // The same car a moment later, now for these two alone.
+            ref var me = ref frame.PlayerCar;
+            frame.SessionTime += 0.02;
+            (me.SeenAt, me.LapFraction) = (frame.SessionTime, (me.LapFraction + (0.02f * me.Speed / race.Track.Length)) % 1);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            race.Track.Update();
+            race.Driving.Update();
+            spent += GC.GetAllocatedBytesForCurrentThread() - before;
             ordinary++;
-            if (spent > 0) wasteful++;
         });
-        Assert.True(ordinary > 3000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
-        Assert.InRange(wasteful, 0, ordinary / 100);
+        Assert.True(ordinary > 5000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
+        Assert.Equal(0, spent);
     }
 
     private sealed class Later(Queue<Action> jobs) : Util.IWorker
