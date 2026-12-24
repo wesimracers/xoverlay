@@ -158,8 +158,10 @@ public sealed class CockpitAlertsTests
     [Fact]
     public void A_car_that_comes_back_quickly_is_told_until_he_is_with_it()
     {
-        _stage.Game = _stage.ComesBack(300, 50);
-        var seen = Watch(7);
+        // The driver wants to hear of it earlier than usual.
+        _stage.Race.Settings.ClosingRate = 0.3f;
+        _stage.Game = _stage.ComesBack(200, 28);
+        var seen = Watch(8);
         var told = seen.Where(picture => picture.Text.Length > 0).ToList();
         Assert.NotEmpty(told);
         Assert.All(told, picture => Assert.StartsWith("CLOSING FAST", picture.Text));

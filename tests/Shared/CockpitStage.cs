@@ -15,7 +15,9 @@ namespace Wsr.Tests;
 /// </summary>
 internal sealed class CockpitStage
 {
-    private static readonly FontSet Fonts = new([new BuiltInFonts()], BuiltInFonts.Family);
+    /// <summary>Fonts keep what they have measured and belong to one thread, but test classes run side by side.</summary>
+    [ThreadStatic]
+    private static FontSet? s_fonts;
     private static readonly Place Turn9 = new(PlaceKind.Turn, 9, "", 0.6f), Turn5 = new(PlaceKind.Turn, 5, "", 0.3f), Named = new(PlaceKind.StraightAfterTurn, 0, "Eau Rouge", 0.1f);
     private static readonly PaceGoal Hold = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4);
     private static readonly NextMark Window = new(NextKind.StopWindow, 24, 29, -1);
@@ -30,6 +32,8 @@ internal sealed class CockpitStage
         Context = new OverlayContext(Race);
         Run(seconds);
     }
+
+    private static FontSet Fonts => s_fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
 
     public RaceState Race { get; }
     public RaceInfo Info { get; }
@@ -189,7 +193,7 @@ internal sealed class CockpitStage
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
         yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(500)), null);
-        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(280, 50)), null);
+        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(170, 28)), null);
         yield return ("Alert: example", new AlertsOverlay(), With(At(), context => context.Example = true), null);
         foreach (var side in (SideBySide[])[SideBySide.Left, SideBySide.Both, SideBySide.TwoRight, SideBySide.Unknown])
             yield return ($"Side bars: {side}", new RadarOverlay(), At(Sim.IRacing, frame => Beside(frame, side)), null);
@@ -212,6 +216,7 @@ internal sealed class CockpitStage
     private static CockpitStage Ahead(Func<CockpitStage, Action<Frame>> game)
     {
         var stage = new CockpitStage(seconds: 130);
+        stage.Race.Settings.ClosingRate = 0.3f;
         stage.Game = game(stage);
         return stage.Run(2);
     }
