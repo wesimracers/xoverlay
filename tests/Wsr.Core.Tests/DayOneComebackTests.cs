@@ -768,7 +768,8 @@ public sealed class DayOneComebackTests : IDisposable
                     if (!float.IsNaN(@is)) Assert.Equal(was, @is, 1f);
             }
 
-            void Same(string what, int was, int @is) => Assert.True(@is == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
+            // Of a car that has vanished for a while the one who was away himself can know more.
+            void Same(string what, int was, int @is) => Assert.True(@is == -1 || was == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
         }
         // The first lap alone, from the start line on, says little.
         if (again.Fuel.LapsKnown > 2) Assert.Equal(whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);

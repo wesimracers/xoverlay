@@ -64,7 +64,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             // While a game loads, a race that is long under way can look like one before the start. The flag may also have fallen while nobody looked.
             _late = _late || LapsAreDone() || Away > 0;
             if (!_late) GreenAt = Frame.SessionTime;
-            else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
+            // A clock that has run out does not tell for how long.
+            else if (!Settling && TimeLeft > 0) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
         }
         var worked = TimeLimit - TimeLeft;
         TimeGone = IsRace ? Frame.SessionTime - GreenAt : double.IsNaN(worked) ? Frame.SessionTime : worked;

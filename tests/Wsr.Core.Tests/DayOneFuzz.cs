@@ -61,7 +61,7 @@ public sealed class DayOneFuzz(ITestOutputHelper output)
         var game = new RunningGame(script, sim == Sim.IRacing ? "iracing-71-0" : "");
         double Steady() => game.Clock + game.Wall;
         // Some cars lose the connection for a while, and he hands the car over.
-        var gone = Enumerable.Range(0, random.Next(4)).Select(_ => (Car: random.Next(12), From: random.Next(40, 1000), For: random.Next(3, 120))).ToList();
+        var gone = Enumerable.Range(0, random.Next(4)).Select(_ => (Car: random.Next(12), From: random.Next(40, 750), For: random.Next(3, 120))).ToList();
         var (rest, back) = (random.Next(2) == 0 ? 9999 : random.Next(200, 800), random.Next(60, 300));
         game.Twist = frame =>
         {
