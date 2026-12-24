@@ -42,8 +42,8 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     public const string Secret = "youtube", KeySecret = "youtube-key";
     private const string Api = "https://youtube.googleapis.com/youtube/v3/";
     private const double LongestStream = 6 * 3600, AfterTheRace = 1800;
-    /// <summary>How often to look for a stream that has not begun or has ended: often at first, then seldom.</summary>
-    private const int EagerLooks = 15;
+    /// <summary>How often to look for a stream that has not begun or has ended: often at first, then seldom. The searches of a whole evening and night stay below YouTube's 100 a day.</summary>
+    private const int EagerLooks = 15, EveningLooks = 50;
     private readonly YouTubePlace _place = YouTubePlace.From(where);
     /// <summary>Only the key is left, which can read but not write.</summary>
     private volatile bool _loginEnded;
@@ -117,18 +117,17 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         {
             (_chat, var title) = await LookAsync(stop).ConfigureAwait(false);
             if (_chat.Length > 0) return title;
-            to.Tell(Health.Waiting, "Waiting for your YouTube stream to begin.");
+            to.Tell(Health.Waiting, $"Waiting for your YouTube stream to begin.{(_looks < EagerLooks ? "" : " To look right now, switch YouTube off and on.")}");
             await PauseAsync(stop).ConfigureAwait(false);
         }
     }
 
-    /// <summary>A search is dear, 95 a day; looking at a known stream or at one's own costs next to nothing.</summary>
+    /// <summary>A search is dear; looking at a known stream or at one's own costs next to nothing.</summary>
     private async Task PauseAsync(CancellationToken stop)
     {
         var searches = _place.Video.Length == 0 && where.Length > 0;
-        var eager = _looks < EagerLooks;
-        _looks++;
-        await _hurry.Task.WaitAsync(TimeSpan.FromSeconds(searches ? eager ? 120 : 900 : eager ? 60 : 300), time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        var minutes = _looks++ switch { < EagerLooks => searches ? 2 : 1, < EveningLooks => 5, _ => searches ? 20 : 5 };
+        await _hurry.Task.WaitAsync(TimeSpan.FromMinutes(minutes), time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (_hurry.Task.IsCompleted) _hurry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         stop.ThrowIfCancellationRequested();
     }

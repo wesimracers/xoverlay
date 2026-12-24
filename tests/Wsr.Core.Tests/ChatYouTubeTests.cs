@@ -144,19 +144,26 @@ public sealed class ChatYouTubeTests : IDisposable
         _web.On(Api + "liveChat/messages/stream", 200, $$"""[{"nextPageToken":"y","items":[{{Item("1", "back again")}}]}]""");
         var run = Chat().RunAsync(_stop.Token);
         await _time.Until(() => _to.State == "Waiting: The YouTube stream has ended.", step: 0);
-        Assert.InRange(await SecondsUntilLook(2, step: 5), 60, 70);
-        await SecondsUntilLook(16, step: 60);
-        Assert.InRange(await SecondsUntilLook(17, step: 20), 200, 400);
-        await _time.Until(() => !_to.Messages.IsEmpty, step: 60);
+        Assert.InRange(await SecondsUntilLook(2), 60, 70);
+        await SecondsUntilLook(16);
+        Assert.InRange(await SecondsUntilLook(17), 300, 370);
+        await SecondsUntilLook(18);
+        await _time.Until(() => !_to.Messages.IsEmpty, step: 0);
         await _stop.CancelAsync();
         await run;
 
-        async Task<double> SecondsUntilLook(int number, double step)
+        async Task<double> SecondsUntilLook(int number)
         {
             var from = _time.Seconds;
-            await _time.Until(() => _web.Calls.Count(call => call.Address.StartsWith(Api + "videos?", StringComparison.Ordinal)) >= number, step);
+            while (Looks() < number)
+            {
+                await _time.Until(() => _time.Running > 0 || Looks() >= number, step: 0);
+                if (Looks() < number) _time.Advance(5);
+            }
             return _time.Seconds - from;
         }
+
+        int Looks() => _web.Calls.Count(call => call.Address.StartsWith(Api + "videos?", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -179,12 +186,36 @@ public sealed class ChatYouTubeTests : IDisposable
         await Task.Delay(5);
         Assert.Equal(seldom, _web.Calls.Count);
         chat.LookNow();
-        await _time.Until(() => _web.Calls.Count == seldom + 1, step: 0);
-        var from = _time.Seconds;
-        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 10);
-        Assert.InRange(_time.Seconds - from, 50, 100);
+        await _time.Until(() => _web.Calls.Count == seldom + 1 && _time.Running > 0, step: 0);
+        _time.Advance(61);
+        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 0);
         await _stop.CancelAsync();
         await run;
+    }
+
+    [Fact]
+    public async Task A_stream_that_never_comes_costs_fewer_searches_than_a_day_has()
+    {
+        _web.On(Api + "channels?", 200, """{"items":[{"id":"UC1"}]}""");
+        for (var i = 0; i < 120; i++) _web.On(Api + "search?", 200, """{"items":[]}""");
+        var run = Chat("@somebody").RunAsync(_stop.Token);
+        await Wait(hours: 4);
+        Assert.InRange(_web.Calls.Count, 40, 60);
+        await Wait(hours: 10);
+        Assert.InRange(_web.Calls.Count, 60, 95);
+        Assert.EndsWith("switch YouTube off and on.", _to.State);
+        await _stop.CancelAsync();
+        await run;
+
+        // Jumps from pause to pause.
+        async Task Wait(int hours)
+        {
+            for (var minute = 0; minute < 60 * hours; minute++)
+            {
+                await _time.Until(() => _time.Running > 0, step: 0);
+                _time.Advance(60);
+            }
+        }
     }
 
     [Fact]

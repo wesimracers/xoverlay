@@ -23,6 +23,9 @@ public sealed class ChatSoundTests
         Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
         Assert.Equal((0.6f, "second"), (_mixer.Volume, _mixer.Voice));
         Assert.Equal((2, 0), (_mixer.Played, _mixer.Stops));
+        _settings.VoiceName = "second";
+        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
+        Assert.Equal("first", _mixer.Voice);
     }
 
     [Fact]

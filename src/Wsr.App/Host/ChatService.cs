@@ -83,7 +83,7 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         var done = false;
         try
         {
-            var voice = await VoiceForAsync(engineer.Language, talk.Token).ConfigureAwait(false);
+            var voice = await VoiceForAsync(engineer, talk.Token).ConfigureAwait(false);
             await foreach (var piece in sound.Voice.SpeakAsync(text, "", voice, engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
             await sound.Speaker.WhenSilentAsync(talk.Token).ConfigureAwait(false);
             done = !talk.IsCancellationRequested;
@@ -113,16 +113,17 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         }
     }
 
-    /// <summary>The last one for the language, because the engineer takes the first.</summary>
-    private async Task<string> VoiceForAsync(string language, CancellationToken stop)
+    /// <summary>The last one for the language, because the engineer takes the first, or the one the driver has chosen for him.</summary>
+    private async Task<string> VoiceForAsync(EngineerSettings engineer, CancellationToken stop)
     {
         // The first look only starts the search: Windows takes a moment to list its voices.
         for (var look = 0; look < 20 && sound.Voice.Voices.Count == 0; look++) await Task.Delay(LookEvery, stop).ConfigureAwait(false);
-        var voices = sound.Voice.Voices;
-        return (voices.LastOrDefault(voice => Speaks(voice, language)) ?? voices.LastOrDefault(voice => Speaks(voice, language[..2])))?.Name ?? "";
-    }
+        var fitting = Speaking(engineer.Language);
+        if (fitting.Count == 0) fitting = Speaking(engineer.Language.Split('-')[0]);
+        return (fitting.LastOrDefault(voice => voice.Name != engineer.VoiceName) ?? fitting.LastOrDefault())?.Name ?? "";
 
-    private static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase));
+        List<VoiceInfo> Speaking(string language) => [.. sound.Voice.Voices.Where(voice => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase)))];
+    }
 }
 
 /// <summary>The ears of the engineer, for one answer. Only the driver's own voice goes to the service, never the chat.</summary>
