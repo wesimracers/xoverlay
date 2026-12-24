@@ -118,6 +118,9 @@ internal sealed class Stage : IUiHost
     public List<string> Links { get; } = [];
     public string ReadClipboard() => Clipboard;
     public void WriteClipboard(string text) => Clipboard = text;
+    /// <summary>Size of the picture that was copied last.</summary>
+    public (int Width, int Height) Picture { get; private set; }
+    public void WriteClipboard(Surface picture) => Picture = (picture.Width, picture.Height);
     public void OpenLink(string address) => Links.Add(address);
     public void OpenFile(string path) => Links.Add(path);
     /// <summary>The file a person would choose.</summary>
