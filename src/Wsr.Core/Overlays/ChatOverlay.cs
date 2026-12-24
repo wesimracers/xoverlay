@@ -19,6 +19,7 @@ public sealed class ChatOverlay : Overlay
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
+        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         var chat = context.Chat;
         var bottom = Answer(chat, style, list);
         if (chat.Lines.Count == 0) list.Text(new Box(0, 0, list.Width, bottom), ReferenceEquals(chat, ChatPanel.Empty) ? "Switch on a chat on the chat page" : "No messages yet", style.Value, style.Theme.Off, TextAlign.Center);
