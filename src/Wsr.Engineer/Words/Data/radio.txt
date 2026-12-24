@@ -73,7 +73,7 @@ es-419 any  No te entendí. Repite, por favor.
 
 [radio.nothing-said] 1
 en    any  I haven't said anything yet.
-pt    any  Ainda não falei nada.
+pt    any  Ainda não disse nada.
 es-ES any  Aún no he dicho nada.
 es-419 any  Aún no dije nada.
 
@@ -440,7 +440,8 @@ es    any  No hay diferencia real.
 en    any  Now {test.run_laps} with this setup, then come in.
 pt-BR any  Agora {test.run_laps} com esse acerto, depois entra.
 pt-PT any  Agora {test.run_laps} com esta afinação, depois entra.
-es    any  Ahora {test.run_laps} con este reglaje, luego entra.
+es-ES any  Ahora {test.run_laps} con este reglaje, luego entra.
+es-419 any  Ahora {test.run_laps} con esta puesta a punto, luego entra.
 
 [test.when] 1
 en    any  Before or after you touch the throttle?

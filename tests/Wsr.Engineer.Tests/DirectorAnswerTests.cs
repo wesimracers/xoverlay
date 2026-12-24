@@ -61,7 +61,7 @@ public sealed class DirectorAnswerTests
         race.Until(() => race.Race.Pits[race.Race.Me].InLane, 900);
         race.Plan = new StopOption();
         race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 120);
-        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 20), race.Director.Tap + race.Story());
+        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 5), race.Director.Tap + race.Story());
         race.Run(1.2);
         Assert.True(Tap(race));
         Assert.True(race.Until(() => race.Said.Any(call => call is "answer.what-did-i-miss" or "missed.stops"), 15), race.Story());
@@ -124,7 +124,7 @@ public sealed class DirectorAnswerTests
             race.Line.Stop();
             race.Run(0.1);
             Tap(race);
-            race.Run(2);
+            race.Race.End();
             Assert.Equal(evening - 1, off.Count);
         }
         Assert.Equal(["how-hard-to-drive"], off);

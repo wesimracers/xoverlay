@@ -145,8 +145,8 @@ public sealed class DirectorMomentTests
     [Fact]
     public void On_the_grid_there_is_time_and_on_the_formation_lap_there_is_none()
     {
-        // A third of the tank for a race that needs two of them and no stop.
-        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.33f, Formation = 200, RaceSeconds = 2400 });
+        // Half a tank for a stint that needs all of it.
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.3f, Formation = 200 }).Stops(30);
         race.Game = frame =>
         {
             if (race.Truth.Time > 60) return;
@@ -154,7 +154,7 @@ public sealed class DirectorMomentTests
             frame.Player.Speed = 0;
         };
         Assert.True(race.Until(() => race.Line.Heard.Count == 1, 60));
-        Assert.Matches("^Only twenty-seven litres in the tank. The first stint needs seventy-[a-z]+ litres.$", Assert.Single(race.Line.Heard).Text);
+        Assert.Equal(["check.fuel"], race.Said);
         race.Run(130);
         Assert.Single(race.Said);
     }
