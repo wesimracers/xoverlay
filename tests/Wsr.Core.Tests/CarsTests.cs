@@ -44,6 +44,15 @@ public sealed class CarsTests : IDisposable
         }
     }
 
+    /// <summary>Laps from before that month are no measure for the car of today.</summary>
+    [Theory]
+    [InlineData("amvantageevogt3", "2025.06")]      // the tyres of the whole class
+    [InlineData("bmwm4gt3", "2025.09")]
+    [InlineData("porsche992rgt3", "2026.12")]
+    [InlineData("fordmustanggt4", "2026.12")]
+    [InlineData("porsche963gtp", "")]
+    public void It_is_known_since_when_a_car_has_its_tyres_and_its_suspension(string path, string month) => Assert.Equal(month, Car(path).RebuiltIn);
+
     [Theory]
     [InlineData("GTP", 6), InlineData("LMP2", 2), InlineData("LMP3", 5), InlineData("GT3", 12), InlineData("GT4", 7), InlineData("Hypercar", 14), InlineData("LMGT3", 10)]
     public void Every_class_of_an_endurance_race_is_covered(string name, int least) => Assert.True(All.Count(car => car.Class == name) >= least);

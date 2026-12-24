@@ -170,8 +170,8 @@ public sealed partial class PitBook : RaceModule
     /// <param name="stops">As the game counts them, -1 when it does not.</param>
     private void Miss(CarPits pits, ref Watch watch, int stops)
     {
-        // Who has gone while nobody looked may have stopped before.
-        var isUnsure = Race.Session.Away > LongAway && _started && (stops < 0 || stops != pits.Count);
+        // Who has gone while nobody looked may have stopped before. The game counts on also when it does not show the car.
+        var isUnsure = _started && (stops < 0 ? Race.Session.Away > LongAway : stops != pits.Count && (!watch.Open || Race.Session.Away > LongAway));
         if (isUnsure) LoseTrack(pits, ref watch);
         if (isUnsure || stops >= 0) pits.Count = stops;
         if (!(Frame.SessionTime - watch.SeenAt > Blink)) return;

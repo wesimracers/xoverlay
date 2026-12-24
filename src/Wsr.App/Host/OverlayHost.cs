@@ -158,6 +158,8 @@ internal sealed class OverlayHost : IDisposable
         var (race, player) = (_shown.Race, Context.Race.Frame.Player);
         // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
         if (player.Driving || player.Speed >= 1) _drove = clock;
+        // On the way to a moment of the replay the facts change all the time, and nobody sees it.
+        if (_late) return;
         // What was then is shown as it looked then.
         var garage = !race.IsPast && clock - _drove > OutOfTheCar;
         if ((_laidOut == (race, race.Info.Version, race.Session.Kind) && garage == _shown.Garage && !(garage && HasGrown(clock))) || (!race.IsPast && _fits && player.Driving && !(player.Speed < 1))) return;
