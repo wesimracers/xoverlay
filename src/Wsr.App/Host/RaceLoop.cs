@@ -11,9 +11,7 @@ using Wsr.Engineer.Talk;
 namespace Wsr.App.Host;
 
 /// <summary>What the loop is doing, for the settings screen.</summary>
-/// <param name="Sim">The game that runs, also while it gives no data because the driver is in its menu.</param>
-/// <param name="Connected">It gives data.</param>
-internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "")
+internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs)
 {
     public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
 }
@@ -54,9 +52,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     }
 
     public LoopStatus Status => _status;
-
-    /// <summary>A game runs, whether it gives data or not. Ask on the race thread.</summary>
-    public bool GameRuns => _reader is not null || _silent?.Problem is not null;
 
     public void Start() => _thread.Start();
 
@@ -170,7 +165,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 if (Runs(_reader)) return;
                 goto case ReadResult.NoGame;
             case ReadResult.NoGame:
-                Log.Info(Runs(_reader) ? $"{_reader.Sim} has no session now" : $"{_reader.Sim} has closed");
+                Log.Info($"{_reader.Sim} has closed");
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
@@ -202,9 +197,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var info = _race.Info;
-        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
-            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
-            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
+        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
+            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000);
         _framesSeen = 0;
         _worstStep = 0;
     }
