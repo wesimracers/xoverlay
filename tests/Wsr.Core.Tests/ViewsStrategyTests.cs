@@ -147,6 +147,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.Contains("52|53|54|55|56", rows);
         // Not sure enough for a flag: the lap that may come is there.
         Assert.Contains("52|53|54|55|56|57", Rows(Moment with { Lap = 52, Plan = Plan() }));
+        // The forecast can be wrong. The running lap is always there.
+        Assert.Contains("58", Rows(Moment with { Lap = 58, Plan = Plan() }));
     }
 
     [Fact]

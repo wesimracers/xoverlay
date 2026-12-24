@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
@@ -303,10 +304,21 @@ public sealed class ViewsMapTests
         // Nobody knows the price yet, or he does not want to see it.
         Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [] }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
         Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [], StopLoss = 35 }, ("stop", "off")).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
-        // Viewers may be rivals: what a stop would cost him is none of their business.
-        _stage.Context.HidesPlans = true;
-        foreach (var outline in new[] { Circle, [] })
-            Assert.DoesNotContain(Map(new TrackView { Outline = outline, Corners = [], StopLoss = 35 }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+    }
+
+    /// <summary>What a stop would cost him and that it is near is none of their business.</summary>
+    [Fact]
+    public async Task Viewers_who_may_be_rivals_do_not_see_the_small_ring()
+    {
+        var race = _stage.Race;
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.PitLoss), Reading.Estimated(35));
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [new(_stage.Frame.PlayerCar.Lap + 1, 62, float.NaN, 'M')] });
+        foreach (var hide in new[] { true, false })
+        {
+            var page = new OutputSettings { On = true, Overlays = { ["map"] = new OverlaySettings { On = true, ShowInGarage = true } } };
+            using var stage = new WebStage(new StreamSettings { HideStrategy = hide, Page = page }, _stage.Context, new MapOverlay()) { Still = true };
+            Assert.Equal(hide ? 0 : 2, Regex.Count(await stage.LetterFor(stage.Open("/overlay/map")), $@"\[\d+,{(int)DrawKind.Stroke},"));
+        }
     }
 
     [Theory]

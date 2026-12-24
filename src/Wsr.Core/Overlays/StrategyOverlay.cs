@@ -55,7 +55,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
     {
         var lap = race.Me < 0 ? 12 : Math.Max(1, race.Frame.PlayerCar.Lap);
         var plan = new StopOption { Stops = [new(lap + 6, 62, float.NaN, 'M'), new(lap + 24, 48, float.NaN, TyreMark.Unknown)] };
-        var other = plan with { Stops = [new(lap + 2, 62, float.NaN, 'M'), .. plan.Stops], Cost = 4 };
+        var other = plan with { Stops = [new(lap + 3, 62, float.NaN, 'M'), new(lap + 14, 62, float.NaN, 'M'), new(lap + 25, 30, float.NaN, TyreMark.Unknown)], Cost = 4 };
         var (ahead, behind, slower) = (-1, -1, -1);
         for (var car = 0; race.Me >= 0 && car < race.Frame.CarCount; car++)
         {
@@ -299,7 +299,7 @@ public sealed class StrategyOverlay : Overlay
         var last = flag > 0 ? flag : now.MostLaps;
         // Three digits would stand shoulder to shoulder, and four on top of each other: then only every second lap has its number, and none beside a planned stop.
         var wide = Math.Max(cell, Wide(style.Label, Format.Whole(buffer, now.Lap + Laps - 1)) + (2 * unit));
-        for (var i = 0; i < Laps && (last <= 0 || now.Lap + i <= last); i++)
+        for (var i = 0; i < Laps && (i == 0 || last <= 0 || now.Lap + i <= last); i++)
         {
             var (lap, planned) = (now.Lap + i, now.StopsOn(now.Lap + i));
             var box = new Box(Math.Max(0, row.X + (i * cell) - ((wide - cell) / 2)), row.Y, wide, row.Height);
