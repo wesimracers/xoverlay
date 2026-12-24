@@ -18,6 +18,7 @@ internal sealed unsafe class TextEditor : IDisposable
     private static TextEditor? _open;
     private readonly nint _parent, _windowsOwn, _fontData, _back;
     private readonly bool _secret;
+    private bool _named;
     private readonly int _most;
     private readonly Action<UiEvent> _key;
     private readonly Action<string, bool> _pasted;
@@ -55,6 +56,13 @@ internal sealed unsafe class TextEditor : IDisposable
     public int Id { get; }
 
     public string Text => _text ??= ReadText();
+
+    /// <summary>For people who hear the window.</summary>
+    public void Name(UiNode box)
+    {
+        if (!_named) ScreenReader.Name(Handle, box);
+        _named = true;
+    }
 
     /// <summary>Also for a monitor with another size of letters.</summary>
     public void UseFont(SizedFont font)
@@ -233,6 +241,7 @@ internal sealed unsafe class TextEditor : IDisposable
         Handle = 0;
         if (handle != 0)
         {
+            if (_named) ScreenReader.Unname(handle);
             // Its own procedure has to see the end of it.
             User32.SetWindowLongPtr(handle, Procedure, _windowsOwn);
             User32.DestroyWindow(handle);
