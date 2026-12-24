@@ -8,12 +8,11 @@ namespace Wsr.Engineer.Ai.XAi;
 /// xAI's voices: word for word, any voice in any language, first sound after a quarter of a second. An open line costs
 /// nothing, so it is opened when the button goes down and stays for a moment after a sentence.
 /// </summary>
-internal sealed class GrokMouth(IWeb web, ICredentials credentials, ISpending spending) : ITextToSpeech, IDisposable
+internal sealed class GrokMouth(IWeb web, ICredentials credentials, ISpending spending) : ITextToSpeech
 {
     private static readonly string[] Languages = ["en", "pt-BR", "pt-PT", "es-ES", "es-419"];
     private readonly AiAccount _account = new("xai", web, credentials, spending);
     private Line? _idle;
-    private volatile bool _isOver;
 
     public string Provider => "xai";
 
@@ -146,24 +145,11 @@ internal sealed class GrokMouth(IWeb web, ICredentials credentials, ISpending sp
         return null;
     }
 
-    /// <summary>Nobody will speak with it any more: it hangs up now, and does not wait for another sentence after the present one.</summary>
-    public void Dispose()
-    {
-        _isOver = true;
-        Interlocked.Exchange(ref _idle, null)?.Close();
-    }
-
     private async Task KeepAsync(Line line)
     {
-        if (_isOver)
-        {
-            line.Close();
-            return;
-        }
         // As a new object, so that the clock of an earlier sentence does not close it.
         var kept = new Line(line.Address, line.Socket);
         Interlocked.Exchange(ref _idle, kept)?.Close();
-        if (_isOver) Dispose();
         await Task.Delay(Linger);
         if (Interlocked.CompareExchange(ref _idle, null, kept) == kept) kept.Close();
     }
