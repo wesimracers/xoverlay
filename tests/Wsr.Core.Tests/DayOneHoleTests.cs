@@ -120,13 +120,55 @@ public sealed class DayOneHoleTests
         Stand(stage, Rival);
         Miss(stage, 12);
         stage.Run(3);
-        Assert.Equal(-1, stage.Pits(Rival).StintLaps);
+        // Where the game counts he has not stopped before: he is just doing it.
+        Assert.Equal(sim == Sim.IRacing ? -1 : 4, stage.Pits(Rival).StintLaps);
         DriveOff(stage, Rival);
         stage.Run(3);
         DriveOut(stage, Rival);
         stage.RunTo(7.1, Rival);
         Assert.Equal((sim == Sim.IRacing ? -1 : 1, 0), (stage.Pits(Rival).Count, stage.Pits(Rival).Stops.Length));
         Assert.Equal((stage.Cars[Rival].Sample(0).LapsCompleted - 4, -1), (stage.Pits(Rival).StintLaps, stage.Race.Tyres.LapsOf(Rival)));
+    }
+
+    /// <summary>The app comes to a race that is under way, or its recording begins there, and a car is just in the pit lane: nobody knows what it did before, and a drive-through begins no new stint.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing, true)]
+    [InlineData(Sim.IRacing, false)]
+    [InlineData(Sim.LeMansUltimate, true)]
+    [InlineData(Sim.LeMansUltimate, false)]
+    public void Who_is_in_the_lane_at_first_sight_has_perhaps_not_changed_his_tyres(Sim sim, bool stands)
+    {
+        var stage = LapsStage.Started(3, sim);
+        foreach (var car in stage.Cars) car.PitStops = sim == Sim.LeMansUltimate ? 1 : -1;
+        Miss(stage, 330);
+        stage.Cars[Rival].OnPitRoad = true;
+        (stage.Cars[Rival].Spot, stage.Cars[Rival].Slower) = (TrackSpot.PitLane, 2);
+        stage.Race.Forget();
+        stage.Run(8);
+        if (stands)
+        {
+            Stand(stage, Rival);
+            stage.Run(25);
+            DriveOff(stage, Rival);
+            stage.Run(3);
+        }
+        DriveOut(stage, Rival);
+        stage.Run(3);
+        var pits = stage.Pits(Rival);
+        Assert.Equal((stands, -1, false), (pits.StintLaps >= 0, stage.Race.Tyres.LapsOf(Rival), pits.Complete));
+        Assert.Equal(sim == Sim.IRacing ? -1 : stands ? 2 : 1, pits.Count);
+    }
+
+    /// <summary>While the app was away a rival has stopped, and then he has lost the connection: until he is seen again nobody says that he has not stopped.</summary>
+    [Fact]
+    public void Who_has_gone_while_nobody_looked_may_have_stopped_before()
+    {
+        var stage = Race(Sim.IRacing);
+        Miss(stage, 60);
+        stage.Cars[Rival].Away = true;
+        stage.Run(3);
+        Assert.Equal((-1, false), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete));
+        Assert.Equal((0, true), (stage.Pits(2).Count, stage.Pits(2).Complete));
     }
 
     /// <summary>A long repair: the app was away for five minutes, and the car has not moved.</summary>

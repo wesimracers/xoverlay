@@ -715,7 +715,7 @@ public sealed class DayOneComebackTests : IDisposable
         File.WriteAllBytes(Recordings[0].FullName, bytes);
     }
 
-    private static void AssertHonest(RaceSimulator truth, RaceState race)
+    internal static void AssertHonest(RaceSimulator truth, RaceState race)
     {
         var missed = 0;
         for (var car = 0; car < truth.CarCount; car++)
@@ -744,14 +744,15 @@ public sealed class DayOneComebackTests : IDisposable
     }
 
     /// <summary>Whatever it claims to know is what somebody knows who has seen everything.</summary>
-    private static void AssertNothingInvented(RaceState whole, RaceState again)
+    internal static void AssertNothingInvented(RaceState whole, RaceState again)
     {
         for (var car = 0; car < whole.Frame.CarCount; car++)
         {
             var (laps, seen, known) = (whole.Laps[car].All.ToArray(), whole.Pits[car], again.Pits[car]);
             foreach (var lap in again.Laps[car].All)
                 if ((lap.Marks & LapMarks.Incomplete) == 0 && lap.Time > 0) Assert.Equal(laps.Single(other => other.Number == lap.Number).Time, lap.Time, 0.02f);
-            Assert.Equal(seen.InLane, known.InLane);
+            // Of a car that has just gone nobody knows it any more.
+            if (whole.Frame.Cars[car].InWorld) Assert.True(seen.InLane == known.InLane, $"car {car} is in the lane: {seen.InLane} became {known.InLane}");
             Assert.True(whole.Laps[car].Finished || !again.Laps[car].Finished, $"car {car} has not finished");
             if (seen.Unsure || seen.Visiting || known.Unsure || known.Visiting) continue;
             Same("stops", seen.Count, known.Count);
@@ -767,7 +768,8 @@ public sealed class DayOneComebackTests : IDisposable
                     if (!float.IsNaN(@is)) Assert.Equal(was, @is, 1f);
             }
 
-            void Same(string what, int was, int @is) => Assert.True(@is == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
+            // Of a car that has vanished for a while the one who was away himself can know more.
+            void Same(string what, int was, int @is) => Assert.True(@is == -1 || was == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
         }
         // The first lap alone, from the start line on, says little.
         if (again.Fuel.LapsKnown > 2) Assert.Equal(whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
