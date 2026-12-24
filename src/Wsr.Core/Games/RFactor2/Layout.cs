@@ -11,7 +11,7 @@ internal static class SessionAt
     public const int TrackName = 0 /* text 64 */, Session = 64 /* int */, Clock = 68, End = 76, LapLimit = 84 /* int */, TrackLength = 88, Cars = 104 /* int */;
     public const int Phase = 108 /* byte */, Yellow = 109 /* sbyte */, SectorFlags = 110 /* 3 sbytes */, Driving = 115 /* bool */;
     public const int Rain = 220, AirTemp = 228, TrackTemp = 236, Wind = 244 /* x, y, z */;
-    public const int ServerPort = 286 /* ushort */, ServerAddress = 288 /* int */, ServerName = 296 /* text 32 */;
+    public const int Network = 284 /* byte, 0 = alone */, ServerPort = 286 /* ushort */, ServerAddress = 288 /* int */, ServerName = 296 /* text 32 */;
     public const int StartTime = 328 /* float */, Wetness = 332;
     /// <summary>Only LMU.</summary>
     public const int TimeLeft = 340 /* float */, TimeOfDay = 344 /* float */, FixedSetup = 348 /* bool */, Rubber = 349 /* byte */, StepsPerPenalty = 351 /* byte */, StepsPerPoint = 352 /* byte */;
@@ -39,14 +39,14 @@ internal static class CarAt
     public const int Axes = 232 /* 3 rows of x, y, z */, Turning = 304 /* x, y, z */;
     public const int Gear = 352 /* int */, Rpm = 356, WaterTemp = 364, OilTemp = 372, Throttle = 388, Brake = 396, Steering = 404, Clutch = 412, SteeringTorque = 452;
     public const int FrontThird = 460, RearThird = 468, Fuel = 524, Limiter = 532, Overheating = 541 /* bool */, PartLost = 542 /* bool */, Dents = 544 /* 8 bytes */;
-    public const int ImpactClock = 552, ImpactStrength = 560, Sector = 600 /* int */, PitLimiter = 604 /* byte */, Gears = 605 /* byte */, FrontCompound = 606 /* byte */;
+    public const int ImpactClock = 552, ImpactStrength = 560, Sector = 600 /* int */, PitLimiter = 604 /* byte, the switch */, Gears = 605 /* byte */, FrontCompound = 606 /* byte */;
     public const int Tank = 608, FrontCompoundName = 620 /* text 18 */, RearCompoundName = 638 /* text 18 */;
     public const int SeenWheelRange = 660 /* float */, RearBrakeShare = 664, Middle = 680 /* 3 floats */, WheelRange = 692 /* float */;
     /// <summary>rFactor 2's plugin describes the battery 8 bytes too early in its own examples; this is where the game writes it.</summary>
     public const int Battery = 704;
     public const int Wheels = 848;
     /// <summary>Only LMU.</summary>
-    public const int DeltaBest = 696, LapInvalid = 745 /* bool */, Abs = 746 /* bool */, TractionControl = 747 /* bool */, LimiterOn = 748 /* bool */;
+    public const int DeltaBest = 696, LapInvalid = 745 /* bool */, Abs = 746 /* bool */, TractionControl = 747 /* bool */;
     /// <summary>Only LMU: pairs of bytes, the position and the highest one.</summary>
     public const int Tc = 750, TcSlip = 752, TcCut = 754, AbsMap = 756, MotorMap = 758, Migration = 760, FrontBar = 762, RearBar = 764;
     /// <summary>Only LMU.</summary>

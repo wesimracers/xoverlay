@@ -29,6 +29,7 @@ public sealed class LmuReader : EngineReader
     private readonly ResultsText _results;
     private readonly SetupOnCar _setup;
     private readonly byte[] _text = new byte[TextBytes];
+    private int _textLength, _rules;
     private double _nextLook = double.NegativeInfinity, _waitingSince = double.NaN, _shutSince = double.NaN;
     private IReadOnlyList<RainPoint> _forecast = [];
     private (WeatherPlan? Plan, double Start, double Seconds) _forecastOf;
@@ -116,11 +117,11 @@ public sealed class LmuReader : EngineReader
 
     private protected override ReadOnlySpan<byte> CarOf(ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments) => instruments.IsEmpty ? default : Raw.Text(instruments, CarAt.Model, 30);
 
-    /// <summary>The model, the same for every livery. The game cuts long ones: "Aston Martin Vantage AMR LMGT".</summary>
+    /// <summary>The model, the same for every livery. The game cuts long ones: "Aston Martin Vantage AMR LMGT" can be a GT3 or a GTE.</summary>
     private protected override string CarNameOf(Grid.Entry entry)
     {
         var name = entry.Model.ToString().TrimEnd('.');
-        if (name.EndsWith("LMGT", StringComparison.Ordinal)) name += "3";
+        if (name.EndsWith("LMGT", StringComparison.Ordinal)) name += entry.Class.Is("GTE"u8) ? "E" : "3";
         _names?.Learn(entry.Vehicle.ToString(), name);
         return name;
     }
@@ -181,17 +182,26 @@ public sealed class LmuReader : EngineReader
         if (!float.IsNaN(frame.PlayerCar.BestLap) && Raw.Number(instruments, CarAt.DeltaBest) is > -100 and < 100 and var delta) frame.Player.DeltaToBest = delta;
     }
 
-    private protected override void SessionChanged(bool sameEvent, bool sameCar)
+    private protected override void SessionChanged(bool sameSession, bool sameEvent, bool sameCar)
     {
         _results.Forget();
-        _page?.Begin(sameEvent);
+        if (!sameSession) _page?.Begin(sameEvent);
         if (!sameCar) _setup.Forget();
+    }
+
+    /// <summary>The text of events stands in the memory for one update only.</summary>
+    private protected override bool TryCopyMore()
+    {
+        _textLength = (int)Math.Clamp(BinaryPrimitives.ReadInt64LittleEndian(_memory.Bytes[TextLength..]), 0, TextBytes);
+        return TryCopy(_memory.Bytes.Slice(TextStart, _textLength), _text.AsSpan(0, _textLength));
     }
 
     private protected override void TakeMore(bool standing)
     {
-        var length = (int)Math.Clamp(BinaryPrimitives.ReadInt64LittleEndian(_memory.Bytes[TextLength..]), 0, TextBytes);
-        if (TryCopy(_memory.Bytes.Slice(TextStart, length), _text.AsSpan(0, length))) _results.Read(_text.AsSpan(0, length));
+        _results.Read(_text.AsSpan(0, _textLength));
+        var rules = (SessionCopy[SessionAt.FixedSetup] << 16) | (SessionCopy[SessionAt.StepsPerPenalty] << 8) | SessionCopy[SessionAt.StepsPerPoint];
+        if (rules != _rules) FactsChanged();
+        _rules = rules;
         var car = Info.PlayerCar.Path;
         if (_page?.Look(LmuPage.PartOf(SessionNumber), standing && !Driving, car) == true) FactsChanged();
         if (_setup.Look(Driving, Raw.Text(_memory.Bytes, UserFolder, 260), car)) FactsChanged();

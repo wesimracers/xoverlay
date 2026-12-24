@@ -26,7 +26,8 @@ public sealed class LmuPage(IWeb web, Func<double> now)
 
     private readonly WeatherPlan?[] _plans = new WeatherPlan?[3];
     private PitTimes? _stops;
-    private string _stopsOf = "";
+    /// <summary>The car these times belong to, and the one the question on its way is about.</summary>
+    private string _stopsOf = "", _askedFor = "";
     private Task<Answer>? _question;
     private int _left, _slow, _session;
     private bool _askedWeather, _askedStops;
@@ -59,10 +60,14 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     /// <summary>For the player's car.</summary>
     internal PitTimes? Stops { get; private set; }
 
-    /// <summary>The plan is fixed for a whole weekend: what was read in practice serves the race too, and nothing is asked twice.</summary>
+    /// <summary>
+    /// Another part of the weekend, or another event. The plan is fixed for a whole weekend: what was read in practice serves
+    /// the race too, and nothing is asked twice.
+    /// </summary>
     internal void Begin(bool sameEvent)
     {
-        if (!sameEvent || now() - _lastLook > LongestBreak)
+        // The game can change number and clock of the session one after the other: that is still the same loading.
+        if ((!sameEvent && now() - _since > SettleSeconds) || now() - _lastLook > LongestBreak)
         {
             Array.Clear(_plans);
             _stops = null;
@@ -77,14 +82,14 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     internal bool Look(int part, bool inGarage, string car)
     {
         _lastLook = now();
-        if (_question is { IsCompleted: true }) Take(part, car);
+        if (_question is { IsCompleted: true }) Take(part);
         _garageSince = !inGarage ? double.NaN : double.IsNaN(_garageSince) ? now() : _garageSince;
         if (_on && _question is null && _left > 0 && _slow < SlowAnswersAllowed && now() - _garageSince > GarageSeconds && now() > Math.Max(_since + SettleSeconds, _next))
         {
             // In the warm-up the race is the next to come.
             var hasPlan = _plans[part < 0 ? Race : part] is not null;
-            if (!hasPlan && !_askedWeather) Ask(WeatherPath, out _askedWeather);
-            else if (!_askedStops && (!hasPlan || _stops is null || _stopsOf != car)) Ask(StopsPath, out _askedStops);
+            if (!hasPlan && !_askedWeather) Ask(WeatherPath, car, out _askedWeather);
+            else if (!_askedStops && (!hasPlan || _stops is null || _stopsOf != car)) Ask(StopsPath, car, out _askedStops);
         }
         var (plan, stops) = (part < 0 ? null : _plans[part], _stopsOf == car ? _stops : null);
         if (ReferenceEquals(plan, Plan) && ReferenceEquals(stops, Stops)) return false;
@@ -97,15 +102,15 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     /// <summary>0 practice, 1 qualifying, 2 race, -1 warm-up.</summary>
     internal static int PartOf(int sessionNumber) => sessionNumber switch { < 5 => 0, < 9 => 1, 9 => -1, _ => Race };
 
-    private void Ask(string path, out bool asked)
+    private void Ask(string path, string car, out bool asked)
     {
-        asked = true;
+        (asked, _askedFor) = (true, car);
         _left--;
         var session = _session;
         _question = Task.Run(() => AskAsync(path, session));
     }
 
-    private void Take(int part, string car)
+    private void Take(int part)
     {
         var answer = _question!.Result;
         (_question, _next) = (null, now() + Pause);
@@ -114,7 +119,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
         {
             if (answer.Weekend is { } weekend) weekend.CopyTo(_plans, 0);
             if (part >= 0) _plans[part] ??= answer.Plan;
-            if (answer.Stops is { } stops) (_stops, _stopsOf) = (stops, car);
+            if (answer.Stops is { } stops) (_stops, _stopsOf) = (stops, _askedFor);
             var (hasPlan, hasTimes) = (_plans[part < 0 ? Race : part] is not null, _stops is not null);
             _works = hasPlan || hasTimes;
             _state = (hasPlan, hasTimes) switch

@@ -124,7 +124,7 @@ public sealed class RFactor2Reader : EngineReader
         FactsChanged();
     }
 
-    private protected override void SessionChanged(bool sameEvent, bool sameCar) => _impact = double.NaN;
+    private protected override void SessionChanged(bool sameSession, bool sameEvent, bool sameCar) => _impact = double.NaN;
 
     /// <summary>The plugin passes no texts on, so contacts of the player's own car come from its instruments.</summary>
     private protected override void FillMore(Frame frame, Grid.Entry entry, ReadOnlySpan<byte> instruments)

@@ -12,16 +12,17 @@ public abstract partial class EngineReader
     private const float NearMetres = 40;
     /// <summary>What the game says about a stop: asked for, driving to the box, the crew works, and leaving it.</summary>
     private const byte Asked = 1, AtWork = 3, Leaving = 4;
-    /// <summary>Who drives a car: nobody, the driver at this PC, or a replay.</summary>
-    private const int Nobody = -1, Driver = 0, InReplay = 3;
+    /// <summary>Who drives a car: nobody, the driver at this PC, the computer, somebody at another PC, or a replay.</summary>
+    private const int Nobody = -1, Driver = 0, Computer = 1, Remote = 2, InReplay = 3;
     private readonly int[] _order = new int[Frame.MaxCars];
     private readonly int[] _limitVotes = new int[128];
-    private double _greenAt = double.NaN;
     private int _ownPhase, _ownControl, _ownPitState, _pitLimit = -1;
+    private double _ownLapStart;
     private float _pitBox = float.NaN;
-    private bool _blue;
+    private bool _blue, _marksLane;
 
-    private void TakeCars(ReadOnlySpan<byte> rows)
+    /// <param name="own">Where the player's row begins, -1 = he has none.</param>
+    private void TakeCars(ReadOnlySpan<byte> rows, int own)
     {
         (_me, _ownControl) = (-1, Nobody);
         _grid.Begin();
@@ -29,9 +30,10 @@ public abstract partial class EngineReader
         for (var at = 0; at < rows.Length; at += RowAt.Bytes)
         {
             var row = rows.Slice(at, RowAt.Bytes);
+            if (at != own && Raw.Flag(row, RowAt.IsPlayer)) continue;
             var car = _grid.Place(row);
             if (car < 0) continue;
-            if (Raw.Flag(row, RowAt.IsPlayer)) TakeOwnRow(car, row);
+            if (at == own) TakeOwnRow(car, row);
             TakeCar(car, row);
         }
         _grid.End();
@@ -44,7 +46,7 @@ public abstract partial class EngineReader
     private void TakeOwnRow(int car, ReadOnlySpan<byte> row)
     {
         (_me, _ownControl) = (car, (sbyte)row[RowAt.Control]);
-        (_ownPhase, _ownPitState) = (row[RowAt.Phase], row[RowAt.PitState]);
+        (_ownPhase, _ownPitState, _ownLapStart) = (row[RowAt.Phase], row[RowAt.PitState], Raw.Double(row, RowAt.LapStart));
         _blue = row[RowAt.Flag] == 6;
         var box = Raw.Single(row, RowAt.PitBox);
         if (box.Equals(_pitBox)) return;
@@ -57,7 +59,7 @@ public abstract partial class EngineReader
         ref var sample = ref _cars[car];
         var control = (sbyte)row[RowAt.Control];
         // Until the driver gets in, the game itself holds his car: that makes him no computer driver.
-        var isAi = control == 1 && car != _me;
+        var isAi = control == Computer && car != _me;
         entry.Changed |= isAi != entry.IsAi;
         entry.IsAi = isAi;
         if (entry.Changed) entry.ClassId = ClassIdOf(entry.Class.Bytes);
@@ -73,41 +75,37 @@ public abstract partial class EngineReader
         sample.Spot = parked || control < 0 ? TrackSpot.NotInWorld : !sample.OnPitRoad ? TrackSpot.OnTrack : sample.Speed < 0.3f && pits is AtWork or Leaving ? TrackSpot.PitStall : TrackSpot.PitLane;
         sample.SeenAt = _clock;
         Place(ref sample, LapsDriven(entry, row, sample.Spot == TrackSpot.NotInWorld));
-        TakeTimes(ref sample, row);
+        // Counted by the game, but not over the line yet: its time would look like that of the lap before.
+        if (Raw.Short(row, RowAt.Laps) <= sample.LapsCompleted) TakeTimes(ref sample, row);
+        sample.Sector = row[RowAt.Sector] switch { 1 => 0, 2 => 1, 0 => 2, _ => -1 };
         sample.Position = row[RowAt.Place];
+        var behind = Raw.Number(row, RowAt.BehindLeader);
+        sample.TimeBehindLeader = !_race ? float.NaN : sample.Position == 1 ? 0 : behind > 0 ? behind : float.NaN;
         sample.PitStops = Raw.Short(row, RowAt.Stops);
         sample.PenaltyCount = Raw.Short(row, RowAt.Penalties);
         var finish = row[RowAt.Finish];
         sample.Outcome = finish switch { 1 => CarOutcome.Finished, 2 => CarOutcome.Retired, 3 => CarOutcome.Disqualified, _ => _race ? CarOutcome.Running : CarOutcome.Unknown };
         sample.Flags = (sample.PenaltyCount > 0 ? CarFlags.Black : 0) | (finish == 3 ? CarFlags.Disqualified : 0) | (pits == Asked ? CarFlags.PitRequested : 0);
-        // Everybody's first lap begins with the green flag.
-        if (_race && _phase >= Green && double.IsNaN(_greenAt) && Raw.Short(row, RowAt.Laps) == 0 && Raw.Double(row, RowAt.LapStart) is > 0 and var start) _greenAt = start;
         LearnPitLimit(entry, sample);
-        if (!HasRow(entry)) entry.CarRow = RowOf(entry.Slot);
-        if (entry.CarRow < 0) ClearInstruments(ref sample);
+        if (!HasInstruments(entry)) ClearInstruments(ref sample);
         else if (car == _me) TakeInstruments(ref sample, entry, row, _mine);
         else if (TryCopy(Instruments(entry.CarRow), _other)) TakeInstruments(ref sample, entry, row, _other);
         _factsOld |= entry.Changed;
     }
-
-    private bool HasRow(Grid.Entry entry) => entry.CarRow >= 0 && entry.CarRow < InstrumentRows && Raw.Int(Instruments(entry.CarRow), CarAt.Slot) == entry.Slot;
 
     /// <summary>What only this game says about a car.</summary>
     private protected virtual void TakeMoreOf(ref CarSample sample, Grid.Entry entry, ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments)
     {
     }
 
-    /// <summary>Sector times are added up in the table, and sector 3 has the number 0.</summary>
-    private void TakeTimes(ref CarSample sample, ReadOnlySpan<byte> row)
+    /// <summary>Sector times are added up in the table.</summary>
+    private static void TakeTimes(ref CarSample sample, ReadOnlySpan<byte> row)
     {
-        sample.Sector = row[RowAt.Sector] switch { 1 => 0, 2 => 1, 0 => 2, _ => -1 };
         sample.RunningSectors = Apart(Raw.Positive(row, RowAt.Sector1), Raw.Positive(row, RowAt.Sector2));
         sample.LastSectors = Apart(Raw.Positive(row, RowAt.LastSector1), Raw.Positive(row, RowAt.LastSector2));
         sample.BestLapSectors = Apart(Raw.Single(row, RowAt.BestLapSector1), Raw.Single(row, RowAt.BestLapSector2));
         sample.LastLap = Raw.Positive(row, RowAt.LastLap);
         sample.BestLap = Raw.Positive(row, RowAt.BestLap);
-        var behind = Raw.Number(row, RowAt.BehindLeader);
-        sample.TimeBehindLeader = !_race ? float.NaN : row[RowAt.Place] == 1 ? 0 : behind > 0 ? behind : float.NaN;
     }
 
     private static Splits Apart(float one, float both) => new(one > 0 ? one : float.NaN, one > 0 && both > one ? both - one : float.NaN);
@@ -115,7 +113,7 @@ public abstract partial class EngineReader
     /// <summary>
     /// Laps driven as one number that never jumps. Before the line at the green flag the distance is negative, and so is this.
     /// The game counts a lap at the timing line and begins the distance at the start line, which can lie some metres apart:
-    /// for the moment between the two the car stays where it was.
+    /// between the two the car stays where it was.
     /// </summary>
     private double LapsDriven(Grid.Entry entry, ReadOnlySpan<byte> row, bool parked)
     {
@@ -124,12 +122,13 @@ public abstract partial class EngineReader
         var driven = laps + Math.Min(Raw.Double(row, RowAt.Distance) / _length, AlmostALap);
         // The formation lap crosses the line too, and does not count.
         if (_race && _phase < Green) return driven - Math.Floor(driven) - 1;
-        if (!parked && _clock - entry.DrivenAt < 2)
-        {
-            if (driven < entry.Driven - 0.5 && laps == entry.Laps) return laps + AlmostALap;
-            if (driven > entry.Driven + 0.5 && laps == entry.Laps + 1) return driven - 1;
-        }
-        (entry.Laps, entry.Driven, entry.DrivenAt) = (laps, driven, parked ? double.NaN : _clock);
+        var isNext = !parked && _clock - entry.FollowedAt < 2;
+        entry.FollowedAt = parked ? double.NaN : _clock;
+        // Counted, but still at the end of the old lap. That can last a whole stop when the box lies behind the line.
+        if (isNext && laps == entry.Laps + 1 && driven > laps + 0.9) return driven - 1;
+        // Behind the line, but not counted yet. When that does not come soon the game does not count it.
+        if (isNext && laps == entry.Laps && driven < entry.Driven - 0.5 && driven >= 0 && _clock - entry.DrivenAt < 2) return laps + AlmostALap;
+        (entry.Laps, entry.Driven, entry.DrivenAt) = (laps, driven, _clock);
         return driven;
     }
 
@@ -150,10 +149,10 @@ public abstract partial class EngineReader
     {
         // Of a car whose connection hangs the instruments stand still; the timing table goes on guessing.
         var seen = Raw.Double(car, CarAt.Clock);
-        if (timing[RowAt.Control] == 2 && _clock - seen is > 1 and < 60) sample.SeenAt = seen;
+        if (timing[RowAt.Control] == Remote && _clock - seen is > 1 and < 60) sample.SeenAt = seen;
         sample.Rpm = Raw.Positive(car, CarAt.Rpm);
         sample.Gear = float.IsNaN(sample.Rpm) ? sbyte.MinValue : (sbyte)Math.Clamp(Raw.Int(car, CarAt.Gear), -1, 20);
-        sample.Steering = -Raw.Number(car, CarAt.Steering) * float.DegreesToRadians(Raw.Single(car, CarAt.SeenWheelRange) / 2);
+        sample.Steering = OwnCar.ToTheLeft(car) * float.DegreesToRadians(Raw.Single(car, CarAt.SeenWheelRange) / 2);
         if (sample.Spot == TrackSpot.OnTrack && OwnCar.IsOffTrack(car)) sample.Spot = TrackSpot.OffTrack;
         TakeCompound(ref sample, car);
         TakeFuel(ref sample, entry, Raw.Number(car, CarAt.Fuel) / Raw.Positive(car, CarAt.Tank));
@@ -245,19 +244,26 @@ public abstract partial class EngineReader
     {
         var player = frame.Player;
         ref var me = ref frame.PlayerCar;
-        player.InReplay = _ownControl == InReplay;
         player.Driving = _driving && _ownControl == Driver;
         player.InGarage = me.Spot == TrackSpot.NotInWorld;
         if (!me.InWorld || !_hasMine) return;
-        _own.Read(_mine, player, now, Sim == Sim.LeMansUltimate);
-        FillMore(frame, _grid[_me], _mine);
-        // The pit lane begins between two timing tables; the instruments mark it with the sign of the sector.
-        me.OnPitRoad = Raw.Int(_mine, CarAt.Sector) < 0 || me.Spot == TrackSpot.PitStall;
+        // While a team mate drives at his own PC only pedals and motion of the car are alive here, everything else stands still.
+        var isHere = _ownControl != Remote;
+        _own.Read(_mine, player, now, Sim == Sim.LeMansUltimate, isHere);
+        player.EnergyFraction = me.EnergyFraction;
+        if (isHere) FillMore(frame, _grid[_me], _mine);
+        else frame.Known = KnownFacts.None;
+        // At the line the instruments know first.
+        if (Math.Max(_ownLapStart, Raw.Double(_mine, CarAt.LapStart)) is > 0 and var start && now - start is >= 0 and < 7200 and var running) player.CurrentLapTime = (float)running;
+        // The pit lane begins between two timing tables. A game that marks it in the instruments, with the sign of the sector, knows first.
+        var isMarked = Raw.Int(_mine, CarAt.Sector) < 0;
+        _marksLane |= isMarked;
+        me.OnPitRoad = isMarked || me.Spot == TrackSpot.PitStall || (me.OnPitRoad && !_marksLane);
         if (me.Spot != TrackSpot.PitStall) me.Spot = me.OnPitRoad ? TrackSpot.PitLane : OwnCar.IsOffTrack(_mine) ? TrackSpot.OffTrack : TrackSpot.OnTrack;
         MoveOn(ref me, _grid[_me], player.Speed, now);
         (me.Speed, me.Rpm, me.Gear, me.Steering) = (player.Speed, player.Rpm, player.Gear, player.Steering);
         (me.X, me.Z) = (Raw.Number(_mine, CarAt.Position), Raw.Number(_mine, CarAt.Position + 16));
-        me.FuelFraction = player.FuelFraction;
+        if (isHere) me.FuelFraction = player.FuelFraction;
         player.InPitStall = me.Spot == TrackSpot.PitStall;
         player.PitServiceActive = player.InPitStall && _ownPitState == AtWork;
         if (!me.OnPitRoad) LookBeside(player);
@@ -288,7 +294,7 @@ public abstract partial class EngineReader
     {
         _neighbours.Begin(_mine, _classes[_grid[_me].ClassId].Size);
         for (var i = 0; i < _neighbours.Count; i++)
-            if (HasRow(_neighbours[i]) && TryCopy(Instruments(_neighbours[i].CarRow), _other)) _neighbours.Look(i, _other);
+            if (HasInstruments(_neighbours[i]) && TryCopy(Instruments(_neighbours[i].CarRow), _other)) _neighbours.Look(i, _other);
         player.Beside = _neighbours.Result(player.Speed);
     }
 }

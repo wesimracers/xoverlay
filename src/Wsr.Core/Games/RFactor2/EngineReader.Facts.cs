@@ -103,7 +103,7 @@ public abstract partial class EngineReader
                 Key = KeyOf(Sim, track), Name = track, LengthMetres = (float)_length, PitSpeedLimit = _pitLimit > 0 ? _pitLimit / 3.6f : float.NaN,
                 PitStallFraction = _pitBox != 0 && _pitBox / _length is var box ? (float)(box - Math.Floor(box)) : float.NaN,
             },
-            Sessions = [new SessionItem(0, kind, kind.ToString(), _sessionLength, _lapLimit)],
+            Sessions = [new SessionItem(0, kind, NameOf(kind), _sessionLength, _lapLimit)],
             Drivers = _drivers.AsSpan(0, _grid.Count).ToArray(),
             QualifyingClassPosition = GridByClass(),
             PlayerCar = _me < 0 ? PlayerCarInfo.Unknown : new PlayerCarInfo
@@ -112,6 +112,8 @@ public abstract partial class EngineReader
             },
         }, _session);
     }
+
+    internal static string NameOf(SessionKind kind) => kind == SessionKind.WarmUp ? "Warm-up" : kind.ToString();
 
     private DriverEntry Describe(int car, Grid.Entry entry)
     {
@@ -136,15 +138,8 @@ public abstract partial class EngineReader
         return (team.ToString(), vehicle[(sign + 1)..end]);
     }
 
-    /// <summary>
-    /// Seconds from the green flag to the end, or of the whole session. The green flag counts as known only when that makes
-    /// whole minutes, as in every timed race: a car that joined late has begun its first lap at another time.
-    /// </summary>
-    private double LengthOfSession()
-    {
-        var length = _race ? _end - _greenAt : _end;
-        return !_race || Math.Abs(length - (Math.Round(length / 60) * 60)) < 1 ? Math.Round(length) : double.NaN;
-    }
+    /// <summary>Seconds from the green flag to the end of a race, or of the whole session.</summary>
+    private double LengthOfSession() => _race ? WholeMinutes(_end - _greenAt) : Math.Round(_end);
 
     private Dictionary<int, int> GridByClass()
     {

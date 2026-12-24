@@ -28,35 +28,34 @@ internal sealed class OwnCar
 
     /// <param name="lmu">The fields that only LMU fills are there.</param>
     /// <param name="clock">Session time of this reading.</param>
-    public void Read(ReadOnlySpan<byte> car, PlayerSample player, double clock, bool lmu)
+    /// <param name="isHere">This PC drives the car. Of one that is driven elsewhere only pedals and motion are alive.</param>
+    public void Read(ReadOnlySpan<byte> car, PlayerSample player, double clock, bool lmu, bool isHere)
     {
-        ReadPedals(car, player, clock, lmu);
+        ReadPedals(car, player);
         ReadMotion(car, player);
+        if (!isHere) return;
         ReadEngine(car, player, clock);
-        if (lmu) ReadLmu(car, player);
+        if (lmu) ReadLmu(car, player, clock);
         else if (Raw.Number(car, CarAt.RearBrakeShare) is > 0 and < 1 and var rear) player.Controls[(int)InCarControl.BrakeBias] = 100 * (1 - rear);
         ReadWheels(car, player, clock, lmu);
         _clock = clock;
     }
 
-    private void ReadPedals(ReadOnlySpan<byte> car, PlayerSample player, double clock, bool lmu)
+    private static void ReadPedals(ReadOnlySpan<byte> car, PlayerSample player)
     {
         player.Throttle = Raw.Number(car, CarAt.Throttle);
         player.Brake = Raw.Number(car, CarAt.Brake);
         player.ClutchPedal = Raw.Number(car, CarAt.Clutch);
+        player.Rpm = Raw.Number(car, CarAt.Rpm);
+        player.Gear = (sbyte)Math.Clamp(Raw.Int(car, CarAt.Gear), -1, 20);
         // Only the fraction is always there. Without the range of the real wheel it is that of the wheel seen in the cockpit.
         var range = Raw.Single(car, CarAt.WheelRange) is > 0 and var real ? real : Raw.Single(car, CarAt.SeenWheelRange);
         player.SteeringLock = range > 0 ? float.DegreesToRadians(range / 2) : float.NaN;
-        player.Steering = -Raw.Number(car, CarAt.Steering) * player.SteeringLock;
-        player.SteeringTorque = Raw.Number(car, CarAt.SteeringTorque);
-        player.PitLimiter = Raw.Flag(car, lmu ? CarAt.LimiterOn : CarAt.PitLimiter);
-        if (!lmu) return;
-        if (Raw.Flag(car, CarAt.Abs)) _absUntil = clock + AidLasts;
-        if (Raw.Flag(car, CarAt.TractionControl)) _tractionUntil = clock + AidLasts;
-        player.AbsActive = clock < _absUntil;
-        player.TractionControlActive = clock < _tractionUntil;
-        player.LapInvalid = Raw.Flag(car, CarAt.LapInvalid);
+        player.Steering = ToTheLeft(car) * player.SteeringLock;
     }
+
+    /// <summary>How far the wheel is turned: 1 = all the way to the left, -1 = to the right.</summary>
+    public static float ToTheLeft(ReadOnlySpan<byte> car) => Math.Clamp(-Raw.Number(car, CarAt.Steering), -1, 1);
 
     /// <summary>The car's own axes point left, up and back.</summary>
     private static void ReadMotion(ReadOnlySpan<byte> car, PlayerSample player)
@@ -90,16 +89,15 @@ internal sealed class OwnCar
 
     private void ReadEngine(ReadOnlySpan<byte> car, PlayerSample player, double clock)
     {
-        player.Rpm = Raw.Number(car, CarAt.Rpm);
-        player.Gear = (sbyte)Math.Clamp(Raw.Int(car, CarAt.Gear), -1, 20);
+        player.SteeringTorque = Raw.Number(car, CarAt.SteeringTorque);
+        player.PitLimiter = Raw.Flag(car, CarAt.PitLimiter);
         player.WaterTemp = Raw.Positive(car, CarAt.WaterTemp);
         player.OilTemp = Raw.Positive(car, CarAt.OilTemp);
-        if (clock - Raw.Double(car, CarAt.LapStart) is >= 0 and < 7200 and var running) player.CurrentLapTime = (float)running;
         // The level drops to 0 for a single reading now and then. A tank that really runs dry comes down slowly.
         var fuel = Raw.Number(car, CarAt.Fuel);
         if (fuel > 0 || !(_fuel > 1) || clock - _fuelAt > 0.5) (_fuel, _fuelAt) = (fuel, clock);
         player.FuelLitres = _fuel;
-        player.FuelFraction = _fuel / Raw.Positive(car, CarAt.Tank);
+        player.FuelFraction = Math.Min(_fuel / Raw.Positive(car, CarAt.Tank), 1);
         // A car without a hybrid reads 0 all the time, a hybrid only when it is empty.
         var battery = Raw.Number(car, CarAt.Battery);
         _battery |= battery > 0;
@@ -109,8 +107,13 @@ internal sealed class OwnCar
         foreach (var dent in car.Slice(CarAt.Dents, 8)) player.Trouble |= dent switch { 0 => 0, 1 => CarTrouble.BodyDamage, _ => CarTrouble.BodyDamage | CarTrouble.HeavyBodyDamage };
     }
 
-    private static void ReadLmu(ReadOnlySpan<byte> car, PlayerSample player)
+    private void ReadLmu(ReadOnlySpan<byte> car, PlayerSample player, double clock)
     {
+        player.LapInvalid = Raw.Flag(car, CarAt.LapInvalid);
+        if (Raw.Flag(car, CarAt.Abs)) _absUntil = clock + AidLasts;
+        if (Raw.Flag(car, CarAt.TractionControl)) _tractionUntil = clock + AidLasts;
+        player.AbsActive = clock < _absUntil;
+        player.TractionControlActive = clock < _tractionUntil;
         ReadOnlySpan<(InCarControl Control, int At)> dials =
         [
             (InCarControl.TractionControl, CarAt.Tc), (InCarControl.TractionControl2, CarAt.TcCut), (InCarControl.TractionControl3, CarAt.TcSlip), (InCarControl.Abs, CarAt.AbsMap),

@@ -214,6 +214,18 @@ public sealed class LmuRecordingTests : IDisposable
     }
 
     [Fact]
+    public async Task On_the_track_the_newest_file_belongs_to_the_game()
+    {
+        var old = Put("old.duckdb", Drive, age: 60);
+        Put("new.duckdb", Change("2026-05-01T18_00", "2026-05-01T19_00"));
+        var driving = true;
+        var recordings = new LmuRecording(() => _folder.FullName, new CarNames(_knowledge), RunAtOnce.Instance, () => driving);
+        Assert.Equal(old, Assert.Single(Assert.Single(await recordings.NewestAsync(5, default)).Files));
+        driving = false;
+        Assert.Equal(2, (await recordings.NewestAsync(5, default)).Count);
+    }
+
+    [Fact]
     public async Task Broken_files_harm_nothing_but_themselves()
     {
         var random = new Random(3);

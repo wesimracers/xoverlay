@@ -57,10 +57,11 @@ internal sealed class ResultsText
         var told = body.IndexOf(" reported contact ("u8);
         if (told < 0 || CarAtEnd(body[..told]) is not (>= 0 and var car)) return;
         var rest = body[(told + 19)..];
-        var strength = Utf8Parser.TryParse(rest, out float value, out var used) ? value : float.NaN;
-        var other = rest[used..].IndexOf("with another vehicle"u8) >= 0 ? CarAtEnd(rest) : -1;
+        var strength = Utf8Parser.TryParse(rest, out float value, out _) ? value : float.NaN;
+        var hasOther = rest.IndexOf("with another vehicle"u8) >= 0;
+        var other = hasOther ? CarAtEnd(rest) : -1;
         // Whoever cannot be named any more has left: better no report than "he hit the wall".
-        if (other < 0 && rest[used..].IndexOf("with another vehicle"u8) >= 0) return;
+        if (hasOther && other < 0) return;
         Say(new GameReport(GameReportKind.Contact, car, other, strength), line, OneContact);
     }
 
@@ -73,33 +74,33 @@ internal sealed class ResultsText
 
     private void ReadPenalty(ReadOnlySpan<byte> line, ReadOnlySpan<byte> body)
     {
-        if (body.IndexOf(" served "u8) is >= 0 and var served)
-        {
-            Say(new GameReport(GameReportKind.PenaltyServed, CarByName(body[..served]), Penalty: KindOf(body[served..])), line, 0);
-            return;
-        }
-        // "Name finished before serving penalty, added 30 seconds"
-        if (body.IndexOf(" finished before serving"u8) is >= 0 and var finished)
-        {
-            var added = body.IndexOf(", added "u8) is >= 0 and var at ? Number(body[(at + 8)..]) : float.NaN;
-            Say(new GameReport(GameReportKind.PenaltyGiven, CarByName(body[..finished]), Value: added, Penalty: PenaltyKind.TimeAdded), line, 0);
-            return;
-        }
         // Newer versions put everything into attributes, older ones only into the sentence:
         // "Name received Stop/Go penalty, 10s, 0laps for Speeding In Pitlane. Result: ..."
         var kind = Attribute(line, " Penalty="u8);
         var seconds = Attribute(line, " Time="u8);
         var reason = Attribute(line, " Reason="u8);
-        var car = CarById(line);
         var received = body.IndexOf(" received "u8);
-        if (car < 0 && received >= 0) car = CarByName(body[..received]);
-        if (kind.IsEmpty && received >= 0 && body.IndexOf(" penalty, "u8) is var end && end > received)
+        if (kind.IsEmpty && received >= 0 && body.IndexOf(" penalty, "u8) is var end && end >= received + 10)
         {
             kind = body[(received + 10)..end];
             seconds = body[(end + 10)..];
+            if (seconds.IndexOf(" for "u8) is >= 0 and var why) reason = seconds[(why + 5)..];
         }
-        if (reason.IsEmpty && body.IndexOf(" for "u8) is >= 0 and var why) reason = body[(why + 5)..];
-        if (!kind.IsEmpty) Say(new GameReport(GameReportKind.PenaltyGiven, car, Value: Number(seconds), Penalty: KindOf(kind), Reason: ReasonOf(reason)), line, 0);
+        if (!kind.IsEmpty)
+        {
+            var car = CarById(line) is >= 0 and var known ? known : received >= 0 ? CarByName(body[..received]) : -1;
+            Say(new GameReport(GameReportKind.PenaltyGiven, car, Value: Number(seconds), Penalty: KindOf(kind), Reason: ReasonOf(reason)), line, 0);
+        }
+        else if (body.IndexOf(" served "u8) is >= 0 and var served)
+        {
+            Say(new GameReport(GameReportKind.PenaltyServed, CarByName(body[..served]), Penalty: KindOf(body[served..])), line, 0);
+        }
+        // "Name finished before serving penalty, added 30 seconds"
+        else if (body.IndexOf(" finished before serving"u8) is >= 0 and var finished)
+        {
+            var added = body.IndexOf(", added "u8) is >= 0 and var at ? Number(body[(at + 8)..]) : float.NaN;
+            Say(new GameReport(GameReportKind.PenaltyGiven, CarByName(body[..finished]), Value: added, Penalty: PenaltyKind.TimeAdded), line, 0);
+        }
     }
 
     /// <summary>"Name(0) reports new front wing damage". Other lines of this kind are sector records.</summary>

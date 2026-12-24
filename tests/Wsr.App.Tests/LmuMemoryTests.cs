@@ -25,6 +25,9 @@ public sealed partial class LmuMemoryTests
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < 60; i++) Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
         Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0.9, 1.6);
+        // Whoever asks often, because something else has woken him, does not put it off.
+        for (var i = 0; i < 1000; i++) Assert.NotEqual(0, memory.NewsEvent);
+        Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 100));
         memory.Close();
         Assert.True(memory.Bytes.IsEmpty);
     }

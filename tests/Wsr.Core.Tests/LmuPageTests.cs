@@ -128,6 +128,35 @@ public sealed class LmuPageTests
     }
 
     [Fact]
+    public async Task Other_cars_in_one_session_do_not_bring_more_questions()
+    {
+        var game = Garage();
+        game.Session = 1;
+        game.Web.On(Weather, 200, WeekendAnswer(0, 0, 80, 0, 0)).On(Stops, 200, StopsAnswer);
+        foreach (var model in (string[])["Ferrari 296 LMGT3 Evo", "Porsche 963", "BMW M4 LMGT3 Evo"])
+        {
+            game.Cars[0].Model = model;
+            await Run(game, 30);
+        }
+        Assert.Equal(2, game.Web.Calls.Count);
+        Assert.Equal((1, null), (game.Reader.Info.Forecast.Count, game.Reader.Info.PitTimes));       // the times are those of the Ferrari
+    }
+
+    [Fact]
+    public async Task The_plan_survives_a_race_whose_number_comes_before_its_clock()
+    {
+        var game = Garage();
+        (game.Session, game.End) = (1, 3600);
+        game.Web.On(Weather, 200, WeekendAnswer(80, 80, 80, 80, 80)).On(Stops, 200, StopsAnswer);
+        await Run(game, 30);
+        game.Session = 10;
+        game.Step();
+        (game.Clock, game.End, game.Cars[0].LapStart, game.Driving) = (0, 1800, 0.2, true);
+        game.Step();
+        Assert.Equal(0.8f, Assert.Single(game.Reader.Info.Forecast).Chance);
+    }
+
+    [Fact]
     public async Task The_warm_up_has_no_forecast_but_asks_for_that_of_the_race()
     {
         var game = Garage();

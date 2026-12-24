@@ -81,6 +81,7 @@ internal sealed class FakeGame
     public byte Phase = 5, Rubber = 2, StepsPerPenalty = 12, StepsPerPoint = 4;
     public sbyte Yellow;
     public byte[] Flags = [11, 11, 11];
+    public byte Network;
     public bool Driving = true, FixedSetup, SafetyCar;
     public string Text = "";
     public List<FakeCar> Cars { get; } = [];
@@ -88,6 +89,8 @@ internal sealed class FakeGame
     public bool Running { set => _main.Exists = _gate.Exists = _timing.Exists = _instruments.Exists = _rules.Exists = value; }
     /// <summary>Somebody holds LMU's lock.</summary>
     public bool Locked { set => Int(_gate.Data, 4, value ? 1 : 0); }
+    /// <summary>Called every time the reader looks at the lock.</summary>
+    public Action? LockLooked { set => _gate.Looked = value; }
     /// <summary>What the memory holds is torn: the game is in the middle of writing.</summary>
     public bool Writing { set => Int(_timing.Data, 0, _count + (value ? 1 : 0)); }
 
@@ -106,6 +109,21 @@ internal sealed class FakeGame
     public ref CarSample Car(string driver) => ref Frame.Cars[IndexOf(driver)];
 
     private int _count = 1;
+
+    /// <summary>Overwrites some places of the tables with something that makes no sense.</summary>
+    public void Spoil(Random random)
+    {
+        ReadOnlySpan<double> odd = [0, -1, double.NaN, double.PositiveInfinity, 1e300, -1e300, 1e9, -1e9, 0.5];
+        for (var i = random.Next(4); i > 0; i--)
+        {
+            var (block, at) = random.Next(3) switch
+            {
+                0 => (_timing, _session + 64 + random.Next(476)), 1 => (_timing, _rows + random.Next((Cars.Count * 584) - 8)), _ => (_instruments, _cars + random.Next((Cars.Count * 1888) - 8)),
+            };
+            if (random.Next(2) == 0) Double(block.Data, at, odd[random.Next(odd.Length)]);
+            else block.Data[at] = (byte)random.Next(256);
+        }
+    }
 
     public void WriteTiming()
     {
@@ -137,6 +155,7 @@ internal sealed class FakeGame
         Double(session, 220, Rain);
         Double(session, 228, Air);
         Double(session, 236, Road);
+        session[284] = Network;
         Letters(session, 296, 32, Server);
         Single(session, 328, StartTime);
         Double(session, 332, Wetness);
@@ -230,7 +249,8 @@ internal sealed class FakeGame
         for (var i = 0; i < 4; i++) WriteWheel(row.Slice(848 + (i * 260), 260), car, i);
         if (!_lmu) return;
         Double(row, 696, car.DeltaBest);
-        (row[745], row[746], row[747], row[748]) = (Bit(car.LapInvalid), Bit(car.Abs), Bit(car.TractionControl), Bit(car.LimiterOn));
+        // 748 says that the limiter holds the car back at this moment, which is not whether it is on.
+        (row[745], row[746], row[747], row[748]) = (Bit(car.LapInvalid), Bit(car.Abs), Bit(car.TractionControl), 0);
         car.Dials.CopyTo(row[750..]);
         row[767] = car.Steps;
         Single(row, 776, car.Energy);
@@ -320,10 +340,18 @@ internal sealed class FakeGame
     {
         public readonly byte[] Data = new byte[size];
         public bool Exists = size > 0;
+        public Action? Looked;
 
         public bool IsOpen { get; private set; }
 
-        public ReadOnlySpan<byte> Bytes => IsOpen ? Data : default;
+        public ReadOnlySpan<byte> Bytes
+        {
+            get
+            {
+                Looked?.Invoke();
+                return IsOpen ? Data : default;
+            }
+        }
 
         public bool TryOpen() => IsOpen = Exists;
 

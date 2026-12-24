@@ -124,9 +124,9 @@ internal sealed class Grid
         /// <summary>The fuel level first seen. Only one that moves is a level: servers that hide it send a fixed number.</summary>
         public float FirstFuel;
         public bool HasFuel;
-        /// <summary>The game's lap counter, laps driven as one number, and when both were last right.</summary>
+        /// <summary>The game's lap counter, laps driven as one number, when both were last right, and when the car was last looked at.</summary>
         public int Laps;
-        public double Driven, DrivenAt;
+        public double Driven, DrivenAt, FollowedAt;
         /// <summary>How fast it went through the pit lane, and for how many updates without a change.</summary>
         public float LaneSpeed;
         public int SteadyRounds;
@@ -138,7 +138,7 @@ internal sealed class Grid
             foreach (var label in (ReadOnlySpan<Label>)[Driver, Vehicle, Class, Model]) label.Take([]);
             (Id, ClassId, GridPlace, CarRow, Laps, SteadyRounds) = (0, 0, -1, -1, -1, 0);
             (HasEnergy, HasFuel, IsAi, IsPaceCar, Beside, Changed) = (false, false, false, false, false, true);
-            (FirstFuel, LaneSpeed, Driven, DrivenAt) = (float.NaN, float.NaN, double.NaN, double.NaN);
+            (FirstFuel, LaneSpeed, Driven, DrivenAt, FollowedAt) = (float.NaN, float.NaN, double.NaN, double.NaN, double.NaN);
         }
     }
 

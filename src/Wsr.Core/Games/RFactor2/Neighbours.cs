@@ -12,7 +12,8 @@ internal sealed class Neighbours
     private const float Reach = 3, LetGo = 0.5f, TouchGap = 0.7f;
     /// <summary>Slower than this, or with a car standing across the track, the word "beside" helps nobody.</summary>
     private const float SlowestSpeed = 10, LargestAngle = MathF.PI / 3;
-    private readonly (Grid.Entry Car, float Length, float Width)[] _near = new (Grid.Entry, float, float)[8];
+    /// <summary>More cars than fit around the player, also on the grid.</summary>
+    private readonly (Grid.Entry Car, float Length, float Width)[] _near = new (Grid.Entry, float, float)[32];
     private float _x, _z, _forwardX, _forwardZ, _length, _width, _heading;
     private double _clock;
     /// <summary>Metres to the closest and the farthest car beside us, on each side; 0 = nobody.</summary>

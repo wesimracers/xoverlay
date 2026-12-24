@@ -9,8 +9,8 @@ namespace Wsr.Core.Games.RFactor2;
 /// </summary>
 public abstract partial class EngineReader : IGameReader
 {
-    /// <summary>The green flag; higher numbers are later parts of the session.</summary>
-    private const int Green = 5, FullCourseYellow = 6, Stopped = 7, Over = 8;
+    /// <summary>The green flag; higher numbers are later parts of the session. Not known at first: the engine also writes 9, which is no part of it.</summary>
+    private const int NotKnown = -1, Green = 5, FullCourseYellow = 6, Stopped = 7, Over = 8;
     private const int FirstRace = 10, StrangeReadings = 10;
     /// <summary>Limits that are none: the engine writes a huge number.</summary>
     private const double NoLimit = 1e6;
@@ -22,16 +22,16 @@ public abstract partial class EngineReader : IGameReader
     private readonly OwnCar _own = new();
     private readonly Neighbours _neighbours = new();
     private long _tick, _sessions, _sessionId;
-    private int _sessionNumber = -1, _serverAddress, _me = -1, _reportCount, _strange;
+    private int _sessionNumber = -1, _network, _serverAddress, _me = -1, _reportCount, _strange;
     /// <summary>Session time of the newest timing table and of the newest instruments of the player's car.</summary>
     private double _clock = double.NaN, _carClock = double.NaN;
     /// <summary>Session time of the last reading we handed out, and the last one before the memory was closed.</summary>
     private double _filledAt = double.NaN, _lastClock;
-    private bool _hasMine;
+    private bool _hasMine, _isReplay;
 
     // What the session table said.
-    private int _phase, _lapLimit;
-    private double _end, _length, _timeOfDay;
+    private int _phase = NotKnown, _lapLimit;
+    private double _end, _length, _timeOfDay, _greenAt = double.NaN;
     private bool _race, _driving;
     private WeatherSample _weather;
 
@@ -53,11 +53,12 @@ public abstract partial class EngineReader : IGameReader
     public string? Problem { get; private protected set; }
 
     private protected const string UnknownForm = "This version of the game sends its data in a form we do not know yet. Please look for an update of wesimracers.";
+    private const string Replay = "The game shows a replay. Overlays and engineer come back when you join a session.";
 
     private protected Grid Grid => _grid;
 
-    /// <summary>The driver sits in the car, not in front of the garage screens.</summary>
-    private protected bool Driving => _driving;
+    /// <summary>The driver sits in the car, not in front of the garage screens. Any thread.</summary>
+    public bool Driving => Volatile.Read(ref _driving);
 
     /// <summary>0 test day, 1 to 4 practice, 5 to 8 qualifying, 9 warm-up, 10 and more race.</summary>
     private protected int SessionNumber => _sessionNumber;
@@ -94,12 +95,16 @@ public abstract partial class EngineReader : IGameReader
     /// <summary>What tells one car of the player from another, empty when unknown.</summary>
     private protected abstract ReadOnlySpan<byte> CarOf(ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments);
 
+    /// <summary>Copies what else belongs to this update. False = try the whole update again at the next look, so that nothing of it is lost.</summary>
+    private protected virtual bool TryCopyMore() => true;
+
     /// <summary>A new timing table has been taken in: what else does this game say?</summary>
     /// <param name="standing">The player has a car and it stands still.</param>
     private protected abstract void TakeMore(bool standing);
 
+    /// <param name="sameSession">For the game it is still the same one: the driver only took another car.</param>
     /// <param name="sameEvent">The next session of the same race weekend, not another track or server.</param>
-    private protected abstract void SessionChanged(bool sameEvent, bool sameCar);
+    private protected abstract void SessionChanged(bool sameSession, bool sameEvent, bool sameCar);
 
     public ReadResult Read(Frame frame)
     {
@@ -115,7 +120,7 @@ public abstract partial class EngineReader : IGameReader
             }
             if (!TakeTiming()) return ReadResult.Nothing;
         }
-        else if (!TakeMine())
+        else if (_isReplay || !TakeMine())
         {
             return ReadResult.Nothing;
         }
@@ -126,7 +131,7 @@ public abstract partial class EngineReader : IGameReader
     public virtual void Close()
     {
         // The session may go on when the game comes back, so everything about it stays.
-        (_clock, _carClock, _hasMine) = (double.NaN, double.NaN, false);
+        (_clock, _carClock, _hasMine, _driving) = (double.NaN, double.NaN, false, false);
         Problem = null;
     }
 
@@ -139,10 +144,9 @@ public abstract partial class EngineReader : IGameReader
     /// <summary>The instruments of the player's car, when they are newer than the last ones.</summary>
     private bool TakeMine()
     {
-        if (_me < 0 || _grid[_me].CarRow is not (>= 0 and var row)) return false;
-        var table = Instruments(row);
-        if (Raw.Int(table, CarAt.Slot) != _grid[_me].Slot || Raw.Double(table, CarAt.Clock).Equals(_carClock) || !TryCopy(table, _mine)) return false;
-        return UseMine();
+        if (_me < 0 || !HasInstruments(_grid[_me])) return false;
+        var table = Instruments(_grid[_me].CarRow);
+        return !Raw.Double(table, CarAt.Clock).Equals(_carClock) && TryCopy(table, _mine) && UseMine();
     }
 
     /// <summary>Instruments of another session, or of a car that nobody simulates any more, keep standing in the memory.</summary>
@@ -155,39 +159,70 @@ public abstract partial class EngineReader : IGameReader
 
     private ReadOnlySpan<byte> Instruments(int row) => InstrumentTable.Slice(row * CarAt.Bytes, CarAt.Bytes);
 
+    /// <summary>Finds the row of a car again when somebody has left and the rows behind him have moved up, which happens at any time.</summary>
+    private bool HasInstruments(Grid.Entry entry)
+    {
+        if (entry.CarRow < 0 || entry.CarRow >= InstrumentRows || Raw.Int(Instruments(entry.CarRow), CarAt.Slot) != entry.Slot) entry.CarRow = RowOf(entry.Slot);
+        return entry.CarRow >= 0;
+    }
+
+    /// <summary>First everything of an update is copied, then it is looked at: what cannot be read whole now is read again at the next look.</summary>
     private bool TakeTiming()
     {
         var (count, clock, length) = (Raw.Int(_session, SessionAt.Cars), Raw.Double(_session, SessionAt.Clock), Raw.Double(_session, SessionAt.TrackLength));
-        if (count < 0 || count * RowAt.Bytes > TimingTable.Length || !(length is > 100 and < 100_000) || !double.IsFinite(clock) || _session[SessionAt.Phase] > 9)
+        if (count < 0 || count > TimingTable.Length / RowAt.Bytes || !(length is > 100 and < 100_000) || !double.IsFinite(clock) || _session[SessionAt.Phase] > 9)
         {
             if (++_strange == StrangeReadings) Problem = UnknownForm;
             return false;
         }
         var rows = _rows.AsSpan(0, count * RowAt.Bytes);
         if (!TryCopy(TimingTable[..rows.Length], rows) || !Raw.Double(SessionTable, SessionAt.Clock).Equals(clock)) return false;
-        (_strange, Problem, _length) = (0, null, length);
-        if (!TakePlayer(rows, clock)) return false;
-        TakeSession(clock);
-        TakeCars(rows);
+        _isReplay = ShowsReplay(rows);
+        (_strange, Problem) = (0, _isReplay ? Replay : null);
+        if (_isReplay)
+        {
+            // Its cars and its clock are not those of the running session, which goes on afterwards.
+            (_clock, _sessionId) = (clock, _sessionId == 0 ? NextSessionId() : _sessionId);
+            return true;
+        }
+        var (own, instruments) = FindOwn(rows);
+        if ((instruments >= 0 && !TryCopy(Instruments(instruments), _mine)) || !TryCopyMore()) return false;
+        _length = length;
+        var isHere = own >= 0 && (sbyte)rows[own + RowAt.Control] != Remote;
+        NoticeSession(clock, isHere ? CarOf(rows.Slice(own, RowAt.Bytes), instruments < 0 ? default : _mine) : default);
+        _clock = clock;
+        if (instruments >= 0) UseMine();
+        else (_hasMine, _carClock) = (false, double.NaN);
+        TakeSession(rows, clock);
+        TakeCars(rows, own);
         TakeMore(_me >= 0 && _cars[_me].Speed < 1);
         CheckFacts();
         if (_factsOld) WriteFacts();
         return true;
     }
 
-    /// <summary>Finds the player in both tables. The rows of the two are in a different order: only the slot joins them.</summary>
-    private bool TakePlayer(ReadOnlySpan<byte> rows, double clock)
+    private static bool ShowsReplay(ReadOnlySpan<byte> rows)
     {
-        ReadOnlySpan<byte> mine = default;
-        for (var at = 0; at < rows.Length && mine.IsEmpty; at += RowAt.Bytes)
-            if (Raw.Flag(rows, at + RowAt.IsPlayer)) mine = rows.Slice(at, RowAt.Bytes);
-        var row = mine.IsEmpty ? -1 : RowOf(Raw.Int(mine, RowAt.Slot));
-        if (row >= 0 && !TryCopy(Instruments(row), _mine)) return false;
-        NoticeSession(clock, mine.IsEmpty ? default : CarOf(mine, row < 0 ? default : _mine));
-        _clock = clock;
-        if (row >= 0) UseMine();
-        else (_hasMine, _carClock) = (false, double.NaN);
-        return true;
+        for (var at = RowAt.Control; at < rows.Length; at += RowAt.Bytes)
+            if (rows[at] == InReplay) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The player's row in the timing table, and that of his instruments: the rows of the two are in a different order, only the
+    /// slot joins them. Two rows of the timing table can be marked as his for a while: the one with living instruments is right.
+    /// </summary>
+    private (int At, int Instruments) FindOwn(ReadOnlySpan<byte> rows)
+    {
+        var (own, instruments, newest) = (-1, -1, double.NegativeInfinity);
+        for (var at = 0; at < rows.Length; at += RowAt.Bytes)
+        {
+            if (!Raw.Flag(rows, at + RowAt.IsPlayer)) continue;
+            var row = RowOf(Raw.Int(rows, at + RowAt.Slot));
+            var seen = row < 0 ? -1 : Raw.Double(Instruments(row), CarAt.Clock);
+            if (seen > newest) (own, instruments, newest) = (at, row, seen);
+        }
+        return (own, instruments);
     }
 
     private int RowOf(int slot)
@@ -201,39 +236,46 @@ public abstract partial class EngineReader : IGameReader
 
     /// <summary>
     /// A new session is another track, server, part of the weekend or car of the player, or a clock that went back. While the
-    /// player's car is not known (just reconnected, spectating) nothing is concluded from that.
+    /// player's car is not known (just reconnected, spectating, a team mate drives) nothing is concluded from that, and neither
+    /// from a server that the game does not name at the moment: a race that is forgotten by mistake is lost.
     /// </summary>
     private void NoticeSession(double clock, ReadOnlySpan<byte> car)
     {
-        var number = Raw.Int(_session, SessionAt.Session);
-        var address = Raw.Int(_session, SessionAt.ServerAddress) ^ Raw.Short(_session, SessionAt.ServerPort);
-        var elsewhere = _track.Take(Raw.Text(_session, SessionAt.TrackName, 64)) | _server.Take(Raw.Text(_session, SessionAt.ServerName, 32)) | address != _serverAddress;
-        var otherCar = !car.IsEmpty && !_carName.Is([]) && !_carName.Is(car);
-        if (!car.IsEmpty) _carName.Take(car);
+        var (number, network) = (Raw.Int(_session, SessionAt.Session), _session[SessionAt.Network]);
+        var address = Raw.Int(_session, SessionAt.ServerAddress) is not 0 and var server ? server ^ Raw.Short(_session, SessionAt.ServerPort) : _serverAddress;
+        var elsewhere = IsOther(_track, Raw.Text(_session, SessionAt.TrackName, 64)) | IsOther(_server, Raw.Text(_session, SessionAt.ServerName, 32)) | network != _network
+            | (_serverAddress != 0 && address != _serverAddress);
+        var otherCar = IsOther(_carName, car);
         var sameEvent = !elsewhere && number > _sessionNumber;
-        if (_sessionId != 0 && !elsewhere && !otherCar && number == _sessionNumber && clock > _lastClock - 5)
-        {
-            _lastClock = clock;
-            return;
-        }
-        (_sessionNumber, _serverAddress, _lastClock) = (number, address, clock);
-        _sessionId = ((long)Sim << 56) | ++_sessions;
+        var goesOn = !elsewhere && number == _sessionNumber && clock > _lastClock - 5;
+        (_sessionNumber, _network, _serverAddress, _lastClock) = (number, network, address, clock);
+        if (goesOn && !otherCar) return;
+        _sessionId = NextSessionId();
         _grid.Clear();
         _own.Forget();
         Array.Fill(_cars, CarSample.Unknown);
-        (_reportCount, _place, _greenAt, _sessionLength, _factsOld) = (0, double.NaN, double.NaN, double.NaN, true);
+        (_reportCount, _phase, _place, _greenAt, _sessionLength, _factsOld) = (0, NotKnown, double.NaN, double.NaN, double.NaN, true);
         if (elsewhere) ForgetLane();
-        SessionChanged(sameEvent, !otherCar);
+        SessionChanged(goesOn, sameEvent, !otherCar);
     }
 
-    private void TakeSession(double clock)
+    private long NextSessionId() => ((long)Sim << 56) | ++_sessions;
+
+    /// <summary>Remembers a text. True when it was known and has changed.</summary>
+    private static bool IsOther(Grid.Label known, ReadOnlySpan<byte> text)
+    {
+        var wasKnown = !known.Is([]);
+        return !text.IsEmpty && known.Take(text) && wasKnown;
+    }
+
+    private void TakeSession(ReadOnlySpan<byte> rows, double clock)
     {
         _race = _sessionNumber >= FirstRace;
         _driving = Raw.Flag(_session, SessionAt.Driving);
-        // 9 is a sign of life while the game is paused, no part of the session.
-        if (_session[SessionAt.Phase] <= Over) _phase = _session[SessionAt.Phase];
+        _phase = PhaseOf(rows);
         _lapLimit = Raw.Int(_session, SessionAt.LapLimit) is > 0 and < (int)NoLimit and var laps ? laps : -1;
         _end = EndOf(_session, clock) is > 0 and < NoLimit and var end ? end : double.NaN;
+        if (_race && _phase >= Green && double.IsNaN(_greenAt) && MostLaps(rows) == 0) _greenAt = GreenFlag(rows);
         _timeOfDay = TimeOfDay(_session, clock);
         var (windX, windZ) = (Raw.Number(_session, SessionAt.Wind), Raw.Number(_session, SessionAt.Wind + 16));
         _weather = WeatherSample.Unknown with
@@ -246,6 +288,40 @@ public abstract partial class EngineReader : IGameReader
         _weather.WindSpeed = MathF.Sqrt((windX * windX) + (windZ * windZ));
         _weather.WindFrom = MathF.Atan2(-windX, -windZ) is var from && from < 0 ? from + MathF.Tau : from;
     }
+
+    /// <summary>
+    /// 9 only says that the driver looks at a menu, perhaps for a whole stint of his team mate. How far the race is then shows
+    /// the car that leads it, and that laps have been driven.
+    /// </summary>
+    private int PhaseOf(ReadOnlySpan<byte> rows)
+    {
+        if (_session[SessionAt.Phase] <= Over) return _session[SessionAt.Phase];
+        var phase = _phase;
+        for (var at = 0; at < rows.Length; at += RowAt.Bytes)
+            if (rows[at + RowAt.Place] == 1 && rows[at + RowAt.Phase] <= Over) phase = rows[at + RowAt.Phase];
+        return !_race || MostLaps(rows) > 0 ? Math.Max(phase, Green) : phase;
+    }
+
+    private static int MostLaps(ReadOnlySpan<byte> rows)
+    {
+        var most = 0;
+        for (var at = RowAt.Laps; at < rows.Length; at += RowAt.Bytes) most = Math.Max(most, Raw.Short(rows, at));
+        return most;
+    }
+
+    /// <summary>
+    /// Everybody's first lap begins with the green flag, and a timed race lasts whole minutes from there. A class can start
+    /// later, and so can a guest: the earliest one is right. NaN when no first lap fits.
+    /// </summary>
+    private double GreenFlag(ReadOnlySpan<byte> rows)
+    {
+        var green = double.NaN;
+        for (var at = RowAt.LapStart; at < rows.Length; at += RowAt.Bytes)
+            if (Raw.Double(rows, at) is > 0 and var start && !(start >= green) && Math.Abs(_end - start - WholeMinutes(_end - start)) < 1) green = start;
+        return green;
+    }
+
+    private static double WholeMinutes(double seconds) => Math.Round(seconds / 60) * 60;
 
     private protected virtual double EndOf(ReadOnlySpan<byte> session, double clock) => Raw.Double(session, SessionAt.End);
 
@@ -261,8 +337,15 @@ public abstract partial class EngineReader : IGameReader
 
     private void Fill(Frame frame)
     {
-        var now = _hasMine ? _carClock : _clock;
         frame.Clear();
+        if (_isReplay)
+        {
+            // The running session stands still meanwhile; nobody takes the cars of the replay for real ones.
+            (frame.Sim, frame.Tick, frame.SessionTime, frame.SessionId, frame.ReplayTime) = (Sim, ++_tick, _filledAt, _sessionId, _clock);
+            frame.Player.InReplay = true;
+            return;
+        }
+        var now = _hasMine ? _carClock : _clock;
         // Three game updates between two of our readings are normal; more of them were missed.
         _tick += now - _filledAt is > 0.1 and < 60 and var gap ? (long)(gap * 60) : 1;
         _filledAt = now;
@@ -277,7 +360,7 @@ public abstract partial class EngineReader : IGameReader
         for (var i = 0; i < _reportCount; i++) frame.Report(_reports[i]);
         _reportCount = 0;
         // The garage cover for streams relies on it: also while nobody knows which car is ours.
-        frame.Player.GarageScreenVisible = !_driving && _ownControl != InReplay;
+        frame.Player.GarageScreenVisible = !_driving;
         if (_me >= 0) FillPlayer(frame, now);
         (frame.Phase, frame.Flags) = (PhaseNow(), FlagsNow(frame));
         frame.PitsOpen = _session[SessionAt.Yellow] != 2;
@@ -285,6 +368,7 @@ public abstract partial class EngineReader : IGameReader
 
     private SessionPhase PhaseNow() => _phase switch
     {
+        NotKnown => SessionPhase.Unknown,
         0 => SessionPhase.Garage,
         < 3 => SessionPhase.WarmUp,
         < Green => SessionPhase.Formation,

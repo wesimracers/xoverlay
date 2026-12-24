@@ -53,6 +53,30 @@ public sealed class LmuReaderTests
     }
 
     [Fact]
+    public void Of_two_rows_marked_as_ours_the_one_with_instruments_counts()
+    {
+        var (me, ghost) = (Me(), Me());
+        (ghost.Slot, ghost.HasInstruments, ghost.Speed) = (90, false, 0);
+        foreach (var game in (FakeGame[])[Game(ghost, me, Rival()), Game(me, ghost, Rival())])
+        {
+            game.Step();
+            Assert.Equal((2, 50f, 60f), (game.Frame.CarCount, game.Frame.PlayerCar.Speed, game.Frame.Player.FuelLitres));
+            Assert.Equal(ReadResult.Fresh, game.Step(0.02, timing: false));
+        }
+    }
+
+    [Fact]
+    public void When_somebody_leaves_the_rows_move_up_and_nothing_is_missed()
+    {
+        var (me, beside, gone) = (Me(), Rival(name: "Beside"), Rival(slot: 9, name: "Gone"));
+        (beside.X, gone.X) = (2.4, 300);
+        var game = Game(beside, me, gone);
+        game.Step();
+        game.Cars.Remove(gone);
+        for (var i = 0; i < 9; i++) Assert.Equal((ReadResult.Fresh, SideBySide.Right), (game.Step(0.02, timing: false), game.Frame.Player.Beside));
+    }
+
+    [Fact]
     public void A_second_row_of_the_same_car_is_not_counted()
     {
         var game = Game(Me(), Me(), Rival());
@@ -88,6 +112,10 @@ public sealed class LmuReaderTests
         // The game has 32 bytes for a name and cuts it in the middle of a letter.
         Assert.Equal(("Jürgen Žukov-Ćosić de la Fue", "BMW GT3 Custom Team", "397"), (game.Reader.Info.Drivers[2]!.Name, game.Reader.Info.Drivers[2]!.TeamName, game.Reader.Info.Drivers[2]!.CarNumber));
         Assert.Equal("1.5.0.2", game.Reader.Info.GameBuild);
+        // The name of the car is cut as well: only the class tells the two Aston Martins apart.
+        car.Class = "GTE";
+        game.Step();
+        Assert.Equal("Aston Martin Vantage AMR LMGTE", game.Reader.Info.Drivers[1]!.CarName);
     }
 
     // ---- where a car is ----
@@ -131,6 +159,29 @@ public sealed class LmuReaderTests
         (car.InPits, car.Distance) = (true, 5124);
         for (var i = 0; i < 20; i++) game.Step();
         Assert.Equal((4, true), (game.Car("Rival").LapsCompleted, game.Car("Rival").LapFraction is > 0.99f and < 1));
+        // The box lies behind the line: the lap is counted, and the car stands there for the whole stop.
+        (car.Laps, car.Speed) = (5, 0);
+        for (var i = 0; i < 100; i++) game.Step();
+        Assert.Equal((4, true), (game.Car("Rival").LapsCompleted, game.Car("Rival").LapFraction is > 0.99f and < 1));
+        (car.Distance, car.Speed) = (200, 16);
+        game.Step();
+        Assert.Equal(5.04, game.Car("Rival").RaceDistance, 0.0001);
+    }
+
+    [Fact]
+    public void The_time_of_a_lap_never_comes_before_its_end()
+    {
+        var car = Rival(distance: 4990);
+        car.LastLap = 101.5;
+        var game = Game(Me(), car);
+        game.Step();
+        // The game counts the lap a little before the start line: whoever saw the time now would take it for that of the lap before.
+        (car.Laps, car.Distance, car.LastLap) = (5, -0.8, 100.25);
+        game.Step();
+        Assert.Equal((4, 101.5f), (game.Car("Rival").LapsCompleted, game.Car("Rival").LastLap));
+        car.Distance = 9;
+        game.Step();
+        Assert.Equal((5, 100.25f), (game.Car("Rival").LapsCompleted, game.Car("Rival").LastLap));
     }
 
     [Fact]
@@ -142,7 +193,7 @@ public sealed class LmuReaderTests
         (game.Phase, game.TimeLeft) = (3, 0);
         game.Step();
         Assert.Equal((SessionPhase.Formation, -1, 0), (game.Frame.Phase, game.Car("Me").LapsCompleted, game.Car("Me").Lap));
-        Assert.True(double.IsNaN(game.Frame.TimeRemaining));
+        Assert.True(double.IsNaN(game.Frame.TimeRemaining) && float.IsNaN(game.Frame.Player.CurrentLapTime));
         (me.Distance, leader.Distance, me.LapStart, leader.LapStart) = (-60, 20, game.Clock, game.Clock);
         (game.Phase, game.TimeLeft) = (5, 3599.8f);
         game.Step();
@@ -150,6 +201,63 @@ public sealed class LmuReaderTests
         Assert.True(game.Car("Rival").RaceDistance > game.Car("Me").RaceDistance);
         Assert.Equal(3600, game.Reader.Info.Sessions[0].TimeLimit);
         Assert.Equal(1, game.Reader.Info.QualifyingClassPosition[game.IndexOf("Rival")]);
+    }
+
+    [Fact]
+    public void A_race_lasts_from_its_first_green_flag()
+    {
+        // The slower class starts 20 s later, and a guest comes 10 minutes after the start.
+        var (me, fast, guest) = (Me(distance: -300), Rival(distance: -20), Rival(slot: 9, name: "Guest"));
+        (me.Laps, me.LapStart, me.Phase, fast.Laps, fast.LapStart, fast.Class) = (0, 18, 3, 0, 18, "Hyper");
+        var game = Game(me, fast);
+        (game.Phase, game.TimeLeft) = (3, 0);
+        game.Step();
+        (game.Phase, fast.LapStart, game.End, game.TimeLeft) = (5, game.Clock, game.Clock + 3600, null);
+        for (var i = 0; i < 100; i++) game.Step();
+        (me.LapStart, me.Phase) = (game.Clock, 5);
+        game.Step();
+        Assert.Equal(3600, game.Reader.Info.Sessions[0].TimeLimit);
+        // The app starts in the middle of the race: only a guest is on his first lap, and that says nothing.
+        (me.Laps, fast.Laps, guest.Laps, guest.LapStart) = (8, 9, 0, fast.LapStart + 600);
+        game = Game(me, fast, guest);
+        (game.Clock, game.End) = (guest.LapStart + 1, fast.LapStart + 3600);
+        game.Step();
+        Assert.True(double.IsNaN(game.Reader.Info.Sessions[0].TimeLimit));
+        Assert.Equal(2998.8, game.Frame.TimeRemaining, 0.01);
+    }
+
+    [Fact]
+    public void Behind_a_menu_the_leading_car_shows_how_far_the_race_is()
+    {
+        // The team mate drives the start, and we look at a menu all the time: there the game says 9.
+        var (me, leader) = (Me(distance: -30), Rival(distance: -20));
+        (me.Laps, me.Control, me.Phase, leader.Laps, leader.Place, leader.Phase) = (0, 2, 3, 0, 1, 3);
+        var game = Game(me, leader);
+        game.Phase = 9;
+        game.Step();
+        Assert.Equal(SessionPhase.Formation, game.Frame.Phase);
+        (leader.Phase, me.Phase) = (5, 5);
+        game.Step();
+        Assert.Equal(SessionPhase.Racing, game.Frame.Phase);
+        (leader.Phase, leader.Laps, leader.Distance) = (9, 2, 100);
+        game = Game(me, leader);
+        game.Phase = 9;
+        game.Step();
+        Assert.Equal((SessionPhase.Racing, 2), (game.Frame.Phase, game.Car("Rival").LapsCompleted));
+    }
+
+    [Fact]
+    public void A_new_session_does_not_begin_with_the_end_of_the_last_one()
+    {
+        var me = Me();
+        me.Laps = 0;
+        var game = Game(me);
+        (game.Session, game.Phase) = (5, 8);
+        game.Step();
+        Assert.Equal(SessionPhase.Checkered, game.Frame.Phase);
+        (game.Session, game.Phase, game.Clock) = (10, 9, 0);
+        game.Step();
+        Assert.Equal(SessionPhase.Unknown, game.Frame.Phase);
     }
 
     [Fact]
@@ -369,7 +477,8 @@ public sealed class LmuReaderTests
         var me = Me();
         (me.LimiterOn, me.Battery, me.DeltaBest, me.BestLap, me.Penalties, me.Abs, me.Energy, me.InLane) = (true, 0.6, -0.31, 105.5, 1, true, 0.75f, true);
         var game = Game(me);
-        game.FixedSetup = true;
+        game.Step();
+        game.FixedSetup = true;     // filled in a moment later
         game.Step();
         var player = game.Frame.Player;
         Assert.Equal((true, 0.6f, -0.31f, 0.75f), (player.PitLimiter, player.BatteryFraction, player.DeltaToBest, player.EnergyFraction));
@@ -414,7 +523,57 @@ public sealed class LmuReaderTests
         for (var i = 0; i < expected.Length; i++) Assert.Equal(expected[i], seen[i], 0.0001f);
     }
 
+    [Fact]
+    public void While_a_team_mate_drives_instruments_that_stand_still_are_unknown()
+    {
+        var me = Me();
+        (me.Throttle, me.Energy) = (0.7, 0.4f);
+        var game = Game(me);
+        game.Step();
+        Assert.Equal((true, 60f), (game.Frame.Player.Driving, game.Frame.Player.FuelLitres));
+        // At his own PC: here only pedals and motion of the car go on, and the timing table.
+        (me.Control, game.Driving, me.LapStart) = (2, false, game.Clock - 30);
+        for (var i = 0; i < 5; i++) game.Step();
+        var player = game.Frame.Player;
+        Assert.Equal((false, true, 0.7f, 50f, 6500f, 0.4f, 31f), (player.Driving, player.GarageScreenVisible, player.Throttle, player.Speed, player.Rpm, player.EnergyFraction, player.CurrentLapTime));
+        Assert.All((float[])[player.FuelLitres, player.FuelFraction, player.WaterTemp, player.TyrePressure[0], player.CarcassTemp[0], player.BrakeTemp[0], player.TyreWear[0], player.RideHeight[0]], value => Assert.True(float.IsNaN(value)));
+        Assert.Equal(KnownFacts.None, game.Frame.Known);
+    }
+
+    [Fact]
+    public void The_pit_lane_is_known_even_when_the_instruments_do_not_mark_it()
+    {
+        var me = Me(speed: 16);
+        var game = Game(me);
+        me.InPits = true;
+        for (var i = 0; i < 12; i++)
+        {
+            game.Step(0.02, timing: i % 10 == 0);
+            Assert.Equal(TrackSpot.PitLane, game.Frame.PlayerCar.Spot);
+        }
+        // Where they do, they know the end of the lane before the timing table does.
+        me.InLane = true;
+        game.Step(0.02, timing: false);
+        me.InLane = false;
+        game.Step(0.02, timing: false);
+        Assert.Equal(TrackSpot.OnTrack, game.Frame.PlayerCar.Spot);
+    }
+
     // ---- who is beside us ----
+
+    [Fact]
+    public void On_a_full_grid_the_car_beside_us_is_not_overlooked()
+    {
+        var game = Game();
+        for (var place = 0; place < 40; place++)
+        {
+            var car = place == 21 ? Me() : Rival(slot: 10 + place, name: $"Rival {place}");
+            (car.X, car.Z) = (place % 2 * 3, place / 2 * -8);
+            game.Cars.Add(car);
+        }
+        game.Step();
+        Assert.Equal(SideBySide.Left, game.Frame.Player.Beside);
+    }
 
     [Theory]
     [InlineData(0, -2.3, 0, SideBySide.Left)]
@@ -493,7 +652,7 @@ public sealed class LmuReaderTests
         // A small step back is a hiccup.
         game.Step(-3);
         Assert.Equal(first, game.Frame.SessionId);
-        foreach (Action change in (Action[])[() => game.Clock -= 30, () => game.Session = 11, () => game.Track = "Fuji Speedway", () => game.Server = "Another server", () => me.Model = "Porsche 963"])
+        foreach (Action change in (Action[])[() => game.Clock -= 30, () => game.Session = 11, () => game.Track = "Fuji Speedway", () => (game.Server, game.Network) = ("A server", 2), () => game.Server = "Another server", () => me.Model = "Porsche 963"])
         {
             change();
             game.Step();
@@ -529,9 +688,44 @@ public sealed class LmuReaderTests
         (game.Driving, me.IsPlayer) = (false, false);
         game.Step();
         Assert.Equal((-1, true), (game.Frame.PlayerIndex, game.Frame.Player.GarageScreenVisible));
-        (me.IsPlayer, me.Control) = (true, 3);
+    }
+
+    [Fact]
+    public void A_replay_is_no_race_and_the_session_goes_on_after_it()
+    {
+        var (me, rival) = (Me(), Rival());
+        var game = Game(me, rival);
+        game.Session = 1;
         game.Step();
-        Assert.Equal((true, false), (game.Frame.Player.InReplay, game.Frame.Player.GarageScreenVisible));
+        var (session, clock) = (game.Frame.SessionId, game.Clock);
+        // From the garage the driver looks at his first lap again.
+        (game.Driving, me.Control, rival.Control, game.Clock) = (false, 3, 3, 20);
+        for (var i = 0; i < 3; i++) Assert.Equal(ReadResult.Fresh, game.Step());
+        Assert.Equal((true, false, 0, 20.6), (game.Frame.Player.InReplay, game.Frame.Player.GarageScreenVisible, game.Frame.CarCount, Math.Round(game.Frame.ReplayTime, 3)));
+        Assert.Equal((session, clock), (game.Frame.SessionId, game.Frame.SessionTime));
+        Assert.Contains("replay", game.Reader.Problem);
+        (game.Driving, me.Control, rival.Control, game.Clock) = (true, 0, 2, clock + 60);
+        game.Step();
+        Assert.Equal((session, false, null), (game.Frame.SessionId, game.Frame.Player.InReplay, game.Reader.Problem));
+    }
+
+    [Fact]
+    public void A_server_the_game_does_not_name_for_a_moment_is_still_the_same()
+    {
+        var game = Game(Me());
+        (game.Server, game.Network) = ("Daily race", 2);
+        game.Step();
+        var session = game.Frame.SessionId;
+        foreach (var name in (string[])["", "Daily race", ""])
+        {
+            game.Server = name;
+            game.Step();
+            Assert.Equal(session, game.Frame.SessionId);
+        }
+        // Alone on the same track is another session, though the clock goes on.
+        game.Network = 0;
+        game.Step();
+        Assert.NotEqual(session, game.Frame.SessionId);
     }
 
     [Fact]
@@ -563,6 +757,42 @@ public sealed class LmuReaderTests
         for (var i = 0; i < 20; i++)
             if (game.Step() == ReadResult.Fresh) seen++;
         Assert.InRange(seen, 13, 15);
+    }
+
+    [Fact]
+    public void No_event_is_lost_or_told_twice_whenever_another_program_takes_the_lock()
+    {
+        for (var first = 0; first < 12; first++)
+        {
+            var game = Game(Me(), Rival());
+            game.Step();
+            var (look, told) = (0, 0);
+            game.LockLooked = () => game.Locked = look++ is var now && now >= first && now < first + 3;
+            game.Text = "<Incident et=\"101.4\">Me(3) reported contact (900) with Immovable</Incident>\n";
+            if (game.Step() == ReadResult.Fresh) told += game.Frame.ReportCount;
+            for (var i = 0; i < 5; i++)
+                if (game.Step(0.02, timing: false) == ReadResult.Fresh) told += game.Frame.ReportCount;
+            Assert.Equal((first, 1), (first, told));
+        }
+    }
+
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void Numbers_that_make_no_sense_do_no_harm(Sim sim)
+    {
+        var (game, random) = (new FakeGame(sim), new Random(7));
+        game.Cars.AddRange([Me(), Rival(), Rival(slot: 9, name: "Near")]);
+        for (var i = 0; i < 1500; i++)
+        {
+            game.Clock += 0.1;
+            game.Now += 0.1;
+            game.WriteTiming();
+            game.WriteInstruments();
+            game.Spoil(random);
+            game.Reader.Read(game.Frame);
+            foreach (var car in game.Frame.Cars.AsSpan(0, game.Frame.CarCount)) Assert.True(float.IsNaN(car.LapFraction) || car.LapFraction is >= 0 and < 1);
+        }
     }
 
     [Fact]

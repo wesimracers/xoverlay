@@ -11,10 +11,11 @@ namespace Wsr.Core.Games.Lmu;
 /// <summary>
 /// The drives that LMU itself records when that is switched on in its settings, one file for each. They hold what the live data
 /// leaves out: the whole setup with its limits. Files are opened for a moment and one after the other on the worker, and
-/// never changed: while one is open, the game could not write to it.
+/// never changed.
 /// </summary>
 /// <param name="userData">LMU's folder "UserData", empty while nobody knows it.</param>
-public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker worker) : ITelemetryFiles
+/// <param name="isDriving">The driver is on the track: then the newest file is left alone, for the game may want to write to it.</param>
+public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker worker, Func<bool>? isDriving = null) : ITelemetryFiles
 {
     /// <summary>Two files belong to one session when its clock began at the same moment.</summary>
     private static readonly TimeSpan SameStart = TimeSpan.FromMinutes(2);
@@ -55,7 +56,9 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         try
         {
             var folder = userData() is { Length: > 0 } root ? new DirectoryInfo(Path.Combine(root, "Telemetry")) : null;
-            return folder is { Exists: true } ? [.. folder.EnumerateFiles("*.duckdb").OrderByDescending(file => file.LastWriteTimeUtc).Take(count).Reverse().Select(file => file.FullName)] : [];
+            if (folder is not { Exists: true }) return [];
+            var newest = folder.EnumerateFiles("*.duckdb").OrderByDescending(file => file.LastWriteTimeUtc).Skip(isDriving?.Invoke() == true ? 1 : 0);
+            return [.. newest.Take(count).Reverse().Select(file => file.FullName)];
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -79,14 +82,12 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
     }
 
-    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), WordFor(drive.Kind), SetupOf(drive)));
+    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), EngineReader.NameOf(drive.Kind), SetupOf(drive)));
 
     /// <summary>The car when it was on track in this app once, else the name of the entry.</summary>
     private string CarOf(DriveFile drive) => cars.Of(drive.Entry) ?? drive.Entry;
 
     private SetupSheet? SetupOf(DriveFile drive) => drive.Setup.Length == 0 ? null : SvmFile.ReadRecorded(drive.Setup, CarOf(drive), "");
-
-    private static string WordFor(SessionKind kind) => kind == SessionKind.WarmUp ? "Warm-up" : kind.ToString();
 
     private RecordedRun RunOf(DriveFile drive, CancellationToken stop)
     {

@@ -34,6 +34,7 @@ public sealed class LmuTextTests
     [InlineData("<Penalty et=\"210.0\">Seán O'Neil served 1st Stop/Go penalty, result: penalties=0, 1st=Stop/Go,10s</Penalty>", GameReportKind.PenaltyServed, 1, -1, float.NaN, PenaltyKind.StopAndGo, PenaltyReason.Unknown)]
     [InlineData("<Penalty et=\"900.0\">Seán O'Neil finished before serving penalty, added 30.0 seconds</Penalty>", GameReportKind.PenaltyGiven, 1, -1, 30f, PenaltyKind.TimeAdded, PenaltyReason.Unknown)]
     [InlineData("<Penalty ID=\"17\" Penalty=\"Stop/Go\" Time=\"100\" Reason=\"Virtual Energy\" et=\"1\">x</Penalty>", GameReportKind.PenaltyGiven, 1, -1, 100f, PenaltyKind.StopAndGo, PenaltyReason.Energy)]
+    [InlineData("<Penalty ID=\"17\" Penalty=\"Stop/Go\" Time=\"10\" Reason=\"Drive Thru not served in time\" et=\"1\">Seán O'Neil received Stop/Go penalty, 10s, 0laps for Drive Thru not served in time</Penalty>", GameReportKind.PenaltyGiven, 1, -1, 10f, PenaltyKind.StopAndGo, PenaltyReason.Other)]
     [InlineData("<Penalty ID=\"17\" Penalty=\"Drive Thru\" Time=\"0\" Reason=\"Geschwindigkeit\" et=\"1\">x</Penalty>", GameReportKind.PenaltyGiven, 1, -1, 0f, PenaltyKind.DriveThrough, PenaltyReason.Other)]
     [InlineData("<Sector et=\"210.6\">Seán O'Neil(17) reports new front wing damage</Sector>", GameReportKind.Damage, 1, -1, float.NaN, PenaltyKind.Unknown, PenaltyReason.Unknown)]
     public void Every_kind_of_line_becomes_one_report(string line, GameReportKind kind, int car, int other, float value, PenaltyKind penalty, PenaltyReason reason)
@@ -52,6 +53,7 @@ public sealed class LmuTextTests
     [InlineData("<Incident et=\"1\">Twin(23) reported contact (5) with another vehicle Gone(99)</Incident>")]
     [InlineData("<Incident et=\"1\">Twin(23) reported contact (")]
     [InlineData("<Penalty")]
+    [InlineData("<Penalty et=\"1\">Twin received penalty, 10s</Penalty>")]
     [InlineData("<>")]
     [InlineData("((((((((()))))) \0\0\0 <<<>>> \"\"\"")]
     public void Everything_else_is_left_alone(string line) => Assert.Empty(Say(Game(), line));
@@ -155,6 +157,34 @@ public sealed class LmuTextTests
     [InlineData("BMW_M_Hybrid", "BMW M4 LMGT3 Evo", false)]
     [InlineData("Porsche_911_GT3_R_LMGT3", "Porsche 963", false)]
     public void A_setup_file_is_only_taken_for_its_own_car(string inFile, string car, bool fits) => Assert.Equal(fits, SetupOnCar.Fits(inFile, car));
+
+    [Fact]
+    public void The_setup_of_the_car_before_does_not_come_late_for_the_new_one()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-lmu");
+        try
+        {
+            System.IO.File.WriteAllText(Path.Combine(folder.CreateSubdirectory("player").FullName, "TempModFile.svm"), File);
+            var (later, now, path) = (new Later(), 10.0, Encoding.UTF8.GetBytes(folder.FullName));
+            var setup = new SetupOnCar(later, () => now);
+            Assert.False(setup.Look(false, path, "McLaren 720S LMGT3 Evo"));
+            setup.Forget();
+            later.Job!();
+            Assert.False(setup.Look(false, path, "Ferrari 296 LMGT3 Evo"));
+            Assert.Null(setup.Sheet);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private sealed class Later : Wsr.Core.Util.IWorker
+    {
+        public Action? Job;
+
+        public void Run(Action job) => Job = job;
+    }
 
     [Fact]
     public void The_setup_on_the_car_is_read_when_it_leaves_the_garage()

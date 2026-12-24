@@ -29,7 +29,7 @@ internal sealed class LmuGame : IAppService
         _reader = new LmuReader(new LmuMemory(LmuReader.MemoryName), new LmuMemory(LmuReader.GateName), worker, Now, _page, names, cars);
         var (instruments, timing, rules) = (new LmuMemory(RFactor2Reader.InstrumentMemory), new LmuMemory(RFactor2Reader.TimingMemory), new LmuMemory(RFactor2Reader.RulesMemory));
         Readers = [_reader, new RFactor2Reader(instruments, timing, rules, Now, cars)];
-        Recordings = new LmuRecording(() => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value, names, worker);
+        Recordings = new LmuRecording(() => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value, names, worker, () => _reader.Driving);
     }
 
     public IReadOnlyList<IGameReader> Readers { get; }

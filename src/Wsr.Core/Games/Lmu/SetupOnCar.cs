@@ -36,7 +36,8 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
         }
         if (_read is not { } read) return false;
         _read = null;
-        if (Sheet is { } sheet && Same(sheet, read)) return false;
+        // The driver can have taken another car while the file was read.
+        if (read.CarPath != car || (Sheet is { } sheet && Same(sheet, read))) return false;
         Sheet = read with { UpdateCount = ++_changes };
         return true;
     }

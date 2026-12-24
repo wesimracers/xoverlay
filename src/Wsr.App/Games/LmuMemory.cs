@@ -28,8 +28,9 @@ internal sealed partial class LmuMemory(string name) : IGameMemory
         {
             if (IsOpen && _alarm == 0) _alarm = CreateWaitableTimer(0, 0, HighResolution, AllAccess);
             if (_alarm == 0) return 0;
-            var now = Stopwatch.GetTimestamp();
-            _next = Math.Max(now + (Stopwatch.Frequency / 1000), _next + (long)(Stopwatch.Frequency / Rate));
+            var (now, step) = (Stopwatch.GetTimestamp(), (long)(Stopwatch.Frequency / Rate));
+            // The loop also wakes for other reasons and asks again each time: that must not put the alarm off.
+            _next = Math.Clamp(_next + step, now + (Stopwatch.Frequency / 1000), now + step);
             // Negative = from now on, in steps of 100 nanoseconds.
             var due = -(_next - now) * 10_000_000 / Stopwatch.Frequency;
             return SetWaitableTimer(_alarm, in due, 0, 0, 0, 0) != 0 ? _alarm : 0;
