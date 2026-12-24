@@ -61,7 +61,7 @@ public sealed class WeatherOverlay : Overlay
                     color = theme.Text;
                     break;
                 case "rain": Rain(list, style, cell, weather.Rain); break;
-                case "rubber" when race.Weather.Crossover is { Active: true, Gain: not float.NaN } && race.Me >= 0 && race.Tyres.Kind(race.Me) is not TyreKind.Unknown and var mine:
+                case "rubber" when !context.HidesPlans && race.Weather.Crossover is { Active: true, Gain: not float.NaN } && race.Me >= 0 && race.Tyres.Kind(race.Me) is not TyreKind.Unknown and var mine:
                     title = OtherTyres(list, style, cell, race.Weather.Crossover, mine, heading);
                     color = theme.Text;
                     break;

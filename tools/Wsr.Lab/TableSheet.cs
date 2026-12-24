@@ -5,6 +5,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 
 namespace Wsr.Lab;
 
@@ -19,7 +20,7 @@ internal static class TableSheet
     private static readonly (DemoClass, int)[] Fields = [(DemoScript.Gt3, 14), (DemoScript.Gtp, 9), (DemoScript.Lmp2, 8), (Lmp3, 7), (Gt4, 6), (Tcr, 5)];
     private static readonly string[] Strange =
     [
-        "Bartholomew Featherstonehaugh-Cholmondeley III", "Ønskebørn Ærlig-Ødegård", "José García-Žukov", "山田 太郎", "Жуков Александр Сергеевич", "O", "محمد العربي", "김민준 🏁", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp;", "Nguyễn Thị Minh Khai",
+        "Bartholomew Featherstonehaugh-Cholmondeley III", "Ønskebørn Ærlig-Ødegård", "José García-Žukov", "山田 太郎", "Иванов Пример Тестович", "O", "سائق تجريبي", "홍길동 🏁", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp;", "Đặng Ứng-Ỷ Phượng",
     ];
 
     private static readonly string[] Cars = ["BMW M4 GT3 EVO", "McLaren 720S", "Mercedes-AMG GT3", "", "Porsche 911 GT3 R", "Lamborghini", "Ford Mustang", "Ø 7"];
@@ -67,7 +68,7 @@ internal static class TableSheet
         context.Garage = garage == "on";
         var (fonts, screen) = (new FontSet([new BuiltInFonts()], BuiltInFonts.Family), new DisplayList());
         screen.Begin(width, height, Rgba.Black);
-        Wsr.Core.Ui.Preview.Scenery(screen, new Box(0, 0, width, height));
+        Preview.Scenery(screen, new Box(0, 0, width, height));
         var order = 0;
         foreach (var overlay in AllOverlays.Create())
         {
@@ -201,7 +202,7 @@ internal static class TableSheet
         foreach (var overlay in AllOverlays.Create())
             foreach (var column in overlay.Spec.Columns)
                 if (!settings.Columns.Exists(known => known.Id == column.Id)) settings.Columns.Add(new ColumnSettings { Id = column.Id });
-        foreach (var option in new[] { "best-laps" }) settings.Options[option] = "on";
+        settings.Options["best-laps"] = "on";
     }
 
     private static void Draw(Scene scene, string path, float scale)

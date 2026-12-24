@@ -11,7 +11,7 @@ namespace Wsr.Core.Tests;
 /// <summary>What holds for every table overlay.</summary>
 public sealed class TablesTests
 {
-    private static readonly string[] Strange = ["Bartholomew Featherstonehaugh-Cholmondeley III", "山田 太郎", "Жуков Александр", "", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp; \u202Ereversed", "\ud83c half"];
+    private static readonly string[] Strange = ["Bartholomew Featherstonehaugh-Cholmondeley III", "山田 太郎", "Иванов Пример", "", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp; \u202Ereversed", "\ud83c half"];
 
     /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
     private sealed class WideFonts : IFontSource
