@@ -31,6 +31,8 @@ public enum PitSet : byte { Done, NotAccepted, NotNow }
 public sealed class PitDialog(float? litres, PitService? services, int? tyre, Func<Task<PitState?>> look, Action<GameMessage> send, Func<Task> pause)
 {
     private const int Looks = 15, Tries = 2;
+    /// <summary>More than any order needs. On a car that changes only all four tyres, an order for one would go on for ever.</summary>
+    private const int MostMessages = 20;
     /// <summary>The game keeps fuel in steps of its own, on some cars a whole gallon. So much more than ordered is still right.</summary>
     private const int MostExtra = 8;
     private const float Rounding = 0.05f;
@@ -39,7 +41,7 @@ public sealed class PitDialog(float? litres, PitService? services, int? tyre, Fu
 
     public async Task<PitSet> RunAsync(CancellationToken stop)
     {
-        var (failed, isSure) = (0, false);
+        var (failed, sent, isSure) = (0, 0, false);
         while (true)
         {
             stop.ThrowIfCancellationRequested();
@@ -52,10 +54,10 @@ public sealed class PitDialog(float? litres, PitService? services, int? tyre, Fu
                 for (var i = 0; i < Looks * 2; i++) await pause().ConfigureAwait(false);
                 continue;
             }
-            if (isSure || failed == Tries) return PitSet.NotAccepted;
+            if (isSure || failed == Tries || sent++ == MostMessages) return PitSet.NotAccepted;
             send(message);
             var now = before;
-            for (var i = 0; i < Looks && Next(now) == message && (message != Filling || now.Fuel == before.Fuel); i++)
+            for (var i = 0; i < Looks && Next(now) == message && !IsRoundedDown(now, before); i++)
             {
                 await pause().ConfigureAwait(false);
                 if (await look().ConfigureAwait(false) is not { CanSend: true } newer) return PitSet.NotNow;
@@ -63,12 +65,17 @@ public sealed class PitDialog(float? litres, PitService? services, int? tyre, Fu
             }
             if (message == Filling) _fuelBefore = before.Fuel;
             if (Next(now) != message) failed = 0;
-            else if (message == Filling && now.Fuel < litres && (now.Services & PitService.Fuel) != 0 && _extra < MostExtra) _extra++;      // it rounds down: ask for a litre more
+            else if (message == Filling && IsOn(now) && now.Fuel < litres && _extra < MostExtra) _extra++;
             else failed++;
         }
     }
 
     private GameMessage Filling => GameMessage.ForPit(PitCommand.Fuel, (int)MathF.Ceiling((litres ?? 0) - Rounding) + _extra);
+
+    private static bool IsOn(in PitState state) => (state.Services & PitService.Fuel) != 0;
+
+    /// <summary>The game has answered with less than we asked for: the next step up is a litre or more away.</summary>
+    private bool IsRoundedDown(in PitState now, in PitState before) => IsOn(now) && now.Fuel != before.Fuel && now.Fuel < litres - Rounding;
 
     /// <summary>The next message on the way from what the game shows to what is wanted, null when it is there.</summary>
     private GameMessage? Next(in PitState state)
@@ -83,7 +90,7 @@ public sealed class PitDialog(float? litres, PitService? services, int? tyre, Fu
             if (((wanted ^ shown) & PitService.Windscreen) != 0) return GameMessage.ForPit((wanted & PitService.Windscreen) != 0 ? PitCommand.Windscreen : PitCommand.NoWindscreen);
             if (((wanted ^ shown) & PitService.FastRepair) != 0) return GameMessage.ForPit((wanted & PitService.FastRepair) != 0 ? PitCommand.FastRepair : PitCommand.NoFastRepair);
         }
-        var isOn = (shown & PitService.Fuel) != 0;
+        var isOn = IsOn(state);
         if (litres is { } least and > 0)
             return isOn && state.Fuel >= least - Rounding && state.Fuel <= least + (state.Fuel == _fuelBefore || float.IsNaN(_fuelBefore) ? 1 : MostExtra) ? null : Filling;
         // An amount of 0 would mean "as much as before" to the game, so "no fuel" has a message of its own.

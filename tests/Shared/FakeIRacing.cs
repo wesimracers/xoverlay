@@ -131,6 +131,10 @@ internal sealed partial class FakeIRacing : IGameMemory
         }
     }
 
+    /// <summary>The list of variables and the prepared row, for telemetry files.</summary>
+    public ReadOnlySpan<byte> List => Block.AsSpan(ListStart, _vars.Count * VarSize);
+    public ReadOnlySpan<byte> Row => _row.AsSpan(0, _rowLength);
+
     private static void Put(Span<byte> bytes, int at, int value) => BinaryPrimitives.WriteInt32LittleEndian(bytes[at..], value);
 
     /// <summary>Hands out the prepared row: first the tick is announced, then the row is written, then the tick is confirmed.</summary>
