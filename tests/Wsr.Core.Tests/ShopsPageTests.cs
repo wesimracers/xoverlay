@@ -270,8 +270,8 @@ public sealed class ShopsPageTests : IDisposable
         evening.Load(SetupStage.Gt3("R1.sto", 2, ("Chassis/Rear/RearWingAngle", "8 degrees")));
         Assert.All(evening.View.Setups, setup => Assert.True(setup.Restricted));
         evening.Lab.Tell(evening.View.Setups[0].Setup.Print, SetupOrigin.Own);
-        evening.Load(SetupStage.Gt3("R1.sto", 3, ("Chassis/Rear/RearWingAngle", "8 degrees")));
-        Assert.Equal(SetupOrigin.Own, evening.View.Setups[0].Origin);
+        evening.Load(SetupStage.Gt3("R1.sto", 3, ("Chassis/Rear/RearWingAngle", "9 degrees")));
+        Assert.Equal((SetupOrigin.Own, SetupOrigin.Own, SetupOrigin.Bought), (evening.View.Setups[0].Origin, evening.View.Setups[1].Origin, evening.View.Setups[^1].Origin));
     }
 
     // ---- on the grid ----

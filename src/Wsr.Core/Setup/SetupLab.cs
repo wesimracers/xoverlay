@@ -364,8 +364,9 @@ public sealed class SetupLab : ITestBench
         _test?.SetupChanged();
     }
 
-    /// <summary>A setup whose shop is known is a bought one, without a question. What the driver himself says about it still wins.</summary>
-    private SetupSheet FromShop(Sim sim, SetupSheet sheet) => sheet.Origin == SetupOrigin.Unknown && ShopOf(sim, sheet.CarPath, sheet.Name).Length > 0 ? sheet with { Origin = SetupOrigin.Bought } : sheet;
+    /// <summary>A setup whose shop is known is a bought one, without a question. When the driver calls one of this name his own, that also counts for what he makes of it.</summary>
+    private SetupSheet FromShop(Sim sim, SetupSheet sheet) =>
+        sheet.Origin == SetupOrigin.Unknown && ShopOf(sim, sheet.CarPath, sheet.Name).Length > 0 && !_shelf.Of(sim, sheet.CarPath).Any(known => known.Name == sheet.Name && known.Told == SetupOrigin.Own) ? sheet with { Origin = SetupOrigin.Bought } : sheet;
 
     private void LapDone(LapRecord lap, float[] controls, bool isRace, float classPace)
     {

@@ -96,7 +96,7 @@ internal sealed class AddOnProgram : IAddOnRunner
     {
         var (room, text) = (new char[1024], new StringBuilder());
         for (int count; (count = await from.ReadAsync(room).ConfigureAwait(false)) > 0;)
-            foreach (var letter in room.AsMemory(0, count).ToArray())
+            foreach (var letter in room[..count])
             {
                 if (letter != '\n' && text.Length < LongestLine) text.Append(letter);
                 if (letter != '\n' || text.Length == 0) continue;

@@ -13,7 +13,7 @@ namespace Wsr.App.Host;
 /// what happens, the worker thinks. Only whether something arrives in the downloads is watched here, by Windows itself, and
 /// not at all when that is switched off.
 /// </summary>
-/// <param name="gameRuns">Also a game that is only in its menu. Asked only when an add-on could start.</param>
+/// <param name="gameRuns">Also a game that is only in its menu. Asked only when there are add-ons.</param>
 internal sealed class SetupService(SetupLab lab, ShopDesk shops, string downloads, Func<LoopStatus> race, Func<bool> gameRuns) : IAppService
 {
     /// <summary>Seconds until another try when the folder is not there: a drive that is not connected.</summary>
