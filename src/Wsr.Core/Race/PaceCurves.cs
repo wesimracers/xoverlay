@@ -46,8 +46,11 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     /// <summary>Somebody of its class has driven a whole clean lap before our eyes.</summary>
     public bool Knows(int car) => _runners[car] is { Own.Ready: true } || (Info.Driver(car) is { } driver && _classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready);
 
-    /// <summary>Seconds since this car was at that place, NaN when nobody saw it there. Good a moment after joining a race, when no pace is known yet.</summary>
-    public float Since(int car, float place) => _runners[car] is { } runner ? (float)(Frame.SessionTime - runner.WasAt(place)) : float.NaN;
+    /// <summary>Seconds since this car was at that place at racing speed, NaN when nobody saw it there or it has been in the pits since. Good a moment after joining a race, when no pace is known yet.</summary>
+    public float Since(int car, float place) => _runners[car] is { } runner ? (float)(Frame.SessionTime - runner.WasAt(place, runner.Racing)) : float.NaN;
+
+    /// <summary>Session time at which this car came past that place last, in the pits and behind a safety car too. Measured, no estimate. NaN when nobody saw it there.</summary>
+    public double WasAt(int car, float place) => _runners[car] is { } runner ? runner.WasAt(place, runner.Seen) : double.NaN;
 
     /// <summary>
     /// Time per cell in seconds for one car (index = cell), empty when nothing is known yet. The sum is one lap.
@@ -81,11 +84,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
                 _runners[car]?.Interrupt();
                 continue;
             }
-            if (Info.Driver(car) is not { IsPaceCar: false } driver) continue;
+            if (Info.Driver(car) is not { IsPaceCar: false } driver || sample.HeldAtLine) continue;
             NoteReference(driver, sample);
             var runner = _runners[car] ??= new Runner();
-            if (!learn) runner.Interrupt();
-            else if (runner.Follow(sample.LapFraction, Frame.SessionTime, sample.OnPitRoad || sample.Spot is TrackSpot.PitLane or TrackSpot.PitStall))
+            if (runner.Follow(sample.LapFraction, sample.SeenAt, learn && !sample.OnPitRoad && sample.Spot is not (TrackSpot.PitLane or TrackSpot.PitStall)))
             {
                 runner.Own.Add(runner.Finished, KeepLaps);
                 if (!_classes.TryGetValue(driver.ClassId, out var shared)) _classes[driver.ClassId] = shared = new CurveSet();
@@ -133,44 +135,46 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         private bool _following, _clean;
         private double[] _running = new double[Cells + 1];
         private readonly double[] _passed = new double[Cells];
-        private int _unbroken;
+
+        /// <summary>Cells passed without a hole in what we saw, and those of them at racing speed.</summary>
+        public int Seen { get; private set; }
+        public int Racing { get; private set; }
 
         /// <summary>Times of the finished lap at every border, index 0 = the line, <see cref="Cells"/> = the line again.</summary>
         public double[] Finished { get; private set; } = new double[Cells + 1];
         public CurveSet Own { get; } = new();
         /// <summary>
-        /// Present pace against the learned curve over the last quarter lap: above 1 = slower. It stays 1 until the difference
-        /// is larger than traffic or a mistake makes it: rain shows here long before three new laps are done.
+        /// Present pace against the learned curve over the last quarter lap: above 1 = slower. Only what holds in all four parts of it counts:
+        /// rain and a broken car do, long before new laps are done, but not one corner that he lost in traffic or in a spin.
         /// </summary>
         public float Slower { get; private set; } = 1;
 
         private void Compare(int border)
         {
             const int part = 12;
-            if (!Own.Ready || _unbroken <= part * 4) return;
-            float sum = 0, low = float.MaxValue, high = 0;
+            if (!Own.Ready || Racing <= part * 4) return;
+            float low = float.MaxValue, high = 0;
             for (var i = 0; i < 4; i++)
             {
                 int end = (border - (i * part) + Cells) % Cells, start = (end - part + Cells) % Cells;
                 var ratio = (float)(_passed[end] - _passed[start]) / Math.Max(0.05f, Own.Between(start / (float)Cells, part / (float)Cells));
-                (sum, low, high) = (sum + ratio, Math.Min(low, ratio), Math.Max(high, ratio));
+                (low, high) = (Math.Min(low, ratio), Math.Max(high, ratio));
             }
-            var middle = (sum - low - high) / 2;
-            Slower = middle is > 0.92f and < 1.08f ? 1 : Math.Clamp(middle, 0.8f, 2);
+            Slower = low > 1.02f ? Math.Min(low, 2) : high < 0.98f ? Math.Max(high, 0.8f) : 1;
         }
 
-        public void Interrupt() => (_following, _filled, _unbroken) = (false, -1, 0);
+        public void Interrupt() => (_following, _filled, Seen, Racing) = (false, -1, 0, 0);
 
-        /// <summary>When it came past this place on its present way without a gap, NaN = not seen there.</summary>
-        public double WasAt(float place)
+        /// <summary>When it came past this place, NaN = not within its last cells.</summary>
+        public double WasAt(float place, int cells)
         {
             var (at, here) = (place * (double)Cells, _fraction * (double)Cells);
             var border = Math.Min((int)at, Cells - 1);
             var since = (int)here - (border + 1);
             // It is still in the same piece of the lap: what stands at the end of that is from the lap before.
-            if (since == -1) return _unbroken > 0 && at <= here ? _passed[border] + ((_time - _passed[border]) * (at - border) / (here - border)) : double.NaN;
+            if (since == -1) return cells > 0 && at <= here ? _passed[border] + ((_time - _passed[border]) * (at - border) / (here - border)) : double.NaN;
             if (since < 0) since += Cells;
-            if (since + 2 > _unbroken) return double.NaN;
+            if (since + 2 > cells) return double.NaN;
             var (before, after) = (_passed[border], _passed[(border + 1) % Cells]);
             return before + ((after - before) * (at - border));
         }
@@ -183,7 +187,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         }
 
         /// <summary>True when a whole clean lap has just been completed; it is in <see cref="Finished"/>.</summary>
-        public bool Follow(float fraction, double time, bool pits)
+        /// <param name="racing">Not in the pits and not behind a safety car.</param>
+        public bool Follow(float fraction, double time, bool racing)
         {
             if (!_following)
             {
@@ -194,14 +199,19 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             if (elapsed == 0) return false;
             var moved = fraction - _fraction;
             moved -= MathF.Round(moved);
-            if (elapsed is < 0 or > 2 || moved is < -0.002f or > 0.05f)
+            if (!(elapsed is > 0 and <= 2) || moved is < -0.002f or > 0.05f)
             {
                 // The clock went back, data is missing, or the car was moved: never join both sides.
-                (_fraction, _time, _filled, _unbroken) = (fraction, time, -1, 0);
+                (_fraction, _time, _filled, Seen, Racing) = (fraction, time, -1, 0, 0);
                 return false;
             }
-            if (moved <= 0) return false;
-            if (pits) _clean = false;
+            if (moved <= 0)
+            {
+                // It stands. It goes on from here at that later time, and such a lap says nothing about pace.
+                if (elapsed > 1) (_time, _clean, Racing) = (time, false, 0);
+                return false;
+            }
+            if (!racing) _clean = false;
             // Borders are counted from the stored positions themselves, so none is skipped or counted twice by rounding.
             var start = _fraction * (double)Cells;
             var first = (int)Math.Floor(start) + 1;
@@ -211,7 +221,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             {
                 var passed = _time + (elapsed * (border - start) / (moved * (double)Cells));
                 _passed[border % Cells] = passed;
-                _unbroken = pits ? 0 : _unbroken + 1;
+                (Seen, Racing) = (Seen + 1, racing ? Racing + 1 : 0);
                 if (border % Cells == 0)
                 {
                     if (_filled == Cells - 1 && _clean)
@@ -221,7 +231,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
                         done = true;
                     }
                     _running[0] = passed;
-                    (_filled, _clean) = (0, !pits);
+                    (_filled, _clean) = (0, racing);
                 }
                 else if (_filled >= 0 && _filled == (border % Cells) - 1)
                 {

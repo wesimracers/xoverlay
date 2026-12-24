@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
 
@@ -225,6 +226,36 @@ public sealed class TimingStandingsTests
         Assert.True(stands.Max() < 3, $"{stands.Max():F1} s off in the pits");
     }
 
+    /// <summary>On the line both say the same. In between the live gap goes on: here the car behind loses six seconds a lap.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Gaps_stand_still_between_the_lines_or_go_on_as_the_driver_likes_it(bool live)
+    {
+        var stage = LapsStage.Started(2);
+        stage.Race.Settings = new RaceSettings { LiveGaps = live };
+        stage.Cars[1].Slower = 1.1;
+        var scoring = new Scoring(stage);
+        while (stage.Cars[1].Distance < 3.2) stage.Run(0.1, scoring.Step);
+        var (atLine, off) = (Row(stage, 1).GapToLeader, 0f);
+        Assert.Equal(Truth() - (live ? 0 : 1.2f), atLine, 0.15);
+        while (stage.Cars[1].Distance < 3.95) stage.Run(0.1, () =>
+        {
+            scoring.Step();
+            off = Math.Max(off, Math.Abs(Row(stage, 1).GapToLeader - (live ? Truth() : atLine)));
+        });
+        Assert.True(off < 0.15, $"{off:F2} s off");
+        // Over the line, and as soon as the game has said it.
+        while (stage.Cars[1].Distance < 4) stage.Run(0.1, scoring.Step);
+        var measured = Truth();
+        stage.Run(0.2);
+        if (live) Assert.Equal(measured, Row(stage, 1).GapToLeader, 0.1);
+        stage.Run(4, scoring.Step);
+        Assert.Equal(measured + (live ? 0.4 : 0), Row(stage, 1).GapToLeader, 0.1);
+
+        float Truth() => (float)((stage.Cars[0].Distance - stage.Cars[1].Distance) * 60);
+    }
+
     /// <summary>The game tells only at the next line what a spin has cost. In a recorded race somebody stood in the table for 47 seconds with his old gap of 9.6, and was 38 behind.</summary>
     [Fact]
     public void Who_has_spun_is_as_far_behind_as_he_is_on_the_road()
@@ -252,7 +283,8 @@ public sealed class TimingStandingsTests
             Assert.True(Math.Abs(gap - truth) < 0.4, $"{gap:F1} instead of {truth:F1}");
             // The one behind him has done nothing wrong: he keeps his gap and comes closer.
             Assert.Equal(30, Row(stage, 2).GapToLeader, 0.05);
-            Assert.True(Math.Abs(Row(stage, 2).Interval - (30 - truth)) < 0.4, $"{Row(stage, 2).Interval:F1} instead of {30 - truth:F1}");
+            // At first nobody can tell a spin from a slow corner.
+            Assert.True(Row(stage, 2).Interval - (30 - truth) is > -0.4 and < 1.5, $"{Row(stage, 2).Interval:F1} instead of {30 - truth:F1}");
         }
     }
 
