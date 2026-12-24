@@ -58,20 +58,15 @@ public static class Hearing
     }
 
     /// <summary>
-    /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it. Null when there is none or more
-    /// than one, when it was about another car, or when only vague words speak for it: "where am I losing time" is not about his place,
-    /// and "the car slides at the back" not about the one behind.
+    /// For when no AI can be asked: the topic whose words come up in what he said, whatever the rest of it means. Null when there
+    /// is none or more than one, or when it was about another car.
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
         const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk;
         var lexicon = Lexicon.For(language);
-        List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
-        var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
-        // A number asks for something particular: "what if I stop three laps later".
-        if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
-        var topic = TopicOf(words & ~(aside | Word.He));
-        return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
+        var words = Meanings([.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)], lexicon, lenient: true) ?? Word.None;
+        return (words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0 ? null : TopicOf(words & ~(aside | Word.He));
     }
 
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>

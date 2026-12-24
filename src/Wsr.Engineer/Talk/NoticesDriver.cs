@@ -240,7 +240,8 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         }
         var order = OrderFor(race, next);
         if (IsSet(race, order) || _refusedFor == stop) Drop();
-        else if (pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
+        // The card changes only while he has eyes for it.
+        else if (!race.Track.Busy && pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
         {
             _order = order;
             pits.Propose(new PitProposal(order, facts("pit.ask", race)));

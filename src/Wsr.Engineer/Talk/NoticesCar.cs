@@ -285,13 +285,14 @@ internal sealed class SwitchNotice() : Notice("switches")
     protected override void Over(RaceState race, Remark remark) => _told = race.Cockpit.Forgotten;
 }
 
-/// <summary>On the grid, only when something is wrong: too little fuel for the first stint, other pit rules than last time.</summary>
+/// <summary>On the grid, only when something is wrong: fuel is missing for a race that needs no stop, or the pit rules are other ones than last time. The panel shows the same.</summary>
 internal sealed class CheckNotice() : Notice("checks")
 {
     private const double Settled = 10;
     private double _since;
     private bool _fuel, _rules;
 
+    public override double Every => 2;
     public override bool Counts => false;
     public override bool AnyWords => false;
 
@@ -306,22 +307,13 @@ internal sealed class CheckNotice() : Notice("checks")
         }
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
-        if (!_fuel && IsShort(race)) Want(race, "check.fuel", AsLongAsTrue);
+        if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
             if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
-    }
-
-    /// <summary>The tank does not last to the first planned stop, and it would take more.</summary>
-    private static bool IsShort(RaceState race)
-    {
-        var fuel = race.Fuel;
-        if (!fuel.Available || !(fuel.PerLap > 0) || !(fuel.Level < fuel.Capacity - fuel.PerLap) || race.Strategy.Plan is not { } plan) return false;
-        var laps = plan.Stops is [var first, ..] ? first.Lap : race.Finish.LapsToGo;
-        return laps * fuel.PerLap > fuel.Level + (fuel.PerLap / 2);
     }
 
     protected override void Over(RaceState race, Remark remark) => _fuel |= remark.Call == "check.fuel";
