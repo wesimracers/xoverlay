@@ -1,3 +1,5 @@
+using Wsr.Core.Drawing;
+
 namespace Wsr.Core.Ui;
 
 public enum UiEventKind : byte { None, Move, Down, Up, DoubleClick, Wheel, Key, Letter, Leave }
@@ -9,15 +11,31 @@ public readonly record struct UiEvent(UiEventKind Kind, int X = 0, int Y = 0, in
 
 public enum UiCursor : byte { Arrow, Hand, Text, Move, SizeColumn }
 
+/// <summary>The text box that has the keyboard.</summary>
+/// <param name="Text">What is in it at the moment it is opened.</param>
+/// <param name="Place">Room for the text, without the frame.</param>
+/// <param name="InSight">The part of it that is not scrolled away.</param>
+public readonly record struct EditBox(int Id, string Text, string Placeholder, Box Place, Box InSight, bool Secret, int Most);
+
 /// <summary>What the settings screen needs from Windows.</summary>
 public interface IUiHost
 {
     string ReadClipboard();
     void WriteClipboard(string text);
+    /// <summary>A picture for other programs. It is copied: whoever made it disposes it.</summary>
+    void WriteClipboard(Surface picture)
+    {
+    }
     void OpenLink(string address);
     /// <summary>Asks for a file to open. Null when cancelled. Filter: "Setups|*.sto;*.svm".</summary>
     string? PickFile(string title, string filter);
     string? PickFolder(string title);
+    /// <summary>
+    /// Lends the box that has the keyboard a real text field of Windows, with input methods, undo and a menu. Asked on every
+    /// drawing as long as the box is open, so the field follows when the page scrolls; when nobody asks any more, it goes.
+    /// Returns the text in it. Null = this host has none, and the toolkit edits by itself.
+    /// </summary>
+    string? Edit(in EditBox box) => null;
     /// <summary>Steady clock in seconds.</summary>
     double Clock { get; }
 }
