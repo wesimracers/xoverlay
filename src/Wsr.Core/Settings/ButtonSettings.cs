@@ -1,4 +1,5 @@
 using Wsr.Core.Buttons;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Settings;
 
@@ -19,4 +20,8 @@ public sealed class ButtonSettings
     public int TapMilliseconds = 60;
     /// <summary>A button held for so many milliseconds does its long job.</summary>
     public int LongPressMilliseconds = 500;
+
+    /// <summary>One of these jobs is on a button, in whatever profile.</summary>
+    public bool Has(params CommandKind[] jobs) => (On ? Always.Concat(Profiles.SelectMany(profile => profile.Mappings)) : Always)
+        .Any(line => line is { On: true, Input.Length: > 0, Action.Kind: ActionKind.App } && Array.IndexOf(jobs, AppCommand.Parse(line.Action.Command).Kind) >= 0);
 }

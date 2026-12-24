@@ -150,6 +150,25 @@ public sealed partial class NewcomerTests : IDisposable
         Stage Look(Action<StandInApp> prepare) => Open("Buttons", prepare).ScrollTo("Talk to the engineer", 600, 480);
     }
 
+    [Fact]
+    public void A_job_counts_as_soon_as_a_button_does_it()
+    {
+        var settings = new ButtonSettings();
+        Assert.True(settings.Has(CommandKind.Talk, CommandKind.SendReply));
+        Assert.False(settings.Has(CommandKind.Talk));
+        var line = new Mapping { Action = new ButtonAction { Kind = ActionKind.App, Command = "talk" } };
+        settings.Profiles[0].Mappings.Add(line);
+        Assert.False(settings.Has(CommandKind.Talk));
+        line.Input = "Key:F13";
+        Assert.True(settings.Has(CommandKind.Talk));
+        settings.On = false;
+        Assert.False(settings.Has(CommandKind.Talk));
+        settings.Always.Add(line);
+        Assert.True(settings.Has(CommandKind.Talk));
+        line.On = false;
+        Assert.False(settings.Has(CommandKind.Talk));
+    }
+
     // ---- README and guide ----
 
     /// <summary>Names of Windows, of a game or of a web page, what stands on the phone at the door, and a tab that has its name from an enum.</summary>

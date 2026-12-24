@@ -31,7 +31,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock. Click its sign to open the window, right-click it to quit.
+The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit.
 
 ## Reading the numbers
 
@@ -48,6 +48,7 @@ The app lives beside the Windows clock. Click its sign to open the window, right
 | `!` beside a name | You marked this driver |
 | `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` and `SAVE` say why, too |
 | `NET ~P5` | Your place once everybody has made his stops |
+| `TAP` say again | What a short press of your talk button does now |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
@@ -117,7 +118,7 @@ Good things to try:
 - "What did I miss?" after a stop, "What was that?" after a moment.
 - *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
 
-**In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm*, the app sets it, and he says "set" only when the game shows it.
+**In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm*, the app sets it, and he says "set" only when the game shows it. Without a button for that he just tells you the numbers.
 
 He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
 

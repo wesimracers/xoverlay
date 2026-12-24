@@ -33,7 +33,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Shell _shell;
     private readonly bool _demo;
     private int _savedMark;
-    private bool _arranging, _hidden, _ended;
+    private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
     public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
@@ -221,6 +221,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        if (_windowWasOpen && MainWindow.Current is null && !loop.Connected) TellWhereItIs();
+        _windowWasOpen = MainWindow.Current is not null;
         // From now on what is moved in this game moves only here.
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
@@ -244,6 +246,16 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");
+    }
+
+    /// <summary>Whoever closes the window for the first time may think that this was all, or look in vain for a way to end the program.</summary>
+    private void TellWhereItIs()
+    {
+        const string note = "beside-the-clock";
+        if (Settings.General.NotesRead.Contains(note)) return;
+        Tell("wesimracers waits for your game", "Its sign is beside the Windows clock, perhaps behind the small arrow. Click it to open the window, right-click it to quit.");
+        Settings.General.NotesRead.Add(note);
+        Save(sameStep: true);
     }
 
     private void OpenMenu()
