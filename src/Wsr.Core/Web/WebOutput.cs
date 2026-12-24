@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -23,7 +22,6 @@ internal sealed class WebOutput
     private readonly string _pageVersion;
     private LookSettings _look = new();
     private OverlayContext? _cleaned;
-    private ChatPanel _chat = ChatPanel.Empty;
     private int _edition;
 
     /// <param name="overlays">Its own ones: what an overlay remembers must not mix with what the driver sees.</param>
@@ -45,23 +43,22 @@ internal sealed class WebOutput
 
     public void Leave(WebReader reader) => _readers.Remove(reader);
 
-    public void Apply(OutputSettings settings, LookSettings look, bool hideStrategy)
+    /// <param name="maySee">What those who look at it may see. It never leaves this PC otherwise.</param>
+    public void Apply(OutputSettings settings, LookSettings look, Func<Audience, bool> maySee)
     {
         _look = look;
         foreach (var picture in _pictures)
         {
             picture.Settings = settings.Overlays.GetValueOrDefault(picture.Id) ?? new OverlaySettings();
-            picture.On = settings.On && picture.Settings.On && MaySee(picture.Overlay.Spec.Audience, hideStrategy);
-            picture.Spec = picture.Overlay.Spec with { Columns = [.. picture.Overlay.Spec.Columns.Where(column => MaySee(column.Audience, hideStrategy))] };
+            picture.On = settings.On && picture.Settings.On && maySee(picture.Overlay.Spec.Audience);
+            picture.Spec = picture.Overlay.Spec with { Columns = [.. picture.Overlay.Spec.Columns.Where(column => maySee(column.Audience))] };
             picture.Undress();
         }
         _edition++;
     }
 
-    private bool MaySee(Audience audience, bool hideStrategy) => !_viewers || audience == Audience.Everybody || (audience == Audience.NotRivals && !hideStrategy);
-
     /// <param name="slower">1 = normal; higher when the app must save processor time.</param>
-    public void Step(OverlayContext driver, long step, double clock, int slower, FontSet fonts, Utf8JsonWriter json)
+    public void Step(OverlayContext driver, long step, double clock, int slower, FontSet fonts)
     {
         if (_readers.Count == 0) return;
         var context = _viewers ? Cleaned(driver) : driver;
@@ -75,7 +72,7 @@ internal sealed class WebOutput
             picture.Due = step + every - ((step + i) % every);
             Draw(picture, context, step, fonts);
         }
-        for (var i = 0; i < _readers.Count; i++) Write(_readers[i], clock, fonts, json);
+        for (var i = 0; i < _readers.Count; i++) Write(_readers[i], clock, fonts);
     }
 
     private void Draw(WebPicture picture, OverlayContext context, long step, FontSet fonts)
@@ -113,20 +110,17 @@ internal sealed class WebOutput
 
     /// <summary>
     /// What viewers may know besides the race itself. Everything is left out unless it is named here: marks about drivers,
-    /// the engineer's words, reply drafts and short notices never get this far.
+    /// the engineer's words, short notices and the chat, which also holds what friends write on Discord.
     /// </summary>
     private OverlayContext Cleaned(OverlayContext driver)
     {
-        if (_cleaned is null || _cleaned.Race != driver.Race) (_cleaned, _chat) = (new OverlayContext(driver.Race), ChatPanel.Empty);
+        if (_cleaned?.Race != driver.Race) _cleaned = new OverlayContext(driver.Race);
         _cleaned.Heart = driver.Heart;
-        if (ReferenceEquals(_chat, driver.Chat)) return _cleaned;
-        _chat = driver.Chat;
-        _cleaned.Chat = ChatPanel.Empty with { Lines = _chat.Lines };
         return _cleaned;
     }
 
     /// <summary>{"page", "all": ids} when the page must start over, "now": pictures with what is new, and at least an empty letter per second as a sign of life.</summary>
-    private void Write(WebReader reader, double clock, FontSet fonts, Utf8JsonWriter json)
+    private void Write(WebReader reader, double clock, FontSet fonts)
     {
         if (!reader.Free) return;
         var startsOver = reader.Edition != _edition;
@@ -134,8 +128,7 @@ internal sealed class WebOutput
         var news = false;
         for (var i = 0; i < _pictures.Length; i++) news |= HasNews(reader, i);
         if (!startsOver && !news && clock - reader.LastLetter < WebReader.SignOfLife) return;
-        json.Reset(reader.Begin());
-        json.WriteStartObject();
+        var json = reader.Begin();
         if (startsOver)
         {
             json.WriteString("page", _pageVersion);
@@ -155,8 +148,6 @@ internal sealed class WebOutput
             }
             json.WriteEndArray();
         }
-        json.WriteEndObject();
-        json.Flush();
         reader.Post(clock);
     }
 

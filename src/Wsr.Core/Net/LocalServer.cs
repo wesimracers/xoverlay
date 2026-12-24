@@ -27,7 +27,7 @@ public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<
 /// </summary>
 public sealed class LocalServer : IDisposable
 {
-    private const int MostHeaderBytes = 16384, MostReaders = 32;
+    private const int MostHeaderBytes = 16384, MostReaders = 100;
     private readonly TcpListener _listener;
     private readonly Func<LocalRequest, LocalAnswer> _answer;
     private readonly CancellationTokenSource _stop = new();

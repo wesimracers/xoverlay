@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace Wsr.Core.Web;
 
@@ -18,6 +19,7 @@ internal sealed class WebReader(string only, int pictures) : IDisposable
     private const int HeaderRoom = 10;
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(SignOfLife), Patience = TimeSpan.FromSeconds(10);
     private readonly ArrayBufferWriter<byte> _letter = new(2048);
+    private readonly Utf8JsonWriter _json = new(Stream.Null, new JsonWriterOptions { SkipValidation = true });
     private readonly SemaphoreSlim _written = new(0);
     private volatile bool _onItsWay;
 
@@ -37,16 +39,21 @@ internal sealed class WebReader(string only, int pictures) : IDisposable
         Array.Clear(Seen);
     }
 
-    public IBufferWriter<byte> Begin()
+    /// <summary>A new letter, a JSON object: write its members, then <see cref="Post"/> it.</summary>
+    public Utf8JsonWriter Begin()
     {
         _letter.ResetWrittenCount();
         _letter.GetSpan(HeaderRoom);
         _letter.Advance(HeaderRoom);
-        return _letter;
+        _json.Reset(_letter);
+        _json.WriteStartObject();
+        return _json;
     }
 
     public void Post(double clock)
     {
+        _json.WriteEndObject();
+        _json.Flush();
         LastLetter = clock;
         _onItsWay = true;
         _written.Release();
@@ -63,7 +70,11 @@ internal sealed class WebReader(string only, int pictures) : IDisposable
     }
 
     /// <summary>On the race thread, which may still have been about to write.</summary>
-    public void Dispose() => _written.Dispose();
+    public void Dispose()
+    {
+        _written.Dispose();
+        _json.Dispose();
+    }
 
     /// <summary>The last words to a page that goes on without us.</summary>
     public static async Task SayAsync(Stream stream, ReadOnlyMemory<byte> text)
