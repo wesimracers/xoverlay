@@ -3,7 +3,7 @@ namespace Wsr.Engineer.Audio;
 /// <summary>
 /// Makes a voice easy to follow over an engine and, if wanted, sound like team radio. Loud and quiet voices come out alike:
 /// 18 dB apart in, 3 dB apart out. The numbers were found by measuring how much of a voice survives engine noise (ESTOI):
-/// 0.51 with the radio sound, 0.48 without it, 0.46 for the untouched voice.
+/// 0.52 with the radio sound, 0.48 without it, 0.46 for the untouched voice.
 /// </summary>
 public sealed class RadioEffect
 {

@@ -17,7 +17,9 @@ internal static class SoundSheet
         Directory.CreateDirectory(folder);
         var voice = voiceFile.Length == 0 ? Mumble() : Read(voiceFile);
         var engine = Engine((int)(voice.Length * 1.2) + (Rate * 2));
-        Console.WriteLine($"{"file",-26}{"length",8}{"loudest",10}{"speech",9}{"cost",22}");
+        // The first rounds are slow because .NET is still compiling.
+        for (var i = 0; i < 20; i++) Play(voice, radio: true);
+        Console.WriteLine($"{"file",-26}{"length",8}{"loudest",10}{"speech",9}{"processor",24}");
         Save("voice.wav", voice);
         foreach (var radio in (bool[])[true, false])
         {
@@ -33,7 +35,7 @@ internal static class SoundSheet
         void Save(string name, short[] sound, string cost = "")
         {
             File.WriteAllBytes(Path.Combine(folder, name), Wav.Write(sound, Rate));
-            Console.WriteLine($"{name,-26}{sound.Length / (double)Rate,6:F2} s{Level.Decibels(Level.Peak(sound)),7:F1} dB{Level.Speech(sound, Rate),6:F1} dB{cost,22}");
+            Console.WriteLine($"{name,-26}{sound.Length / (double)Rate,6:F2} s{Level.Decibels(Level.Peak(sound)),7:F1} dB{Level.Speech(sound, Rate),6:F1} dB{cost,24}");
         }
     }
 
@@ -49,7 +51,7 @@ internal static class SoundSheet
         mixer.Add(MemoryMarshal.AsBytes(voice.AsSpan(voice.Length / 2)), Rate);
         var watch = Stopwatch.StartNew();
         mixer.Render(sound.AsSpan(Rate / 5));
-        return (sound, $"{watch.Elapsed.TotalMilliseconds / (sound.Length / (double)Rate),10:F2} ms per second");
+        return (sound, $"{watch.Elapsed.TotalMilliseconds / (sound.Length / (double)Rate):F2} ms per second");
     }
 
     private static short[] Click(bool down)
@@ -78,7 +80,7 @@ internal static class SoundSheet
         {
             turn += (5200 + (1800 * (i / (2.2 * Rate) % 1))) / 60 * 4 / Rate;
             var value = 0.0;
-            foreach (var (part, loud) in (ReadOnlySpan<(double, double)>)[(0.25, 0.5), (0.5, 0.8), (1, 1), (1.5, 0.55), (2, 0.6), (3, 0.35), (4, 0.25), (6, 0.12)]) value += loud * Math.Sin(2 * Math.PI * part * turn);
+            foreach (var part in (ReadOnlySpan<double>)[0.25, 0.5, 1, 1.5, 2, 3, 4, 6]) value += Math.Sin(2 * Math.PI * part * turn) / (0.8 + (part * part * 0.2));
             wind += (((random.NextDouble() * 2) - 1) - wind) * 0.15;
             sound[i] = (short)(4200 * (Math.Tanh(value * 0.8) + (2 * wind)));
         }
@@ -93,7 +95,8 @@ internal static class SoundSheet
             var time = i / (double)Rate;
             var (syllable, phrase) = (Math.Pow(Math.Sin(Math.PI * 4.3 * time), 2), Math.Sin(Math.PI * 0.6 * time) > -0.3 ? 1.0 : 0);
             var formant = 500 + (300 * Math.Sin(2 * Math.PI * 1.7 * time));
-            var buzz = Enumerable.Range(1, 30).Sum(k => Math.Sin(2 * Math.PI * k * ((115 * time) + (0.8 * Math.Sin(2 * Math.PI * 0.4 * time)))) / (1 + Math.Pow(((115 * k) - formant) / 250, 2) + (k * 0.05)));
+            var pitch = (115 * time) + (0.8 * Math.Sin(2 * Math.PI * 0.4 * time));
+            var buzz = Enumerable.Range(1, 30).Sum(k => Math.Sin(2 * Math.PI * k * pitch) / (1 + Math.Pow(((115 * k) - formant) / 250, 2) + (k * 0.05)));
             return (short)(4500 * buzz * syllable * phrase);
         }),
     ];

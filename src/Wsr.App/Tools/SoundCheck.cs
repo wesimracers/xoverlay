@@ -20,11 +20,12 @@ internal static class SoundCheck
         foreach (var device in microphone.Devices) report.WriteLine($"microphone: {device}");
         foreach (var one in voice.Voices) report.WriteLine($"voice: {one.Name}, {string.Join(' ', one.Languages)}");
         var clip = new byte[Mixer.Rate * 2];
-        foreach (var (language, text) in ((string, string)[])[("pt-BR", "Box nesta volta. Box, box."), ("pt-PT", "Box nesta volta. Box, box."), ("es-ES", "Box esta vuelta. Box, box."), ("en", "Box this lap. Box, box.")])
+        foreach (var language in (string[])["pt-BR", "pt-PT", "es-ES", "en"])
         {
             var watch = Stopwatch.StartNew();
             try
             {
+                var text = language switch { "en" => "Box this lap. Box, box.", "es-ES" => "Box esta vuelta. Box, box.", _ => "Box nesta volta. Box, box." };
                 clip = Speak(voice, text, language).GetAwaiter().GetResult();
                 report.WriteLine($"{language}: {clip.Length / 2.0 / Mixer.Rate:F2} s of speech after {watch.ElapsedMilliseconds} ms");
                 File.WriteAllBytes(Path.Combine(folder, $"{language}.wav"), Wav.Write(MemoryMarshal.Cast<byte, short>(clip), Mixer.Rate));

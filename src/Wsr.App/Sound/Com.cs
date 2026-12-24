@@ -9,13 +9,13 @@ namespace Wsr.App.Sound;
 /// </summary>
 internal static unsafe partial class Com
 {
-    /// <summary>Windows keeps its free-threaded room open for every thread of ours, so no thread has to enter and leave it.</summary>
+    /// <summary>Makes Windows' objects usable on every thread, so that no thread has to sign in and out.</summary>
     static Com() => CoIncrementMTAUsage(out _);
 
     public static nint Create(in Guid type, in Guid contract)
     {
-        const uint insideOrLocalServer = 1 | 4;
-        Check(CoCreateInstance(type, 0, insideOrLocalServer, contract, out var made));
+        const uint anywhere = 23;
+        Check(CoCreateInstance(type, 0, anywhere, contract, out var made));
         return made;
     }
 

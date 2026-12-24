@@ -77,7 +77,7 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                 _mixer.Forget();
                 return;
             }
-            Volatile.Write(ref _alive, Now);
+            _alive = Now;
             _thread = new Thread(Run) { Name = "sound", IsBackground = true, Priority = ThreadPriority.Highest };
             _thread.Start();
         }
@@ -88,7 +88,7 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     {
         lock (_gate)
         {
-            if (_thread is null || Now - Volatile.Read(ref _alive) < Hopeless) return;
+            if (_thread is null || Now - _alive < Hopeless) return;
             _thread = null;
             _restUntil = Now + (30 * ++_hangs);
         }
@@ -99,24 +99,24 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
 
     private void Run()
     {
-        var me = Thread.CurrentThread;
         IOpenSpeaker? open = null;
         try
         {
             var asked = "";
             double failingSince = double.NaN, tookSound = 0, nextLook = 0;
-            while (_thread == me)
+            while (StillMine())
             {
-                Volatile.Write(ref _alive, Now);
                 try
                 {
                     if (open is not null && (asked != _deviceId || (asked.Length == 0 && DefaultMoved(open, ref nextLook)))) Close(ref open);
                     if (open is null)
                     {
                         asked = _deviceId;
-                        open = Open(asked);
+                        (open, var problem) = Open(asked);
+                        if (!StillMine()) return;
+                        (_problem, tookSound, nextLook) = (problem, Now, Now + (KeepOpen / 4));
+                        _mixer.SpeakerChanged();
                         Write(open, _ahead);
-                        (tookSound, nextLook) = (Now, Now + (KeepOpen / 4));
                     }
                     else if (Refill(open)) (tookSound, failingSince, _hangs) = (Now, double.NaN, 0);
                     else if (Now - tookSound > Patience / 2) throw new SoundException(SoundException.Stalled);
@@ -124,6 +124,8 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                 catch (SoundException fault)
                 {
                     Close(ref open);
+                    if (!StillMine()) return;
+                    _mixer.SpeakerChanged();
                     if (double.IsNaN(failingSince))
                     {
                         failingSince = Now;
@@ -142,8 +144,9 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
         catch (Exception error)
         {
             Log.Error("speaker", error);
-            lock (_gate) if (_thread == me) _thread = null;
+            if (!StillMine()) return;
             _mixer.Forget();
+            lock (_gate) _thread = null;
         }
         finally
         {
@@ -151,17 +154,32 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
         }
     }
 
-    private bool IsOver(IOpenSpeaker? open)
+    /// <summary>
+    /// False when this thread was left behind while it hung in a driver: another one may be at work, so hands off the mixer.
+    /// Asked after every call to Windows; it is the thread's sign of life at the same time.
+    /// </summary>
+    private bool StillMine()
     {
         lock (_gate)
         {
-            if (_mixer.Busy || (open is not null && _mixer.StillFor < KeepOpen)) return false;
-            if (_thread == Thread.CurrentThread) _thread = null;
+            if (_thread != Thread.CurrentThread) return false;
+            _alive = Now;
             return true;
         }
     }
 
-    private IOpenSpeaker Open(string asked)
+    private bool IsOver(IOpenSpeaker? open)
+    {
+        lock (_gate)
+        {
+            if (_thread != Thread.CurrentThread) return true;
+            if (_mixer.Busy || (open is not null && _mixer.StillFor < KeepOpen)) return false;
+            _thread = null;
+            return true;
+        }
+    }
+
+    private (IOpenSpeaker Open, string Problem) Open(string asked)
     {
         SoundException? first = null;
         foreach (var id in asked.Length > 0 ? [asked, ""] : (string[])[""])
@@ -169,10 +187,9 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
             try
             {
                 var open = system.OpenSpeaker(id);
-                _problem = first?.Code == SoundException.InUse ? "Another program keeps the chosen speaker for itself, so the Windows default is used."
+                return (open, first?.Code == SoundException.InUse ? "Another program keeps the chosen speaker for itself, so the Windows default is used."
                     : first is not null ? "The chosen speaker is not connected, so the Windows default is used."
-                    : open.Muted ? "wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it." : "";
-                return open;
+                    : open.Muted ? "wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it." : "");
             }
             catch (SoundException fault)
             {
@@ -186,12 +203,14 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     private bool Refill(IOpenSpeaker open)
     {
         var waiting = open.Waiting;
+        var (samples, time) = open.Heard;
+        if (!StillMine()) return false;
+        _mixer.Report(samples, time);
         // It ran dry: this PC is very busy. Stay further ahead from now on.
         if (waiting == 0) _ahead = Math.Min(MostAhead, _ahead + (Mixer.Rate / 50));
-        if (waiting < _ahead) Write(open, _ahead - waiting);
-        var (samples, time) = open.Heard;
-        _mixer.Report(samples, time);
-        return waiting < _ahead;
+        if (waiting >= _ahead) return false;
+        Write(open, _ahead - waiting);
+        return true;
     }
 
     private void Write(IOpenSpeaker open, int count)
@@ -208,11 +227,10 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
         return system.DefaultSpeaker() != open.Id;
     }
 
-    private void Close(ref IOpenSpeaker? open)
+    private static void Close(ref IOpenSpeaker? open)
     {
         open?.Dispose();
         open = null;
-        _mixer.SpeakerChanged();
     }
 
     private static string Explain(SoundException fault) => fault.Code switch

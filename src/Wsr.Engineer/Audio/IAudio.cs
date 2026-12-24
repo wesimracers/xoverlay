@@ -18,6 +18,7 @@ public interface IMicrophone
     IDisposable Record(string deviceId, int sampleRate, SoundHandler onSound);
 }
 
+/// <summary>Any thread may call it and nobody waits for a driver. <see cref="Heard"/> and <see cref="Stop"/> are fit for the race thread.</summary>
 public interface ISpeaker
 {
     /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>

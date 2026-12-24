@@ -150,6 +150,8 @@ internal sealed class FakeEngine(int sampleRate, params VoiceInfo[] voices) : IV
 {
     public List<string> Said { get; } = [];
     public bool Broken { get; set; }
+    /// <summary>Milliseconds per sentence.</summary>
+    public int Takes { get; set; }
     public ManualResetEventSlim Works { get; } = new(true);
     public bool Disposed { get; private set; }
 
@@ -158,6 +160,7 @@ internal sealed class FakeEngine(int sampleRate, params VoiceInfo[] voices) : IV
     public (short[] Sound, int SampleRate) Speak(int voice, string text)
     {
         Works.Wait();
+        Thread.Sleep(Takes);
         if (Broken) throw new InvalidOperationException("no voice today");
         lock (Said) Said.Add($"{voices[voice].Name}: {text}");
         return ([.. new short[sampleRate], .. Tones.Sine(440, text.Split(' ').Length * 0.1, 0.3, sampleRate), .. new short[sampleRate]], sampleRate);

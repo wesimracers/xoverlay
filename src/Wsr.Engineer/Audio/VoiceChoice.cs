@@ -19,19 +19,24 @@ public static class VoiceChoice
     ];
 
     /// <summary>
-    /// Numbers of the voices that fit, best first: the wished one if it speaks the language at all, then the right country,
+    /// Places of the voices that fit, best first: the wished one if it speaks the language at all, then the right country,
     /// then the ones Windows calls natural. Empty when no voice speaks it.
     /// </summary>
     public static IReadOnlyList<int> Rank(IReadOnlyList<VoiceInfo> voices, string wished, string language)
     {
         var order = Array.Find(Neighbours, row => row[0].Equals(language, StringComparison.OrdinalIgnoreCase)) ?? [language];
-        return [.. Enumerable.Range(0, voices.Count)
-            .Select(number => (Number: number, Distance: voices[number].Languages.Min(spoken => Distance(spoken, language, order)) ?? int.MaxValue))
-            .Where(voice => voice.Distance < int.MaxValue)
-            .OrderByDescending(voice => voices[voice.Number].Name == wished)
-            .ThenBy(voice => voice.Distance)
-            .ThenByDescending(voice => voices[voice.Number].Name.Contains("Natural", StringComparison.OrdinalIgnoreCase))
-            .Select(voice => voice.Number)];
+        var scores = new int[voices.Count];
+        var fitting = new List<int>();
+        for (var i = 0; i < voices.Count; i++)
+        {
+            var distance = Distance(voices[i], language, order);
+            if (distance < 0) continue;
+            scores[i] = voices[i].Name == wished ? -1 : (distance * 2) + (voices[i].Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
+            var place = fitting.Count;
+            while (place > 0 && scores[fitting[place - 1]] > scores[i]) place--;
+            fitting.Insert(place, i);
+        }
+        return fitting;
     }
 
     /// <summary>"Microsoft Zira Desktop - English (United States)" is Zira.</summary>
@@ -41,11 +46,17 @@ public static class VoiceChoice
         return (end < 0 ? name : name[..end]).Replace("Microsoft ", "", StringComparison.Ordinal).Replace(" Desktop", "", StringComparison.Ordinal).Trim();
     }
 
-    private static int? Distance(string spoken, string language, string[] order)
+    /// <summary>0 = exactly this country, higher = further away, -1 = another language.</summary>
+    private static int Distance(VoiceInfo voice, string language, string[] order)
     {
-        var place = Array.FindIndex(order, known => known.Equals(spoken, StringComparison.OrdinalIgnoreCase));
-        if (place >= 0) return place;
-        return Root(spoken).Equals(Root(language), StringComparison.OrdinalIgnoreCase) ? order.Length : null;
+        var nearest = -1;
+        foreach (var spoken in voice.Languages)
+        {
+            var place = Array.FindIndex(order, known => known.Equals(spoken, StringComparison.OrdinalIgnoreCase));
+            if (place < 0 && Root(spoken).Equals(Root(language), StringComparison.OrdinalIgnoreCase)) place = order.Length;
+            if (place >= 0 && (nearest < 0 || place < nearest)) nearest = place;
+        }
+        return nearest;
     }
 
     private static string Root(string tag) => tag.Split('-')[0];

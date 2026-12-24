@@ -45,7 +45,11 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
     {
         get
         {
-            if (Environment.TickCount64 >= Volatile.Read(ref _nextLook)) Give(null);
+            if (Environment.TickCount64 >= Volatile.Read(ref _nextLook))
+            {
+                lock (_gate) if (_worker is { } worker) LeaveIfHung(worker);
+                Give(null);
+            }
             return _voices;
         }
     }
@@ -55,15 +59,18 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         if (string.IsNullOrWhiteSpace(text)) yield break;
         var job = new Job(text, voice, language, stop);
         var worker = Give(job);
-        byte[] sound;
-        try
+        byte[]? sound = null;
+        while (sound is null)
         {
-            sound = await job.Done.Task.WaitAsync(Hopeless, stop).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            LeaveHungThread(worker);
-            throw new AiException(new AiError(AiErrorKind.Timeout, "voice-hangs", "The Windows voice does not answer.", null, Retryable: true));
+            try
+            {
+                sound = await job.Done.Task.WaitAsync(Hopeless, stop).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Otherwise many sentences were waiting before this one, and all is well.
+                if (LeaveIfHung(worker)) throw new AiException(new AiError(AiErrorKind.Timeout, "voice-hangs", "The Windows voice does not answer.", null, Retryable: true));
+            }
         }
         yield return sound;
     }
@@ -75,25 +82,29 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         {
             if (_worker is null)
             {
-                Volatile.Write(ref _nextLook, Environment.TickCount64 + 10_000);
+                Volatile.Write(ref _nextLook, Environment.TickCount64 + (long)Hopeless.TotalMilliseconds);
                 var worker = _worker = new Worker();
                 new Thread(() => Run(worker)) { Name = "voice", IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
             }
-            if (job is not null) _worker.Jobs.Enqueue(job);
+            if (job is null) return _worker;
+            _worker.Jobs.Enqueue(job);
             Monitor.PulseAll(_gate);
             return _worker;
         }
     }
 
-    private void LeaveHungThread(Worker worker)
+    /// <summary>True when the thread is stuck in foreign code and now left behind, or was left behind before.</summary>
+    private bool LeaveIfHung(Worker worker)
     {
         lock (_gate)
         {
-            if (_worker != worker) return;
+            if (_worker != worker) return true;
+            if (worker.AtWork < 0 || Environment.TickCount64 - worker.Since < Hopeless.TotalMilliseconds / 2) return false;
             _worker = null;
-            if (worker.AtWork >= 0) _hung[worker.AtWork] = true;
+            _hung[worker.AtWork] = true;
         }
         Log.Warn($"voice engine {worker.AtWork} hangs, its thread was left behind");
+        return true;
     }
 
     private void Run(Worker me)
@@ -101,25 +112,25 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         var made = new IVoiceEngine?[engines.Count];
         try
         {
-            var found = new List<(VoiceInfo Info, int Engine, int Number)>();
+            var found = new List<Found>();
             for (var engine = 0; engine < made.Length; engine++)
             {
                 if (_hung[engine]) continue;
-                me.AtWork = engine;
                 try
                 {
-                    made[engine] = engines[engine]();
+                    made[engine] = me.Call(engine, engines[engine]);
                     var voices = made[engine]!.Voices;
-                    for (var number = 0; number < voices.Count; number++) found.Add((voices[number], engine, number));
+                    for (var number = 0; number < voices.Count; number++) found.Add(new Found(voices[number], engine, number));
                 }
                 catch (Exception error)
                 {
                     Log.Error($"voice engine {engine}", error);
                 }
             }
-            me.AtWork = -1;
             // Both engines have their own copy of most voices, under the same name.
-            _voices = [.. found.Select(voice => voice.Info).DistinctBy(voice => voice.Name)];
+            var list = new List<VoiceInfo>();
+            foreach (var voice in found) if (!list.Exists(known => known.Name == voice.Info.Name)) list.Add(voice.Info);
+            _voices = list;
             while (Next(me) is { } job) Work(me, job, made, found);
         }
         catch (Exception error)
@@ -144,19 +155,17 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         }
     }
 
-    private void Work(Worker me, Job job, IVoiceEngine?[] made, List<(VoiceInfo Info, int Engine, int Number)> found)
+    private void Work(Worker me, Job job, IVoiceEngine?[] made, List<Found> found)
     {
         var broken = new bool[made.Length];
-        foreach (var place in VoiceChoice.Rank([.. found.Select(voice => voice.Info)], job.Voice, job.Language))
+        foreach (var place in VoiceChoice.Rank(found.ConvertAll(voice => voice.Info), job.Voice, job.Language))
         {
             if (job.Stop.IsCancellationRequested) return;
             var (_, engine, number) = found[place];
             if (broken[engine]) continue;
             try
             {
-                me.AtWork = engine;
-                var (sound, rate) = made[engine]!.Speak(number, job.Text);
-                me.AtWork = -1;
+                var (sound, rate) = me.Call(engine, () => made[engine]!.Speak(number, job.Text));
                 var speech = Level.Trim(sound, rate);
                 if (speech.Length == 0) throw new InvalidDataException("The voice stayed silent.");
                 job.Done.TrySetResult(MemoryMarshal.AsBytes(Resampler.Whole(speech, rate, SampleRate).AsSpan()).ToArray());
@@ -179,10 +188,27 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         public readonly TaskCompletionSource<byte[]> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
+    private sealed record Found(VoiceInfo Info, int Engine, int Number);
+
     private sealed class Worker
     {
         public readonly Queue<Job> Jobs = new();
-        /// <summary>The engine whose code is running now, -1 = none.</summary>
+        /// <summary>The engine whose code is running now, -1 = none, and since when.</summary>
         public volatile int AtWork = -1;
+        public long Since;
+
+        public T Call<T>(int engine, Func<T> foreignCode)
+        {
+            Volatile.Write(ref Since, Environment.TickCount64);
+            AtWork = engine;
+            try
+            {
+                return foreignCode();
+            }
+            finally
+            {
+                AtWork = -1;
+            }
+        }
     }
 }

@@ -11,7 +11,7 @@ public sealed class Mixer
     public const int Rate = RadioEffect.Rate;
     private const int Part = Rate / 200, Fade = Part;
     private const float FadeStep = 1f / Fade;
-    /// <summary>With the radio sound the channel opens this long before the first word; a sleeping headset wakes up meanwhile.</summary>
+    /// <summary>A speaker that was just opened gets this long to wake up before the first word, and so does a radio channel.</summary>
     private const int LeadIn = Rate / 10;
     /// <summary>The channel stays open this long after the last word, because the next sentence often follows at once.</summary>
     private const int LeadOut = Rate / 4;
@@ -30,7 +30,7 @@ public sealed class Mixer
     private volatile bool _cut;
     private bool _talking, _radio = true;
     /// <summary>All in samples: how much voice waits, how much of it must wait before a start, and how long ago things happened.</summary>
-    private int _waiting, _reserve = FirstReserve, _sinceAdd, _sinceOpen, _sinceVoice, _sinceSound;
+    private int _waiting, _reserve = FirstReserve, _sinceSpeaker, _sinceAdd, _sinceOpen, _sinceVoice, _sinceSound;
     private int _pieceAt, _clickAt, _restAt = Fade;
     private long _lastAdd;
     private float _fade, _volume = 1, _volumeWanted = 1;
@@ -130,7 +130,7 @@ public sealed class Mixer
         lock (_gate)
         {
             _clock.Restart();
-            _fade = 0;
+            (_fade, _sinceSpeaker) = (0, 0);
         }
     }
 
@@ -170,12 +170,13 @@ public sealed class Mixer
     /// <summary>Opens and closes the radio channel and decides when the voice starts.</summary>
     private void FollowChannel(int length)
     {
+        _sinceSpeaker += length;
         _sinceAdd += length;
         _sinceVoice += length;
         _sinceOpen = _effect.Open ? _sinceOpen + length : 0;
         if (_waiting > 0) (_effect.Open, _sinceVoice) = (true, 0);
         else if (_sinceVoice > LeadOut) _effect.Open = false;
-        if (_talking || _waiting == 0 || _restAt < Fade || (_radio && _sinceOpen < LeadIn)) return;
+        if (_talking || _waiting == 0 || _restAt < Fade || _sinceSpeaker < LeadIn || (_radio && _sinceOpen < LeadIn)) return;
         _talking = _waiting >= _reserve || _sinceAdd > NothingFollows;
     }
 

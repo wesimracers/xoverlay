@@ -27,7 +27,8 @@ public sealed class AudioVoiceTests
     [InlineData("de-DE", "", "Katja")]
     public void The_voice_fits_the_language_first_and_the_wish_second(string language, string wished, string expected)
     {
-        VoiceInfo[] voices = [Voice("Hazel", "en-GB"), Voice("David", "en-US"), Voice("Aria (Natural)", "en-US"), Voice("Helia", "pt-PT"), Voice("Maria", "pt-BR"), Voice("Helena", "es-ES"), Voice("Sabina", "es-MX"), Voice("Katja", "de-AT")];
+        VoiceInfo[] voices = [Voice("Hazel", "en-GB"), Voice("David", "en-US"), Voice("Aria (Natural)", "en-US"), Voice("Helia", "pt-PT"), Voice("Maria", "pt-BR"),
+            Voice("Helena", "es-ES"), Voice("Sabina", "es-MX"), Voice("Katja", "de-AT")];
         Assert.Equal(expected, voices[VoiceChoice.Rank(voices, wished, language)[0]].Name);
     }
 
@@ -63,7 +64,8 @@ public sealed class AudioVoiceTests
     [Fact]
     public async Task When_one_engine_fails_the_other_reads_the_same_sentence()
     {
-        var (first, second) = (new FakeEngine(24000, Voice("Maria", "pt-BR"), Voice("Daniel", "pt-BR")) { Broken = true }, new FakeEngine(24000, Voice("Daniel", "pt-BR"), Voice("Maria", "pt-BR")));
+        var first = new FakeEngine(24000, Voice("Maria", "pt-BR"), Voice("Daniel", "pt-BR")) { Broken = true };
+        var second = new FakeEngine(24000, Voice("Daniel", "pt-BR"), Voice("Maria", "pt-BR"));
         var voice = new LocalVoice(() => first, () => throw new InvalidOperationException("this one does not even start"), () => second);
         Assert.NotEmpty(await Say(voice, "box", "pt-BR", "Maria"));
         Assert.Equal(["Maria: box"], second.Said);
@@ -93,6 +95,26 @@ public sealed class AudioVoiceTests
     }
 
     [Fact]
+    public async Task Many_sentences_at_once_only_take_their_time()
+    {
+        var engine = new FakeEngine(24000, Voice("Zira", "en-US")) { Takes = 50 };
+        var voice = new LocalVoice(() => engine) { Hopeless = TimeSpan.FromSeconds(0.5) };
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(number => Say(voice, $"sentence {number}", "en")));
+        Assert.Equal(12, engine.Said.Count);
+    }
+
+    [Fact]
+    public async Task An_engine_that_hangs_while_it_is_looked_up_does_not_hide_the_voices_of_the_other()
+    {
+        using var stuck = new ManualResetEventSlim();
+        var good = new FakeEngine(24000, Voice("Zira", "en-US"));
+        var voice = new LocalVoice(() => { stuck.Wait(); throw new InvalidOperationException(); }, () => good) { Hopeless = TimeSpan.FromSeconds(0.1) };
+        await Tones.Until(() => voice.Voices.Count == 1, "the other voice is listed");
+        Assert.NotEmpty(await Say(voice, "box", "en"));
+        stuck.Set();
+    }
+
+    [Fact]
     public async Task Without_a_voice_for_the_language_the_user_learns_where_to_get_one()
     {
         var voice = new LocalVoice(() => new FakeEngine(24000, Voice("Zira", "en-US")));
@@ -113,12 +135,11 @@ public sealed class AudioVoiceTests
             return engine;
         }) { RestAfter = TimeSpan.FromSeconds(0.1) };
         await Tones.Until(() => voice.Voices.Count == 1, "the list of voices");
-        await Say(voice, "one", "en");
-        await Say(voice, "two", "en");
-        await Tones.Until(() => engines[0].Disposed, "the engine is put away");
-        await Say(voice, "three", "en");
-        Assert.Equal(["Zira: one", "Zira: two"], engines[0].Said);
-        Assert.Equal(["Zira: three"], engines[1].Said);
+        await Tones.Until(() => engines[^1].Disposed, "the engine is put away");
+        var before = engines.Count;
+        await Say(voice, "box", "en");
+        Assert.Equal(["Zira: box"], engines[before].Said);
+        await Tones.Until(() => engines[before].Disposed, "the engine is put away again");
     }
 
     [Fact]

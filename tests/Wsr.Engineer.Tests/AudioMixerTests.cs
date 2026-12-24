@@ -6,11 +6,21 @@ public sealed class AudioMixerTests
 {
     private const int Rate = Mixer.Rate;
 
-    /// <summary>A speaker with a clock of its own: takes 10 ms at a time and hears each piece 30 ms after it was written.</summary>
-    private sealed class Room(Mixer mixer)
+    /// <summary>A speaker that has been on for a moment. It takes 10 ms at a time and plays them 30 ms later.</summary>
+    private sealed class Room
     {
         private const int Piece = Rate / 100;
+        private readonly Mixer _mixer;
         private long _written;
+
+        public Room(Mixer mixer)
+        {
+            _mixer = mixer;
+            mixer.SpeakerChanged();
+            Run(0.12);
+            Sound.Clear();
+        }
+
         public List<short> Sound { get; } = [];
         public double Now { get; private set; } = 100;
 
@@ -20,11 +30,11 @@ public sealed class AudioMixerTests
             var piece = new short[Piece];
             for (var i = 0; i < (int)Math.Round(seconds * 100); i++)
             {
-                mixer.Render(piece);
+                _mixer.Render(piece);
                 Sound.AddRange(piece);
                 _written += Piece;
                 Now += 0.01;
-                mixer.Report(Math.Max(0, _written - (3 * Piece)), Now);
+                _mixer.Report(Math.Max(0, _written - (3 * Piece)), Now);
             }
             return [.. Sound.Skip(before)];
         }
@@ -34,9 +44,6 @@ public sealed class AudioMixerTests
     {
         var mixer = new Mixer();
         mixer.Set(1, radio: false);
-        // The switch from radio to clean takes 20 ms.
-        mixer.Render(new short[Rate / 10]);
-        mixer.SpeakerChanged();
         return mixer;
     }
 
@@ -45,8 +52,8 @@ public sealed class AudioMixerTests
     {
         var whole = Tones.Sine(440, 1.2);
         var (one, many) = (Clean(), Clean());
-        one.Add(Tones.Bytes(whole), Rate);
         var (roomOne, roomMany) = (new Room(one), new Room(many));
+        one.Add(Tones.Bytes(whole), Rate);
         for (var part = 0; part < 4; part++)
         {
             many.Add(Tones.Bytes(whole[(part * whole.Length / 4)..((part + 1) * whole.Length / 4)]), Rate);
@@ -156,6 +163,7 @@ public sealed class AudioMixerTests
         var sound = Tones.Sine(440, 0.6);
         var bytes = Tones.Bytes(sound);
         var (whole, cut) = (Clean(), Clean());
+        var (roomWhole, roomCut) = (new Room(whole), new Room(cut));
         whole.Add(bytes, Rate);
         TimeSpan end = default;
         for (var at = 0; at < bytes.Length;)
@@ -165,12 +173,12 @@ public sealed class AudioMixerTests
             at += length;
         }
         Assert.Equal(0.6, end.TotalSeconds, 4);
-        Assert.Equal(new Room(whole).Run(1), new Room(cut).Run(1));
+        Assert.Equal(roomWhole.Run(1), roomCut.Run(1));
         // A half left over from a stopped stream must not turn the next sentence into noise.
         cut.Add(bytes[..4801], Rate);
         cut.Stop();
         cut.Add(bytes, Rate);
-        var next = new Room(cut).Run(1);
+        var next = roomCut.Run(1);
         Assert.InRange(Tones.Strength([.. next.Skip(Rate / 5).Take(Rate / 5)], 440), 0.1, 1);
         Assert.InRange(Tones.LargestJump(next), 0, 6000);
     }
@@ -214,6 +222,19 @@ public sealed class AudioMixerTests
         Assert.Equal(0, Level.Peak(room.Run(0.1)));
         Assert.InRange(mixer.StillFor, 0.1, 0.7);
         Assert.False(mixer.Busy);
+    }
+
+    [Fact]
+    public void A_speaker_that_was_just_opened_may_wake_up_before_the_first_word()
+    {
+        var mixer = Clean();
+        _ = new Room(mixer);
+        mixer.Add(Tones.Bytes(Tones.Sine(300, 0.5)), Rate);
+        mixer.SpeakerChanged();
+        var sound = new short[Rate / 5];
+        mixer.Render(sound);
+        Assert.InRange(Level.Peak(sound.AsSpan(0, Rate * 9 / 100)), 0, 1);
+        Assert.True(Level.Peak(sound.AsSpan(Rate / 10)) > 5000);
     }
 
     [Fact]

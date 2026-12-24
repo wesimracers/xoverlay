@@ -47,7 +47,8 @@ public interface IOpenMicrophone : IDisposable
 /// <summary>Windows refused something. The code decides what the user is told.</summary>
 public sealed class SoundException(int code) : Exception($"Windows reports 0x{code:X8}")
 {
-    public const int NotFound = unchecked((int)0x80070490), Denied = unchecked((int)0x80070005), InUse = unchecked((int)0x8889000A), NoService = unchecked((int)0x88890010), Stalled = unchecked((int)0x800705B4);
+    public const int NotFound = unchecked((int)0x80070490), Denied = unchecked((int)0x80070005), InUse = unchecked((int)0x8889000A), NoService = unchecked((int)0x88890010),
+        Stalled = unchecked((int)0x800705B4);
 
     public int Code => code;
 }

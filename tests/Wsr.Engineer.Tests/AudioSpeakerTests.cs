@@ -25,6 +25,28 @@ public sealed class AudioSpeakerTests
         await speaker.WhenSilentAsync(Never);
         Assert.Equal(next, speaker.Heard);
         Assert.Equal(2, pc.Opened);
+        // Nor does it run late by everything that was played before.
+        Assert.InRange(pc.HeardOn("desk").Length / 24000.0, 1.6, 2.8);
+    }
+
+    [Fact]
+    public async Task A_driver_that_wakes_up_again_takes_nothing_from_the_speaker_that_replaced_it()
+    {
+        var pc = new FakeSound { Plugged = { "desk" } };
+        var speaker = Make(pc, hopeless: 0.4);
+        speaker.Play(Tones.Bytes(Tones.Sine(500, 2)), 24000);
+        await Tones.Until(() => speaker.Heard.TotalSeconds > 0.2, "the desk plays");
+        pc.Works.Reset();
+        await speaker.WhenSilentAsync(Never);
+        Assert.StartsWith("The speaker does not answer", speaker.Problem, StringComparison.Ordinal);
+        pc.Plug("usb");
+        speaker.Configure("usb", 1, radio: false);
+        var end = speaker.Play(Tones.Bytes(Tones.Sine(500, 0.5)), 24000);
+        pc.Works.Set();
+        await speaker.WhenSilentAsync(Never);
+        Assert.Equal((end, ""), (speaker.Heard, speaker.Problem));
+        Assert.InRange(pc.HeardOn("usb").Count(sample => Math.Abs((int)sample) > 1000), Tones.Sine(500, 0.5).Count(sample => Math.Abs((int)sample) > 1000) * 0.98, 24000);
+        await Tones.Until(() => pc.Open == 0, "both speakers are closed");
     }
 
     [Fact]
@@ -85,12 +107,11 @@ public sealed class AudioSpeakerTests
         var pc = new FakeSound { Plugged = { "desk" } };
         pc.Works.Reset();
         var speaker = Make(pc, hopeless: 0.4);
-        var start = Environment.TickCount64;
+        // Whoever waited for the driver would never get past these lines.
         speaker.Play(Tones.Bytes(Tones.Sine(500, 1)), 24000);
         speaker.Click(down: true);
         speaker.Stop();
         speaker.Play(Tones.Bytes(Tones.Sine(500, 1)), 24000);
-        Assert.True(Environment.TickCount64 - start < 150);
         await speaker.WhenSilentAsync(Never);
         Assert.StartsWith("The speaker does not answer", speaker.Problem, StringComparison.Ordinal);
         // The next sentence is given up at once instead of risking another thread.

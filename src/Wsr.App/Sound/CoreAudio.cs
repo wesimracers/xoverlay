@@ -10,8 +10,8 @@ namespace Wsr.App.Sound;
 internal sealed unsafe partial class CoreAudio : ISoundSystem
 {
     private const int Playing = 0, Recording = 1, TicksPerSecond = 10_000_000;
-    private static readonly Guid FinderType = new("BCDE0395-E52F-467C-8E3D-C4579291692E"), Finder = new("A95664D2-9614-4F35-A746-DE8DB63617E6"), Client = new("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2");
-    private static readonly Guid DeviceProperties = new("A45C254E-DF1C-4EFD-8020-67D146A850E0");
+    private static readonly Guid FinderType = new("BCDE0395-E52F-467C-8E3D-C4579291692E"), Finder = new("A95664D2-9614-4F35-A746-DE8DB63617E6"),
+        Client = new("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), DeviceProperties = new("A45C254E-DF1C-4EFD-8020-67D146A850E0");
 
     public IReadOnlyList<AudioDevice> Speakers() => Devices(Playing);
 
@@ -19,16 +19,13 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
 
     public string DefaultSpeaker()
     {
-        nint finder = 0, device = 0;
+        var finder = Com.Create(FinderType, Finder);
         try
         {
-            finder = Com.Create(FinderType, Finder);
-            device = Find(finder, Playing, "");
-            return IdOf(device);
+            return DefaultId(finder, Playing);
         }
         finally
         {
-            Com.Release(ref device);
             Com.Release(ref finder);
         }
     }
@@ -86,6 +83,19 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
         throw new SoundException(SoundException.NotFound);
     }
 
+    private static string DefaultId(nint finder, int direction)
+    {
+        var device = Find(finder, direction, "");
+        try
+        {
+            return IdOf(device);
+        }
+        finally
+        {
+            Com.Release(ref device);
+        }
+    }
+
     private static List<AudioDevice> Devices(int direction)
     {
         var list = new List<AudioDevice>();
@@ -97,15 +107,13 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
             Com.Check(((delegate* unmanaged<nint, int, uint, nint*, int>)Com.Method(finder, 3))(finder, direction, active, &all));
             uint count;
             Com.Check(((delegate* unmanaged<nint, uint*, int>)Com.Method(all, 3))(all, &count));
-            if (count == 0) return list;
-            device = Find(finder, direction, "");
-            var usual = IdOf(device);
+            var usual = count > 0 ? DefaultId(finder, direction) : "";
             for (var i = 0u; i < count; i++)
             {
-                Com.Release(ref device);
                 Com.Check(((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(all, 4))(all, i, &device));
                 var id = IdOf(device);
                 list.Add(new AudioDevice(id, Property(device, 14), id == usual, Property(device, 24).StartsWith("BTH", StringComparison.Ordinal)));
+                Com.Release(ref device);
             }
             return list;
         }
@@ -128,7 +136,7 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
     private static string Property(nint device, uint number)
     {
         nint store;
-        Com.Check(((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(device, 4))(device, 0, &store));
+        if (((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(device, 4))(device, 0, &store) < 0) return "";
         var key = new PropertyKey { Group = DeviceProperties, Number = number };
         PropertyValue value = default;
         try
@@ -183,8 +191,15 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
                 ulong speed;
                 Com.Check(((delegate* unmanaged<nint, ulong*, int>)Com.Method(_clock, 3))(_clock, &speed));
                 _clockSpeed = Math.Max(1, speed);
-                StayLoudInCalls();
-                Muted = IsMuted();
+                try
+                {
+                    StayLoudInCalls();
+                    Muted = IsMuted();
+                }
+                catch (SoundException)
+                {
+                    // He can be heard without both.
+                }
                 // The processor belongs to the game, but a gap in a sentence is worse than the few microseconds this thread needs.
                 var index = 0u;
                 _task = JoinTask("Audio", ref index);
@@ -241,10 +256,6 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
                 session = Service(_client, Session);
                 more = Com.Query(session, Session2);
                 Com.Check(((delegate* unmanaged<nint, int, int>)Com.Method(more, 16))(more, 1));
-            }
-            catch (SoundException)
-            {
-                // Then he gets quieter during calls, as all programs do.
             }
             finally
             {

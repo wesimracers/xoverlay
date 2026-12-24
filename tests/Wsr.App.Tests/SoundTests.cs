@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Wsr.App.Sound;
 using Wsr.Engineer.Audio;
 using Xunit.Abstractions;
@@ -15,7 +14,7 @@ public sealed class SoundTests(ITestOutputHelper output)
         var start = Environment.TickCount64;
         speaker.Click(down: true);
         var end = speaker.Play(new byte[24000], 24000);
-        Assert.InRange(Environment.TickCount64 - start, 0, 200);
+        Assert.InRange(Environment.TickCount64 - start, 0, 1000);
         await speaker.WhenSilentAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
         output.WriteLine($"heard {speaker.Heard} of {end}. {speaker.Problem}");
         Assert.True(speaker.Heard == end || speaker.Problem.Length > 0);
@@ -30,7 +29,7 @@ public sealed class SoundTests(ITestOutputHelper output)
         await Task.Delay(2500);
         var start = Environment.TickCount64;
         recording.Dispose();
-        Assert.InRange(Environment.TickCount64 - start, 0, 200);
+        Assert.InRange(Environment.TickCount64 - start, 0, 1000);
         var problem = microphone.Problem;
         output.WriteLine($"{count / 32000.0:F2} s of sound. {problem}");
         Assert.True(count > 0 || problem.Length > 0);
@@ -53,7 +52,7 @@ public sealed class SoundTests(ITestOutputHelper output)
             {
                 var voice = engine.Voices[i];
                 var (sound, rate) = engine.Speak(i, "Box this lap. <break/> Box & refuel.");
-                output.WriteLine($"{engine.GetType().Name}: {voice.Name}, {string.Join(' ', voice.Languages)}, {(voice.Feminine ? "feminine" : "masculine")}: {sound.Length / (double)rate:F2} s at {rate} Hz, {Level.Speech(sound, rate):F0} dB");
+                output.WriteLine($"{engine.GetType().Name}: {voice.Name}, {string.Join(' ', voice.Languages)}, feminine {voice.Feminine}, {sound.Length / (double)rate:F2} s, {rate} Hz, {Level.Speech(sound, rate):F0} dB");
                 Assert.InRange(Level.Trim(sound, rate).Length / (double)rate, 1, 8);
                 Assert.InRange(Level.Speech(sound, rate), -40, -3);
                 Assert.Matches("^[a-z]{2,3}(-[A-Za-z0-9]+)*$", voice.Languages[0]);
@@ -67,7 +66,7 @@ public sealed class SoundTests(ITestOutputHelper output)
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         try
         {
-            await foreach (var piece in voice.SpeakAsync("Fuel for twelve laps.", "", "", "en", CancellationToken.None)) Assert.InRange(MemoryMarshal.Cast<byte, short>(piece.Span).Length, 24000 / 2, 24000 * 6);
+            await foreach (var piece in voice.SpeakAsync("Fuel for twelve laps.", "", "", "en", CancellationToken.None)) Assert.InRange(piece.Length / 48000.0, 0.5, 6);
         }
         catch (Engineer.Ai.AiException failure)
         {

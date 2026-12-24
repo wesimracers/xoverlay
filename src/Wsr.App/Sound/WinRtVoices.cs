@@ -8,8 +8,8 @@ namespace Wsr.App.Sound;
 internal sealed unsafe partial class WinRtVoices : IVoiceEngine
 {
     private const string TypeName = "Windows.Media.SpeechSynthesis.SpeechSynthesizer";
-    private static readonly Guid Statics = new("7D526ECC-7533-4C3F-85BE-888C2BAEEBDC"), Synthesizer = new("CE9F7C76-97F4-4CED-AD68-D51C458E45C6"), Operation = new("00000036-0000-0000-C000-000000000046"),
-        PlainStream = new("0000000C-0000-0000-C000-000000000046");
+    private static readonly Guid Statics = new("7D526ECC-7533-4C3F-85BE-888C2BAEEBDC"), Synthesizer = new("CE9F7C76-97F4-4CED-AD68-D51C458E45C6"),
+        Operation = new("00000036-0000-0000-C000-000000000046"), PlainStream = new("0000000C-0000-0000-C000-000000000046");
     private readonly List<nint> _voices = [];
     private readonly List<VoiceInfo> _infos = [];
     private nint _speaker;
