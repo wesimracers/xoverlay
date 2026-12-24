@@ -131,8 +131,8 @@ public sealed class ViewsEngineerTests
     public void It_leaves_no_garbage()
     {
         (_stage.Context.Card, _stage.Context.Garage) = (_said with { Steps = [new("Rear wing", "6", "8", true), new("Front roll bar", "3", "2", false)], Proposal = "62 L", Proof = ["Gap 6.4 s"] }, true);
-        Assert.Equal(0, _stage.Garbage(_overlay));
+        _stage.AssertNoGarbage(_overlay);
         _stage.Context.Garage = false;
-        Assert.Equal(0, _stage.Garbage(_overlay));
+        _stage.AssertNoGarbage(_overlay);
     }
 }

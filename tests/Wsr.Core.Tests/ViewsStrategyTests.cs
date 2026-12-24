@@ -243,7 +243,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.InRange(laps, 3, 6);
         Assert.InRange(pictures, laps, laps + 3);
         var now = Moment with { Doors = [new(DoorKind.CoverRival, 21, 9, 0.03f, 2)], Next = [new(NextKind.RivalStop, 21, 23, 3)], Orders = [new(OrderWhen.GapUnder, 2)], Goal = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, 0, 1) };
-        Assert.Equal(0, _stage.Garbage(Overlay, (style, list) => StrategyOverlay.Draw(now, _stage.Race, style, list)));
-        Assert.Equal(0, _stage.Garbage(Overlay));
+        _stage.AssertNoGarbage(Overlay, (style, list) => StrategyOverlay.Draw(now, _stage.Race, style, list));
+        _stage.AssertNoGarbage(Overlay);
     }
 }

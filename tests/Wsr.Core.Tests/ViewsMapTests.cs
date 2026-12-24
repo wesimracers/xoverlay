@@ -202,7 +202,7 @@ public sealed class ViewsMapTests
     public void Nobody_known_and_everybody_known_both_fit_and_leave_no_garbage(string shape)
     {
         var style = Style(("shape", shape));
-        Assert.Equal(0, _stage.Garbage(_overlay, (chosen, list) => _overlay.Draw(new TrackView { Outline = Circle, Corners = [] }, _stage.Context, chosen, list), style));
+        _stage.AssertNoGarbage(_overlay, (chosen, list) => _overlay.Draw(new TrackView { Outline = Circle, Corners = [] }, _stage.Context, chosen, list), style);
         Assert.Empty(_stage.Faults(Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape))));
         var empty = new ViewsStage(0) { Context = { Example = false } };
         Assert.NotEmpty(empty.Draw(_overlay, empty.Style(_overlay)).Commands.ToArray());

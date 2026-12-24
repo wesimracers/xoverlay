@@ -73,25 +73,20 @@ internal sealed class ViewsStage
         }
     }
 
-    /// <summary>Bytes that drawing it a hundred times leaves behind, the best of three rounds: once in a while the runtime itself keeps something.</summary>
-    public long Garbage(Overlay overlay, Action<OverlayStyle, DisplayList>? compose = null, OverlayStyle? style = null)
+    /// <summary>Drawing it a hundred times leaves nothing behind. Pools and letters may grow before that.</summary>
+    public void AssertNoGarbage(Overlay overlay, Action<OverlayStyle, DisplayList>? compose = null, OverlayStyle? style = null)
     {
         style ??= Style(overlay);
+        compose ??= (chosen, list) => overlay.Compose(Context, chosen, list);
         var (width, height) = overlay.Measure(Context, style);
         var list = new DisplayList();
-        var least = long.MaxValue;
-        for (var round = 0; round < 4; round++)
+        Garbage.AssertNone(() => Garbage.Of(() =>
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {
                 list.Begin(width, height, style.Background);
-                if (compose is null) overlay.Compose(Context, style, list);
-                else compose(style, list);
+                compose(style, list);
             }
-            // Pools and letters grow during the first round.
-            if (round > 0) least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-        return least;
+        }));
     }
 }
