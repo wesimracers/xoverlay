@@ -43,7 +43,7 @@ jobs:
         run: |
           $p = Start-Process out/app/wesimracers.exe -ArgumentList '--bench', "$pwd/out/bench" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The benchmark did not finish.' }
-          Get-Content out/bench/bench.txt
+          Get-Content out/bench/*.txt
           if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
         if: always()

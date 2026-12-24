@@ -26,6 +26,27 @@ public interface IFontSource
     IFontFace? Find(string family, int weight);
 }
 
+/// <summary>The typeface shipped inside the app, so it looks the same on every PC. Fira Sans Condensed, SIL Open Font Licence.</summary>
+public sealed class BuiltInFonts : IFontSource
+{
+    public const string Family = "Fira Sans Condensed";
+    private IFontFace? _medium, _semiBold;
+
+    public IFontFace? Find(string family, int weight)
+    {
+        if (!family.Equals(Family, StringComparison.OrdinalIgnoreCase)) return null;
+        return weight >= 550 ? _semiBold ??= Load("FiraSansCondensed-SemiBold.ttf", 600) : _medium ??= Load("FiraSansCondensed-Medium.ttf", 500);
+    }
+
+    private static TrueTypeFont Load(string file, int weight)
+    {
+        using var stream = typeof(BuiltInFonts).Assembly.GetManifestResourceStream(file) ?? throw new InvalidOperationException($"{file} is missing from the app.");
+        var data = new byte[stream.Length];
+        stream.ReadExactly(data);
+        return new TrueTypeFont(data, Family, weight);
+    }
+}
+
 /// <summary>Reads TrueType outlines from a font file in memory. Only what drawing text needs.</summary>
 public sealed class TrueTypeFont : IFontFace
 {

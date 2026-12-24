@@ -4,5 +4,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
-  <ItemGroup><InternalsVisibleTo Include="Wsr.Core.Tests" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wsr.Core.Tests" />
+    <EmbeddedResource Include="Assets/*.ttf" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

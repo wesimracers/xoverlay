@@ -20,7 +20,7 @@ internal static unsafe partial class Bench
         Line($"start to here: {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms");
         Memory("empty process");
         using var system = new GdiFontSource();
-        var fonts = new FontSet([system], "Segoe UI");
+        var fonts = new FontSet([new BuiltInFonts(), system], BuiltInFonts.Family);
         Fonts(fonts, folder);
         Memory("after fonts");
         Overlays(fonts, folder);
@@ -30,7 +30,7 @@ internal static unsafe partial class Bench
 
     private static void Fonts(FontSet fonts, string folder)
     {
-        string[] families = ["Segoe UI", "Bahnschrift", "Bahnschrift SemiCondensed", "Consolas", "Arial", "Tahoma", "Verdana"];
+        string[] families = [BuiltInFonts.Family, "Segoe UI", "Bahnschrift", "Bahnschrift SemiCondensed", "Consolas", "Arial", "Tahoma", "Verdana"];
         var list = new DisplayList();
         list.Begin(1000, 34 * families.Length * 2, Rgba.Rgb(0x0F1217));
         var y = 0;
@@ -38,7 +38,6 @@ internal static unsafe partial class Bench
         {
             foreach (var weight in (int[])[400, 600])
             {
-                var watch = Stopwatch.StartNew();
                 list.Text(new Box(8, y, 640, 34), $"{family} {weight}  P12 #827 Ã. Conceição 1:42.318 +0.847 Žukov Жуков 山田", fonts.Get(family, weight, 14), Rgba.Rgb(0xE8ECF1));
                 list.Text(new Box(650, y, 340, 34), "FUEL 38.4 L  69%", fonts.Get(family, weight, 22), Rgba.Rgb(0x36D399));
                 y += 34;
@@ -115,8 +114,8 @@ internal static unsafe partial class Bench
     /// <summary>A table like Relative: 6 rows, 10 columns, a few cells change each round.</summary>
     private static void Compose(DisplayList list, FontSet fonts, int seed, int round, Glass glass)
     {
-        var text = fonts.Get("Segoe UI", 600, 14);
-        var small = fonts.Get("Segoe UI", 400, 11);
+        var text = fonts.Get(BuiltInFonts.Family, 600, 14);
+        var small = fonts.Get(BuiltInFonts.Family, 500, 11);
         list.Begin(420, 220, glass == Glass.Solid ? Rgba.Rgb(0x0F1217) : Rgba.Transparent);
         if (glass != Glass.Solid) list.Fill(new Box(0, 0, 420, 220), new Rgba(0x8010141A), 10);
         Span<char> number = stackalloc char[16];

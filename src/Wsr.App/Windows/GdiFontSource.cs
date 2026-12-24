@@ -90,17 +90,17 @@ internal sealed class GdiFontSource : IFontSource, IDisposable
                 var name = stackalloc char[64];
                 var length = Gdi32.GetTextFace(dc, 64, name);
                 if (length <= 1 || !new ReadOnlySpan<char>(name, length - 1).Equals(family, StringComparison.OrdinalIgnoreCase)) return null;
-                // OUTLINETEXTMETRICW: otmEMSquare at 92, otmAscent at 96, otmDescent at 100 (4-byte packing after the 60-byte text metrics).
+                // OUTLINETEXTMETRICW: 4 bytes size, 60 bytes TEXTMETRICW (ascent at 8, descent at 12), then the em square at 96.
                 var size = Gdi32.GetOutlineTextMetrics(dc, 0, null);
-                if (size < 140) return null;
+                if (size < 108) return null;
                 var metrics = new byte[size];
                 fixed (byte* at = metrics)
                     if (Gdi32.GetOutlineTextMetrics(dc, size, at) == 0) return null;
-                var em = (int)MemoryMarshal.Read<uint>(metrics.AsSpan(92));
+                var em = (int)MemoryMarshal.Read<uint>(metrics.AsSpan(96));
                 var font = Gdi32.CreateFont(-em, 0, 0, 0, weight, 0, 0, 0, 1, 7, 0, 4, 0, family);
                 Gdi32.SelectObject(dc, font);
                 fixed (byte* at = metrics) Gdi32.GetOutlineTextMetrics(dc, size, at);
-                return new Face(dc, font, family, weight, em, MemoryMarshal.Read<int>(metrics.AsSpan(4)), MemoryMarshal.Read<int>(metrics.AsSpan(8)));
+                return new Face(dc, font, family, weight, em, MemoryMarshal.Read<int>(metrics.AsSpan(8)), MemoryMarshal.Read<int>(metrics.AsSpan(12)));
             }
             finally
             {
