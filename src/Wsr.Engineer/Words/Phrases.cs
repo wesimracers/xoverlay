@@ -118,6 +118,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
                 if (words.Length > 2) call.Cases.Add(new Case(words[2..], []));
             }
             else if (line[0] == '?') call!.Cases.Add(new Case(words[1..], []));
+            else if (line[0] == '=') call!.Cases.AddRange(calls[words[1]].Cases);
             else
             {
                 if (call!.Cases.Count == 0) call.Cases.Add(new Case([], []));

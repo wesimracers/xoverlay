@@ -82,7 +82,7 @@ internal sealed partial class SetupTalk
 
     /// <summary>One of the buttons for tests, or that for "yes", is on the wheel.</summary>
     private static bool HasButtons(AppSettings settings) =>
-        settings.Buttons.Has(CommandKind.Confirm, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.WorseThanBefore);
+        Assigned(settings).Overlaps([CommandKind.Confirm, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.WorseThanBefore]);
 
     private static HashSet<CommandKind> Assigned(AppSettings settings) =>
         [.. settings.Buttons.Always.Concat(settings.Buttons.Profiles.SelectMany(profile => profile.Mappings)).Where(mapping => mapping.On).Select(mapping => AppCommand.Parse(mapping.Action.Command).Kind)];

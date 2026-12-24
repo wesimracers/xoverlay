@@ -5,6 +5,7 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
 - [Overlays](#overlays)
+- [Target lap](#target-lap)
 - [The engineer](#the-engineer)
 - [Setups](#setups)
 - [Buttons](#buttons)
@@ -17,7 +18,7 @@ You do not have to read this. Start the app, answer a few short questions and dr
 
 ## Start
 
-Download `wesimracers.exe` and start it. It asks whether to install itself for your Windows account; no administrator rights are needed. You can also just run it from where it is. With an empty file `portable.txt` beside it, everything it keeps stays in that folder too, for example on a stick.
+Download `wesimracers.exe` and start it. It asks whether to install itself for your Windows account; no administrator rights are needed. You can also keep it in a folder, for example on a stick.
 
 | Game | What it needs |
 |---|---|
@@ -27,11 +28,11 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
-**You used Overlay Manager or InputForge?** The first start finds their settings and offers to bring them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
+**You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit.
+The app lives beside the clock. Click its sign to open the window.
 
 ## Reading the numbers
 
@@ -46,9 +47,6 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
 | `!` beside a name | You marked this driver |
-| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` and `SAVE` say why, too |
-| `NET ~P5` | Your place once everybody has made his stops |
-| `TAP` say again | What a short press of your talk button does now |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
@@ -58,7 +56,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
+*Move overlays on screen* shows all of them with example numbers: drag them, pull a corner to change the size. A click on a name shows what can be changed. Tables have columns you can switch on, move and rename.
 
 | Overlay | It answers |
 |---|---|
@@ -77,7 +75,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? |
-| Inputs | Throttle and brake of the last seconds |
+| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -85,17 +83,33 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
+**Every game keeps its own places.** Le Mans Ultimate begins with a copy of your places in iRacing; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
 
 **Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 
+## Target lap
+
+Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
+
+The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
+
+**To see it:** the overlay *Inputs* gets a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
+
+**To hear it:** three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are off until you switch them on, and silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
+
+**The engineer** knows the lap too. In practice he tells you on the straight when one corner clearly costs you time, with the reason: "Three tenths in turn five. The target brakes ten metres later." Ask him where you are losing time, how the target takes a corner, or how you compare.
+
+**A lap from a service is not yours.** Like a bought setup, nothing of it goes to an AI unless you allow it after reading the rules of the service, and your viewers do not see it. Until then the engineer speaks of it with the voice of Windows.
+
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Ask: gap ahead".
+Give a wheel button the job *Talk to the engineer*. Hold it and speak, let go, hear the answer. A short tap answers his last question with yes.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Without any key** he works too, with a Windows voice and without internet. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more, and calls what you must know.
+
+**With a key** he understands free speech and thinks along. Paste it on the page *Engineer*; the app sees whose it is.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -118,7 +132,7 @@ Good things to try:
 - "What did I miss?" after a stop, "What was that?" after a moment.
 - *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
 
-**In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm*, the app sets it, and he says "set" only when the game shows it. Without a button for that he just tells you the numbers.
+**In the pits (iRacing):** he proposes fuel and tyres, you press *Yes, do that*, the app sets it, and he says "set" only when the game shows it.
 
 He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
 
@@ -128,9 +142,9 @@ He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin
 
 Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
 
-**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
+**A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
-**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
+**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Yes, do that* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 
@@ -195,14 +209,14 @@ The pulse comes from the app Pulsoid.
 
 ## Sharing a PC
 
-Several Windows accounts can share their settings and laps: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
 
 ## When something is wrong
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause.
-- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or press *Save the last minute*. Then the moment can be looked at.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

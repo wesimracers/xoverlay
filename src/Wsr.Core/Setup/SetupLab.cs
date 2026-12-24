@@ -93,8 +93,8 @@ public sealed class SetupLab : ITestBench
             if (view.Place is null) return (Health.Waiting, "Get into a car once, then its setup appears.");
             if (view.Test is { Phase: not TestPhase.Done } test) return (Health.Good, $"A test is running, run {test.At + 1} of {test.Runs.Count}.");
             if (view.Trial is not null) return (Health.Good, "A test of one corner is running.");
-            // Old telemetry can bring many that nobody has said anything about. Only the one on the car is worth a question here, and that spoils no race: on the grid nobody wants to be warned of it.
-            return view.Entry(view.OnCar) is { Origin: SetupOrigin.Unknown } ? (Health.Waiting, "Say where the setup on your car is from.") : (Health.Good, "Every clean lap in practice counts.");
+            // Old telemetry can bring many that nobody has said anything about. Only the one on the car is worth a question here.
+            return view.Entry(view.OnCar) is { Origin: SetupOrigin.Unknown } ? (Health.Attention, "Say where the setup on your car is from.") : (Health.Good, "Every clean lap in practice counts.");
         }
     }
 

@@ -7,7 +7,7 @@
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows. AI keys that you share with other Windows users of this PC lie in the shared folder, locked with the code that they type in | When you enter them |
 | Numbers of the race and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
-| Driver names | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | Only while *Tell him the names of drivers* is on. Off: car numbers |
+| Driver names | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | Only while *Tell it the names of drivers* is on. Off: car numbers |
 | Your voice | The service that listens for you | Only while you hold the talk button, and while you dictate a message for the chat: that button also works with one tap to begin and one to end |
 | What the engineer says | The service whose voice you chose. A voice of Windows says it on your PC | When he speaks, and once in advance for the few sentences that cannot wait |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
@@ -15,6 +15,7 @@
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
 | Your setup, and what your setup tests have shown | The AI service you chose | Only when you talk about setups, and for the summary after practice. Never a bought setup, unless you allow it |
+| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |

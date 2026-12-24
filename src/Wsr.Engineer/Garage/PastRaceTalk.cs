@@ -95,7 +95,8 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
             stop.CancelAfter(Patience);
             var language = Languages.Parse(setup.Settings.Language);
             var known = race;
-            var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All] : [PartOfIt],
+            // No recording knows against which lap he drove then.
+            var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All.Where(tool => tool.Name != Lookups.CompareTarget)] : [PartOfIt],
                 (call, state, rules, end) => IsOurs(call) ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true };
             var said = new StringBuilder();
             var thinker = new Thinker(setup with { Knows = knows }, known, static (_, _) => false, new SpeakingTime(language), _clock);

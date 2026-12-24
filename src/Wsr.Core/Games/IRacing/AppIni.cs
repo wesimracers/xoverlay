@@ -5,7 +5,7 @@ namespace Wsr.Core.Games.IRacing;
 /// <summary>iRacing's own settings file, Documents\iRacing\app.ini. We only look into it to explain why something is missing; we never write it.</summary>
 public static class AppIni
 {
-    public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "app.ini");
+    public static string UsualPlace => Path.Combine(IRacingFolder.Place, "app.ini");
 
     /// <summary>What the driver has to do when iRacing runs but gives no data, null when this file is not the reason.</summary>
     public static string? WhyNoData(string file) => IsOff(file, "irsdkEnableMem")

@@ -388,6 +388,9 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9]\\. Lap 9 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
         Assert.Contains("rival_1", brain.LastRequest, StringComparison.Ordinal);
         Assert.Contains("is over", brain.LastRequest, StringComparison.Ordinal);
+        // No recording knows against which lap he drove then. "You have no target lap" would be wrong.
+        Assert.Contains("list_laps", brain.Tools);
+        Assert.DoesNotContain("compare_target", brain.Tools);
         Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
         // The next question goes on with the same talk, and the race is not read again.
         File.Delete(_memory.RecordingOf(session)!);

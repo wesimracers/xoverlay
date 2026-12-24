@@ -13,7 +13,7 @@ This page is the contract between all parts. Read it before writing code.
 ## Hard rules
 
 - Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
-- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off as the driver has it in his settings (at first: in testing and practice). Never pedals, steering, in-car controls, camera, replay or game memory.
+- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off when the driver chose that. Never pedals, steering, in-car controls, camera, replay or game memory.
 - LMU's online services are never contacted. The page LMU serves on this PC is read for two things only, rain forecast and pit-stop times: at most twice per session, only in the garage, and only when the driver has switched it on.
 - No Windows service, no administrator rights, nothing that suppresses security prompts.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
@@ -61,7 +61,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
-| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
@@ -136,6 +136,17 @@ A question about a race of another day is answered from its recording: `Garage/P
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
+
+## The target lap
+
+- `TargetShelf` finds the laps for this car on this track and hands the fastest one, or the one that was chosen, to `race.Target` (`TargetBoard`). That compares at the same place of the road, corner by corner, and knows when the next braking or throttle point comes. Graph and page take the braking points of a lap from one list, `TargetBraking.In`. The sound measures them corner by corner, for both laps alike, and takes from that list what belongs to no corner of ours; on real laps both come to the same places.
+- The comparison (`TargetReview`) measures both laps with the same code, `DrivingReview`, at the same cuts, so all corners together are exactly the difference of the lap times. What is missing at the braking because he came slowly is the loss of the corner before. What is missing everywhere (tank, tyres, another day) is said once and is no corner's fault. A corner is only called *clear* when it costs more than chance explains, and the engineer speaks on his own of no other: everything is looked at again after every lap, and with every look something else would seem slow.
+- His own best lap (`race.Target.Own`) comes from driving and from old telemetry, always through `OwnLapDocument.Keep`: with every new season of the game a new one counts. A lap file of his own from an earlier season counts only when there is nothing else.
+- What was found in the dry says nothing on a wet road: `Corners` and `Worst` are empty as long as it is wet, so nobody can pass it on, least of all a lap that must stay on this PC.
+- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment. How late a speaker is belongs to that speaker (`EngineerSettings.SpeakerDelays`): with the number of another one every tick could come too late. How hard a driver can brake is asked for every corner by itself: what he does there, or what others prove. A target brakes with a third of the force in one corner and with all of it in the next, and a soft one, where everybody is as good as the target, says nothing about the end of a long straight. With "only where it is worth most" a corner keeps its ticks as long as there is anything to find or until another one is worth twice as much, because whoever waits for a tick that does not come brakes too late. The moment is on the clock of the race; the speaker plays by that of the PC, which begins anew when the PC is started again in the middle of a race. `TargetService` turns one into the other.
+- A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else. What the engineer says of such a lap stands on a sheet marked `StaysHere`: only fixed sentences, only Windows' own voice, and a brain learns no more than that he has said something. Asked for the lap, it hands the question back to the app.
+- iRacing's folders are only read, apart from telemetry files that we have asked for ourselves. Every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
+- `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.
 
 ## Settings pages
 
