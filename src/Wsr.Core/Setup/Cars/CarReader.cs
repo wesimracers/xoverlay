@@ -11,8 +11,8 @@ namespace Wsr.Core.Setup.Cars;
 internal sealed class CarReader
 {
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
-        CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings", "order", "manualOrder", "cockpit", "controls", "dials", "notes",
-            "manual"],
+        CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings",
+            "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual"],
         SettingWords = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
     private readonly JsonElement _ours;
     private readonly List<Lazy<CarFacts>> _cars = [];
@@ -38,7 +38,8 @@ internal sealed class CarReader
         foreach (var (name, added) in corrections)
         {
             var kinds = Kinds(added.Json).ToList();
-            if (kinds.Count == 0 && added.Json.TryGetProperty("kind", out _)) Tell($"{name}: \"kind\" must be one of {string.Join(", ", ours.GetProperty("kinds").EnumerateObject().Select(kind => kind.Name))}. Skipped.");
+            if (kinds.Count == 0 && added.Json.TryGetProperty("kind", out _))
+                Tell($"{name}: \"kind\" must be one of {string.Join(", ", ours.GetProperty("kinds").EnumerateObject().Select(kind => kind.Name))}. Skipped.");
             Add(name, [.. kinds, added]);
         }
     }
@@ -105,7 +106,8 @@ internal sealed class CarReader
     private IEnumerable<Layer> Kinds(JsonElement car)
     {
         var (chain, kinds) = (new Stack<Layer>(), _ours.GetProperty("kinds"));
-        for (var key = "kind"; car.TryGetProperty(key, out var name) && name.ValueKind == JsonValueKind.String && kinds.TryGetProperty(name.GetString()!, out car); key = "like") chain.Push(new Layer(car, false));
+        for (var key = "kind"; car.TryGetProperty(key, out var name) && name.ValueKind == JsonValueKind.String && kinds.TryGetProperty(name.GetString()!, out car); key = "like")
+            chain.Push(new Layer(car, false));
         return chain;
     }
 
@@ -208,7 +210,8 @@ internal sealed class CarReader
     {
         var (where, target) = ($"{car}, rideHeight", Inside(car, layers, "rideHeight"));
         CheckWords(where, target, HeightWords);
-        return target.Length == 0 ? null : new RideHeightTarget(Number(where, target, "front"), Number(where, target, "rear"), Text(where, target, "note")) { Checked = IsChecked(target, "front", "rear") };
+        return target.Length == 0 ? null
+            : new RideHeightTarget(Number(where, target, "front"), Number(where, target, "rear"), Text(where, target, "note")) { Checked = IsChecked(target, "front", "rear") };
     }
 
     private WingRule? Wing(string car, Layer[] layers)
@@ -270,7 +273,8 @@ internal sealed class CarReader
 
     private IReadOnlyList<string> List(string where, Layer[] layers, string key) =>
         Last<IReadOnlyList<string>>(where, layers, key, [], "a list of texts: [\"one\", \"two\"]", json =>
-            json.ValueKind != JsonValueKind.Array || json.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String) ? (false, []) : (true, [.. json.EnumerateArray().Select(item => item.GetString()!)]));
+            json.ValueKind != JsonValueKind.Array || json.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String) ? (false, [])
+                : (true, [.. json.EnumerateArray().Select(item => item.GetString()!)]));
 
     /// <summary>Pairs of texts. A null takes one away that a kind has brought.</summary>
     private Dictionary<string, string> Map(string where, Layer[] layers, string key)
@@ -300,7 +304,8 @@ internal sealed class CarReader
     private void CheckWords(string where, Layer[] layers, string[] known)
     {
         foreach (var layer in layers.Where(layer => layer.IsOwn))
-            foreach (var entry in layer.Json.EnumerateObject().Where(entry => !known.Contains(entry.Name))) Tell($"{where}: \"{entry.Name}\" is unknown here. Possible are {string.Join(", ", known)}. Skipped.");
+            foreach (var entry in layer.Json.EnumerateObject().Where(entry => !known.Contains(entry.Name)))
+                Tell($"{where}: \"{entry.Name}\" is unknown here. Possible are {string.Join(", ", known)}. Skipped.");
     }
 
     // ---- names ----

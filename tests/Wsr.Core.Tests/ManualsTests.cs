@@ -262,7 +262,8 @@ public sealed class ManualsTests : IDisposable
         var links = ManualPage.Links(Link(Files + "2024/06/Ferrari-296-Challenge.pdf", "Ferrari 296 Challenge") + Link(Ferrari, "Ferrari 296 GT3") + Link(NewFerrari, "Ferrari 296 GT3")
             + Link(Files + "2027/01/Valkyrie-V1.pdf", "Aston Martin Valkyrie AMR&#8209;LMH &amp; GTP") + Link(Files + "2024/03/SRX_Manual_V3.pdf", "SRX")
             + Link("https://example.com/Aston-Martin.pdf", "Aston Martin Valkyrie")
-            + Link(Files + "2027/02/Temerario.pdf", "Lamborghini <strong>Temerario GT3</strong>") + $"<a href=\"{Files}2027/02/Temerario.pdf\">Download</a>" + "<a href=\"https://www.iracing.com/shop/\">Shop</a><a href=\"broken");
+            + Link(Files + "2027/02/Temerario.pdf", "Lamborghini <strong>Temerario GT3</strong>") + $"<a href=\"{Files}2027/02/Temerario.pdf\">Download</a>"
+            + "<a href=\"https://www.iracing.com/shop/\">Shop</a><a href=\"broken");
         Assert.Equal(6, links.Count);
         Assert.Equal(address, ManualPage.For(links, Cars.Find(path)?.ManualUrl ?? "", name));
         // Whatever it is called: the user has chosen this one himself.
@@ -297,7 +298,8 @@ public sealed class ManualsTests : IDisposable
         Assert.Equal("", await shelf.AddAsync(guide, "Porsche 963"));
         Assert.Equal("This PDF has no readable text.", await shelf.AddAsync(scan, "Porsche 963"));
         Assert.StartsWith("The file could not be copied.", await shelf.AddAsync(Path.Combine(own, "gone.pdf"), "Porsche 963"), StringComparison.Ordinal);
-        Assert.Equal([("Porsche 963", "My guide.pdf", ""), ("BMW M Hybrid V8", "My guide.pdf", ""), ("Porsche 963", "My guide (2).pdf", "")], shelf.All.Select(manual => (manual.Car, manual.File, manual.Address)));
+        Assert.Equal([("Porsche 963", "My guide.pdf", ""), ("BMW M Hybrid V8", "My guide.pdf", ""), ("Porsche 963", "My guide (2).pdf", "")],
+            shelf.All.Select(manual => (manual.Car, manual.File, manual.Address)));
         Assert.Equal(2, Directory.GetFiles(_folder, "*.pdf").Length);
         Assert.Equal(3, Shelf().All.Count);
         Assert.Empty(_web.Calls);
