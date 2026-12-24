@@ -37,10 +37,6 @@ public sealed partial class Radio
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }
-        catch (AiException) when (_question != question)
-        {
-            // The driver has gone on to something else.
-        }
         catch (AiException error)
         {
             // What he has said already was checked and stands for itself.
@@ -64,7 +60,7 @@ public sealed partial class Radio
     private async Task ThinkAsync(Question question)
     {
         using var patience = new Patience(QuickAnswer, _clock, question.Stop.Token);
-        var speech = question.Speech = new Speech(_speaker, _time, question.Since) { Line = question.Line, Question = question.Id };
+        var speech = question.Speech = new Speech(_speaker, _time) { Line = question.Line, Question = question.Id };
         Outcome outcome;
         try
         {

@@ -19,8 +19,6 @@ public sealed partial class Radio
     private const int MostNames = 40, NoteRate = 16_000;
 
     private Press? _press;
-    /// <summary>How often he has pressed. What he wanted to know before the last time is of no interest any more.</summary>
-    private int _presses;
     private Question? _question;
     private Link? _link;
     private Task _closing = Task.CompletedTask;
@@ -70,7 +68,6 @@ public sealed partial class Radio
         Interrupt();
         GiveUp();
         _promised = null;
-        _presses++;
         var press = _press = new Press(Now) { IsNote = IsForHimself() };
         Settle();
         if (press.IsNote || _setup.Line is not null)
@@ -237,7 +234,7 @@ public sealed partial class Radio
                 line.Fed = Now;
                 break;
             case LiveSound sound when line.Speech is { } speech:
-                Sound(speech, sound.Pcm.Span, line.Voice.Traits.SampleRateOut);
+                speech.Sound(sound.Pcm.Span, line.Voice.Traits.SampleRateOut);
                 line.Fed = Now;
                 break;
             case LiveSilent when line.Speech is { } speech: HasSaid(line, speech); break;
