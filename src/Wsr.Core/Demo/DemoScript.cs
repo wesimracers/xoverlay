@@ -6,6 +6,9 @@ public readonly record struct DemoWeather(float Time, byte Wetness, float Rain);
 /// <summary>An incident of the player at a given moment.</summary>
 public readonly record struct DemoIncident(float Time, int Points, Model.IncidentCause Cause);
 
+/// <summary>What really happened at a visit to the pits: the lap it ended, session times of entry, box and exit, seconds standing, litres.</summary>
+public readonly record struct DemoStop(int Lap, double In, double Reached, double Out, float Stood, float Fuel, bool NewTyres);
+
 /// <summary>A race to play: who, how long, which weather, what goes wrong. The same script always gives the same race.</summary>
 public sealed record DemoScript
 {

@@ -61,6 +61,12 @@ public sealed partial class RaceSimulator
 
     public DemoClass ClassOf(int car) => _cars[car].Class;
 
+    /// <summary>Session time of every line crossing, the first one at the start of the formation lap.</summary>
+    public IReadOnlyList<double> LineCrossings(int car) => _cars[car].Lines;
+
+    /// <summary>Every finished visit to the pits.</summary>
+    public IReadOnlyList<DemoStop> PitVisits(int car) => _cars[car].Visits;
+
     /// <summary>Seconds the car behind really needs to reach the place where the car ahead is now, at its present pace.</summary>
     public float TrueGap(int behind, int ahead)
     {
@@ -162,6 +168,7 @@ public sealed partial class RaceSimulator
             {
                 car.Served = true;
                 car.Standing = car.StandSeconds = StandTime(car, weather);
+                car.Visit = car.Visit with { Stood = car.Standing, Reached = _time };
                 speed = 0;
             }
             else if (car.Served && fraction is > PitExit and < 0.5f)
@@ -183,7 +190,11 @@ public sealed partial class RaceSimulator
                 car.Held -= lost;
                 speed *= 1 - (lost / seconds);
             }
-            if (car.WantsStop && fraction is > PitEntry and < 0.99f) (car.InLane, car.Served) = (true, car.Serving && car.Penalty <= 0);
+            if (car.WantsStop && fraction is > PitEntry and < 0.99f)
+            {
+                (car.InLane, car.Served) = (true, car.Serving && car.Penalty <= 0);
+                car.Visit = new DemoStop { Lap = LapsCompleted(car.Index) + 1, In = _time };
+            }
         }
         car.Moving = speed;
         car.Distance += speed * seconds / _track.Length;
@@ -225,22 +236,25 @@ public sealed partial class RaceSimulator
     {
         car.Standing = car.Filling = 0;
         if (car.Serving) return;
-        car.Fuel += FuelWanted(car);
         var wantWet = WantsWet(car, weather);
+        car.Visit = car.Visit with { Fuel = FuelWanted(car), NewTyres = car.TyreLaps > 12 || car.Wet != wantWet };
+        car.Fuel += car.Visit.Fuel;
         if (car.Wet != wantWet && !float.IsNaN(Planted(PlantKind.ChangesTyres, car))) _happened.Add(new Happening(PlantKind.ChangesTyres, car.Index, _time, BoxFrom));
-        if (car.TyreLaps > 12 || car.Wet != wantWet) (car.TyreLaps, car.Wet) = (0, wantWet);
+        if (car.Visit.NewTyres) (car.TyreLaps, car.Wet) = (0, wantWet);
         car.Stops++;
         car.WantsStop = false;
         if (car.Damaged) _happened.Add(new Happening(PlantKind.RepairFlag, car.Index, _time, BoxFrom));
         (car.Damaged, car.Repair) = (false, 0);
         if (Planted(PlantKind.LateLaunch, car) is not > 0) return;
         car.Waiting = Planted(PlantKind.LateLaunch, car);
+        car.Visit = car.Visit with { Stood = car.Visit.Stood + car.Waiting };
         _happened.Add(new Happening(PlantKind.LateLaunch, car.Index, _time, BoxFrom));
     }
 
     private void LeaveLane(Car car)
     {
         car.InLane = false;
+        car.Visits.Add(car.Visit with { Out = _time });
         if (!car.Serving) return;
         car.Serving = car.WantsStop = car.Punished = false;
         _happened.Add(new Happening(PlantKind.Penalty, car.Index, _time, PitExit));
@@ -258,6 +272,7 @@ public sealed partial class RaceSimulator
             if (!(car.BestLap <= car.NewLap)) (car.BestLap, car.BestSectors) = (car.NewLap, car.Running);
         }
         car.Running = Splits.Unknown;
+        car.Lines.Add(crossed);
         car.LapStarted = crossed;
         car.GapShown = float.NaN;
         car.TyreLaps++;
@@ -546,6 +561,9 @@ public sealed partial class RaceSimulator
         public int Index, Stops, TyreLaps, FinishOrder, Patience;
         public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, GapShown = float.NaN, ShownTread, ShownTemp;
         public Splits Running = Splits.Unknown, LastSectors = Splits.Unknown, BestSectors = Splits.Unknown;
+        public readonly List<double> Lines = [];
+        public readonly List<DemoStop> Visits = [];
+        public DemoStop Visit;
         public double Distance, LapStarted = double.NaN, FinishDistance, NewLapAt = double.NaN;
         public float NewLap;
         public bool Wet, InLane, Served, WantsStop, Finished;

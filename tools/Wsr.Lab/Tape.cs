@@ -1,3 +1,4 @@
+using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -23,23 +24,39 @@ internal sealed class Tape
     public RaceInfo Info => _info;
     public int OnTrack { get; private set; }
 
-    /// <summary>The race from the green flag to the chequered flag, from one or more files in a row.</summary>
+    /// <summary>A recorded race, from one or more files in a row.</summary>
     public static Tape Read(string[] files)
     {
         var tape = new Tape();
         foreach (var file in files)
-            foreach (var (frame, info) in new OldRecording(file).Read())
-            {
-                if (frame.Phase != SessionPhase.Racing || info.Session(frame.SessionIndex)?.Kind != SessionKind.Race || (tape.Times.Count > 0 && frame.SessionTime <= tape.Times[^1])) continue;
-                tape.Times.Add(frame.SessionTime);
-                tape._facts.Add((frame.Weather.Wetness, frame.Flags, frame.Phase, frame.SessionIndex));
-                tape._cars.Add([.. frame.Cars.Take(frame.CarCount).Select(car => new Dot(car.InWorld ? car.LapFraction : float.NaN, car.LapsCompleted, car.Spot, car.OnPitRoad, car.Tyre))]);
-                (tape._info, tape._player) = (info, frame.PlayerIndex);
-            }
-        tape._info = tape._info with { SessionId = 1, GameBuild = "2026.12.16.02" };
-        var counts = tape._cars.Select(cars => cars.Count(car => !float.IsNaN(car.Place) && !car.Pits)).Order().ToList();
-        tape.OnTrack = counts[counts.Count / 2];
-        return tape;
+            foreach (var (frame, info) in new OldRecording(file).Read()) tape.Take(frame, info);
+        return tape.Closed();
+    }
+
+    /// <summary>A simulated race with as many readings as the old recordings have: two per second.</summary>
+    public static Tape Of(DemoScript script)
+    {
+        var (tape, race) = (new Tape(), new RaceSimulator(script));
+        race.RunUntil(script.Formation + script.RaceSeconds, 0.5, new Frame(), frame => tape.Take(frame, race.Info));
+        return tape.Closed();
+    }
+
+    /// <summary>Only the race itself, from the green flag to the chequered flag.</summary>
+    private void Take(Frame frame, RaceInfo info)
+    {
+        if (frame.Phase != SessionPhase.Racing || info.Session(frame.SessionIndex)?.Kind != SessionKind.Race || (Times.Count > 0 && frame.SessionTime <= Times[^1])) return;
+        Times.Add(frame.SessionTime);
+        _facts.Add((frame.Weather.Wetness, frame.Flags, frame.Phase, frame.SessionIndex));
+        _cars.Add([.. frame.Cars.Take(frame.CarCount).Select(car => new Dot(car.InWorld ? car.LapFraction : float.NaN, car.LapsCompleted, car.Spot, car.OnPitRoad, car.Tyre))]);
+        (_info, _player) = (info, frame.PlayerIndex);
+    }
+
+    private Tape Closed()
+    {
+        _info = _info with { SessionId = 1, GameBuild = "2026.12.16.02" };
+        var counts = _cars.Select(cars => cars.Count(car => !float.IsNaN(car.Place) && !car.Pits)).Order().ToList();
+        OnTrack = counts[counts.Count / 2];
+        return this;
     }
 
     /// <summary>Cars on the track at a moment.</summary>
