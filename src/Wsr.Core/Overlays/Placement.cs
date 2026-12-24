@@ -3,71 +3,97 @@ using Wsr.Core.Settings;
 
 namespace Wsr.Core.Overlays;
 
-/// <summary>Where overlays stand. An overlay hangs on one of its corners and grows away from it, so it never leaves the screen.</summary>
+/// <summary>
+/// Where overlays stand: a monitor, one of its six anchor points and a distance from it. A layout therefore survives
+/// another resolution, another main monitor and other text sizes.
+/// </summary>
 public static class Placement
 {
     private const int Edge = 12, SnapDistance = 10;
 
-    /// <summary>Start positions, as shares of the screen: the middle of the picture stays free, everything sits at the edges.</summary>
-    private static readonly Dictionary<string, (Corner4 Anchor, float X, float Y)> Start = new()
+    /// <summary>Start positions as shares of a 16:9 picture: the middle stays free, everything sits at the edges.</summary>
+    private static readonly Dictionary<string, (Anchor Anchor, float X, float Y)> Start = new()
     {
-        ["relative"] = (Corner4.BottomLeft, 0.01f, 0.98f),
-        ["standings"] = (Corner4.TopRight, 0.99f, 0.03f),
-        ["fuel"] = (Corner4.BottomLeft, 0.32f, 0.98f),
-        ["info"] = (Corner4.TopLeft, 0.01f, 0.03f),
-        ["weather"] = (Corner4.TopLeft, 0.01f, 0.08f),
-        ["sectors"] = (Corner4.TopLeft, 0.01f, 0.14f),
-        ["rpm"] = (Corner4.TopLeft, 0.35f, 0.02f),
-        ["alerts"] = (Corner4.TopLeft, 0.39f, 0.09f),
-        ["inputs"] = (Corner4.BottomRight, 0.70f, 0.98f),
-        ["tyres"] = (Corner4.BottomRight, 0.99f, 0.98f),
-        ["heart"] = (Corner4.BottomRight, 0.86f, 0.98f),
-        ["wind"] = (Corner4.BottomRight, 0.80f, 0.98f),
+        ["relative"] = (Anchor.BottomLeft, 0.01f, 0.02f),
+        ["standings"] = (Anchor.TopRight, 0.01f, 0.03f),
+        ["fuel"] = (Anchor.BottomLeft, 0.32f, 0.02f),
+        ["info"] = (Anchor.TopLeft, 0.01f, 0.03f),
+        ["weather"] = (Anchor.TopLeft, 0.01f, 0.08f),
+        ["sectors"] = (Anchor.TopLeft, 0.01f, 0.14f),
+        ["rpm"] = (Anchor.Top, 0, 0.02f),
+        ["delta"] = (Anchor.Top, 0, 0.05f),
+        ["alerts"] = (Anchor.Top, 0, 0.10f),
+        ["inputs"] = (Anchor.BottomRight, 0.30f, 0.02f),
+        ["tyres"] = (Anchor.BottomRight, 0.01f, 0.02f),
+        ["heart"] = (Anchor.BottomRight, 0.14f, 0.02f),
+        ["wind"] = (Anchor.BottomRight, 0.20f, 0.02f),
     };
 
     public static void PlaceNew(string id, OverlaySettings settings, Box screen, int order)
     {
-        var (anchor, x, y) = Start.TryGetValue(id, out var known) ? known : (Corner4.TopLeft, 0.30f + (order % 4 * 0.05f), 0.20f + (order % 5 * 0.06f));
+        var (anchor, x, y) = Start.TryGetValue(id, out var known) ? known : (Anchor.TopLeft, 0.30f + (order % 4 * 0.05f), 0.20f + (order % 5 * 0.06f));
+        // On an ultra-wide or triple screen the edges are far outside of what the driver looks at.
+        var width = Math.Min(screen.Width, screen.Height * 16 / 9);
+        var outside = anchor is Anchor.Top or Anchor.Bottom ? 0 : (screen.Width - width) / 2;
+        settings.Monitor = "";
         settings.Anchor = anchor;
-        settings.X = screen.X + (int)(screen.Width * x);
-        settings.Y = screen.Y + (int)(screen.Height * y);
+        settings.X = outside + (int)(width * x);
+        settings.Y = (int)(screen.Height * y);
         settings.Placed = true;
     }
 
-    public static Box Resolve(OverlaySettings settings, int width, int height)
+    /// <param name="screen">The monitor the overlay belongs to.</param>
+    public static Box Resolve(OverlaySettings settings, Box screen, int width, int height)
     {
-        var x = settings.Anchor is Corner4.TopRight or Corner4.BottomRight ? settings.X - width : settings.X;
-        var y = settings.Anchor is Corner4.BottomLeft or Corner4.BottomRight ? settings.Y - height : settings.Y;
-        return new Box(x, y, width, height);
-    }
-
-    /// <summary>Stores a new place and picks the corner nearest to the edge of the screen.</summary>
-    public static void Store(OverlaySettings settings, Box place, Box screen)
-    {
-        var right = place.X + (place.Width / 2) > screen.X + (screen.Width / 2);
-        var bottom = place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);
-        settings.Anchor = (right, bottom) switch { (false, false) => Corner4.TopLeft, (true, false) => Corner4.TopRight, (false, true) => Corner4.BottomLeft, _ => Corner4.BottomRight };
-        settings.X = right ? place.Right : place.X;
-        settings.Y = bottom ? place.Bottom : place.Y;
-        settings.Placed = true;
-    }
-
-    /// <summary>Brings an overlay back when its monitor is gone.</summary>
-    public static Box KeepVisible(Box place, IReadOnlyList<Box> screens)
-    {
-        if (screens.Count == 0) return place;
-        var best = screens[0];
-        foreach (var screen in screens)
+        var x = settings.Anchor switch
         {
-            if (screen.Intersect(place).Area * 2 >= place.Area) return place;
-            if (screen.Intersect(place).Area > best.Intersect(place).Area) best = screen;
-        }
-        return place with
-        {
-            X = Math.Clamp(place.X, best.X, Math.Max(best.X, best.Right - place.Width)),
-            Y = Math.Clamp(place.Y, best.Y, Math.Max(best.Y, best.Bottom - place.Height)),
+            Anchor.TopLeft or Anchor.BottomLeft => screen.X + settings.X,
+            Anchor.TopRight or Anchor.BottomRight => screen.Right - settings.X - width,
+            _ => screen.X + ((screen.Width - width) / 2) + settings.X,
         };
+        var y = settings.Anchor >= Anchor.BottomLeft ? screen.Bottom - settings.Y - height : screen.Y + settings.Y;
+        return KeepInside(new Box(x, y, width, height), screen);
     }
+
+    /// <summary>Stores a new place and picks the anchor nearest to it.</summary>
+    public static void Store(OverlaySettings settings, Box place, Box screen, string monitor)
+    {
+        var fromMiddle = place.X + (place.Width / 2) - screen.X - (screen.Width / 2);
+        var bottom = place.Y + (place.Height / 2) > screen.Y + (screen.Height / 2);
+        settings.Monitor = monitor;
+        settings.Y = bottom ? screen.Bottom - place.Bottom : place.Y - screen.Y;
+        if (Math.Abs(fromMiddle) < screen.Width / 12)
+        {
+            settings.Anchor = bottom ? Anchor.Bottom : Anchor.Top;
+            settings.X = place.X - screen.X - ((screen.Width - place.Width) / 2);
+        }
+        else if (fromMiddle > 0)
+        {
+            settings.Anchor = bottom ? Anchor.BottomRight : Anchor.TopRight;
+            settings.X = screen.Right - place.Right;
+        }
+        else
+        {
+            settings.Anchor = bottom ? Anchor.BottomLeft : Anchor.TopLeft;
+            settings.X = place.X - screen.X;
+        }
+        settings.Placed = true;
+    }
+
+    /// <summary>The monitor an overlay belongs to; the one with the game when its own is not connected or none was chosen.</summary>
+    public static Screen Home(OverlaySettings settings, IReadOnlyList<Screen> screens, Screen game)
+    {
+        if (settings.Monitor.Length > 0)
+            foreach (var screen in screens)
+                if (screen.Id == settings.Monitor) return screen;
+        return game;
+    }
+
+    private static Box KeepInside(Box place, Box screen) => place with
+    {
+        X = Math.Clamp(place.X, screen.X, Math.Max(screen.X, screen.Right - place.Width)),
+        Y = Math.Clamp(place.Y, screen.Y, Math.Max(screen.Y, screen.Bottom - place.Height)),
+    };
 
     /// <summary>Pulls a dragged overlay to screen edges, the middle, and the edges of other overlays.</summary>
     public static Box Snap(Box place, Box screen, ReadOnlySpan<Box> others)

@@ -13,20 +13,23 @@ public readonly record struct ColumnPlace(ColumnSpec Spec, string Header, int X,
 /// </summary>
 public sealed class OverlayStyle
 {
-    private readonly OverlaySettings _settings;
-    private readonly OverlaySpec _spec;
+    private readonly Dictionary<string, bool> _switches = [];
+    private readonly Dictionary<string, float> _numbers = [];
+    private readonly Dictionary<string, string> _choices = [];
+    private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
 
-    /// <param name="scale">Screen scale of Windows, 1 = 100%.</param>
-    /// <param name="sim">The running game; columns that belong to another one get no space.</param>
-    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, FontSet fonts, float scale, Sim sim = Sim.None)
+    /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
+    /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
+    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
     {
         Look = look;
-        Scale = scale;
-        _spec = spec;
-        _settings = settings;
+        Units = new Units(look.MetricUnits, look.Celsius);
+        Info = info;
+        foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
-        var size = Math.Max(9, (int)MathF.Round((settings.FontSize > 0 ? settings.FontSize : look.FontSize) * scale));
+        var size = Math.Max(11, (int)MathF.Round(valuePixels * look.TextSize * settings.TextSize));
+        Size = (settings.Width > 0 ? settings.Width : (int)(spec.FreeSize.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(spec.FreeSize.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);
         ValueBold = fonts.Get(look.Font, 600, size);
         Label = fonts.Get(look.Font, 500, Math.Max(9, (int)MathF.Round(size * 0.76f)));
@@ -38,12 +41,13 @@ public sealed class OverlayStyle
         HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
         DigitWidth = Value.Measure("0");
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        Columns = PlaceColumns(sim);
+        Columns = PlaceColumns(settings.ColumnsInOrder(spec));
     }
 
-    /// <summary>General choices an overlay must respect: units, blinking.</summary>
+    /// <summary>General choices an overlay must respect, for example blinking.</summary>
     public LookSettings Look { get; }
-    public float Scale { get; }
+    /// <summary>For overlays with a free size: what the driver chose, or the start size.</summary>
+    public (int Width, int Height) Size { get; }
     public Theme Theme { get; }
     public PlateStyle Plates { get; }
     public SizedFont Value { get; }
@@ -68,50 +72,42 @@ public sealed class OverlayStyle
 
     public int DigitsToPixels(float digits) => (int)MathF.Ceiling(digits * DigitWidth);
 
-    public bool Switch(string id) => _settings.Options.TryGetValue(id, out var text) ? text == "on" : Find<SwitchOption>(id).Default;
+    public Units Units { get; }
+    /// <summary>The session this style was made for. A new style is made when a setting, the game or the session changes, never while driving.</summary>
+    public RaceInfo Info { get; }
 
-    public float Number(string id)
+    public bool Switch(string id) => _switches[id];
+
+    public float Number(string id) => _numbers[id];
+
+    public string Choice(string id) => _choices[id];
+
+    /// <summary>The ids that are switched on, in the driver's order. In the file a "-" before an id means off.</summary>
+    public IReadOnlyList<string> Order(string id) => _orders[id];
+
+    private void Resolve(OptionSpec option, string? text)
     {
-        var option = Find<NumberOption>(id);
-        return _settings.Options.TryGetValue(id, out var text) && float.TryParse(text, out var value)
-            ? Math.Clamp(value, option.Min, option.Max) : option.Default;
+        switch (option)
+        {
+            case SwitchOption s: _switches[s.Id] = text is null ? s.Default : text == "on"; break;
+            case NumberOption n: _numbers[n.Id] = float.TryParse(text, out var value) ? Math.Clamp(value, n.Min, n.Max) : n.Default; break;
+            case ChoiceOption c: _choices[c.Id] = text is not null && c.Choices.Any(choice => choice.Value == text) ? text : c.Default; break;
+            case OrderOption o:
+                var written = (text ?? "").Split(',');
+                var all = o.Items.Select(item => item.Value).ToList();
+                _orders[o.Id] = [.. written.Where(all.Contains).Distinct(), .. all.Where(item => !written.Contains(item) && !written.Contains("-" + item))];
+                break;
+        }
     }
 
-    public string Choice(string id)
+    private List<ColumnPlace> PlaceColumns(IReadOnlyList<ResolvedColumn> columns)
     {
-        var option = Find<ChoiceOption>(id);
-        if (_settings.Options.TryGetValue(id, out var text))
-            for (var i = 0; i < option.Choices.Count; i++)
-                if (option.Choices[i].Value == text) return text;
-        return option.Default;
-    }
-
-    public Rgba Color(string id) => _settings.Options.TryGetValue(id, out var text) && Rgba.TryParse(text, out var color) ? color : Rgba.Rgb(Find<ColorOption>(id).Default);
-
-    /// <summary>The ids in the driver's order; new ones that the file does not know yet come last.</summary>
-    public IReadOnlyList<string> Order(string id)
-    {
-        var all = Find<OrderOption>(id).Items.Select(item => item.Value).ToList();
-        if (!_settings.Options.TryGetValue(id, out var text)) return all;
-        var chosen = text.Split(',').Where(all.Contains).Distinct().ToList();
-        return [.. chosen, .. all.Except(chosen)];
-    }
-
-    private T Find<T>(string id) where T : OptionSpec
-    {
-        for (var i = 0; i < _spec.Options.Count; i++)
-            if (_spec.Options[i] is T option && option.Id == id) return option;
-        throw new ArgumentException($"{_spec.Id} has no option '{id}'.");
-    }
-
-    private List<ColumnPlace> PlaceColumns(Sim sim)
-    {
-        var places = new List<ColumnPlace>(_spec.Columns.Count);
+        var places = new List<ColumnPlace>(columns.Count);
         var x = BarWidth + Unit;
         var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
-        foreach (var column in _settings.ColumnsInOrder(_spec))
+        foreach (var column in columns)
         {
-            if (!column.On || (column.Spec.Only != Sim.None && sim != Sim.None && column.Spec.Only != sim)) continue;
+            if (!column.On || (column.Spec.Only != Sim.None && Info.Sim != Sim.None && column.Spec.Only != Info.Sim)) continue;
             var width = DigitsToPixels(column.Digits);
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + space;

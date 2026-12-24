@@ -45,7 +45,11 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.Changed += Apply;
         Bus.Add(HandleOwn);
         foreach (var service in _parts.Services) Bus.Add(service.Handle);
-        _parts.Overlays.Moved += (id, place, screen) => Post(() => SavePlace(id, place, screen));
+        _parts.Overlays.Moved += (id, place, screen) =>
+        {
+            var layout = _parts.Overlays.Layout?.Name ?? "";
+            Post(() => SavePlace(id, place, screen, layout));
+        };
         _parts.Overlays.Clicked += Bus.Send;
     }
 
@@ -53,7 +57,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public AppSettings Settings => _store.Master;
     public AppStatus Status { get; private set; } = AppStatus.Empty;
     public IReadOnlyList<Overlay> Overlays => _parts.AllOverlays;
-    public bool FirstStart => _store.IsNew;
+    public bool FirstStart => !_store.Current.General.FirstRunDone;
 
     public void Save(bool sameStep = false)
     {
@@ -111,19 +115,26 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void PlaceNewOverlays()
     {
-        var screen = Screens.Primary().Area;
+        var screen = Screens.Primary(Screens.All()).Area;
         for (var i = 0; i < Overlays.Count; i++)
         {
-            var settings = Settings.Overlay(Overlays[i].Spec);
+            var settings = Settings.EditOverlay(Overlays[i].Spec);
             if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
         }
         _store.Commit();
     }
 
-    private void SavePlace(string id, Core.Drawing.Box place, Core.Drawing.Box screen)
+    /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName)
     {
+        _store.ReloadIfNewer();
         if (!Settings.Overlays.TryGetValue(id, out var settings)) return;
-        Placement.Store(settings, place, screen);
+        if (Settings.Layouts.Find(layout => layout.Name == layoutName) is { } own)
+        {
+            if (!own.Overlays.TryGetValue(id, out var ownSettings)) own.Overlays[id] = ownSettings = settings.Copy();
+            settings = ownSettings;
+        }
+        Placement.Store(settings, place, screen.Area, screen.Id);
         Save();
     }
 
@@ -135,12 +146,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case CommandKind.Quit: Post(() => User32.PostQuitMessage(0)); return true;
             case CommandKind.EditLayout: _parts.Loop.Post(() => _parts.Overlays.Editing = !_parts.Overlays.Editing); return true;
             case CommandKind.ToggleOverlay:
-                Post(() =>
-                {
-                    if (!Settings.Overlays.TryGetValue(command.Argument, out var overlay)) return;
-                    overlay.On = !overlay.On;
-                    Save();
-                });
+                _parts.Loop.Post(() => _parts.Overlays.Toggle(command.Argument));
+                return true;
+            case CommandKind.SwitchLayout:
+                Post(() => SwitchLayout(command.Argument));
                 return true;
             case CommandKind.ToggleAllOverlays:
                 _parts.Loop.Post(() => _parts.Overlays.Hidden = !_parts.Overlays.Hidden);
@@ -149,10 +158,27 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
     }
 
-    private void OpenSettings() => MainWindow.Open(_shell, this, _tray.AppIcon);
+    private void OpenSettings()
+    {
+        _store.ReloadIfNewer();
+        MainWindow.Open(_shell, this, _tray.AppIcon);
+    }
+
+    private void SwitchLayout(string name)
+    {
+        var layouts = Settings.Layouts;
+        if (name == "<next>")
+        {
+            var next = layouts.FindIndex(layout => layout.Name == Settings.FixedLayout) + 1;
+            name = next < layouts.Count ? layouts[next].Name : "";
+        }
+        Settings.FixedLayout = name;
+        Save(sameStep: true);
+    }
 
     private void UpdateStatus()
     {
+        _store.Flush();
         var loop = _parts.Loop.Status;
         _usage.Measure();
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
@@ -167,7 +193,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         Status = new AppStatus
         {
             Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = loop.Problem, Track = loop.Track, Session = loop.Session, Car = loop.Car,
+            Connected = loop.Connected, Problem = loop.Problem.Length > 0 ? loop.Problem : _store.Problem, Track = loop.Track, Session = loop.Session, Car = loop.Car,
             CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
@@ -258,6 +284,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             }
         }
         _parts.Loop.Dispose();
+        _store.Flush();
         _tray.Dispose();
         User32.DestroyWindow(_window);
         _instance = null;

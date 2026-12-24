@@ -41,6 +41,7 @@ public interface ISpending
     bool MaySpend { get; }
 }
 
+/// <summary>The engineer's read-only view of the secret store. A sign-in is renewed inside when it is about to end.</summary>
 public interface ICredentials
 {
     bool Has(string provider);

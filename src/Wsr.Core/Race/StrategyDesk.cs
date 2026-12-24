@@ -16,6 +16,11 @@ public readonly record struct RejoinForecast
     public Trust Trust { get; init; }
 }
 
+public enum HingeKind : byte { None, CautionWithinLaps, RainWithinMinutes, DryWithinMinutes, SaveLitresPerLap, SlowerThanSecondsPerLap }
+
+/// <summary>What would have to happen to make another option better, for example a caution within the next 6 laps.</summary>
+public readonly record struct Hinge(HingeKind Kind, float Value);
+
 /// <summary>One way to drive the rest of the race.</summary>
 public sealed record StopOption
 {
@@ -30,9 +35,12 @@ public sealed record StopOption
     public float Position { get; init; } = float.NaN;
     /// <summary>Chance that this is better than carrying on with the present plan, 0..1.</summary>
     public float Chance { get; init; } = float.NaN;
-    /// <summary>What would have to change to make another option better, for example "a full-course yellow in the next 6 laps".</summary>
-    public string Hinge { get; init; } = "";
+    public Hinge Hinge { get; init; }
 }
+
+/// <summary>A plan the driver asks about. Null = the strategist chooses.</summary>
+/// <param name="StopInLaps">0 = at the end of this lap, -1 = no more stop.</param>
+public readonly record struct PlanQuestion(int StopInLaps, float? Add, Model.TyreKind? Tyres);
 
 /// <summary>Will one car catch another? Honest about how fast such forecasts lose their value.</summary>
 /// <param name="Laps">Most likely number of laps until contact, NaN when it is not expected to happen.</param>
@@ -69,6 +77,12 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
 
     /// <summary>Forecast for two cars of any class, over the given number of laps.</summary>
     public CatchForecast Catch(int chaser, int target, int laps = 10) => default;
+
+    /// <summary>
+    /// Compares the driver's own plan with the best one, with the same random events. Call it on the race thread; the worker
+    /// answers. Null when the race has too little data.
+    /// </summary>
+    public Task<StopOption?> TryAsync(PlanQuestion plan, CancellationToken stop) => Task.FromResult<StopOption?>(null);
 
     public RivalPlan PlanOf(int car) => new(car, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
 

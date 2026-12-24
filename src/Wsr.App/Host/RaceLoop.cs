@@ -16,9 +16,6 @@ internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, strin
     public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
 }
 
-/// <summary>Follows every frame on the race thread: recorder, engineer triggers, protection. Must be quick.</summary>
-internal delegate void FrameWatcher(RaceState race);
-
 /// <summary>
 /// The race thread. It sleeps until the game has news, a window needs attention or somebody asks something. Then it reads
 /// the game, updates the race state and lets the overlays paint. Without a game it wakes once a second.
@@ -33,10 +30,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly Frame[] _frames = [new(), new()];
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
-    private readonly List<FrameWatcher> _watchers = [];
+    private readonly List<Action<RaceState>> _watchers = [];
     private IGameReader? _reader;
     private volatile bool _stop;
-    private volatile TalkMoment _moment = TalkMoment.None;
+    private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private int _turn;
     private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
@@ -54,13 +51,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
-    public TalkMoment Moment => _moment;
     public LoopStatus Status => _status;
 
     public void Start() => _thread.Start();
 
-    /// <summary>Only before <see cref="Start"/>.</summary>
-    public void Watch(FrameWatcher watcher) => _watchers.Add(watcher);
+    /// <summary>Follows every frame on the race thread, for example the recorder. Must be quick. Only before <see cref="Start"/>.</summary>
+    public void Watch(Action<RaceState> watcher) => _watchers.Add(watcher);
 
     /// <summary>Runs something on the race thread soon.</summary>
     public void Post(Action action)
@@ -69,7 +65,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _wake.Set();
     }
 
-    public Task<T> AskAsync<T>(Func<RaceState, T> question)
+    public void Follow(Action<RaceState>? everyFrame) => _follower = everyFrame;
+
+    double IRaceAccess.Clock => Clock;
+
+    public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop)
     {
         var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         Post(() =>
@@ -83,7 +83,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 answer.SetException(error);
             }
         });
-        return answer.Task;
+        return answer.Task.WaitAsync(stop);
     }
 
     private static double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
@@ -145,7 +145,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 Log.Info($"{_reader.Sim} has closed");
                 _reader = null;
                 _race.GameClosed();
-                _moment = TalkMoment.None;
                 return;
             case ReadResult.Nothing:
                 return;
@@ -154,33 +153,21 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _race.Update(frame, _reader.Info);
         _turn ^= 1;
         _framesSeen++;
-        _moment = MomentOf(_race);
-        foreach (var watcher in _watchers)
+        foreach (var watcher in _watchers) Show(watcher);
+        if (_follower is { } follower) Show(follower);
+    }
+
+    private void Show(Action<RaceState> watcher)
+    {
+        try
         {
-            try
-            {
-                watcher(_race);
-            }
-            catch (Exception error)
-            {
-                Log.Error("watcher", error);
-            }
+            watcher(_race);
+        }
+        catch (Exception error)
+        {
+            Log.Error("watcher", error);
         }
     }
-
-    private static TalkMoment MomentOf(RaceState race)
-    {
-        var frame = race.Frame;
-        var player = frame.Player;
-        var me = race.Me;
-        var track = race.Track;
-        var free = !player.Driving || player.InPitStall || (me >= 0 && frame.Cars[me].OnPitRoad) || race.Session.Neutralised;
-        var fighting = Near(race.Relative.Ahead) || Near(race.Relative.Behind);
-        return new TalkMoment(frame.Clock, true, player.Driving, free, track.Busy, track.SecondsToBraking, track.SecondsSinceExit, fighting,
-            me >= 0 ? frame.Cars[me].Lap : -1, me >= 0 ? frame.Cars[me].LapFraction : float.NaN);
-    }
-
-    private static bool Near(ReadOnlySpan<RelativeRow> rows) => rows.Length > 0 && MathF.Abs(rows[0].Interval) < 1.5f && rows[0].Role is RelativeRole.Rival or RelativeRole.FasterClass;
 
     private void Publish(double now)
     {

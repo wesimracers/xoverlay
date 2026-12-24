@@ -41,7 +41,16 @@ internal struct PaintInfo
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct MonitorInfo { public uint Size; public Rect32 Monitor, Work; public uint Flags; }
+internal unsafe struct MonitorInfo { public uint Size; public Rect32 Monitor, Work; public uint Flags; public fixed char Device[32]; }
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct DisplayDevice
+{
+    public uint Size;
+    public fixed char Name[32], Text[128];
+    public uint Flags;
+    public fixed char Id[128], Key[128];
+}
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct BlendFunction { public byte Operation, Flags, Alpha, Format; }
@@ -165,6 +174,10 @@ internal static unsafe partial class User32
     [LibraryImport("user32", EntryPoint = "GetMonitorInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    [LibraryImport("user32", EntryPoint = "EnumDisplayDevicesW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplayDevices(char* device, uint index, DisplayDevice* result, uint flags);
 
     [LibraryImport("user32")]
     public static partial nint MonitorFromPoint(Point32 point, uint flags);

@@ -8,21 +8,24 @@ public enum Verdict : byte
     LeaningWorse, LikelyWorse, ProvenWorse,
 }
 
+/// <summary>The main reason why the verdict is not stronger.</summary>
+public enum Doubt : byte { None, TooFewLaps, TooFewSwitches, OtherWeather, OtherTyres, OtherFuel, Traffic, StillLearning, LapsVaryTooMuch }
+
 /// <summary>How one setup or change compares with another over all runs of all sessions.</summary>
 /// <param name="Gain">Seconds per lap, positive = better. Corrected for fuel, tyre age, temperature and learning.</param>
 /// <param name="Low">The true gain is between Low and High in 9 of 10 cases.</param>
 /// <param name="ChanceBetter">0..1.</param>
 /// <param name="Switches">Times the setups were swapped: counts more than the number of laps.</param>
 /// <param name="LapsMissing">Laps still needed for a proof at this driver's consistency, 0 when proven.</param>
-public sealed record Evidence(float Gain, float Low, float High, float ChanceBetter, Verdict Verdict, int Laps, int Switches, int Sessions, int LapsMissing, string WhyNot);
+public sealed record Evidence(float Gain, float Low, float High, float ChanceBetter, Verdict Verdict, int Laps, int Switches, int Sessions, int LapsMissing, Doubt Doubt);
 
 /// <param name="Setup">Name of the setup to load.</param>
 /// <param name="Changes">What to change in the garage, with old and new values, corrections included. Empty = nothing.</param>
 /// <param name="Feel">What the driver should pay attention to.</param>
 public sealed record TestStep(int Number, string Setup, int Laps, IReadOnlyList<SettingChange> Changes, string Feel);
 
-/// <param name="Promise">Said before the first lap: what this session can and cannot prove.</param>
-public sealed record TestPlan(IReadOnlyList<TestStep> Steps, string Promise, int Minutes);
+/// <param name="SmallestGain">Said before the first lap: the smallest gain in seconds per lap that this session can prove at this driver's consistency.</param>
+public sealed record TestPlan(IReadOnlyList<TestStep> Steps, float SmallestGain, int Minutes);
 
 public enum FeelingPhase : byte { Braking, Entry, Middle, Exit, Straight, Kerbs, Everywhere }
 

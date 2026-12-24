@@ -31,7 +31,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         (_shell, _app) = (shell, app);
         _fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         Register();
-        var screen = Screens.Primary();
+        var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
         var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
         var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);

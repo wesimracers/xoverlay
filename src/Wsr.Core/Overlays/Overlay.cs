@@ -14,10 +14,8 @@ public sealed class OverlayContext(RaceState race)
     public EngineerCard Card { get; set; } = EngineerCard.Empty;
     /// <summary>What the driver just switched, shown for two seconds.</summary>
     public Notice Notice { get; set; } = Notice.None;
-    /// <summary>Marks the driver set on other drivers, by driver id. Never contains 0: games that tell no ids cannot have marks.</summary>
-    public IReadOnlySet<long> MarkedDrivers { get; set; } = new HashSet<long>();
-    /// <summary>The driver arranges overlays: show sample content when there is no data.</summary>
-    public bool Editing { get; set; }
+    /// <summary>Cars of marked drivers, by car index. Worked out again for every new <see cref="RaceInfo"/>.</summary>
+    public IReadOnlySet<int> MarkedCars { get; set; } = new HashSet<int>();
 }
 
 /// <param name="Text">"Profile: Racing", "Buttons off".</param>
@@ -37,10 +35,11 @@ public sealed record HeartRate(int Beats, double Clock)
 public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight);
 
 /// <summary>The last few messages of the race chat.</summary>
-/// <param name="Target">Where the draft goes, for example "Twitch, reply to Mark".</param>
-public sealed record ChatPanel(IReadOnlyList<ChatLine> Lines, string Draft, string Target, bool Recording)
+/// <param name="ReplyTo">Who gets the draft, in words: "Mark on Twitch". Empty = nobody chosen, so nothing can be sent.</param>
+/// <param name="Note">The last reply or the connection: "sent", "not sent: slow mode", "maybe sent, check the chat".</param>
+public sealed record ChatPanel(IReadOnlyList<ChatLine> Lines, string Draft, bool Recording, string ReplyTo, string Note)
 {
-    public static readonly ChatPanel Empty = new([], "", "", false);
+    public static readonly ChatPanel Empty = new([], "", false, "", "");
 }
 
 /// <param name="Done">Null = open, true = done and checked in the game, false = the game shows something else.</param>

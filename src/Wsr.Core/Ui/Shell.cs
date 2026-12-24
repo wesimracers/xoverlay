@@ -37,7 +37,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
 
         var left = side + ui.Px(24);
         ui.TextBoxAt(new Box(width - ui.Px(280), ui.Px(14), ui.Px(256), ui.Px(32)), "search", ref _search, "Search settings", live: true);
-        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(12), width - left - ui.Px(6), height - ui.Px(12))))
+        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(56), width - left - ui.Px(6), height - ui.Px(56))))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
             else
@@ -75,6 +75,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
             ui.Filter = "";
             using (ui.Scope(page.Title))
             {
+                ui.Path = page.Title;
                 ui.Filter = _search.Trim();
                 page.Draw(ui, app);
             }

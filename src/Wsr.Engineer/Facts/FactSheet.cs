@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Facts;
@@ -12,7 +13,7 @@ public enum FactKind : byte
     Seconds, SecondsPerLap, LapTime, Laps, LapNumber, Place, Places, Litres, LitresPerLap, Celsius, Metres, Millimetres, Points, Count, Corner, Sector, Gear, Percent,
     /// <summary>In: 0..1. Out: percent.</summary>
     Share,
-    /// <summary>In: m/s. Out: km/h.</summary>
+    /// <summary>In: m/s. Out: km/h or mph.</summary>
     Speed,
     /// <summary>In: radians. Out: degrees.</summary>
     Angle,
@@ -22,11 +23,15 @@ public enum FactKind : byte
     Word, Name, Setting, NotReported,
 }
 
-/// <param name="Path">Its name in the JSON, "fuel.laps_left". The AI writes {fuel.laps_left}, we speak the value.</param>
+/// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
 /// <param name="Value">Exactly as told: converted and rounded. NaN for text.</param>
 public readonly record struct Fact(string Path, FactKind Kind, float Value, string Text, Trust Trust);
 
-public sealed class FactSheet(bool sendNames)
+/// <summary>
+/// The numbers the AI gets, and at the same time the list against which every spoken number is checked. Values come in as
+/// the race model has them; the sheet converts, rounds and puts the unit into the name, so nobody can mix them up.
+/// </summary>
+public sealed class FactSheet(Units units, bool sendNames)
 {
     private readonly List<Fact> _facts = [];
     private string _block = "";
@@ -44,8 +49,17 @@ public sealed class FactSheet(bool sendNames)
     public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured)
     {
         if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
-        value = kind switch { FactKind.Share => value * 100, FactKind.Speed => value * 3.6f, FactKind.Angle => value * (180 / MathF.PI), FactKind.Minutes => value / 60, _ => value };
-        return Keep(key, kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust);
+        value = kind switch
+        {
+            FactKind.Share => value * 100,
+            FactKind.Speed => units.Speed(value),
+            FactKind.Litres or FactKind.LitresPerLap => units.Volume(value),
+            FactKind.Celsius => units.Temperature(value),
+            FactKind.Angle => value * (180 / MathF.PI),
+            FactKind.Minutes => value / 60,
+            _ => value,
+        };
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust);
     }
 
     public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust);
@@ -92,6 +106,23 @@ public sealed class FactSheet(bool sendNames)
         json.Flush();
         return Encoding.UTF8.GetString(bytes.WrittenSpan);
     }
+
+    private string UnitOf(FactKind kind) => kind switch
+    {
+        FactKind.Seconds => "_s",
+        FactKind.SecondsPerLap => "_s_per_lap",
+        FactKind.Minutes => "_min",
+        FactKind.Litres => units.Metric ? "_l" : "_gal",
+        FactKind.LitresPerLap => units.Metric ? "_l_per_lap" : "_gal_per_lap",
+        FactKind.Celsius => units.Celsius ? "_c" : "_f",
+        FactKind.Metres => "_m",
+        FactKind.Millimetres => "_mm",
+        FactKind.Percent or FactKind.Share => "_pct",
+        FactKind.Speed => units.Metric ? "_kmh" : "_mph",
+        FactKind.Angle => "_deg",
+        FactKind.Laps => "_laps",
+        _ => "",
+    };
 
     /// <summary>Nothing that could look like markup, start a new line or turn the writing direction; never half a letter.</summary>
     private static string Clean(string text, int most)

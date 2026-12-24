@@ -45,6 +45,8 @@ public sealed partial class Ui
     public bool Again { get; private set; }
     /// <summary>When set, only rows that mention these words appear. Cards without any stay away.</summary>
     public string Filter { get; set; } = "";
+    /// <summary>Name of the page that is drawn now; search results show it and can be found by it.</summary>
+    public string Path { get; set; } = "";
     /// <summary>Free width of the present column.</summary>
     public int Width => _region.Box.Width;
     /// <summary>Clock time at which the page wants to be drawn again by itself, or infinity.</summary>
@@ -70,7 +72,13 @@ public sealed partial class Ui
         _event = happened;
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
-        if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick && _popup != 0 && !_popupBox.Contains(_mouseX, _mouseY)) ClosePopup();
+        if (happened.Kind == UiEventKind.Down) _dragReported = false;
+        SameStep = false;
+        if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick && _popup != 0 && !_popupBox.Contains(_mouseX, _mouseY))
+        {
+            ClosePopup();
+            _event = default;
+        }
         if (happened.Kind == UiEventKind.Key && happened.Key == UiKey.Escape && _popup != 0)
         {
             ClosePopup();
@@ -114,6 +122,11 @@ public sealed partial class Ui
         Again = true;
         return true;
     }
+
+    private bool _dragReported;
+
+    /// <summary>True when the running drag has already reported a change: join this one with the last undo step.</summary>
+    public bool SameStep { get; private set; }
 
     public void WakeIn(double seconds) => WakeAt = Math.Min(WakeAt, Host.Clock + seconds);
 
@@ -182,6 +195,7 @@ public sealed partial class Ui
         public Box Box;
         public int Y;
         public int Card;
+        public string Title;
         public bool Any;
     }
 
@@ -226,7 +240,8 @@ public sealed partial class Ui
         _regions.Push(_region);
         var pad = Px(16);
         var start = _region.Box.Y + _region.Y;
-        _region = new Region { Box = new Box(_region.Box.X + pad, start + pad, _region.Box.Width - (2 * pad), int.MaxValue / 4), Card = List.FillLater() + 1 };
+        _region = new Region { Box = new Box(_region.Box.X + pad, start + pad, _region.Box.Width - (2 * pad), int.MaxValue / 4), Card = List.FillLater() + 1, Title = title };
+        if (Filter.Length > 0) _region.Y += Px(20);
         var before = _scope;
         _scope = scope;
         if (title.Length > 0 && Filter.Length == 0)
@@ -236,7 +251,7 @@ public sealed partial class Ui
             _region.Y += Px(6);
             _region.Any = false;
         }
-        _cardTitle = title;
+        _cardTitle = $"{Path} {title}";
         return new Scoped(this, before, ScopeKind.Card);
     }
 
@@ -259,7 +274,7 @@ public sealed partial class Ui
     private void EndScroll(in Scoped scoped)
     {
         var view = scoped.View;
-        var content = _region.Y + Px(24);
+        var content = _region.Y > view.Height ? _region.Y + Px(24) : _region.Y;
         var offset = _scroll.GetValueOrDefault(scoped.ScrollId);
         var most = Math.Max(0, content - view.Height);
         var over = view.Contains(_mouseX, _mouseY) && (_popup == 0 || _inPopup);
@@ -302,9 +317,11 @@ public sealed partial class Ui
         var height = _region.Y + (2 * pad);
         var x = _region.Box.X - pad;
         var width = _region.Box.Width + (2 * pad);
+        var title = _region.Title;
         _region = _regions.Pop();
         if (!any) return;
         List.Complete(card, new Box(x, top, width, height), UiTheme.Card, Px(6));
+        if (Filter.Length > 0) List.Text(new Box(x + pad, top + Px(12), width - (2 * pad), Px(20)), title.Length > 0 ? $"{Path} > {title}" : Path, Small, UiTheme.Accent);
         _region.Y += height + Px(12);
         _region.Any = true;
     }

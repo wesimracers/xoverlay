@@ -16,6 +16,12 @@ public enum SetupOrigin : byte
     Bought,
 }
 
+public interface ISetupShelf
+{
+    /// <summary>Where a setup came from. A changed copy keeps the origin it was made from. Unknown is treated like bought: nothing of it leaves this PC until the driver has said otherwise.</summary>
+    SetupOrigin OriginOf(SetupSheet sheet);
+}
+
 /// <summary>A difference between two setups.</summary>
 /// <param name="Path">Key in <see cref="SetupSheet.Values"/>.</param>
 /// <param name="SettingId">Our own name from <see cref="SettingFacts.Id"/>, empty when unknown.</param>

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using Wsr.App.Native;
 using Wsr.App.Windows;
+using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -24,9 +26,12 @@ internal sealed class OverlayHost : IDisposable
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
     private readonly DirtyRegion _dirty = new();
+    private readonly Dictionary<string, bool> _byButton = [];
     private AppSettings _settings = new();
-    private List<ScreenInfo> _screens = [];
-    private long _lastStep, _laidOut = -1;
+    private List<Screen> _screens = [];
+    private long _lastStep;
+    private (long Info, SessionKind Session) _laidOut;
+    private OverlayContext? _sample;
     private int _first;
     private double _nextCost;
     private bool _editing;
@@ -38,7 +43,7 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>Raised on the race thread after the driver moved an overlay: id, its new place, and the screen it is on.</summary>
-    public event Action<string, Box, Box>? Moved;
+    public event Action<string, Box, Screen>? Moved;
 
     /// <summary>Raised on the race thread when a click on an overlay means something.</summary>
     public event Action<AppCommand>? Clicked;
@@ -58,42 +63,58 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>All overlays off for the moment, by button or tray.</summary>
     public bool Hidden { get; set; }
 
+    /// <summary>The layout in use, null = the normal one.</summary>
+    public LayoutSettings? Layout { get; private set; }
+
+    /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
+    public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
+
+    private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
+
     public bool Editing
     {
         get => _editing;
         set
         {
             _editing = value;
-            Context.Editing = value;
             foreach (var item in _items) item.Window?.SetMovable(value);
+            if (value && _sample is null) Task.Run(() => _sample = SampleRace.Make());
         }
     }
 
     public void Apply(AppSettings settings)
     {
         _settings = settings;
-        _laidOut = Context.Race.Info.Version;
-        Context.Race.Settings = settings.Race;
+        var race = Context.Race;
+        race.Settings = settings.Race;
+        _laidOut = (race.Info.Version, race.Session.Kind);
+        var layout = settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
+        if (layout?.Name != Layout?.Name) _byButton.Clear();
+        Layout = layout;
         _screens = Screens.All();
+        var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
-            item.Settings = settings.Overlays.GetValueOrDefault(item.Overlay.Spec.Id) ?? new OverlaySettings();
-            var scale = ScaleAt(item.Settings.X, item.Settings.Y);
-            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, _fonts, scale, Context.Race.Info.Sim);
+            item.Settings = settings.Overlay(item.Overlay.Spec, layout);
+            var screen = Placement.Home(item.Settings, _screens, game);
+            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Overlay.Measure(Context, item.Style);
-            if (item.Settings.Width > 0) width = (int)(item.Settings.Width * scale);
-            if (item.Settings.Height > 0) height = (int)(item.Settings.Height * scale);
-            item.Place = Placement.KeepVisible(Placement.Resolve(item.Settings, Math.Max(8, width), Math.Max(4, height)), [.. _screens.Select(screen => screen.Area)]);
+            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Max(4, height));
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
     }
 
-    private float ScaleAt(int x, int y)
+    /// <summary>
+    /// The game, the session, the car and the classes decide which layout is used and how large tables are. A window that
+    /// changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// </summary>
+    private void FollowSession()
     {
-        foreach (var screen in _screens)
-            if (screen.Area.Contains(x, y)) return screen.Scale;
-        return _screens.Count > 0 ? _screens[0].Scale : 1;
+        var race = Context.Race;
+        if (_laidOut == (race.Info.Version, race.Session.Kind) || (race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
+        if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
+        Apply(_settings);
     }
 
     public void Step(double clock)
@@ -101,8 +122,7 @@ internal sealed class OverlayHost : IDisposable
         var step = (long)(clock * StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
-        // The classes and the game decide how large tables are. They are only known after the session has loaded.
-        if (Context.Race.Info.Version != _laidOut && !Context.Race.Frame.Player.Driving) Apply(_settings);
+        FollowSession();
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < _items.Count; i++)
         {
@@ -129,7 +149,7 @@ internal sealed class OverlayHost : IDisposable
 
     private bool ShouldShow(Item item)
     {
-        if (!item.Settings.On || item.Errors >= ErrorsBeforeOff) return false;
+        if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
         if (Hidden) return false;
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
@@ -149,7 +169,7 @@ internal sealed class OverlayHost : IDisposable
         now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
         try
         {
-            item.Overlay.Compose(Context, item.Style, now);
+            item.Overlay.Compose(_editing && Context.Race.Me < 0 && _sample is { } sample ? sample : Context, item.Style, now);
         }
         catch (Exception error)
         {
@@ -196,16 +216,18 @@ internal sealed class OverlayHost : IDisposable
     private Box SnapWhileDragging(OverlayWindow window, Box place)
     {
         if ((User32.GetAsyncKeyState(0x12) & 0x8000) != 0) return place;
-        var screen = _screens.Find(candidate => candidate.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary();
+        var screen = ScreenUnder(place);
         return Placement.Snap(place, screen.Area, [.. _items.Where(item => item.Window is { Visible: true } other && other != window).Select(item => item.Place)]);
     }
 
     private void Drop(Item item, Box place)
     {
-        var screen = _screens.Find(candidate => candidate.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary();
         item.Place = place;
-        Moved?.Invoke(item.Overlay.Spec.Id, place, screen.Area);
+        Moved?.Invoke(item.Overlay.Spec.Id, place, ScreenUnder(place));
     }
+
+    private Screen ScreenUnder(Box place) =>
+        _screens.Find(screen => screen.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary(_screens);
 
     public void Dispose()
     {

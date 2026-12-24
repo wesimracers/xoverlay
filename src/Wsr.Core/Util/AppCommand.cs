@@ -1,14 +1,17 @@
 namespace Wsr.Core.Util;
 
-/// <summary>Everything a button, the tray, the settings screen or a phone can ask the app to do.</summary>
+/// <summary>Everything a button, the tray or the settings screen can ask the app to do.</summary>
 public enum CommandKind : byte
 {
     None,
-    // Overlays. Argument: overlay id.
-    ToggleOverlay, ToggleAllOverlays, EditLayout, NextLayout,
+    // Overlays
+    /// <summary>Shows or hides one for now, also when it is off in the settings. Never stored, forgotten when the session or the layout changes. Argument: overlay id.</summary>
+    ToggleOverlay, ToggleAllOverlays, EditLayout,
+    /// <summary>Argument: name of the layout, "&lt;next&gt;", or empty for the automatic choice.</summary>
+    SwitchLayout,
     // Engineer
-    /// <summary>Held: listens while the button is down. The release arrives as <see cref="StopTalking"/>.</summary>
-    Talk, StopTalking, Mark, RepeatLast, QuietEngineer, ProveIt,
+    /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
+    Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
     /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage.</summary>
     QuickAsk,
     /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
@@ -17,6 +20,8 @@ public enum CommandKind : byte
     NextTestStep, BetterThanBefore, SameAsBefore, WorseThanBefore,
     // Chat. RecordReply: each press starts or stops, at most 30 seconds.
     RecordReply, SendReply, ReadChat,
+    /// <summary>Stops reading aloud at once and for ten minutes.</summary>
+    SilenceChat,
     // Protection
     ProtectionOff, ProtectionOn,
     // App
@@ -25,8 +30,12 @@ public enum CommandKind : byte
     SaveEvidence, StartRecording, StopRecording, Quit,
 }
 
-public readonly record struct AppCommand(CommandKind Kind, string Argument = "")
+/// <param name="Released">The button of a held command was let go.</param>
+public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
 {
+    /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
+    public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
+
     /// <summary>Text form for files, "toggle-overlay:relative". Unknown text gives <see cref="CommandKind.None"/>.</summary>
     public static AppCommand Parse(string text)
     {

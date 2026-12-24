@@ -23,7 +23,10 @@ public enum SpeakPlace : byte
 /// <summary>One AI service in one role.</summary>
 public sealed class ProviderChoice
 {
-    /// <summary>"openai", "openai-plan", "anthropic", "google", "xai", "windows" (voice only) or empty for none.</summary>
+    /// <summary>
+    /// "openai", "openai-plan", "anthropic", "google", "xai", "windows" (voice only), "none", or empty = automatic: the best
+    /// service for this job that the driver has a key for.
+    /// </summary>
     public string Provider = "";
     /// <summary>Empty = the recommended model of that provider.</summary>
     public string Model = "";
@@ -35,8 +38,10 @@ public sealed class EngineerSettings
     /// <summary>Which text of the one-time warning about game rules was accepted, 0 = none.</summary>
     public int WarningAccepted;
 
-    /// <summary>Who talks and listens.</summary>
+    /// <summary>Who talks. Windows is free and works at once; live voices cost money, so the driver chooses them himself.</summary>
     public ProviderChoice Voice = new() { Provider = "windows" };
+    /// <summary>Who listens: "openai", "google" or "xai". Empty = the voice itself, or the best service with a key. When nobody can, the talk button says so.</summary>
+    public ProviderChoice Ears = new();
     /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
     public string VoiceName = "";
     /// <summary>Thinks while driving: must be fast.</summary>
@@ -44,13 +49,13 @@ public sealed class EngineerSettings
     /// <summary>Thinks about strategy, setup and the debrief: may take longer.</summary>
     public ProviderChoice DeepBrain = new();
 
-    /// <summary>"en", "pt" or "es".</summary>
+    /// <summary>"en", "pt-BR", "pt-PT", "es-ES" or "es-419". Never without the country: voices, recognisers and number words differ.</summary>
     public string Language = "en";
     public Character Character = Character.CalmPro;
     public TalkLevel TalkLevel = TalkLevel.Normal;
     public SpeakPlace SpeakPlace = SpeakPlace.AfterCorner;
     /// <summary>Seconds after the corner before speech starts.</summary>
-    public float SpeakDelay = 1.5f;
+    public float SpeakDelay = 1;
     /// <summary>Keep the voice connected all the time instead of only when somebody talks. Faster and much more expensive.</summary>
     public bool StayConnected;
     /// <summary>Send driver names to the AI service. Off = car numbers only.</summary>

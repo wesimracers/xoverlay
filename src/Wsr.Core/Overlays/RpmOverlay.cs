@@ -15,9 +15,10 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "Tells you when to shift from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
+        FreeSize = (420, 12),
     };
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => ((int)(420 * style.Scale), (int)(12 * style.Scale));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
 
     public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Player.Rpm);
 
@@ -26,7 +27,7 @@ public sealed class RpmOverlay : Overlay
         var theme = style.Theme;
         var player = context.Race.Frame.Player;
         var shift = ShiftPoint(context);
-        var share = context.Editing ? 0.93f : player.Rpm / shift;
+        var share = player.Rpm / shift;
         var whole = new Box(0, 0, list.Width, list.Height);
         if (player.PitLimiter)
         {

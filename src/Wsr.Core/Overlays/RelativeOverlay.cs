@@ -102,7 +102,7 @@ public sealed class RelativeOverlay : Overlay
         var mine = row.Car == race.Me;
         var plate = ClassPlates.For(driver, style.Plates, ClassRank(race, driver.ClassId));
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
-        if (!mine && context.MarkedDrivers.Contains(driver.DriverId))
+        if (!mine && context.MarkedCars.Contains(row.Car))
             list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, theme.Caution, TextAlign.Center);
         Span<char> buffer = stackalloc char[24];
         var quiet = mine ? theme.Key : theme.Text;

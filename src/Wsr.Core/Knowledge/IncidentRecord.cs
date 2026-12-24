@@ -45,9 +45,12 @@ public sealed record IncidentRecord
     public IReadOnlyList<string> Chain { get; init; } = [];
 }
 
+/// <summary>What the bad passes at a place have in common, compared with the driver's other passes there.</summary>
+public enum Condition : byte { None, Wet, Damp, ColdTrack, HotTrack, HeadWind, TailWind, SideWind, WornTyres, ColdTyres, HeavyFuel, CloseTraffic, LateInStint, Kerb, FloorContact }
+
 /// <summary>A place where things keep happening to this driver.</summary>
 /// <param name="Count">Incidents plus close calls within the spot.</param>
 /// <param name="Sessions">In how many different sessions.</param>
 /// <param name="ByChance">Chance that a cluster like this is pure luck, 0..1. Above 0.05 it is only "happened here before".</param>
-/// <param name="Condition">What these cases had in common compared with the driver's other passes, or empty.</param>
-public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, string Condition, float ConditionStrength);
+/// <param name="Strength">How many times more often it happens under this condition than without it, NaN without a condition.</param>
+public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength);
