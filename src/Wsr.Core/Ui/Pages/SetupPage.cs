@@ -1,0 +1,210 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Setup;
+
+namespace Wsr.Core.Ui.Pages;
+
+/// <summary>
+/// The setup lab: plan an evening, be led through it, keep setups apart, see what is proven. While a test runs, the next
+/// step stands there in large letters, because the driver reads it from the seat and answers with his wheel.
+/// </summary>
+public sealed partial class SetupPage : Page
+{
+    private enum Tab : byte { Test, Setups, Results }
+
+    private Tab _tab;
+
+    public override string Title => "Setup";
+    public override int Icon => Shapes.Wrench;
+    public override double RefreshEvery => 0.5;
+
+    public override void Draw(Ui ui, IAppModel app)
+    {
+        var lab = app.Service<SetupLab>();
+        var view = lab.View;
+        // The rest of the page is no setting that somebody could look for.
+        if (ui.Filter.Length > 0)
+        {
+            DrawBought(ui, app, lab);
+            DrawKept(ui, app);
+            return;
+        }
+        ui.PageTitle("Setup");
+        if (view.Place is not { } place)
+        {
+            ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
+            ui.Space();
+            DrawBought(ui, app, lab);
+            DrawKept(ui, app);
+            return;
+        }
+        DrawPlace(ui, lab, view, place);
+        DrawTabs(ui);
+        if (view.GarageNews is var (more, gone) && more.Count + gone.Count > 0) ui.Notice(NewsOf(more, gone), UiTheme.Warn, Shapes.Info);
+        switch (_tab)
+        {
+            case Tab.Setups: DrawSetups(ui, app, lab, view); break;
+            case Tab.Results: DrawResults(ui, lab, view); break;
+            default:
+                if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
+                else if (view.Trial is { } trial) DrawTrial(ui, lab, view, trial);
+                else DrawPlan(ui, app, lab, view);
+                break;
+        }
+    }
+
+    private static void DrawPlace(Ui ui, SetupLab lab, LabView view, LabPlace place)
+    {
+        if (view.Places.Count < 2 || view.Test is { Phase: not TestPhase.Done })
+        {
+            ui.Paragraph(NameOf(place), UiTheme.Soft);
+            ui.Space(8);
+            return;
+        }
+        var line = ui.Take(ui.Px(42));
+        if (ui.ChoiceAt(new Box(line.X, line.Y, Math.Min(line.Width, ui.Px(520)), ui.Px(32)), "Car and track", ref place, [.. view.Places.Select(known => (known, NameOf(known)))])) Ask(ui, () => lab.Show(place));
+    }
+
+    private static string NameOf(LabPlace place) => $"{place.CarName}, {place.TrackName}";
+
+    private void DrawTabs(Ui ui)
+    {
+        var line = ui.Take(ui.Px(42));
+        ui.List.Fill(new Box(line.X, line.Bottom - ui.Px(1), line.Width, ui.Px(1)), UiTheme.Border);
+        var x = line.X;
+        foreach (var tab in Enum.GetValues<Tab>())
+        {
+            var box = new Box(x, line.Y, ui.ButtonWidth(tab.ToString(), -1) + ui.Px(8), ui.Px(34));
+            if (ui.ButtonAt(box, tab.ToString(), ButtonLook.Quiet)) (_tab, _) = (tab, ui.Changed());
+            if (tab == _tab) ui.List.Fill(new Box(box.X + ui.Px(8), line.Bottom - ui.Px(3), box.Width - ui.Px(16), ui.Px(3)), UiTheme.Accent, ui.Px(1.5f));
+            x = box.Right + ui.Px(4);
+        }
+        ui.Space(14);
+    }
+
+    private static string NewsOf(IReadOnlyList<string> more, IReadOnlyList<string> gone)
+    {
+        var what = new[] { more.Count > 0 ? $"new: {Names(more)}" : "", gone.Count > 0 ? $"gone: {Names(gone)}" : "" }.Where(part => part.Length > 0);
+        return $"An update has changed the garage of this car ({string.Join("; ", what)}). What older setups have proven is only half believed.";
+
+        static string Names(IReadOnlyList<string> names) => string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" and {names.Count - 3} more" : "");
+    }
+
+    /// <summary>The lab works on another thread, so what a click has changed is seen a moment later.</summary>
+    private static void Ask(Ui ui, Action job)
+    {
+        job();
+        ui.Changed();
+        ui.WakeIn(0.1);
+    }
+
+    // ---- words and numbers ----
+
+    /// <summary>As large as it fits in one line.</summary>
+    private static void Headline(Ui ui, string text, float largest = 44)
+    {
+        var font = ui.Big(20);
+        foreach (var size in (ReadOnlySpan<float>)[44, 38, 32, 26, 22])
+        {
+            if (size > largest || ui.Big(size) is var fitting && fitting.Measure(text) > ui.Width) continue;
+            font = fitting;
+            break;
+        }
+        ui.List.Text(ui.Take((int)(font.Size * 1.45f)), text, font, UiTheme.Strong);
+    }
+
+    private static string WordsOf(Verdict verdict) => verdict switch
+    {
+        Verdict.TooEarly => "Too early to say",
+        Verdict.NotComparable => "Not a fair comparison",
+        Verdict.NoRealDifference => "No real difference",
+        Verdict.LeaningBetter => "Leaning better",
+        Verdict.LikelyBetter => "Likely better",
+        Verdict.ProvenBetter => "Proven better",
+        Verdict.LeaningWorse => "Leaning worse",
+        Verdict.LikelyWorse => "Likely worse",
+        _ => "Proven worse",
+    };
+
+    /// <summary>"About 0.12 s a lap faster. In 9 of 10 cases it is between 0.05 slower and 0.31 faster."</summary>
+    private static string SizeOf(Evidence found, bool isCorner = false)
+    {
+        if (float.IsNaN(found.Gain)) return "There is no number yet: drive both in the same session.";
+        return $"About {Seconds(found.Gain)}{(isCorner ? "" : " a lap")} {(found.Gain > 0 ? "faster" : "slower")}{(isCorner ? " in this corner" : "")}. In 9 of 10 cases it is between {Side(found.Low)} and {Side(found.High)}.";
+
+        static string Side(float seconds) => $"{MathF.Abs(seconds):0.00} {(seconds < 0 ? "slower" : "faster")}";
+    }
+
+    private static string Seconds(float seconds) => $"{MathF.Abs(seconds):0.00} s";
+
+    private static string WhyOf(Evidence found) => found.Doubt switch
+    {
+        Doubt.TooFewSwitches => "Going back and forth once more tells more than extra laps.",
+        Doubt.OtherWeather => "The track was much warmer or colder for one of them.",
+        Doubt.OtherTyres => "They were driven on different tyres.",
+        Doubt.OtherFuel => "One of them had over ten litres more fuel. Start every run with the same amount.",
+        Doubt.Traffic => "Most laps were lost behind other cars.",
+        Doubt.StillLearning => $"You were still getting faster yourself, and that hides it. {Missing(found)}",
+        Doubt.LapsVaryTooMuch => $"Your laps vary too much today to see small differences. {Missing(found)}",
+        Doubt.OlderGame => "Most of these laps are from before the last large update of the game, so they count only half.",
+        Doubt.TooFewLaps => Missing(found),
+        _ => "",
+    };
+
+    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
+
+    private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
+
+    // ---- pictures ----
+
+    /// <summary>Half the width of the scale. One for all ranges below each other, so that they can be compared.</summary>
+    private static float MostOf(IEnumerable<Evidence> found) => Math.Max(0.3f, found.SelectMany(one => new[] { MathF.Abs(one.Low), MathF.Abs(one.High) }).Where(float.IsFinite).DefaultIfEmpty(0).Max() * 1.05f);
+
+    /// <summary>
+    /// Where the truth probably lies, on a line from slower to faster, with the best guess as a dot. Grey as long as it could
+    /// be either. The side says better or worse, the colour only repeats it.
+    /// </summary>
+    private static void DrawRange(Ui ui, Box line, Evidence found, float most)
+    {
+        var middle = line.Y + (line.Height / 2);
+        ui.List.Fill(new Box(line.X, middle - ui.Px(1), line.Width, ui.Px(2)), UiTheme.Border);
+        ui.List.Fill(new Box(X(0) - ui.Px(1), middle - ui.Px(9), ui.Px(2), ui.Px(18)), UiTheme.InputBorder);
+        if (float.IsNaN(found.Gain)) return;
+        var color = found.Verdict switch
+        {
+            Verdict.LeaningBetter or Verdict.LikelyBetter or Verdict.ProvenBetter => UiTheme.Accent,
+            Verdict.LeaningWorse or Verdict.LikelyWorse or Verdict.ProvenWorse => UiTheme.Bad,
+            _ => UiTheme.Soft,
+        };
+        ui.List.Fill(Box.FromEdges(X(found.Low), middle - ui.Px(4), X(found.High), middle + ui.Px(4)), color.WithAlpha(0.45f), ui.Px(4));
+        var dot = new Box(X(found.Gain) - ui.Px(6), middle - ui.Px(6), ui.Px(12), ui.Px(12));
+        ui.List.Fill(dot.Inset(-ui.Px(2)), UiTheme.Card, ui.Px(8));
+        ui.List.Fill(dot, color, ui.Px(6));
+
+        int X(float seconds) => line.X + ui.Px(8) + (int)((line.Width - ui.Px(16)) * (Math.Clamp(seconds / most, -1, 1) + 1) / 2);
+    }
+
+    /// <summary>What the two ends of the ranges mean.</summary>
+    private static void DrawScale(Ui ui, Box line, float most)
+    {
+        ui.List.Text(line, $"{most:0.0} s slower", ui.Small, UiTheme.Soft);
+        ui.List.Text(line, "the same", ui.Small, UiTheme.Soft, TextAlign.Center);
+        ui.List.Text(line, $"{most:0.0} s faster", ui.Small, UiTheme.Soft, TextAlign.Right);
+    }
+
+    /// <summary>The evening from top to bottom: what is done, what is on, what comes.</summary>
+    /// <param name="at">The run that is on, -1 before the first.</param>
+    private static void DrawRuns(Ui ui, IReadOnlyList<Contender> runs, Contender first, int at)
+    {
+        for (var i = 0; i < runs.Count; i++)
+        {
+            var line = ui.Take(ui.Px(30));
+            if (i == at) ui.List.Fill(line.Inset(-ui.Px(8), 0), UiTheme.Selection, ui.Px(5));
+            var mark = line with { Width = ui.Px(20) };
+            if (i < at) ui.List.Shape(mark.Inset(ui.Px(2), (line.Height - ui.Px(16)) / 2), Shapes.Check, UiTheme.Accent);
+            else ui.List.Text(mark, $"{i + 1}", ui.Small, i == at ? UiTheme.Strong : UiTheme.Soft, TextAlign.Center);
+            ui.List.Text(Box.FromEdges(mark.Right + ui.Px(10), line.Y, line.Right, line.Bottom), runs[i].Name, i == at ? ui.BodyBold : ui.Body, i == at ? UiTheme.Strong : i < at || runs[i] == first ? UiTheme.Soft : UiTheme.Text);
+        }
+    }
+}

@@ -1,9 +1,7 @@
-using System.Buffers.Binary;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Wsr.Core.Games.RFactor2;
 using Wsr.Core.Model;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Games.Lmu;
@@ -105,13 +103,8 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         return int.TryParse(digits < 0 ? text : text.AsSpan(0, digits), out var degrees) && degrees > 0 ? double.DegreesToRadians(degrees) : double.NaN;
     }
 
-    /// <summary>From the positions, not from the texts: those are in the language of the game.</summary>
-    internal static long PrintOf(SetupSheet? setup)
-    {
-        if (setup is null) return 0;
-        var text = string.Join('\n', setup.Positions.Where(item => !SvmFile.IsRaceChoice(item.Key)).OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => $"{item.Key}={item.Value.Now}"));
-        return Math.Max(1, BinaryPrimitives.ReadInt64LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(text))) & long.MaxValue);
-    }
+    /// <summary>The number by which the setup lab knows it too.</summary>
+    internal static long PrintOf(SetupSheet? setup) => setup is null ? 0 : SetupReader.PrintOf(setup);
 
     private sealed record Head(DateTimeOffset At, DateTimeOffset Began, string Track, string Car, string Kind, SetupSheet? Setup)
     {
