@@ -193,6 +193,74 @@ public sealed class GarageRaceTests : IDisposable
         Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
     }
 
+    // ---- questions on another day ----
+
+    private RadioSetup Reader(IBrain brain) => new(new EngineerParts(new(null, "", ""), new(brain, "deep", ""), new(null, "", ""), new(null, "", ""), new(null, "", ""), ""), new Mute(), _settings.Engineer, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false));
+
+    [Fact]
+    public async Task On_another_day_any_lap_and_any_rival_of_a_race_can_be_asked_about()
+    {
+        Race();
+        Run(200);
+        var session = _memory.Newest(1)[0];
+        Assert.NotNull(_memory.RecordingOf(session));
+        using var talk = new PastRaceTalk(_memory);
+        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}, and lap nine took {me_laps.lap_9_time}."]);
+        var answer = await talk.AskAsync(session, "What was my best lap?", Reader(brain));
+        // As something to read: numbers in digits.
+        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9], and lap 9 took 1:[0-9]{2}\\.[0-9]\\.$", answer);
+        Assert.Contains("rival_1", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("is over", brain.LastRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
+        // The next question goes on with the same talk, and the race is not read again.
+        File.Delete(_memory.RecordingOf(session)!);
+        Assert.Matches("1:[0-9]{2}", await talk.AskAsync(session, "And again?", Reader(new Planned(["""tool:list_laps {"car":"me","count":3}""", "It was {me_laps.best_lap_time}."]))));
+    }
+
+    [Fact]
+    public async Task Without_a_recording_the_numbers_have_to_do_and_what_they_do_not_know_he_does_not_say()
+    {
+        Race();
+        Run(200);
+        var session = _memory.Newest(1)[0];
+        File.Delete(_memory.RecordingOf(session)!);
+        using var talk = new PastRaceTalk(_memory);
+        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap five was a disaster, 2:31.7."]);
+        var answer = await talk.AskAsync(session, "How was lap three?", Reader(brain));
+        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\.$", answer);
+        Assert.Contains("there is none any more", brain.LastRequest, StringComparison.Ordinal);
+        // Nothing at all to say: then he says that.
+        Assert.Contains((await talk.AskAsync(session, "Who was at fault?", Reader(new Planned(["Number 38 hit you on purpose.", "It was number 38."])))).TrimEnd('.'), new[] { "I don't know that", "I can't tell you that" });
+    }
+
+    [Fact]
+    public async Task When_he_begins_to_drive_a_question_about_an_old_race_ends()
+    {
+        Race();
+        Run(200);
+        using var talk = new PastRaceTalk(_memory);
+        var asked = talk.AskAsync(_memory.Newest(1)[0], "How was it?", Reader(new Silent()));
+        await Task.Delay(300);
+        Assert.False(asked.IsCompleted);
+        talk.Tidy(drives: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+    }
+
+    /// <summary>Its service never answers.</summary>
+    private sealed class Silent : IBrain
+    {
+        public string Provider => "silent";
+        public IReadOnlyList<string> Recommended(bool quick) => [];
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
+        public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
+
+        public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop)
+        {
+            await Task.Delay(Timeout.Infinite, stop);
+            yield break;
+        }
+    }
+
     /// <summary>A brain that always writes the same, and remembers what it was given.</summary>
     private sealed class Pen(string text) : IBrain
     {

@@ -187,47 +187,47 @@ public sealed class GarageBrainTests
 
         public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop) => Task.FromResult(question(race));
     }
+}
 
-    /// <summary>Says or asks what the test has planned, one after the other: "tool:name {arguments}" is a look-up or a form.</summary>
-    private sealed class Planned(string[] rounds) : IBrain
+/// <summary>Says or asks what the test has planned, one after the other: "tool:name {arguments}" is a look-up or a form.</summary>
+internal sealed class Planned(string[] rounds) : IBrain
+{
+    private int _round;
+
+    /// <summary>Everything it was given with the last request.</summary>
+    public string LastRequest { get; private set; } = "";
+    public string Provider => "planned";
+    public IReadOnlyList<string> Recommended(bool quick) => [];
+    public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
+    public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
+
+    public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
-        private int _round;
-
-        /// <summary>Everything it was given with the last request.</summary>
-        public string LastRequest { get; private set; } = "";
-        public string Provider => "planned";
-        public IReadOnlyList<string> Recommended(bool quick) => [];
-        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
-        public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
-
-        public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
+        await Task.Yield();
+        LastRequest = string.Join('\n', request.History.Select(item => item switch { RaceFacts facts => facts.Json, ToolAnswered answer => answer.ResultJson, _ => "" }));
+        var next = rounds[Math.Min(_round++, rounds.Length - 1)];
+        if (next.StartsWith("tool:", StringComparison.Ordinal) && request.MayLookUp)
         {
-            await Task.Yield();
-            LastRequest = string.Join('\n', request.History.Select(item => item switch { RaceFacts facts => facts.Json, ToolAnswered answer => answer.ResultJson, _ => "" }));
-            var next = rounds[Math.Min(_round++, rounds.Length - 1)];
-            if (next.StartsWith("tool:", StringComparison.Ordinal) && request.MayLookUp)
-            {
-                var space = next.IndexOf(' ', StringComparison.Ordinal);
-                yield return new BrainDone(StopReason.NeedsTools, new BrainTurn(request.CacheKey, request.Model, "", [new ToolCall($"c{_round}", next[5..space], next[(space + 1)..])], default));
-                yield break;
-            }
-            yield return new BrainText(next);
-            yield return new BrainDone(StopReason.Finished, new BrainTurn(request.CacheKey, request.Model, next, [], default));
-        }
-    }
-
-    private sealed class Mute : ITextToSpeech
-    {
-        public string Provider => "windows";
-        public int SampleRate => 24_000;
-        public IReadOnlyList<VoiceInfo> Voices => [];
-        public bool Exact => true;
-        public TimeSpan LeadTime => TimeSpan.Zero;
-
-        public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
-        {
-            await Task.CompletedTask;
+            var space = next.IndexOf(' ', StringComparison.Ordinal);
+            yield return new BrainDone(StopReason.NeedsTools, new BrainTurn(request.CacheKey, request.Model, "", [new ToolCall($"c{_round}", next[5..space], next[(space + 1)..])], default));
             yield break;
         }
+        yield return new BrainText(next);
+        yield return new BrainDone(StopReason.Finished, new BrainTurn(request.CacheKey, request.Model, next, [], default));
+    }
+}
+
+internal sealed class Mute : ITextToSpeech
+{
+    public string Provider => "windows";
+    public int SampleRate => 24_000;
+    public IReadOnlyList<VoiceInfo> Voices => [];
+    public bool Exact => true;
+    public TimeSpan LeadTime => TimeSpan.Zero;
+
+    public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
+    {
+        await Task.CompletedTask;
+        yield break;
     }
 }

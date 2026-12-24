@@ -137,7 +137,7 @@ internal static class RaceStory
             case "stops":
                 foreach (var stop in all.List("pitVisits").Take(12))
                 {
-                    sheet.Block($"stop_on_lap_{(int)Number(stop, "lap")}");
+                    sheet.Block($"stop_on_lap_{(int)Number(stop, "lap")}").Add("lap", Number(stop, "lap"), FactKind.LapNumber);
                     Copy(sheet, stop, ("laneSeconds", "lane", FactKind.Seconds), ("standingSeconds", "standing", FactKind.Seconds), ("fromPitEntryToStandingSeconds", "way_to_the_box", FactKind.Seconds), ("standingAfterTheWorkSeconds", "late_go", FactKind.Seconds), ("fuelAddedLitres", "add", FactKind.Litres));
                     if (stop.Text("tyreAfter") is { Length: > 0 } tyre) sheet.Word("new_tyres", stop.At("newTyres").ValueKind == JsonValueKind.True ? tyre : "no");
                     if (stop.At("driveThrough").ValueKind == JsonValueKind.True) sheet.Word("was", "a drive-through");
@@ -153,7 +153,7 @@ internal static class RaceStory
             default:
                 foreach (var lap in all.List("laps").Where(lap => Number(lap, "lap") >= from).Take(count))
                 {
-                    sheet.Block($"lap_{(int)Number(lap, "lap")}");
+                    sheet.Block($"lap_{(int)Number(lap, "lap")}").Add("number", Number(lap, "lap"), FactKind.LapNumber);
                     Copy(sheet, lap, ("seconds", "time", FactKind.LapTime), ("tyreLaps", "tyres_used", FactKind.Laps), ("fuelUsedLitres", "fuel_used", FactKind.Litres), ("trafficSecondsEstimated", "lost_in_traffic", FactKind.Seconds));
                     if (lap.Text("marks") is { Length: > 0 } marks) sheet.Word("marks", marks);
                 }
