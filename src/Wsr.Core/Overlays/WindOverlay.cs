@@ -41,7 +41,7 @@ public sealed class WindOverlay : Overlay
         if (style.SeeThrough) list.Fill(whole, theme.Glass, IsLine(style) ? list.Height / 2f : 3 * style.Unit);
         Remember(race.Weather.HeadWind, race.Weather.SideWind, race.Frame.Weather.WindSpeed);
         var strong = race.Weather.WindMatters;
-        var (ink, quiet) = (strong ? theme.Key : theme.Label, strong ? theme.Text : theme.Off);
+        var (ink, quiet) = (strong ? theme.Key : theme.Label, strong ? theme.Text : theme.Label);
         var word = float.IsNaN(_from) ? "WIND" : MathF.Abs(_from) < FromAhead ? "HEAD" : MathF.Abs(_from) > MathF.PI - FromAhead ? "TAIL" : _from < 0 ? "FROM LEFT" : "FROM RIGHT";
         Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
         var speed = float.IsNaN(_speed) ? Format.Missing : Format.Number(number, style.Units.Speed(_speed));
@@ -57,7 +57,7 @@ public sealed class WindOverlay : Overlay
         var radius = Radius(style);
         var (x, y) = (list.Width / 2, radius + style.Unit);
         var car = (int)(radius * 1.05f);
-        list.Shape(new Box(x - (car / 2), y - (car / 2), car, car), Car, quiet);
+        list.Shape(new Box(x - (car / 2), y - (car / 2), car, car), Car, strong ? theme.Text : theme.Off);
         if (!float.IsNaN(_from))
         {
             // The arrow stands where the wind comes from and points at the car.

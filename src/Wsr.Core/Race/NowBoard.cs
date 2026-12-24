@@ -15,7 +15,7 @@ public enum NowKind : byte
     PitLane,
     /// <summary>The plan says so, or the tank does not last another lap. Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
     BoxThisLap,
-    /// <summary>Cars that the player meets. Count = how many together, Value = how many classes among them.</summary>
+    /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
     SlowerAhead,
     /// <summary>Place = where the stretch begins, Value = lap fraction where it ends, Count = cars that felt it. Seconds 0 = in it.</summary>
@@ -207,7 +207,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
 
     private bool Meets(NowKind kind, in TrafficItem item, out NowTopic topic)
     {
-        topic = NowTopic.None with { Kind = kind, Car = item.Car, Count = item.GroupSize, Seconds = MathF.Round(item.MeetsIn), Place = item.PlaceSure ? Race.Track.PlaceAt(item.MeetsAt) : default, Value = 1, Trust = Trust.Estimated };
+        topic = NowTopic.None with { Kind = kind, Car = item.Car, Count = item.GroupSize, Seconds = MathF.Round(item.MeetsIn), Place = item.PlaceSure ? Race.Track.PlaceAt(item.MeetsAt) : default, Value = item.Mixed ? 2 : 1, Trust = Trust.Estimated };
         return true;
     }
 
