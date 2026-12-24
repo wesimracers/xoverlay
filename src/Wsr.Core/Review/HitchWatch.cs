@@ -166,6 +166,6 @@ public sealed class HitchWatch
         if (background >= longInBackground) return (OwnWork.InBackground, background);
         // A voice, a page for the stream: other threads work too.
         if (processor >= Math.Max(muchWork, _usualWork * 2)) return (OwnWork.InBackground, processor);
-        return (longest < idle && processor < idle ? OwnWork.Asleep : OwnWork.AsAlways, longest);
+        return (Math.Max(longest, painting) < idle && processor < idle ? OwnWork.Asleep : OwnWork.AsAlways, longest);
     }
 }

@@ -74,7 +74,7 @@ public sealed class AfterRacePage : Page
 
     private void DrawRace(Ui ui, IAppModel app, IPastRaces memory, SessionRecord race)
     {
-        var bill = race.Bills.FirstOrDefault(one => KeyOf(one) == _against) ?? race.Bills.FirstOrDefault();
+        var bill = race.Bills.FirstOrDefault(one => KeyOf(one) == _against) ?? (race.Bills is [var usual, ..] ? usual : null);
         DrawResult(ui, race);
         if (bill is not null) DrawBill(ui, memory, race, bill);
         var wide = ui.Width >= ui.Px(760);
@@ -155,7 +155,7 @@ public sealed class AfterRacePage : Page
     {
         var top = ui.Rest;
         using var card = ui.Card("Where the time went");
-        var against = new Box(top.Right - ui.Px(16 + 236), top.Y + ui.Px(12), ui.Px(236), ui.Px(32));
+        var against = new Box(top.Right - ui.Px(16 + 300), top.Y + ui.Px(12), ui.Px(300), ui.Px(32));
         var other = KeyOf(bill);
         if (race.Bills.Count < 2) ui.List.Text(against with { X = against.X - ui.Px(60), Width = against.Width + ui.Px(60) }, $"against {NameOf(bill)}", ui.Body, UiTheme.Soft, TextAlign.Right);
         else
@@ -228,22 +228,21 @@ public sealed class AfterRacePage : Page
         DrawPlaces(ui, bill, ui.Take(ui.Px(22)));
     }
 
-    /// <summary>The ends of the lap, and under the worst columns what people call these places.</summary>
+    /// <summary>Under the worst columns what people call these places, and the ends of the lap where there is room.</summary>
     private static void DrawPlaces(Ui ui, RaceBill bill, Box line)
     {
-        const string start = "start", end = "finish";
-        ui.List.Text(line, start, ui.Small, UiTheme.Soft);
-        ui.List.Text(line, end, ui.Small, UiTheme.Soft, TextAlign.Right);
-        var gap = ui.Px(12);
-        List<(int From, int Until)> taken = [(line.X, line.X + (int)ui.Small.Measure(start) + gap), (line.Right - (int)ui.Small.Measure(end) - gap, line.Right)];
-        foreach (var place in bill.Places)
+        var taken = new List<(int From, int Until)>(4);
+        foreach (var place in bill.Places) Write(SessionNumbers.WordsFor(place) ?? $"{place.Fraction * 100:F0} %", place.Fraction, UiTheme.Text);
+        Write("start", 0, UiTheme.Soft);
+        Write("finish", 1, UiTheme.Soft);
+
+        void Write(string words, float at, Rgba ink)
         {
-            var words = SessionNumbers.WordsFor(place) ?? $"{place.Fraction * 100:F0} %";
-            var width = (int)ui.Small.Measure(words) + 2;
-            var from = Math.Clamp(line.X + (int)(line.Width * place.Fraction) - (width / 2), line.X, line.Right - width);
-            if (taken.Exists(other => from < other.Until + gap && other.From < from + width + gap)) continue;
+            var (width, gap) = ((int)ui.Small.Measure(words) + 2, ui.Px(12));
+            var from = Math.Clamp(line.X + (int)(line.Width * at) - (width / 2), line.X, line.Right - width);
+            if (taken.Exists(other => from < other.Until + gap && other.From < from + width + gap)) return;
             taken.Add((from, from + width));
-            ui.List.Text(new Box(from, line.Y, width, line.Height), words, ui.Small, UiTheme.Text);
+            ui.List.Text(new Box(from, line.Y, width, line.Height), words, ui.Small, ink);
         }
     }
 
@@ -258,19 +257,20 @@ public sealed class AfterRacePage : Page
         {
             var said = call.HeldBack.Length == 0;
             var row = OnLap(ui, call.Lap, call.Words, said ? UiTheme.Text : UiTheme.Soft, !said ? $"Held back: {call.HeldBack}" : call.Right == false ? call.Off : "");
-            if (call.Right is not { } right) continue;
+            if (call.Right is not { } right || row.Intersect(ui.List.Clip).IsEmpty) continue;
             var mark = new Box(row.Right - ui.Px(18), row.Y + ui.Px(2), ui.Px(16), ui.Px(16));
             ui.List.Shape(mark, right ? Shapes.Check : Shapes.Cross, right ? UiTheme.Good : UiTheme.Bad);
             ui.Describe(ui.Id($"{call.Lap} {call.Words}"), UiRole.Text, right ? "was right" : "was wrong", mark, focusable: false);
         }
     }
 
-    /// <summary>One line of a list that goes by laps. A long text makes it higher.</summary>
+    /// <summary>One line of a list that goes by laps. A long text makes it higher. A day of racing has hundreds: only those in sight are drawn.</summary>
     private static Box OnLap(Ui ui, int lap, string text, Rgba ink, string note = "")
     {
         var left = ui.Px(66);
         var width = ui.Width - left - ui.Px(28);
         var row = ui.Take((ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (note.Length > 0 ? ui.CountLines(note, ui.Small, width) * ui.Px(18) : 0) + ui.Px(8));
+        if (row.Intersect(ui.List.Clip).IsEmpty) return row;
         using (ui.Column(row with { Width = left })) ui.Paragraph($"Lap {lap}", UiTheme.Soft);
         using (ui.Column(new Box(row.X + left, row.Y, width, row.Height)))
         {

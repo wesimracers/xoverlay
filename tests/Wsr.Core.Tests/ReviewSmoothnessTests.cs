@@ -41,6 +41,7 @@ public sealed class ReviewSmoothnessTests
     [InlineData(1f, 1f, 0f, 12f, 16f, "One hitch, on lap 4, while this app was tidying up its memory.")]
     [InlineData(2f, 2f, 5f, 0f, 16f, "One hitch, on lap 4. This app did no more than always.")]
     [InlineData(0.1f, 0f, 0f, 0f, 0f, "One hitch, on lap 4. This app was asleep.")]
+    [InlineData(0.4f, 9f, 0f, 0f, 0f, "One hitch, on lap 4. This app did no more than always.")]
     [InlineData(180f, 178f, 0f, 0f, 16f, "One hitch, on lap 4. This app was held up too.")]
     public void It_says_so_when_we_were_busy_ourselves(float step, float painting, float files, float cleanUp, float processor, string line)
     {
@@ -220,7 +221,7 @@ public sealed class ReviewSmoothnessTests
         [
             new(3, "Three GTPs, nine seconds.", "", true), new(9, "Hold.", "", null), new(41, "Fuel for twelve laps.", "", false, "1.2 laps off", 1.2f), new(50, "P four stops soon.", "", false, "4 laps off", 1.1f), new(51, "Slippery.", "something newer took its place", null),
         ];
-        Assert.Equal("4 calls. 3 could be checked, 1 was right. The worst, on lap 41, was 1.2 laps off. 1 was held back.", CallNote.Sum(calls));
+        Assert.Equal("4 calls. 3 could be checked, 1 was right. The worst was on lap 41: \"Fuel for twelve laps.\" It was 1.2 laps off. 1 was held back.", CallNote.Sum(calls));
         Assert.Equal("He said nothing on his own. 1 was held back.", CallNote.Sum(calls[4..]));
         Assert.Equal("One call. It was right.", CallNote.Sum(calls[..1]));
         Assert.Equal("One call.", CallNote.Sum(calls[1..2]));
