@@ -139,7 +139,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
         Post(now =>
         {
             _now = turn;
-            Hush("Stop talking now. Speak again when you get the next text.", now);
+            Interrupt("Stop talking now. Speak again when you get the next text.", now);
         });
         return default;
     }
@@ -389,7 +389,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     private void Pressed(int turn, long from, double now)
     {
         (_now, _down, _sent) = (turn, true, from);
-        Hush("The driver wants to talk. Stop talking now and listen.", now);
+        Interrupt("The driver wants to talk. Stop talking now and listen.", now);
         _question = new Question($"q{++_numbers}", from, now);
         // After an outage this must not wait for the slow rhythm of the tries before.
         (_failures, _tryAgain) = (0, now);
@@ -558,5 +558,16 @@ internal sealed class LiveTalk : ILiveVoiceSession
         if (_speech.Owes || _speech.IsLoud(now)) _line?.Append("instructions", NextId(), null, order);
         Remember(driver: false, _speech.Text.Length > 0 ? $"{_speech.Text} (interrupted)" : "");
         _speech.Forget();
+    }
+
+    /// <summary>
+    /// The driver wants nothing more of it. What it was already given to say could still come in the middle of the next answer, and only a
+    /// new line knows nothing of it. That one is built while he talks.
+    /// </summary>
+    private void Interrupt(string order, double now)
+    {
+        var owes = _speech.Owes;
+        Hush(order, now);
+        if (owes && _line is { } line) LoseLine(line, now);
     }
 }
