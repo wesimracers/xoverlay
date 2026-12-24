@@ -16,10 +16,10 @@ internal sealed unsafe class HotKeys : IDisposable
     private const nuint ReleaseTimer = 1;
     private static HotKeys? _instance;
     private readonly Action<InputId, bool> _pressed;
-    /// <summary>Windows knows each of them by <see cref="InputId.Code"/>.</summary>
-    private readonly HashSet<InputId> _registered = [];
+    private readonly Dictionary<int, InputId> _registered = [];
     private readonly List<InputId> _held = [];
     private readonly nint _window;
+    private int _lastId;
 
     /// <param name="pressed">Called on this thread with true for the press and false for the release.</param>
     public HotKeys(Action<InputId, bool> pressed)
@@ -39,25 +39,29 @@ internal sealed unsafe class HotKeys : IDisposable
 
     public void Use(IReadOnlyList<InputId> keys)
     {
-        const uint once = 0x4000;
-        foreach (var key in _registered.Except(keys).ToArray())
+        foreach (var (id, key) in _registered.ToArray())
         {
-            InputApi.UnregisterHotKey(_window, key.Code);
-            _registered.Remove(key);
+            if (keys.Contains(key)) continue;
+            InputApi.UnregisterHotKey(_window, id);
+            _registered.Remove(id);
         }
+        var taken = new List<InputId>();
         foreach (var key in keys)
         {
+            const uint once = 0x4000;
+            if (_registered.ContainsValue(key)) continue;
             var modifiers = (key.Mods.HasFlag(KeyMods.Alt) ? 1u : 0) | (key.Mods.HasFlag(KeyMods.Ctrl) ? 2u : 0) | (key.Mods.HasFlag(KeyMods.Shift) ? 4u : 0) | (key.Mods.HasFlag(KeyMods.Win) ? 8u : 0);
-            if (!_registered.Contains(key) && InputApi.RegisterHotKey(_window, key.Code, modifiers | once, (uint)key.Plain.Code)) _registered.Add(key);
+            _lastId = (_lastId + 1) & 0x3FFF;
+            if (InputApi.RegisterHotKey(_window, _lastId, modifiers | once, (uint)key.Plain.Code)) _registered[_lastId] = key;
+            else taken.Add(key);
         }
-        Taken = [.. keys.Except(_registered)];
+        Taken = taken;
     }
 
     private void Receive(uint message, nuint w)
     {
         const uint hotKey = 0x312, releaseCheckMilliseconds = 30;
-        var key = new InputId(InputKind.Key, (int)w);
-        if (message == hotKey && _registered.Contains(key))
+        if (message == hotKey && _registered.TryGetValue((int)w, out var key))
         {
             if (_held.Contains(key)) return;
             _held.Add(key);

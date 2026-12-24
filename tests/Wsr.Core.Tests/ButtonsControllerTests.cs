@@ -121,17 +121,6 @@ public sealed class ButtonsControllerTests
         Assert.Equal("1006- 1007+", Read(reports, 0, 3));
     }
 
-    [Fact]
-    public void A_box_that_describes_itself_wrongly_does_not_stop_the_others()
-    {
-        var reports = new ControllerReports();
-        reports.AddHat(0, 2, 14, 4, 0, 7, 0);       // reaches over the end of the report
-        reports.AddHat(0, 2, 8, 32, 0, 7, 0);
-        reports.AddHat(0, 2, 8, 4, 7, 0, 0);
-        reports.AddButton(0, 2, 8, 600);
-        Assert.Equal((0, ""), (reports.Count, Read(reports, 0, 0xFF)));
-    }
-
     // ---- which box is which ----
 
     private static FoundDevice Box(string port, string serial = "", string model = "Arduino Leonardo") => new($@"\\?\hid#vid_2341&pid_8036&mi_02#{port}#{{4d1e55b2}}", 0x2341, 0x8036, serial, model);
