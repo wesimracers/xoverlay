@@ -42,7 +42,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
                                                           +--> recorder, knowledge store (background thread)
 ```
 
-- **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
+- **Frame**: one reading in the same units for every game. Reused, never kept.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
 - **RaceState**: everything worked out from it. One instance, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
@@ -83,7 +83,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`. Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## Overlays
 

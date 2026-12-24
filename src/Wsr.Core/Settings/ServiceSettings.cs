@@ -69,7 +69,7 @@ public sealed class StreamSettings
 
 public sealed class RecordingSettings
 {
-    /// <summary>Keep the race data so that the review, the engineer and learning can use it. Off = no recording, no entry in the list of races, nothing learned; only what the driver marks or records by hand.</summary>
+    /// <summary>Keep the race data so that the review, the engineer and learning can use it.</summary>
     public bool On = true;
     public int MaxTotalMb = 2000;
     /// <summary>Marks in the replay buffer of OBS when something happens.</summary>

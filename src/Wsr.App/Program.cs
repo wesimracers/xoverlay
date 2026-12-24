@@ -35,7 +35,7 @@ internal static class Program
         Log.Flush();
     };
         Log.Info($"wesimracers {typeof(AppHost).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
-        using var app = new AppHost(folder, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1));
+        using var app = new AppHost(folder, demo: args.Contains("--demo"));
         return app.Run(openWindow: app.FirstStart || args.Contains("--open"));
     }
 

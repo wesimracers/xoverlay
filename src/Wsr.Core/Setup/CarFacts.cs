@@ -55,11 +55,3 @@ public interface ICarLibrary
     /// <summary>Null when there is no manual for the car: then the engineer must say so.</summary>
     CarFacts? Find(string carPath);
 }
-
-/// <summary>A library without a single car.</summary>
-public sealed class NoCars : ICarLibrary
-{
-    public static readonly NoCars Instance = new();
-
-    public CarFacts? Find(string carPath) => null;
-}

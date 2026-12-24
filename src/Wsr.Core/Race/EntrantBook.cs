@@ -11,7 +11,7 @@ public sealed class EntrantBook(RaceState race) : RaceModule(race)
 {
     private readonly List<Entrant> _all = [];
     private long _seenVersion = -1;
-    private int _epoch = -1;
+    private double _greenAt = double.NaN;
 
     /// <summary>A new list after every change, because the review page reads it on another thread.</summary>
     public IReadOnlyList<Entrant> All { get; private set; } = [];
@@ -24,9 +24,9 @@ public sealed class EntrantBook(RaceState race) : RaceModule(race)
     public override void Update()
     {
         if (!Race.Session.IsRace || double.IsNaN(Race.Session.GreenAt)) return;
-        if (_epoch != Race.Epoch)
+        if (!_greenAt.Equals(Race.Session.GreenAt))
         {
-            _epoch = Race.Epoch;
+            _greenAt = Race.Session.GreenAt;
             _all.Clear();
             _seenVersion = -1;
         }
