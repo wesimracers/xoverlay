@@ -345,14 +345,15 @@ internal sealed partial class StrategyBrain
     private Idea StandBy(Idea best, List<Idea> normal, Idea? saving)
     {
         if (_in.Standing is not { } standing) return best;
-        // The lap that was planned may be over, or just out of reach for the tank: the same idea on the next possible lap is no other plan.
+        // A lap that is just out of reach for the tank: the same idea on the next possible one is no other plan. When he has stayed out on it, the best of the laps that are left counts.
         var first = standing.Length == 0 ? -1 : standing[0].Lap - _in.Lap;
-        var old = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => idea.Likely.Length == standing.Length).MinBy(idea => Math.Abs(idea.First - first));
+        var same = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => idea.Likely.Length == standing.Length);
+        var old = standing.Length > 0 && first < 0 ? Cheapest(same) : same.MinBy(idea => Math.Abs(idea.First - first));
         if (old is null || !(old.Cost < 1e6f)) return best;
         if (old.Cost - best.Cost > WorthChanging && Better(Sample(best), Sample(old)) >= SureEnough) return best;
         // New tyres or not is often the same to a tenth of a second. What was said stays.
         if (standing.Length == 0 || TyresOf(standing[0]) is var tyres && old.Likely[0].Tyres == tyres) return old;
-        return Make(old.Worlds, old.Likely.Length, old.First, old.Save, (old.Likely[0].Range, tyres)) is { } same && same.Cost - old.Cost < WorthChanging ? same : old;
+        return Make(old.Worlds, old.Likely.Length, old.First, old.Save, (old.Likely[0].Range, tyres)) is { } kept && kept.Cost - old.Cost < WorthChanging ? kept : old;
     }
 
     /// <summary>What an earlier plan said about the tyres at a stop, as the planner says it.</summary>

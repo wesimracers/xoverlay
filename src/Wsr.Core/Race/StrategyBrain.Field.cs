@@ -160,12 +160,13 @@ internal sealed partial class StrategyBrain
     {
         // What stands stays until its reason is clearly gone.
         const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
+        const float muchLikelier = 2;
         const int longest = 15, shortest = 2, few = 4;
         if (plan is null || idea is null || !_in.GoalPossible) return (PaceGoal.None, default);
         var before = _in.Goal;
         var laps = Math.Clamp(_worlds[0].Laps + 1, 1, longest);
         var usual = StrategyClass.Of(_in.ClassName);
-        var (ahead, behind, rival, chance, isBehind) = (float.NaN, float.NaN, -1, 0f, false);
+        var (ahead, behind, rival, chance, isBehind, still) = (float.NaN, float.NaN, -1, 0f, false, 0f);
         foreach (var car in _in.Cars)
         {
             if (float.IsNaN(car.NetGap)) continue;
@@ -174,10 +175,13 @@ internal sealed partial class StrategyBrain
             else behind = float.MinNumber(behind, -car.NetGap);
             var pass = isAhead ? StrategyGap.InFront(usual, car.NetGap, car.Pace - _in.Pace, _in.Pace, laps, 1.2f) : StrategyGap.InFront(usual, -car.NetGap, _in.Pace - car.Pace, car.Pace, laps, 1.2f);
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
+            if (car.Car == before.Car && isAhead == (before.Reason == GoalReason.CarAheadIsInReach)) still = pass;
         }
         var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= few ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
         if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
         else if (idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving)) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
+        // Of two that are about as near, the one that was named stays.
+        if (goal.Kind == GoalKind.Push && before.Kind == GoalKind.Push && still >= hardly && chance < still * muchLikelier) goal = goal with { Reason = before.Reason, Car = before.Car };
         var wish = _in.Wish.Kind == goal.Kind ? _in.Wish : new GoalWish(goal.Kind, _in.Lap);
         if (before.Kind == goal.Kind) return (goal with { SinceLap = before.SinceLap }, wish);
         var mayChange = before.Kind == GoalKind.None || (goal.Kind == GoalKind.Push && chance >= danger) || (before.Kind == GoalKind.Save && plan.Save == 0) || (_in.Lap - before.SinceLap >= shortest && wish.SinceLap < _in.Lap);
