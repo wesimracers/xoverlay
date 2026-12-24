@@ -479,4 +479,19 @@ public sealed class TimingFinishTests
         // Sixty laps of a minute less six stops of 46 seconds, one of them behind us. Without the others it would be 59.
         Assert.InRange(stage.Race.Finish.LapsTotal, 55, 57);
     }
+
+    /// <summary>The app is started in the middle of a race in LMU: nobody has seen a lap, but the game shows the last one of every car.</summary>
+    [Fact]
+    public void Whoever_joins_a_running_race_has_a_total_at_once()
+    {
+        var stage = new LapsStage(3, sim: Sim.LeMansUltimate, at: 20.4, phase: SessionPhase.Racing) { Left = 1200 };
+        foreach (var car in stage.Cars) (car.LastLap, car.BestLap) = (60.2f, 59.5f);
+        // This one has just come out of the pits.
+        stage.Cars[1].LastLap = 131;
+        stage.Run(8, () => stage.Left -= stage.Step);
+        // 20.5 laps, 1192 seconds left. Where the tanks are in their stint nobody knows, a stop would cost a lap.
+        Assert.InRange(stage.Race.Finish.LapsTotal, 40, 41);
+        Assert.Equal(41, stage.Race.Finish.LapsTotalSafe);
+        Assert.InRange(stage.Race.Finish.Certainty, 0.3f, 0.95f);
+    }
 }

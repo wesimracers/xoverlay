@@ -14,8 +14,8 @@ public sealed class RaceFinish : RaceModule
     private const double Sure = 0.85, SureOfLastLap = 0.95, NoChance = 0.03;
     /// <summary>Another number takes over after it has been the most likely one for so many seconds, or at once when it is so many times as likely: a total that jumps to and fro helps nobody.</summary>
     private const double Patience = 120, Clearly = 3;
-    /// <summary>So many different races of the leader are played.</summary>
-    private const int Runs = 40;
+    /// <summary>So many different races of the leader are played, and at most so many numbers above and below the mean are looked at.</summary>
+    private const int Runs = 40, Widest = 200;
     /// <summary>Seconds: a stint and the loss of a stop while the class has not shown them yet.</summary>
     private const double UsualStint = 3000, UsualLoss = 65;
     /// <summary>What a stop takes even when only a drop of fuel is missing, as a share of a full one; what a car takes at least that has come in, needed or not, as a share of a tank; and seconds that nobody knows of every stop.</summary>
@@ -103,7 +103,7 @@ public sealed class RaceFinish : RaceModule
     /// <summary>Some seconds after the flag the last lap is in the book, with the number the game gave it.</summary>
     private void CorrectTotal(int me)
     {
-        if (me >= 0 && Race.Laps[me].All is [.., var last] && last.EndedAt > Race.Session.WonAt - 2) LapsTotal = LapsTotalOther = LapsTotalSafe = last.Number;
+        if (me >= 0 && Race.Laps[me].All is [.., var last] && last.EndedAt > Race.Session.WonAt - 2) (LapsTotal, LapsTotalOther, LapsTotalSafe, Certainty) = (last.Number, last.Number, last.Number, 1);
     }
 
     private void Know(int total)
@@ -161,10 +161,10 @@ public sealed class RaceFinish : RaceModule
         // Over the line with the clock at zero or all laps done: LMU and rFactor 2 say one timing table later that he has finished.
         // Until then nothing changes, or he would seem to need another lap.
         if ((left == 0 || first.Distance >= limit) && first.Distance % 1 * first.Pace < JustOver) return;
-        LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out var end) - first.Distance);
+        LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out _) - first.Distance);
         if (!(mine.Pace > 0)) return;
         Play(first, mine, Leader == me, left, limit);
-        Choose(Math.Max((int)Math.Floor(mine.Distance), 0) + 1, (int)(mine.Distance + (Leader == me ? LeaderLapsToGo : LapsIn(mine, end, out _))));
+        Choose(least: Math.Max((int)Math.Floor(mine.Distance), 0) + 1);
         Certainty *= (float)Math.Exp(-Repairs * (LapsTotal - mine.Distance));
         LastLap = LapsTotal == Math.Floor(mine.Distance) + 1 && Certainty >= SureOfLastLap;
         CountDown(me, mine);
@@ -205,7 +205,7 @@ public sealed class RaceFinish : RaceModule
         var session = Race.Session;
         if (session.Phase < SessionPhase.Racing) return session.TimeLimit;
         if (session.Phase > SessionPhase.Racing) return 0;
-        if (!double.IsNaN(session.TimeLeft)) _zero = Frame.SessionTime + session.TimeLeft;
+        if (session.TimeLeft < double.PositiveInfinity) _zero = Frame.SessionTime + session.TimeLeft;
         else if (double.IsNaN(_zero)) _zero = session.GreenAt + session.TimeLimit;
         return Math.Max(0, _zero - Frame.SessionTime);
     }
@@ -214,22 +214,31 @@ public sealed class RaceFinish : RaceModule
 
     /// <summary>
     /// Plays the leader's race with a number of paces, each as likely as the others. For each of them the end of the race is
-    /// known, and with it how far the player is then. A wet track is dry again in half of these races from some moment on: in all
-    /// of them when it is drying already, in none while it gets wetter. Whoever still has wet tyres on a dry one will change them soon.
+    /// known, and with it how far the player is then. The leader himself is on his last lap when the clock runs out.
     /// </summary>
     private void Play(in Plan first, in Plan mine, bool leading, double left, int limit)
     {
-        var (wetness, trend) = (Frame.Weather.Wetness, Race.Weather.Track);
         for (var run = 0; run < Runs; run++)
         {
-            // The golden section spreads the moments evenly and out of step with the paces.
-            var moment = run * 0.6180339887 % 1 * (trend == TrackTrend.Drying ? 1 : 2);
-            var dry = wetness == 0 || trend == TrackTrend.GettingWetter ? 0 : wetness < 3 ? 1 : Math.Max(0, 1 - ((wetness - 3) * DryingStep / Math.Max(1, left)) - moment);
+            var dry = DryShare(run, left);
             var (winner, end) = ((double)limit, left);
-            // The leader himself is on his last lap when the clock runs out.
             if (!leading) winner = EndOf(first.WhenDry(dry), left, limit, Bell((run + 0.5) / Runs), out end);
             _runs[run] = double.IsInfinity(end) ? (limit, limit - 0.5, 0.01) : (winner, mine.Distance + LapsIn(mine.WhenDry(dry), end, out var spread), spread);
         }
+    }
+
+    /// <summary>
+    /// Nobody knows how long a track stays wet: in half of the races it dries, each time at another moment, in all of them when it
+    /// is drying already, in none while it gets wetter. On a track that is nearly dry wet tyres come off soon.
+    /// </summary>
+    private double DryShare(int run, double left)
+    {
+        var (wetness, trend) = (Frame.Weather.Wetness, Race.Weather.Track);
+        if (wetness == 0 || trend == TrackTrend.GettingWetter) return 0;
+        if (wetness < 3) return 1;
+        // Steps of the golden section spread the moments evenly and do not go along with the paces.
+        var from = ((wetness - 3) * DryingStep / Math.Max(1, left)) + (run * 0.6180339887 % 1 * (trend == TrackTrend.Drying ? 1 : 2));
+        return Math.Max(0, 1 - from);
     }
 
     /// <summary>The chance that the player has done no more than so many laps at the flag. Nobody drives more than the winner: who could would be the winner.</summary>
@@ -241,13 +250,15 @@ public sealed class RaceFinish : RaceModule
     }
 
     /// <param name="least">Smaller numbers are impossible by now.</param>
-    /// <param name="likely">Where to begin to look.</param>
-    private void Choose(int least, int likely)
+    private void Choose(int least)
     {
-        var laps = Math.Max(least, likely);
-        while (laps > least && AtMost(laps - 1) > NoChance) laps--;
+        var mean = 0.0;
+        foreach (var (winner, mine, _) in _runs) mean += Math.Min(winner, mine) / Runs;
+        var likely = Math.Max(least, (int)mean);
+        var laps = likely;
+        while (laps > least && laps > likely - Widest && AtMost(laps - 1) > NoChance) laps--;
         (int Laps, double Chance) best = (0, 0), second = (0, 0), shown = (LapsTotal, 0);
-        for (var below = laps > least ? AtMost(laps - 1) : 0; below < 1 - NoChance; laps++)
+        for (var below = laps > least ? AtMost(laps - 1) : 0; below < 1 - NoChance && laps < likely + Widest; laps++)
         {
             var next = (Laps: laps, Chance: AtMost(laps) - below);
             below += next.Chance;
@@ -355,7 +366,8 @@ public sealed class RaceFinish : RaceModule
 
     /// <summary>
     /// Order of trust: the car's own laps, even a single one, its class today, its class here in an earlier session, the game's
-    /// reference lap. NaN when there is none of them: the first lap of a race contains the start and says nothing.
+    /// reference lap. NaN when there is none of them: LMU and rFactor 2 have no reference lap, and the first lap of a race contains
+    /// the start and says nothing.
     /// Doubt is how many seconds per lap it may be wrong.
     /// </summary>
     private double PaceOf(int car, DriverEntry driver, out double doubt)

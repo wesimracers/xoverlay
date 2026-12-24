@@ -85,9 +85,17 @@ public sealed class PaceBook : RaceModule
         Span<float> all = stackalloc float[Frame.MaxCars];
         var count = 0;
         for (var car = 0; car < _cars.Length; car++)
-            if ((guess ? float.MinNumber(_cars[car].Now, _cars[car].Early) : _cars[car].Now) is > 0 and var pace && Info.Driver(car)?.ClassId == classId) all[count++] = pace;
+        {
+            if (Info.Driver(car)?.ClassId != classId) continue;
+            var pace = _cars[car].Now;
+            if (guess && !(pace > 0)) pace = _cars[car].Early > 0 ? _cars[car].Early : LapOnShow(Frame.Cars[car]);
+            if (pace > 0) all[count++] = pace;
+        }
         return MedianOf(all[..count]);
     }
+
+    /// <summary>Whoever joins a running race sees the last lap of every car at once. Not the first lap, which contains the start, and none through the pits.</summary>
+    private static float LapOnShow(in CarSample sample) => sample is { LapsCompleted: >= 2, LastLap: > 0 } && sample.LastLap < sample.BestLap * 1.07f ? sample.LastLap : float.NaN;
 
     /// <summary>What this class drives here when it is dry, from earlier sessions: for the first laps of a race. NaN when unknown.</summary>
     internal float Learned(int classId)
@@ -131,7 +139,7 @@ public sealed class PaceBook : RaceModule
         {
             var laps = Race.Laps[car].All;
             ref var watch = ref _watches[car];
-            if (laps.Length == watch.Seen) continue;
+            if (laps.Length <= watch.Seen) continue;
             Learn(car, laps);
             for (var i = watch.Seen; i < laps.Length; i++) LookForChange(car, laps[i]);
             watch.Seen = laps.Length;

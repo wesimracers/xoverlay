@@ -246,7 +246,7 @@ public sealed class StandingsBoard : RaceModule
             (entry.Lap, entry.LapAt, entry.OldTime) = (sample.LapsCompleted, Race.Now, time);
         }
         entry.Newest = Math.Min(entry.Newest, entry.Lap);
-        if (float.IsNaN(time) || entry.Lap < 1 || (time == entry.OldTime && Race.Now - entry.LapAt < LatestTime)) return;
+        if (time is not (>= 0 and < float.PositiveInfinity) || entry.Lap < 1 || (time == entry.OldTime && Race.Now - entry.LapAt < LatestTime)) return;
         for (var lap = Math.Max(entry.Newest + 1, entry.Lap - KeptLaps + 1); lap < entry.Lap; lap++) AtLine(car, lap) = float.NaN;
         AtLine(car, entry.Lap) = time;
         entry.Newest = entry.Lap;
