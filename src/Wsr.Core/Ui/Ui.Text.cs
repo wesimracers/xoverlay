@@ -36,20 +36,6 @@ public sealed partial class Ui
         Space();
     }
 
-    /// <summary>The title of a page with one switch for all of it. In the search it is an ordinary row. True when it was switched.</summary>
-    public bool PageSwitch(string title, string name, ref bool on, string help)
-    {
-        if (Filter.Length > 0)
-        {
-            using (Card()) return Toggle(name, ref on, help);
-        }
-        var line = Take(Px(40));
-        List.Text(line, title, Title, UiTheme.Strong);
-        DescribeText(title, line);
-        List.Text(line with { Width = line.Width - Px(54) }, on ? "On" : "Off", BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
-        return ToggleAt(new Box(line.Right - Px(42), line.Y, Px(42), line.Height), name, ref on);
-    }
-
     public void Paragraph(string text) => Paragraph(text, UiTheme.Text);
 
     public void Paragraph(string text, Rgba color, SizedFont? font = null)
@@ -168,7 +154,7 @@ public sealed partial class Ui
             (_editId, _edit, _editBefore, _caret, _mark, _editShift, _editReported) = (id, value, value, value.Length, 0, 0, false);
             if (touch.Started) _mark = _caret;
         }
-        (_editPlace, _keysOf) = (box, id);
+        _editPlace = box;
         var inSight = List.Clip.Intersect(inner);
         var before = _edit;
         _edit = Host.Edit(new EditBox(id, _edit, placeholder, inner, inSight, secret, most)) ?? EditHere(box, inner, touch, placeholder, secret, most);
