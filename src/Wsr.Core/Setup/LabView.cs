@@ -1,0 +1,97 @@
+using System.Text.Json.Serialization;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Setup;
+
+/// <summary>A car on a track.</summary>
+internal sealed record LabPlace(Sim Sim, string Car, string CarName, string Track, string TrackName);
+
+/// <summary>Where the driver has tested, the newest first. The page can open them without the game.</summary>
+internal sealed record PlacesDocument : KnowledgeDocument
+{
+    public IReadOnlyList<LabPlace> Places { get; init; } = [];
+}
+
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(PlacesDocument))]
+internal sealed partial class PlacesJson : JsonSerializerContext;
+
+/// <param name="Restricted">Nothing of it goes to an AI.</param>
+/// <param name="LapsHere">Laps on this track that count.</param>
+internal sealed record ShelfEntry(ShelfSetup Setup, SetupOrigin Origin, bool Restricted, int LapsHere);
+
+/// <summary>A setup against the one that everything is compared with.</summary>
+/// <param name="Other">A race lap of the one it is compared with, from the same evenings. Never compare race laps of different results.</param>
+internal sealed record SetupResult(ShelfSetup Setup, Evidence Time, RaceLap Race, RaceLap Other)
+{
+    /// <summary>Seconds per lap over a race distance, mistakes included. Positive = better.</summary>
+    public float RaceGain => Other.Total - Race.Total;
+}
+
+/// <summary>A running test of one corner.</summary>
+internal sealed record TrialView(TrialPlan Plan, bool WantsSecond, int Done, TrialResult Result, bool LastCounted);
+
+/// <summary>Everything the page shows. Made on the worker and replaced as a whole.</summary>
+internal sealed record LabView
+{
+    public static readonly LabView Empty = new();
+
+    public LabPlace? Place { get; init; }
+    public IReadOnlyList<LabPlace> Places { get; init; } = [];
+    public CarFacts? Facts { get; init; }
+    public IReadOnlyDictionary<string, float> Steps { get; init; } = new Dictionary<string, float>();
+    /// <summary>The one that was on the car last first.</summary>
+    public IReadOnlyList<ShelfEntry> Setups { get; init; } = [];
+    /// <summary>Print of the setup on the car, 0 when the game does not show it.</summary>
+    public long OnCar { get; init; }
+    /// <summary>The session does not allow changes in the garage.</summary>
+    public bool IsFixed { get; init; }
+    /// <summary>The driver's own spread in percent of the lap, NaN until it is known.</summary>
+    public double Noise { get; init; } = double.NaN;
+    /// <summary>Seconds, NaN when unknown.</summary>
+    public double Lap { get; init; } = double.NaN;
+    public TestView? Test { get; init; }
+    public TrialView? Trial { get; init; }
+    /// <summary>The setup everything is compared with, 0 without any laps.</summary>
+    public long Reference { get; init; }
+    public IReadOnlyList<SetupResult> Results { get; init; } = [];
+    /// <summary>What a corner is called, by its number.</summary>
+    public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
+    public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
+    public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
+    /// <summary>Settings that an update of the game has brought or taken away since the last visit.</summary>
+    public (IReadOnlyList<string> New, IReadOnlyList<string> Gone) GarageNews { get; init; } = ([], []);
+
+    public ShelfEntry? Entry(long print) => Setups.FirstOrDefault(entry => entry.Setup.Print == print);
+}
+
+/// <summary>A result as an AI may see it.</summary>
+/// <param name="Race">A lap over a race distance, and beside it one with the setup it is compared with, from the same evenings.</param>
+/// <param name="Changes">Null when one of the two setups is restricted.</param>
+public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time, RaceLap Race, RaceLap Other, IReadOnlyList<SettingChange>? Changes);
+
+/// <summary>The running test as an AI may see it.</summary>
+/// <param name="Setup">Label of the setup that is driven or comes next.</param>
+/// <param name="ToDo">What to change in the garage, null when it would tell something about a restricted setup: then say that the list is on the screen.</param>
+/// <param name="Answers">What Better, Same and Worse mean at the moment, in this order; empty when nothing is asked.</param>
+/// <param name="Next">What the button for the next step means at the moment, empty when it means nothing special.</param>
+/// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
+public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Feel, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging, float SecondsLeft);
+
+/// <summary>The setup lab as an AI may see it. Nothing in here can lead back to a value of a restricted setup.</summary>
+public sealed record LabForAi
+{
+    public SetupForAi? OnCar { get; init; }
+    /// <summary>Label of the setup that the results are compared with, the best one for a race first.</summary>
+    public string Reference { get; init; } = "";
+    public IReadOnlyList<ResultForAi> Results { get; init; } = [];
+    public TestForAi? Test { get; init; }
+    public TrialPlan? Trial { get; init; }
+    public TrialResult? TrialResult { get; init; }
+    public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
+    public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
+    /// <summary>What the clicks in the cockpit brought in this session.</summary>
+    public IReadOnlyList<ClickEffect> Clicks { get; init; } = [];
+    public bool ClicksDoNotHelp { get; init; }
+}

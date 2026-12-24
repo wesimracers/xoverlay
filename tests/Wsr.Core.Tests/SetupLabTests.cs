@@ -1,0 +1,280 @@
+using System.Text.Json;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Setup;
+using Wsr.Core.Util;
+using static Wsr.Core.Tests.SetupStage;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>The lab in a practice session that is really driven: out of the garage, laps, back in, another setup.</summary>
+public sealed class SetupLabTests
+{
+    private const CommandKind Better = CommandKind.BetterThanBefore, Same = CommandKind.SameAsBefore, Worse = CommandKind.WorseThanBefore, Next = CommandKind.NextTestStep;
+
+    private static readonly SetupSheet Fixed = Gt3("fixed"), Other = Gt3("race_v3", 1, ("Chassis/Rear/ArbBlades", "5"), ("Chassis/LeftRear/SpringRate", "180 N/mm"), ("Chassis/RightRear/SpringRate", "180 N/mm"));
+
+    private static Contender Complete(LabView view, string name) => view.Setups.First(entry => entry.Setup.Name == name) is var entry ? new Contender(entry.Setup.Name, entry.Setup.Sheet, [], "") : null!;
+
+    private static void Start(SetupEvening evening, IReadOnlyList<Contender> others, int minutes = 60, Feeling complaint = Feeling.Good) =>
+        evening.Lab.Start(TestPlanner.Plan(Complete(evening.View, "fixed"), others, minutes, thorough: false, 60, 0.35), minutes, complaint, FeelingPhase.Everywhere);
+
+    [Fact]
+    public void An_evening_is_driven_judged_and_still_there_after_a_restart()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Load(Other);
+        evening.Load(Fixed);
+        Start(evening, [Complete(evening.View, "race_v3")], 25);
+        Assert.Equal((TestPhase.Drive, 3), (evening.View.Test!.Phase, evening.View.Test.Runs.Count));
+
+        evening.Drive(3);
+        Assert.Equal((TestPhase.Load, "race_v3"), (evening.View.Test!.Phase, evening.View.Test.Now.Name));
+        evening.Load(Other);
+        evening.Drive(3, 59);
+        Assert.Equal(TestPhase.Ask, evening.View.Test!.Phase);
+        Assert.True(evening.Lab.Handle(new AppCommand(Better)));
+        Assert.Equal(TestPhase.Choose, evening.View.Test!.Phase);
+        evening.Lab.Handle(new AppCommand(Next));
+        evening.Load(Fixed);
+        evening.Drive(3);
+        evening.Lab.Handle(new AppCommand(Worse));
+        var found = evening.View.Test!.Found!;
+        Assert.Equal((6 + 3, 2, 1), (found.Laps, found.Switches, found.Sessions));
+        Assert.True(found.Verdict is Verdict.LikelyBetter, found.ToString());
+        Assert.InRange(found.Gain, 0.5f, 1.2f);
+        evening.Lab.Handle(new AppCommand(Next));
+        Assert.Equal(("race_v3", TestPhase.Done), (evening.View.Test!.First.Name, evening.View.Test.Phase));
+        evening.Lab.Handle(new AppCommand(Next));
+        Assert.Null(evening.View.Test);
+
+        // The next day, without the game.
+        var view = new SetupLab(evening.Knowledge, new StageCars(Facts), RunAtOnce.Instance).View;
+        Assert.Equal(("Demo GT3", "Demo Park"), (view.Place!.CarName, view.Place.TrackName));
+        var result = Assert.Single(view.Results);
+        Assert.Equal(("race_v3", found.Verdict), (result.Setup.Name, result.Time.Verdict));
+        Assert.Equal(found.Gain, result.Time.Gain, 0.15f);
+        Assert.InRange(view.Lap, 58, 61);
+        Assert.Equal(2, view.Setups.Count);
+    }
+
+    [Fact]
+    public void While_the_driver_is_asked_how_it_felt_no_number_changes_anywhere()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Load(Other);
+        evening.Load(Fixed);
+        Start(evening, [Complete(evening.View, "race_v3")]);
+        evening.Drive(3);
+        evening.Load(Other);
+        evening.Drive(3, 57);
+        Assert.Equal(TestPhase.Ask, evening.View.Test!.Phase);
+        Assert.Empty(evening.View.Results);
+        Assert.Empty(evening.Lab.ForAi().Results);
+        Assert.Null(evening.Lab.ForAi().Test!.Found);
+        evening.Lab.Handle(new AppCommand(Same));
+        Assert.Single(evening.View.Results);
+        Assert.NotNull(evening.Lab.ForAi().Test!.Found);
+    }
+
+    [Fact]
+    public void Races_are_not_test_runs()
+    {
+        var evening = new SetupEvening(Fixed, SessionKind.Race);
+        evening.Drive(4);
+        Assert.Empty(evening.View.Results);
+        Assert.True(double.IsNaN(evening.View.Noise));
+        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic == "test-runs");
+    }
+
+    [Fact]
+    public void A_turn_at_a_knob_begins_a_new_run_and_so_does_every_way_out_of_the_garage()
+    {
+        var evening = new SetupEvening(Fixed);
+        var bias = 52.5f;
+        evening.Stage.Cockpit = player =>
+        {
+            evening.Sit(player);
+            player.Controls[(int)InCarControl.BrakeBias] = bias;
+        };
+        evening.Drive(5, each: lap => bias = lap >= 5 ? 53f : 52.5f);
+        evening.Drive(2);
+        var runs = new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs;
+        Assert.Equal([4, 3, 4], runs.Select(run => run.Laps.Count));
+        Assert.Equal([52.5f, 53f, 53f], runs.Select(run => run.Controls[(int)InCarControl.BrakeBias]));
+        Assert.True(float.IsNaN(runs[0].Controls[(int)InCarControl.Abs]));
+        Assert.Equal("fixed#1", runs[0].Setup);
+    }
+
+    [Fact]
+    public void A_setup_that_is_known_only_after_the_way_out_still_gets_its_laps()
+    {
+        var evening = new SetupEvening(Lmu("first"), sim: Sim.LeMansUltimate, car: "demolmu");
+        evening.Drive(3);
+        evening.Drive(3, late: Lmu("first", 2, ("SUSPENSION/RearAntiSway", "P4", 4)));
+        var view = evening.View;
+        Assert.Equal([3, 3], view.Setups.Select(entry => entry.LapsHere));
+        Assert.Equal(view.Setups[0].Setup.Print, view.OnCar);
+    }
+
+    [Fact]
+    public void Corners_that_come_after_the_lap_find_their_run_even_when_it_is_over()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Drive(2);
+        var last = evening.Stage.Laps(0).All[^2].Number;
+        typeof(DrivingAnalysis).GetProperty(nameof(DrivingAnalysis.LastPasses))!.SetValue(evening.Stage.Race.Driving, new[] { new CornerPass { Corner = 3, Lap = last, Time = 7.5f, Gear = 2, BalanceMiddle = 1.25f, SlideSeconds = 0.4f } });
+        evening.Stage.Race.Events.Add(RaceEventKind.LapAnalysed, 0);
+        evening.Lab.Follow(evening.Stage.Race);
+        var run = new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs[0];
+        var pass = Assert.Single(run.Passes);
+        Assert.Equal((3, last, 7.5f, (sbyte)2, 1.25f, 0.4f), (pass.Corner, pass.Lap, pass.Time, pass.Gear, pass.BalanceMiddle, pass.SlideSeconds));
+    }
+
+    [Fact]
+    public void Another_car_ends_the_test_and_another_session_with_the_same_one_does_not()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Load(Other);
+        evening.Load(Fixed);
+        Start(evening, [Complete(evening.View, "race_v3")]);
+        evening.Drive(3);
+        evening.NewSession(evening.Stage.Info with { Setup = Other });
+        Assert.Equal((TestPhase.Drive, "race_v3"), (evening.View.Test!.Phase, evening.View.Test.Now.Name));
+        evening.NewSession(evening.Stage.Info with { PlayerCar = new PlayerCarInfo { Path = "othercar", Name = "Other" }, Setup = null });
+        Assert.Null(evening.View.Test);
+        Assert.Equal(["Other", "Demo GT3"], evening.View.Places.Select(place => place.CarName));
+    }
+
+    [Fact]
+    public void What_the_driver_says_is_kept_word_for_word_with_corner_and_phase()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Load(Other);
+        evening.Load(Fixed);
+        Start(evening, [Complete(evening.View, "race_v3")]);
+        evening.Drive(3);
+        evening.Load(Other);
+        evening.Drive(3, each: lap =>
+        {
+            if (lap == 4) evening.Lab.Feel(new FeelingNote(evening.Time.Now, 5, FeelingPhase.Entry, Feeling.Understeer, 2, 9, "o carro sai de frente na cinco, \"empurra\" muito"));
+        });
+        evening.Lab.Feel(new FeelingNote(evening.Time.Now, 0, FeelingPhase.Everywhere, Feeling.Better, 1, 0, "um pouco melhor"));
+        Assert.Equal(TestPhase.Choose, evening.View.Test!.Phase);           // his voice has answered the question, from the garage
+        var notes = new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs[1].Feelings;
+        Assert.Equal([(5, FeelingPhase.Entry, Feeling.Understeer, 9), (0, FeelingPhase.Everywhere, Feeling.Better, notes[1].Lap)], notes.Select(note => (note.Corner, note.Phase, note.Feeling, note.Lap)));
+        Assert.Equal(["o carro sai de frente na cinco, \"empurra\" muito", "um pouco melhor"], notes.Select(note => note.Words));
+        Assert.True(notes[1].Lap > 0);
+    }
+
+    [Fact]
+    public void Runs_from_old_recordings_count_like_those_we_watched()
+    {
+        var evening = new SetupEvening(Fixed);
+        var sides = SetupStage.Drive(new Random(1), "ABA ABA", new Truth(Gain: 1, Noise: 0.2));
+        foreach (var side in sides) evening.Lab.Learn(Sim.IRacing, "demogt3", "stage", side.Run, side.Other ? Other : Fixed);
+        Assert.Equal((Verdict.ProvenBetter, 2), (evening.View.Results.Single().Time.Verdict, evening.View.Results.Single().Time.Sessions));
+        Assert.False(double.IsNaN(evening.View.Noise));
+    }
+
+    [Fact]
+    public void A_game_without_setups_is_tested_with_names()
+    {
+        var evening = new SetupEvening(null, sim: Sim.RFactor2, car: "rf2car");
+        evening.Lab.AddByName("fixed");
+        evening.Lab.AddByName("softer rear");
+        Start(evening, [Complete(evening.View, "softer rear")], 25);
+        evening.Lab.Handle(new AppCommand(Next));
+        evening.Drive(3);
+        evening.Drive(3, 59);
+        evening.Lab.Handle(new AppCommand(Better));
+        evening.Lab.Handle(new AppCommand(Next));
+        evening.Drive(3);
+        evening.Lab.Handle(new AppCommand(Worse));
+        Assert.Equal((9, Verdict.LikelyBetter), (evening.View.Test!.Found!.Laps, evening.View.Test.Found.Verdict));
+    }
+
+    // ---- towards the AI ----
+
+    private const string Secret = "SECRET";
+    private static readonly JsonSerializerOptions WithNaN = new() { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
+
+    [Fact]
+    public void With_a_bought_setup_no_value_name_or_difference_of_it_is_in_anything_an_ai_can_get()
+    {
+        // Every value is marked, so that a leak cannot hide.
+        var marked = Gt3($"{Secret} shop file", 1, ("Chassis/FrontBrakes/BrakePads", $"{Secret} pads"), ("Chassis/Rear/ArbBlades", "7"), ("Chassis/Rear/RearWingAngle", "11 degrees"), ("TiresAero/AeroBalanceCalc/RearWingAngle", "11 degrees"),
+            ("Chassis/GearsDifferential/DiffPreload", "145 Nm"), ("Chassis/LeftRear/SpringRate", "281 N/mm"), ("Chassis/RightRear/SpringRate", "281 N/mm"));
+        string[] leaks = [Secret, "11 degrees", "10 degrees", "145 Nm", "281", "step", "wing"];
+        var evening = new SetupEvening(marked);
+        evening.Load(Fixed with { Origin = SetupOrigin.Game });
+        evening.Load(marked);
+        var bought = evening.View.Setups.Single(entry => entry.Setup.Name.StartsWith(Secret, StringComparison.Ordinal));
+        evening.Lab.Tell(bought.Setup.Print, SetupOrigin.Bought);
+        evening.Lab.Apply(new SetupLabSettings());
+        var first = new Contender(bought.Setup.Name, bought.Setup.Sheet, [], "");
+        var change = Recipes.Make(marked, "rear-wing", -1, Facts)!;
+        evening.Lab.Start(TestPlanner.Plan(first, [change, Complete(evening.View, "fixed")], 60, thorough: false, 60, 0.35), 60, Feeling.Good, FeelingPhase.Everywhere);
+
+        var seen = new HashSet<TestPhase>();
+        Look();
+        evening.Drive(3);
+        Look();
+        evening.Load(change.Sheet with { UpdateCount = 2 });
+        Look();
+        evening.Drive(3);
+        Look();
+        evening.Lab.Handle(new AppCommand(Better));
+        Look();
+        evening.Lab.Handle(new AppCommand(Next));
+        evening.Load(marked);
+        evening.Drive(3);
+        evening.Lab.Handle(new AppCommand(Same));
+        Look();
+        evening.Lab.Handle(new AppCommand(Worse));
+        Look();
+        Assert.Equal(4, seen.Count);
+        Assert.NotEmpty(evening.Lab.ForAi().Results);
+
+        // The driver has allowed it: then, and only then, the same questions are answered.
+        evening.Lab.Apply(new SetupLabSettings { BoughtSetupsAllowed = true });
+        Assert.Contains(Secret, Everything(evening.Lab.ForAi()), StringComparison.Ordinal);
+
+        void Look()
+        {
+            var view = evening.Lab.ForAi();
+            seen.Add(view.Test!.Phase);
+            var text = Everything(view);
+            Assert.All(leaks, leak => Assert.DoesNotContain(leak, text.Replace("Fast corners and braking", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
+            Assert.Null(view.Test.ToDo);
+        }
+
+        static string Everything(LabForAi view) => JsonSerializer.Serialize(view, WithNaN);
+    }
+
+    // ---- the race thread ----
+
+    [Fact]
+    public void An_ordinary_frame_costs_the_race_thread_no_memory()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Drive(1);
+        var race = evening.Stage.Race;
+        for (var i = 0; i < 100; i++) evening.Lab.Follow(race);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++) evening.Lab.Follow(race);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void A_broken_store_does_not_stop_the_lab()
+    {
+        var lab = new SetupLab(NoKnowledge.Instance, new StageCars(), RunAtOnce.Instance);
+        Assert.Null(lab.View.Place);
+        Assert.True(lab.Handle(new AppCommand(Better)));
+        Assert.False(lab.Handle(new AppCommand(CommandKind.Talk)));
+        Assert.Null(lab.ForAi().OnCar);
+    }
+}

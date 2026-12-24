@@ -16,15 +16,49 @@ public enum SetupOrigin : byte
     Bought,
 }
 
+/// <summary>A difference between two setups.</summary>
+/// <param name="Path">Key in <see cref="SetupSheet.Values"/>, for a pair of wheels that of the left one.</param>
+/// <param name="SettingId">Our own name from <see cref="SettingFacts.Id"/>, empty when unknown.</param>
+/// <param name="Steps">Difference in steps of that setting, NaN when unknown.</param>
+/// <param name="IsReading">The game calculates it (weights, heights at speed): it changes by itself and nobody can set it.</param>
+public sealed record SettingChange(string Path, string Name, string SettingId, string From, string To, float Steps, bool IsReading)
+{
+    /// <summary>What it does, "2 steps stiffer". Empty when nobody knows which way the numbers run on this car.</summary>
+    public string Words { get; init; } = "";
+}
+
+/// <summary>
+/// A setup as an AI may see it. Only the shelf can make one, and it puts nothing into it that may not leave this PC: a
+/// restricted setup has a label that we invented, and no name and no settings.
+/// </summary>
+public sealed class SetupForAi
+{
+    internal SetupForAi(string label, SetupOrigin origin, IReadOnlyList<SettingForAi>? settings) => (Label, Origin, Settings) = (label, origin, settings ?? []);
+
+    /// <summary>"race_v3", or "bought setup 1".</summary>
+    public string Label { get; }
+    public SetupOrigin Origin { get; }
+    /// <summary>Empty when restricted.</summary>
+    public IReadOnlyList<SettingForAi> Settings { get; }
+    public bool IsRestricted => Settings.Count == 0;
+}
+
+/// <param name="Id">See <see cref="SettingFacts.Id"/>.</param>
+/// <param name="IsReading">The game calculates it, nobody can set it.</param>
+public sealed record SettingForAi(string Id, string Name, string Value, bool IsReading);
+
+/// <summary>
+/// The setups the driver has had on his cars. This is all that other projects can see of them; everything with values
+/// is internal, so that code which asks for the AI has no way to a restricted setup, not even by mistake.
+/// </summary>
 public interface ISetupShelf
 {
     /// <summary>Where a setup came from. A changed copy keeps the origin it was made from. Unknown is treated like bought: nothing of it leaves this PC until the driver has said otherwise.</summary>
     SetupOrigin OriginOf(SetupSheet sheet);
-}
 
-/// <summary>A difference between two setups.</summary>
-/// <param name="Path">Key in <see cref="SetupSheet.Values"/>.</param>
-/// <param name="SettingId">Our own name from <see cref="SettingFacts.Id"/>, empty when unknown.</param>
-/// <param name="Steps">Difference in steps of that setting, NaN when unknown.</param>
-/// <param name="IsReading">The game calculates it (weights, heights at speed): it changes by itself and nobody can set it.</param>
-public sealed record SettingChange(string Path, string Name, string SettingId, string From, string To, float Steps, bool IsReading);
+    /// <summary>What may be told about it.</summary>
+    SetupForAi ForAi(SetupSheet sheet);
+
+    /// <summary>What may be told about the way from one setup to another. Null when one of them is restricted: the difference to a known setup would give it away.</summary>
+    IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to);
+}

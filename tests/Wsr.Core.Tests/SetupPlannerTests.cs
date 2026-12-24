@@ -1,0 +1,168 @@
+using Wsr.Core.Setup;
+using static Wsr.Core.Tests.SetupStage;
+
+namespace Wsr.Core.Tests;
+
+public sealed class SetupPlannerTests
+{
+    private static Contender Setup(string name, params (string Path, string Text)[] changes) => new(name, Gt3(name, 1, changes), [], "");
+
+    private static readonly Contender First = Setup("fixed"), B = Setup("b", ("Chassis/Rear/ArbBlades", "4")), C = Setup("c", ("Chassis/Rear/ArbBlades", "5")), D = Setup("d", ("Chassis/Rear/ArbBlades", "6"));
+
+    private static string Order(Route route) => string.Join(' ', route.Runs.Select(run => run.Who.Name));
+
+    // ---- minutes ----
+
+    [Theory]
+    [InlineData(20, false, "fixed")]                              // too short to come back: nothing new is begun
+    [InlineData(30, false, "fixed b fixed")]
+    [InlineData(45, false, "fixed b fixed c fixed")]
+    [InlineData(60, false, "fixed b fixed c fixed d fixed")]
+    [InlineData(45, true, "fixed b fixed b fixed")]
+    [InlineData(30, true, "fixed b fixed")]
+    public void Minutes_become_runs_and_every_plan_ends_where_it_began(int minutes, bool thorough, string order)
+    {
+        var route = TestPlanner.Plan(First, [B, C, D], minutes, thorough, lap: 100, noise: 0.35);
+        Assert.Equal(order, Order(route));
+        Assert.True(route.Minutes <= minutes);
+        Assert.All(route.Runs, run => Assert.InRange(run.Laps, 2, 5));
+    }
+
+    [Fact]
+    public void It_says_before_the_first_lap_what_can_be_proven_and_quick_plans_prove_nothing()
+    {
+        var quick = TestPlanner.Plan(First, [B, C], 45, thorough: false, 100, 0.35);
+        Assert.True(float.IsNaN(quick.SmallestGain) && float.IsNaN(quick.Plan.SmallestGain));
+        Assert.InRange(quick.SmallestHint, 0.3f, 0.7f);
+        var thorough = TestPlanner.Plan(First, [B], 60, thorough: true, 100, 0.35);
+        Assert.InRange(thorough.SmallestGain, 0.6f, 1.2f);
+        // A steadier driver and more time prove more.
+        Assert.True(TestPlanner.Plan(First, [B], 60, thorough: true, 100, 0.2).SmallestGain < thorough.SmallestGain);
+        Assert.True(TestPlanner.Plan(First, [B], 120, thorough: true, 100, 0.35).SmallestGain < thorough.SmallestGain);
+    }
+
+    [Fact]
+    public void What_it_promises_comes_true()
+    {
+        var route = TestPlanner.Plan(First, [B], 70, thorough: true, 90, 0.35);
+        var order = string.Concat(route.Runs.Select(run => run.Who == First ? 'A' : 'B'));
+        var truth = new Truth(Gain: route.SmallestGain, WarmUp: 0.3);
+        var proven = Enumerable.Range(0, 100).AsParallel().Count(seed => Judge.Compare(Drive(new Random((seed * 104729) + 7), order, truth, route.Runs[0].Laps), Wsr.Core.Setup.Measure.LapTime, 0.3, 0.35).IsProven);
+        Assert.InRange(proven, 60, 95);         // "in four of five cases"
+    }
+
+    [Fact]
+    public void Lost_time_costs_the_last_contenders_but_never_the_way_back()
+    {
+        var ahead = TestPlanner.Plan(First, [B, C, D], 60, thorough: false, 100, 0.35).Runs.Skip(1).ToList();
+        Assert.Equal("b fixed c fixed", Names(TestPlanner.Shorten(ahead, First, 36 * 60, 100)));
+        Assert.Equal("b fixed", Names(TestPlanner.Shorten(ahead, First, 20 * 60, 100)));
+        Assert.Equal("", Names(TestPlanner.Shorten(ahead, First, 10 * 60, 100)));
+        // The way back of something that is already driven stays, even when it takes longer than the evening.
+        Assert.Equal("fixed", Names(TestPlanner.Shorten(ahead.Skip(1).ToList(), First, 60, 100)));
+
+        static string Names(IReadOnlyList<PlannedRun> runs) => string.Join(' ', runs.Select(run => run.Who.Name));
+    }
+
+    // ---- recipes ----
+
+    [Fact]
+    public void Understeer_leads_to_changes_against_it_in_the_order_of_the_car_and_with_the_numbers_of_this_car()
+    {
+        var ideas = Recipes.Propose(Gt3(), Facts, Feeling.Understeer, FeelingPhase.Middle);
+        Assert.Equal(["rear-wing", "rear-ride-height", "front-bar", "rear-bar"], ideas.Take(4).Select(idea => idea.SettingId));
+        // Less wing, a higher rear, and on this car a HIGHER number makes the front bar softer.
+        Assert.Equal(("7 degrees", "6 degrees", "1 step less wing"), (ideas[0].Changes[0].From, ideas[0].Changes[0].To, ideas[0].Changes[0].Words));
+        Assert.Equal(("66.0 mm", "69.0 mm"), (ideas[1].Changes[0].From, ideas[1].Changes[0].To));
+        Assert.Equal(("4", "6", "2 steps softer"), (ideas[2].Changes[0].From, ideas[2].Changes[0].To, ideas[2].Changes[0].Words));
+        Assert.Equal(("3", "5"), (ideas[3].Changes[0].From, ideas[3].Changes[0].To));
+    }
+
+    [Fact]
+    public void Wing_brings_the_ride_height_that_keeps_the_balance_and_always_lifts_the_car()
+    {
+        var more = Recipes.Make(Gt3(), "rear-wing", 1, Facts)!;
+        Assert.Equal([("rear-wing", "8 degrees"), ("rear-ride-height", "70.5 mm")], more.Changes.Select(change => (change.SettingId, change.To)));
+        var less = Recipes.Make(Gt3(), "rear-wing", -1, Facts)!;
+        Assert.Equal([("rear-wing", "6 degrees"), ("front-ride-height", "about 51.5 mm")], less.Changes.Select(change => (change.SettingId, change.To)));
+        // Both wheels and both pages of the garage follow.
+        Assert.Equal(("51.5 mm", "51.5 mm"), (less.Sheet.Values["Chassis/LeftFront/RideHeight"], less.Sheet.Values["Chassis/RightFront/RideHeight"]));
+    }
+
+    [Fact]
+    public void A_spring_brings_back_the_ride_height_only_where_the_car_does_not_do_it_itself()
+    {
+        Assert.Single(Recipes.Make(Gt3(), "front-spring", 1, null)!.Changes);
+        var prototype = Recipes.Make(Prototype(), "rear-spring", -1, null)!;
+        Assert.Equal(["rear-spring", "rear-perch"], prototype.Changes.Select(change => change.SettingId));
+        Assert.Equal("until the rear ride height shows 48.8 mm", prototype.Changes[1].To);
+        Assert.StartsWith("about 144", prototype.Changes[0].To, StringComparison.Ordinal);      // nobody has said how large a step is
+    }
+
+    [Fact]
+    public void Readings_pressures_and_directions_that_nobody_knows_are_never_proposed()
+    {
+        foreach (var (sheet, facts) in ((Wsr.Core.Model.SetupSheet, CarFacts?)[])[(Gt3(), Facts), (Gt3(), null), (Prototype(), null), (Lmu(), null)])
+        {
+            var readings = SetupReader.Read(sheet).Where(line => line.Meaning.Kind != LineKind.Setting || line.Meaning.Area == Area.Pressure).Select(line => line.Path).ToHashSet();
+            foreach (var complaint in Enum.GetValues<Feeling>())
+                foreach (var phase in Enum.GetValues<FeelingPhase>())
+                    foreach (var idea in Recipes.Propose(sheet, facts, complaint, phase))
+                    {
+                        Assert.NotEmpty(idea.Changes);
+                        Assert.All(idea.Changes, change => Assert.False(readings.Contains(change.Path) || change.IsReading || change.SettingId.Contains("tyre-pressure", StringComparison.Ordinal), $"{idea.Name}: {change}"));
+                    }
+        }
+        // Without a manual the clicks of a bar can run either way. The complaint gets answers with real units only.
+        Assert.DoesNotContain(Recipes.Propose(Gt3(), null, Feeling.Understeer, FeelingPhase.Middle), idea => idea.SettingId.EndsWith("-bar", StringComparison.Ordinal));
+        Assert.Contains(Recipes.Propose(Gt3(), null, Feeling.Understeer, FeelingPhase.Middle), idea => idea.SettingId == "rear-wing");
+        // On this car nobody knows what the differential does on the way out.
+        Assert.DoesNotContain(Recipes.Propose(Gt3(), Facts, Feeling.Oversteer, FeelingPhase.Exit), idea => idea.SettingId == "diff-preload");
+    }
+
+    [Fact]
+    public void A_setting_at_its_end_is_not_proposed_any_further()
+    {
+        Assert.Null(Recipes.Make(Gt3(changes: ("Chassis/Rear/ArbBlades", "8")), "rear-bar", 1, Facts));
+        Assert.Equal("6", Recipes.Make(Gt3(changes: ("Chassis/Rear/ArbBlades", "8")), "rear-bar", -1, Facts)!.Changes[0].To);
+        Assert.Null(Recipes.Make(Gt3(), "rear-heave-spring", 1, Facts));
+        Assert.Null(Recipes.Make(Gt3(changes: ("Chassis/InCarAdjustments/TcSetting", "0 (TC)")), "traction-control", -1, null));
+    }
+
+    [Fact]
+    public void Driving_aids_are_turned_down_but_never_off_and_wing_never_goes_past_the_best()
+    {
+        Assert.Equal("1 (TC)", Recipes.Make(Gt3(changes: ("Chassis/InCarAdjustments/TcSetting", "2 (TC)")), "traction-control", -1, Facts)!.Changes[0].To);
+        Assert.Null(Recipes.Make(Gt3(changes: ("Chassis/InCarAdjustments/TcSetting", "1 (TC)")), "traction-control", -1, Facts));
+        Assert.Null(Recipes.Make(Gt3(changes: [("Chassis/Rear/RearWingAngle", "9 degrees"), ("TiresAero/AeroBalanceCalc/RearWingAngle", "9 degrees")]), "rear-wing", 1, Facts));
+    }
+
+    [Fact]
+    public void Where_nobody_knows_what_a_higher_number_does_the_name_only_says_up_or_down()
+    {
+        var facts = Facts with { Settings = [new("abs", "ABS", Direction.Unknown, default, 1, 1, 12, 0, "", "")] };
+        Assert.Equal(["ABS: up", "ABS: down", "ABS: 1 step up", "ABS: 1 step down"], from car in (CarFacts?[])[null, facts] from up in (int[])[1, -1] select Recipes.Make(Gt3(), "abs", up, car)!.Name);
+    }
+
+    [Fact]
+    public void Lmu_changes_go_by_clicks_and_know_that_the_brake_bias_runs_backwards()
+    {
+        var forward = Recipes.Make(Lmu(), "brake-bias", 1, null)!;
+        Assert.True(forward.Sheet.Positions["CONTROLS/RearBrake"].Now < 8);
+        var bar = Recipes.Make(Lmu(), "front-bar", 1, null)!;
+        Assert.Equal((4, "P4"), (bar.Sheet.Positions["SUSPENSION/FrontAntiSway"].Now, bar.Changes[0].To));
+    }
+
+    [Fact]
+    public void The_steps_of_a_plan_say_what_to_change_on_the_way_there_and_back_and_everybody_has_the_same_fuel()
+    {
+        var change = Recipes.Make(First.Sheet, "rear-wing", 1, Facts)!;
+        var other = Setup("shop", ("Chassis/Rear/FuelLevel", "104.0 L"), ("Chassis/Rear/ArbBlades", "4"));
+        var plan = TestPlanner.Plan(First, [change, other], 60, thorough: false, 100, 0.35).Plan;
+        Assert.Empty(plan.Steps[0].Changes);
+        Assert.Equal(["7 degrees > 8 degrees", "66.0 mm > 70.5 mm"], plan.Steps[1].Changes.Select(step => $"{step.From} > {step.To}"));
+        Assert.Equal(["8 degrees > 7 degrees", "70.5 mm > 66.0 mm"], plan.Steps[2].Changes.Select(step => $"{step.From} > {step.To}"));
+        Assert.Equal(["104.0 L > 50.0 L"], plan.Steps[3].Changes.Select(step => $"{step.From} > {step.To}"));
+        Assert.Equal("shop", plan.Steps[3].Setup);
+    }
+}

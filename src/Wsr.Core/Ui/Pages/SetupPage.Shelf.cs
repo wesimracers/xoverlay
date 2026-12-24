@@ -1,0 +1,205 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Setup;
+
+namespace Wsr.Core.Ui.Pages;
+
+/// <summary>The setups with their origin, two of them side by side, and what all evenings together have shown.</summary>
+public sealed partial class SetupPage
+{
+    private const string BoughtNote = "bought-setups";
+
+    private static readonly (SetupOrigin, string)[] Origins =
+        [(SetupOrigin.Unknown, "Not said yet"), (SetupOrigin.Own, "My own"), (SetupOrigin.Game, "From the game"), (SetupOrigin.Series, "Fixed setup of a series"), (SetupOrigin.Bought, "Bought")];
+
+    private long _one, _two, _open;
+    private bool _isAskingBought;
+
+    private static string NameOf(ShelfEntry entry) => entry.Setup.Name.Length > 0 ? entry.Setup.Name : "Setup without a name";
+
+    // ---- shelf ----
+
+    private void DrawSetups(Ui ui, IAppModel app, SetupLab lab, LabView view)
+    {
+        if (view.Setups.Any(entry => entry.Origin == SetupOrigin.Unknown)) ui.Notice("Say where your setups are from. Until then the engineer treats them like bought ones and does not get to see them.", UiTheme.Warn, Shapes.Shield);
+        using (ui.Card("Setups of this car"))
+        {
+            if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
+            foreach (var entry in view.Setups) DrawEntry(ui, lab, view, entry);
+        }
+        if (view.Setups.Count > 1) DrawComparison(ui, view);
+        DrawBought(ui, app, lab);
+    }
+
+    private static void DrawEntry(Ui ui, SetupLab lab, LabView view, ShelfEntry entry)
+    {
+        var name = NameOf(entry);
+        using var scope = ui.Scope(entry.Setup.Print.ToString());
+        if (!ui.Row(name, AboutOf(entry, view), 250, out var place)) return;
+        var height = ui.Px(32);
+        var line = place with { Y = place.Y + ((place.Height - height) / 2), Height = height };
+        var origin = entry.Origin;
+        if (ui.ChoiceAt(line with { Width = line.Width - height - ui.Px(6) }, $"Where {name} is from", ref origin, Origins)) Ask(ui, () => lab.Tell(entry.Setup.Print, origin));
+        if (!ui.IconAt(new Box(line.Right - height, line.Y, height, height), $"Remove {name}", Shapes.Trash, UiTheme.Soft)) return;
+        Ask(ui, () => lab.Remove(entry.Setup.Print));
+        ui.Toast($"{name} is off the list", "Undo", () => lab.PutBack(entry.Setup));
+    }
+
+    private static string AboutOf(ShelfEntry entry, LabView view)
+    {
+        var parts = new List<string>();
+        if (entry.Setup.Print == view.OnCar) parts.Add("on the car now");
+        parts.Add(entry.LapsHere > 0 ? $"{Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
+        if (entry.Restricted) parts.Add("the engineer does not see it");
+        return Sentence(string.Join(", ", parts));
+    }
+
+    /// <summary>Two positions and no middle. The first time it is switched on the shops' rules come first.</summary>
+    private void DrawBought(Ui ui, IAppModel app, SetupLab lab)
+    {
+        var settings = app.Settings.SetupLab;
+        var notes = app.Settings.General.NotesRead;
+        using (ui.Card("Bought setups"))
+        {
+            var on = settings.BoughtSetupsAllowed;
+            if (ui.Toggle("The engineer may see them", ref on, on ? "Every value of them can go to the AI." : "Nothing of them goes to the AI, not even a difference. The engineer only hears how they feel and how fast they are."))
+            {
+                _isAskingBought = on && !notes.Contains(BoughtNote);
+                if (!_isAskingBought) Allow(on);
+            }
+            if (!_isAskingBought) return;
+            ui.Notice("Many shops do not allow that their setups are passed on to an AI. Read their rules first. If you are not sure, leave it off.", UiTheme.Warn, Shapes.Warning);
+            var answer = ui.Buttons(("Leave it off", ButtonLook.Normal), ("I have read them, allow it", ButtonLook.Quiet));
+            if (answer < 0) return;
+            _isAskingBought = false;
+            if (answer == 1)
+            {
+                notes.Add(BoughtNote);
+                Allow(true);
+            }
+            ui.Changed();
+        }
+
+        void Allow(bool allowed)
+        {
+            settings.BoughtSetupsAllowed = allowed;
+            app.Save();
+            Ask(ui, () => lab.Apply(settings));
+        }
+    }
+
+    // ---- two side by side ----
+
+    private void DrawComparison(Ui ui, LabView view)
+    {
+        if (view.Entry(_one) is null) _one = view.Setups[0].Setup.Print;
+        if (view.Entry(_two) is null || _two == _one) _two = view.Setups.First(entry => entry.Setup.Print != _one).Setup.Print;
+        using var card = ui.Card("Compare two");
+        var line = ui.Take(ui.Px(36));
+        var half = (line.Width - ui.Px(12)) / 2;
+        IReadOnlyList<(long, string)> names = [.. view.Setups.Select(entry => (entry.Setup.Print, NameOf(entry)))];
+        ui.ChoiceAt(new Box(line.X, line.Y, half, ui.Px(32)), "First setup", ref _one, names);
+        ui.ChoiceAt(new Box(line.Right - half, line.Y, half, ui.Px(32)), "Second setup", ref _two, names);
+        ui.Space(8);
+        var changes = SetupDifference.Between(view.Entry(_one)!.Setup.Sheet, view.Entry(_two)!.Setup.Sheet, view.Facts, StepsOf(view));
+        DrawDifferences(ui, "settings", changes.Where(change => !change.IsReading).ToList(), "The same settings.");
+        var readings = changes.Where(change => change.IsReading).ToList();
+        if (readings.Count == 0) return;
+        ui.Space(14);
+        ui.Paragraph("The game works these out by itself. Nobody can set them.", UiTheme.Soft);
+        DrawDifferences(ui, "readings", readings, "");
+    }
+
+    private static void DrawDifferences(Ui ui, string name, List<SettingChange> changes, string empty)
+    {
+        ReadOnlySpan<ListColumn> columns = [new("", 5), new("First", 4, TextAlign.Right), new("Second", 4, TextAlign.Right), new("The second has", 5)];
+        ui.Table(name, columns, changes.Count, -1, (row, column) => column switch
+        {
+            0 => (changes[row].Name, UiTheme.Strong),
+            1 => (changes[row].From.Length > 0 ? changes[row].From : "--", UiTheme.Text),
+            2 => (changes[row].To.Length > 0 ? changes[row].To : "--", UiTheme.Text),
+            _ => (changes[row].Words, UiTheme.Soft),
+        }, empty);
+    }
+
+    // ---- results ----
+
+    private void DrawResults(Ui ui, SetupLab lab, LabView view)
+    {
+        if (view.Entry(view.Reference) is not { } reference)
+        {
+            ui.Paragraph("Nothing has been driven here yet. Every clean lap in practice counts, also without a plan.", UiTheme.Soft);
+            return;
+        }
+        using (ui.Card("What your laps say"))
+        {
+            var chosen = view.Reference;
+            if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, NameOf(entry)))], $"{Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
+            if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
+            else DrawStandings(ui, view);
+        }
+        DrawScores(ui, view);
+    }
+
+    private void DrawStandings(Ui ui, LabView view)
+    {
+        var most = MostOf(view.Results.Select(result => result.Time));
+        ui.Divider();
+        var head = Parts(ui, ui.Take(ui.Px(24)));
+        DrawScale(ui, head.Range, most);
+        ui.List.Text(head.Race, "In a race, with mistakes", ui.Small, UiTheme.Soft, TextAlign.Right);
+        foreach (var result in view.Results)
+        {
+            var name = view.Entry(result.Setup.Print) is { } entry ? NameOf(entry) : result.Setup.Name;
+            var line = Parts(ui, ui.Take(ui.Px(52)));
+            var isOpen = _open == result.Setup.Print;
+            if (ui.IconAt(new Box(line.Name.X, line.Name.Y + ui.Px(12), ui.Px(28), ui.Px(28)), $"More about {name}", isOpen ? Shapes.ChevronDown : Shapes.ChevronRight, UiTheme.Soft)) (_open, _) = (isOpen ? 0 : result.Setup.Print, ui.Changed());
+            var words = Box.FromEdges(line.Name.X + ui.Px(36), line.Name.Y, line.Name.Right, line.Name.Bottom);
+            ui.List.Text(words with { Y = words.Y + ui.Px(5), Height = ui.Px(22) }, name, ui.BodyBold, UiTheme.Strong);
+            ui.List.Text(words with { Y = words.Y + ui.Px(26), Height = ui.Px(20) }, WordsOf(result.Time.Verdict), ui.Body, UiTheme.Text);
+            DrawRange(ui, line.Range, result.Time, most);
+            var isKnown = !float.IsNaN(result.Time.Gain);
+            ui.List.Text(line.Race with { Y = words.Y + ui.Px(5), Height = ui.Px(22) }, isKnown ? $"{Seconds(result.RaceGain)} {(result.RaceGain >= 0 ? "faster" : "slower")}" : "--", ui.Body, isKnown ? UiTheme.Strong : UiTheme.Off, TextAlign.Right);
+            if (isKnown) ui.List.Text(line.Race with { Y = words.Y + ui.Px(26), Height = ui.Px(20) }, WordsOf(result.Race.Verdict), ui.Body, UiTheme.Text, TextAlign.Right);
+            if (isOpen) DrawDetails(ui, view, result);
+        }
+
+        static (Box Name, Box Range, Box Race) Parts(Ui ui, Box line)
+        {
+            var (name, race) = (line.Width * 34 / 100, ui.Px(150));
+            return (line with { Width = name }, Box.FromEdges(line.X + name + ui.Px(8), line.Y, line.Right - race - ui.Px(8), line.Bottom), line with { X = line.Right - race, Width = race });
+        }
+    }
+
+    private static void DrawDetails(Ui ui, LabView view, SetupResult result)
+    {
+        var time = result.Time;
+        ui.Paragraph(SizeOf(time));
+        if (WhyOf(time) is { Length: > 0 } why) ui.Paragraph(why, UiTheme.Soft);
+        // Only what stands out of its own noise and matters beside the largest.
+        var most = time.Corners.Select(corner => MathF.Abs(corner.Gain)).DefaultIfEmpty(0).Max();
+        var corners = time.Corners.Where(corner => MathF.Abs(corner.Gain) > Math.Max(corner.Noise, Math.Max(0.02f, most / 4))).OrderByDescending(corner => MathF.Abs(corner.Gain)).Take(4).ToList();
+        if (corners.Count > 0) ui.Paragraph($"Mostly here: {string.Join(", ", corners.Select(corner => $"{CornerName(view, corner.Corner)} {Seconds(corner.Gain)} {(corner.Gain > 0 ? "faster" : "slower")}"))}.");
+        if (Math.Max(result.Race.Mistakes, result.Other.Mistakes) >= 0.01f) ui.Paragraph($"Mistakes cost {result.Race.Mistakes:0.00} s a lap with it, and {result.Other.Mistakes:0.00} s with the other one.");
+        ui.Paragraph($"From {Count(time.Laps, "lap")} on {Count(time.Sessions, "evening")}, changed over {Count(time.Switches, "time")}.", UiTheme.Soft);
+        ui.Space(12);
+    }
+
+    private static void DrawScores(Ui ui, LabView view)
+    {
+        var known = view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked).ToList();
+        if (known.Count == 0) return;
+        using var card = ui.Card("Your feeling", "How often it was right, before you had seen the numbers.");
+        foreach (var score in known) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
+    }
+
+    private static string PhaseName(FeelingPhase phase) => phase switch
+    {
+        FeelingPhase.Everywhere => "Better or worse",
+        FeelingPhase.Braking => "Braking",
+        FeelingPhase.Entry => "Turning in",
+        FeelingPhase.Middle => "Middle of the corner",
+        FeelingPhase.Exit => "Out of the corner",
+        FeelingPhase.Kerbs => "Kerbs",
+        _ => "Straights",
+    };
+}
