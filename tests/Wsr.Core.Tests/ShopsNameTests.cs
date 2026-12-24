@@ -62,6 +62,20 @@ public sealed class ShopsNameTests
             Lamborghini Huracán GT3 Evo Nürburgring GP Race | - | NURB | lamborghinievogt3 | Race
             Porsche 992.2 Cup Brands Hatch Indy Endurance | - | BRH | porsche9922cup | Endurance
             Audi_R8_LMS_GT3_Daytona_Q | - | DAY | audir8lmsevo2gt3 | Qualifying
+            VRS_26S4AB_NSX_RoadAtlanta_R1 | vrs | ATL | acuransxevo22gt3 | Race
+            VRS_263_RSR_Monza_Q | vrs | MON | porsche991rsr | Qualifying
+            VRS_26S4AB_LMP2_LeMans_R1_Full | vrs | LMS | dallarap217 | Race, full tank
+            VRS_26S4AB_296GT3_SpaEndurance_R1 | vrs | SPA | ferrari296gt3 | Race
+            VRS_26S4AB_F4_MiamiGP_R1 | vrs | MIA | formulair04 | Race
+            VRS_26S4AB_FF1600_Brands_Indy_R1 | vrs | BRH | raygr22 | Race
+            Skip Barber Formula 2000 Lime Rock race | - | LRP | rt2000 | Race
+            GO 26S1 NextGen Camry Nashville R | go | ? | stockcars toyotacamry2022 | Race
+            GO 26S1 NextGen Camry Nashville Superspeedway R | go | NAS | stockcars toyotacamry2022 | Race
+            VRS_296GT3_Atlanta_Q1 | vrs | ? | ferrari296gt3 | Qualifying
+            VRS_296GT3_Road_Atlanta_Q1 | vrs | ATL | ferrari296gt3 | Qualifying
+            VRS_26S4AB_M4GT4_Nurburgring_R1 | vrs | ? | bmwm4evogt4 | Race
+            VRS_26S4AB_M4GT4_NurburgringGP_R1 | vrs | NURB | bmwm4evogt4 | Race
+            26S2-GnG-NEC-M4 GT4-Nuerburgring-Q | gng | NORD | bmwm4evogt4 | Qualifying
             MX-5 Cup Lime Rock dry | - | LRP | mx5 mx52016 |
             Monza_Grand_Prix_R_01 | - | MON | - | Race
             Spa and Monza | - | ? | - |
@@ -79,7 +93,7 @@ public sealed class ShopsNameTests
     {
         var facts = NameFacts.Of(name, downloaded: Today);
         Assert.Equal(shop, facts.Shop.Length == 0 ? "-" : facts.Shop);
-        Assert.Equal(track, facts.NamesSeveralTracks ? "?" : facts.Track?.Code ?? "-");
+        Assert.Equal(track, facts.Tracks.Count switch { 0 => "-", 1 => facts.Tracks[0].Code, _ => "?" });
         Assert.Equal(car, facts.Cars.Count switch { 0 => "-", 1 => facts.Cars[0], _ => "?" });
         Assert.Equal(words, facts.Setup.InWords(metric: true, celsius: true));
     }
@@ -96,6 +110,11 @@ public sealed class ShopsNameTests
     [InlineData("RWS", "Race, wet, safe")]
     [InlineData("Q1", "Qualifying")]
     [InlineData("R2", "Race 2")]
+    [InlineData("RW_Full_Safe", "Race, wet, safe, full tank")]
+    [InlineData("E_112L", "Endurance, 112 litres")]
+    [InlineData("E_BOP", "Endurance, BOP")]
+    [InlineData("E_R1", "Race")]                                // the E of GO Setups: "Esport"
+    [InlineData("Q_Race", "")]
     public void The_drivers_own_short_names_are_told_in_plain_words(string name, string words) => Assert.Equal(words, SetupName.Of(name).InWords(metric: true, celsius: true));
 
     [Fact]
@@ -154,6 +173,9 @@ public sealed class ShopsNameTests
     [InlineData("daytona 2011 road", "Daytona")]
     [InlineData("nurburgring combinedshortb", "Nordschleife")]
     [InlineData("nurburgring gp", "Nurburgring")]
+    [InlineData("nurburgring kurzanbindung", "Nurburgring")]
+    [InlineData("nashville 2024 oval", "Nashville Fairgrounds")]
+    [InlineData("atlanta quadoval", "Atlanta")]
     [InlineData("spielberg gp", "Red Bull Ring")]
     [InlineData("twinring fullrc", "Motegi")]
     [InlineData("virginia 2022 full", "Virginia")]
@@ -173,18 +195,32 @@ public sealed class ShopsNameTests
     public void Every_track_has_a_code_of_its_own_and_is_found_by_its_name()
     {
         Assert.Equal(SetupTracks.All.Count, SetupTracks.All.Select(track => track.Code.ToUpperInvariant()).Distinct().Count());
+        // Windows makes no folder with the name of a device.
+        Assert.All(SetupTracks.All, track => Assert.Equal($"{track.Code}.sto", Parcel.CleanName($"{track.Code}.sto", fromBrowser: false)));
         Assert.All(SetupTracks.All, track => Assert.Equal(track, SetupTracks.OfFolder(track.Code)));
         Assert.All(SetupTracks.All, track => Assert.Equal(track, SetupTracks.In(track.Name)));
     }
 
     [Fact]
-    public void Every_car_is_found_by_its_full_name()
+    public void No_car_is_taken_for_another_one_by_its_full_name()
     {
         Assert.Equal("Lamborghini Temerario GT3", SetupCars.NameOf("lamborghinitemerariogt3"));
         Assert.Equal("newcar", SetupCars.NameOf("newcar"));
-        // Never a wrong one: where two have the same words, both are possible.
-        Assert.All(SetupCars.All, car => Assert.True(NameFacts.Of(car.Name, isUsed: folder => folder == car.Folder).Cars is var found && (found.Count == 0 || found.Contains(car.Folder)), $"{car.Name}: {string.Join(", ", NameFacts.Of(car.Name).Cars)}"));
+        // Never a wrong one: where two have the same words, both are possible. "Late Model Stock" has only ordinary words, so it is asked about.
+        var cars = NameWords.Table("setup-cars.txt").Select(line => (Folder: line[0], Name: line[1], Found: NameFacts.Of(line[1], isUsed: folder => folder == line[0]).Cars)).ToList();
+        Assert.All(cars, car => Assert.True(car.Found.Count == 0 || car.Found.Contains(car.Folder), $"{car.Name}: {string.Join(", ", car.Found)}"));
+        Assert.Equal((193, 24), (cars.Count, cars.Count(car => car.Found.Count == 0)));
     }
+
+    [Theory]
+    [InlineData("BMW M Hybrid V8 (Evo) Daytona R", "bmwlmdh")]
+    [InlineData("VRS_BMW_M_Hybrid_V8_Daytona_R1", "bmwlmdh")]
+    [InlineData("Mercedes-AMG GT3 2020 at Monza", "mercedesamgevogt3")]
+    [InlineData("2020 S3 Mercedes-AMG GT3 Monza", "mercedesamgevogt3 mercedesamggt3")]      // that is a season
+    [InlineData("Mazda MX_5 Cup Okayama", "mx5 cup|mx5 mx52016")]
+    [InlineData("Cadillac V-Series.R GTP", "cadillacctsvr cadillacvseriesrgtp")]
+    public void Among_cars_he_has_all_of_a_year_or_a_letter_can_decide(string name, string folders) =>
+        Assert.Equal(folders.Split(folders.Contains('|') ? '|' : ' '), NameFacts.Of(name, isUsed: _ => true).Cars);
 
     // ---- weeks ----
 
@@ -214,9 +250,19 @@ public sealed class ShopsNameTests
     [Theory]
     [InlineData("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://app.vrs.racing/\r\nHostUrl=https://storage.example.com/a?key=1", "vrs", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://files.gopaddock.gg/x.zip", "go", "")]
-    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=/downloads/week 2.zip\n", "", "/downloads/week 2.zip")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=about:internet", "", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://notvrs.racing/x", "", "")]
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=week 2.zip\n", "", "")]
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=//files.example.com/share/week 2.zip\n", "", "")]             // another machine: asking there would hand over his Windows login
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=\\\\files.example.com\\share\\week 2.zip\n", "", "")]
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=\\??\\UNC\\files.example.com\\share\\week 2.zip\n", "", "")]
     [InlineData("", "", "")]
     public void The_note_of_windows_tells_the_shop_and_nothing_else_is_taken_from_it(string mark, string shop, string zip) => Assert.Equal((shop, zip), SetupShops.OfMark(mark));
+
+    [Fact]
+    public void Explorer_notes_only_the_zip_it_has_unpacked()
+    {
+        var zip = Path.Combine(Path.GetTempPath(), "week 2.zip");
+        Assert.Equal(("", zip), SetupShops.OfMark($"[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl={zip}\r\n"));
+    }
 }

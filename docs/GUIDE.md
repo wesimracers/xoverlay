@@ -1,11 +1,10 @@
 # Guide
 
-You do not have to read this. Start the app, answer a few short questions and drive. Come back when you want to know more.
+You do not have to read this. Start the app, answer four short questions and drive. Come back when you want to know more.
 
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
 - [Overlays](#overlays)
-- [Target lap](#target-lap)
 - [The engineer](#the-engineer)
 - [Setups](#setups)
 - [Buttons](#buttons)
@@ -29,8 +28,6 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
 **You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
-
-**You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
 The app lives beside the clock. Click its sign to open the window.
 
@@ -75,7 +72,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? |
-| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
+| Inputs | Throttle and brake of the last seconds |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -88,20 +85,6 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 **Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
-
-## Target lap
-
-Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
-
-The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
-
-**To see it:** the overlay *Inputs* gets a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
-
-**To hear it:** three ticks, and a fourth one where you brake. They begin near your own braking point and move a little towards the target's each time you manage it, never further than your car can do today. They are off until you switch them on, and silent in the pits, behind another car, under yellow, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late.
-
-**The engineer** knows the lap too. In practice he tells you on the straight when one corner clearly costs you time, with the reason: "Three tenths in turn five. The target brakes ten metres later." Ask him where you are losing time, how the target takes a corner, or how you compare.
-
-**A lap from a service is not yours.** Like a bought setup, nothing of it goes to an AI unless you allow it after reading the rules of the service, and your viewers do not see it. Until then the engineer speaks of it with the voice of Windows.
 
 ## The engineer
 
@@ -150,6 +133,10 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. Nothing of yours is overwritten, *Undo* takes everything back, and what lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+
+**On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
+
 **Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
 
 He gives no advice on tyre pressures.
@@ -172,9 +159,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
-**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
-
-**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
+**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: stops, fuel use, plan, incident points.
 
 ## Quiet while racing
 

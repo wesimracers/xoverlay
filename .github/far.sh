@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | grep -E "error|\[FAIL\]|Assert|Expected|Actual|Passed!|Failed!" | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --filter "FullyQualifiedName~Target|FullyQualifiedName~Blap|FullyQualifiedName~DayOne|FullyQualifiedName~LmuRecording|FullyQualifiedName~Ibt" 2>&1 | grep -E "error|\[FAIL\]|Assert|Expected|Actual|Passed!|Failed!" | head -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q 2>&1 | grep -E "error|\[FAIL\]|Assert|Expected|Actual|Passed!|Failed!" | head -40
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at " | tail -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at " | tail -40

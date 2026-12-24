@@ -4,7 +4,6 @@ using System.Reflection;
 using Wsr.App.Host;
 using Wsr.App.Native;
 using Wsr.App.Tools;
-using Wsr.Core.Games.IRacing;
 using Wsr.Core.Settings;
 using Wsr.Core.Update;
 using Wsr.Core.Util;
@@ -51,6 +50,7 @@ internal static class Program
             ["--sound", var folder] => SoundCheck.Run(folder),
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
+            ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
@@ -68,7 +68,6 @@ internal static class Program
         Log.Open(Path.Combine(OwnFolder, "logs"));
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
         if (GoesBack()) return 0;
-        if (IsTest) IRacingFolder.Place = Path.Combine(OwnFolder, "Documents", "iRacing");
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
         {

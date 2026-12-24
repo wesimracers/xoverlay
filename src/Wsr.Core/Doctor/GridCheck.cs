@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Race;
+using Wsr.Core.Shops;
 
 namespace Wsr.Core.Doctor;
 
@@ -11,7 +12,7 @@ public sealed record LastPitRules(string SeriesTag) : KnowledgeDocument;
 [JsonSerializable(typeof(LastPitRules))]
 public sealed partial class GridJson : JsonSerializerContext;
 
-/// <summary>What only the race itself can tell before the green flag: fuel and pit rules. Belongs to the race thread.</summary>
+/// <summary>What only the race itself can tell before the green flag: fuel, pit rules and the setup on the car. Belongs to the race thread.</summary>
 public sealed class GridCheck(IKnowledge knowledge)
 {
     private long _kept = long.MinValue;
@@ -24,6 +25,8 @@ public sealed class GridCheck(IKnowledge knowledge)
         [
             fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null,
             Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: fuel.Margin < 0),
+            // In a series with a fixed setup nobody can choose. And who has changed it in the garage, for the tank of a race perhaps, knows what is on his car.
+            race.Info.Setup is { } setup && !race.Info.Rules.FixedSetup && !race.Info.PlayerCar.SetupModified ? Checks.SetupOnCar(SetupName.Of(setup.Name), race.Frame.Weather) : null,
         ];
     }
 
