@@ -65,6 +65,11 @@ internal static unsafe partial class Kernel32
 
     [LibraryImport("kernel32")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
+    /// <summary>Times in units of 100 nanoseconds since 1601.</summary>
+    [LibraryImport("kernel32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetProcessTimes(nint process, out long started, out long ended, out long inWindows, out long inProgram);
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -81,6 +86,8 @@ internal unsafe struct ProcessEntry
 /// <summary>Which programs run, from one look at Windows' own list. Quick and without garbage, because it happens every second while no game runs.</summary>
 internal static unsafe partial class Programs
 {
+    private const uint LimitedInformation = 0x1000;
+
     [LibraryImport("kernel32")]
     private static partial nint CreateToolhelp32Snapshot(uint what, uint process);
 
@@ -135,14 +142,23 @@ internal static unsafe partial class Programs
     /// <summary>Full path of a program, empty when Windows does not tell, for example because it has more rights than we do.</summary>
     public static string PathOf(uint process)
     {
-        const uint limitedInformation = 0x1000;
-        var handle = Kernel32.OpenProcess(limitedInformation, 0, process);
+        var handle = Kernel32.OpenProcess(LimitedInformation, 0, process);
         if (handle == 0) return "";
         var text = stackalloc char[1024];
         var length = 1024u;
         var found = Kernel32.QueryFullProcessImageName(handle, 0, text, ref length);
         CloseHandle(handle);
         return found ? new string(text, 0, (int)length) : "";
+    }
+
+    /// <summary>For how many seconds it runs. Infinity when Windows does not tell.</summary>
+    public static double AgeOf(uint process)
+    {
+        var handle = Kernel32.OpenProcess(LimitedInformation, 0, process);
+        if (handle == 0) return double.PositiveInfinity;
+        var known = Kernel32.GetProcessTimes(handle, out var started, out _, out _, out _);
+        CloseHandle(handle);
+        return known ? (DateTime.UtcNow.ToFileTimeUtc() - started) / 1e7 : double.PositiveInfinity;
     }
 
     /// <summary>Watches a program until it ends. The handle must be closed with <see cref="Release"/>.</summary>

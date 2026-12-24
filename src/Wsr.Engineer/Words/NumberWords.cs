@@ -39,8 +39,7 @@ internal sealed class NumberWords
     public readonly string[][] NoNumbers, PerLap;
     /// <summary>After an ordinal they make it a place: first "in class".</summary>
     public readonly string[][] PlaceAfter;
-    /// <summary>"Half a dozen", "half the tank": a number, or a share of something.</summary>
-    public readonly (string[] Words, int Value, bool IsShare)[] Whole;
+    public readonly (string[] Words, int Value)[] Whole;
     /// <summary>Says 6 digit by digit in Brazil and a half everywhere: "meia".</summary>
     public readonly string? SixOrHalf;
     /// <summary>"Dois e três" is 2.3 or two numbers: only Portuguese joins that way.</summary>
@@ -67,7 +66,7 @@ internal sealed class NumberWords
         NoNumbers = [.. words["no-number"].Select(Split)];
         PerLap = [.. words["per-lap"].Select(Split)];
         PlaceAfter = [.. words["place-after"].Select(Split)];
-        Whole = [.. words["whole"].Select(item => item.Split('=')).Select(pair => (Split(pair[0]), int.Parse(pair[1].TrimEnd('%')), pair[1][^1] == '%'))];
+        Whole = [.. words["whole"].Select(item => item.Split('=')).Select(pair => (Split(pair[0]), int.Parse(pair[1])))];
         SixOrHalf = words["six-or-half"].FirstOrDefault();
         AndJoins = SixOrHalf is not null;
         TensNeedAnd = Hundreds.Count > 0;

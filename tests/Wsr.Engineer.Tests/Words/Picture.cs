@@ -36,7 +36,7 @@ internal static class Picture
             .Add("rf_tread", 0.78f, FactKind.Share, 0, Trust.Old, 2094).Add("lr_tread", 0.74f, FactKind.Share, 0, Trust.Old, 2094)
             .Add("rr_tread", 0.8f, FactKind.Share, 0, Trust.Old, 2094)
             .Add("good_for", 14, FactKind.Laps, 0, Trust.Estimated)
-        .Block("stop").Word("call", "stay_out").Add("stops_left", 1, FactKind.Count, 0, Trust.Estimated).Add("on_lap", 71, FactKind.LapNumber, 0, Trust.Estimated).Add("in", 9, FactKind.Laps, 0, Trust.Estimated)
+        .Block("stop").Word("call", "stay_out").Add("stops_left", 1, FactKind.Count, 0, Trust.Estimated).Add("on_lap", 71, FactKind.LapNumber, 0, Trust.Estimated)
             .Add("from_lap", 68, FactKind.LapNumber, 0, Trust.Estimated).Add("to_lap", 73, FactKind.LapNumber, 0, Trust.Estimated)
             .Add("loss", 41, FactKind.Seconds, 0, Trust.Estimated).Add("now_place", 8, FactKind.Place, 0, Trust.Estimated).Word("now_ahead_car", "19")
             .Add("now_ahead_gap", 2.9f, FactKind.Seconds, 1, Trust.Estimated).Word("now_behind_car", "77").Add("now_behind_gap", 5.2f, FactKind.Seconds, 1, Trust.Estimated)
@@ -52,10 +52,9 @@ internal static class Picture
         var place = Whole(2, 14);
         var lap = Part(85, 125);
         var points = Whole(1, 20);
-        var (now, stop) = (Whole(20, 60), Whole(66, 72));
         var (ahead, behind) = (Word("ahead.gap_trend", "closing", "growing", "steady"), Word("behind.gap_trend", "closing", "growing", "steady"));
         return new FactSheet(new Units(true, true), true)
-            .Block("session").Word("phase", "green").Add("lap", now, FactKind.LapNumber).Add("to_go", Part(2, 60), FactKind.Laps, 1, Trust.Estimated)
+            .Block("session").Word("phase", "green").Add("lap", Whole(20, 60), FactKind.LapNumber).Add("to_go", Part(2, 60), FactKind.Laps, 1, Trust.Estimated)
                 .Add("total", Whole(61, 120), FactKind.Laps, 0, Trust.Estimated).Add("left", Whole(10, 170) * 60, FactKind.Minutes, 1)
             .Block("me").Word("car", "27").Outside("class", "GTP", 9).Add("place", place, FactKind.Place).Add("class_cars", 26, FactKind.Count)
                 .Add("place_all", place + Whole(1, 9), FactKind.Place).Add("net_place", Math.Max(1, place - Whole(1, 3)), FactKind.Place, 0, Trust.Estimated)
@@ -80,7 +79,7 @@ internal static class Picture
                 .Add("rf_tread", Part(0.4f, 0.99f, 2), FactKind.Share, 0, Trust.Old, 2094).Add("lr_tread", Part(0.4f, 0.99f, 2), FactKind.Share, 0, Trust.Old, 2094)
                 .Add("rr_tread", Part(0.4f, 0.99f, 2), FactKind.Share, 0, Trust.Old, 2094).Add("good_for", Whole(2, 30), FactKind.Laps, 0, Trust.Estimated)
             .Block("stop").Word("call", Word("stop.call", "stay_out")).Add("stops_left", Whole(1, 4), FactKind.Count, 0, Trust.Estimated)
-                .Add("on_lap", stop, FactKind.LapNumber, 0, Trust.Estimated).Add("in", stop - now, FactKind.Laps, 0, Trust.Estimated).Add("from_lap", Whole(61, 65), FactKind.LapNumber, 0, Trust.Estimated)
+                .Add("on_lap", Whole(66, 72), FactKind.LapNumber, 0, Trust.Estimated).Add("from_lap", Whole(61, 65), FactKind.LapNumber, 0, Trust.Estimated)
                 .Add("to_lap", Whole(73, 80), FactKind.LapNumber, 0, Trust.Estimated).Add("loss", Whole(28, 62), FactKind.Seconds, 0, Trust.Estimated)
                 .Add("now_place", place + Whole(1, 9), FactKind.Place, 0, Trust.Estimated)
                 .Word("now_ahead_car", "19").Add("now_ahead_gap", Part(0.4f, 9), FactKind.Seconds, 1, Trust.Estimated).Word("now_behind_car", "77")

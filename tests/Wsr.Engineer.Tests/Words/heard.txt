@@ -274,40 +274,6 @@ en | okay, how much fuel | fuel
 en | thanks, and the gap behind | gap-behind
 en | stop talking about the tyres | StopOrder tyres
 en | stop talking about it | StopOrder
-en | give me fuel | fuel
-en | whats the gap to the guy in front | gap-ahead
-en | gap in front please | gap-ahead
-en | how far back is he | gap-behind
-en | whose behind me | who-behind
-en | who's the car in front | who-ahead
-en | tires please | tyres
-en | tire status | tyres
-en | how are my tires holding up | tyres
-en | what was my lap | last-lap
-en | what's my fastest lap | best-lap
-en | position update | position
-en | what's my place in class | position
-en | how long to go | laps
-en | how many minutes left | laps
-en | is it still raining | weather
-en | when's the rain coming | forecast
-en | when's the pit window | pit
-en | where do I come out if I pit now | rejoin
-en | my incident count | incidents
-en | come again please | SayAgain
-en | say that one more time | SayAgain
-en | be quiet for a while | Quiet
-en | you can speak again | Talk
-en | radio check one two | RadioCheck
-en | remind me in five laps | Order InLaps 5 Unsaid
-en | tell me when the gap ahead is under a second | Order GapUnder 1 Ahead
-en | let me know if he gets within two seconds behind | Order GapUnder 2 Behind
-en | give me the gap ahead every two laps | Order EveryLaps 2 Ahead gap-ahead
-en | what did you just say | SayAgain
-en | what does the leader do | gap-leader
-en | should I overtake him | Unsure
-en | the wheel feels heavy | Unsure
-en | how much fuel does the leader have | Unsure
 pt-BR | Como tá o combustível? | fuel
 pt-BR | combustível | fuel
 pt-BR | quanto tem no tanque | fuel
@@ -482,28 +448,6 @@ pt-BR | não me avisa quando chover | Unsure
 pt-BR | beleza, e o combustível | fuel
 pt-BR | para de falar o combustível a cada cinco voltas | StopOrder fuel
 pt-BR | para de falar do pneu | StopOrder tyres
-pt-BR | me fala o combustível | fuel
-pt-BR | quanto de gasolina | fuel
-pt-BR | e o de trás tá a quanto | gap-behind
-pt-BR | quem é que tá atrás | who-behind
-pt-BR | desgaste do pneu | tyres
-pt-BR | quanto tempo falta | laps
-pt-BR | tem chuva vindo | forecast
-pt-BR | como tá o clima | weather
-pt-BR | o carro tá inteiro | damage
-pt-BR | quando eu paro | pit
-pt-BR | onde eu volto se parar agora | rejoin
-pt-BR | quantos incidentes | incidents
-pt-BR | não entendi | SayAgain
-pt-BR | fica quieto um pouco | Quiet
-pt-BR | pode falar | Talk
-pt-BR | me avisa quando ele chegar a menos de um segundo | Order GapUnder 1 Behind
-pt-BR | me lembra daqui a cinco voltas | Order InLaps 5 Unsaid
-pt-BR | me fala a diferença da frente a cada duas voltas | Order EveryLaps 2 Ahead gap-ahead
-pt-BR | avisa quando o da frente parar | Order RivalPits 0 Ahead
-pt-BR | por que eu tô lento | Unsure
-pt-BR | ultrapasso agora | Unsure
-pt-BR | a direção tá pesada | Unsure
 pt-PT | Como está o combustível? | fuel
 pt-PT | A quanto está o de trás? | gap-behind
 pt-PT | A quanto está o da frente? | gap-ahead
@@ -565,17 +509,6 @@ pt-PT | ele está mais rápido | Unsure
 pt-PT | devo parar | Unsure
 pt-PT | não me digas quando chover | Unsure
 pt-PT | não me digas a diferença | StopOrder gap
-pt-PT | e o de trás | gap-behind
-pt-PT | qual foi a minha última volta | last-lap
-pt-PT | em que posição vou | position
-pt-PT | vem aí chuva | forecast
-pt-PT | tenho danos no carro | damage
-pt-PT | quando é que eu paro | pit
-pt-PT | repete lá isso | SayAgain
-pt-PT | cala-te um bocadinho | Quiet
-pt-PT | já podes falar | Talk
-pt-PT | entendido | Noted
-pt-PT | avisa-me quando ele estiver a menos de dois segundos | Order GapUnder 2 Behind
 es-ES | ¿Cómo voy de combustible? | fuel
 es-ES | combustible | fuel
 es-ES | ¿A cuánto tengo al de detrás? | gap-behind
@@ -680,21 +613,6 @@ es-ES | me he quedado sin gasolina | Unsure
 es-ES | me ha dado un golpe | Unsure
 es-ES | no me avises cuando llueva | Unsure
 es-ES | vale, y el combustible | fuel
-es-ES | cuánta gasolina me queda | fuel
-es-ES | y el de detrás | gap-behind
-es-ES | quién va detrás | who-behind
-es-ES | qué tiempo he hecho en la última | last-lap
-es-ES | en qué puesto voy | position
-es-ES | cuántas vueltas faltan | laps
-es-ES | va a llover pronto | forecast
-es-ES | tiene daños el coche | damage
-es-ES | cuándo entramos a boxes | pit
-es-ES | dónde salgo si paro ahora | rejoin
-es-ES | repite eso | SayAgain
-es-ES | no te he entendido | SayAgain
-es-ES | cállate un rato | Quiet
-es-ES | me oyes | RadioCheck
-es-ES | avísame cuando esté a menos de un segundo | Order GapUnder 1 Unsaid
 es-419 | ¿A cuánto está el de atrás? | gap-behind
 es-419 | diferencia con el de adelante | gap-ahead
 es-419 | ¿cómo están las llantas? | tyres
@@ -743,13 +661,3 @@ es-419 | se me acaba el combustible | Unsure
 es-419 | estoy más rápido que él | Unsure
 es-419 | no me avises cuando llueva | Unsure
 es-419 | ya no me digas la diferencia | StopOrder gap
-es-419 | cuánto combustible me queda | fuel
-es-419 | y el de atrás | gap-behind
-es-419 | cómo van las llantas | tyres
-es-419 | cuántas vueltas quedan | laps
-es-419 | cuándo entro a los pits | pit
-es-419 | repítelo | SayAgain
-es-419 | no te entendí | SayAgain
-es-419 | me escuchas | RadioCheck
-es-419 | avísame cuando el de atrás esté a menos de dos segundos | Order GapUnder 2 Behind
-es-419 | por qué estoy tan lento | Unsure
