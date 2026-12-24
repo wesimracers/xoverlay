@@ -52,14 +52,10 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     public bool IsBeginning { get; set; }
     public bool IsEnding { get; set; }
 
-    /// <summary>The voice had said something wrong or left it out, and that is being put right.</summary>
+    /// <summary>The voice had said something wrong, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
-    /// <summary>It cannot wait, and only another one of its kind or the button may cut it off.</summary>
-    public bool IsUrgent { get; init; }
-
-    /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
-    public bool HasRoom { get; init; } = true;
+    /// <summary>He has added that this is another voice.</summary>
     public bool HasIntroduced { get; set; }
 
     /// <summary>No voice could say a part of it.</summary>
@@ -142,12 +138,12 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     public void Said(string words) => _said.Append(words);
 
     /// <summary>The sentences the voice has not brought to their end.</summary>
-    /// <param name="broke">The line has let us down. An exact voice tells a whole sentence with its first sound, so the last one may lack most of its sound.</param>
+    /// <param name="broke">The line has let us down. Most voices tell a whole sentence with its first sound, so the last one may lack most of its sound.</param>
     public IReadOnlyList<string> Unsaid(bool broke = false)
     {
         var said = Split(_said.ToString()).Count(IsWhole);
-        // A live one tells word by word, or some words at once.
-        if (broke && said > 0 && _parts is [.., var last] && (Line is { Voice.Traits.SpeaksExactly: true } || last.Words.Trim().Contains(' ')) && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
+        // A live one tells word by word.
+        if (broke && said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
         var ends = 0;
         return [.. Given.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
     }
@@ -162,26 +158,14 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
         return rest;
     }
 
-    /// <summary>
-    /// What a live voice still owes when it says that it is done. Other words for the same are fine, but not another number or the
-    /// other direction, and nothing that counts may be missing.
-    /// </summary>
-    /// <returns>The sentences to say again, and whether something was wrong with them and not only missing.</returns>
-    public (IReadOnlyList<string> Again, bool IsWrong) Missed(Language language)
+    /// <summary>The sentences in which a live voice has said another number or turned the sense around. Other words for the same are fine.</summary>
+    public IReadOnlyList<string> SaidWrong(Language language)
     {
-        var all = _said.ToString();
-        if (IsRight(Given.Count)) return ([], false);
-        for (var until = 1; until <= Given.Count; until++)
-        {
-            if (IsRight(until)) return ([.. Given.Skip(until)], false);
-            if (ClipCheck.IsBeginning(Text(until), all, language)) return ([.. Given.Skip(until - 1)], false);
-        }
+        var text = string.Join(' ', Given);
+        if (ClipCheck.Compare(text, _said.ToString(), language, wording: false) is null) return [];
         // Which one it was can be told only when there are as many as there should be.
-        var (given, said) = (Split(Text(Given.Count)), Split(all));
-        return (given.Count != said.Count ? Given : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)], true);
-
-        bool IsRight(int until) => ClipCheck.Compare(Text(until), all, language, wording: false) is null;
-        string Text(int until) => string.Join(' ', Given.Take(until));
+        var (given, said) = (Split(text), Split(_said.ToString()));
+        return given.Count != said.Count ? Sentences : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)];
     }
 
     private static string Beginning(string words, double share)

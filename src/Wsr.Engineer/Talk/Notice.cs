@@ -177,16 +177,13 @@ internal abstract class Notice(string kind)
         return default;
     }
 
-    /// <summary>The car so many places in front (-) or behind (+) in the class that is still on the road, -1 when there is none and outside a race.</summary>
+    /// <summary>The car so many places in front (-) or behind (+) in the class, -1 when there is none.</summary>
     protected static int Neighbour(RaceState race, int step)
     {
-        if (!race.Session.IsRace || race.Standings.Mine is not { } mine) return -1;
+        if (race.Standings.Mine is not { } mine) return -1;
         var rows = mine.Rows;
-        var (side, me) = (Math.Sign(step), 0);
-        while (me < rows.Length && rows[me].Car != race.Me) me++;
-        if (me == rows.Length) return -1;
-        for (var at = me + side; (uint)at < (uint)rows.Length; at += side)
-            if (!race.Laps[rows[at].Car].Finished && !double.IsNaN(race.Frame.Cars[rows[at].Car].RaceDistance) && (step -= side) == 0) return rows[at].Car;
+        for (var i = 0; i < rows.Length; i++)
+            if (rows[i].Car == race.Me) return (uint)(i + step) < (uint)rows.Length ? rows[i + step].Car : -1;
         return -1;
     }
 

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -125,7 +124,7 @@ public sealed class DirectorStopTests
     [Fact]
     public void While_the_crew_works_he_tells_who_has_stopped_and_how_much_is_to_go()
     {
-        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f, Seed = 1 }).Stops(5);
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f }).Stops(5);
         race.Until(() => race.Race.Pits.Mine.Step == StopStep.Work, 900);
         race.Plan = new StopOption();
         var before = race.Line.Heard.Count;
@@ -203,31 +202,6 @@ public sealed class DirectorStopTests
             race.To(6, 0.9f);
         }
         Assert.DoesNotContain("door.tyres", race.Said);
-    }
-
-    [Fact]
-    public void After_a_stop_the_next_car_is_the_one_on_the_road_and_not_the_one_of_the_last_line()
-    {
-        var race = new DirectorRace(Planted.Trouble) { Alone = false };
-        // iRacing changes places only when somebody comes over the line. His box is behind it.
-        var (places, hasStopped) = (new int[Frame.MaxCars], false);
-        race.Game = frame =>
-        {
-            hasStopped |= race.Race.Pits[frame.PlayerIndex].InLane;
-            for (var car = 0; car < frame.CarCount; car++)
-            {
-                if (hasStopped) frame.Cars[car].ClassPosition = places[car];
-                else places[car] = frame.Cars[car].ClassPosition;
-            }
-        };
-        Assert.True(race.Until(() => hasStopped && !InLane(race), 1500));
-        race.Run(5);
-        var (me, truth) = (race.Race.Me, race.Truth);
-        var road = Enumerable.Range(0, race.Race.Frame.CarCount).Where(car => race.Race.SameClass(car, me)).OrderByDescending(truth.Distance).ToList();
-        Assert.NotEqual(places[me], road.IndexOf(me) + 1);
-        var neighbour = typeof(Notice).GetMethod("Neighbour", BindingFlags.NonPublic | BindingFlags.Static)!;
-        int[] steps = [-2, -1, 1, 2];
-        Assert.Equal(steps.Select(step => road.IndexOf(me) + step is >= 0 and var at && at < road.Count ? road[at] : -1), steps.Select(step => (int)neighbour.Invoke(null, [race.Race, step])!));
     }
 
     [Fact]
