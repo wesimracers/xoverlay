@@ -14,12 +14,15 @@ internal sealed unsafe class TextEditor : IDisposable
 {
     private const string FontName = "Fira Sans Condensed Medium";
     private const int Procedure = -4, DoubleClickMs = 500;
+    private const uint GetSelection = 0xB0, SetSelection = 0xB1, ReplaceSelection = 0xC2;
     private static TextEditor? _open;
-    private readonly nint _parent, _windowsOwn, _fontData, _font, _back;
+    private readonly nint _parent, _windowsOwn, _fontData, _back;
     private readonly bool _secret;
-    private readonly int _most, _fontHeight, _fontAscent, _capHeight;
+    private readonly int _most;
     private readonly Action<UiEvent> _key;
     private readonly Action<string, bool> _pasted;
+    private nint _font;
+    private int _fontHeight, _fontAscent, _capHeight;
     private Box _place, _inSight;
     private string? _text;
     private long _clicked = -DoubleClickMs;
@@ -29,19 +32,15 @@ internal sealed unsafe class TextEditor : IDisposable
     /// <param name="pasted">Gets what was put in from the clipboard, and whether something had to be left out.</param>
     public TextEditor(nint parent, in EditBox box, SizedFont font, Action<UiEvent> key, Action<string, bool> pasted)
     {
-        const uint scrollsSideways = 0x80, password = 0x20, setPasswordChar = 0xCC, setMargins = 0xD3, setMost = 0xC5, setCueBanner = 0x1501;
-        const int smoothGray = 4;
-        (Id, _parent, _secret, _most, _key, _pasted, _capHeight) = (box.Id, parent, box.Secret, box.Most, key, pasted, font.CapHeight);
+        const uint scrollsSideways = 0x80, password = 0x20, setPasswordChar = 0xCC, setMost = 0xC5, setCueBanner = 0x1501;
+        (Id, _parent, _secret, _most, _key, _pasted) = (box.Id, parent, box.Secret, box.Most, key, pasted);
         _fontData = LoadFont();
-        _font = Gdi32.CreateFont(-font.Size, 0, 0, 0, font.Weight, 0, 0, 0, 1, 0, 0, smoothGray, 0, FontName);
-        (_fontHeight, _fontAscent) = Measure(_font);
         _back = Gdi32.CreateSolidBrush(ColorRef(UiTheme.Input));
         Handle = User32.CreateWindowEx(0, "EDIT", box.Text, User32.WS_CHILD | scrollsSideways | (box.Secret ? password : 0), 0, 0, 0, 0, parent, 0, Kernel32.GetModuleHandle(0), 0);
         if (Handle == 0) return;
         _open = this;
         _windowsOwn = User32.SetWindowLongPtr(Handle, Procedure, (nint)(delegate* unmanaged<nint, uint, nuint, nint, nint>)&Handler);
-        User32.SendMessage(Handle, User32.WM_SETFONT, (nuint)_font, 0);
-        User32.SendMessage(Handle, setMargins, 3, 0);
+        UseFont(font);
         User32.SendMessage(Handle, setMost, (nuint)box.Most, 0);
         User32.SendMessage(Handle, setCueBanner, 1, box.Placeholder);
         if (box.Secret) User32.SendMessage(Handle, setPasswordChar, '\u2022', 0);
@@ -55,6 +54,21 @@ internal sealed unsafe class TextEditor : IDisposable
     public int Id { get; }
 
     public string Text => _text ??= ReadText();
+
+    /// <summary>Also for a monitor with another size of letters.</summary>
+    public void UseFont(SizedFont font)
+    {
+        const int smoothGray = 4;
+        const uint setMargins = 0xD3, both = 3;
+        var old = _font;
+        _font = Gdi32.CreateFont(-font.Size, 0, 0, 0, font.Weight, 0, 0, 0, 1, 0, 0, smoothGray, 0, FontName);
+        (_fontHeight, _fontAscent) = Measure(_font);
+        _capHeight = font.CapHeight;
+        _place = default;
+        User32.SendMessage(Handle, User32.WM_SETFONT, (nuint)_font, 1);
+        User32.SendMessage(Handle, setMargins, both, 0);
+        Gdi32.DeleteObject(old);
+    }
 
     /// <summary>Follows the box over the page. Whatever is scrolled away is cut off, because our drawing cannot cover it. True when the field moved, so the window has to paint what it left behind.</summary>
     public bool Follow(in EditBox box)
@@ -156,7 +170,8 @@ internal sealed unsafe class TextEditor : IDisposable
         var (from, to) = Selection();
         var room = Math.Max(0, _most - (Text.Length - (to - from)));
         var tooLong = text.Length > room;
-        if (tooLong) text = text[..room];
+        // Never half of a letter that needs two places.
+        if (tooLong) text = text[..(room > 0 && char.IsHighSurrogate(text[room - 1]) ? room - 1 : room)];
         if (text.Length > 0) Replace(text);
         _pasted(text, tooLong);
     }
@@ -170,15 +185,15 @@ internal sealed unsafe class TextEditor : IDisposable
 
     private void SelectAll() => Select(0, -1);
 
-    private void Select(int from, int to) => User32.SendMessage(Handle, 0xB1, (nuint)from, to);
+    private void Select(int from, int to) => User32.SendMessage(Handle, SetSelection, (nuint)from, to);
 
     /// <summary>Like typing: it can be undone.</summary>
-    private void Replace(string text) => User32.SendMessage(Handle, 0xC2, 1, text);
+    private void Replace(string text) => User32.SendMessage(Handle, ReplaceSelection, 1, text);
 
     private (int From, int To) Selection()
     {
         int from = 0, to = 0;
-        User32.SendMessage(Handle, 0xB0, (nuint)(&from), (nint)(&to));
+        User32.SendMessage(Handle, GetSelection, (nuint)(&from), (nint)(&to));
         return (from, to);
     }
 

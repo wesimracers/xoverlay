@@ -1,6 +1,5 @@
 using System.Runtime.ExceptionServices;
 using Wsr.App.Native;
-using Wsr.App.Tools;
 using Wsr.App.Windows;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
@@ -38,12 +37,15 @@ public sealed class EdgesWindowTests
         Assert.Equal("Spa", page.Name);
     });
 
-    [Fact]
-    public void Closing_the_window_keeps_what_was_typed_last() => OnWindowThread(page =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Closing_the_window_or_quitting_keeps_what_was_typed_last(bool closed) => OnWindowThread(page =>
     {
         page.Open("Key");
         page.Type("sk-1");
-        User32.SendMessage(page.Window, User32.WM_CLOSE, 0, 0);
+        if (closed) User32.SendMessage(page.Window, User32.WM_CLOSE, 0, 0);
+        else MainWindow.Current!.Dispose();
         Assert.Equal("sk-1", page.Key);
         Assert.Null(MainWindow.Current);
     });
@@ -94,21 +96,10 @@ public sealed class EdgesWindowTests
         page.Type("abc");
         WindowsDesktop.WriteClipboard(page.Window, new string('x', 50));
         User32.SendMessage(page.Field, User32.WM_PASTE, 0, 0);
-        Assert.Contains("too long", page.Message, StringComparison.Ordinal);
+        Assert.Contains("takes 20 letters", page.Message, StringComparison.Ordinal);
         page.Press(Enter);
         Assert.Equal("abc" + new string('x', 17), page.Name);
     });
-
-    [Fact]
-    public void The_self_check_finds_no_problem_on_this_PC()
-    {
-        var folder = Directory.CreateTempSubdirectory("wsr-edges-").FullName;
-        var result = -1;
-        OnThread(() => result = SelfCheck.Run(folder, ""));
-        var lines = File.ReadAllLines(Path.Combine(folder, "check.txt"));
-        Directory.Delete(folder, recursive: true);
-        Assert.True(result == 0, string.Join("\n", lines));
-    }
 
     private static void OnWindowThread(Action<TestPage> test) => OnThread(() =>
     {

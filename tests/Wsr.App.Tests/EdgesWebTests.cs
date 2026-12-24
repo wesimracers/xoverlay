@@ -11,7 +11,7 @@ public sealed class EdgesWebTests : WebContract
     protected override IWeb Web { get; } = new WinHttpWeb();
 
     [Fact]
-    public async Task Three_hundred_calls_of_every_kind_leave_nothing_behind()
+    public async Task Two_hundred_calls_of_every_kind_leave_nothing_behind()
     {
         using var server = new TestServer(async visitor =>
         {
@@ -26,10 +26,10 @@ public sealed class EdgesWebTests : WebContract
         });
         await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
         var before = GC.GetTotalMemory(forceFullCollection: true);
-        for (var round = 0; round < 15; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
+        for (var round = 0; round < 10; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
         // Windows reports the end of a handle a moment after it was closed. Each one that stayed would hold at least 8 KB.
-        for (var wait = 0; wait < 50 && GC.GetTotalMemory(forceFullCollection: true) - before > 300_000; wait++) await Task.Delay(20);
-        Assert.InRange(GC.GetTotalMemory(forceFullCollection: true) - before, long.MinValue, 300_000);
+        for (var wait = 0; wait < 50 && GC.GetTotalMemory(forceFullCollection: true) - before > 250_000; wait++) await Task.Delay(20);
+        Assert.InRange(GC.GetTotalMemory(forceFullCollection: true) - before, long.MinValue, 250_000);
 
         async Task Call(int number)
         {

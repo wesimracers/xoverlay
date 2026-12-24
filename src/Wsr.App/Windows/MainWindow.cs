@@ -104,7 +104,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     public string? Edit(in EditBox box)
     {
         _wanted = box;
-        return _editor is { Handle: not 0 } editor && editor.Id == box.Id ? editor.Text : box.Text;
+        if (_editor is not { } editor || editor.Id != box.Id) return box.Text;
+        return editor.Handle != 0 ? editor.Text : null;
     }
 
     private void Resize()
@@ -186,9 +187,16 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _said = _ui.Message;
     }
 
+    /// <summary>Whoever types a key and closes the window at once means it.</summary>
+    private void FinishTyping()
+    {
+        _ui.Focus(0);
+        Draw(default);
+    }
+
     private void Pasted(string text, bool tooLong)
     {
-        if (tooLong) _ui.Toast($"That is too long for this box. Only the first {text.Length} letters fit.");
+        if (tooLong) _ui.Toast($"That is too long. This box takes {_wanted?.Most} letters.");
         else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text)))
         {
             var copied = User32.GetClipboardSequenceNumber();
@@ -210,7 +218,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         if (hide == _hiddenFromRecordings) return;
         const uint invisible = 0x11, black = 1;
         _hiddenFromRecordings = hide;
-        if (!User32.SetWindowDisplayAffinity(Handle, hide ? invisible : 0)) User32.SetWindowDisplayAffinity(Handle, black);
+        if (!User32.SetWindowDisplayAffinity(Handle, hide ? invisible : 0) && hide) User32.SetWindowDisplayAffinity(Handle, black);
     }
 
     private static void Register()
@@ -260,9 +268,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
             case User32.WM_DPICHANGED:
                 _ui.SetScale((ushort)w / 96f);
-                // The next drawing makes a new one with the right size of letters. The text is with the page.
-                _editor?.Dispose();
-                _editor = null;
+                _editor?.UseFont(_ui.Body);
                 var wish = *(Rect32*)l;
                 User32.SetWindowPos(Handle, 0, wish.Left, wish.Top, wish.Width, wish.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
                 Draw(default);
@@ -333,9 +339,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 User32.SetCursor(User32.LoadCursor(0, _ui.Cursor switch { UiCursor.Hand => 32649, UiCursor.Text => 32513, UiCursor.Move => 32646, UiCursor.SizeColumn => 32644, _ => 32512 }));
                 return 1;
             case User32.WM_CLOSE:
-                // Whoever types a key and closes the window at once means it.
-                _ui.Focus(0);
-                Draw(default);
+                FinishTyping();
                 return null;
             case User32.WM_DESTROY:
                 if (_ui.Nodes is not null) ScreenReader.Close(Handle);
@@ -378,6 +382,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     public void Dispose()
     {
-        if (Handle != 0) User32.DestroyWindow(Handle);
+        if (Handle == 0) return;
+        FinishTyping();
+        User32.DestroyWindow(Handle);
     }
 }

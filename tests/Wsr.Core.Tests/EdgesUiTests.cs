@@ -49,7 +49,7 @@ public sealed class EdgesUiTests : IUiHost
         Assert.Equal((UiRole.Text, "12 litres"), (Node("Fuel").Role, Node("Fuel").Value));
         Assert.Equal((UiRole.Entry, true), (Node("Home").Role, Node("Home").On));
         Assert.Equal(Node("Talking").Id, Node("Engineer").Parent);
-        Assert.False(Node("Erase").Enabled && Node("Erase").Focusable is false);
+        Assert.Equal((false, false), (Node("Not now").Enabled, Node("Not now").Focusable));
         Assert.Equal(_ui.Nodes.Count, _ui.Nodes.Select(node => node.Id).Distinct().Count());
     }
 
@@ -114,10 +114,39 @@ public sealed class EdgesUiTests : IUiHost
         _typed = "Le Mans";
         Draw();
         Assert.Equal("Spa", _name);
-        _asked = null;
         Draw(new UiEvent(UiEventKind.Key, Key: end));
-        Assert.Equal((expected, "Track"), (_name, "Track"));
-        Assert.NotEqual("", _asked?.Text ?? "closed");
+        Assert.Equal(expected, _name);
+        _asked = null;
+        Draw();
+        Assert.Equal(end == UiKey.Tab, _asked is { Secret: true });
+        Assert.Equal(end == UiKey.Tab, _ui.Typing);
+    }
+
+    [Fact]
+    public void After_Enter_the_Tab_key_goes_on_from_the_box_and_not_from_the_top()
+    {
+        _lends = true;
+        Draw();
+        Draw(new UiEvent(UiEventKind.Down, 780, Row("Track")));
+        Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Enter));
+        Assert.False(_ui.Typing);
+        Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Tab));
+        Assert.True(_asked!.Value.Secret);
+    }
+
+    [Fact]
+    public void A_message_never_covers_the_box_somebody_types_in()
+    {
+        _lends = true;
+        _ui.Nodes = [];
+        Draw(height: 400);
+        Do("Track", UiActionKind.Focus, height: 400);
+        for (var i = 0; i < 8; i++)
+        {
+            _ui.Toast("Your key is still in the clipboard, where every program can read it.", "Clear it");
+            Draw(new UiEvent(UiEventKind.Wheel, 500, 150, Wheel: 20), 400);
+            Assert.False(Node(_ui.Message).Box.Overlaps(_asked!.Value.Place));
+        }
     }
 
     [Fact]
