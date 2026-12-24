@@ -228,6 +228,11 @@ en    any  Copy. I'll tell you when there's fuel for {order.fuel_laps}.
 pt-BR any  Copiado. Aviso quando tiver combustível para {order.fuel_laps}.
 pt-PT any  Entendido. Aviso quando houver combustível para {order.fuel_laps}.
 es    any  Recibido. Te aviso cuando quede combustible para {order.fuel_laps}.
+? order.every_laps=1 order.for_laps
+en    any  Copy. Every lap, for {order.for_laps}.
+pt-BR any  Combinado. Toda volta, por {order.for_laps}.
+pt-PT any  Combinado. Todas as voltas, durante {order.for_laps}.
+es    any  Recibido. Cada vuelta, durante {order.for_laps}.
 ? order.every_laps order.for_laps
 en    any  Copy. Every {order.every_laps}, for {order.for_laps}.
 pt    any  Combinado. A cada {order.every_laps}, por {order.for_laps}.

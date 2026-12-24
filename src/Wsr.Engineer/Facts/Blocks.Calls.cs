@@ -120,11 +120,12 @@ internal sealed partial class Blocks
         Meets(race.Traffic.FasterBehind, subject.Car);
     }
 
+    /// <summary>Whoever does not come nearer is not on his way.</summary>
     private void Meets(ReadOnlySpan<TrafficItem> items, int car)
     {
         foreach (ref readonly var item in items)
         {
-            if (car >= 0 && item.Car != car) continue;
+            if (float.IsNaN(item.MeetsIn) || (car >= 0 && item.Car != car)) continue;
             Traffic(item);
             return;
         }
@@ -206,10 +207,12 @@ internal sealed partial class Blocks
 
     // ---- lap times, fuel, stops, weather for one call ----
 
-    /// <summary>"Last lap 1:35.2, your best is 1:35.2" says the same thing twice.</summary>
+    /// <summary>"One lap in a row" is no praise, and "last lap 1:35.2, your best is 1:35.2" says the same thing twice.</summary>
     private void MeFor(string call)
     {
         Me();
+        const int aSeries = 3;
+        if (call == "praise.clean" && HasMe && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
         if (HasMe && call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= race.Laps[race.Me].Best + SameTime) Sheet.Drop("me.best_lap_time");
     }
 
