@@ -19,6 +19,8 @@ public sealed partial class Radio
     private const double FirstSound = 4, FirstSoundOfWindows = 12;
     /// <summary>Nobody says a sentence this quickly: a live voice that reports silence sooner speaks of the sentence before.</summary>
     private const double TooSoon = 0.1;
+    /// <summary>For the sentence that this is another voice.</summary>
+    private const float Introduction = 3;
 
     private Speech? _onAir;
     private Prepared? _prepared;
@@ -102,7 +104,7 @@ public sealed partial class Radio
             else prepared?.Stop.CancelSoon();
             Interrupt();
 
-            var speech = _onAir = new Speech(_speaker, _time, since, call) { Complete = true, Question = question?.Id, IsBeginning = true };
+            var speech = _onAir = new Speech(_speaker, _time, since, call) { Complete = true, Question = question?.Id, IsBeginning = true, HasRoom = urgency > 0 && call.Room - line.Seconds > Introduction };
             speech.Sentences.Add(line.Text);
             speech.Facts.AddRange(line.Facts);
             speech.Begin();
@@ -207,7 +209,7 @@ public sealed partial class Radio
             Sound(speech, clip.Sound, clip.Rate);
             // Once is enough: he should know that it is still the same engineer. And again when his own voice has been back.
             if (!clip.Spare) _toldOfSpare = false;
-            else if (!_setup.WindowsSpeaks && _clips.Fault is not null && !_toldOfSpare && speech.Complete && speech.Owed == 1)
+            else if (!_setup.WindowsSpeaks && _clips.Fault is not null && !_toldOfSpare && speech is { HasRoom: true, Complete: true, Owed: 1 })
             {
                 (_toldOfSpare, speech.HasIntroduced) = (true, true);
                 Give(speech, _phrases.Say("radio.backup-voice", NoFacts)!.Text);

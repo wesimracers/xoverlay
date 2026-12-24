@@ -49,9 +49,9 @@ internal static class ExamScenes
             "C2" => Net(Planned(new FactsRace(Long with { Player = 4, Plants = [Repair(1, 1900, 2), Repair(2, 2000, 2), Repair(3, 2100, 2)] }).To(2700).To(2760, 0.1), 3, 100, 'D'), 6),
             // After a long repair the next car is more than a lap away.
             "C3" => new FactsRace(Long with { Field = [(Gt3, 5)], Player = 4, RaceSeconds = 3600, Plants = [Repair(4, 500, 200)] }).To(2000).To(2060, 0.1),
+            // A sprint with two classes and enough fuel. A prototype is right behind.
             // The next car for position is on his way to his box.
             "N1" => Ending(new FactsRace(Long).To(2400), race => race.Standings.TryRow(race.Me, out var mine) && race.Standings.Mine!.Rows is var rows && mine.ClassPosition > 1 && race.Pits[rows[mine.ClassPosition - 2].Car] is { InLane: true } && !race.Pits[race.Me].InLane, 0.5f),
-            // A sprint with two classes and enough fuel. A prototype is right behind.
             "H1" => Ending(new FactsRace(Sprint).To(690), race => race.Relative.Behind is [{ Interval: > -2.2f and < -0.7f } near, ..] && !race.SameClass(near.Car, race.Me) && race.Traffic.FasterBehind.Length > 0, 0.5f),
             "H2" => Ending(new FactsRace(Sprint).To(1850), race => race.Finish.LastLap && race.Frame.PlayerCar.LapFraction is > 0.55f and < 0.7f),
             "S1" => new FactsRace(Sprint).To(100, 0.1),
@@ -65,7 +65,7 @@ internal static class ExamScenes
             // Le Mans Ultimate in the rain that the driver has read from the forecast.
             "L1" => Planned(Forecast(Thirsty(new FactsRace(Endurance with { Weather = [new(0, 1, 0), new(1500, 2, 0.1f), new(1700, 3, 0.25f)] })).To(1740).To(1800, 0.1)), 11, 70, 'W'),
             // Track limits, a penalty and damage.
-            "L2" => Seen(new FactsRace(Endurance with { Plants = [new(PlantKind.Penalty, 1495, 1900, 12, Place: (int)PenaltyReason.TrackLimits), new(PlantKind.LostTopSpeed, 1000, 9999, 12, Strength: 1.6f)] }), frame => frame.PlayerCar.TrackLimitPoints = 1.75f).To(1500).To(1530, 0.1),
+            "L2" => Limits(new FactsRace(Endurance with { Plants = [new(PlantKind.Penalty, 1495, 1900, 12, Place: (int)PenaltyReason.TrackLimits), new(PlantKind.LostTopSpeed, 1000, 9999, 12, Strength: 1.6f)] })).To(1500).To(1530, 0.1),
             _ => throw new ArgumentException($"There is no scene {name}."),
         }, name == "S3" ? rules with { Shelf = new NotHis() } : rules);
     }
@@ -127,6 +127,9 @@ internal static class ExamScenes
         for (var car = 0; car < frame.CarCount; car++) frame.Cars[car].EnergyFraction = Less(frame.Cars[car].EnergyFraction);
         frame.Player.EnergyFraction = Less(frame.Player.EnergyFraction);
     });
+
+    /// <summary>Le Mans Ultimate counts track limits and knows no incident points.</summary>
+    private static FactsRace Limits(FactsRace play) => Seen(play, frame => (frame.PlayerCar.TrackLimitPoints, frame.Player.Incidents, frame.Player.TeamIncidents) = (1.75f, -1, -1));
 
     private static FactsRace Under(FactsRace play, TrackFlags flag, double from) => Seen(play, frame => frame.Flags = frame.SessionTime >= from ? flag : frame.Flags);
 

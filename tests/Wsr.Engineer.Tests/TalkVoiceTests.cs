@@ -299,6 +299,23 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
+    public void That_it_is_another_voice_is_told_only_when_there_is_time_for_it()
+    {
+        var stage = new TalkStage();
+        stage.Mouth.OnSentence = () => Trouble.Fails;
+        // The box is called for, or a corner comes.
+        stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box")));
+        stage.UntilSilent();
+        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 5));
+        stage.UntilSilent();
+        Assert.Equal(2, stage.Speaker.Said.Count);
+        Assert.DoesNotContain(Spare, stage.Speaker.Said);
+        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 9));
+        stage.UntilSilent();
+        Assert.Equal(Spare, stage.Speaker.Said[^1]);
+    }
+
+    [Fact]
     public void An_answer_to_a_spoken_question_comes_in_the_live_voice_and_a_button_is_answered_by_Windows_at_once()
     {
         var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);

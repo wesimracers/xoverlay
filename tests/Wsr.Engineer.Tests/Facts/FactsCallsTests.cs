@@ -70,7 +70,7 @@ public sealed class FactsCallsTests
             (RaceEventKind.TankLow, true, _) => [(race.Energy.Limiting ? "energy.low" : "fuel.low", subject)],
             (RaceEventKind.Retired, _, true) => [("rival.retired", subject)],
             (RaceEventKind.PitEntered, _, true) when race.Pits[car].InLane && IsNeighbour(race, car) => [("rival.pits", subject)],
-            (RaceEventKind.PitExited, _, true) when news.Before >= 2 && !race.Pits[me].InLane && IsNeighbour(race, car) && race.Standings.Mine!.Rows[0].Car != car => [("rival.back", subject)],
+            (RaceEventKind.PitExited, _, true) when news.Before >= 2 && IsNeighbour(race, car) && race.Standings.Mine!.Rows[0].Car != car => [("rival.back", subject)],
             _ => [],
         };
     }
@@ -207,7 +207,7 @@ public sealed class FactsCallsTests
     [Fact]
     public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
     {
-        string[] elsewhere = ["test", "trial", "wheel", "stint"];
+        string[] elsewhere = ["test", "trial", "wheel"];
         Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
     }
 

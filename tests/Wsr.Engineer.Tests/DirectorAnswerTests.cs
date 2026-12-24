@@ -34,8 +34,8 @@ public sealed class DirectorAnswerTests
     {
         var race = OnTrack();
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
-        race.Run(40);
-        Assert.True(race.Until(() => race.Director.Tap.Length == 0));
+        race.Run(100);
+        Assert.Equal("", race.Director.Tap);
         race.Run(1.2);
         Assert.False(Tap(race));
         // A place is lost and nobody has said why.
@@ -52,7 +52,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         Assert.Equal(race.Line.Heard[^2].Text, race.Line.Heard[^1].Text);
         race.Run(40);
-        Assert.NotEqual("say again", race.Director.Tap);
+        Assert.Equal("", race.Director.Tap);
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public sealed class DirectorAnswerTests
         race.Run(5);
         Assert.Equal(forgets, race.Said.Contains("radio.not-again"));
         race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
-        race.Run(700);
+        race.Run(500);
         Assert.Equal(forgets ? 0 : 1, race.Times("goal.hold"));
     }
 
@@ -142,7 +142,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         Assert.Contains("answer.fuel", race.Said);
         race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
-        race.Run(700);
+        race.Run(500);
         Assert.Contains("goal.hold", race.Said);
     }
 

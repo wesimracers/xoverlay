@@ -55,7 +55,8 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     /// <summary>The voice had said something wrong, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
-    /// <summary>He has added that this is another voice.</summary>
+    /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
+    public bool HasRoom { get; init; } = true;
     public bool HasIntroduced { get; set; }
 
     /// <summary>No voice could say a part of it.</summary>
