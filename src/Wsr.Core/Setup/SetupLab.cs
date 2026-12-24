@@ -57,7 +57,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>All setups against one of them, and what they were worked out from.</summary>
     private (long Reference, IReadOnlyList<SetupResult> All) _results = (0, []);
     private (IReadOnlyList<TestRun>? Runs, IReadOnlyList<ShelfSetup>? Setups, long Chosen) _workedFrom;
-    private (IReadOnlyList<ShelfSetup> Setups, IReadOnlyDictionary<long, string> Names, IReadOnlyDictionary<long, string> Shops) _titles = ([], new Dictionary<long, string>(), new Dictionary<long, string>());
+    private (IReadOnlyList<ShelfSetup> Setups, IReadOnlyDictionary<long, string> Names) _titles = ([], new Dictionary<long, string>());
     private volatile LabView _view = LabView.Empty;
 
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
@@ -71,12 +71,6 @@ public sealed class SetupLab : ITestBench
     }
 
     public ISetupShelf Shelf => _shelf;
-
-    /// <summary>The shop that a setup is from, by the game, its car and its name. Empty = nobody knows. Asked on the worker.</summary>
-    public Func<Sim, string, string, string> ShopOf { get; init; } = (_, _, _) => "";
-
-    /// <summary>The names of the tracks where the driver has been, the newest first. Any thread.</summary>
-    public IEnumerable<string> Tracks => _view.Places.Select(place => place.TrackName).Distinct();
 
     internal LabView View => _view;
 
@@ -283,7 +277,7 @@ public sealed class SetupLab : ITestBench
     public void Learn(Sim sim, string car, string track, TestRun run, SetupSheet? setup) => Do(() =>
     {
         if (run.Laps.Count == 0) return;
-        var print = setup is null ? null : _shelf.Take(sim, FromShop(sim, setup with { CarPath = car }), null, run.GameBuild, run.At);
+        var print = setup is null ? null : _shelf.Take(sim, setup with { CarPath = car }, null, run.GameBuild, run.At);
         var book = _book is not null && _place is { } open && (open.Sim, open.Car, open.Track) == (sim, car, track) ? _book : new RunBook(_knowledge, sim, track, car);
         if (print is not null && book.Runs.All(known => known.At != run.At)) _shelf.AddLaps(sim, car, print.Print, run.Laps.Count);
         book.Take(run with { Print = print?.Print ?? run.Print });
@@ -356,17 +350,13 @@ public sealed class SetupLab : ITestBench
     {
         BackToGame();
         var before = _run is { } open && open.Print == _onCar?.Print ? _onCar with { Laps = _onCar.Laps + open.Laps.Count } : _onCar;
-        if (_place is not { } place || _shelf.Take(place.Sim, FromShop(place.Sim, sheet), before, _build, _time.GetUtcNow()) is not { } setup) return;
+        if (_place is not { } place || _shelf.Take(place.Sim, sheet, before, _build, _time.GetUtcNow()) is not { } setup) return;
         if (_run is not null && _run.Print != setup.Print) CloseRun();
         _onCar = setup;
         var setups = _shelf.Of(place.Sim, place.Car);
         (_steps, _news) = (SetupShelf.LearnedSteps(setups), SetupShelf.GarageNews(setups, setup));
         _test?.SetupChanged();
     }
-
-    /// <summary>A setup whose shop is known is a bought one, without a question. When the driver calls one of this name his own, that also counts for what he makes of it.</summary>
-    private SetupSheet FromShop(Sim sim, SetupSheet sheet) =>
-        sheet.Origin == SetupOrigin.Unknown && ShopOf(sim, sheet.CarPath, sheet.Name).Length > 0 && !_shelf.Of(sim, sheet.CarPath).Any(known => known.Name == sheet.Name && known.Told == SetupOrigin.Own) ? sheet with { Origin = SetupOrigin.Bought } : sheet;
 
     private void LapDone(LapRecord lap, float[] controls, bool isRace, float classPace)
     {
@@ -488,14 +478,14 @@ public sealed class SetupLab : ITestBench
     {
         if (_place is not { } place || _book is not { } book) return;
         var setups = _shelf.Of(place.Sim, place.Car);
-        if (_titles.Setups != setups) _titles = (setups, SetupShelf.Titles(setups), setups.ToDictionary(setup => setup.Print, setup => ShopOf(place.Sim, place.Car, setup.Name)));
+        if (_titles.Setups != setups) _titles = (setups, SetupShelf.Titles(setups));
         var driven = LapsBySetup(book);
         var said = book.Runs.SelectMany(run => run.Feelings.Where(note => note.Words.Length > 0).Select(note => (run.Print, Note: note))).ToLookup(words => words.Print, words => words.Note);
         var clicks = _clicks.Effects;
         _view = new LabView
         {
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(),
-            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)], _titles.Shops[setup.Print]) : null!)],
+            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted, _trialOver) : null,
             Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [], Clicks = clicks, ClicksDoNotHelp = ClickBook.NothingHelps(clicks),

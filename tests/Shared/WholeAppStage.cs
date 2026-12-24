@@ -33,7 +33,6 @@ internal static class WholeApp
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         app.Extras.InsertRange(0, [cars, Tested(cars)]);
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
-        ShopStage.InUse(app, Path.Combine(folder, "shops"));
     }
 
     // ---- buttons ----

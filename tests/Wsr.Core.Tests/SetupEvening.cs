@@ -17,12 +17,11 @@ internal sealed class SetupEvening
     private readonly Func<LapsStage, RaceState> _through;
 
     /// <param name="through">What the app sees of it: the stage itself, or what a real reader finds in the memory of the game.</param>
-    /// <param name="shopOf">See <see cref="SetupLab.ShopOf"/>.</param>
-    public SetupEvening(SetupSheet? setup, SessionKind kind = SessionKind.Testing, Sim sim = Sim.IRacing, MemoryKnowledge? knowledge = null, string car = "demogt3", Func<LapsStage, RaceState>? through = null, Func<Sim, string, string, string>? shopOf = null)
+    public SetupEvening(SetupSheet? setup, SessionKind kind = SessionKind.Testing, Sim sim = Sim.IRacing, MemoryKnowledge? knowledge = null, string car = "demogt3", Func<LapsStage, RaceState>? through = null)
     {
         _through = through ?? (stage => stage.Race);
         Knowledge = knowledge ?? new MemoryKnowledge();
-        Lab = new SetupLab(Knowledge, new StageCars(Facts), RunAtOnce.Instance, Time) { ShopOf = shopOf ?? ((_, _, _) => "") };
+        Lab = new SetupLab(Knowledge, new StageCars(Facts), RunAtOnce.Instance, Time);
         Stage = new LapsStage(1, kind, sim, at: 0.02, phase: SessionPhase.Racing) { Cockpit = Sit };
         Stage.Info = Stage.Info with { GameBuild = "2026.12.16.02", Track = Stage.Info.Track with { Name = "Demo Park" }, PlayerCar = new PlayerCarInfo { Path = car, Name = "Demo GT3" }, Setup = setup };
         Park();

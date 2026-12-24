@@ -17,7 +17,6 @@ using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
-using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -71,12 +70,7 @@ internal sealed class Parts : IDisposable
         var recording = new RecordingService(memory, Loop, Overlays);
         var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
         Loop.Watch(buttons.Follow);
-        var places = new UserFolders(Program.IsTest ? ownFolder : "");
-        SetupLab? lab = null;
-        var shops = SetupService.Shops(places, ownFolder, () => lmu.UserData, Worker, secrets, () => lab?.Tracks ?? []);
-        shops.Told += (title, text) => app.Post(() => app.Tell(title, text));
-        Loop.Watch(shops.Follow);
-        lab = new SetupLab(memory.Knowledge, cars, Worker) { ShopOf = shops.ShopOf };
+        var lab = new SetupLab(memory.Knowledge, cars, Worker);
         Loop.Watch(lab.Follow);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
@@ -96,7 +90,7 @@ internal sealed class Parts : IDisposable
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
-        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), quiet, doctor, updates];
+        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab), quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
@@ -104,7 +98,6 @@ internal sealed class Parts : IDisposable
         app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
         app.Offer(lab);
-        app.Offer(shops);
         app.Offer<IPitCommands>(pit);
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
