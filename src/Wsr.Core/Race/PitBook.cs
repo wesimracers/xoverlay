@@ -103,7 +103,7 @@ public sealed partial class PitBook : RaceModule
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
     public PitService TyresChanged => SeesCrew ? _changed : PitService.None;
 
-    private bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
+    internal bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -243,8 +243,8 @@ public sealed partial class PitBook : RaceModule
         // No pit lane is half a lap long: it has been out and is in again.
         var another = sample.LapsCompleted > watch.Lap || (lane && Way(watch, sample) > 0.5);
         if (watch.Open && lane) return another;
-        if (watch.IsIn && !another) return false;
-        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample);
+        if ((watch.IsIn && !another) || gap <= LongAway) return false;
+        return sample.PitStops >= 0 ? sample.PitStops != pits.Count : !KeptGoing(car, watch, sample);
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
