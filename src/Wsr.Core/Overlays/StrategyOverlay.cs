@@ -238,19 +238,9 @@ public sealed class StrategyOverlay : Overlay
     private static int Goal(in PaceGoal goal, RaceState race, OverlayStyle style, DisplayList list, Box row)
     {
         if (goal.Kind == GoalKind.None) return row.Right;
-        Span<char> buffer = stackalloc char[32], one = stackalloc char[16], two = stackalloc char[16];
-        var why = goal.Reason switch
-        {
-            GoalReason.CarBehindIsAThreat => Format.Line(buffer, $"{Place(one, race, goal.Car)} is coming"),
-            GoalReason.CarAheadIsInReach => Format.Line(buffer, $"{Place(one, race, goal.Car)} is in reach"),
-            GoalReason.PointsNearlyGone => "avoid contact",
-            GoalReason.NobodyNear when float.IsNaN(goal.Ahead) => Format.Line(buffer, $"{Format.Number(two, goal.Behind)} s behind"),
-            GoalReason.NobodyNear when float.IsNaN(goal.Behind) => Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s ahead"),
-            GoalReason.NobodyNear => Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s / {Format.Number(two, goal.Behind)} s"),
-            _ when float.IsNaN(goal.Amount) => "",
-            _ when race.Energy.Limiting => Format.Line(buffer, $"{Format.Number(one, goal.Amount, 1)}% a lap"),
-            _ => Format.Line(buffer, $"{Format.Number(one, style.Units.Volume(goal.Amount), 2)} {style.Units.VolumeUnit} a lap"),
-        };
+        Span<char> buffer = stackalloc char[48];
+        // The same words as on the Now panel, but its sentence about the points is too long for here.
+        var why = goal.Reason == GoalReason.PointsNearlyGone ? "avoid contact" : NowOverlay.Goal(buffer, race, style.Units, goal);
         list.Text(row, why, style.Value, style.Theme.Text, TextAlign.Right);
         var right = row.Right - Wide(style.Value, why) - (2 * style.Unit);
         var word = goal.Kind switch { GoalKind.Push => "PUSH", GoalKind.Hold => "HOLD", _ => "SAVE" };
@@ -283,8 +273,9 @@ public sealed class StrategyOverlay : Overlay
         }
         for (var i = 0; i < now.Orders.Count; i++)
         {
-            if (now.Orders[i] is not { When: OrderWhen.OnLap } order) continue;
-            var (lap, words) = ((int)order.Value - now.Lap, order.Words.Length > 0 ? order.Words : order.Topic.Length > 0 ? ButtonWords.TopicOf(order.Topic) : "reminder");
+            var (order, lap) = (now.Orders[i], LapOf(now.Orders[i], race) - now.Lap);
+            if (lap < 0) continue;
+            var words = order.Words.Length > 0 ? order.Words : order.Topic.Length > 0 ? ButtonWords.TopicOf(order.Topic) : "reminder";
             Mark(list, style, lanes, taken, lap, lap, words, theme.Text, 1, Bell);
         }
         for (var i = 0; i < now.Next.Count; i++)
@@ -369,7 +360,7 @@ public sealed class StrategyOverlay : Overlay
             Other(letter, now.Options[i], now, race, style, list, row);
             (rows, row) = (rows - 1, row.Offset(0, row.Height));
         }
-        if (rows > 0) Orders(now, style, list, row);
+        if (rows > 0) Orders(now, race, style, list, row);
     }
 
     /// <summary>A chance that closes: "SKIP A STOP  save 3%  −22 s  until L41". In its last two laps the end stands out.</summary>
@@ -423,14 +414,14 @@ public sealed class StrategyOverlay : Overlay
     }
 
     /// <summary>What the driver wants to be told and no lap is known for.</summary>
-    private static void Orders(in Outlook now, OverlayStyle style, DisplayList list, Box row)
+    private static void Orders(in Outlook now, RaceState race, OverlayStyle style, DisplayList list, Box row)
     {
         Span<char> text = stackalloc char[120];
         var used = 0;
         for (var i = 0; i < now.Orders.Count; i++)
         {
             var order = now.Orders[i];
-            if (order.When == OrderWhen.OnLap) continue;
+            if (LapOf(order, race) >= 0) continue;
             if (used > 0) Add(text, ", ", ref used);
             Name(order, text, ref used);
         }
@@ -465,6 +456,9 @@ public sealed class StrategyOverlay : Overlay
             }, ref used);
         }
     }
+
+    /// <summary>The lap of a reminder, -1 when it does not wait for a certain one.</summary>
+    private static int LapOf(Order order, RaceState race) => order.When == OrderWhen.OnLap ? (int)order.Value : race.Orders.LapOf(order);
 
     // ---- pieces ----
 

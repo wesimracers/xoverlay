@@ -208,6 +208,21 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.Contains("gap ahead", rows);
     }
 
+    [Fact]
+    public void A_reminder_in_some_laps_stands_on_its_lap()
+    {
+        var stage = new ViewsStage(150);
+        Assert.True(stage.Race.Orders.Add(new Order(OrderWhen.InLaps, 3, "fuel")));
+        Assert.True(stage.Race.Orders.Add(new Order(OrderWhen.InMinutes, 5, "tyres")));
+        var list = stage.Draw(Overlay);
+        Box Of(string text) => list.Commands.ToArray().Single(command => command.Kind == DrawKind.Text && list.TextOf(command).SequenceEqual(text)).Box;
+        var bell = list.Commands.ToArray().First(command => command.Kind == DrawKind.Shape && command.Color == Theme.Standard.Text).Box;
+        Assert.InRange(bell.X, Of($"{stage.Frame.PlayerCar.Lap + 3}").X, Of($"{stage.Frame.PlayerCar.Lap + 3}").Right);
+        Assert.Equal(bell.Y - 2, Of("fuel").Y, 2.0);
+        // Nobody knows on which lap five minutes are over.
+        Assert.Equal("reminder", ViewsStage.Rows(list)[^1]);
+    }
+
     [Theory]
     [InlineData("24M 40M", 0, 'A')]
     [InlineData("41M", 1, 'A')]
@@ -254,6 +269,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.Equal("ANY LAP 22–27|HOLD|53 s behind", First(GoalKind.Hold, GoalReason.NobodyNear, ahead: float.NaN));
         Assert.Equal("ANY LAP 22–27|PUSH|P2 is in reach", First(GoalKind.Push, GoalReason.CarAheadIsInReach, _stage.CarAt(2)));
         Assert.Equal("ANY LAP 22–27|SAVE|0.12 L a lap", First(GoalKind.Save, GoalReason.SavingSkipsAStop, amount: 0.12f));
+        Assert.Equal("ANY LAP 22–27|SAVE", First(GoalKind.Save, GoalReason.SavingSkipsAStop));
+        Assert.Equal("ANY LAP 22–27|HOLD|avoid contact", First(GoalKind.Hold, GoalReason.PointsNearlyGone));
     }
 
     /// <summary>Whatever the strategist says, in every size and with letters that are wider: nothing covers anything, nothing is cut off.</summary>
