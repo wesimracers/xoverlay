@@ -1,5 +1,6 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Facts;
@@ -10,9 +11,10 @@ namespace Wsr.Engineer.Facts;
 public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups);
 
 /// <summary>What one call is about, when the race alone does not say it.</summary>
-/// <param name="Event">What has just happened, when it began with that.</param>
+/// <param name="Event">What has just happened, when it began with that. For "what did I miss": Clock and SessionTime = since when, Before and Value = the class place then and now.</param>
 /// <param name="Order">The driver's order that is due.</param>
-public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null);
+/// <param name="Rule">The driver's own rule that is about to be broken.</param>
+public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null);
 
 /// <summary>Everything the engineer knows, as sheets of facts. Runs on the race thread, well under a millisecond, and only when somebody asks.</summary>
 public static class RacePicture
