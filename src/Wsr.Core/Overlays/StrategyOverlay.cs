@@ -46,6 +46,29 @@ public readonly record struct Outlook(int Lap, int Stopped, int MostLaps)
 
     /// <summary>The line often lies in the pit lane: the stop at the end of the lap before is not over yet.</summary>
     internal Outlook InTheLane() => Stop?.Lap == Lap - 1 ? this with { Lap = Lap - 1 } : this;
+
+    /// <summary>Some laps before a stop, with the cars of this race: for the settings and while the driver arranges his overlays.</summary>
+    public static Outlook Example(RaceState race)
+    {
+        var (lap, plan) = (race.Me < 0 ? 12 : Math.Max(1, race.Frame.PlayerCar.Lap), new StopOption());
+        plan = plan with { Stops = [new(lap + 6, 62, float.NaN, 'M'), new(lap + 24, 48, float.NaN, TyreMark.Unknown)] };
+        var (ahead, behind, other) = (-1, -1, -1);
+        for (var car = 0; race.Me >= 0 && car < race.Frame.CarCount; car++)
+        {
+            var places = race.Frame.Cars[car].ClassPosition - race.Frame.PlayerCar.ClassPosition;
+            if (!race.SameClass(car, race.Me)) other = car;
+            else if (places == -1) ahead = car;
+            else if (places == 1) behind = car;
+        }
+        var stuck = new RejoinForecast { ClassPosition = 9, CarAhead = other, TrainAhead = 4, TrafficCost = 2, Trust = Trust.Estimated };
+        var free = stuck with { ClassPosition = 7, TrafficCost = 0 };
+        return new Outlook(lap, -1, -1)
+        {
+            Plan = plan, Window = (lap + 4, lap + 8), Rejoin = [stuck, stuck, stuck, stuck, free, free, free], NetPosition = 5, Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, lap),
+            Next = [new(NextKind.RivalStop, lap + 2, lap + 4, ahead), new(NextKind.RivalStop, lap + 7, lap + 9, behind)], Doors = [new(DoorKind.SkipAStop, lap + 9, 22, 0.03f, -1)],
+            Letters = [('A', plan), ('B', plan with { Stops = [new(lap + 2, 62, float.NaN, 'M'), .. plan.Stops], Cost = 4 })],
+        };
+    }
 }
 
 /// <summary>
@@ -61,7 +84,7 @@ public sealed class StrategyOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "strategy", Title = "Strategy", Purpose = "When to stop, where you come back, and what is about to be decided.", Rate = 1, Audience = Audience.NotRivals,
+        Id = "strategy", Title = "Strategy", Purpose = "When do you stop, and where do you come back?", Rate = 1, Audience = Audience.NotRivals,
         Options =
         [
             new SwitchOption("strip", "Strip of the next laps", "Your stop, the stops of your rivals and the last lap, side by side.", true),
@@ -82,7 +105,11 @@ public sealed class StrategyOverlay : Overlay
 
     private static int LaneHeight(OverlayStyle style) => style.HeaderHeight + (style.Unit / 2);
 
-    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Draw(Outlook.Of(context.Race), context.Race, style, list);
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    {
+        var (race, now) = (context.Race, Outlook.Of(context.Race));
+        Draw(context.Example && now.Plan is null ? Outlook.Example(race) : now, race, style, list);
+    }
 
     public static void Draw(in Outlook now, RaceState race, OverlayStyle style, DisplayList list)
     {
@@ -256,8 +283,8 @@ public sealed class StrategyOverlay : Overlay
             if (now.Next[i] is { Kind: NextKind.LeaderLapsMe } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, "leader laps you", theme.LapUp, 1, Shapes.ArrowUp);
         for (var i = 0; i < now.Next.Count; i++)
         {
-            if (now.Next[i] is not { Kind: NextKind.RivalStop } mark) continue;
-            var ahead = race.Me >= 0 && race.Info.Driver(mark.Car) is not null && race.Frame.Cars[mark.Car].ClassPosition < race.Frame.PlayerCar.ClassPosition;
+            if (now.Next[i] is not { Kind: NextKind.RivalStop } mark || race.Info.Driver(mark.Car) is null) continue;
+            var ahead = race.Me >= 0 && race.Frame.Cars[mark.Car].ClassPosition < race.Frame.PlayerCar.ClassPosition;
             Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, Format.Line(text, $"{Place(place, race, mark.Car)} pits"), theme.Key, ahead ? 0 : 1);
         }
         for (var i = 0; i < now.Orders.Count; i++)

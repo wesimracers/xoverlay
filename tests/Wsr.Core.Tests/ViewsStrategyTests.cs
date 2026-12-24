@@ -45,6 +45,17 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     }
 
     [Fact]
+    public void While_he_arranges_the_overlays_it_shows_an_example_until_there_is_a_plan()
+    {
+        _stage.Context.Example = true;
+        var rows = ViewsStage.Rows(_stage.Draw(Overlay));
+        _stage.Context.Example = false;
+        Assert.StartsWith("A|ANY LAP", rows[0]);
+        Assert.Contains(rows, row => row.Contains("behind 4 "));
+        Assert.Contains(rows, row => row.StartsWith("SKIP A STOP"));
+    }
+
+    [Fact]
     public void The_lap_of_the_stop_stands_beside_the_present_one_with_what_comes_after_it()
     {
         var rows = Rows(Moment);

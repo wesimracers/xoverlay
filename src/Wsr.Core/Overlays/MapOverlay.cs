@@ -40,13 +40,13 @@ public sealed class MapOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "map", Title = "Map", Purpose = "Where everybody is, and where the track is wet or slippery.", Rate = 2, FreeSize = (240, 170), OtherSize = ("shape", "strip", 440, 62),
+        Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 2, FreeSize = (240, 170), OtherSize = ("shape", "strip", 440, 62),
         Options =
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
             new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
-            new ChoiceOption("turned", "Turned", "", "fit", [("fit", "Whatever fits best"), ("0", "North up"), ("90", "A quarter"), ("180", "Upside down"), ("270", "Three quarters")]),
+            new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn on"), ("180", "South"), ("270", "A quarter turn back")]),
         ],
     };
 

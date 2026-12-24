@@ -19,7 +19,7 @@ public sealed class EngineerOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "engineer", Title = "Engineer", Purpose = "What your engineer said last, what he proposes, and lists to work off in the garage.", Rate = 5, InGarageByDefault = true, HoldsWhenBusy = false,
+        Id = "engineer", Title = "Engineer", Purpose = "What did your engineer say, and what does he propose?", Rate = 5, InGarageByDefault = true, HoldsWhenBusy = false,
         FreeSize = (360, 86), Audience = Audience.DriverOnly,
     };
 
