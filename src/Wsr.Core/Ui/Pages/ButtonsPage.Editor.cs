@@ -45,6 +45,7 @@ public sealed partial class ButtonsPage
     /// <param name="input">Empty = ask for it now.</param>
     private void StartNew(ButtonAction action, bool always, int layer, string input = "")
     {
+        _openedAt = 0;
         Show(new Mapping { Action = action, Layer = layer, Input = input }, always, -1);
         if (input.Length == 0) AskForButton();
     }
@@ -62,6 +63,7 @@ public sealed partial class ButtonsPage
     {
         _desk.StopListening();
         (_draft, _place, _openedFrom, _ui.ScrollTo) = (null, (false, -1), "", _listScroll);
+        if (_openedAt != 0) _ui.Focus(_openedAt);
         _ui.Changed();
     }
 
@@ -125,7 +127,8 @@ public sealed partial class ButtonsPage
     private void DrawEnds(Mapping line, bool known)
     {
         var (row, title) = (_ui.Take(_ui.Px(52)), _draft is not null ? "New button" : NameOf(line));
-        if (_ui.IconAt(new Box(row.X - _ui.Px(6), row.Y + _ui.Px(5), _ui.Px(34), _ui.Px(34)), "Back", BackIcon)) Close();
+        var escape = _ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Escape } && !_ui.Typing && _now.Listening == ListenFor.Nothing;
+        if (_ui.IconAt(new Box(row.X - _ui.Px(6), row.Y + _ui.Px(5), _ui.Px(34), _ui.Px(34)), "Back", BackIcon) || escape) Close();
         _ui.List.Text(new Box(row.X + _ui.Px(36), row.Y, row.Width - _ui.Px(36), _ui.Px(44)), title, _ui.Title, UiTheme.Strong);
         var x = row.Right;
         bool Button(string text, ButtonLook look, int icon)
@@ -196,6 +199,7 @@ public sealed partial class ButtonsPage
     private void DrawKinds(Mapping line)
     {
         var (perRow, gap) = (_ui.Width < _ui.Px(760) ? 2 : 4, _ui.Px(8));
+        using var stop = _ui.OneStop("kinds");
         for (var start = 0; start < Kinds.Length; start += perRow)
         {
             var row = _ui.Take(_ui.Px(64));
@@ -205,11 +209,12 @@ public sealed partial class ButtonsPage
                 var (kind, icon, title, help) = Kinds[start + i];
                 var chosen = line.Action.Kind == kind || (kind == ActionKind.ShiftHold && line.Action.Kind == ActionKind.ShiftToggle);
                 var tile = new Box(row.X + (i * (width + gap)), row.Y, width, row.Height - gap);
-                var touch = _ui.Interact(_ui.Id(title), tile);
+                var touch = _ui.Interact(_ui.Id(title), tile, chosen: chosen);
                 _ui.Describe(_ui.Id(title), UiRole.Radio, title, tile, on: chosen);
                 if (touch.Hover) _ui.Cursor = UiCursor.Hand;
                 _ui.List.Fill(tile, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, _ui.Px(6));
-                _ui.List.Stroke(tile, chosen ? UiTheme.Accent : touch.Focused ? UiTheme.Strong : UiTheme.Border, Math.Max(1, _ui.Px(chosen ? 1.5f : 1)), _ui.Px(6));
+                _ui.List.Stroke(tile, chosen ? UiTheme.Accent : UiTheme.Border, Math.Max(1, _ui.Px(chosen ? 1.5f : 1)), _ui.Px(6));
+                if (touch.Focused) _ui.FocusRing(tile, _ui.Px(6));
                 _ui.List.Shape(new Box(tile.X + _ui.Px(14), tile.Y + ((tile.Height - _ui.Px(22)) / 2), _ui.Px(22), _ui.Px(22)), icon, chosen ? UiTheme.Accent : UiTheme.Soft);
                 var text = new Box(tile.X + _ui.Px(48), tile.Y + _ui.Px(8), tile.Width - _ui.Px(52), _ui.Px(21));
                 _ui.List.Text(text, title, _ui.BodyBold, UiTheme.Strong);
@@ -245,7 +250,7 @@ public sealed partial class ButtonsPage
                 if (_ui.TextBox("Text", ref action.Text, "gg everyone", most: 500) | _ui.Toggle("Press Enter afterwards", ref action.Enter, "Sends the line. Open the chat of the game first.")) Keep();
                 break;
             case ActionKind.MouseButton:
-                if (Chips("mouse", [.. MouseChoices.Select(button => ButtonWords.Does(new ButtonAction { Kind = ActionKind.MouseButton, Button = button }, []))], i => action.Button == MouseChoices[i]) is >= 0 and var picked)
+                if (_ui.Chips("mouse", [.. MouseChoices.Select(button => ButtonWords.Does(new ButtonAction { Kind = ActionKind.MouseButton, Button = button }, []))], i => action.Button == MouseChoices[i]) is >= 0 and var picked)
                 {
                     action.Button = MouseChoices[picked];
                     Keep();
@@ -297,7 +302,7 @@ public sealed partial class ButtonsPage
         foreach (var (mod, name) in Modifiers)
         {
             var chip = new Box(x, line.Y + _ui.Px(6), _ui.Px(64), _ui.Px(32));
-            if (Chip(chip, _ui.Id(name), name, (mods & mod) != 0)) SetKeys(action, mods ^ mod, main);
+            if (_ui.ChipAt(chip, _ui.Id(name), name, (mods & mod) != 0)) SetKeys(action, mods ^ mod, main);
             x += chip.Width + _ui.Px(8);
         }
         if (_ui.ChoiceAt(new Box(x + _ui.Px(4), line.Y + _ui.Px(6), _ui.Px(200), _ui.Px(32)), "key", ref main, KeyChoices)) SetKeys(action, mods, main);
@@ -326,7 +331,7 @@ public sealed partial class ButtonsPage
         {
             _ui.List.Text(_ui.Take(_ui.Px(26)), group.Key, _ui.Small, UiTheme.Soft);
             var jobs = group.ToArray();
-            var picked = Chips(group.Key, [.. jobs.Select(job => job.Title)], i => jobs[i].Command == chosen);
+            var picked = _ui.Chips(group.Key, [.. jobs.Select(job => job.Title)], i => jobs[i].Command == chosen);
             if (picked < 0) continue;
             action.Command = jobs[picked].Command.ToString();
             Keep();
@@ -363,11 +368,12 @@ public sealed partial class ButtonsPage
         using var card = _ui.Card("When");
         var changed = false;
         var isShift = IsShift(line);
-        if (!input.IsNotch && !isShift) changed |= _ui.Segments("Moment", ref line.When, [(Trigger.Press, "Pressed"), (Trigger.LongPress, "Held long"), (Trigger.Release, "Let go")], line.When switch
+        if (!input.IsNotch && !isShift) changed |= _ui.Segments("Moment", ref line.When, [(Trigger.Press, "Pressed"), (Trigger.LongPress, "Held long"), (Trigger.DoublePress, "Twice"), (Trigger.Release, "Let go")], line.When switch
         {
-            Trigger.LongPress => "After half a second. A short press can have another job.",
+            Trigger.LongPress => $"After {Settings.LongPressMilliseconds / 1000f:0.##} seconds. A short press can have another job.",
+            Trigger.DoublePress => "Two quick presses. A single press can have another job.",
             Trigger.Release => JobsOf(line).Exists(IsShift) ? "Only when no other button was pressed meanwhile." : "Good for the off side of a toggle switch.",
-            _ => "",
+            _ => JobsOf(line).Exists(other => other.When == Trigger.DoublePress) ? "Comes a quarter of a second later, because pressing it twice does something else." : "",
         });
         var layers = _place.Always ? [] : Enumerable.Range(1, ButtonSettings.MaxLayer).Where(layer => line.Layer == layer || IsBrought(layer)).ToArray();
         if (layers.Length > 0) changed |= _ui.Choice("Layer", ref line.Layer, [(0, "Always, this is its normal job"), .. layers.Select(layer => (layer, LayerName(layer)))]);
@@ -398,7 +404,7 @@ public sealed partial class ButtonsPage
     {
         var jobs = JobsOf(line);
         // A button that brings second jobs is held for longer than a long press takes.
-        foreach (var moment in (ReadOnlySpan<Trigger>)(jobs.Exists(IsShift) ? [Trigger.Release] : [Trigger.Press, Trigger.LongPress, Trigger.Release]))
+        foreach (var moment in (ReadOnlySpan<Trigger>)(jobs.Exists(IsShift) ? [Trigger.Release] : [Trigger.Press, Trigger.LongPress, Trigger.DoublePress, Trigger.Release]))
             if (!jobs.Exists(other => other.When == moment)) return moment;
         return null;
     }
