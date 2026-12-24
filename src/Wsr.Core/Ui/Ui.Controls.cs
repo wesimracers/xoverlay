@@ -109,7 +109,6 @@ public sealed partial class Ui
         var numberWidth = Px(64);
         var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), place.Width - numberWidth - Px(12), Px(4));
         var touch = Interact(id, new Box(track.X - Px(8), place.Y, track.Width + Px(16), place.Height));
-        if (touch.Focused) _keysOf = id;
         var next = value;
         var keys = !touch.Focused || _event.Kind != UiEventKind.Key ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
         if (touch.Held && track.Width > 0) next = min + ((_mouseX - track.X) / (float)track.Width * (max - min));
@@ -231,13 +230,12 @@ public sealed partial class Ui
         List.Fill(box, UiTheme.Input, Px(6));
         List.Stroke(box, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
         var changed = false;
-        using var stop = OneStop(title, follows: true);
         for (var i = 0; i < choices.Count; i++)
         {
             var left = box.X + (box.Width * i / choices.Count);
             var part = new Box(left, box.Y, box.X + (box.Width * (i + 1) / choices.Count) - left, box.Height).Inset(Px(3));
             var on = EqualityComparer<T>.Default.Equals(choices[i].Value, value);
-            var touch = Interact(HashCode.Combine(Id(title), i), part, chosen: on);
+            var touch = Interact(HashCode.Combine(Id(title), i), part);
             Describe(HashCode.Combine(Id(title), i), UiRole.Radio, choices[i].Title, part, on: on);
             if (on) List.Fill(part, UiTheme.Accent, Px(4));
             else if (touch.Hover) List.Fill(part, UiTheme.Hover, Px(4));
@@ -258,7 +256,7 @@ public sealed partial class Ui
         return ButtonAt(new Box(line.X, line.Y + Px(3), ButtonWidth(text, icon), Px(34)), text, look, icon, enabled);
     }
 
-    /// <summary>Several buttons side by side, in a second line where there is no room; returns the number of the one that was pressed, or -1.</summary>
+    /// <summary>Several buttons in one line; returns the number of the one that was pressed, or -1.</summary>
     public int Buttons(params ReadOnlySpan<(string Text, ButtonLook Look)> buttons)
     {
         if (Filter.Length > 0) return -1;
@@ -268,7 +266,6 @@ public sealed partial class Ui
         for (var i = 0; i < buttons.Length; i++)
         {
             var width = ButtonWidth(buttons[i].Text, -1);
-            if (x > line.X && x + width > line.Right) (line, x) = (Take(Px(40)), line.X);
             if (ButtonAt(new Box(x, line.Y + Px(3), width, Px(34)), buttons[i].Text, buttons[i].Look)) pressed = i;
             x += width + Px(8);
         }
@@ -334,7 +331,7 @@ public sealed partial class Ui
     /// <summary>A name with a value that cannot be changed here.</summary>
     public void Value(string title, string value, Rgba? color = null, string help = "")
     {
-        if (!Row(title, help, (int)MathF.Ceiling((Body.Measure(value) + 1) / Scale), out var place)) return;
+        if (!Row(title, help, RowControl, out var place)) return;
         List.Text(place, value, Body, color ?? UiTheme.Text, TextAlign.Right);
         DescribeText(title, place, value);
     }

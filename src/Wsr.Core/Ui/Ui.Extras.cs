@@ -74,53 +74,11 @@ public sealed partial class Ui
         return Changed();
     }
 
-    /// <summary>A row with a button at its right end. The row gives the button its name for the keyboard, so many may say "Open".</summary>
-    public bool RowButton(string title, string help, string button, ButtonLook look = ButtonLook.Normal, bool enabled = true)
-    {
-        using var own = Scope(title);
-        var width = ButtonWidth(button, -1);
-        return Row(title, help, (int)MathF.Ceiling(width / Scale), out var place) && ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - Px(34)) / 2), width, Px(34)), button, look, enabled: enabled);
-    }
-
-    /// <summary>A row that goes away with a click on its bin.</summary>
-    public bool RowRemove(string title, string help) =>
-        Row(title, help, 32, out var place) && IconAt(place.Inset(0, (place.Height - Px(32)) / 2), $"Remove {title}", Shapes.Trash);
-
-    /// <summary>Words to choose from, side by side in as many lines as they need. Returns the one that was clicked, or -1.</summary>
-    public int Chips(string name, IReadOnlyList<string> titles, Func<int, bool> isChosen)
-    {
-        var (clicked, x) = (-1, 0);
-        var line = Take(Px(38));
-        using var stop = OneStop(name);
-        for (var i = 0; i < titles.Count; i++)
-        {
-            var width = (int)MathF.Ceiling(BodyBold.Measure(titles[i])) + Px(26);
-            if (x > 0 && x + width > line.Width) (line, x) = (Take(Px(38)), 0);
-            if (ChipAt(new Box(line.X + x, line.Y + Px(3), width, Px(32)), HashCode.Combine(Id(name), i), titles[i], isChosen(i))) clicked = i;
-            x += width + Px(8);
-        }
-        return clicked;
-    }
-
-    /// <summary>One of them, placed by the caller.</summary>
-    public bool ChipAt(Box box, int id, string title, bool chosen)
-    {
-        var touch = Interact(id, box, chosen: chosen);
-        Describe(id, UiRole.Switch, title, box, on: chosen);
-        if (touch.Hover) Cursor = UiCursor.Hand;
-        List.Fill(box, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, box.Height / 2f);
-        List.Stroke(box, chosen ? UiTheme.Accent : UiTheme.InputBorder.Mix(UiTheme.Card, 0.45f), Math.Max(1, Px(1)), box.Height / 2f);
-        if (touch.Focused) FocusRing(box, box.Height / 2f);
-        List.Text(box, title, chosen ? BodyBold : Body, chosen || touch.Hover ? UiTheme.Strong : UiTheme.Text, TextAlign.Center);
-        Again |= touch.Clicked;
-        return touch.Clicked;
-    }
-
     /// <summary>The surface of a line or tile that can be chosen or opened. The caller writes on it.</summary>
     /// <param name="spare">Pixels at the right end that belong to another control.</param>
     public bool SurfaceAt(Box box, string name, bool chosen, Rgba idle = default, int spare = 0)
     {
-        var touch = Interact(Id(name), box with { Width = box.Width - spare }, chosen: chosen);
+        var touch = Interact(Id(name), box with { Width = box.Width - spare });
         Describe(Id(name), UiRole.Radio, name, box, on: chosen);
         if (touch.Hover) Cursor = UiCursor.Hand;
         List.Fill(box, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : idle, Px(6));
@@ -161,15 +119,6 @@ public sealed partial class Ui
         return width;
     }
 
-    /// <summary>The same on a line of its own.</summary>
-    public bool Link(string text)
-    {
-        if (Filter.Length > 0) return false;
-        var line = Take(Px(36));
-        LinkAt(line.X, line.Y, line.Height, text, out var clicked);
-        return clicked;
-    }
-
     /// <summary>The usual choices, and the present value when somebody wrote another one into the file.</summary>
     public static IReadOnlyList<(T, string)> OrNow<T>((T Value, string)[] usual, T now, string format) where T : IFormattable =>
         usual.Any(choice => choice.Value.Equals(now)) ? usual : [(now, now.ToString(format, null)), .. usual];
@@ -191,13 +140,8 @@ public sealed partial class Ui
         Describe(id, UiRole.Choice, title, swatch, value, on: _popup == id);
         if (touch.Hover) Cursor = UiCursor.Hand;
         List.Fill(swatch, Rgba.TryParse(value, out var color) ? color : UiTheme.Input, Px(6));
-        List.Stroke(swatch, touch.Hover ? UiTheme.Strong : UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
-        if (touch.Focused) FocusRing(swatch, Px(6));
-        if (touch.Clicked)
-        {
-            OpenPopup(id);
-            _popupRow = Math.Max(0, Array.FindIndex(Palette, known => Rgba.Rgb(known) == color));
-        }
+        List.Stroke(swatch, touch.Focused || touch.Hover ? UiTheme.Strong : UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
+        if (touch.Clicked) OpenPopup(id);
         if (_popup == id) _popupDraw = () => DrawPalette(id, swatch);
         if (_picked.Id == id)
         {
@@ -214,16 +158,6 @@ public sealed partial class Ui
     private void DrawPalette(int id, Box owner)
     {
         const int across = 6;
-        if (_event.Kind == UiEventKind.Key)
-        {
-            var to = _popupRow + _event.Key switch { UiKey.Right => 1, UiKey.Left => -1, UiKey.Down => across, UiKey.Up => -across, _ => 0 };
-            if (to >= 0 && to < Palette.Length) _popupRow = to;
-            if (_event.Key is UiKey.Enter or UiKey.Space)
-            {
-                _picked = (id, _popupRow);
-                ClosePopup();
-            }
-        }
         var cell = Px(36);
         int width = (across * cell) + Px(8), height = (Palette.Length / across * cell) + Px(8);
         var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : owner.Y - height - Px(4);
@@ -237,7 +171,6 @@ public sealed partial class Ui
             Describe(HashCode.Combine(id, i), UiRole.Entry, $"#{Palette[i]:X6}", box, focusable: false, parent: id);
             List.Fill(box, Rgba.Rgb(Palette[i]), Px(4));
             if (touch.Hover) List.Stroke(box.Inset(-Px(2)), UiTheme.Strong, Px(2), Px(6));
-            else if (i == _popupRow) FocusRing(box, Px(4));
             if (!touch.Clicked) continue;
             _picked = (id, i);
             ClosePopup();

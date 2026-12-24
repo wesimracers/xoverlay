@@ -81,7 +81,7 @@ public sealed class ChatPage : Page
     private double _shownSince;
     private string _draft = "";
     private int _draftNumber = -1;
-    private bool _wasOpen, _setsUpAnswers;
+    private bool _setsUpAnswers;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -91,11 +91,9 @@ public sealed class ChatPage : Page
     {
         var desk = app.Service<IChatDesk>();
         var view = desk.View;
+        var chat = app.Settings.Chat;
         ui.PageTitle("Chat", "Read Twitch, YouTube and Discord while you race, and answer with a button and your voice.");
-        // Before the first chat is open there is nothing to read and nobody to answer. After that a broken line takes nothing away.
-        _wasOpen = view.Messages.Count > 0 || view.Services.Any(service => service.Key != ChatPlatform.Pulsoid && (_wasOpen || service.Value.Health == Health.Good));
-        if (_wasOpen) Messages(ui, app, desk, view);
-        else if (view.Note.Length > 0) ui.Notice(view.Note, UiTheme.Warn, Shapes.Info);
+        if (chat.Twitch || chat.YouTube || chat.Discord) Messages(ui, app, desk, view);
         Twitch(ui, app, desk, view);
         YouTube(ui, app, desk, view);
         Discord(ui, app, desk, view);
@@ -116,9 +114,7 @@ public sealed class ChatPage : Page
         var chosen = target is { MessageId.Length: > 0 } ? view.Messages.ToList().FindIndex(message => message.Platform == target.Platform && message.Id == target.MessageId) : -1;
         using (ui.Scroll("feed", ui.Take(ui.Px(count == 0 ? 72 : 28 + (Math.Min(count, FeedRows) * 32)))))
         {
-            // Service and age keep their letters in every window: "15 min" cut to "1..." would be another number.
-            float service = ui.Px(80), age = ui.Px(66), rest = ui.Width - service - age;
-            var clicked = ui.Table("feed", [new("", service), new("Who", rest * 0.23f), new("Message", rest * 0.77f), new("", age, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
+            var clicked = ui.Table("feed", [new("", 1.5f), new("Who", 3.2f), new("Message", 11), new("", 1.3f, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
             // A message that has just come in pushes the others down: the click still means what was there before.
             var seen = ui.Host.Clock - _shownSince < Reaction ? _shownBefore : _shown;
             if (clicked >= 0 && clicked < seen.Count && seen[seen.Count - 1 - clicked] is { Kind: not ChatKind.System } message) desk.Address(ChatTarget.For(message));
@@ -216,7 +212,7 @@ public sealed class ChatPage : Page
         }
         if (view.SignIn is { } failed && failed.Platform == platform) ui.Notice(failed.Trouble, UiTheme.Warn, Shapes.Warning);
         if (needed && ui.Button(secret.Length > 0 ? "Sign in again" : $"Sign in with {platform}", ButtonLook.Primary)) desk.SignIn(platform);
-        if (secret.Length > 0 && ui.RowButton($"Your login at {platform}", "Kept encrypted on this PC.", "Sign out")) desk.Keep(secret, "");
+        if (secret.Length > 0 && ui.Row($"Your login at {platform}", "Kept encrypted on this PC.", 180, out var place) && ButtonIn(ui, place, "Sign out")) desk.Keep(secret, "");
     }
 
     private void YouTube(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
@@ -238,14 +234,12 @@ public sealed class ChatPage : Page
         if (!chat.Replies || !(hasKey || signedIn)) return;
         if (!signedIn)
         {
-            const string answers = "Answer on YouTube", why = "YouTube wants you to sign in for that, through the same Google project.";
-            if (_setsUpAnswers) ui.Value(answers, "", help: why);
-            else if (ui.RowButton(answers, why, "Set up")) _setsUpAnswers = true;
+            if (ui.Row("Answer on YouTube", "YouTube wants you to sign in for that, through the same Google project.", 180, out var place) && !_setsUpAnswers && ButtonIn(ui, place, "Set up")) _setsUpAnswers = ui.Changed();
             if (_setsUpAnswers)
             {
                 Open(ui, "1. Allow yourself to sign in", "Choose Personal: only you can sign in then, and it does not end after a week.", "https://console.cloud.google.com/auth/overview/personal");
                 Open(ui, "2. Create a client of the type Desktop app", "Then download its file.", "https://console.cloud.google.com/auth/clients");
-                if (ui.RowButton("3. Choose the file and sign in", "", "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
+                if (ui.Row("3. Choose the file and sign in", "", 180, out place) && ButtonIn(ui, place, "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
             }
         }
         SignIn(ui, desk, view, ChatPlatform.YouTube, view.YouTubeNeedsLogin, signedIn ? YouTubeChat.Secret : "");
@@ -269,8 +263,7 @@ public sealed class ChatPage : Page
         {
             using var own = ui.Scope(room.Id);
             var read = chat.DiscordChannels.Count == 0 || chat.DiscordChannels.Contains(room.Id);
-            var name = $"{room.Name}   {room.Group}";
-            if (!ui.Row(name, "", 60, out var place) || !ui.ToggleAt(new Box(place.Right - ui.Px(42), place.Y, ui.Px(42), place.Height), name, ref read)) continue;
+            if (!ui.Row($"{room.Name}   {room.Group}", "", 60, out var place) || !ui.ToggleAt(new Box(place.Right - ui.Px(42), place.Y, ui.Px(42), place.Height), "read", ref read)) continue;
             // An empty list means all of them, also those that are made later.
             var wanted = view.DiscordRooms.Select(other => other.Id).Where(id => id == room.Id ? read : chat.DiscordChannels.Count == 0 || chat.DiscordChannels.Contains(id)).ToList();
             if (wanted.Count == 0)
@@ -347,9 +340,16 @@ public sealed class ChatPage : Page
 
     // ---- rows ----
 
+    private static bool ButtonIn(Ui ui, Box place, string text)
+    {
+        var width = ui.ButtonWidth(text, -1);
+        return ui.ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - ui.Px(34)) / 2), width, ui.Px(34)), text);
+    }
+
     private static void Open(Ui ui, string title, string help, string link, string button = "Open")
     {
-        if (ui.RowButton(title, help, button)) ui.Host.OpenLink(link);
+        using var own = ui.Scope(title);
+        if (ui.Row(title, help, 180, out var place) && ButtonIn(ui, place, button)) ui.Host.OpenLink(link);
     }
 
     /// <summary>A key, a token or a password. What is stored is never shown again.</summary>
@@ -359,7 +359,7 @@ public sealed class ChatPage : Page
         var kept = view.Kept.Contains(secret);
         var typed = "";
         var box = new Box(place.X, place.Y + ((place.Height - ui.Px(32)) / 2), place.Width - (kept ? ui.Px(40) : 0), ui.Px(32));
-        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
-        if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "Forget: " + title, Shapes.Trash)) desk.Keep(secret, "");
+        if (ui.TextBoxAt(box, secret, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
+        if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "forget " + secret, Shapes.Trash)) desk.Keep(secret, "");
     }
 }

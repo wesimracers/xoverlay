@@ -80,7 +80,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     public string ReadClipboard() => WindowsDesktop.ReadClipboard(Handle);
     public void OpenLink(string address) => WindowsDesktop.OpenLink(address);
-    public void OpenFile(string path) => WindowsDesktop.OpenFile(path);
     public string? PickFolder(string title) => PickFile(title, "");
 
     public string? PickFile(string title, string filter)
@@ -296,8 +295,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(default);
                 return 0;
             case User32.WM_MOUSEMOVE:
-                const uint leftButton = 1;
-                if ((w & leftButton) == 0) _ui.LetGo();
                 TrackLeaving();
                 Draw(new UiEvent(UiEventKind.Move, x, y));
                 return 0;
