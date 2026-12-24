@@ -1,12 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u | head
-cat > play.ps1 <<"PS"
-New-Item -ItemType Directory -Force out/demo | Out-Null
-@{ general = @{ firstRunDone = $true; startHidden = $true }; engineer = @{ on = $true; warningAccepted = 1; talkLevel = "Talkative" } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii out/demo/settings.json
-$p = Start-Process out/app/wesimracers.exe -ArgumentList "--demo","--no-sound","--data","out/demo" -PassThru
-Start-Sleep 560
-$p.Refresh(); if ($p.HasExited) { "PROBLEM: ended with $($p.ExitCode)" } else { "alive after 560 s, private memory $([math]::Round($p.PrivateMemorySize64 / 1MB)) MB, processor $([math]::Round($p.TotalProcessorTime.TotalSeconds, 1)) s"; Stop-Process $p; $p.WaitForExit() }
-Get-ChildItem -Recurse out/demo -Filter *.log | Get-Content | Select-Object -Last 80
-PS
-powershell -ExecutionPolicy Bypass -File play.ps1 2>&1 | tail -100; rm -rf out/app out/demo
+EVENINGS=401-1100 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter FullyQualifiedName~DayOneFuzz 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | cut -c1-1500 | tail -90
