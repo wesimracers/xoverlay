@@ -131,57 +131,23 @@ public sealed class EngineerOverlay : Overlay
 
     // ---- in the garage ----
 
-    /// <summary>
-    /// One below the other: the answer, what it rests on, what waits for his button, what his buttons mean now, and the list or a passage to
-    /// read. A long list gives way to four rows of the answer, as long as two of its own stay.
-    /// </summary>
+    /// <summary>One below the other: the answer, what it rests on, what waits for his button, and the list. A long list gives way to four rows of the answer, as long as two of its own stay.</summary>
     private static void Garage(EngineerCard card, double age, string tap, OverlayStyle style, DisplayList list, Box room)
     {
         var (unit, line) = (style.Unit, LineHeight(style.Value));
         var proof = card.Proof.Count == 0 ? 0 : style.HeaderHeight + (card.Proof.Count * line) + unit;
         var proposal = card.Proposal.Length == 0 ? 0 : (IsShort(card.Proposal, style, room.Width) ? LineHeight(style.Key) : 2 * LineHeight(style.ValueBold)) + LineHeight(style.Label) + (2 * unit);
-        var keys = card.Keys.Count == 0 ? 0 : Keys(card, style, null, room) + (2 * unit);
-        int List(int rows) => card.Passage.Length > 0 ? style.HeaderHeight + (3 * rows * line) + unit : rows == 0 ? 0 : style.HeaderHeight + (rows * style.RowHeight) + unit;
-        var free = room.Height - proof - proposal - keys - unit;
-        var rows = card.Passage.Length > 0 ? 2 : card.Steps.Count;
-        var said = Math.Max(free - List(rows), Math.Min(4 * line, free - List(Math.Min(card.Passage.Length > 0 ? 1 : 2, rows))));
+        int List(int rows) => rows == 0 ? 0 : style.HeaderHeight + (rows * style.RowHeight) + unit;
+        var free = room.Height - proof - proposal - unit;
+        var said = Math.Max(free - List(card.Steps.Count), Math.Min(4 * line, free - List(Math.Min(2, card.Steps.Count))));
         var y = Said(card, age, stays: true, style, list, room with { Height = said }) + unit;
         if (proof > 0)
         {
             Title(ProofTitle, "", style, list, room with { Y = y });
             Proof(card, style, list, new Box(room.X, y + style.HeaderHeight, room.Width, proof - style.HeaderHeight));
         }
-        y += proof;
-        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y, room.Width, proposal));
-        y += proposal;
-        if (keys > 0) _ = Keys(card, style, list, new Box(room.X, y + unit, room.Width, keys));
-        y += keys;
-        var rest = Box.FromEdges(room.X, y, room.Right, room.Bottom);
-        if (card.Passage.Length > 0) Rows(card.Passage, style.Value, style.Theme.Text, list, Box.FromEdges(rest.X, Title(card.Title, "", style, list, rest).Bottom, rest.Right, rest.Bottom));
-        else if (card.Steps.Count > 0) Steps(card, style, list, rest);
-    }
-
-    /// <summary>The names of the buttons on small plates, what they mean now behind them, as many beside each other as fit. Returns the height, also without a list to write on.</summary>
-    private static int Keys(EngineerCard card, OverlayStyle style, DisplayList? list, Box room)
-    {
-        var (unit, height) = (style.Unit, LineHeight(style.Value) + style.Unit);
-        var (x, y) = (room.X, room.Y);
-        for (var i = 0; i < card.Keys.Count; i++)
-        {
-            var (button, meaning) = card.Keys[i];
-            var plate = Math.Min((int)MathF.Ceiling(style.Label.Measure(button)) + (2 * unit), room.Width / 2);
-            var text = Math.Min((int)MathF.Ceiling(style.ValueBold.Measure(meaning)) + 1, room.Width - plate - unit);
-            if (x > room.X && x + plate + unit + text > room.Right) (x, y) = (room.X, y + height);
-            if (list is not null)
-            {
-                var row = new Box(x, y, plate, height - unit);
-                list.Stroke(row, style.Theme.Label, 1, unit * 0.6f);
-                list.Text(row, button, style.Label, style.Theme.Label, TextAlign.Center);
-                list.Text(new Box(row.Right + unit, y, text, row.Height), meaning, style.ValueBold, style.Theme.Key);
-            }
-            x += plate + text + (4 * unit);
-        }
-        return y + height - room.Y;
+        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y + proof, room.Width, proposal));
+        if (card.Steps.Count > 0) Steps(card, style, list, Box.FromEdges(room.X, y + proof + proposal, room.Right, room.Bottom));
     }
 
     /// <summary>A thin line with the name of what stands below it.</summary>
@@ -196,11 +162,11 @@ public sealed class EngineerOverlay : Overlay
 
     private static void Steps(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
     {
-        var (done, isToDo) = (0, card.Title.Length == 0);
+        var done = 0;
         for (var i = 0; i < card.Steps.Count; i++)
             if (card.Steps[i].Done == true) done++;
         Span<char> buffer = stackalloc char[24];
-        var head = Title(isToDo ? "TO DO" : card.Title, isToDo ? Format.Line(buffer, $"{done} of {card.Steps.Count} done") : "", style, list, room);
+        var head = Title("TO DO", Format.Line(buffer, $"{done} of {card.Steps.Count} done"), style, list, room);
         var row = room with { Y = head.Bottom, Height = style.RowHeight };
         var fit = Math.Max(1, (room.Bottom - head.Bottom) / row.Height);
         for (var i = 0; i < card.Steps.Count && i < fit; i++, row = row.Offset(0, row.Height))
@@ -210,17 +176,16 @@ public sealed class EngineerOverlay : Overlay
                 list.Text(row, Format.Line(buffer, $"and {card.Steps.Count - i} more"), style.Value, style.Theme.Label);
                 return;
             }
-            Step(card.Steps[i], isToDo, style, list, row);
+            Step(card.Steps[i], style, list, row);
         }
     }
 
-    /// <summary>What to change, and from what to what. Something to do has a box in front of it, checked in the game: a tick, or a warning when the game shows something else.</summary>
-    private static void Step(CardStep step, bool isToDo, OverlayStyle style, DisplayList list, Box row)
+    /// <summary>A box to tick, what to change, and from what to what. Checked in the game: a tick, or a warning when the game shows something else.</summary>
+    private static void Step(CardStep step, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, unit, size) = (style.Theme, style.Unit, style.Value.Size);
         var box = new Box(row.X, row.Y + ((row.Height - size) / 2), size, size);
-        if (!isToDo) list.Shape(box.Inset(size / 4), Shapes.ChevronRight, theme.Label);
-        else if (step.Done == true) list.Shape(box, Shapes.Check, theme.Gain);
+        if (step.Done == true) list.Shape(box, Shapes.Check, theme.Gain);
         else if (step.Done == false) list.Shape(box, Shapes.Warning, theme.Caution);
         else list.Stroke(box.Inset(1), theme.Label, Math.Max(1, unit / 3), unit * 0.6f);
         var right = row.Right;

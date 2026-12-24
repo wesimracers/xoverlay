@@ -1,4 +1,4 @@
 set -o pipefail
 mkdir -p out
-export WSR_EVENINGS=300
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Whatever_a_driver' 2>&1 | grep -v '^\s*at \|^$\|xUnit.net' | cut -c1-500
+for m in 1 2 3 4; do echo "=== mutation $m"; git checkout -q src 2>/dev/null; cp mut.txt /tmp/mut.py; python3 /tmp/mut.py . $m || continue
+EVENINGS=1-300 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~DayOne|FullyQualifiedName~Resources|FullyQualifiedName~Timing' 2>&1 | grep ' bad, \|BAD\|error\|^  Failed\|^Total\|Passed:\|Failed:' | cut -c1-200 | head -40; done

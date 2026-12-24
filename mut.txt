@@ -1,0 +1,25 @@
+# mut.py <clone> <number>: one wrong change in the code; the tests must notice it
+import sys
+root, which = sys.argv[1], sys.argv[2]
+R='src/Wsr.Core/Race/'; C='src/Wsr.Core/Recording/'
+M={
+'1': (R+'SessionTracker.cs','(Away > 0 ? 0.9f : 0.3f)','0.3f'),
+'2': (R+'SessionTracker.cs','return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);','return Frame.SessionTime;'),
+'3': (R+'LapBook.cs','        || (Race.Session.WonLaps > 0 && sample.LapsCompleted >= Race.Session.WonLaps);','        ;'),
+'4': (R+'LapBook.cs','(Frame.Sim == Sim.IRacing || (watch.Done.Marks & LapMarks.Incomplete) == 0)','true'),
+'5': (R+'LapBook.cs','Math.Max(watch.From, watch.RoseAt - float.MaxNumber(0, watch.RisePlace * _cars[car].Best))','watch.RoseAt'),
+'6': (R+'PitBook.cs','_started && (stops < 0 ? Race.Session.Away > LongAway : stops != pits.Count && (!watch.Open || Race.Session.Away > LongAway))','false'),
+'7': (R+'PitBook.cs','watch.Blind = !(gap < Hole) && !isNew;','watch.Blind = false;'),
+'8': (R+'PitBook.cs','(_watches[car].Driven, _watches[car].Blind, _watches[car].EnteredAt) = (false, false, double.NaN);','(_watches[car].Driven, _watches[car].EnteredAt) = (false, double.NaN);'),
+'9': (R+'PitBook.cs','if (!drove && gap >= Blink && _started && !(sample.PitStops >= 0 && sample.PitStops == pits.Count)) LoseTrack(pits, ref watch);','if (!drove && gap >= Blink && _started) LoseTrack(pits, ref watch);'),
+'10': (R+'PitBook.cs','if (watch.Blind && !stopped && (watch.Driven || Race.Session.IsRace))','if (watch.Blind && !stopped && watch.Driven)'),
+'11': (R+'ResourcePlan.cs','if (Race.Session.Away > 0 && !(_level >= Level && Race.Pits[_me].Complete)) Used = float.NaN;',''),
+'12': (R+'RaceFinish.cs','            SecondsToGo = float.NaN;\n            return;','            return;'),
+'13': (R+'StandingsBoard.cs','(last.Marks & LapMarks.Incomplete) == 0 ? last.EndedAt : double.NaN','last.EndedAt'),
+'14': (R+'SessionTracker.cs','else if (!Settling && TimeLeft > 0) GreenAt','else if (!Settling) GreenAt'),
+'15': (R+'SessionTracker.cs','_late = _late || LapsAreDone() || Away > 0;','_late = _late || LapsAreDone();'),
+}
+if which=='all': print(len(M)); sys.exit()
+f,a,b=M[which]; p=f'{root}/{f}'; s=open(p).read()
+assert s.count(a)==1,(which,s.count(a))
+open(p,'w').write(s.replace(a,b))
