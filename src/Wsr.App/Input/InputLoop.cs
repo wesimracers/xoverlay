@@ -54,7 +54,8 @@ internal sealed unsafe class InputLoop : IDisposable
     private readonly Thread _thread;
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly nint _wake = InputApi.CreateEvent(0, manual: 0, set: 0, 0), _timer;
-    private readonly ButtonEngine _engine = new();
+    private readonly ContactFilter _contacts;
+    private readonly ButtonEngine _engine;
     private readonly ProfileChooser _chooser = new();
     private readonly KeySender _sender = new();
     private readonly HookWitness _witness = new();
@@ -86,7 +87,8 @@ internal sealed unsafe class InputLoop : IDisposable
     public InputLoop(IInputHost host, IReadOnlyDictionary<string, Sim> games, ButtonSettings settings, Situation race)
     {
         const uint highResolution = 2, allRights = 0x1F0003;
-        (_host, _front) = (host, new FrontWatch(games));
+        (_host, _front, _contacts) = (host, new FrontWatch(games), new ContactFilter(Act));
+        _engine = new ButtonEngine(_contacts.IsKnob);
         _posts.Enqueue(() =>
         {
             Take(settings, onlyProfile: false);
@@ -112,6 +114,13 @@ internal sealed unsafe class InputLoop : IDisposable
 
     /// <param name="onlyProfile">Nothing but <see cref="ButtonSettings.ActiveProfile"/> is new: what is held stays held.</param>
     public void Use(ButtonSettings settings, bool onlyProfile) => Post(() => Take(settings, onlyProfile));
+
+    /// <summary>Other programs count as games from now on.</summary>
+    public void Know(IReadOnlyDictionary<string, Sim> games) => Post(() =>
+    {
+        _front.Know(games);
+        Meet(_race);
+    });
 
     public void ChooseProfile(string name) => Post(() =>
     {
@@ -208,7 +217,7 @@ internal sealed unsafe class InputLoop : IDisposable
 
     private double NextDue()
     {
-        var due = Math.Min(_engine.NextDue, _controllers.NextDue(_now));
+        var due = Math.Min(Math.Min(_engine.NextDue, _contacts.NextDue), _controllers.NextDue(_now));
         if (_listener is not null) due = Math.Min(due, _listenUntil);
         if (_needs.Watching) due = Math.Min(due, _watchUntil);
         foreach (var until in _lit.Values) due = Math.Min(due, until);
@@ -230,6 +239,7 @@ internal sealed unsafe class InputLoop : IDisposable
         if (_lostSight) LetKeyboardGo();
         if (_desktopChanged) AfterDesktopChange();
         _controllers.Step(_now);
+        _contacts.Tick(_now);
         if (_now >= _engine.NextDue) _engine.Tick(_now);
         if (_listener is not null && (_now >= _listenUntil || !Watching)) Answer("");
         if (_mouseHooked && _now >= _mouseCheckAt) CheckMouseHook();
@@ -247,9 +257,15 @@ internal sealed unsafe class InputLoop : IDisposable
             var any = hooks.TryRead(out var happened, out var lost);
             if (lost) _engine.LetGo(input => input.Kind != InputKind.Controller, _now);
             if (!any) return;
-            Take(happened);
+            if (!HookIsDeaf || happened.Input.Kind != InputKind.Key) Take(happened);
         }
     }
+
+    /// <summary>
+    /// Windows does not ask a program's own hook about keys for its own window while that program listens to raw input too.
+    /// Then raw input tells about them alone. It cannot keep a key from the window, so it is off while the page asks for a key.
+    /// </summary>
+    private bool HookIsDeaf => _front.IsOurs && _raw.HearsKeys;
 
     private void ReadMessages()
     {
@@ -276,7 +292,7 @@ internal sealed unsafe class InputLoop : IDisposable
     {
         var input = happened.Input;
         var isKey = input.Kind == InputKind.Key;
-        if (isKey && _keysHooked)
+        if (isKey && _keysHooked && !_front.IsOurs)
         {
             if (happened.Down) CheckKeyHook();
             Light(input, happened.Down);
@@ -300,20 +316,29 @@ internal sealed unsafe class InputLoop : IDisposable
         if (_turning != input) (_turning, _turned) = (input, 0);
         for (_turned += happened.Wheel; _turned >= WheelNotch; _turned -= WheelNotch)
         {
-            Move(input, true);
-            Move(input, false);
+            Act(input, true);
+            Act(input, false);
         }
     }
 
     private void ButtonMoved(Controller controller, int code, InputChange change)
     {
         var input = new InputId(InputKind.Controller, code, controller.Id);
+        if (change is InputChange.WasDown or InputChange.Unclear) _contacts.WasDown(input, change == InputChange.Unclear ? _now : double.NegativeInfinity);
         if (change == InputChange.WasDown) _engine.WasDown(input, _now);
         else if (change == InputChange.Unclear) _engine.MayBeDown(input, _now);
         else Move(input, change == InputChange.Down);
     }
 
+    /// <summary>What the contact of a button does.</summary>
     private void Move(InputId input, bool down)
+    {
+        if (down) _contacts.Press(input, _now);
+        else _contacts.Release(input, _now);
+    }
+
+    /// <summary>What the finger does.</summary>
+    private void Act(InputId input, bool down)
     {
         Light(input, down);
         if (_listener is not null && down) _engine.Ignore(input, _now);
@@ -412,7 +437,10 @@ internal sealed unsafe class InputLoop : IDisposable
         // The notice may come while Windows is still changing over. Then the second look finds the right window.
         if (_frontChanged) _frontAgainAt = _now + FrontSettlesSeconds;
         (_frontChanged, _frontWindow) = (false, User32.GetForegroundWindow());
+        var wasOurs = _front.IsOurs;
         _front.Look(_frontWindow);
+        // The hook has not seen them go down, so it would not tell that they come up.
+        if (wasOurs && !_front.IsOurs) _engine.LetGo(input => input.Kind == InputKind.Key, _now);
         _chooser.Situation = _front.Game == Sim.None ? Situation.None : _race.Game == _front.Game ? _race : new Situation(_front.Game);
         _lostSight |= _front.Blind;
         Choose(changed: false);
@@ -451,7 +479,7 @@ internal sealed unsafe class InputLoop : IDisposable
             var keys = asksForKeys ? EveryKey : plan.Blocks(InputKind.Key, mayType) ? plan.KeyAnswers(layer, mayType) : null;
             var mouse = _listener is { What: ListenFor.Input } ? EveryButtonButLeft : plan.Blocks(InputKind.Mouse, mayType) ? plan.MouseAnswers(layer, mayType) : null;
             Hook(keys, mouse, asksForKeys ? (int)ListenSeconds + 1 : 0);
-            _raw.Use(keys: _keysHooked || needs.Watching || plan.Uses(InputKind.Key, mayType), mouse: !_mouseHooked && plan.Uses(InputKind.Mouse, mayType));
+            _raw.Use(keys: !asksForKeys && (_keysHooked || needs.Watching || plan.Uses(InputKind.Key, mayType)), mouse: !_mouseHooked && plan.Uses(InputKind.Mouse, mayType));
             var toAll = needs.Watching || _listener is not null || _used.Contains(InputId.AnyDevice);
             _controllers.Listen(controller => toAll || _used.Contains(controller.Id), _now);
         }

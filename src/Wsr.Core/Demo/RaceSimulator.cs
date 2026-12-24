@@ -356,7 +356,7 @@ public sealed partial class RaceSimulator
             return;
         }
         _measuredAt = _time;
-        // Laps count first, also after the flag: whoever is home early has not won for that.
+        // Laps first, then who was at the line earlier: a car that was lapped may come home before the second.
         var order = _cars.OrderByDescending(car => car.Finished ? car.FinishDistance : car.Distance).ThenBy(car => car.FinishOrder).ToArray();
         var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
