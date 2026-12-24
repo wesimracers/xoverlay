@@ -50,4 +50,7 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
 
     /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
     public bool HasGarage { get; init; }
+
+    /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
+    public bool IsOver { get; init; }
 }

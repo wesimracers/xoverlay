@@ -48,7 +48,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn);
     private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false);
     private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. DeepTools, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
-    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, Forms.Remind, Forms.Forecast, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
+    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 
     /// <summary>The driver has begun to talk: whoever will answer can get ready.</summary>
     public async Task WarmUpAsync(Story story, CancellationToken stop)

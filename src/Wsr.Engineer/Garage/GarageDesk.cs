@@ -26,7 +26,7 @@ public sealed class GarageDesk
         (_setup, _race) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings));
         // One thing at a time: while they test a setup he does not teach how to drive.
         Notices = [_race, _setup, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];
-        _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, manual ?? (static _ => ""));
+        _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, manual ?? (static _ => ""), archive);
         Knows = Knowledge.Everything with
         {
             Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],

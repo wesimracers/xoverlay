@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Wsr.Core.History;
 using Wsr.Core.Manuals;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -14,7 +15,7 @@ namespace Wsr.Engineer.Garage;
 /// What a brain gets to know about the setup, a running test and the manual. The lab has put away everything of a restricted setup before it
 /// comes here. The text of a manual leaves this PC only when the driver has asked what the manual says.
 /// </summary>
-internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual)
+internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual, IRaceArchive? archive)
 {
     private const string SetupName = "get_setup", ManualName = "read_manual";
     private const int MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;
@@ -37,6 +38,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         Lookups.Tool(SetupName, "The setup: what is on the car, what is worth changing against a complaint and why, what the tests of all evenings have shown, what he felt and whether the data shows it too.",
             Lookups.Choice("about", "", "setup_on_the_car", "what_to_change", "test_results", "what_he_felt"), Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)])),
         Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.", Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
+        PastRaceTalk.PartOfIt,
     ];
 
     public static Feeling FeelingOf(string name) => Array.Find(Complaints, one => one.Name == Plain(name)).Feeling is var feeling && Array.Exists(Complaints, one => one.Name == Plain(name)) ? feeling : Feeling.Good;
@@ -54,6 +56,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     /// <summary>On the race thread. Null when this is none of ours.</summary>
     public Task<FactSheet>? AnswerAsync(ToolCall call, RaceState race, PictureRules rules)
     {
+        if (PastRaceTalk.IsOurs(call)) return PastRaceAsync(call, race, rules);
         if (call.Name is not (SetupName or ManualName)) return null;
         if (!AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked)) asked = default;
         var sheet = new FactSheet(rules.Units, rules.Names);
@@ -73,6 +76,13 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             }
             return sheet;
         });
+    }
+
+    private Task<FactSheet> PastRaceAsync(ToolCall call, RaceState race, PictureRules rules)
+    {
+        var found = new TaskCompletionSource<FactSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
+        race.InBackground(() => PastRaceTalk.Find(archive, call, rules), found.SetResult, () => found.TrySetResult(new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.")));
+        return found.Task;
     }
 
     private void Setup(FactSheet sheet, RaceInfo info, JsonElement asked)
