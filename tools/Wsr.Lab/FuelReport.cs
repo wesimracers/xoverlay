@@ -47,7 +47,8 @@ internal static class FuelReport
                 var isIn = race.Pits[race.Me].InLane;
                 if (isIn && !wasIn) stops.Add($"  into the pits on lap {frame.PlayerCar.Lap} with {race.Fuel.Level:F1} L: add {race.Fuel.ToAdd:F0} L{(race.Fuel.ToAddIsFullTank ? " (full, and one more stop)" : "")} for {race.Finish.LapsTotalSafe} laps");
                 wasIn = isIn;
-                if (!frame.PlayerCar.InWorld || !race.Fuel.Available || race.Laps[race.Me].Finished) continue;
+                // A tow brings the car a lap further without fuel: what is said to a driver outside of the car is not judged.
+                if (!frame.Player.Driving || !frame.PlayerCar.InWorld || !race.Fuel.Available || race.Laps[race.Me].Finished) continue;
                 if (race.Fuel.Level < level) used += level - race.Fuel.Level;
                 level = race.Fuel.Level;
                 if (frame.SessionTime < next) continue;

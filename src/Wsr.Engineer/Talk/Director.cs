@@ -20,7 +20,7 @@ public sealed partial class Director
     /// <summary>He may be this many calls ahead of his share: two that belong together, after a long silence.</summary>
     private const float MostCredit = 2;
     /// <summary>A lap counts as at least and at most so many seconds: two laps are a quarter of an hour on the Nordschleife and half a minute on a short oval.</summary>
-    private const float ShortestLap = 60, LongestLap = 150, UsualLap = 100;
+    private const float ShortestLap = 60, LongestLap = 150;
     private const int MostFaults = 3;
     /// <summary>Seconds: a place that comes so soon is worth waiting for, and nothing else is said before it.</summary>
     private const float SoonIs = 12;
@@ -216,7 +216,7 @@ public sealed partial class Director
         var passed = _now - _creditAt;
         _creditAt = _now;
         if (passed is not (> 0 and < 60) || race.Me < 0) return;
-        var lap = race.Pace[race.Me].Typical is > 0 and var usual ? Math.Clamp(usual, ShortestLap, LongestLap) : UsualLap;
+        var lap = Math.Clamp(Notice.LapTime(race), ShortestLap, LongestLap);
         _credit = Math.Min(MostCredit, _credit + ((float)passed / (lap * (level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 }))));
     }
 
