@@ -25,13 +25,6 @@ public enum OwnWork : byte
 public sealed record Hitch(int Lap, float Rate, float Usual, float Stood, OwnWork Own, float OwnMs, int Memory = 0, string Program = "")
 {
     public bool WeWereBusy => Own >= OwnWork.Drawing;
-
-    /// <summary>"84 fps instead of 120, memory 94 % full, OBS busy".</summary>
-    public string Detail => string.Join(", ", new[]
-    {
-        Stood > 0 ? $"the game stood for {Stood:F2} s" : Rate > 0 && Usual > 0 ? $"{Rate:F0} fps instead of {Usual:F0}" : "the game was out of step",
-        Memory > 0 ? $"memory {Memory} % full" : "", Program.Length > 0 ? $"{Program} busy" : "", WeWereBusy ? $"this app {SmoothnessReport.Doing(Own)} for {OwnMs:F0} ms" : "",
-    }.Where(part => part.Length > 0));
 }
 
 /// <summary>How smoothly the game ran in a session.</summary>
@@ -41,9 +34,6 @@ public sealed record Hitch(int Lap, float Rate, float Usual, float Stood, OwnWor
 public sealed record SmoothnessReport(float Minutes, IReadOnlyList<Hitch> Hitches, int More = 0)
 {
     private const int FullMemory = 90;
-
-    /// <summary>Two parts of one session, because the app was started again in between.</summary>
-    public static SmoothnessReport? Join(SmoothnessReport? one, SmoothnessReport? two) => one is null || two is null ? one ?? two : new(one.Minutes + two.Minutes, [.. one.Hitches, .. two.Hitches], one.More + two.More);
 
     /// <summary>"Two hitches, on laps 14 and 31. Memory was 94 % full both times. This app was asleep."</summary>
     public string Line

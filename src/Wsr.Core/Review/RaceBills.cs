@@ -24,22 +24,11 @@ public static class RaceBills
         var (my, green, road) = (BillCar.Of(race, me), race.Session.GreenAt, RoadBesideTheLane(race, driver.ClassId));
         var others = cars.Where((other, i) => other.Car != me && (i < First || Math.Abs(i - mine) <= Around)).Select(other =>
         {
-            var sections = LostBySection(race.Curves.CellTimes(me), race.Curves.CellTimes(other.Car));
+            // The pace curves behind it belong to the car that we drive now.
+            var sections = race.Me == me ? race.Driving.LossBySection(other.Car) : [];
             return (other.CarNumber, other.Place, Car: BillCar.Of(race, other.Car), Sections: sections, Places: PlacesIn(race.Track, sections));
         }).ToList();
         return () => [.. others.Select(other => RaceBill.Between(my, other.Car, green, road) is { } bill ? bill with { Number = other.CarNumber, Place = other.Place, Sections = other.Sections, Places = other.Places } : null).OfType<RaceBill>()];
-    }
-
-    /// <summary>
-    /// Seconds per lap by twentieths of the lap, from the last laps of both. Like <see cref="DrivingAnalysis.LossBySection"/>, but
-    /// for a car that may not be the driver's any more: the last look comes when the frame belongs to the next session already.
-    /// </summary>
-    private static float[] LostBySection(ReadOnlySpan<float> mine, ReadOnlySpan<float> theirs)
-    {
-        if (mine.IsEmpty || theirs.IsEmpty) return [];
-        var lost = new float[20];
-        for (var cell = 0; cell < mine.Length; cell++) lost[cell * lost.Length / mine.Length] += mine[cell] - theirs[cell];
-        return lost;
     }
 
     /// <summary>Its share of a normal lap in time, 0 when the lane or the pace is not known.</summary>

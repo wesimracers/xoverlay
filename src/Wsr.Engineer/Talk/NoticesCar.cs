@@ -1,0 +1,306 @@
+using Wsr.Core.Doctor;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>Flags that change what he has to do. A local yellow and a blue flag are on the screen: he sees them sooner than anybody can say it.</summary>
+internal sealed class FlagNotice() : Notice("flags")
+{
+    private TrackFlags _seen;
+
+    public override bool Counts => false;
+    public override bool GameSaysIt(Remark remark) => remark.Call is not ("flag.last-lap" or "flag.finish");
+    public override bool AnyWords => false;
+
+    public override void Reset() => _seen = TrackFlags.None;
+
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        switch (happened.Kind)
+        {
+            case RaceEventKind.CautionStarted: Want(race, "flag.caution", 15); break;
+            case RaceEventKind.CautionEnded: Want(race, "flag.green", 5); break;
+            case RaceEventKind.LastLap when happened.Car == race.Me: Want(race, "flag.last-lap", 45); break;
+            case RaceEventKind.PlayerFinished: Want(race, "flag.finish", 60); break;
+        }
+    }
+
+    public override void Look(RaceState race)
+    {
+        var flags = race.Frame.Flags;
+        var fresh = flags & ~_seen;
+        _seen = flags;
+        if (!IsRacing(race)) return;
+        if ((fresh & TrackFlags.Red) != 0) Want(race, "flag.red", 10);
+        else if ((fresh & TrackFlags.OneToGreen) != 0) Want(race, "flag.green-next", 20);
+    }
+}
+
+/// <summary>A penalty when it is given, once more before the pits as long as it is not served, and when it is done.</summary>
+internal sealed class PenaltyNotice() : Notice("penalties")
+{
+    private const float BeforePits = 45, TooLate = 7;
+    private const int Reminders = 2;
+    private int _givenOn, _remindedOn, _reminders;
+    private bool _repair;
+
+    public override bool Counts => false;
+    public override bool GameSaysIt(Remark remark) => true;
+    public override bool AnyWords => false;
+    public override bool MayBeSilenced(Remark remark) => false;
+
+    public override void Reset() => (_givenOn, _remindedOn, _reminders, _repair) = (-1, -1, 0, false);
+
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        if (happened.Car != race.Me || race.Me < 0) return;
+        if (happened.Kind == RaceEventKind.PenaltyServed) Want(race, "penalty.served", 90, new(-1, Event: happened));
+        if (happened.Kind != RaceEventKind.PenaltyGiven) return;
+        (_givenOn, _reminders) = (LapOf(race), 0);
+        if (race.Status.LastPenalty(race.Me).Kind == PenaltyKind.Disqualified) Want(race, "flag.disqualified", 60);
+        else Want(race, "penalty.given", 45, new(-1, Event: happened), orElse: "flag.black");
+    }
+
+    public override void Look(RaceState race)
+    {
+        if (!IsRacing(race)) return;
+        var status = race.Status[race.Me];
+        var repair = status == CarStatus.MustRepair;
+        if (repair && !_repair) (_givenOn, _reminders) = (LapOf(race), 0);
+        if (repair && !_repair) Want(race, "flag.repair", 45);
+        _repair = repair;
+        if (status is not (CarStatus.Penalty or CarStatus.MustRepair))
+        {
+            if (Waits is { Urgency: 0 }) Drop();
+            return;
+        }
+        var lap = LapOf(race);
+        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders) return;
+        var seconds = SecondsTo(race, race.Track.PitEntry);
+        if (!(seconds > TooLate) || !(seconds < BeforePits)) return;
+        _remindedOn = lap;
+        _reminders++;
+        Want(race, repair ? "flag.repair" : "flag.black", seconds - TooLate, latest: seconds - (2 * TooLate));
+    }
+}
+
+/// <summary>Does it last to the flag? Only when no other stop is planned: before that the strategist has it in his plan.</summary>
+internal sealed class FuelNotice() : Notice("fuel")
+{
+    private const float Missing = 0.3f, Spare = 0.5f, Worse = 0.5f;
+    private const int AgainAfter = 5, EnoughLaps = 5;
+    private float _short;
+    private int _shortOn, _lowOn;
+    private bool _good;
+
+    public override bool MayBeSilenced(Remark remark) => remark.Urgency > 2;
+
+    public override void Reset() => (_short, _shortOn, _lowOn, _good) = (0, -1, -1, false);
+
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        if (happened.Car != race.Me || !IsRacing(race)) return;
+        if (happened.Kind == RaceEventKind.PitExited) (_short, _shortOn, _good) = (0, -1, false);
+        if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
+        // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in.
+        var left = Scarcer(race).LapsLeft;
+        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)) return;
+        Want(race, Name(race, "fuel.low", "energy.low"), 90);
+    }
+
+    private static ResourcePlan Scarcer(RaceState race) => race.Energy.Limiting ? race.Energy : race.Fuel;
+
+    private static string Name(RaceState race, string fuel, string energy) => race.Energy.Limiting ? energy : fuel;
+
+    public override void Look(RaceState race)
+    {
+        var plan = Scarcer(race);
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Pits[race.Me].StintLaps < 1 || !plan.Available || plan.LapsKnown < EnoughLaps || race.Strategy.Plan is not { Stops.Count: 0 })
+        {
+            if (Waits is not { Call: "fuel.low" or "energy.low" }) Drop();
+            return;
+        }
+        var lap = LapOf(race);
+        // The use of every lap varies a little, and over many laps to go that adds up.
+        var doubt = 2 * plan.Noise / plan.PerLap * MathF.Sqrt(Math.Max(1, race.Finish.LapsToGo));
+        if (plan.Margin < -float.MaxNumber(Missing, doubt))
+        {
+            if (_shortOn < 0 || (lap - _shortOn >= AgainAfter && -plan.Margin > _short + Worse)) Want(race, Name(race, "fuel.short", "energy.short"), 150);
+        }
+        else if (plan.Margin > Spare && !_good && _shortOn >= 0)
+            Want(race, Name(race, "fuel.good", "energy.good"), 200, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
+        else Drop();
+    }
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        if (remark.Call is "fuel.short" or "energy.short") (_short, _shortOn) = (-Scarcer(race).Margin, LapOf(race));
+        else if (remark.Call is "fuel.low" or "energy.low") _lowOn = LapOf(race);
+        else (_good, _shortOn) = (true, -1);
+    }
+
+    /// <summary>"Good to the end": he has come home without another stop.</summary>
+    public override Verdict? Judge(RaceState race, Remark remark) =>
+        race.Me < 0 ? null : race.Pits[race.Me].Stops.Length > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
+}
+
+/// <summary>Is the car hurt? Asked by himself only when a stop is near and something has touched the car since the last one.</summary>
+internal sealed class DamageNotice() : Notice("damage")
+{
+    private const int LapsBefore = 3;
+    private int _toldFor;
+
+    public override void Reset() => _toldFor = -1;
+
+    public override void Look(RaceState race)
+    {
+        if (!IsRacing(race) || race.Strategy.Plan is not { Stops: [var next, ..] }) return;
+        var check = race.Driving.Health;
+        var stops = race.Pits[race.Me].Stops;
+        var since = stops is [.., var last] ? last.Lap : 0;
+        if (check.Trust == Trust.Unknown || check.SinceLap <= since || next.Lap - LapOf(race) > LapsBefore || _toldFor == stops.Length) Drop();
+        else Want(race, "answer.damage", 200, urgency: 3);
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].Stops.Length;
+}
+
+/// <summary>The rules he made for himself before the race: read back when one is about to be broken, at most twice.</summary>
+internal sealed class RuleNotice() : Notice("own-rules")
+{
+    private const int MostRules = 4, MostTimes = 2;
+    private const double Between = 600, Presses = 5;
+    private const float OnHisBumper = 0.6f, NextToHim = 1.2f, BeforeTurn = 9, TooLate = 3;
+    private readonly (int Times, double At)[] _told = new (int, double)[MostRules];
+    private double _pressing;
+    private bool _trouble;
+
+    public override bool IsAboutTraffic => true;
+    public override bool AnyWords => false;
+
+    public override void Reset()
+    {
+        Array.Fill(_told, (0, double.NegativeInfinity));
+        (_pressing, _trouble) = (double.NaN, false);
+    }
+
+    public override void Hear(RaceState race, in RaceEvent happened) => _trouble |= happened.Car == race.Me && happened.Kind is RaceEventKind.IncidentPoints or RaceEventKind.OffTrack or RaceEventKind.NearMiss;
+
+    public override void Look(RaceState race)
+    {
+        var rules = race.Settings.OwnRules;
+        if (!IsRacing(race))
+        {
+            Drop();
+            return;
+        }
+        var presses = race.Relative.Ahead is [{ Role: RelativeRole.Rival or RelativeRole.SameClassOtherLap, Interval: < OnHisBumper }, ..];
+        if (!presses) _pressing = double.NaN;
+        else if (double.IsNaN(_pressing)) _pressing = race.Now;
+        for (var i = 0; i < Math.Min(rules.Count, MostRules); i++)
+        {
+            var (times, at) = _told[i];
+            if (times >= MostTimes || race.Now - at < Between || !IsAtStake(race, rules[i], out var lasts)) continue;
+            Want(race, "rule.due", lasts, new(-1, Event: new RaceEvent { Number = i + 1 }, Rule: rules[i]));
+            break;
+        }
+        _trouble = false;
+    }
+
+    private bool IsAtStake(RaceState race, OwnRule rule, out float lasts)
+    {
+        lasts = 30;
+        var lap = LapOf(race);
+        switch (rule.Kind)
+        {
+            case OwnRuleKind.CalmUntilLap: return lap <= rule.Value && (_trouble || race.Now - _pressing > Presses);
+            case OwnRuleKind.CarefulFromPoints: return race.Incidents.Points >= rule.Value && (_trouble || race.Now - _pressing > Presses);
+            case OwnRuleKind.StopNoLaterThanLap: return lap >= rule.Value - 1 && lap <= rule.Value && race.Pits[race.Me].Stops.Length == 0 && !race.Pits[race.Me].InLane;
+            default:
+                lasts = float.NaN;
+                foreach (var corner in race.Track.Corners)
+                    if (race.Track.PlaceAt(corner.Apex).Turn == rule.Value) lasts = SecondsTo(race, corner.BrakingStart) - TooLate;
+                return lasts is > 0 and < BeforeTurn && (IsNext(race.Relative.Ahead) || IsNext(race.Relative.Behind));
+        }
+
+        static bool IsNext(ReadOnlySpan<RelativeRow> rows) => rows is [var row, ..] && MathF.Abs(row.Interval) < NextToHim;
+    }
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        ref var told = ref _told[remark.Subject.Event.Number - 1];
+        // Without a quiet place it was not said: then it may come again at the next reason.
+        told = remark.Fate == Fate.HeldBack ? (told.Times, race.Now - Between + 60) : (told.Times + 1, race.Now);
+    }
+
+    /// <summary>"Not this again" is about this one rule.</summary>
+    public override bool Forget(Remark remark)
+    {
+        _told[remark.Subject.Event.Number - 1].Times = MostTimes;
+        return true;
+    }
+}
+
+/// <summary>A switch that stands otherwise than he himself normally drives, after a stop or a yellow.</summary>
+internal sealed class SwitchNotice() : Notice("switches")
+{
+    /// <summary>It may be a value of a setup that must not leave this PC.</summary>
+    public override bool AnyWords => false;
+
+    public override void Look(RaceState race)
+    {
+        if (race.Cockpit.Forgotten == InCarControl.Count || !IsRacing(race)) Drop();
+        else if (_told != race.Cockpit.Forgotten) Want(race, "cockpit.forgotten", 90);
+    }
+
+    private InCarControl _told = InCarControl.Count;
+
+    public override void Reset() => _told = InCarControl.Count;
+
+    protected override void Over(RaceState race, Remark remark) => _told = race.Cockpit.Forgotten;
+}
+
+/// <summary>On the grid, only when something is wrong: too little fuel for the first stint, other pit rules than last time.</summary>
+internal sealed class CheckNotice() : Notice("checks")
+{
+    private const double Settled = 10;
+    private double _since;
+    private bool _fuel, _rules;
+
+    public override bool Counts => false;
+    public override bool AnyWords => false;
+
+    public override void Reset() => (_since, _fuel, _rules) = (double.NaN, false, false);
+
+    public override void Look(RaceState race)
+    {
+        if (race.Me < 0 || !race.Session.IsRace || race.Session.Phase is not (SessionPhase.Garage or SessionPhase.WarmUp or SessionPhase.Formation) || !race.Frame.Player.Driving)
+        {
+            Drop();
+            return;
+        }
+        if (double.IsNaN(_since)) _since = race.Now;
+        if (race.Now - _since < Settled) return;
+        if (!_fuel && IsShort(race)) Want(race, "check.fuel", 120);
+        else if (!_rules)
+        {
+            _rules = true;
+            var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
+            if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", 120);
+        }
+    }
+
+    /// <summary>The tank does not last to the first planned stop, and it would take more.</summary>
+    private static bool IsShort(RaceState race)
+    {
+        var fuel = race.Fuel;
+        if (!fuel.Available || !(fuel.PerLap > 0) || !(fuel.Level < fuel.Capacity - fuel.PerLap) || race.Strategy.Plan is not { } plan) return false;
+        var laps = plan.Stops is [var first, ..] ? first.Lap : race.Finish.LapsToGo;
+        return laps * fuel.PerLap > fuel.Level + (fuel.PerLap / 2);
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _fuel |= remark.Call == "check.fuel";
+}

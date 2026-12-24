@@ -29,9 +29,8 @@ internal static class BillReport
         bill = bill with { Number = rival.CarNumber, Place = other.Length > 0 ? 0 : 1 };
         Console.WriteLine($"{race.Info.Track.Name}: car {mine.CarNumber} against car {rival.CarNumber}, {mine.ClassName}{(rival.ClassId == mine.ClassId ? "" : $" and {rival.ClassName}")}");
         Console.WriteLine($"{BillWords.Result(bill, 0)}. {BillWords.Reason(bill)}");
-        foreach (var line in BillChart.Exact(bill)) Console.WriteLine($"  {BillWords.Title(line.Part),-16} {BillChart.Signed(line.Seconds),9}   {BillWords.Detail(line)}");
-        Console.WriteLine($"  {"Together",-16} {BillChart.Signed(bill.Gap),9}");
-        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) Console.WriteLine($"~ {BillWords.Estimate(bill, line)}");
+        foreach (var line in bill.Lines) Console.WriteLine($"{(line.IsEstimate ? "~ " : "  ")}{BillWords.Title(line.Part),-16} {line.Seconds,8:+0.0;-0.0;0.0}   {BillWords.Side(line.Part, line.Mine, line.MyCount),-20} {BillWords.Side(line.Part, line.Theirs, line.TheirCount)}");
+        Console.WriteLine($"  {"Together",-16} {bill.Gap,8:+0.0;-0.0;0.0}");
         Console.WriteLine(BillWords.Reach(bill));
         return 0;
     }
