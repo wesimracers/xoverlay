@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head
-for i in 0 1 2 3 4 5 6 7; do ( WSR_FIRST=$(( 101 + i )) WSR_REAL_SECONDS=300 timeout 700 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter FullyQualifiedName~On_a_bad_day --logger 'console;verbosity=normal' > out/run-$i.txt 2>&1; echo "seed $(( 101 + i )): $?" ) & done; wait
-grep -hA12 'Error Message' out/run-*.txt | cut -c1-600 | head -80; true
+mkdir -p out; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 | cut -c1-500 | head -40

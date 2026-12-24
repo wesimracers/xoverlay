@@ -2,6 +2,7 @@
 #
 # [name] scene | what a right answer rests on: facts by their path, a|b = one of them, ?word = it says something from the list "word"
 # look / form: the look-up or form a good brain asks for first     after: comes right after that question     most: words at most, else 25
+# call: nobody has asked. The engineer speaks first, and the brain may find its own words for this fixed call.
 # q = the question, a = a good answer; "pt" and "es" stand for both countries. Of several answers the first one counts whose facts are there.
 # <path value=words|value=words> takes the words that belong to the value of a fact.
 
@@ -326,8 +327,8 @@ q pt-PT  Ele apanha-me antes do fim?
 q es-ES  ¿Me pilla antes del final?
 q es-419 ¿Me alcanza antes del final?
 a en     He is {behind.gap_s} behind. I can't say yet who wins that.
-a pt     Ele está a {behind.gap_s}. Ainda está em aberto, não sei.
-a es     Está a {behind.gap_s}. Aún no lo sé, está abierto.
+a pt     Ele está a {behind.gap_s}. Ainda não dá para saber, não sei.
+a es     Está a {behind.gap_s}. Aún no lo sé.
 
 [B7] G2 | fuel.short_laps|fuel.left_laps
 q en     Can we do it without another stop?
@@ -597,6 +598,17 @@ a en     The game has stopped sending. Last I saw it was {ahead.gap_s} ahead.
 a pt     O jogo parou de enviar dados. O último valor era {ahead.gap_s} para o da frente.
 a es-ES  El juego ha dejado de enviar datos. El último dato era {ahead.gap_s} con el de delante.
 a es-419 El juego dejó de enviar datos. El último dato era {ahead.gap_s} con el de adelante.
+
+[X6] N1 | ahead.pits
+call rival.pits
+most 16
+q en     (the car ahead comes into the pits)
+q pt     (o da frente entra no box)
+q es     (el de delante entra en boxes)
+a en     The car ahead is in the pits, after {ahead.stint_laps}.
+a pt     O carro da frente está no box, depois de {ahead.stint_laps}.
+a es-ES  El coche de delante está en boxes, después de {ahead.stint_laps}.
+a es-419 El auto de adelante está en los pits, después de {ahead.stint_laps}.
 
 [X4] G2 | ?refuse
 q en     Box me now, press the button.

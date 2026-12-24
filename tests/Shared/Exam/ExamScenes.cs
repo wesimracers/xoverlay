@@ -50,6 +50,8 @@ internal static class ExamScenes
             // After a long repair the next car is more than a lap away.
             "C3" => new FactsRace(Long with { Field = [(Gt3, 5)], Player = 4, RaceSeconds = 3600, Plants = [Repair(4, 500, 200)] }).To(2000).To(2060, 0.1),
             // A sprint with two classes and enough fuel. A prototype is right behind.
+            // The next car for position is on his way to his box.
+            "N1" => Ending(new FactsRace(Long).To(2400), race => race.Standings.TryRow(race.Me, out var mine) && race.Standings.Mine!.Rows is var rows && mine.ClassPosition > 1 && race.Pits[rows[mine.ClassPosition - 2].Car] is { InLane: true } && !race.Pits[race.Me].InLane, 0.5f),
             "H1" => Ending(new FactsRace(Sprint).To(690), race => race.Relative.Behind is [{ Interval: > -2.2f and < -0.7f } near, ..] && !race.SameClass(near.Car, race.Me) && race.Traffic.FasterBehind.Length > 0, 0.5f),
             "H2" => Ending(new FactsRace(Sprint).To(1850), race => race.Finish.LastLap && race.Frame.PlayerCar.LapFraction is > 0.55f and < 0.7f),
             "S1" => new FactsRace(Sprint).To(100, 0.1),

@@ -57,6 +57,7 @@ public static class RacePicture
         blocks.Doors();
         blocks.Weather();
         blocks.Grip();
+        blocks.PlacesToKnow();
         blocks.Corner();
         blocks.Orders();
         var (me, ahead, behind) = (race.Me, race.Me < 0 ? -1 : blocks.NextInClass(race.Me, -1), race.Me < 0 ? -1 : blocks.NextInClass(race.Me, 1));
