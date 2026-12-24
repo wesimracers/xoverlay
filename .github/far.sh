@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~Review" 2>&1 | grep -v "^\s*at \|\[PASS\]\|^  Passed" | tail -60; dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|warning" | sort -u | head; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=after,before size=1180x820,860x560 scale=1.5; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=after,before,races size=1180x820,860x560
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; for i in 1 2 3 4; do dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "FAIL|Passed!|Failed!" | cut -c1-300; done
