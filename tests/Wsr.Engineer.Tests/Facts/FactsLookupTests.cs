@@ -25,7 +25,7 @@ public sealed class FactsLookupTests
     public void Every_schema_is_one_all_four_services_accept()
     {
         string[] allowed = ["type", "properties", "required", "additionalProperties", "description", "enum"];
-        Assert.InRange(Lookups.All.Count, 5, 10);
+        Assert.InRange(Lookups.All.Count, 5, 11);
         Assert.Equal(Lookups.All.Count, Lookups.All.Select(tool => tool.Name).Distinct().Count());
         foreach (var tool in Lookups.All)
         {

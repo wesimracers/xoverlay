@@ -10,8 +10,7 @@ using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>He comes back to his race at the worst moment, in the strangest way, or not alone.</summary>
-public sealed class DayOneReturnTests : IDisposable
+public sealed class DayOneAttackTests : IDisposable
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
@@ -26,6 +25,31 @@ public sealed class DayOneReturnTests : IDisposable
     private AppRun Start(RunningGame game, IWorker? worker = null) => new(_folder, game, worker, new WallClock(game));
 
     private FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
+
+    /// <summary>What the reader says while a replay file is open.</summary>
+    private sealed class ReplayWindow : IGameReader
+    {
+        public Sim Sim => Sim.IRacing;
+        public IReadOnlyList<string> ProcessNames => [];
+        public nint NewsEvent => 0;
+        public string? Problem => null;
+        public RaceInfo Info => RaceInfo.Empty;
+
+        public ReadResult Read(Frame frame)
+        {
+            frame.Clear();
+            (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, 1, true);
+            return ReadResult.Fresh;
+        }
+
+        public void Close()
+        {
+        }
+
+        public void Dispose()
+        {
+        }
+    }
 
     [Fact]
     public void After_a_replay_file_the_race_is_still_known()
@@ -270,40 +294,38 @@ public sealed class DayOneReturnTests : IDisposable
         }
     }
 
-    /// <summary>A race that is longer than anybody wants to wait for: the end of the recording is taken, and nobody claims to know what was before.</summary>
+    /// <summary>A race of a whole day: the end of the recording is taken, and nobody claims to know what was before.</summary>
     [Fact]
-    public void Of_a_very_long_race_only_the_last_hours_come_back()
+    public void Of_a_race_of_a_whole_day_the_last_six_hours_come_back()
     {
-        var game = Game(script: Small with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], RaceSeconds = 10_000 });
+        var game = Game(script: Small with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], RaceSeconds = 30_000 });
         var first = Start(game);
-        game.Run(200, 2, first);
+        game.Run(200, 1, first);
         Assert.True(first.Race.Orders.Add(new Order(OrderWhen.OnLap, 400, "fuel")));
-        game.Run(8000, 2, first);
+        game.Run(27_000, 1, first);
         first.Crash();
-        game.Run(8060, 2);
+        game.Run(27_060, 1);
         var second = Start(game);
-        second.Comeback!.Longest = 2 * 3600;
-        game.Run(8400, 2, second);
+        game.Run(27_400, 1, second);
         var race = second.Race;
-        Assert.Matches(@"^This session goes on: the last 2 hours are known again, 6\d seconds are missing\.$", second.Comeback.Note);
+        Assert.Equal("This session goes on: the last 6 hours are known again, 65 seconds are missing.", second.Comeback!.Note);
         Assert.False(race.Session.SawStart);
-        Assert.InRange(race.Session.GreenAt, 18, 22);
+        Assert.InRange(race.Session.GreenAt, 19, 22);
         Assert.Equal(400, Assert.Single(race.Orders.Open).Value);
         for (var car = 0; car < 4; car++)
         {
             var (lines, laps) = (game.Race.LineCrossings(car), race.Laps[car].All.ToArray());
-            Assert.True(laps.Length > 50 && laps[0].EndedAt > 800, $"{laps.Length} from {laps[0].EndedAt}");
+            Assert.True(laps.Length > 150 && laps[0].EndedAt > 5000, $"{laps.Length} from {laps[0].EndedAt}");
             foreach (var lap in laps)
                 if ((lap.Marks & LapMarks.Incomplete) == 0 && lap.Time > 0) Assert.Equal(lines[lap.Number] - lines[lap.Number - 1], lap.Time, 0.05);
             Assert.False(race.Pits[car].Complete);
             Assert.Equal(-1, race.Pits[car].Count);
         }
         second.Dispose();
-        // The entry in the history is about all of it.
         var entry = Assert.Single(second.Memory.History.All);
-        Assert.Equal((game.Race.LapsCompleted(1), 140), (entry.Laps, (int)Math.Round(entry.Minutes)));
+        Assert.Equal((game.Race.LapsCompleted(1), 457), (entry.Laps, (int)Math.Round(entry.Minutes)));
         using var replay = new ReplayReader(Assert.Single(Recordings).FullName);
-        Assert.InRange(replay.EndSessionTime, 8396, 8402);
+        Assert.InRange(replay.EndSessionTime, 27_398, 27_401);
     }
 
     /// <summary>He opens a replay file at the very moment in which the past is being played.</summary>

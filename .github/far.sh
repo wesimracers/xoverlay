@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-EVENINGS=5000-6000 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'bad, \|BAD\|error' | cut -c1-300 | head -60
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; for i in 1 2 3; do dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll target out/t.png | grep "per second"; done; rm -f out/t.png

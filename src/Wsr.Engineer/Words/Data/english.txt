@@ -100,6 +100,7 @@ him-object = him | them | @
 me = you | your | yours | we | our | us | i | my | yourself | me
 he = he | him
 his-verb =
+the-target = target | target lap | reference | reference lap
 him = he | him | his | they | them | one after | one after that | following car | one after him | that car | that one | the guy | car in front | car ahead | car behind | guy ahead | guy behind | guy in front | one ahead | one behind | one in front | man ahead | man behind | cars ahead | cars behind
   | next car | next one | rival~ | leader | leaders | lead car | leading car | car up ahead | next one up | the other car | first place | p one
 feminine-place = turn
@@ -329,6 +330,9 @@ hear.again = one more time | say that one more time | what did you just say | sa
 hear.happened = what was that | what was that for | what was that penalty for | what happened | what just happened | what did i do | why the penalty | why did i get a penalty | why a penalty | what is the penalty for | what is that penalty for | what penalty | what flag | why the flag
 hear.missed = what did i miss | did i miss anything | catch me up | what is new | anything new | bring me up to speed
 hear.drink = drink | can drink | have a drink | can i drink | take a drink
+hear.losing = where am i losing | where are we losing | where am i slow | where am i slower | where am i slowest | where am i too slow | where am i leaving | where am i loosing | losing time | lose time | losing the time | lose the time | losing most | lose most | losing the most | lose the most | losing my time | lose my time | losing | lose | loosing time | loosing | loose time | losing out | time loss | leaving time | leave time | leaving the time | slow | too slow | slower | doing wrong
+hear.target = target | target lap | the target lap | my target | reference | the reference lap | reference lap | compare me with | compare me to | compare me against | compare with | compare to | compared to | compared with | compare | against
+hear.takes = take | takes | taking | brake | brakes | braking | brake for | drive | drives | through | into | use | uses | gear | which gear | what gear | which gear does | what gear does
 hear.quiet = quiet | be quiet | shut up | leave me alone | silence | stop talking | hush | let me drive | radio silence | no talking | do not talk | not now | keep quiet | leave me be
 hear.talk = you can speak again | speak again | you can talk again | talk to me | you can talk to me again | you can talk to me | you can talk | start talking | speak to me | you can speak | keep me posted | talk again | keep talking | talk to me again
 hear.check = radio check | can you hear me | do you hear me | do you copy | hello | are you there | you there | hear me | anybody there

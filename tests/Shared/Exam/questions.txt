@@ -502,7 +502,7 @@ a es     Llevas {limits.track_limit_points} por límites de pista.
 
 # ---- driving ----
 
-[D1] C1 | corner_1.where|corner_1.lost_s
+[D1] C1 | corner_1.where|corner_1.lost_s|corner.where
 look get_driving {"corner":0}
 q en     Where am I losing time?
 q pt     Onde é que eu perco tempo?
