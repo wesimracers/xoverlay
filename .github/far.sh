@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; for t in Core Engineer App; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at " | tail -40; done
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|wesimracers ->" | tail -5; ls -la out/app/wesimracers.exe; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | tail -3; powershell -Command "\$p = Start-Process out/app/wesimracers.exe -ArgumentList \"--check\", \"\$pwd/out/check\" -PassThru; if (-not \$p.WaitForExit(90000)) { \$p.Kill(); throw \"The self-check did not finish.\" }; Get-Content out/check/check.txt; \$p.ExitCode"; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games 2>&1 | tail -90; rm -rf out/app

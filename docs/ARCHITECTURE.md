@@ -61,7 +61,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
-| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
@@ -88,18 +88,13 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time) and `voice/` (the engineer's sentences that cannot wait, in the chosen voice). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
 One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
 Once a day, never while a game runs, it asks GitHub for `update.txt`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
 Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC, which old telemetry was read); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. Then everybody who uses the shared folder has a mark in it: the first one brings his data along, whoever leaves takes a copy home, the last one takes the folder with him. A new private file must be added to the list in `Folders`.
-
-## Setups from shops
-
-`Shops/ShopDesk` does everything on the worker and only while nobody drives; Windows itself watches the folder of the downloads, and with the switch off nobody does. `SetupSorter` decides where a file belongs: first what stands in the file, then the folders around it, then its name with the words of its own shop (`NameFacts`), then what came with it. What is not certain is a question for the driver, never a guess, so a new rule for names may only turn questions into answers. An answer is learned only when the word can mean nothing else next week. The facts about cars, tracks and shops are three text files beside the code.
-We never write over a file of the driver, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
 
 ## Before a race
 
@@ -120,6 +115,16 @@ A hitch of the game is noted together with what this app did in that second. A s
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
+
+## The target lap
+
+- `TargetShelf` finds the laps for this car on this track and hands the fastest one, or the one that was chosen, to `race.Target` (`TargetBoard`). That compares at the same place of the road, corner by corner, and knows when the next braking or throttle point comes. Graph, sound and page take the braking points of a lap from one list, `TargetBraking.In`.
+- The comparison (`TargetReview`) measures both laps with the same code, `DrivingReview`, at the same cuts, so all corners together are exactly the difference of the lap times. What is missing at the braking because he came slowly is the loss of the corner before. What is missing everywhere (tank, tyres, another day) is said once and is no corner's fault. A corner is only called *clear* when it costs more than chance explains, and the engineer speaks on his own of no other: everything is looked at again after every lap, and with every look something else would seem slow.
+- His own best lap (`race.Target.Own`) comes from driving, from old telemetry and recordings, and from a file he adds, always through `OwnLapDocument.Keep`: with every new season of the game a new one counts.
+- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment. The moment is on the clock of the race; the speaker plays by that of the PC, which begins anew when the PC is started again in the middle of a race. `TargetService` turns one into the other.
+- A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else. What the engineer says of such a lap stands on a sheet marked `StaysHere`: only fixed sentences, only Windows' own voice, and a brain learns no more than that he has said something. Asked for the lap, it hands the question back to the app.
+- iRacing's folders are only read, apart from telemetry files that we have asked for ourselves. Every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
+- `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.
 
 ## Settings pages
 

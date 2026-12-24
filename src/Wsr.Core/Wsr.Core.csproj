@@ -6,13 +6,10 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
-    <InternalsVisibleTo Include="Wsr.App.Tests" />
-    <InternalsVisibleTo Include="Wsr.Engineer.Tests" />
-    <InternalsVisibleTo Include="Wsr.Lab" />
     <InternalsVisibleTo Include="Wsr.Pretender" />
     <EmbeddedResource Include="Assets/*;Web/*.html;Race/*.txt" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Update/update-keys.txt" LogicalName="update-keys.txt" />
     <EmbeddedResource Include="Setup/Cars/cars.json" LogicalName="cars.json" />
-    <EmbeddedResource Include="Shops/*.txt;../../docs/SHOPS.md" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Shops/*.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

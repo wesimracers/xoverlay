@@ -8,11 +8,9 @@ public static class SetupCars
     private const string Old = "old";
 
     /// <summary>Words of cars that say nothing without another one: classes, series, ordinary words, and "RAM", which is also Road America.</summary>
-    private static readonly FrozenSet<string> Ordinary = ("gt gte gt1 gt2 gt3 gt4 gtp gto lmp1 lmh lmdh tcr dp cup series racing racecar racer challenge classic academy limited global super pro sprint stock car street late model " +
+    private static readonly FrozenSet<string> Ordinary = ("gt gte gt1 gt2 gt3 gt4 gtp gto lmp1 lmp2 lmp3 lmh lmdh tcr dp cup series racing racecar racer challenge classic academy limited global super pro sprint stock car street late model " +
         "mini truck trucks tour modified legends next gen gen2 gen3 spec track mission performance national nationwide winged non outlaw micro midget dirt road off oil lucas big block silver crown cross formula lights prototype " +
-        "rookie coupe evo hybrid type indy daytona grand prix outdoors gander euro eagle panther casino conqueror cutlass ram ray r8 v8 v8gp c1 t3").Split(' ').ToFrozenSet();
-
-    private static readonly string[] Classes = ["gt1", "gt2", "gt3", "gt4", "gte", "gtp", "gto", "tcr", "cup", "challenge"];
+        "rookie coupe evo hybrid type skip barber indy daytona grand prix outdoors gander euro eagle panther casino conqueror cutlass ram ray r8 v8 v8gp c1 t3").Split(' ').ToFrozenSet();
 
     private static readonly FrozenDictionary<string, Known> Table = NameWords.Table("setup-cars.txt").Select(line => new Known(line[0], line[1], line.Length > 2 ? line[2] : "")).ToFrozenDictionary(car => car.Folder, StringComparer.OrdinalIgnoreCase);
 
@@ -21,16 +19,8 @@ public static class SetupCars
     /// <summary>"Lamborghini Temerario GT3" for "lamborghinitemerariogt3". The folder itself when the car is newer than this version of the app.</summary>
     public static string NameOf(string folder) => Table.TryGetValue(folder, out var car) ? car.Name : folder;
 
-    /// <summary>It stands in the name of some car.</summary>
-    internal static bool IsWord(string word) => Parts.Contains(word);
-
-    /// <summary>
-    /// A shop can mean only one car by this word, so an answer is worth remembering: it names a class, "992gt3", or all cars that
-    /// fit are of the same one. "Ferrari" is another car in the next race, and "GT3" alone is none.
-    /// </summary>
-    /// <param name="fits">The cars it can mean, none when nobody knows the word.</param>
-    internal static bool NamesOne(string word, IReadOnlyList<string> fits) => !Ordinary.Contains(word)
-        && (fits.Count == 0 || Array.Exists(Classes, word.Contains) || fits.Select(folder => string.Join(' ', Classes.Where(one => Table.TryGetValue(folder, out var car) && car.Words.Contains(one)))).Distinct().Count() == 1);
+    /// <summary>Every car we know, for lists.</summary>
+    public static IEnumerable<(string Folder, string Name)> All => Table.Values.Select(car => (car.Folder, car.Name));
 
     /// <summary>The car whose folder has exactly this name, in a zip that is built like the folders of the game. Null when there is none.</summary>
     internal static string? ByFolder(string folder, IReadOnlyDictionary<string, string> learned) => Table.TryGetValue(folder, out var car) ? car.Folder : learned.Keys.FirstOrDefault(known => known.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -59,8 +49,6 @@ public static class SetupCars
         }
         if (found is null) return null;
         if (found.Any(car => !car.IsOld)) found.RemoveWhere(car => car.IsOld && !isUsed(car.Folder));
-        // "Mercedes-AMG GT3 2020": a year decides when several cars are left, and says nothing otherwise.
-        if (found.Count > 1 && found.Where(car => words.Where((word, i) => !taken[i]).Contains(car.Year)).ToHashSet() is { Count: > 0 } ofYear) found = ofYear;
         return new Found([.. found.Select(car => car.Folder).Order(StringComparer.Ordinal)], string.Join(' ', meant));
     }
 
@@ -105,11 +93,7 @@ public static class SetupCars
         public string Folder => folder;
         public string Name => name;
         public bool IsOld { get; } = more.StartsWith(Old, StringComparison.Ordinal);
-        /// <summary>Not those of the folder: "astonmartin dbr9" would make every Aston Martin this one. Single letters say nothing, only the R of "GT3 R" does.</summary>
-        public HashSet<string> Words { get; } = [.. NameWords.Of($"{name} {more}").Where(word => word != Old && (word.Length > 1 || word == "r") && !IsYear(word))];
-        /// <summary>The one in its name, empty when there is none.</summary>
-        public string Year { get; } = NameWords.Of(name).FirstOrDefault(IsYear) ?? "";
-
-        private static bool IsYear(string word) => word.Length == 4 && word[..2] is "19" or "20" && word.All(char.IsAsciiDigit);
+        /// <summary>Not those of the folder: "astonmartin dbr9" would make every Aston Martin this one. Years and single letters say nothing, only the R of "GT3 R" does.</summary>
+        public HashSet<string> Words { get; } = [.. NameWords.Of($"{name} {more}").Where(word => word != Old && (word.Length > 1 || word == "r") && !(word.Length == 4 && word[..2] is "19" or "20" && word.All(char.IsAsciiDigit)))];
     }
 }
