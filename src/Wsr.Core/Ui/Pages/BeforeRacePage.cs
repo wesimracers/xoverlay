@@ -151,7 +151,7 @@ public sealed class BeforeRacePage : Page
 
     private static string StateOf(Need need)
     {
-        var when = need.Known.Learned is { } at ? $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}" : "";
+        var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
             Trust.Measured => $"measured{when}",
