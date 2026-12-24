@@ -292,7 +292,7 @@ public sealed class EngineerServiceTests
             room.Service.Check();
             return File.Exists(text);
         }, "the text");
-        Assert.Contains("On a usual lap you lose most in turn 5: 0.2 s.", File.ReadAllText(text), StringComparison.Ordinal);
+        Assert.Contains("Against your own best, a usual lap loses most in turn 5: 0.2 s.", File.ReadAllText(text), StringComparison.Ordinal);
         Assert.Empty(room.Web.Calls);
     }
 

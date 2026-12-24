@@ -176,7 +176,7 @@ internal static class WholeApp
         From P6 to P4: 2 places gained. Your laps were close together: usually within 0.4 s of each other.
 
         Where the time is
-        96 s behind the winner. Pace cost you the most, 78 s. On a usual lap you lose most in turn 10: 0.2 s. After that in turn 7: 0.1 s.
+        96 s behind the winner. Pace cost you the most, 78 s. Against your own best, a usual lap loses most in turn 10: 0.2 s. After that in turn 7: 0.1 s.
 
         What went wrong
         Incidents: 11 points in 112 laps. It has gone wrong 4 times in turn 7 by now. That is hardly a coincidence.
