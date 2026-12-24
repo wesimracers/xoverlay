@@ -9,8 +9,6 @@ public readonly record struct RejoinForecast
     public int ClassPosition { get; init; }
     public int CarAhead { get; init; }
     public float GapAhead { get; init; }
-    /// <summary>Cars of the same class as <see cref="CarAhead"/> that follow each other within 1.5 seconds and begin with it: "behind 4 GT3". 0 = not counted.</summary>
-    public int TrainAhead { get; init; }
     public int CarBehind { get; init; }
     public float GapBehind { get; init; }
     /// <summary>Seconds lost to traffic in the first three laps out, an estimate.</summary>

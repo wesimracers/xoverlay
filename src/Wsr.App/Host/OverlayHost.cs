@@ -32,6 +32,8 @@ internal sealed class OverlayHost : IDisposable
     private List<Screen> _screens = [];
     private long _lastStep;
     private (long Info, SessionKind Session) _laidOut;
+    /// <summary>The driver's car and the session were known when the windows were laid out.</summary>
+    private bool _fits;
     private OverlayContext? _sample;
     private int _first;
     private double _nextCost, _drove = double.NegativeInfinity;
@@ -101,7 +103,7 @@ internal sealed class OverlayHost : IDisposable
         var settings = _settings;
         var race = Context.Race;
         race.Settings = settings.Race;
-        _laidOut = (race.Info.Version, race.Session.Kind);
+        (_laidOut, _fits) = ((race.Info.Version, race.Session.Kind), race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
         var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
@@ -113,7 +115,7 @@ internal sealed class OverlayHost : IDisposable
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Overlay.Measure(Context, item.Style);
-            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Max(4, height));
+            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
@@ -122,6 +124,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>
     /// The game, the session, the car, the classes and whether the driver sits in it decide which layout is used and how large
     /// overlays are. A window that changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// Who starts the app in the middle of a race gets the right sizes at once: until then they are those of no game at all.
     /// </summary>
     private void FollowSession(double clock)
     {
@@ -129,7 +132,7 @@ internal sealed class OverlayHost : IDisposable
         // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
         if (player.Driving || player.Speed >= 1) _drove = clock;
         var garage = clock - _drove > OutOfTheCar;
-        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage) || (player.Driving && !(player.Speed < 1))) return;
+        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage) || (_fits && player.Driving && !(player.Speed < 1))) return;
         if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
         Context.Garage = garage;
         LayOut();
