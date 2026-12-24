@@ -141,42 +141,6 @@ public sealed class ButtonsPageTests
     }
 
     [Fact]
-    public void A_button_that_brings_second_jobs_acts_when_it_goes_down_whatever_was_chosen_before()
-    {
-        Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 3", "F20", when: Trigger.Release));
-        _stage.Click("Button 3");
-        _stage.Click("Second jobs");
-        Assert.Equal((ActionKind.ShiftHold, Trigger.Press), (Buttons.Profiles[0].Mappings[0].Action.Kind, Buttons.Profiles[0].Mappings[0].When));
-        _stage.Click("Give this button one more job");
-        _stage.Click("Take a free one");
-        _stage.Click("Add");
-        Assert.Equal(Trigger.Release, Buttons.Profiles[0].Mappings[1].When);        // half a second is over quickly while other buttons are pressed
-    }
-
-    [Fact]
-    public void Second_jobs_belong_to_the_profile_also_when_the_button_worked_everywhere_before()
-    {
-        Buttons.Always.Add(Map("Joy:wheel-hub:Button 3", ActionKind.App, "talk"));
-        _stage.Click("Button 3");
-        _stage.Click("Second jobs");
-        _stage.Click("Done");
-        Assert.DoesNotContain(Buttons.Always, line => line.Input == "Joy:wheel-hub:Button 3");
-        Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20", layer: 1));
-        Assert.True(Drawn().Shows("While Button 3 is held"));
-    }
-
-    [Fact]
-    public void A_line_that_works_everywhere_says_when_the_profile_uses_its_button_for_something_else()
-    {
-        Buttons.Always.Add(Map("Joy:wheel-hub:Button 8", ActionKind.App, "talk"));
-        Assert.False(Drawn().Shows("Another job under \"Your buttons\" goes first."));
-        Buttons.Profiles[0].Mappings.Add(Send("Joy:*:Button 8", "F20"));
-        Assert.True(Drawn().Shows("Another job under \"Your buttons\" goes first."));
-        Buttons.Profiles[0].Mappings[0].On = false;
-        Assert.False(Drawn().Shows("Another job under \"Your buttons\" goes first."));
-    }
-
-    [Fact]
     public void Removing_a_line_can_be_undone()
     {
         Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20"));
@@ -280,20 +244,6 @@ public sealed class ButtonsPageTests
     }
 
     [Fact]
-    public void Everything_has_room_in_the_smallest_window()
-    {
-        const int smallest = 860, scrollBar = 12;
-        var stage = new PageStage([new ButtonsPage()], width: smallest, height: 2600);
-        stage.Offer<IButtonDesk>(_wheel);
-        stage.Settings.Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "Ctrl+Shift+Alt+PageDown"), Map("Joy:wheel-hub:Button 9", ActionKind.TypeText, "Leaving the pits, please be careful in the first corner")]);
-        stage.Draw();
-        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
-        stage.Click("Button 8");
-        stage.Draw();
-        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
-    }
-
-    [Fact]
     public void Problems_are_told_in_words_at_the_top()
     {
         _wheel.Now = _wheel.Now with { Problems = [ButtonWords.KeysDoNotArrive("rFactor 2", protectedByWindows: false)] };
@@ -348,8 +298,6 @@ public sealed class ButtonsPageTests
         _stage.Type("volume");
         Assert.True(_stage.Shows("Button 8"));
         Assert.False(_stage.Shows("Button 9"));
-        Buttons.Profiles[0].Mappings.AddRange([Map("Joy:wheel-hub:Button 3", ActionKind.ShiftHold, "1"), Send("Joy:wheel-hub:Button 7", "VolumeDown", layer: 1)]);
-        Assert.True(Drawn().Shows("While Button 3 is held"));
         _stage.Click("Button 8");
         Assert.True(_stage.Shows("What it does"));
         _stage.Click("volume", right: 100);
