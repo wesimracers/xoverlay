@@ -13,7 +13,7 @@ public sealed partial class LmuMemoryTests
     [Fact]
     public void The_alarm_rings_sixty_times_a_second_for_whoever_waits()
     {
-        var name = $"wsr-lmu-{Environment.ProcessId}";
+        var name = $"wsr-test-{Environment.ProcessId}";
         using var memory = new LmuMemory(name);
         Assert.False(memory.TryOpen());
         Assert.Equal(0, memory.NewsEvent);
@@ -25,11 +25,11 @@ public sealed partial class LmuMemoryTests
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < 60; i++) Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
         Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0.9, 1.6);
-        // Whoever is woken by something else in between, and asks again, does not put it off: once that left 0 to 3 rings. A busy PC swallows some.
+        // Whoever is woken by something else in between, and asks again, does not put it off.
         var (rings, again) = (0, Stopwatch.GetTimestamp());
         while (Stopwatch.GetElapsedTime(again).TotalSeconds < 0.5)
             if (WaitForSingleObject(memory.NewsEvent, 1) == 0) rings++;
-        Assert.InRange(rings, 8, 32);
+        Assert.InRange(rings, 15, 32);
         memory.Close();
         Assert.True(memory.Bytes.IsEmpty);
     }

@@ -6,7 +6,7 @@ namespace Wsr.Strangers;
 /// <summary>
 /// Plays other programs in tests on a real Windows desktop. Copied under another name it is a "game" that fills the
 /// screen, or a rude "popup" that opens a window over it and takes the keyboard.
-/// Usage: game [seconds] [program to start after 1.5 s] | popup [seconds] [seconds until it opens] | starter program [its arguments]
+/// Usage: game [seconds] [program to start after 1.5 s] | popup [seconds]
 /// </summary>
 internal static unsafe partial class Program
 {
@@ -14,13 +14,7 @@ internal static unsafe partial class Program
 
     private static int Main(string[] args)
     {
-        if (args is ["starter", var program, .. var others])
-        {
-            Process.Start(program, others);
-            return 0;
-        }
         var game = args is ["game", ..];
-        if (!game && args.Length > 2) Thread.Sleep(int.Parse(args[2]) * 1000);
         var end = Environment.TickCount64 + (args.Length > 1 ? long.Parse(args[1]) * 1000 : 10000);
         var window = game
             ? CreateWindowEx(0, "Static", "game", Popup | Visible, 0, 0, GetSystemMetrics(0), GetSystemMetrics(1), 0, 0, 0, 0)

@@ -31,17 +31,15 @@ internal sealed class Line(Mapping mapping, InputId input, bool everywhere)
 }
 
 /// <summary>Everything one button does in one layer.</summary>
-internal readonly record struct Lines(Line? Press, Line? Long, Line? Double, Line? Release)
+internal readonly record struct Lines(Line? Press, Line? Long, Line? Release)
 {
-    public bool IsEmpty => Press is null && Long is null && Double is null && Release is null;
-    public bool Blocks => Press is { Blocks: true } || Long is { Blocks: true } || Double is { Blocks: true } || Release is { Blocks: true };
-    /// <summary>What a press means shows only later.</summary>
-    public bool Waits => Long is not null || Double is not null;
+    public bool IsEmpty => Press is null && Long is null && Release is null;
+    public bool Blocks => Press is { Blocks: true } || Long is { Blocks: true } || Release is { Blocks: true };
 
     /// <summary>Without the lines that have to rest now.</summary>
     public Lines Allowed(bool mayType)
     {
-        return new Lines(Check(Press), Check(Long), Check(Double), Check(Release));
+        return new Lines(Check(Press), Check(Long), Check(Release));
 
         Line? Check(Line? line) => line is not null && line.IsAllowed(mayType) ? line : null;
     }
@@ -69,7 +67,6 @@ public sealed class ButtonPlan
     {
         Profile = profile;
         HoldSeconds = Math.Clamp(settings.TapMilliseconds, 20, 500) / 1000.0;
-        LongSeconds = Math.Clamp(settings.LongPressMilliseconds, 200, 2000) / 1000.0;
         foreach (var mapping in profile?.Mappings ?? []) Add(settings, mapping, always: false);
         foreach (var mapping in settings.Always) Add(settings, mapping, always: true);
         // A single key of the profile is the hook's work: reserving it would take it from other programs for good.
@@ -83,8 +80,6 @@ public sealed class ButtonPlan
 
     public ButtonProfile? Profile { get; }
     public double HoldSeconds { get; }
-    /// <summary>A press is a long one after this time.</summary>
-    public double LongSeconds { get; }
 
     /// <summary>The profile belongs to a game: it types only while that game is in front.</summary>
     public bool NeedsGame => Profile is not null && !ProfileChooser.IsManual(Profile);
@@ -103,7 +98,6 @@ public sealed class ButtonPlan
             lines[key] = mapping.When switch
             {
                 Trigger.LongPress => before with { Long = before.Long ?? line },
-                Trigger.DoublePress => before with { Double = before.Double ?? line },
                 Trigger.Release => before with { Release = before.Release ?? line },
                 _ => before with { Press = before.Press ?? line },
             };
@@ -140,7 +134,7 @@ public sealed class ButtonPlan
 
     /// <summary>What a reserved key of the Always list asks of the app, None when it does something else. This needs no engine, so it works even when nothing else does.</summary>
     public AppCommand DirectCommand(InputId hotKey) =>
-        _hotKeys.Contains(hotKey) && !IsMapped(hotKey) && _always[hotKey] is { Press: { Action.Kind: ActionKind.App } press, Waits: false, Release: null } ? press.Command : default;
+        _hotKeys.Contains(hotKey) && !IsMapped(hotKey) && _always[hotKey] is { Press: { Action.Kind: ActionKind.App } press, Long: null, Release: null } ? press.Command : default;
 
     /// <summary>False when nothing but <see cref="DirectCommand"/>s is left: then no thread, no hook and no controller is needed.</summary>
     public static bool NeedsEngine(ButtonSettings settings)
@@ -186,7 +180,7 @@ public sealed class ButtonPlan
         Everything.Any(entry => entry.Key.Kind == kind && !_hotKeys.Contains(entry.Key) && entry.Value.Allowed(mayType) is { IsEmpty: false } allowed && condition(allowed));
 
     /// <summary>At least one line presses keys, so it matters whether they arrive.</summary>
-    public bool Sends => Everything.Any(entry => entry.Value is { Press.Sends: true } or { Long.Sends: true } or { Double.Sends: true } or { Release.Sends: true });
+    public bool Sends => Everything.Any(entry => entry.Value is { Press.Sends: true } or { Long.Sends: true } or { Release.Sends: true });
 
     /// <summary>The controllers these lines need, "*" = all.</summary>
     public IEnumerable<string> Devices => Everything.Select(entry => entry.Key).Where(input => input.Kind == InputKind.Controller).Select(input => input.Device).Distinct();

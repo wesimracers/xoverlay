@@ -5,7 +5,8 @@ using Wsr.Core.Model;
 namespace Wsr.Core.Race;
 
 /// <summary>Where cars of one class left the track here, oldest first. Cars have only a number, so that nobody can be found again.</summary>
-internal sealed record TrapDocument(float[] DryPlaces, int[] DryCars, float[] WetPlaces, int[] WetCars, int Sessions) : KnowledgeDocument;
+/// <param name="Event"><see cref="RaceInfo.EventKey"/> of the newest of these sessions.</param>
+internal sealed record TrapDocument(float[] DryPlaces, int[] DryCars, float[] WetPlaces, int[] WetCars, int Sessions, string Event) : KnowledgeDocument;
 
 /// <summary>The normal dry lap of a class here in <see cref="FieldScout.Parts"/>: the best lap of the middle one of so many cars.</summary>
 internal sealed record DryLapDocument(float[] Seconds, int Cars) : KnowledgeDocument;
@@ -25,8 +26,6 @@ public sealed partial class FieldScout
     /// <summary>A trap reaches this share of the lap to either side.</summary>
     private const float Near = 0.01f;
     private const int MostTraps = 3, MostMoments = 400, MomentsOfOneCar = 3;
-    /// <summary>In every session each car gets a number of its own. The last one is that of the driver himself.</summary>
-    private const int Numbers = Frame.MaxCars + 1;
 
     private readonly Dictionary<int, Group> _groups = [];
     private readonly TrapPlace[] _traps = new TrapPlace[MostTraps];
@@ -36,8 +35,8 @@ public sealed partial class FieldScout
     /// <summary>At most three, the worst first. Learned over sessions, for the player's class and for wet or dry as it is now.</summary>
     public ReadOnlySpan<TrapPlace> Traps => _traps.AsSpan(0, _trapCount);
 
-    /// <summary>From "very lightly wet" on. Cars slide at other places then, and passing costs something else.</summary>
-    internal bool IsWet => Frame.Weather.Wetness >= 3;
+    /// <summary>From "very lightly wet" on. Cars slide at other places then.</summary>
+    private bool IsWet => Frame.Weather.Wetness >= 3;
 
     public override void Store()
     {
@@ -47,15 +46,12 @@ public sealed partial class FieldScout
             if (group.Dry.Count + group.Wet.Count > group.Learned)
             {
                 var (dry, wet) = (group.Dry.TakeLast(MostMoments).ToArray(), group.Wet.TakeLast(MostMoments).ToArray());
-                var traps = new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1) { GameBuild = Info.GameBuild };
-                Race.Knowledge.Save(KeyOf("traps", group.Name), traps, ScoutJson.Default.TrapDocument);
+                Race.Knowledge.Save(KeyOf("traps", group.Name), new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1, Info.EventKey) { GameBuild = Info.GameBuild }, ScoutJson.Default.TrapDocument);
             }
-            if (group.DryLapCars < Math.Max(1, group.LearnedLapCars)) continue;
-            var lap = new DryLapDocument([.. group.DryLap!], group.DryLapCars) { GameBuild = Info.GameBuild };
-            Race.Knowledge.Save(KeyOf("dry-lap", group.Name), lap, ScoutJson.Default.DryLapDocument);
+            if (group.DryLapCars >= Math.Max(1, group.LearnedLapCars)) Race.Knowledge.Save(KeyOf("dry-lap", group.Name), new DryLapDocument([.. group.DryLap!], group.DryLapCars) { GameBuild = Info.GameBuild }, ScoutJson.Default.DryLapDocument);
         }
 
-        static float[] PlacesOf(Moment[] moments) => [.. moments.Select(moment => moment.Place)];
+        static float[] PlacesOf(Moment[] moments) => [.. moments.Select(moment => MathF.Round(moment.Place, 4))];
         static int[] CarsOf(Moment[] moments) => [.. moments.Select(moment => moment.Car)];
     }
 
@@ -72,9 +68,8 @@ public sealed partial class FieldScout
         if (_groups.TryGetValue(driver.ClassId, out var known)) return known;
         var group = _groups[driver.ClassId] = new Group(NameOf(driver));
         if (Info.Track.Key.Length == 0) return group;
-        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !IsOldRule(traps)) group.Take(traps);
-        if (Race.Knowledge.Load(KeyOf("dry-lap", group.Name), ScoutJson.Default.DryLapDocument) is { Seconds.Length: Parts } lap && Holds(lap))
-            (group.DryLap, group.LearnedLapCars) = ([.. lap.Seconds], lap.Cars);
+        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !(Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0)) group.Take(traps, sameSession: traps.Event.Length > 0 && traps.Event == Info.EventKey);
+        if (Race.Knowledge.Load(KeyOf("dry-lap", group.Name), ScoutJson.Default.DryLapDocument) is { Seconds.Length: Parts } lap && Holds(lap)) (group.DryLap, group.LearnedLapCars) = ([.. lap.Seconds], lap.Cars);
         return group;
     }
 
@@ -83,27 +78,18 @@ public sealed partial class FieldScout
 
     private bool Holds(KnowledgeDocument document) => !GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild);
 
-    private bool IsOldRule(TrapDocument traps) => Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0;
-
     /// <summary>A car has left the track.</summary>
     private void NoteOff(int car, DriverEntry driver, float place)
     {
         var group = GroupOf(driver);
         var moments = IsWet ? group.Wet : group.Dry;
-        // As it is stored: exact to a metre.
-        place = MathF.Round(place, 4) % 1;
-        var who = car == Race.Me ? Frame.MaxCars : car;
-        group.Recognise(moments, place, who);
-        var number = (group.Session * Numbers) + who;
+        var number = (group.Session * Frame.MaxCars) + car;
         var before = 0;
         foreach (var moment in moments)
-            if (IsSame(moment.Car, number) && Apart(moment.Place, place) <= Near) before++;
+            if (moment.Car == number && Apart(moment.Place, place) <= Near) before++;
         // Who cuts the same corner on every lap says something about himself, not about the place.
         if (before < MomentsOfOneCar) moments.Add(new Moment(place, number));
     }
-
-    /// <summary>In another session everybody else counts as somebody else, but the driver stays who he is: he alone never makes a trap.</summary>
-    private static bool IsSame(int one, int other) => one == other || (one % Numbers == Frame.MaxCars && other % Numbers == Frame.MaxCars);
 
     private static float Apart(float one, float other) => MathF.Abs(one - other - MathF.Round(one - other));
 
@@ -138,7 +124,7 @@ public sealed partial class FieldScout
             {
                 sum += trap[i].Place;
                 var seen = false;
-                foreach (var earlier in trap[..i]) seen |= IsSame(earlier.Car, trap[i].Car);
+                foreach (var earlier in trap[..i]) seen |= earlier.Car == trap[i].Car;
                 if (!seen) cars++;
             }
             var middle = sum / trap.Length;
@@ -176,7 +162,7 @@ public sealed partial class FieldScout
         group.DryLapCars = count;
     }
 
-    /// <summary>A car left the track here. <paramref name="Car"/> is its number in the session plus <see cref="Numbers"/> for every session before.</summary>
+    /// <summary>A car left the track here. <paramref name="Car"/> is its number in the field plus 128 for every session before.</summary>
     private readonly record struct Moment(float Place, int Car) : IComparable<Moment>
     {
         public int CompareTo(Moment other) => Place.CompareTo(other.Place);
@@ -191,38 +177,23 @@ public sealed partial class FieldScout
         /// <summary>Sessions this rests on already, and moments from them.</summary>
         public int Session { get; private set; }
         public int Learned { get; private set; }
-        private int NewestSession => (Session - 1) * Numbers;
         /// <summary>Of this session as soon as three cars have a clean dry lap, before that from an earlier one, else null.</summary>
         public float[]? DryLap;
         public int DryLapCars, LearnedLapCars;
 
-        public void Take(TrapDocument document)
+        /// <param name="sameSession">The app was started again in the middle of it. The session is played once more from the recording, so its first part must not count twice.</param>
+        public void Take(TrapDocument document, bool sameSession)
         {
-            Session = document.Sessions;
+            Session = sameSession ? document.Sessions - 1 : document.Sessions;
             Fill(Dry, document.DryPlaces, document.DryCars);
             Fill(Wet, document.WetPlaces, document.WetCars);
-            Learned = Dry.Count + Wet.Count;
-        }
-
-        /// <summary>
-        /// When the app is started again in the middle of a session, it plays the session once more from the recording. That shows
-        /// at the first car off the track: it is the same one at exactly the same place as the first one of the newest session we
-        /// know. That session begins anew then, or it would count twice.
-        /// </summary>
-        public void Recognise(List<Moment> moments, float place, int who)
-        {
-            if (moments.Count == 0 || moments[^1].Car >= Session * Numbers) return;
-            var first = moments.Find(moment => moment.Car >= NewestSession);
-            if (first.Car != NewestSession + who || first.Place != place) return;
-            foreach (var list in new[] { Dry, Wet }) list.RemoveAll(moment => moment.Car >= NewestSession);
-            Session--;
             Learned = Dry.Count + Wet.Count;
         }
 
         private void Fill(List<Moment> moments, float[] places, int[] cars)
         {
             for (var i = 0; i < Math.Min(places.Length, cars.Length); i++)
-                if (places[i] is >= 0 and < 1 && cars[i] >= 0 && cars[i] < Session * Numbers) moments.Add(new Moment(places[i], cars[i]));
+                if (places[i] is >= 0 and < 1 && cars[i] < Session * Frame.MaxCars) moments.Add(new Moment(places[i], cars[i]));
         }
     }
 }
