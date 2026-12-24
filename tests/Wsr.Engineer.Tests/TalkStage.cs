@@ -68,9 +68,6 @@ internal sealed class TalkStage
     public bool HasDeep { get; set; } = true;
     public bool HasVoice { get; set; } = true;
     public bool Writes { get; set; }
-    public ClipStore? Store { get; set; }
-    /// <summary>False: the driver's own limit is reached.</summary>
-    public bool MaySpend { get; set; } = true;
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public Func<ToolCall, FactSheet> LookUp { get; set; } = _ => new FactSheet(new Units(true, true), true).Block("car_63").Word("car", "63").Add("gap", 9.4f, FactKind.Seconds, 1);
@@ -102,7 +99,7 @@ internal sealed class TalkStage
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,
-                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))), Store = Store, MaySpend = () => MaySpend,
+                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))),
             };
         }
     }
@@ -571,7 +568,7 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
         {
             case Trouble.Hangs: await Task.Delay(Timeout.InfiniteTimeSpan, stage.Clock, stop); break;
             case Trouble.Fails: throw new AiException(Error);
-            case Trouble.Lies: text = text.Replace("three", "seven", StringComparison.OrdinalIgnoreCase); break;
+            case Trouble.Lies: text = text.Replace("three", "seven", StringComparison.Ordinal); break;
         }
         yield return stage.SoundOf(text);
     }

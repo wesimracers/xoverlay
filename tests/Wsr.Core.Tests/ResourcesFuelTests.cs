@@ -136,7 +136,7 @@ public sealed class ResourcesFuelTests
     {
         var stage = new ResourcesStage(40).Start();
         stage.RunTo(6.2);
-        var used = FuelOf(stage).Used;
+        Assert.False(float.IsNaN(FuelOf(stage).Used));
         // The picture stands still for a minute; when it comes back the car is elsewhere with a full tank.
         stage.Stage.Time += 70;
         stage.Stage.Clock += 70;
@@ -145,7 +145,8 @@ public sealed class ResourcesFuelTests
         stage.Stage.Run(1);
         Assert.Equal(87.5 / 3, FuelOf(stage).LapsLeft, 0.1);
         Assert.Equal(3, FuelOf(stage).PerLap, 0.02);
-        Assert.InRange(FuelOf(stage).Used, used, used + 0.2f);
+        // What it has burnt in that minute nobody saw.
+        Assert.True(float.IsNaN(FuelOf(stage).Used));
         stage.RunTo(10.1);
         Assert.Equal(3, FuelOf(stage).PerLap, 0.02);
     }
