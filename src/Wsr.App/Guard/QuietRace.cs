@@ -29,8 +29,6 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private readonly string _changesFile = Path.Combine(folder, "quiet.json");
     private readonly List<Moved> _moved = [];
     private readonly List<Interruption> _list = [];
-    /// <summary>Programs that buttons have started while this game runs.</summary>
-    private readonly HashSet<string> _welcome = new(StringComparer.OrdinalIgnoreCase);
     private ShieldSettings _settings = new() { On = false };
     private nint _frontHook, _desktopHook, _showHook;
     private nint _game, _gameProcess;
@@ -41,25 +39,9 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private sealed record Moved(nint Window, Box Place, bool WasHidden);
 
     public string Name => "Quiet while racing";
-    public string Page => "Quiet";
 
     /// <summary>When our own button mapping last sent keys: they are not the user reaching for the keyboard.</summary>
     public static uint OwnKeysAt { get; set; }
-
-    private static long _startedAt = long.MinValue / 2;
-
-    /// <summary>A button starts something: the driver wants to see it. From any thread.</summary>
-    /// <param name="program">Its name without ".exe". Empty when nobody knows it: a web page or a folder opens in a program that runs already.</param>
-    public static void DriverStarts(string program = "")
-    {
-        Volatile.Write(ref _startedAt, Environment.TickCount64);
-        if (program.Length > 0) _instance?.Welcome(program);
-    }
-
-    private void Welcome(string program) => post(() =>
-    {
-        if (_game != 0) _welcome.Add(program);
-    });
 
     public IReadOnlyList<Interruption> Interruptions => _list;
 
@@ -179,7 +161,6 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         Unhook(ref _showHook);
         Programs.Release(_gameProcess);
         (_game, _gameProcess, _gameId) = (0, 0, 0);
-        _welcome.Clear();
         PutBack();
     }
 
@@ -191,7 +172,6 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 
     private StrangerWindow Describe(nint window, string program, string path, bool front)
     {
-        const int startingTakes = 10_000;
         const int extendedStyle = -20;
         const uint nearest = 2;
         var style = (uint)User32.GetWindowLongPtr(window, extendedStyle);
@@ -202,8 +182,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         var over = screen is null ? 0 : screen.Area.Intersect(box).Area;
         var text = stackalloc char[128];
         var length = User32.GetClassName(window, text, 128);
-        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed(),
-            AskedFor: _welcome.Contains(program) || Environment.TickCount64 - Volatile.Read(ref _startedAt) < startingTakes);
+        return new StrangerWindow(program, path, new string(text, 0, length), front, over > 0, overlay, screen is not null && over >= screen.Area.Area * 0.95, SinceUserActed());
     }
 
     /// <summary>Seconds since mouse or keyboard were used. A steering wheel does not count, and neither do keys our own mapping has sent.</summary>

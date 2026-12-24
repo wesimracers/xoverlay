@@ -90,7 +90,7 @@ public sealed class RacesPage : Page
         if (memory.Running is { } running) shown.Insert(0, running);
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
-        ReadOnlySpan<ListColumn> columns = [new("When", 2.2f), new("Track", 4), new("Car", 3.2f), new(_races ? "" : "Session", _races ? 0.1f : 1.4f), new("Result", 1.4f, TextAlign.Right)];
+        ReadOnlySpan<ListColumn> columns = [new("When", 2.2f), new("Track", 3.4f), new("Car", 3.2f), new(_races ? "" : "Session", _races ? 0.1f : 1.4f), new("Result", 2, TextAlign.Right)];
         using var scroll = ui.Scroll("sessions", ui.Take(ui.Px(32) + (shown.Count == 0 ? ui.Px(44) : Math.Min(shown.Count, RowsAtOnce) * ui.Px(32))));
         var clicked = ui.Table("sessions", columns, shown.Count, shown.FindIndex(session => IdOf(session) == _chosen), (row, column) => column switch
         {
@@ -122,8 +122,7 @@ public sealed class RacesPage : Page
         ui.Paragraph(session.People.Count == 0 ? "Nobody else."
             : $"Switch somebody on to get a ! beside the name in your overlays, next time too. Only you see it.{(session.People[0].NearAt.Count > 0 ? " Who was close when you got incident points comes first." : "")}", UiTheme.Soft, ui.Small);
         ui.Space(4);
-        using (ui.OneStop("people"))
-            foreach (var person in FirstOf(session.People, _everybody)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
+        foreach (var person in FirstOf(session.People, _everybody)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
         ShowAll(ui, session.People.Count, ref _everybody);
         if (_chosen == Now) return;
         ui.Space(10);
@@ -190,21 +189,16 @@ public sealed class RacesPage : Page
     private static void DrawPerson(Ui ui, DriverMarks marks, DriverMark mark, Person person)
     {
         var line = ui.Take(ui.Px(38));
-        var toggle = new Box(line.Right - ui.Px(44), line.Y, ui.Px(44), line.Height);
-        using var names = ui.Scope($"{person.Number} {person.DriverId} {person.Name}");
-        if (!line.Overlaps(ui.List.Clip))
-        {
-            // The keyboard can go there, but nobody sees it now.
-            ui.Interact(ui.Id("mark"), toggle);
-            return;
-        }
+        if (line.Intersect(ui.List.Clip).IsEmpty) return;
         var known = marks.Of(mark.Sim, mark.DriverId, mark.Name);
+        using var names = ui.Scope($"{person.Number} {person.DriverId} {person.Name}");
         var at = line.X;
         if (person.Number.Length > 0) Text(ui, line, ref at, 0.07f, "#" + person.Number, ui.Body, UiTheme.Soft);
         Text(ui, line, ref at, 0.27f, person.Name.Length > 0 ? person.Name : $"Number {person.DriverId}", ui.BodyBold, known is null ? UiTheme.Strong : UiTheme.Warn);
         Text(ui, line, ref at, 0.15f, person.Place > 0 ? $"{person.Class} P{person.Place}" : person.Class, ui.Body, UiTheme.Text);
         if (person.NearAt.Count > 0) Text(ui, line, ref at, 0.17f, $"close, lap {string.Join(", ", person.NearAt)}", ui.Small, UiTheme.Warn);
         var on = known is not null;
+        var toggle = new Box(line.Right - ui.Px(44), line.Y, ui.Px(44), line.Height);
         if (known is not null)
         {
             var note = known.Note;
@@ -232,8 +226,7 @@ public sealed class RacesPage : Page
         if (ui.Filter.Length == 0)
         {
             if (marks.All.Count == 0) ui.Paragraph("Nobody. Open a session above and switch somebody on, or add an iRacing number here.", UiTheme.Soft);
-            using (ui.OneStop("marks"))
-                foreach (var mark in FirstOf(marks.All, _allMarks)) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
+            foreach (var mark in FirstOf(marks.All, _allMarks)) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
             ShowAll(ui, marks.All.Count, ref _allMarks);
         }
         if (!ui.TextBox("Mark an iRacing number", ref _number, "for example 123456", "The customer number of a driver, as on the profile page.", most: 12) || _number.Length == 0) return;

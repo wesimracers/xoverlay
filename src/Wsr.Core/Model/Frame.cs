@@ -213,7 +213,7 @@ public readonly record struct Splits(float One, float Two)
 
 /// <summary>
 /// Everything only the player's own car publishes. While the car is not in the world all of it is unknown: iRacing writes 0
-/// there, and 0 litres followed by 89 would look like a stop. Only what iRacing has measured on the tyres last stays known.
+/// there, and 0 litres followed by 89 would look like a stop.
 /// </summary>
 public sealed class PlayerSample
 {
@@ -221,12 +221,7 @@ public sealed class PlayerSample
 
     /// <summary>The driver is in the car and driving (not garage, not spectating, not replay).</summary>
     public bool Driving;
-    public bool InGarage, InReplay;
-    /// <summary>
-    /// The setup may be on the screen. The garage cover for viewers hangs on it, so when in doubt it is true: LMU and
-    /// rFactor 2 do not tell their menu pages apart, there it is true whenever the driver is not in the car and no replay runs.
-    /// </summary>
-    public bool GarageScreenVisible;
+    public bool InGarage, GarageScreenVisible, InReplay;
     /// <summary>The driver pressed the game's own "mark" button.</summary>
     public bool DriverMark;
 

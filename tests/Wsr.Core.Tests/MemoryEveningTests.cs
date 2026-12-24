@@ -32,7 +32,6 @@ public sealed class MemoryEveningTests : IDisposable
         var (frame, clock) = (new Frame(), 100.0);
         Play(120, session: 0);
         evening.Game.WriteText(evening.Text(session: 1));
-        Thread.Sleep(1001 - DateTime.Now.Millisecond);      // a session is named after the second in which it began
         Play(100, session: 1);
         race.End();
 

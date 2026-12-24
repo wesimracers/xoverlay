@@ -10,44 +10,20 @@ public sealed partial class Ui
     private string _edit = "", _editBefore = "";
     /// <summary>Text of a box that lost the keyboard to another box; handed over when that box is drawn next.</summary>
     private (int Id, string Text) _leftBehind;
-    private Box _editPlace;
-    private bool _editReported;
-
-    /// <summary>A box for keys or passwords was drawn, so the window should be missing from recordings and screenshots.</summary>
-    public bool ShowsSecret { get; private set; }
 
     // ---- paragraphs ----
 
     public void Heading2(string text)
     {
-        if (Filter.Length > 0) return;
-        var box = Take(Px(30));
-        List.Text(box, text, Heading, UiTheme.Strong);
-        DescribeText(text, box);
+        if (Filter.Length == 0) List.Text(Take(Px(30)), text, Heading, UiTheme.Strong);
     }
 
     public void PageTitle(string text, string help = "")
     {
         if (Filter.Length > 0) return;
-        var box = Take(Px(40));
-        List.Text(box, text, Title, UiTheme.Strong);
-        DescribeText(text, box);
+        List.Text(Take(Px(40)), text, Title, UiTheme.Strong);
         if (help.Length > 0) Paragraph(help, UiTheme.Soft);
         Space();
-    }
-
-    /// <summary>The title of a page with one switch for all of it. In the search it is an ordinary row. True when it was switched.</summary>
-    public bool PageSwitch(string title, string name, ref bool on, string help)
-    {
-        if (Filter.Length > 0)
-        {
-            using (Card()) return Toggle(name, ref on, help);
-        }
-        var line = Take(Px(40));
-        List.Text(line, title, Title, UiTheme.Strong);
-        DescribeText(title, line);
-        List.Text(line with { Width = line.Width - Px(54) }, on ? "On" : "Off", BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
-        return ToggleAt(new Box(line.Right - Px(42), line.Y, Px(42), line.Height), name, ref on);
     }
 
     public void Paragraph(string text) => Paragraph(text, UiTheme.Text);
@@ -57,13 +33,11 @@ public sealed partial class Ui
         if (Filter.Length > 0) return;
         font ??= Body;
         var height = (int)MathF.Round(font.Size * 1.4f);
-        var box = Take(CountLines(text, font, Width) * height);
-        Lines(box, text, font, color, height);
-        DescribeText(text, box);
+        var lines = CountLines(text, font, Width);
+        Lines(Take(lines * height), text, font, color, height);
     }
 
-    /// <summary>How many lines the text needs at this width.</summary>
-    public int CountLines(string text, SizedFont font, int width)
+    private int CountLines(string text, SizedFont font, int width)
     {
         Wrap(text, font, width);
         return _lines.Count;
@@ -115,7 +89,6 @@ public sealed partial class Ui
                 var box = Take(lines * Px(21));
                 List.Fill(new Box(box.X + Px(4), box.Y + Px(9), Px(4), Px(4)), UiTheme.Accent, Px(2));
                 Lines(new Box(box.X + Px(18), box.Y, width, box.Height), line[2..], Body, UiTheme.Text, Px(21));
-                DescribeText(line[2..], box);
             }
             else Paragraph(line);
         }
@@ -135,15 +108,6 @@ public sealed partial class Ui
         var id = Id(name);
         var touch = Interact(id, box);
         DrawInput(box, touch);
-        ShowsSecret |= secret;
-        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Help = placeholder, Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
-        if (Asked(id, UiActionKind.Set) && _asked.Text.Length <= most)
-        {
-            value = Pasted(_asked.Text, secret);
-            // Otherwise what was being typed would come back when the box is left.
-            if (_editId == id) (_editId, _focus) = (0, 0);
-            return Changed();
-        }
         if (touch.Hover) Cursor = UiCursor.Text;
         var inner = box.Inset(Px(10), 0);
         if (!touch.Focused)
@@ -165,41 +129,19 @@ public sealed partial class Ui
         if (_editId != id)
         {
             if (_editId != 0) (_leftBehind, Again) = ((_editId, _edit), true);
-            (_editId, _edit, _editBefore, _caret, _mark, _editShift, _editReported) = (id, value, value, value.Length, 0, 0, false);
+            (_editId, _edit, _editBefore, _caret, _mark, _editShift) = (id, value, value, value.Length, 0, 0);
             if (touch.Started) _mark = _caret;
         }
-        (_editPlace, _keysOf) = (box, id);
-        var inSight = List.Clip.Intersect(inner);
-        var before = _edit;
-        _edit = Host.Edit(new EditBox(id, _edit, placeholder, inner, inSight, secret, most)) ?? EditHere(box, inner, touch, placeholder, secret, most);
-        if (_edit != before && inSight != inner) (_reveal, Again) = (box, true);
-        var done = _event is { Kind: UiEventKind.Key, Key: UiKey.Enter or UiKey.Escape };
-        if (done)
-        {
-            if (_event.Key == UiKey.Escape) _edit = _editBefore;
-            _lastBox = id;
-            _editId = 0;
-            _focus = 0;
-            Again = true;
-        }
-        if ((!done && !live) || _edit == value) return false;
-        value = _edit;
-        (SameStep, _editReported) = (_editReported, true);
-        return Changed();
-    }
-
-    /// <summary>The editor of the toolkit itself, for systems without a Windows text field. Returns the text as it is now.</summary>
-    private string EditHere(Box box, Box inner, in Touch touch, string placeholder, bool secret, int most)
-    {
         var shown = secret ? Dots(_edit) : _edit;
-        if (touch.Held && _event.Kind is UiEventKind.Down or UiEventKind.Move)
+        if (touch.Held && _event.Kind is UiEventKind.Down or UiEventKind.Move && touch.Held)
         {
             _caret = Nearest(shown, _mouseX - inner.X + _editShift);
             if (touch.Started && !_event.Shift) _mark = _caret;
         }
         if (_event.Kind == UiEventKind.DoubleClick && touch.Hover) (_mark, _caret) = (0, _edit.Length);
-        EditKeys(secret, most);
-        shown = secret ? Dots(_edit) : _edit;
+        var before = _edit;
+        var done = EditKeys(secret, most);
+        if (before != _edit) shown = secret ? Dots(_edit) : _edit;
 
         var caretX = Body.Measure(shown.AsSpan(0, _caret));
         if (caretX - _editShift > inner.Width - 2) _editShift = caretX - inner.Width + 2;
@@ -218,7 +160,15 @@ public sealed partial class Ui
         if ((int)(Host.Clock * 2) % 2 == 0) List.Fill(new Box((int)(inner.X + caretX - _editShift), box.Y + Px(7), Math.Max(1, Px(1.5f)), box.Height - Px(14)), UiTheme.Accent);
         List.Clip = clip;
         WakeIn(0.5);
-        return _edit;
+        if (done)
+        {
+            _editId = 0;
+            _focus = 0;
+            Again = true;
+        }
+        if ((!done && !live) || _edit == value) return false;
+        value = _edit;
+        return Changed();
     }
 
     private static string Dots(string text) => new('\u2022', text.Length);
@@ -232,18 +182,27 @@ public sealed partial class Ui
         return x - left > right - x ? at + 1 : at;
     }
 
-    private void EditKeys(bool secret, int most)
+    /// <summary>Returns true when Enter was pressed; Escape restores the old text.</summary>
+    private bool EditKeys(bool secret, int most)
     {
-        if (_event.Kind == UiEventKind.Letter && _event.Letter >= ' ' && _event.Letter != 127) Insert(_event.Letter.ToString(), most);
-        if (_event.Kind != UiEventKind.Key) return;
+        if (_event.Kind == UiEventKind.Letter && _event.Letter >= ' ' && _event.Letter != 127)
+        {
+            Insert(_event.Letter.ToString(), most);
+            return false;
+        }
+        if (_event.Kind != UiEventKind.Key) return false;
         switch (_event.Key)
         {
-            case UiKey.Left: Move(_event.Ctrl ? WordLeft(_edit, _caret) : _caret - 1); break;
+            case UiKey.Enter: return true;
+            case UiKey.Escape:
+                _edit = _editBefore;
+                return true;
+            case UiKey.Left: Move(_event.Ctrl ? WordLeft() : _caret - 1); break;
             case UiKey.Right: Move(_event.Ctrl ? WordRight() : _caret + 1); break;
             case UiKey.Home: Move(0); break;
             case UiKey.End: Move(_edit.Length); break;
             case UiKey.Backspace:
-                if (_mark == _caret) _mark = Math.Max(0, _event.Ctrl ? WordLeft(_edit, _caret) : _caret - 1);
+                if (_mark == _caret) _mark = Math.Max(0, _event.Ctrl ? WordLeft() : _caret - 1);
                 Insert("", most);
                 break;
             case UiKey.Delete:
@@ -255,21 +214,11 @@ public sealed partial class Ui
                 Host.WriteClipboard(_edit[Math.Min(_mark, _caret)..Math.Max(_mark, _caret)]);
                 if (_event.Key == UiKey.X) Insert("", most);
                 break;
-            case UiKey.V when _event.Ctrl: Insert(Pasted(Host.ReadClipboard(), secret), most); break;
+            case UiKey.V when _event.Ctrl: Insert(string.Concat(Host.ReadClipboard().Where(letter => letter >= ' ')), most); break;
             case UiKey.Z when _event.Ctrl: (_edit, _caret, _mark) = (_editBefore, _editBefore.Length, _editBefore.Length); break;
         }
+        return false;
     }
-
-    /// <summary>What a box takes from the clipboard: one line. Web pages like to add spaces and line breaks around a key.</summary>
-    public static string Pasted(string clipboard, bool secret)
-    {
-        var line = string.Concat(clipboard.Where(letter => letter >= ' '));
-        return secret ? line.Trim() : line;
-    }
-
-    /// <summary>Long, without a gap, letters and digits mixed: rather a key than a name or an address.</summary>
-    public static bool LooksLikeKey(string text) =>
-        text.Length is >= 20 and <= 4096 && !text.Contains("://", StringComparison.Ordinal) && !text.AsSpan().ContainsAnyExceptInRange('!', '~') && text.AsSpan().ContainsAnyInRange('0', '9') && text.Any(char.IsAsciiLetter);
 
     private void Move(int to)
     {
@@ -286,11 +235,11 @@ public sealed partial class Ui
         _caret = _mark = from + text.Length;
     }
 
-    /// <summary>Where the word before this place begins.</summary>
-    public static int WordLeft(string text, int at)
+    private int WordLeft()
     {
-        while (at > 0 && text[at - 1] == ' ') at--;
-        while (at > 0 && text[at - 1] != ' ') at--;
+        var at = _caret;
+        while (at > 0 && _edit[at - 1] == ' ') at--;
+        while (at > 0 && _edit[at - 1] != ' ') at--;
         return at;
     }
 
