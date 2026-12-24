@@ -7,8 +7,8 @@
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows | When you enter them |
 | Numbers of the race and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
-| Driver names | The same AI service | Only while *Tell it the names of drivers* is on. Off: car numbers |
-| Your voice | The service that listens for you | Only while you hold the talk button |
+| Driver names | The same AI service | Only while *Tell him the names of drivers* is on. Off: car numbers |
+| Your voice | The service that listens for you | Only while you hold the talk button, or speak a chat reply |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
 | New files in your Windows folder *Downloads* | Stay on your PC. The app looks for setups and lap files among them and gives your game a copy when you want that. Of the place they came from it keeps the name of the shop, never the address | While the app runs and you are not driving. Every Windows user decides for himself, and it can be switched off: *Setup*, *Shops* |
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
