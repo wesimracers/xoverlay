@@ -6,9 +6,14 @@ namespace Wsr.Core.Games;
 public readonly record struct HeightRange(float Low, float High, float Mean);
 
 /// <summary>One lap out of a telemetry file that the game wrote.</summary>
+/// <param name="Time">NaN when the lap was not driven from line to line, and when LMU does not count it.</param>
 /// <param name="Heights">Left front, right front, left rear, right rear, splitter.</param>
 /// <param name="SplitterDips">Separate moments below zero, -1 when unknown.</param>
-public sealed record RecordedLap(int Stint, int Number, float Time, bool OutLap, bool InLap, bool Complete, IReadOnlyList<HeightRange> Heights, int SplitterDips);
+public sealed record RecordedLap(int Stint, int Number, float Time, bool OutLap, bool InLap, bool Complete, IReadOnlyList<HeightRange> Heights, int SplitterDips)
+{
+    /// <summary>Thickness of the brake discs at the end of the lap in metres, left front, right front, left rear, right rear. Empty when the file does not say.</summary>
+    public IReadOnlyList<float> BrakeDiscs { get; init; } = [];
+}
 
 public sealed record RecordedSession(DateTimeOffset At, string Track, string Car, string Kind, IReadOnlyList<string> Files)
 {
