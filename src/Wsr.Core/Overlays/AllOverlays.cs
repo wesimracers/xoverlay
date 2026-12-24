@@ -7,7 +7,5 @@ public static class AllOverlays
     [
         new RelativeOverlay(),
         new RpmOverlay(),
-        new ChatOverlay(),
-        new HeartOverlay(),
     ];
 }
