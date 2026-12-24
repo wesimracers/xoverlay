@@ -17,9 +17,6 @@ internal static unsafe partial class SmallReader
     public static readonly (int Number, Guid Face) Button = (10000, new("FB377FBE-8EA6-46D5-9C73-6499642D3059")), Switch = (10015, new("94CF8058-9B8D-4AB9-8BFD-4CD0A33C8C70"));
     private static readonly Guid Client = new("FF48DBA4-60EF-4201-AA87-54103EEF594E"), ClientFace = new("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE");
 
-    public static readonly List<string> Trace = [];
-    private static int _depth;
-
     [LibraryImport("ole32")]
     private static partial int CoInitializeEx(nint reserved, uint kind);
 
@@ -80,9 +77,6 @@ internal static unsafe partial class SmallReader
     private static bool Walk(nint walker, nint element, Func<nint, HeardThing, bool> visit)
     {
         const int type = 30003, name = 30005, help = 30013, password = 30019, value = 30045;
-        Trace.Add($"{new string(' ', _depth)}> {Number(element, type)} {Text(element, name)}");
-        if (Trace.Count > 300) return true;
-        _depth++;
         if (visit(element, new HeardThing(Number(element, type), Text(element, name) ?? "", Text(element, value), Text(element, help) ?? "", Number(element, password) != 0))) return true;
         nint child = 0;
         ((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(walker, 4))(walker, element, &child);
@@ -95,7 +89,6 @@ internal static unsafe partial class SmallReader
             if (found) return true;
             child = next;
         }
-        _depth--;
         return false;
     }
 

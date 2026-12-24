@@ -63,7 +63,7 @@ internal sealed class SelfCheck
         Must("Clipboard", Clipboard);
         Must("Keys stay secret", Secret);
         Must("Screen reader", Reader);
-        Note("Screen reader in an open box", ReaderInOpenBox);
+        Must("Screen reader in an open box", ReaderInOpenBox);
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
@@ -247,10 +247,7 @@ internal sealed class SelfCheck
     {
         TabTo("Name");
         var window = MainWindow.Current!.Handle;
-        SmallReader.Trace.Clear();
-        List<HeardThing> heard = [];
-        try { heard = Beside(() => SmallReader.Listen(window)).FindAll(thing => thing.Name == "Name" || thing.Value == Name); }
-        finally { File.WriteAllLines("out/trace.txt", SmallReader.Trace); }
+        var heard = Beside(() => SmallReader.Listen(window)).FindAll(thing => thing.Name == "Name" || thing.Value == Name);
         Expect(heard is [{ Type: 50004, Name: "Name", Value: Name }], $"heard {In(heard)}");
         return "hears its name and what is in it";
     }
