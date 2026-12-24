@@ -74,8 +74,8 @@ public sealed class GeneralPage : Page
         }
         using (ui.Card("About"))
         {
-            ui.Paragraph("Free for everybody and open source (MIT licence). The engineer is an AI, and so are its voices.");
-            if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
+            ui.Value("Version", typeof(GeneralPage).Assembly.GetName().Version?.ToString(3) ?? "", help: "Free for everybody and open source (MIT licence). The engineer is an AI, and so are its voices.");
+            if (ui.Button("Project page", ButtonLook.Quiet)) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
             if (ui.More())
             {
                 if (ui.Row("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", 110, out var place)

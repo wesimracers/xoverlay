@@ -25,6 +25,7 @@ public sealed class ReplayReader : IGameReader
     private readonly RecordedKnowledge _knowledge = new();
     private readonly GameReport[] _reports = new GameReport[Frame.MaxReports];
     private RaceInputs? _given;
+    private bool _isRenamed;
     private int _part;
     private long _number, _due;
 
@@ -44,17 +45,28 @@ public sealed class ReplayReader : IGameReader
     }
 
     public RecordingAbout About { get; private set; } = new("", default, 0, Sim.None, 0);
+    /// <summary>The number that all its frames and facts get: its own, or that of the running session when this is an earlier part of it.</summary>
+    public long SessionId
+    {
+        get => _block.SessionId;
+        set => (_block.SessionId, _isRenamed) = (value, true);
+    }
     /// <summary>What the race state had learned before; for a replay in place of the knowledge store.</summary>
     public IKnowledge Knowledge => _knowledge;
     /// <summary>What the race state noticed when it was live, up to the block that is playing. To compare with a replay.</summary>
     public List<RaceEvent> Events { get; } = [];
     /// <summary>Pieces that could not be read.</summary>
     public int Damaged { get; private set; }
-    /// <summary>Our clock when the recording was made, at its last frame.</summary>
+    /// <summary>Our clock when the recording was made, and the time of day, at its last frame.</summary>
     public double EndClock => _parts.FindLast(part => part.Kind == PartKind.Frames).Clock;
+    public DateTimeOffset EndedAt => About.At.AddSeconds(EndClock - About.Clock);
     /// <summary>Session time of the last frame, and of the one that is read next (NaN at the end).</summary>
     public double EndSessionTime => _parts.FindLast(part => part.Kind == PartKind.Frames).SessionTime;
     public double NextSessionTime => _block.NextSessionTime;
+    /// <summary>Number of the frame that is read next. Those that were left out count too.</summary>
+    public long NextNumber => _number;
+    /// <summary>So many bytes of the file are good. What follows was cut off.</summary>
+    public long GoodBytes => _parts.Count == 0 ? 0 : _parts[^1].End;
 
     /// <summary>Frames come when they came in the race, late ones at once.</summary>
     public bool RealTime { get; set; }
@@ -76,7 +88,7 @@ public sealed class ReplayReader : IGameReader
         var (reports, marked) = (0, false);
         do
         {
-            _block.Read(frame);
+            _block.Read(frame, whole: !(_block.LaterClock < earliest));
             _number++;
             for (var i = 0; i < frame.ReportCount && reports < _reports.Length; i++) _reports[reports++] = frame.Reports[i];
             marked |= frame.Player.DriverMark;
@@ -85,7 +97,7 @@ public sealed class ReplayReader : IGameReader
         while (_block.NextClock < earliest);
         (frame.ReportCount, frame.Player.DriverMark) = (reports, marked);
         _reports.AsSpan(0, reports).CopyTo(frame.Reports);
-        while (_infos.TryPeek(out var info) && info.First < _number) Info = _infos.Dequeue().Info;
+        while (_infos.TryPeek(out var info) && info.First < _number) Info = _infos.Dequeue().Info with { SessionId = SessionId };
         // Late frames are handed over at once, but never more than a quarter of a second of them.
         _due = Math.Max(_due == 0 ? now : _due, now - (Stopwatch.Frequency / 4)) + (long)(Math.Clamp(_block.NextClock - frame.Clock, 0, LongestWait) * Stopwatch.Frequency);
         return ReadResult.Fresh;
@@ -98,24 +110,55 @@ public sealed class ReplayReader : IGameReader
     public void JumpTo(double sessionTime)
     {
         var target = _parts.FindIndex(part => part.Kind == PartKind.Frames && part.SessionTime >= sessionTime);
-        if (target < 0) target = _parts.Count;
+        GoTo(target < 0 ? _parts.Count : target);
+        var passed = new Frame();
+        while (_block.NextSessionTime < sessionTime)
+        {
+            _block.Read(passed, whole: false);
+            _number++;
+            if (_block.IsRead) ReadAhead();
+        }
+    }
+
+    public void Rewind() => GoTo(0);
+
+    /// <summary>Goes on with this piece. Texts from before it still count.</summary>
+    private void GoTo(int target)
+    {
         _block.Clear();
         _infos.Clear();
         _inputs.Clear();
         Events.Clear();
-        (Info, _given, _due) = (RaceInfo.Empty, null, 0);
+        (Info, _given, _due, _number, Damaged) = (RaceInfo.Empty, null, 0, 0, 0);
         for (_part = 0; _part < target; _part++)
             if (_parts[_part].Kind != PartKind.Frames) Take(_parts[_part]);
         ReadAhead();
-        var passed = new Frame();
-        while (_block.NextSessionTime < sessionTime) Skip();
+    }
 
-        void Skip()
+    /// <summary>
+    /// Fills the frame with the last one and gives the facts of that moment, then goes back to the first one. Null when there is
+    /// none. Pieces at the end that cannot be read, because the PC went off while they were written, are left out from now on.
+    /// </summary>
+    public RaceInfo? ReadEnd(Frame frame)
+    {
+        RaceInfo? facts = null;
+        while (facts is null && _parts.FindLastIndex(part => part.Kind == PartKind.Frames) is >= 0 and var last)
         {
-            _block.Read(passed);
-            _number++;
-            if (_block.IsRead) ReadAhead();
+            GoTo(last);
+            if (_block.IsRead) _parts.RemoveRange(last, _parts.Count - last);
+            while (Read(frame) == ReadResult.Fresh) facts = Info;
         }
+        Rewind();
+        return facts;
+    }
+
+    /// <summary>Takes in what was written since the file was opened. False when there is nothing new.</summary>
+    public bool LookForMore()
+    {
+        var more = RecordingFile.Parts(_file, GoodBytes);
+        _parts.AddRange(more);
+        ReadAhead();
+        return more.Count > 0;
     }
 
     /// <summary>
@@ -160,7 +203,7 @@ public sealed class ReplayReader : IGameReader
             {
                 case PartKind.About:
                     About = RecordingFile.ValueOf(part, RecordingJson.Default.RecordingAbout);
-                    _block.SessionId = About.SessionId;
+                    if (!_isRenamed) _block.SessionId = About.SessionId;
                     break;
                 case PartKind.Info: _infos.Enqueue((part.First, RecordingFile.ValueOf(part, RecordingJson.Default.RaceInfo))); break;
                 case PartKind.Inputs: _inputs.Enqueue((part.First, RaceInputs.FromText(RecordingFile.TextOf(part)))); break;

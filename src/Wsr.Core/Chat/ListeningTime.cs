@@ -17,8 +17,8 @@ internal static class ListeningTime
         if (race.Session.Phase == SessionPhase.Formation || (race.Session.IsRace && race.Session.TimeGone < StartOfRace) || race.Finish.LastLap) return 0;
         if (race.Track.Busy || race.Traffic.Beside is not (SideBySide.Clear or SideBySide.Unknown) || (race.Frame.Flags & (TrackFlags.Yellow | TrackFlags.Blue)) != 0) return 0;
         if (IsClose(race.Relative.Ahead) || IsClose(race.Relative.Behind)) return 0;
-        // It ends a moment before he brakes. Unknown until the track is learned: better silent than in a braking zone.
-        return race.Track.NextQuiet(0) is { StartsIn: 0 } now ? now.Seconds : 0;
+        // Unknown until the track is learned: better silent than in a braking zone.
+        return float.IsNaN(race.Track.SecondsToBraking) ? 0 : race.Track.SecondsToBraking;
     }
 
     private static bool IsClose(ReadOnlySpan<RelativeRow> cars) => cars.Length > 0 && Math.Abs(cars[0].Interval) < CloseCar;
