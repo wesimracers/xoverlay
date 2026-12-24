@@ -22,8 +22,10 @@ internal sealed unsafe class Worker : IWorker, IDisposable
 
     public Worker()
     {
-        _thread = new Thread(Work) { Name = "worker", IsBackground = true, Priority = ThreadPriority.Lowest };
+        _thread = new Thread(Work) { Name = "worker", IsBackground = true };
+        // Only now the lowest priority: starting waits for the first step of the new thread, and on a busy PC that would come seconds later.
         _thread.Start();
+        Hurry(false);
     }
 
     /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
@@ -42,6 +44,8 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         _jobs.Enqueue(job);
         _wake.Set();
     }
+
+    public void Hurry(bool on) => _thread.Priority = on ? ThreadPriority.Normal : ThreadPriority.Lowest;
 
     private void Work()
     {
@@ -78,8 +82,8 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     /// <summary>Finishes what is waiting: the last jobs hold what the whole session has taught. Now somebody waits for them.</summary>
     public void Dispose()
     {
+        Hurry(true);
         _stop = true;
-        _thread.Priority = ThreadPriority.Normal;
         _wake.Set();
         if (_thread.Join(LongestEnd)) _wake.Dispose();
     }

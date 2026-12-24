@@ -61,6 +61,7 @@ public sealed class RaceNightTests
             var began = Stopwatch.GetTimestamp();
             using var worker = new Worker();
             var started = Stopwatch.GetElapsedTime(began).TotalSeconds;
+            worker.Hurry(true);
             using var found = new ManualResetEventSlim();
             worker.Run(found.Set);
             found.Wait();
