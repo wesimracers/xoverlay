@@ -16,7 +16,7 @@ public sealed partial class Radio
     private const double LongestPress = 60;
     /// <summary>A little longer than the services are patient themselves.</summary>
     private const double LongestWaitForWords = 16;
-    private const int MostNames = 40, NoteRate = 16_000;
+    private const int MostNames = 20, NoteRate = 16_000;
 
     private Press? _press;
     /// <summary>How often he has pressed. What he wanted to know before the last time is of no interest any more.</summary>
@@ -196,6 +196,7 @@ public sealed partial class Radio
             var why = await line.Open(news => Happened(line, news));
             if (_link == line) _link = null;
             if (why is not null) Lost(line, why);
+            else _lineLostAt = double.NegativeInfinity;
         });
         return line;
     }
@@ -208,18 +209,20 @@ public sealed partial class Radio
         _closing = line.Ended;
     }
 
-    /// <summary>What a recogniser would not expect. On the race thread.</summary>
+    /// <summary>What a recogniser would not expect: corners, classes, and of the rivals those who are nearest to him. On the race thread.</summary>
     private IReadOnlyList<string> Names(RaceState race)
     {
         var words = new List<string>();
+        var rivals = new List<(int Away, string Name)>();
         foreach (var corner in race.Track.Corners) if (corner.Name.Length > 0) words.Add(corner.Name);
         foreach (var driver in race.Info.Drivers)
         {
             if (driver is not { IsPaceCar: false, IsSpectator: false }) continue;
             if (driver.ClassName.Length > 0 && !words.Contains(driver.ClassName)) words.Add(driver.ClassName);
-            if (_setup.Rules.Names && words.Count < MostNames && race.SameClass(driver.CarIndex, race.Me)) words.Add(driver.Name);
+            if (_setup.Rules.Names && driver.CarIndex != race.Me && race.SameClass(driver.CarIndex, race.Me))
+                rivals.Add((Math.Abs(race.Frame.Cars[driver.CarIndex].ClassPosition - race.Frame.PlayerCar.ClassPosition), driver.Name));
         }
-        return words;
+        return [.. words, .. rivals.OrderBy(rival => rival.Away).Select(rival => rival.Name).Take(MostNames)];
     }
 
     private void Happened(Link line, LiveVoiceEvent news)
@@ -256,7 +259,8 @@ public sealed partial class Radio
     /// <summary>The line is gone for good, with whatever was on its way.</summary>
     private void Lost(Link line, AiError why)
     {
-        _lineLostAt = Now;
+        // What does not pass by itself is tried again when he talks, or when he changes something.
+        _lineLostAt = why.Retryable ? Now : double.PositiveInfinity;
         if (_question is { Id.Length: 0 } question && question.Line == line) NotHeard(question, why);
         // What is on the air, and an answer that still waits for it.
         else foreach (var speech in (Speech?[])[_onAir, _question?.Speech]) if (speech is { Owed: > 0 } && speech.Line == line) ByOthers(speech, why);

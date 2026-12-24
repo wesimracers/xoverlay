@@ -170,6 +170,34 @@ public sealed class TalkVoiceTests
         }
     }
 
+    /// <summary>Over the line of a voice that says exactly what it is given the first sound is there before a whole clip could be.</summary>
+    [Fact]
+    public void What_nobody_could_foresee_goes_over_the_open_line_of_an_exact_voice()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.Voice.Exact, stage.Voice.Bills) = (true, false));
+        stage.Radio.Tick();
+        stage.Run(1);
+        var since = stage.Now;
+        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+        stage.UntilSilent();
+        Assert.InRange(stage.Speaker.Words[0].At - since, stage.Voice.Begins, stage.Voice.Begins + 0.1);
+        Assert.Empty(stage.Windows.Made);
+
+        // Later than the moment allows: Windows says it, once and as a whole, and nobody speaks of a fault.
+        stage.Voice.Begins = 5;
+        stage.Radio.Say(new Call("gap.behind", stage.Facts));
+        stage.UntilSilent();
+        Assert.Equal(2, stage.Speaker.Said.Count);
+        Assert.Equal([stage.Speaker.Said[1]], stage.Windows.Made);
+        Assert.Null(stage.Radio.VoiceFault);
+
+        // And the next one goes over the line again.
+        stage.Voice.Begins = 0.2;
+        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+        stage.UntilSilent();
+        Assert.Equal((3, 1, 1), (stage.Speaker.Said.Count, stage.Windows.Made.Count, stage.Voice.Sessions.Count));
+    }
+
     [Fact]
     public void A_shorter_form_than_the_prepared_one_is_said_as_it_is()
     {
