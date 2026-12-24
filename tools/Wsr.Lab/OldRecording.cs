@@ -82,7 +82,7 @@ internal sealed class OldRecording(string path)
         _info = new RaceInfo
         {
             Sim = Sim.IRacing, Version = _info.Version + 1, Drivers = drivers, Sessions = sessions,
-            Track = new TrackInfo { Key = KeyOf(meta), Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
+            Track = new TrackInfo { Key = KeyOf(meta), Name = Text(weekend, "TrackDisplayName") is { Length: > 0 } shown ? shown : Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
             PlayerCar = new PlayerCarInfo { Path = me < 0 ? "" : drivers[me]?.CarPath ?? "", Name = me < 0 ? "" : drivers[me]?.CarName ?? "" },
         };
     }
