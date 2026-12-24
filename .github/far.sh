@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)|Elapsed" | sort -u | head -30; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L track out/track.png dry; $L track out/lmu.png lmu; $L overlays out/busy.png scene=busy
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false --filter FullyQualifiedName~ReviewBill 2>&1 | tail -60; dotnet run --project tools/Wsr.Lab -c Release --no-build -- bill demo:busy other=all; dotnet run --project tools/Wsr.Lab -c Release --no-build -- bill demo:busy

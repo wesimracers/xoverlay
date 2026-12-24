@@ -307,12 +307,8 @@ public sealed class MemoryRecordingTests : IDisposable
         var live = new Live(_folder, Small);
         live.Run(100, 0.1);        // no End: the app has crashed
         var cut = Path.Combine(_folder, "cut.wsr");
-        using (var written = new FileStream(OnlyFile(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-        {
-            var bytes = new byte[written.Length];
-            written.ReadExactly(bytes);
-            File.WriteAllBytes(cut, bytes[..^500]);
-        }
+        var bytes = File.ReadAllBytes(OnlyFile());
+        File.WriteAllBytes(cut, bytes[..^500]);
         using var replay = new ReplayReader(cut);
         Assert.InRange(Play(replay).Now, 88, 97);
         live.Recorder.Dispose();
