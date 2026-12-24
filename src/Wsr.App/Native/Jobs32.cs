@@ -23,7 +23,7 @@ internal struct JobLimits
 /// </summary>
 internal sealed partial class Job : IDisposable
 {
-    private readonly nint _job;
+    private nint _job;
 
     public unsafe Job()
     {
@@ -41,8 +41,10 @@ internal sealed partial class Job : IDisposable
 
     public void Dispose()
     {
+        if (_job == 0) return;
         TerminateJobObject(_job, 1);
         CloseHandle(_job);
+        _job = 0;
     }
 
     [LibraryImport("kernel32", EntryPoint = "CreateJobObjectW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]

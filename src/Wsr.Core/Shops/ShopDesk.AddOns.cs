@@ -23,11 +23,11 @@ public interface IAddOnRunner
 public sealed partial class ShopDesk
 {
     private const int MostLines = 200, LongestLine = 300;
-    /// <summary>Seconds without a game before one is started: between two races nobody wants a browser in the background.</summary>
-    private const double Quiet = 120;
+    /// <summary>Seconds without a game before one is started: between two races nobody wants a browser in the background. And seconds between two questions whether a game runs, as long as no add-on does.</summary>
+    private const double Quiet = 120, Patience = 5;
     private static readonly TimeSpan TryAgain = TimeSpan.FromHours(2), Days = TimeSpan.FromDays(2);
     private volatile IReadOnlyList<AddOn> _addOns = [];
-    private double _quietSince = double.NaN;
+    private double _quietSince = double.NaN, _askAgainAt;
     /// <summary>Names and times of the folders when they were read.</summary>
     private string _foldersRead = "";
 
@@ -50,7 +50,8 @@ public sealed partial class ShopDesk
 
     private void CheckAddOns(Func<bool> game)
     {
-        if (_running is null && _view.AddOns.Count == 0) return;
+        if (_running is null && (_view.AddOns.Count == 0 || Clock < _askAgainAt)) return;
+        _askAgainAt = Clock + Patience;
         var gameRuns = game();
         if (gameRuns) _quietSince = double.NaN;
         else if (double.IsNaN(_quietSince)) _quietSince = Clock;

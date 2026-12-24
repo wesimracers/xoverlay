@@ -168,7 +168,8 @@ public sealed partial class ShopDesk : IDisposable
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Log.Error("looking into the downloads", error);
+            // Without the message: it can hold the name of a setup.
+            Log.Warn($"looking into the downloads failed: {error.GetType().Name}");
         }
         finally
         {

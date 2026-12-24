@@ -26,6 +26,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     /// <summary>The same name with another content is a newer version, but not on the same evening: then it is for another series.</summary>
     private static readonly TimeSpan NewVersion = TimeSpan.FromHours(12);
     private static readonly TimeSpan LongestWait = TimeSpan.FromDays(60);
+    /// <summary>In the list of what was put in place.</summary>
+    private const int MostEntries = 200;
 
     /// <summary>Names in the driver's own short way instead of those of the shop.</summary>
     public bool ShortNames { get; set; }
@@ -237,6 +239,9 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         batch.At = Now;
         batch.Files.Add(file);
         if (!now.Contains(batch)) now.Add(batch);
+        // What was kept for undo goes with its entry.
+        for (; book.Placed.Count > MostEntries; book.Placed.RemoveAt(0))
+            foreach (var old in book.Placed[0].Files.Where(old => old.Before.Length > 0)) SafeFile.Patiently(() => File.Delete(PathOf(old)));
 
         bool Fits(PlacedBatch other) => (other.Folder, other.Shop, other.AddOn, other.Car) == (folder, item.Shop, addOn, item.Car);
     }

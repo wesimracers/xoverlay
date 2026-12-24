@@ -75,8 +75,6 @@ public sealed class AddOnNote
 /// <summary>Everything the app remembers about downloaded setups. It belongs to one Windows user: his downloads, his documents.</summary>
 public sealed class SorterBook
 {
-    private const int MostBatches = 200;
-
     public List<PlacedBatch> Placed = [];
     public List<WaitingBatch> Waiting = [];
     /// <summary>Files in the downloads that have been dealt with, by name, with size and time. Null = never looked, then everything that is there now is old.</summary>
@@ -95,11 +93,7 @@ public sealed class SorterBook
 
     public static SorterBook Load(string folder) => SafeFile.Read(PathIn(folder), bytes => JsonSerializer.Deserialize(bytes, SorterJson.Default.SorterBook)) ?? new SorterBook();
 
-    public void Save(string folder)
-    {
-        if (Placed.Count > MostBatches) Placed.RemoveRange(0, Placed.Count - MostBatches);
-        SafeFile.Write(PathIn(folder), JsonSerializer.SerializeToUtf8Bytes(this, SorterJson.Default.SorterBook));
-    }
+    public void Save(string folder) => SafeFile.Write(PathIn(folder), JsonSerializer.SerializeToUtf8Bytes(this, SorterJson.Default.SorterBook));
 }
 
 [JsonSourceGenerationOptions(IncludeFields = true, WriteIndented = true, RespectNullableAnnotations = true)]

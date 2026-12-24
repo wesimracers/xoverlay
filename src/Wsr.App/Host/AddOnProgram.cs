@@ -13,14 +13,15 @@ namespace Wsr.App.Host;
 internal sealed class AddOnProgram : IAddOnRunner
 {
     private const int LongestLine = 2000;
-    private const string Marked = "Windows holds this program back, because it was downloaded. If you trust it, open the properties of the zip, tick \"Unblock\" and unpack it again.";
 
     public async Task<AddOnEnd> RunAsync(AddOn addOn, string work, byte[] input, Action<string> line, CancellationToken stop)
     {
         const int notInstalled = 9009;
+        const string marked = "Windows holds this program back, because it was downloaded. If you trust it, open the properties of the zip, tick \"Unblock\" and unpack it again.";
+        var missing = new AddOnEnd(-1, $"{addOn.Runs} is not installed on this PC, and this add-on needs it.");
         var start = Path.Combine(addOn.Folder, addOn.Start);
-        if (Command(addOn.Runs, start) is not var (program, arguments)) return new AddOnEnd(-1, $"{addOn.Runs} is not installed on this PC, and this add-on needs it.");
-        if (addOn.Runs == "Windows" && IsMarked(start)) return new AddOnEnd(-1, Marked);
+        if (Command(addOn.Runs, start) is not var (program, arguments)) return missing;
+        if (addOn.Runs == "Windows" && IsMarked(start)) return new AddOnEnd(-1, marked);
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo(program, arguments)
@@ -30,31 +31,48 @@ internal sealed class AddOnProgram : IAddOnRunner
                 Environment = { ["PYTHONDONTWRITEBYTECODE"] = "1", ["PYTHONUTF8"] = "1", ["PYTHONUNBUFFERED"] = "1" },
             },
         };
-        var isHeldBack = false;
+        var isRefused = false;
         try
         {
             stop.ThrowIfCancellationRequested();
             using var box = new Job();
             process.Start();
-            box.Add(process.Handle);
+            Put(process, box);
             var reading = Task.WhenAll(ReadAsync(process.StandardOutput, Hear), ReadAsync(process.StandardError, Hear));
-            await GiveAsync(process, input).ConfigureAwait(false);
-            await process.WaitForExitAsync(stop).ConfigureAwait(false);
-            // What it has started may still hold on to its output, and would let us wait forever.
-            box.Dispose();
-            await reading.ConfigureAwait(false);
+            try
+            {
+                await GiveAsync(process, input).ConfigureAwait(false);
+                await process.WaitForExitAsync(stop).ConfigureAwait(false);
+            }
+            finally
+            {
+                // What it has started may still hold on to its output, and would let us wait for ever.
+                box.Dispose();
+                await reading.ConfigureAwait(false);
+            }
         }
         catch (Win32Exception)
         {
             return new AddOnEnd(-1, "Windows did not let it start. A virus scanner may be the reason.");
         }
-        return isHeldBack ? new AddOnEnd(-1, Marked) : process.ExitCode == notInstalled ? new AddOnEnd(-1, $"{addOn.Runs} is not installed on this PC, and this add-on needs it.") : new AddOnEnd(process.ExitCode);
+        return isRefused ? new AddOnEnd(-1, IsMarked(start) ? marked : "The rules of this PC do not allow PowerShell scripts, and this add-on is one.") : process.ExitCode == notInstalled ? missing : new AddOnEnd(process.ExitCode);
 
         void Hear(string text)
         {
-            // PowerShell says this when it refuses a script that was downloaded, or every script by a rule of the company.
-            isHeldBack |= addOn.Runs == "PowerShell" && text.Contains("FullyQualifiedErrorId : UnauthorizedAccess", StringComparison.Ordinal);
+            isRefused |= addOn.Runs == "PowerShell" && text.Contains("FullyQualifiedErrorId : UnauthorizedAccess", StringComparison.Ordinal);
             line(text);
+        }
+    }
+
+    private static void Put(Process process, Job box)
+    {
+        try
+        {
+            box.Add(process.Handle);
+        }
+        catch (Win32Exception) when (process.HasExited)
+        {
+            // It was quicker than we are.
         }
     }
 
