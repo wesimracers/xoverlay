@@ -32,6 +32,8 @@ internal enum Subject : ulong
     Lacking = 0x400_0000_0000,
     /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
     Target = 0x4_0000_0000_0000,
+    /// <summary>How long ago something has happened: these seconds are no gap.</summary>
+    Ago = 0x2_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
     /// <summary>A path with a word nobody has explained here, or a number of the driver's own order: it can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
@@ -45,7 +47,8 @@ internal enum Claim : ulong
     Closing = 1, Growing = 2, Steady = 4, Gaining = 8, Losing = 0x10,
     MeFaster = 0x20, HimFaster = 0x40, Equal = 0x80, FasterNow = 0x100, SlowerNow = 0x200,
     Drying = 0x400, Wetter = 0x800, SteadyTrack = 0x1000,
-    Raining = 0x2000, RainOver = 0x4000,
+    /// <summary>It rains or it will; it has stopped or it will not; it rains at this moment.</summary>
+    Raining = 0x2000, RainOver = 0x4000, RainsNow = 0x4_0000_0000_0000,
     TrackDry = 0x8000, TrackWet = 0x1_0000,
     ShortNow = 0x2_0000, Enough = 0x4_0000,
     BoxNow = 0x8_0000, StayOut = 0x10_0000,
@@ -88,7 +91,7 @@ internal static class Meaning
     /// <summary>Claims that exclude each other. The first is the one that depends on which car is meant.</summary>
     public static readonly Claim[] Opposites =
     [
-        Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
+        Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver | Claim.RainsNow,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets,
         Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
         Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater,
@@ -111,7 +114,7 @@ internal static class Meaning
         ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
-        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
+        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["ends"] = Subject.Closes, ["least"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier, ["ago"] = Subject.Ago,
     }.ToFrozenDictionary();
 
     /// <summary>Words of a path that add nothing: units, and what the kind already says.</summary>
@@ -119,7 +122,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result", "bill", "lane",
+        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result", "bill", "lane", "may", "be", "gone",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -127,14 +130,14 @@ internal static class Meaning
     {
         ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
         ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
-        ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
+        ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining | Claim.RainsNow, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
         ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
         ["track very wet"] = Claim.TrackWet, ["track extremely wet"] = Claim.TrackWet, ["enough yes"] = Claim.Enough, ["enough no"] = Claim.ShortNow, ["call box"] = Claim.BoxNow, ["call stay out"] = Claim.StayOut,
         ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow,
         ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks | Claim.Softs, ["tyre medium"] = Claim.Slicks | Claim.Mediums, ["tyre hard"] = Claim.Slicks | Claim.Hards, ["tyre wet"] = Claim.Wets,
         ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
-        ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
+        ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
         ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry,
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
@@ -154,7 +157,8 @@ internal static class Meaning
         foreach (var word in Parts(words))
             if (Words.TryGetValue(word, out var known)) subject |= known;
             else if (!Plain.Contains(word)) subject |= Subject.Unknown;
-        return subject;
+        // Of an event that is all there is to know: whose it was stands in its words. And "nobody_behind" is no car behind.
+        return subject.HasFlag(Subject.Ago) ? Subject.Ago : subject.HasFlag(Subject.Unknown) ? subject & ~Who : subject;
     }
 
     /// <summary>What this fact proves about direction, order and conditions.</summary>
@@ -174,7 +178,7 @@ internal static class Meaning
         if (fact.Kind is FactKind.Laps or FactKind.Litres or FactKind.Percent or FactKind.Share && subject.HasFlag(Subject.Spare)) proven |= Claim.Enough;
         if (fact.Kind == FactKind.Places && fact.Value > 0) proven |= subject.HasFlag(Subject.Gained) ? Claim.PlacesGained : subject.HasFlag(Subject.Lost) ? Claim.PlacesLost : Claim.None;
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
-        if (subject.HasFlag(Subject.Rain) && fact.Kind == FactKind.Minutes) proven |= Claim.Raining;
+        if (fact.Kind == FactKind.Minutes && (subject & ~Subject.Opens) == Subject.Rain) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
         if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;

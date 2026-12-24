@@ -75,7 +75,7 @@ es-ES any  Aún no tengo la diferencia con el de delante.
 es-419 any  Aún no tengo la diferencia con el de adelante.
 
 [answer.gap-behind] 1
-? me.is_last=yes
+? me.nobody_behind=yes
 en    any  Nobody behind you in your class.
 pt-BR any  Ninguém atrás de você na classe.
 pt-PT any  Ninguém atrás de ti na classe.
@@ -189,6 +189,10 @@ pt-PT any  Ainda não tenho a tua posição.
 es    any  Aún no tengo tu posición.
 
 [answer.last-lap] 1
+? me.last_lap_time me.last_lap_counts=no
+en    any  Last lap, {me.last_lap_time}, but it doesn't count.
+pt    any  Última volta, {me.last_lap_time}, mas não conta.
+es    any  Última vuelta, {me.last_lap_time}, pero no cuenta.
 ? me.last_lap_time
 en    calm  Last lap, {me.last_lap_time}. | Last lap, {me.last_lap_time}. Your best is {me.best_lap_time}.
 en    warm  Last lap was a {me.last_lap_time}. | Last lap was a {me.last_lap_time}, your best is {me.best_lap_time}.
@@ -456,6 +460,11 @@ pt    any  Não tenho informação do tempo.
 es    any  No tengo datos del tiempo.
 
 [answer.forecast] 1
+? weather.rain=yes weather.rain_ends_in_min
+en    any  I think the rain goes on for {weather.rain_ends_in_min}.
+pt-BR any  Acho que ainda chove por {weather.rain_ends_in_min}.
+pt-PT any  Acho que ainda chove durante {weather.rain_ends_in_min}.
+es    any  Creo que seguirá lloviendo {weather.rain_ends_in_min}.
 ? weather.rain_in_min
 en    any  I think rain is coming in {weather.rain_in_min}. | I think rain is coming in {weather.rain_in_min}. Chance is {weather.rain_chance_pct}.
 pt-BR any  Acho que chove em {weather.rain_in_min}. | Acho que chove em {weather.rain_in_min}. A chance é de {weather.rain_chance_pct}.
@@ -465,6 +474,16 @@ es    any  Creo que lloverá en {weather.rain_in_min}. | Creo que lloverá en {w
 en    any  No rain in the forecast.
 pt    any  Sem chuva na previsão.
 es    any  Sin lluvia en la previsión.
+? weather.rain=yes weather.rain_for_at_least_min
+en    any  I think it rains for at least {weather.rain_for_at_least_min}.
+pt-BR any  Acho que ainda chove por pelo menos {weather.rain_for_at_least_min}.
+pt-PT any  Acho que ainda chove durante pelo menos {weather.rain_for_at_least_min}.
+es    any  Creo que seguirá lloviendo al menos {weather.rain_for_at_least_min}.
+? weather.rain_chance_pct
+en    any  The chance of rain is {weather.rain_chance_pct} at most. | As far as the forecast goes, the chance of rain is {weather.rain_chance_pct} at most.
+pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo. | Até onde vai a previsão, a chance de chuva é de {weather.rain_chance_pct} no máximo.
+pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo. | Até onde vai a previsão, a probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
+es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo. | Hasta donde llega la previsión, la probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
@@ -550,7 +569,7 @@ en    any  That's {behind.car}. | That's {behind.car}, {behind.gap_s} behind.
 pt    any  É o {behind.car}. | É o {behind.car}, {behind.gap_s} atrás.
 es-ES any  Es el {behind.car}. | Es el {behind.car}, {behind.gap_s} por detrás.
 es-419 any  Es el {behind.car}. | Es el {behind.car}, {behind.gap_s} atrás.
-? me.is_last=yes
+? me.nobody_behind=yes
 en    any  There's nobody behind in your class.
 pt-BR any  Não tem ninguém atrás de você na classe.
 pt-PT any  Não há ninguém atrás de ti na classe.

@@ -174,8 +174,10 @@ right-side = right
 worst = worst | most worn | weakest | lowest | most used
 chance = chance~ | odds | likely | probability | percent sure | percent likely | confidence
 opens = no earlier | open~ | from #lap | from lap # | earliest | starts
-closes = window * clos~ | closes | latest
+closes = window * clos~ | closes | latest | rain * stop~ | rain * end | rain * ends | rain * goes on | rain * go on | rain * last | rain * lasts | rain * until | rain * clear~ | rain * eases
+  | rain~ for another | rain~ for the next | rain~ for at least | rain~ for #min | stop~ raining | keep~ raining | how long * rain~ | until when * rain | #min of rain | #min more rain | more rain for
 later = later | deeper
+ago = ago | # earlier | since
 earlier = earlier | sooner | too early | early
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -209,9 +211,10 @@ my-pace-steady = your pace is steady | your pace is stable | your pace is consis
 equal = same pace | equal pace | matching | level on pace | evenly matched | even on pace | nothing in it | @ * your pace
 drying = drying | drying out | dries out | drier | getting dry | dry line | coming to you dry | track * getting dry | track * drying | nearly dry | track * nearly dry | track * almost dry
 wetter = wetter | getting wet | more water | getting worse | track * getting wet | track * getting wetter
+rains-now = it is raining | raining now | raining right now | raining at the moment | still raining | already raining
 raining = rain | raining | rains | drizzle | drizzling | shower~ | spitting
 rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone | no rain | no sign of rain | no rain expected | no rain in the forecast | dry forecast
-track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry
+track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry | it is dry | dry now | still dry
 track-wet = track is wet | track * wet | wet track | damp | wet out there | standing water | soaked | greasy | conditions are wet
 short-now = short | not enough | run out | runs out | run dry | runs dry | will not make | do not make | can not make | does not make | not going to make | below the finish | not to the end
 enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it
@@ -231,7 +234,7 @@ wets = wets | wet tyre~ | rain tyre~ | inters | intermediate~
 places-gained = gained * place~ | gain~ # place~ | place~ up | place~ gained | up # place~ | moved up | picked up * place~ | made up * place~ | made # place~ | gained position | up to #place | took a place | you passed
 places-lost = lost * place~ | place~ down | place~ lost | down # place~ | dropped * place~ | dropped to #place | lost position | down to #place | moved down | fell to #place
 leading = you lead | you are leading | in the lead | you are the leader | leading the class | leading the race | you are out front | you have the lead | we lead | we are leading | still leading
-final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | white flag | last one $ | one more lap to the flag | it is the last lap | last lap of the race
+final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race
 caution = safety car | full course yellow | caution | pace car | fcy | full course caution | neutralised
 yellow = yellow | yellows | yellow flag~
 red-flag = red flag~
@@ -268,7 +271,7 @@ range-word = to | and | or
 of = of | out-of
 with = with
 between = between=in
-the = the | your | his | those | these | last | next | other | all
+the = the | another | your | his | those | these | last | next | other | all
 
 # The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
 # lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
