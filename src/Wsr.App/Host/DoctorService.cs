@@ -43,7 +43,8 @@ internal sealed class DoctorService : IAppService
         var data = app.Folders;
         Add(() => [Checks.Game(loop.Status.Problem)]);
         Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never)]);
-        Add(() => Checks.SharedData(data.Problem, data.Ahead));
+        Add(() => [data.Problem.Length == 0 ? null : new Finding(true, "The shared data is closed", data.Problem, "General")]);
+        Add(() => [data.Ahead is null ? null : new Finding(false, $"Somebody who shares your setup has version {data.Ahead}", "Update too. An older version loses settings that it does not know.", UpdatesPage.Name)]);
         Add(() => [Checks.Drive(Path.GetPathRoot(data.Data)!.TrimEnd('\\'), FreeBytes(data.Data))]);
         Add(() => [Checks.Power(PowerNow())]);
         Add(() => [Checks.Monitors(_settings, app.Overlays, _screens), Checks.Controllers([.. _missing.Select(NameOf)], loop.Status.Connected)]);
@@ -59,16 +60,15 @@ internal sealed class DoctorService : IAppService
 
     string IAppService.Page => UpdatesPage.Name;
 
-    private bool RaceIsOn => _loop.Status is { Connected: true, Driving: true, Racing: true };
-
     public CheckUp Result => _result ?? CheckUp.Fine;
 
-    public ServiceState State => _result is { } result ? new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short)
-        : RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
-        : new(ServiceHealth.Waiting, "Not looked yet.");
+    public ServiceState State => _result is not { } result ? new(ServiceHealth.Waiting, "Not looked yet.") : new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Line);
 
     /// <summary>Another check, before the app starts. It runs on the background thread and must not wait for anything.</summary>
     public void Add(Func<IEnumerable<Finding?>> check) => _checks.Add(check);
+
+    /// <summary>Something has changed that the user expects to see.</summary>
+    public void LookSoon() => _looked = double.NegativeInfinity;
 
     /// <summary>Comes after every change of the settings, and also when a monitor comes or goes.</summary>
     public void Apply(AppSettings settings) => (_settings, _screens) = (settings, Screens.All());
@@ -79,10 +79,8 @@ internal sealed class DoctorService : IAppService
     {
         var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         var status = _loop.Status;
-        // What was found on the grid says nothing about the race, and nothing about the time after it.
-        if (RaceIsOn) _result = null;
         // After a crash of the game the other facts are those of its last moment.
-        if (RaceIsOn || status is { Connected: true, Moving: true }) return;
+        if (status.Connected && (status.Moving || (status.Driving && status.Racing))) return;
         // In the first second no part has said yet how it is.
         if (_looking || _app.Status.Parts.Count == 0 || now - _looked < (status.Connected || MainWindow.Current is not null ? Soon : Later)) return;
         (_looking, _looked) = (true, now);
