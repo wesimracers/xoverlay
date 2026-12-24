@@ -140,6 +140,25 @@ public sealed class ViewsMapTests
         Assert.Contains(map.Commands.ToArray(), command => command.Kind == DrawKind.Shape && command.Color == Theme.Standard.Caution);
     }
 
+    /// <summary>The whole way: five cars on their first dry tyres lose time in one place, and that place is blue on the map that the driver's own laps have drawn.</summary>
+    [Fact]
+    public void A_corner_that_stays_wet_is_blue()
+    {
+        var stage = new ViewsStage(639, new DemoScript
+        {
+            Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+            Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 5)], Formation = 10, RaceSeconds = 1000, Player = 1, Seed = 31, Weather = [new(0, 5, 0.3f), new(200, 4, 0.1f), new(420, 3, 0), new(900, 2, 0)],
+            Plants = [.. Enumerable.Range(2, 5).Select(car => new Plant(PlantKind.ChangesTyres, 440, 5000, car)), new(PlantKind.SlowPlace, 0, 5000, Place: 0.5f, Length: 0.1f, Strength: 0.15f)],
+        }, perSecond: 10);
+        var strip = stage.Draw(_overlay, Style(("shape", "strip"))).Commands.ToArray();
+        var blue = Assert.Single(strip, command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Wet).Box;
+        Assert.InRange(blue.X, 9 + (0.5 * 422) - 2, 9 + (0.5 * 422) + 2);
+        Assert.InRange(blue.Right, 9 + (0.6 * 422) - 2, 9 + (0.6 * 422) + 2);
+        var map = stage.Draw(_overlay, Style()).Commands.ToArray();
+        Assert.Contains(map, command => command.Kind == DrawKind.Line && command.Color == Theme.Standard.Wet);
+        Assert.Single(map, command => command.Kind == DrawKind.Shape && command.Resource == Shapes.Drop && command.Color == Theme.Standard.Wet);
+    }
+
     [Fact]
     public void The_leader_and_the_neighbours_carry_their_place_and_the_car_he_talks_about_a_ring()
     {
