@@ -122,10 +122,12 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     private FoundNumber? UnitAndHalf(int at) =>
         _words.TensNeedAnd && UnitAt(at) is { } unit && AndHalf(unit.Next) is { } next ? One(at, next, 1.5 * unit.Unit.Scale, unit.Unit, 0.5 * unit.Unit.Scale) : null;
 
-    /// <summary>"Three quarters of a lap", "a third of the tank".</summary>
+    /// <summary>"Three quarters of a lap", "a quarter of an hour", "a third of the tank".</summary>
     private FoundNumber? Share(int at)
     {
-        if (WholeAt(at) is not { Value: > 0 and < 4 } count) return null;
+        // "Quarter of an hour": the one is not said.
+        var isBare = _words.Quarters.Contains(T(at).Text);
+        if ((isBare ? new Whole(1, "", at) : WholeAt(at)) is not { Value: > 0 and < 4 } count) return null;
         var word = T(count.Next).Text;
         double parts = _words.Quarters.Contains(word) ? 4 : _words.Thirds.Contains(word) ? 3 : 0;
         if (parts == 0 || count.Value >= parts || (count.Value == 1 && !_words.Fillers.Contains(T(count.Next + 1).Text))) return null;
@@ -133,8 +135,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         var after = next;
         while (after < next + 2 && (_words.Fillers.Contains(T(after).Text) || _words.Articles.Contains(T(after).Text))) after++;
         return UnitAt(after) is { Unit.Kind: FactKind.Laps or FactKind.Seconds or FactKind.Minutes } unit
-            ? One(at, unit.Next, count.Value / parts, unit.Unit, 1 / parts)
-            : new FoundNumber(at, next, "", [new(count.Value / parts, null, 0.25), new(count.Value * 100 / parts, FactKind.Percent, 10)], []);
+            ? One(at, unit.Next, count.Value / parts * unit.Unit.Scale, unit.Unit, unit.Unit.Scale / parts)
+            : isBare ? null : new FoundNumber(at, next, "", [new(count.Value / parts, null, 0.25), new(count.Value * 100 / parts, FactKind.Percent, 10)], []);
     }
 
     /// <summary>One or more whole numbers in a row with everything that may follow: a fraction, a half, a unit, seconds after minutes.</summary>

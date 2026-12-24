@@ -101,6 +101,13 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         }
     }
 
+    /// <summary>The text of the newest manual for this car that can be read, empty when there is none. Reads the disk.</summary>
+    public string TextFor(string carPath, string carName)
+    {
+        var car = cars.Find(carPath)?.Name ?? carName;
+        return _state.Manuals.Reverse().Where(manual => manual.Car == car).Select(TextOf).FirstOrDefault(text => text.Length > 0) ?? "";
+    }
+
     private Task InTurn(Func<Task> job)
     {
         lock (_gate)

@@ -6,7 +6,7 @@
 |---|---|---|
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows | When you enter them |
-| Numbers of the race and your question | The AI service you chose | Only while the engineer uses it. Your key, your contract with that company |
+| Numbers of the race and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
 | Driver names | The same AI service | Only while *Tell it the names of drivers* is on. Off: car numbers |
 | Your voice | The service that listens for you | Only while you hold the talk button |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
@@ -18,6 +18,7 @@
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
 | Car manuals | Fetched from iRacing's public pages | About once a week, for cars you drive. Can be switched off |
+| A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
 **AI services** have rules of their own for what they keep. Google may use what you send with a free key; with a paid key it does not. The others do not train on what is sent with a key.
 

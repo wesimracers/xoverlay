@@ -103,7 +103,7 @@ public sealed partial class PitBook : RaceModule
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
     public PitService TyresChanged => SeesCrew ? _changed : PitService.None;
 
-    internal bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
+    private bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out

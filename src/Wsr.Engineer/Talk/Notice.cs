@@ -99,10 +99,12 @@ internal abstract class Notice(string kind)
 
     private bool _isNoted;
 
-    /// <summary>The reason is gone. What is being said just now goes on.</summary>
+    /// <summary>The reason is gone. What is being said just now goes on, but when the driver cuts it off it is not said again.</summary>
     public void Drop(string why = "not true any more")
     {
-        if (Waits is not { Fate: Fate.Waits } gone) return;
+        if (Waits is not { } gone) return;
+        gone.Again = true;
+        if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
     }
@@ -147,10 +149,10 @@ internal abstract class Notice(string kind)
 
     /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
-    /// <param name="toTheLastDrop">Not even for a driver who saves all he can, the reserve included: then there is really nothing left.</param>
+    /// <param name="toTheLastDrop">The reserve counts as well: then there is really nothing left.</param>
     protected static bool RunsDry(RaceState race, ResourcePlan plan, float way, bool toTheLastDrop = false)
     {
-        var laps = toTheLastDrop ? plan.LapsAtMost : plan.LapsLeft;
+        var laps = toTheLastDrop ? plan.Level / plan.PerLap : plan.LapsLeft;
         return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 
