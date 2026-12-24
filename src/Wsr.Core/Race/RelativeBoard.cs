@@ -47,25 +47,6 @@ public sealed class RelativeBoard : RaceModule
     /// <summary>Closest first.</summary>
     public ReadOnlySpan<RelativeRow> Behind => _behind.AsSpan(0, _behindCount);
 
-    /// <summary>Row of a car, or false when it is not on the road.</summary>
-    public bool TryRow(int car, out RelativeRow row)
-    {
-        foreach (ref readonly var ahead in Ahead)
-            if (ahead.Car == car)
-            {
-                row = ahead;
-                return true;
-            }
-        foreach (ref readonly var behind in Behind)
-            if (behind.Car == car)
-            {
-                row = behind;
-                return true;
-            }
-        row = default;
-        return false;
-    }
-
     public override void Reset()
     {
         _aheadCount = _behindCount = 0;
@@ -86,10 +67,11 @@ public sealed class RelativeBoard : RaceModule
                 _history[car] = (float.NaN, double.NaN, float.NaN);
                 continue;
             }
-            var road = other.LapFraction - here.LapFraction;
+            var place = PlaceNow(other, here.SeenAt);
+            var road = place - here.LapFraction;
             road -= MathF.Round(road);
             var ahead = road > 0;
-            var gap = ahead ? Race.Curves.Gap(me, car) : Race.Curves.Gap(car, me);
+            var gap = ahead ? Race.Curves.Seconds(me, here.LapFraction, place) : Race.Curves.Seconds(car, place, here.LapFraction);
             var row = new RelativeRow
             {
                 Car = car, Interval = ahead ? gap.Value : -gap.Value, Trust = gap.Trust, Metres = road * Race.Track.Length, LapsApart = LapsApart(here, other, road),
@@ -101,13 +83,22 @@ public sealed class RelativeBoard : RaceModule
         }
     }
 
+    /// <summary>LMU and rFactor 2 tell five times a second where the others are, but at any time where the player is: by now they have moved on.</summary>
+    private float PlaceNow(in CarSample other, double now)
+    {
+        var way = other.Speed * (float)(now - other.SeenAt) / Race.Track.Length;
+        if (!(way > 0) || now - other.SeenAt > 0.5) return other.LapFraction;
+        way += other.LapFraction;
+        return way < 1 ? way : way - 1;
+    }
+
     /// <summary>Whole laps between the two in the race. Only races have laps that count.</summary>
     private int LapsApart(in CarSample here, in CarSample other, float road)
     {
         return Race.Session.IsRace ? (int)Math.Round(other.RaceDistance - here.RaceDistance - road) : 0;
     }
 
-    private static RelativeRole RoleOf(DriverEntry mine, DriverEntry other, int lapsApart)
+    internal static RelativeRole RoleOf(DriverEntry mine, DriverEntry other, int lapsApart)
     {
         if (mine.ClassId == other.ClassId) return lapsApart == 0 ? RelativeRole.Rival : RelativeRole.SameClassOtherLap;
         if (mine.ClassSpeed == other.ClassSpeed && (float.IsNaN(mine.ReferenceLap) || float.IsNaN(other.ReferenceLap))) return RelativeRole.Unknown;
