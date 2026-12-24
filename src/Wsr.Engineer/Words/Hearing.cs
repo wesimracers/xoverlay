@@ -21,12 +21,6 @@ public enum HeardKind : byte
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
 {
     public static readonly Heard Unsure = new(HeardKind.Unsure);
-
-    /// <summary>Official number of the corner he asks about, 0 = none.</summary>
-    public int Corner { get; init; }
-
-    /// <summary>No brain can be asked, so a plain answer is better than none.</summary>
-    public bool IsLast { get; init; }
 }
 
 /// <summary>
@@ -42,7 +36,7 @@ public static class Hearing
         None = 0, Gap = 1, Who = 2, Ahead = 4, Behind = 8, Leader = 0x10, Fuel = 0x20, Energy = 0x40, Laps = 0x80, Tyres = 0x100, Position = 0x200, Last = 0x400, Best = 0x800, Weather = 0x1000, Rain = 0x2000,
         Damage = 0x4000, Pit = 0x8000, Rejoin = 0x1_0000, Incidents = 0x2_0000, Again = 0x4_0000, Quiet = 0x8_0000, Talk = 0x10_0000, Check = 0x20_0000, Noted = 0x40_0000, Tell = 0x80_0000, When = 0x100_0000,
         Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000,
-        Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000, Losing = 0x8_0000_0000, Target = 0x10_0000_0000, Takes = 0x20_0000_0000,
+        Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -54,7 +48,6 @@ public static class Hearing
         (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
         (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
         (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
-        (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),
     ];
 
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
@@ -66,21 +59,19 @@ public static class Hearing
 
     /// <summary>
     /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it. Null when there is none or more
-    /// than one, when it was about another car, or when only vague words speak for it: "the car slides at the back" is not about the one
-    /// behind.
+    /// than one, when it was about another car, or when only vague words speak for it: "where am I losing time" is not about his place,
+    /// and "the car slides at the back" not about the one behind.
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
-        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes, driving = Word.Losing | Word.Target;
+        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk;
         var lexicon = Lexicon.For(language);
         List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
         var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
         // A number asks for something particular: "what if I stop three laps later".
         if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
-        words &= ~(aside | Word.He);
-        // "Am I losing time with this fuel?"
-        var topic = TopicOf((words & ~driving) == Word.None ? words : words & ~driving);
-        return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" or "losing-time" or "target" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
+        var topic = TopicOf(words & ~(aside | Word.He));
+        return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
     }
 
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
@@ -104,9 +95,6 @@ public static class Hearing
         if ((core & (Word.Every | Word.Tell)) == 0) core &= ~Word.When;
         if ((core & Word.Every) != 0 || ((core & Word.Tell) != 0 && ((core & Word.When) != 0 || numbers.Count > 0)))
             return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
-        // "How does he take turn five": the target lap, whoever he is. And "how do I take it" wants to know the same.
-        if (numbers is [var turn] && turn.Can(FactKind.Corner) && (core & (Word.Takes | Word.Losing)) != 0 && (core & ~(Word.Takes | Word.Losing | Word.Target)) == 0)
-            return new Heard(HeardKind.Question, "target-corner") { Corner = (int)ValueOf(turn, FactKind.Corner) };
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
         if ((numbers.Count > 0 && core != Word.Check) || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
         if ((core & Word.Final) != 0)

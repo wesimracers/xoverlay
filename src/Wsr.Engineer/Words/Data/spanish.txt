@@ -102,7 +102,6 @@ me = tu | encontraste | perdiste | ganaste | subiste | bajaste | te | ti | tus |
 he = él | lo tienes
 # Verbs that show, without a name or "tú" beside them, that another car does it.
 his-verb = esta | viene | va | pierde | gana | recorta | quita | saca | abre | sigue
-the-target = referencia | objetivo
 him = él | el de delante | el de adelante | de delante | de adelante | el de detras | el de atras | de detras | de atras | coche de delante | coche de detras | auto de adelante | auto de atras | coche delante | coche detras | auto adelante | auto atras | rival~ | lider | ese coche | ese auto | este coche | este auto
   | el siguiente | siguiente | el otro | otro | siguiente coche | siguiente auto | el primero | los de delante | los de atras | el que va delante | el que viene detras | el que viene atras | el que va adelante | ellos | contrario
 feminine-place = curva | recta | s | chicane | horquilla | parabolica | bajada | subida | variante | entrada | salida | frenada | ese | rampa | remonta | caza | source | moreneta
@@ -347,9 +346,6 @@ hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repi
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
 hear.drink = beber | puedo beber | pueda beber | tomar agua
-hear.losing = donde estoy perdiendo | donde estoy perdiendo tiempo | donde estoy perdiendo mas tiempo | donde voy perdiendo | donde voy perdiendo tiempo | donde estamos perdiendo | donde estamos perdiendo tiempo | donde estoy lento | donde voy lento | donde voy mas lento | donde estoy mas lento | donde soy mas lento | perdiendo tiempo | pierdo tiempo | perder tiempo | perdiendo mas tiempo | pierdo mas tiempo | pierdo mas | pierdo | perdiendo | perder | tiempo perdido | haciendo mal
-hear.target = referencia | la referencia | vuelta de referencia | la vuelta de referencia | objetivo | vuelta objetivo | compara | compare | comparar | comparado | comparame | respecto a | respecto | contra
-hear.takes = toma | tomar | tomo | hace | hacer | hago | frena | frenar | freno | traza | trazar | usa | usar | marcha | que marcha | en que marcha | coge | aborda
 hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado
 hear.talk = puedes hablar de nuevo | puedes hablar otra vez | ya puedes hablar | hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla
 hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oir me | alo

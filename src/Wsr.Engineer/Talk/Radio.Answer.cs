@@ -134,7 +134,7 @@ public sealed partial class Radio
     private async Task NearestAsync(Question question, string missing, bool isApologised = false)
     {
         if (_question != question) return;
-        if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) return;
+        if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic), question)) return;
         if (!isApologised) await FixedAsync("radio.unknown", missing);
     }
 

@@ -50,9 +50,6 @@ internal sealed class DriveLaps
     /// <summary>Metres, NaN when the line was never crossed.</summary>
     public double Length { get; }
 
-    /// <summary>The fastest clean lap on a dry road with everything the file has of it. Null until <see cref="Driven"/>, and when there is none.</summary>
-    public TargetLap? Best { get; private set; }
-
     private double SpeedAt(long tick) => _speed is null ? double.NaN : _speed[tick] * _toSpeed;
 
     private List<DriveLap> Cut()
@@ -199,10 +196,7 @@ internal sealed class DriveLaps
             var record = new LapRecord(lap.Number, time, marks, lap.To, mark, wetness, (short)lap.StintLap, (short)thisLap, used, left, energyUsed, road, TrafficCost: 0);
             laps.Add(new RunLap(record, lap.IsWhole ? trace.Of(lap) : []));
         }
-        laps = MarkSlow(laps);
-        var quickest = laps.Zip(All).Where(pair => pair.First.Lap is { IsClean: true, Time: > 0 } lap && !TrackModel.Wet(lap.Wetness, lap.Tyre)).OrderBy(pair => pair.First.Lap.Time);
-        Best = quickest.Select(pair => trace.Whole(pair.Second)).FirstOrDefault(whole => whole is not null);
-        return laps;
+        return MarkSlow(laps);
     }
 
     /// <summary>
