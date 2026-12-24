@@ -115,7 +115,7 @@ public sealed partial class Radio
             else prepared?.Stop.CancelSoon();
             Interrupt();
 
-            var speech = _onAir = new Speech(_speaker, _time, since, call) 
+            var speech = _onAir = new Speech(_speaker, _time, since, call)
             {
                 Complete = true, Question = question?.Id, IsBeginning = true, IsUrgent = urgency == 0, HasRoom = urgency > 0 && call.Room - line.Seconds > Introduction,
             };
