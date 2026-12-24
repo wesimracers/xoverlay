@@ -337,12 +337,8 @@ public sealed class MemoryRecordingTests : IDisposable
         var live = new Live(_folder, Small);
         live.Run(100, 0.1);        // no End: the app has crashed
         var cut = Path.Combine(_folder, "cut.wsr");
-        using (var written = new FileStream(OnlyFile(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-        {
-            var bytes = new byte[written.Length];
-            written.ReadExactly(bytes);
-            File.WriteAllBytes(cut, bytes[..^500]);
-        }
+        var bytes = File.ReadAllBytes(OnlyFile());
+        File.WriteAllBytes(cut, bytes[..^500]);
         using var replay = new ReplayReader(cut);
         Assert.InRange(Play(replay).Now, 88, 97);
         live.Recorder.Dispose();
@@ -730,6 +726,7 @@ public sealed class MemoryRecordingTests : IDisposable
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
+        text.Append($" {race.Fuel.PerLap:R}/{race.Fuel.LapsLeft:R}/{race.Fuel.ToAdd:R} {race.Tyres.Tread(Wheel.LeftFront)} {race.Tyres.Fade} {race.Weather.Track} {race.Weather.Crossover}");
         return text.ToString();
     }
 
