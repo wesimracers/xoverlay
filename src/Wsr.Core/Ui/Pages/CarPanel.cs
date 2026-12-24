@@ -50,8 +50,7 @@ public sealed class CarPanel
         }
         if (facts.RideHeight is { } height)
             ui.Value("Best ride height on track", Both(", ", Millimetres(height.Front, " front"), Millimetres(height.Rear, " rear")), help: $"{(height.Checked ? "" : "Probably. ")}{height.Note}".Trim());
-        if (facts.Wing is { } wing)
-            ui.Value("With one step more rear wing", Both(" or ", Moved("front", wing.FrontPerStepUp), Moved("rear", wing.RearPerStepUp)), help: $"Keeps the balance in fast corners{(wing.Checked ? "" : ", probably")}.");
+        if (facts.Wing is { } wing) DrawWing(ui, wing);
         if (facts.TestOrder.Count > 0) ui.Row("Worth testing first", Names(facts, facts.TestOrder.Take(5)), 0, out _);
         if (facts.InCockpit.Count > 0) ui.Row("You can change it while driving", Names(facts, facts.InCockpit), 0, out _);
         if (facts.Notes.Count > 0)
@@ -60,6 +59,14 @@ public sealed class CarPanel
             ui.Document(string.Join('\n', facts.Notes.Select(note => $"- {note}")));
         }
         if (facts.Settings.Count > 0 && ui.More($"All {facts.Settings.Count} settings")) DrawSettings(ui, facts);
+    }
+
+    private static void DrawWing(Ui ui, WingRule wing)
+    {
+        var (up, down) = (Both(" or ", Moved("front", wing.FrontPerStepUp), Moved("rear", wing.RearPerStepUp)), Both(" or ", Moved("front", wing.FrontPerStepDown), Moved("rear", wing.RearPerStepDown)));
+        if (up.Length > 0) ui.Value("Rear wing up by 1", up, help: $"Keeps the balance in fast corners{(wing.Checked ? "" : ", probably")}.{(float.IsNaN(wing.MostDownforceWing) ? "" : $" Above {wing.MostDownforceWing:0.#} more wing only costs speed.")}");
+        // Most cars go back the same way, LMP2 cars do not.
+        if (wing.FrontPerStepUp + wing.FrontPerStepDown is not (0 or float.NaN) || wing.RearPerStepUp + wing.RearPerStepDown is not (0 or float.NaN)) ui.Value("Rear wing down by 1", down);
     }
 
     private static string Sureness(CarFacts facts)

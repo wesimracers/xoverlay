@@ -70,6 +70,19 @@ public sealed class SmallCarPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_way_back_with_the_wing_is_told_only_where_it_is_another_one()
+    {
+        var stage = Open("dallarap217", "Dallara P217");
+        Assert.True(stage.Shows("front 3 mm lower or rear 3.5 mm higher"));
+        Assert.True(stage.Shows("Keeps the balance in fast corners. Above 17 more wing only costs speed."));
+        Assert.True(stage.Shows("front 2 mm higher or rear 5 mm lower"));
+        stage = Open("ferrari296gt3", "Ferrari 296 GT3");
+        Assert.True(stage.Shows("Rear wing up by 1"));
+        Assert.True(stage.Shows("Keeps the balance in fast corners, probably."));
+        Assert.False(stage.Shows("Rear wing down by 1"));
+    }
+
+    [Fact]
     public void Of_a_ride_height_that_is_known_at_one_end_only_that_end_is_shown()
     {
         var stage = Open("bmwlmdh", "BMW M Hybrid V8");
