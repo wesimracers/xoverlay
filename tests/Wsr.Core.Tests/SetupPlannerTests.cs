@@ -213,6 +213,27 @@ public sealed class SetupPlannerTests
     }
 
     [Fact]
+    public void Below_the_first_step_of_lmu_comes_something_else()
+    {
+        // Under "P1" the bar is detached, and "P0" stands nowhere in the garage.
+        Assert.Equal(("P1 (soft)", "1 click down", "1 step softer"), Recipes.Make(Lmu() with { CarPath = "demogt3" }, "rear-bar", -1, Facts)!.Changes[0] is var bar ? (bar.From, bar.To, bar.Words) : default);
+        Assert.Equal("P1", Recipes.Make(Lmu(changes: ("SUSPENSION/RearAntiSway", "P3", 3)), "rear-bar", -1, Facts)!.Changes[0].To);
+        // Without traction control it is another car.
+        Assert.Null(Recipes.Make(Lmu(changes: ("CONTROLS/TractionControlMap", "1", 1)), "traction-control", -1, null));
+        Assert.Equal("1", Recipes.Make(Lmu(changes: ("CONTROLS/TractionControlMap", "2", 2)), "traction-control", -1, null)!.Changes[0].To);
+    }
+
+    [Fact]
+    public void Nothing_goes_below_zero_that_has_no_other_side()
+    {
+        Assert.Equal("about 0 Nm", Less("10 Nm"));
+        Assert.Null(Less("0 Nm"));
+        Assert.Equal("about -0.4 mm", Recipes.Make(Gt3(changes: ("Chassis/FrontBrakes/TotalToeIn", "0.0 mm")), "front-toe", -1, null)!.Changes[0].To);
+
+        static string? Less(string preload) => Recipes.Make(Gt3(changes: ("Chassis/GearsDifferential/DiffPreload", preload)), "diff-preload", -1, null)?.Changes[0].To;
+    }
+
+    [Fact]
     public void Clicks_go_one_by_one_and_are_certain_on_a_car_that_nobody_knows() =>
         Assert.Equal(("6 clicks", "9 clicks", 3f), Recipes.Make(Gt3(), "front-slow-bump", 1, null)!.Changes[0] is var change ? (change.From, change.To, change.Steps) : default);
 

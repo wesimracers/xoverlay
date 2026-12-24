@@ -150,18 +150,21 @@ internal static class Recipes
                 var way = id == "brake-bias" ? -1 : 1;
                 var clicks = Math.Max(1, (int)MathF.Round(float.IsNaN(step) || step == 0 ? 1 : MathF.Abs(by(line)) / step)) * Math.Sign(by(line)) * way;
                 var position = Math.Clamp(line.Position + clicks, Math.Max(0, line.Lowest), line.Highest < 0 ? int.MaxValue : line.Highest);
-                if (position == line.Position) return null;
+                // Below the first step the driving aids are off, and that is not what is tested here.
+                if (position == line.Position || (position == 0 && line.Meaning.Area == Area.Cockpit)) return null;
                 positions[line.Path] = new SettingPosition(position, line.Lowest, line.Highest);
-                var isNumber = !float.IsNaN(step) && !float.IsNaN(line.Number) && (line.Meaning.Area != Area.Dampers || facts is { Amount: not Direction.Unknown });
-                values[line.Path] = isNumber ? Written(line, line.Number + (step * (position - line.Position) * way)).Split(" (")[0] : $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}";
+                // Steps are counted from one. What comes before is called otherwise, "Detached" for a bar.
+                var (next, apart) = (line.Number + (step * (position - line.Position) * way), Math.Abs(position - line.Position));
+                var isKnown = (line.Unit.Length > 0 ? !float.IsNaN(next) : next >= 1) && (line.Meaning.Area != Area.Dampers || facts is { Amount: not Direction.Unknown });
+                values[line.Path] = isKnown ? Written(line, next).Split(" (")[0] : $"{apart} {(apart == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}";
                 continue;
             }
             if (facts is not null && SetupDifference.PlaceIn(facts.Choices, line.Text) is >= 0 and var at)
             {
                 // The garage offers a list, and the next one in it is a step.
-                var next = at + Math.Sign(by(line));
-                if (next < 0 || next == facts.Choices.Count || (line.Meaning.Area == Area.Cockpit && facts.Choices[next] is "Off" or "0")) return null;
-                values[line.Path] = facts.Choices[next] + line.Text[facts.Choices[at].Length..];
+                var beside = at + Math.Sign(by(line));
+                if (beside < 0 || beside == facts.Choices.Count || (line.Meaning.Area == Area.Cockpit && facts.Choices[beside] is "Off" or "0")) return null;
+                values[line.Path] = facts.Choices[beside] + line.Text[facts.Choices[at].Length..];
                 continue;
             }
             if (float.IsNaN(line.Number)) return null;
@@ -169,8 +172,10 @@ internal static class Recipes
             if (!float.IsNaN(step) && step > 0) number = line.Number + (MathF.Round(by(line) / step) * step);
             // Limits that the car does not keep to now are from another version of the game.
             if (facts is not null && !(line.Number < facts.Min || line.Number > facts.Max)) number = Math.Clamp(number, float.IsNaN(facts.Min) ? float.MinValue : facts.Min, float.IsNaN(facts.Max) ? float.MaxValue : facts.Max);
+            // Only lengths and angles have another side of zero. Most dials begin at one, so for them it is no end that can be reached.
+            if (number < 0 && line.Number >= 0 && line.Unit is not ("mm" or "cm" or "in" or "deg")) number = line.Unit.Length == 0 ? line.Number : 0;
             // Without its driving aids it is another car, and that is not what is tested here.
-            if (MathF.Abs(number - line.Number) < 0.0001f || number == facts?.Off || (number < 0 && line.Number >= 0 && line.Unit.Length == 0)) return null;
+            if (MathF.Abs(number - line.Number) < 0.0001f || number == facts?.Off) return null;
             // The garage shows the wing on two pages.
             foreach (var (path, text) in sheet.Values)
                 if (text == line.Text && SettingNames.Of(path, sheet.Values.ContainsKey) is var meaning && meaning.Id == id && meaning.Place == line.Meaning.Place) values[path] = Written(line, number);
