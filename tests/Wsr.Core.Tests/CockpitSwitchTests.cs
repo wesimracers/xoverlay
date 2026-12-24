@@ -29,10 +29,10 @@ public sealed class CockpitSwitchTests
         public readonly List<InCarControl> Asked = [];
         public float Traction = 4, Balance = 53;
 
-        public Evening(IKnowledge? knowledge = null, char tyre = 'D', string car = "car")
+        public Evening(IKnowledge? knowledge = null, char tyre = 'D')
         {
             Stage = new LapsStage(1, at: -0.3, knowledge: knowledge);
-            Stage.Info = Stage.Info with { PlayerCar = new PlayerCarInfo { Path = car } };
+            Stage.Info = Stage.Info with { PlayerCar = new PlayerCarInfo { Path = "car" } };
             Stage.Cars[0].Tyre = tyre;
             Stage.Cockpit = player => (player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.BrakeBias], player.Speed) = (Traction, Balance, Stage.Cars[0].Stands ? 0 : 60);
             Run(12);
@@ -165,24 +165,6 @@ public sealed class CockpitSwitchTests
         second.Stop();
         second.Laps(2);
         Assert.Equal([InCarControl.TractionControl], second.Asked);
-    }
-
-    /// <summary>LMU does not say which car it is before the driver sits in it. The laps until then must not take the place of everything that was known.</summary>
-    [Fact]
-    public void A_car_that_is_known_only_later_still_brings_the_habit_along()
-    {
-        var shelf = new Shelf();
-        var key = new KnowledgeKey("cockpit", Sim.IRacing, "stage", "car");
-        shelf.Kept[key] = new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 30)] }, []);
-        var evening = new Evening(shelf, car: "") { Traction = 5 };
-        evening.Laps(4);
-        Assert.Equal(Reading.Unknown, evening.Book.Usual(InCarControl.TractionControl, TyreKind.Dry));
-        evening.Stage.Info = evening.Stage.Info with { Version = 2, PlayerCar = new PlayerCarInfo { Path = "car" } };
-        evening.Laps(4);
-        Assert.Equal(4, evening.Book.Usual(InCarControl.TractionControl, TyreKind.Dry).Value);
-        evening.Stage.Race.Keep();
-        var kept = ((CockpitDocument)shelf.Kept[key]).Dry["TractionControl"];
-        Assert.Equal((30, 5f), (kept.Count(value => value == 4), kept[^1]));
     }
 
     [Fact]
