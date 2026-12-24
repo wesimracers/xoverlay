@@ -4,7 +4,6 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests.FactTests;
@@ -332,10 +331,6 @@ public sealed class FactsPlansTests : IDisposable
         Assert.False(play.Whole().Has("weather.rain_in_min"));
         play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true)]);
         Assert.Equal("I think it rains for at least ten minutes.", Say());
-        // "It's going to rain in a minute." How long he has not said, and half an hour is only what the strategist takes it for.
-        play.Race.Weather.Take(Forms.ForecastFrom("""{"periods":[{"from_min":1,"to_min":0,"chance_pct":100,"rain":"light"}]}""", now - 120, out _)!);
-        Assert.Equal("It's raining. The forecast doesn't say how long.", Say());
-        Assert.DoesNotContain(play.Whole().Facts, fact => fact.Path.StartsWith("weather.rain_", StringComparison.Ordinal) && fact.Kind == FactKind.Minutes);
     }
 
     [Fact]

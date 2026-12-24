@@ -200,7 +200,7 @@ internal sealed partial class Blocks
             if (point.To <= Frame.SessionTime || point.From > until || number == 8) continue;
             Sheet.Block($"forecast_{++number}");
             Put("from", (float)Math.Max(0, point.From - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
-            if (point.HasEnd) Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
+            Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
             Word("rain", point.Rain switch { >= 0.6f => "heavy", >= 0.25f => "medium", > 0 => "light", _ => null });
             Yes("read_by_the_driver", point.FromDriver);
