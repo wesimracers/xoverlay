@@ -13,20 +13,7 @@ public static class SampleRace
     {
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script ?? DemoScript.Busy);
-        var frame = new Frame();
-        // For the laps long ago half-second steps are fine: the race is ready three times sooner.
-        simulator.RunUntil(seconds - 240, 0.5, frame, _ => race.Update(frame, simulator.Info));
-        simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));
-        return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now), Chat = Chat };
+        simulator.RunUntil(seconds, 1 / 20.0, new Frame(), frame => race.Update(frame, simulator.Info));
+        return new OverlayContext(race) { Heart = new HeartRate(142, race.Now) };
     }
-
-    /// <summary>A few invented messages and an answer that waits for the second press.</summary>
-    public static readonly ChatPanel Chat = new(
-    [
-        new("Twitch", "", "pitwall_pete", "that was close in the first corner, well saved", false, false),
-        new("YouTube", "", "Anna", "\u20AC5.00 Good luck for the last hour!", false, true),
-        new("Discord", "#team", "Jo", "I'm in the car in ten minutes, tyres are ready", false, false),
-        new("Twitch", "", "You", "box in two laps", true, false),
-        new("Twitch", "", "mark_racing", "how much fuel do you need to the end?", false, true, Target: true),
-    ], "about thirty litres, it will be tight", false, "mark_racing on Twitch", "Press send, or record again.");
 }
