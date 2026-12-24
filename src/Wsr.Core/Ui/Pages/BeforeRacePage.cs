@@ -12,7 +12,7 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What this page needs from the running session.</summary>
 public interface IPreparation
 {
-    /// <summary>At most a second old. Null until somebody has looked for the first time.</summary>
+    /// <summary>At most a second or two old. Null when nobody has asked for a while: a moment later it is there.</summary>
     Preparation? Now { get; }
 }
 
@@ -23,20 +23,25 @@ public interface IPreparation
 public sealed class BeforeRacePage : Page
 {
     private static readonly string[] Numbers = ["No", "One", "Two", "Three", "Four", "Five"];
+    private bool _waiting;
 
     public override string Title => "Before the race";
     public override int Icon => Shapes.Check;
-    public override double RefreshEvery => 1;
+    public override double RefreshEvery => _waiting ? 0.05 : 1;
 
     public override void Draw(Ui ui, IAppModel app)
     {
-        var now = app.Status.Connected ? app.Service<IPreparation>().Now ?? Preparation.Empty : Preparation.Empty;
+        var known = app.Status.Connected ? app.Service<IPreparation>().Now : Preparation.Empty;
+        _waiting = known is null;
+        var now = known ?? Preparation.Empty;
         if (ui.Filter.Length > 0)
         {
             DrawRules(ui, app, now);
             return;
         }
         ui.PageTitle(Title);
+        // Nothing for a moment is better than something wrong.
+        if (_waiting) return;
         DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp, now);
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
