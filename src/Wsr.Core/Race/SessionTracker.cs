@@ -5,7 +5,9 @@ namespace Wsr.Core.Race;
 /// <summary>Which session is running, how far it is, and when it starts over.</summary>
 public sealed class SessionTracker(RaceState race) : RaceModule(race)
 {
-    private double _settledAt;
+    /// <summary>Seconds without a frame after which nobody knows what happened meanwhile.</summary>
+    private const double Hole = 3;
+    private double _settledAt, _seenAt;
     private Steady<bool> _neutral;
     private int _leader = -1, _leaderLaps;
     private bool _watching, _late, _greenTold, _lastLapTold, _endTold;
@@ -35,7 +37,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
 
     public override void Reset()
     {
-        _settledAt = Race.Now + RaceState.SettleSeconds;
+        (_settledAt, _seenAt) = (Race.Now + RaceState.SettleSeconds, double.NaN);
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader) = (default, -1);
@@ -56,11 +58,12 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         }
         if (IsRace && Racing && double.IsNaN(GreenAt))
         {
-            // While a game loads, a race that is long under way can look like one before the start.
-            _late = _late || LapsAreDone();
+            // While a game loads, a race that is long under way can look like one before the start. The flag may also have fallen while nobody looked.
+            _late = _late || LapsAreDone() || Frame.SessionTime - _seenAt > Hole;
             if (!_late) GreenAt = Frame.SessionTime;
             else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
         }
+        _seenAt = Frame.SessionTime;
         var worked = TimeLimit - TimeLeft;
         TimeGone = IsRace ? Frame.SessionTime - GreenAt : double.IsNaN(worked) ? Frame.SessionTime : worked;
         if (IsRace && Phase >= SessionPhase.Checkered && double.IsNaN(WonAt)) LookForWinner();

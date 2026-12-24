@@ -4,25 +4,28 @@ using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Talk;
 
-/// <summary>Push, hold or save: said when the word changes, never more often than every third lap.</summary>
+/// <summary>Push, hold or save: said when the word changes, but not with every mood. Only a danger from behind and a tank that does not reach the flag break in after three laps.</summary>
 internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
+    private const double Between = 540;
     private GoalKind _told;
     private int _toldOn;
+    private double _toldAt;
 
-    public override void Reset() => (_told, _toldOn) = (GoalKind.None, -LapsBetween);
+    public override void Reset() => (_told, _toldOn, _toldAt) = (GoalKind.None, -LapsBetween, double.NegativeInfinity);
 
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
+        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || goal.Kind == _told || isSoon) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
 
     protected override void Over(RaceState race, Remark remark) =>
-        (_told, _toldOn) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race));
+        (_told, _toldOn, _toldAt) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now);
 
     /// <summary>"Hold" was right when nobody has taken his place meanwhile, all stops counted.</summary>
     public override Verdict? Judge(RaceState race, Remark remark)

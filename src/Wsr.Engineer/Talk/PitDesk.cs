@@ -91,19 +91,16 @@ public sealed class PitDesk(IPitCommands commands, Func<double> clock) : IPitDes
         return true;
     }
 
-    /// <summary>What would be set, for the card, as the game will show it: "62 L, 4 wet tyres".</summary>
-    /// <param name="marks">The kinds of tyres this car can have.</param>
-    public static string Describe(PitOrder order, IReadOnlyList<char> marks, Units units)
+    /// <summary>What would be set, for the card: "62 L, 4 tyres, no repair".</summary>
+    public static string Describe(PitOrder order, Units units)
     {
         List<string> parts = [];
-        // The game takes whole litres only.
-        if (order.FuelLitres is { } litres) parts.Add(litres > 0 ? $"{units.Volume(MathF.Ceiling(litres)):0.#} {units.VolumeUnit}" : "no fuel");
+        if (order.FuelLitres is { } litres) parts.Add(litres > 0 ? $"{MathF.Ceiling(units.Volume(litres))} {units.VolumeUnit}" : "no fuel");
         if (order.Services is { } services)
         {
-            var kind = order.TyreIndex is { } index && index >= 0 && index < marks.Count ? marks[index] switch { 'W' => "wet ", 'S' => "soft ", 'M' => "medium ", 'H' => "hard ", _ => "dry " } : "";
             parts.Add((services & PitService.AllTyres) switch
             {
-                PitService.None => "no tyres", PitService.AllTyres => $"4 {kind}tyres",
+                PitService.None => "no tyres", PitService.AllTyres => "4 tyres",
                 PitService.LeftFront | PitService.LeftRear => "left tyres", PitService.RightFront | PitService.RightRear => "right tyres",
                 PitService.LeftFront | PitService.RightFront => "front tyres", PitService.LeftRear | PitService.RightRear => "rear tyres", _ => "single tyres",
             });

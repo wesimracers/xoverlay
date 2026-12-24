@@ -55,6 +55,7 @@ internal sealed partial class Blocks
         ["saving"] = static (blocks, _, _, in _) => blocks.Saving(),
         ["door"] = static (blocks, _, call, in _) => blocks.Door(call),
         ["review"] = static (blocks, _, _, in _) => blocks.Review(),
+        ["bill"] = static (blocks, _, _, in subject) => blocks.BillAfterTheFlag(subject.Car),
         ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
         ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),

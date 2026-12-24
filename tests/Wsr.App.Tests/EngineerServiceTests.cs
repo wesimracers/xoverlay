@@ -230,7 +230,7 @@ internal sealed class EngineerRoom : IDisposable
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
-        Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
+        Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Notes = Path.Combine(_folder, "notes"), Change = change => change(Settings), Send = Sent.Enqueue,
     }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
