@@ -2,12 +2,10 @@ using Wsr.Core.Buttons;
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
-using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
@@ -22,7 +20,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -30,9 +28,8 @@ internal static class WholeApp
     public static void Furnish(StandInApp app, string folder)
     {
         app.Settings.Buttons = Buttons();
-        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
-        app.Extras.InsertRange(0, [cars, Tested(cars)]);
-        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
+        app.Extras.Insert(0, new CarLibrary(Path.Combine(folder, "my-cars.json")));
+        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
     }
 
     // ---- buttons ----
@@ -139,31 +136,6 @@ internal static class WholeApp
         };
     }
 
-    // ---- setups ----
-
-    /// <summary>Two setups of one car, driven against each other on two evenings.</summary>
-    public static SetupLab Tested(ICarLibrary cars, string path = "acuraarx06gtp", string name = "Acura ARX-06 GTP")
-    {
-        const string build = "2026.12.16.02", track = "iracing-106";
-        var lab = new SetupLab(NoKnowledge.Instance, cars, RunAtOnce.Instance);
-        var (first, second) = (Sheet("fixed 26S4", 1, "14 deg", "3"), Sheet("race_v3", 2, "13 deg", "4"));
-        var race = new RaceState(NoKnowledge.Instance);
-        race.Update(new Frame(), new RaceInfo { Sim = Sim.IRacing, GameBuild = build, Track = new TrackInfo { Key = track, Name = "Watkins Glen International" }, PlayerCar = new PlayerCarInfo { Path = path, Name = name }, Setup = first });
-        lab.Follow(race);
-        for (var run = 0; run < 10; run++)
-        {
-            var (evening, isFirst) = (new DateTimeOffset(2026, 12, 18 + (run / 5), 20, 0, 0, TimeSpan.Zero), run % 5 % 2 == 0);
-            var laps = Enumerable.Range((run % 5 * 5) + 1, 5).Select((lap, i) => new LapRecord(lap, (isFirst ? 90.4f : 90.1f) + (0.1f * ((lap * 7) % 4)), i == 0 ? LapMarks.Out : LapMarks.None, lap * 90, 'D', 1, (short)(i + 1), (short)(i + 1), 2.5f, 50 - (2.5f * i), float.NaN, 28, 0));
-            lab.Learn(Sim.IRacing, path, track, new TestRun("", evening.AddMinutes(run % 5 * 12), build, [], [.. laps], [], []) { Session = evening.ToUnixTimeSeconds() }, isFirst ? first : second);
-        }
-        return lab;
-
-        SetupSheet Sheet(string file, int count, string wing, string bar) => new(path, file, count, new Dictionary<string, string>
-        {
-            ["Chassis/LeftFront/CornerWeight"] = "2700 N", ["Chassis/Rear/FuelLevel"] = "58.0 L", ["Chassis/Rear/RearWingAngle"] = wing, ["Chassis/Rear/ArbBlades"] = bar, ["Chassis/Front/ArbBlades"] = "3", ["Chassis/GearsDifferential/DiffPreload"] = "75 Nm",
-        });
-    }
-
     // ---- races and manuals ----
 
     private static RaceMemory Races(string folder)
@@ -171,12 +143,13 @@ internal static class WholeApp
         var memory = new RaceMemory(folder, RunAtOnce.Instance);
         List<Person> people = [new(1001, "Bernhard Keller", "", "10", "GT3", 1, [12, 40]), new(1002, "Eva Silva", "", "17", "GT3", 2, []), .. Enumerable.Range(3, 12).Select(place => new Person(1000 + place, $"Driver {place}", "", $"{place + 20}", "GT3", place, []))];
         foreach (var (days, track, car, place, kind, end) in ((int, string, string, int, SessionKind, SessionEnd)[])
-            [(9, "Road Atlanta", "Porsche 911 GT3 R (992)", 7, SessionKind.Race, SessionEnd.Retired), (3, "Circuit de Spa-Francorchamps", "Acura ARX-06 GTP", 4, SessionKind.Race, SessionEnd.Finished),
-             (2, "Watkins Glen International", "Acura ARX-06 GTP", 3, SessionKind.Qualifying, SessionEnd.Finished), (1, "Watkins Glen International", "Acura ARX-06 GTP", 2, SessionKind.Race, SessionEnd.Finished)])
+            [(9, "Road Atlanta", "Porsche 911 GT3 R (992)", 7, SessionKind.Race, SessionEnd.Retired), (3, "Circuit de Spa-Francorchamps", "Acura ARX-06 GTP", 2, SessionKind.Race, SessionEnd.Finished),
+             (2, "Watkins Glen International", "Acura ARX-06 GTP", 3, SessionKind.Qualifying, SessionEnd.Finished), (1, "Watkins Glen International", "Acura ARX-06 GTP", 4, SessionKind.Race, SessionEnd.Finished)])
             memory.History.Add(new SessionRecord
             {
                 Id = $"2612{24 - days:00}-203015", At = DateTimeOffset.Now.Date.AddDays(-days).AddHours(20.5), Minutes = 164, Sim = Sim.IRacing, Kind = kind, Track = track, TrackKey = track, Car = car, CarPath = car, Class = "GT3", End = end,
                 ClassPlace = place, CarsInClass = 14, StartedFrom = place + 2, Laps = 112, BestLap = 80.418f, Stops = 3, Incidents = 11, Driest = 1, Wettest = 1, HottestTrack = 31, People = people,
+                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null,
             });
         memory.Marks.Set(new DriverMark(Sim.IRacing, 1002, "Eva Silva", "brakes late", DateTimeOffset.Now));
         return memory;

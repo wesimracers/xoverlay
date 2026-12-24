@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | grep -v "^\s*at " | tail -12; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|rror\(s\)|wesimracers" | sort -u | head -8; ls -la out/app/wesimracers.exe; out/app/wesimracers.exe --check out/check; echo "check: $?"; cat out/check/*.txt 2>/dev/null | head -40; mkdir -p out/data; (out/app/wesimracers.exe --demo --data out/data & echo $! > pid.txt; sleep 50; kill $(cat pid.txt) 2>/dev/null; sleep 2); find out/data -type f | head -40; cat out/data/logs/*.log 2>/dev/null | tail -25; rm -rf out/app
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -v "^.xUnit\|^  Passed" | cut -c1-900 | tail -60

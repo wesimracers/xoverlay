@@ -10,6 +10,7 @@ return args switch
     ["buttons", var import, var output] => ButtonsSheet.Run(import, output),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
+    ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", ""), Option(more, "picture", "")),
     ["chat", var output] => ChatSheet.Run(output),
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
@@ -23,6 +24,8 @@ return args switch
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
+    ["comeback", .. var more] when more.Any(text => !text.Contains('=')) => ComebackReport.Run([.. more.Where(text => !text.Contains('='))], [.. Option(more, "falls", "600,1800,3000").Split(',').Select(double.Parse)], double.Parse(Option(more, "away", "0")), Option(more, "named", "yes") == "yes"),
+    ["learn", var folder, .. var more] => LearningReport.Run(folder, Option(more, "keep", "")),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
@@ -38,6 +41,7 @@ static int Usage()
     Console.WriteLine("wsr-lab buttons <config.json of InputForge> <output.png>");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all] [picture=<output.png>]");
     Console.WriteLine("wsr-lab chat <output.png>");
     Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
@@ -51,6 +55,8 @@ static int Usage()
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
+    Console.WriteLine("wsr-lab comeback <old recording.jsonl> [its next part.jsonl], or demo <seconds> [falls=600,1800,3000] [away=0] [named=yes|no]");
+    Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }

@@ -11,7 +11,7 @@ using Wsr.Core.Util;
 namespace Wsr.Tests;
 
 /// <summary>The app for pages without Windows, game or internet. A test fills in what the page shall see.</summary>
-internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList
+internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList, IOldTelemetry
 {
     private readonly SettingsStore _store = new(Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"));
 
@@ -49,6 +49,10 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public List<DriverMark> Marks { get; } = [];
     public void Keep(IReadOnlyList<DriverMark> marks) => Marks.AddRange(marks);
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => (new ButtonSettings { ActiveProfile = "Racing", Profiles = [new() { Name = "Racing", Mappings = [new(), new()] }] }, ["The mouse wheel needs a new assignment."]);
+
+    public (int Files, string Games) Found { get; set; } = (0, "");
+    string IOldTelemetry.State => ReadSoFar;
+    public string ReadSoFar { get; set; } = "";
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
     public IReadOnlyList<(string Id, string Title)> Voices { get; set; } = [];
@@ -118,6 +122,9 @@ internal sealed class Stage : IUiHost
     public List<string> Links { get; } = [];
     public string ReadClipboard() => Clipboard;
     public void WriteClipboard(string text) => Clipboard = text;
+    /// <summary>Size of the picture that was copied last.</summary>
+    public (int Width, int Height) Picture { get; private set; }
+    public void WriteClipboard(Surface picture) => Picture = (picture.Width, picture.Height);
     public void OpenLink(string address) => Links.Add(address);
     public void OpenFile(string path) => Links.Add(path);
     /// <summary>The file a person would choose.</summary>
