@@ -50,13 +50,15 @@ internal sealed class Sentence
             }
             else if (facts?.ClassAt(Tokens, at) is { } known)
             {
-                clause.Add(new Item(token.Text, token.Start, Tokens[at + known.Length - 1].End, Cars: known.Cars));
+                clause.Add(new Item(known.Cars == Subject.None ? "my-class" : token.Text, token.Start, Tokens[at + known.Length - 1].End, Cars: known.Cars));
                 at += known.Length - 1;
             }
             else if (token.Kind == TokenKind.Word && (whole || !lexicon["split"].Contains(token.Text) || IsBetween()))
-                clause.Add(new Item(token.Text, token.Start, token.End, Cars: char.IsUpper(text[token.Start]) ? facts?.CarsNamed(token.Text) ?? Subject.None : Subject.None));
+                clause.Add(new Item(token.Text, token.Start, token.End, Cars: char.IsUpper(text[token.Start]) ? facts?.CarsNamed(token.Text) ?? Subject.None : Subject.None, Hangs: token.Hangs));
             else if (!whole && (token.Kind == TokenKind.Word || (token.Kind == TokenKind.Mark && !"%°#+".Contains(token.Text, StringComparison.Ordinal))))
             {
+                // "Otherwise, we stop again": the condition holds for what follows.
+                if (token.Text == "," && lexicon.Patterns("if").Any(condition => condition.Match(clause, 0, []) == clause.Count)) continue;
                 EndClause();
                 starts |= token.Text is "." or "!" or "?" or "\u2026";
             }
