@@ -632,6 +632,19 @@ public sealed class ChatDeskTests : IDisposable
         Assert.True(View.Messages.All(message => message.Read));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_he_could_not_hear_does_not_get_his_answer(bool engineerTalks)
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _voice.Speaks = _ => engineerTalks ? Task.FromResult(false) : throw new ChatException("Windows has no voice for this language.");
+        Press(CommandKind.ReadChat);
+        await _time.Until(() => !_voice.Said.IsEmpty, step: 0);
+        await Seen(line, "2", "Anna", "hi");
+    }
+
     [Fact]
     public async Task At_speed_only_what_the_driver_asks_for_is_read_and_the_race_thread_is_left_alone()
     {

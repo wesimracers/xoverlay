@@ -167,10 +167,13 @@ internal sealed class FakeVoice : IChatVoice
     /// <summary>What happens when it speaks. By default it is done at once.</summary>
     public Func<CancellationToken, Task<bool>> Speaks { get; set; } = _ => Task.FromResult(true);
 
-    public Task<bool> SayAsync(string text, CancellationToken stop)
+    public Task<bool> SayAsync(string text, Action begins, CancellationToken stop)
     {
         Said.Enqueue(text);
-        return Speaks(stop);
+        var speaking = Speaks(stop);
+        // Who refuses at once has not begun.
+        if (!speaking.IsCompleted || speaking.Result) begins();
+        return speaking;
     }
 }
 

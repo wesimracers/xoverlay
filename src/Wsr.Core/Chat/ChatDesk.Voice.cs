@@ -22,6 +22,7 @@ public sealed partial class ChatDesk
     private Dictation? _recording;
     private Reading? _reading;
     private Task _voice = Task.CompletedTask;
+    /// <summary>The last message the voice has at least begun to read.</summary>
     private ChatMessage? _heard;
     private double _heardAt, _pauseUntil;
     /// <summary>0 = not silent.</summary>
@@ -132,7 +133,6 @@ public sealed partial class ChatDesk
             return;
         }
         var line = reading.Lines[0];
-        if (line.Message is { } heard) (_heard, _heardAt) = (heard, Now);
         var before = _voice;
         _voice = Start(SayAsync);
 
@@ -143,7 +143,7 @@ public sealed partial class ChatDesk
             try
             {
                 await before.ConfigureAwait(false);
-                said = !reading.Stop.IsCancellationRequested && await _world.Voice!.SayAsync(line.Text, reading.Stop.Token).ConfigureAwait(false);
+                said = !reading.Stop.IsCancellationRequested && await _world.Voice!.SayAsync(line.Text, () => Post(Begins), reading.Stop.Token).ConfigureAwait(false);
                 if (!said && reading.Asked) await Line.SleepAsync(EngineerPause, _world.Time, reading.Stop.Token).ConfigureAwait(false);
             }
             catch (ChatException error)
@@ -154,6 +154,11 @@ public sealed partial class ChatDesk
             {
                 Post(() => Said(reading, line.Message, said, trouble));
             }
+        }
+
+        void Begins()
+        {
+            if (line.Message is { } message) (_heard, _heardAt) = (message, Now);
         }
     }
 
