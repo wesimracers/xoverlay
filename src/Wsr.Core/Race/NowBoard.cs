@@ -60,10 +60,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
     /// </summary>
     private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180;
-    /// <summary>
-    /// Seconds. What stays true for many laps is told when it begins. It counts as told when it has stood there so long in one
-    /// piece: a faster car that cuts in makes it begin again.
-    /// </summary>
+    /// <summary>Seconds. What stays true for many laps is told when it begins. It counts as told when it has stood there so long in one piece: a faster car that cuts in makes it begin again.</summary>
     private const double ToldAfter = 20;
     /// <summary>
     /// Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an

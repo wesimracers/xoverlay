@@ -214,8 +214,7 @@ public sealed class NowOverlay : Overlay
             PenaltyReason.JumpStart => "for a jump start", PenaltyReason.Energy => "for too much energy", _ => "to serve",
         };
         // In the lane with a penalty the game does not explain, he may have to stand in his box.
-        if (note.Kind != PenaltyKind.DriveThrough && race.Pits.Mine is { Step: StopStep.In, ToBox: >= 0 and var metres })
-            return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
+        if (note.Kind != PenaltyKind.DriveThrough && race.Pits.Mine is { Step: StopStep.In, ToBox: >= 0 and var metres }) return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
         return topic.Count > 1 ? Format.Line(detail, $"{reason}, {topic.Count} to serve") : reason;
     }
 

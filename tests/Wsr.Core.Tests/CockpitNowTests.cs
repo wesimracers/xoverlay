@@ -186,34 +186,27 @@ public sealed class CockpitNowTests
         Assert.True(calls.Select(call => Math.Floor(call.Lap)).Distinct().Count() <= 2);
     }
 
-    /// <summary>
-    /// In qualifying the tank is nearly empty on purpose: a call at the end of his fast lap would cost him just that lap. And who
-    /// watches the stream may be a rival: flags are for everybody, the tank is not.
-    /// </summary>
+    /// <summary>In qualifying the tank is nearly empty on purpose. A call at the end of his fast lap would cost him just that lap.</summary>
     [Theory]
-    [InlineData(SessionKind.Practice, false, true)]
-    [InlineData(SessionKind.Practice, true, false)]
-    [InlineData(SessionKind.Qualifying, false, false)]
-    public void Little_fuel_is_told_to_the_driver_but_not_in_qualifying(SessionKind kind, bool hidden, bool told)
+    [InlineData(SessionKind.Practice, true)]
+    [InlineData(SessionKind.Qualifying, false)]
+    public void In_qualifying_nobody_talks_about_an_empty_tank(SessionKind kind, bool told)
     {
         var stage = new LapsStage(1, kind, at: 0.1, phase: SessionPhase.Racing);
         stage.Info = stage.Info with { PlayerCar = new PlayerCarInfo { Path = "car", TankLitres = 100 } };
         var (fuel, alerts, calls, warnings) = (16f, new AlertsOverlay(), 0, 0);
-        var (context, style) = (new OverlayContext(stage.Race) { HidesPlans = hidden }, CockpitStage.Dress(alerts, stage.Info));
+        var (context, style) = (new OverlayContext(stage.Race), CockpitStage.Dress(alerts, stage.Info));
         stage.Cockpit = player => (player.Speed, player.FuelLitres) = (SpeedOf(stage), fuel -= 3f / 600);
         stage.Run(60 * 5, () =>
         {
             calls += Now(stage).Kind == NowKind.BoxThisLap ? 1 : 0;
-            warnings += CockpitStage.TextsOf(CockpitStage.Draw(context, alerts, style, new DisplayList())).StartsWith("LOW FUEL", StringComparison.Ordinal) ? 1 : 0;
+            var list = new DisplayList();
+            list.Begin(400, 80, Rgba.Transparent);
+            alerts.Compose(context, style, list);
+            warnings += CockpitStage.TextsOf(list).StartsWith("LOW FUEL", StringComparison.Ordinal) ? 1 : 0;
         });
         Assert.True(stage.Race.Fuel.LapsLeft < 1);
-        Assert.Equal((kind != SessionKind.Qualifying, told), (calls > 0, warnings > 0));
-        stage.Flags = TrackFlags.Red;
-        stage.Run(1);
-        CockpitStage.Draw(context, alerts, style, new DisplayList());
-        stage.Run(1);
-        Assert.Equal("RED FLAG", CockpitStage.TextsOf(CockpitStage.Draw(context, alerts, style, new DisplayList())));
-        Assert.Equal(Audience.Everybody, alerts.Spec.Audience);
+        Assert.Equal((told, told), (calls > 0, warnings > 0));
     }
 
     /// <summary>Under a full-course yellow the lane is closed for a while, and whoever comes in then gets a penalty.</summary>

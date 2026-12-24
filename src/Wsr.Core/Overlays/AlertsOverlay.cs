@@ -43,6 +43,8 @@ public sealed class AlertsOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false,
+        // Little fuel is nothing for rivals who watch the stream.
+        Audience = Audience.NotRivals,
         Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
     };
 
@@ -60,7 +62,7 @@ public sealed class AlertsOverlay : Overlay
             (_race, _epoch, _shown) = (race, race.Epoch, -1);
             Array.Fill(_stories, new Story(double.NaN, double.NaN, 0));
         }
-        Follow(race, context.HidesPlans);
+        Follow(race);
         var kind = Choose(race, style.Order("order"));
         if (kind != _shown)
         {
@@ -72,8 +74,8 @@ public sealed class AlertsOverlay : Overlay
         else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
     }
 
-    /// <summary>Keeps count of what is true and since when. Little fuel is nothing for rivals who watch the stream.</summary>
-    private void Follow(RaceState race, bool hidesPlans)
+    /// <summary>Keeps count of what is true and since when.</summary>
+    private void Follow(RaceState race)
     {
         for (var kind = 0; kind < Kinds.Length; kind++)
         {
@@ -82,7 +84,7 @@ public sealed class AlertsOverlay : Overlay
             var subject = SubjectOf(race, id);
             var goesOn = !double.IsNaN(story.Began) && story.Subject == subject;
             // What is on the screen, and what lasts, ends later than it would begin: values that swing around a border must not flicker.
-            if ((hidesPlans && id == "fuel") || !IsTrue(race, id, kind == _shown || (goesOn && Lasts(id)))) story = story with { Began = double.NaN, Told = double.NaN };
+            if (!IsTrue(race, id, kind == _shown || (goesOn && Lasts(id)))) story = story with { Began = double.NaN, Told = double.NaN };
             else if (!goesOn)
             {
                 story = new Story(double.IsNaN(story.Began) ? race.Now : story.Began, double.NaN, subject);
@@ -152,9 +154,7 @@ public sealed class AlertsOverlay : Overlay
             case "blue": return (flags & TrackFlags.Blue) != 0 && !(race.Session.TimeGone < 30);
             case "last-lap": return race.Session.IsRace && (isOn || race.Finish.LastLap) && !race.Laps[race.Me].Finished;
             // In qualifying nobody takes more than he needs.
-            default:
-                return race.Session.Kind != SessionKind.Qualifying && !race.Pits[race.Me].InLane
-                    && Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0);
+            default: return race.Session.Kind != SessionKind.Qualifying && Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0) && !race.Pits[race.Me].InLane;
         }
     }
 
