@@ -390,21 +390,25 @@ public sealed class ScoutTests
         var simulator = new RaceSimulator(DemoScript.Busy with { PassCost = [0.2f] });
         simulator.RunUntil(700, 0.5, new Frame(), frame => race.Update(frame, simulator.Info));
         for (var pair = 0; pair < 9; pair++) race.Prices.Cheapest(1 + (pair / 3), 1 + (pair % 3));      // every pair of classes has met by now
-        var frames = Enumerable.Range(0, 200).Select(_ =>
-        {
-            var frame = new Frame();
-            simulator.Step(1 / 60.0, frame);
-            return frame;
-        }).ToArray();
-        race.Update(frames[0], simulator.Info);
-        var before = GC.GetAllocatedBytesForCurrentThread();
         var passes = race.Prices.Known;
-        foreach (var frame in frames.AsSpan(1))
+        Garbage.AssertNone(() =>
         {
-            race.Update(frame, simulator.Info);
-            for (var part = 0; part < Parts; part++) _ = race.Field.Slow(part) + race.Field.DryTime(5, part).Value + race.Prices.Price(3, 1, part / (float)Parts).Value;
-        }
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+            var frames = Enumerable.Range(0, 200).Select(_ =>
+            {
+                var frame = new Frame();
+                simulator.Step(1 / 60.0, frame);
+                return frame;
+            }).ToArray();
+            race.Update(frames[0], simulator.Info);
+            return Garbage.Of(() =>
+            {
+                foreach (var frame in frames.AsSpan(1))
+                {
+                    race.Update(frame, simulator.Info);
+                    for (var part = 0; part < Parts; part++) _ = race.Field.Slow(part) + race.Field.DryTime(5, part).Value + race.Prices.Price(3, 1, part / (float)Parts).Value;
+                }
+            });
+        });
         Assert.True(race.Prices.Known > passes);
     }
 

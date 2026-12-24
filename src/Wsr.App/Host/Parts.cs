@@ -34,13 +34,14 @@ internal sealed class Parts : IDisposable
     private readonly WinHttpWeb _web = new();
 
     /// <param name="folder">Settings, recordings and everything learned: of this Windows user or shared.</param>
-    /// <param name="ownFolder">Logins: always of this Windows user.</param>
+    /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     /// <param name="replay">Play this recording instead, in real time.</param>
     public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay)
     {
         // What others need: logins, internet, sound, the background thread.
-        var secrets = new SecretStore(ownFolder);
+        var ownSecrets = new SecretStore(ownFolder);
+        var secrets = new SharedLogins(ownSecrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"]);
         var sound = new CoreAudio();
         var microphone = new Microphone(sound);
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
@@ -70,10 +71,10 @@ internal sealed class Parts : IDisposable
         Loop.Watch(buttons.Follow);
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(microphone, _ => null, voice, new Speaker(sound), () => false));
         var pages = new WebService(Loop, Overlays, secrets);
-        var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, folder);
+        var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
-        doctor.Add(() => [Checks.Logins(secrets.Problem)]);
+        doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [recording, buttons, chat, pages, telemetry, lmu, quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
@@ -91,7 +92,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IQuietList>(quiet);
         app.Offer<IEngineerDesk>(missing);
         app.Offer<IPlanSignIn>(missing);
-        app.Offer<IDataHome>(new DataHome(app, new SharedLogins(secrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"])));
+        app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =

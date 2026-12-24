@@ -20,7 +20,7 @@ internal static class Matching
         if (fact.Kind is FactKind.LapNumber or FactKind.Place or FactKind.Corner && limit != Limit.About) limit = Limit.Exactly; // "until lap 73" is lap 73
         return limit switch
         {
-            Limit.AtMost => real <= value + 0.001 && (value <= 1 || real >= value / 2),
+            Limit.AtMost => real <= value + (value < 10 ? 0.001 : step / 2) && (value <= 1 || real >= value / 2), // 13.4 is "thirteen seconds"
             Limit.AtLeast => real >= value - 0.001 && real <= value * 1.5,
             Limit.About when fact.Kind == FactKind.LapTime => off <= Math.Max(step, 0.5),
             Limit.About when fact.Kind == FactKind.LapNumber => off <= 1,
