@@ -74,8 +74,7 @@ public sealed class CarPits
 public sealed class PitBook : RaceModule
 {
     /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen.</summary>
-    private const double Flicker = 5, LeftForGood = 1, Blink = 10;
-    internal const double LongAway = 20;
+    private const double Flicker = 5, LeftForGood = 1, Blink = 10, LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
     private const float Standstill = 0.05f, FastestCar = 130;
     /// <summary>Metres per second, where the game itself tells the speed: its place can stand still in the pit lane while the car drives.</summary>
@@ -99,8 +98,6 @@ public sealed class PitBook : RaceModule
 
     /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
     public bool CrewAtWork { get; private set; }
-
-    public PitService TyresChanged => _sawCrew ? _changed : PitService.None;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -294,6 +291,8 @@ public sealed class PitBook : RaceModule
         // After the flag everybody drives in and out: only who came in before it is still worth a word.
         if (!watch.Driven && Race.Session.Phase >= SessionPhase.Checkered) return;
         Race.Events.Add(RaceEventKind.PitExited, car, value: pits.LaneSeconds, before: stood);
+        var (before, after) = (TyreMark.KindOf(watch.Tyre), TyreMark.KindOf(sample.Tyre));
+        if (before != after && before != TyreKind.Unknown && after != TyreKind.Unknown) Race.Events.Add(RaceEventKind.TyreKindChanged, car, value: (float)after, before: (float)before);
     }
 
     /// <summary>
