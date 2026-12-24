@@ -39,6 +39,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private sealed record Moved(nint Window, Box Place, bool WasHidden);
 
     public string Name => "Quiet while racing";
+    public string Page => "Quiet";
 
     /// <summary>When our own button mapping last sent keys: they are not the user reaching for the keyboard.</summary>
     public static uint OwnKeysAt { get; set; }
