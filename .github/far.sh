@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^\s*$" | tail -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^\s*$" | tail -12
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~DayOneFuzz|FullyQualifiedName~LapsPit|FullyQualifiedName~DayOneHole" > out.txt 2>&1; grep "FAULT\|Total\|Passed:\|Failed:\|Failed W\|Error Message" -A1 out.txt | grep -v "xUnit" | cut -c1-1500 | head -100 || true

@@ -17,8 +17,8 @@ public sealed class WebStreamPageTests
         stage.Click("+ RPM");
         Assert.True(stage.Settings.Stream.Page.Overlays["rpm"].On);
         Assert.DoesNotContain("+ RPM", stage.Texts);
-        // The last one in the list, below Relative and Standings that are on from the start.
-        stage.Click("Copy address", 2);
+        // The second one in the list, below the Relative that is on from the start.
+        stage.Click("Copy address", 1);
         Assert.Equal("http://127.0.0.1:9000/overlay/rpm", stage.Clipboard);
     }
 
