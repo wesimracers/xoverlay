@@ -19,7 +19,7 @@ public sealed class ChatTwitchTests : IDisposable
 
     public void Dispose() => _stop.Dispose();
 
-    private TwitchAccount Account => TwitchAccount.Load(_web, _secrets, "app")!;
+    private TwitchAccount Account => TwitchAccount.Load(_web, _secrets, "app", _time)!;
 
     private static string Message(string id, string text, string user = "200", string more = "") => $$"""
         {"metadata":{"message_id":"m-{{id}}","message_type":"notification","subscription_type":"channel.chat.message"},"payload":{"event":{
@@ -127,7 +127,7 @@ public sealed class ChatTwitchTests : IDisposable
     }
 
     [Fact]
-    public async Task A_line_that_is_silent_for_too_long_is_opened_again_and_the_gap_is_shown()
+    public async Task A_line_that_is_silent_for_too_long_is_opened_again_and_the_gap_counts_from_the_last_sign_of_life()
     {
         var first = Prepare();
         var second = Prepare();
@@ -138,8 +138,10 @@ public sealed class ChatTwitchTests : IDisposable
         Assert.False(first.Disposed);
         await _time.Until(() => first.Disposed);
         second.Arrive(Message("1", "back"));
-        await _time.Until(() => !_to.Messages.IsEmpty);
+        await _time.Until(() => _to.Messages.Count == 2);
         Assert.Equal("Good: Connected to the chat of driver.", _to.State);
+        // It was dead for all of the 35 seconds and not only while it was opened again.
+        Assert.Matches("^3[5-9] seconds of Twitch chat are missing here$", _to.Messages.First().Text);
         await _stop.CancelAsync();
         await run;
     }
@@ -155,7 +157,20 @@ public sealed class ChatTwitchTests : IDisposable
         _time.Set(_time.GetUtcNow().AddMinutes(12));
         Prepare();
         await _time.Until(() => !_to.Messages.IsEmpty);
-        Assert.Equal((ChatKind.System, "12 minutes of chat are missing here"), (_to.Messages.First().Kind, _to.Messages.First().Text));
+        Assert.Equal((ChatKind.System, "12 minutes of Twitch chat are missing here"), (_to.Messages.First().Kind, _to.Messages.First().Text));
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task News_of_a_shared_chat_are_told_like_our_own()
+    {
+        var line = Prepare();
+        var (_, run) = Start();
+        line.Arrive(Event("channel.chat.notification", """{"chatter_user_id":"7","chatter_user_name":"Anna","message_id":"2","notice_type":"shared_chat_raid","system_message":"12 raiders from Anna have joined!","message":{"fragments":[]}}"""));
+        line.Arrive(Event("channel.chat.notification", """{"chatter_user_id":"8","chatter_user_name":"Tom","message_id":"3","notice_type":"shared_chat_announcement","system_message":"","message":{"fragments":[{"type":"text","text":"we start"}]}}"""));
+        await _time.Until(() => _to.Messages.Count == 2, step: 0);
+        Assert.Equal([ChatKind.Raid, ChatKind.Text], _to.Messages.Select(message => message.Kind));
         await _stop.CancelAsync();
         await run;
     }

@@ -9,7 +9,7 @@ namespace Wsr.Core.Chat;
 /// runs without cultures, where .NET's own Unicode normalisation does nothing: what matters of it is written out here.
 /// </summary>
 /// <param name="ownWords">Further words the driver never wants to see. A star at the end or the start stands for anything.</param>
-/// <param name="language">For the few words of our own that the voice says.</param>
+/// <param name="language">Of the voice, for the few words of our own that it says.</param>
 public sealed class ChatText(IEnumerable<string> ownWords, string language)
 {
     private const int LongestText = 500, LongestSpoken = 160, LongestName = 25, LongestSpokenName = 20, LongestPaid = 20;
@@ -43,18 +43,19 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
         "ℬBℰEℱFℋHℐIℒLℳMℛRℯeℊgℴoℭCℌHℑIℜRℨZℂCℍHℕNℙPℚQℝRℤZℎh" + "ᴀaʙbᴄcᴅdᴇeꜰfɢgʜhɪiᴊjᴋkʟlᴍmɴnᴏoᴘpǫqʀrꜱsᴛtᴜuᴠvᴡwʏyᴢz");
 
     /// <summary>By first letter, so that a flood of messages costs little.</summary>
-    private readonly ILookup<char, HiddenWord> _hidden = Insults.Split(' ').Select(Moved).Concat(ownWords.Select(word => string.Concat(word.Trim().Select(Fold)))).Where(word => word.Trim('*').Length > 1)
-        .Select(word => new HiddenWord(word.Trim('*'), word[0] == '*', word[^1] == '*')).ToLookup(word => word.Letters[0]);
+    private readonly ILookup<char, HiddenWord> _hidden = Rules(Insults.Split(' ').Select(Moved).Concat(ownWords)).Where(word => word.Letters.All(char.IsLetter)).ToLookup(word => word.Letters[0]);
+    /// <summary>Own words with more than letters in them, "gt2" or the name "troll_99". They are found as they are written, not in disguise.</summary>
+    private readonly HiddenWord[] _exact = [.. Rules(ownWords).Where(word => !word.Letters.All(char.IsLetter))];
 
     /// <param name="AnyStart">Also in the middle of a word.</param>
     /// <param name="AnyEnd">Also as the beginning of a longer word.</param>
     private readonly record struct HiddenWord(string Letters, bool AnyStart, bool AnyEnd);
 
-    private readonly (string Viewer, string Link, string LongNumber) _words = language.AsSpan(0, Math.Min(2, language.Length)) switch
+    private readonly (string Viewer, string Link, string LongNumber, string NotSent, string MaybeNotSent) _words = language.AsSpan(0, Math.Min(2, language.Length)) switch
     {
-        "pt" => ("um espectador", "link", "um número longo"),
-        "es" => ("un espectador", "enlace", "un número largo"),
-        _ => ("a viewer", "link", "a long number"),
+        "pt" => ("um espectador", "link", "um número longo", "não enviado", "talvez não enviado"),
+        "es" => ("un espectador", "enlace", "un número largo", "no enviado", "quizá no enviado"),
+        _ => ("a viewer", "link", "a long number", "", ""),
     };
 
     /// <summary>Turns a raw message into one that may be shown and spoken as it is.</summary>
@@ -70,7 +71,7 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
 
         string Sentence()
         {
-            var said = Say(Plain(raw.Spoken, LongestText));
+            var said = Say(Plain(raw.Spoken, LongestText), LongestSpoken);
             // What a service writes about a member or a raid already names the person.
             if (raw.Kind is ChatKind.Member or ChatKind.Raid) return badName ? "" : said;
             var who = badName ? _words.Viewer : SpokenName(name);
@@ -78,14 +79,27 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
         }
     }
 
-    /// <summary>A sentence of our own, without anything that a voice cannot say.</summary>
-    public string ForVoice(string text) => Say(Plain(text, LongestText));
+    /// <summary>Takes the words that the driver has just added out of a message that was cleaned before.</summary>
+    public ChatMessage HideAgain(ChatMessage clean)
+    {
+        var name = Hide(clean.Author, out var badName);
+        var text = Hide(clean.Text, out var badText);
+        return badName || badText ? clean with { Author = name, Text = text, Spoken = "" } : clean;
+    }
+
+    /// <summary>The driver's own answer, read back to him in full.</summary>
+    public string ForVoice(string text) => Say(Plain(text, LongestText), LongestText);
+
+    /// <summary>Why an answer was not sent. Our reasons are written in English: a voice of another language says only the fact.</summary>
+    public string ForVoice(string trouble, bool certain) => _words.NotSent.Length == 0 ? ForVoice(trouble) : certain ? _words.NotSent : _words.MaybeNotSent;
 
     /// <summary>The driver's own answer: one line, and never longer than the service takes. What he sees is what is sent.</summary>
-    public static string Outgoing(string text, int most)
+    /// <param name="cut">Not all of it fits.</param>
+    public static string Outgoing(string text, int most, out bool cut)
     {
-        text = Plain(text, 2 * most, keepPictures: true);
-        if (text.Length <= most) return text;
+        text = Plain(text, int.MaxValue, keepPictures: true);
+        cut = text.Length > most;
+        if (!cut) return text;
         var space = text.LastIndexOf(' ', most);
         return text[..(space > most / 2 ? space : most - (char.IsHighSurrogate(text[most - 1]) ? 1 : 0))].TrimEnd();
     }
@@ -164,17 +178,21 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
 
     private static char Fold(char letter) => LooksLike.GetValueOrDefault(char.ToLowerInvariant(letter), char.ToLowerInvariant(letter));
 
+    private static IEnumerable<HiddenWord> Rules(IEnumerable<string> words) =>
+        words.Select(word => string.Concat(word.Trim().Select(Fold))).Where(word => word.Trim('*').Length > 1).Select(word => new HiddenWord(word.Trim('*'), word[0] == '*', word[^1] == '*'));
+
     /// <summary>Puts dots into insults. Written with other letters, with digits, stretched or spaced out they are still found.</summary>
     private string Hide(string text, out bool found)
     {
         var folded = new char[text.Length];
+        char[]? hidden = null;
+        if (_exact.Length > 0) FindExact();
         for (var i = 0; i < folded.Length; i++)
         {
             var followed = i + 1 < text.Length && char.IsLetterOrDigit(text[i + 1]);
             var letter = Fold(text[i] switch { '$' when followed => 's', '!' when followed && i > 0 => 'i', '@' when i > 0 && char.IsLetterOrDigit(text[i - 1]) => 'a', var other => other });
             folded[i] = char.IsLetter(letter) ? letter : ' ';
         }
-        char[]? hidden = null;
         var single = new List<int>();
         for (var from = 0; from < folded.Length;)
         {
@@ -193,6 +211,16 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
         Spaced();
         found = hidden is not null;
         return hidden is null ? text : new string(hidden);
+
+        void FindExact()
+        {
+            for (var i = 0; i < folded.Length; i++) folded[i] = Fold(text[i]);
+            foreach (var word in _exact)
+                for (int from = 0, length = word.Letters.Length; folded.AsSpan(from).IndexOf(word.Letters) is >= 0 and var next; from += next + 1)
+                    if ((word.AnyStart || !IsPartOfWord(from + next - 1)) && (word.AnyEnd || !IsPartOfWord(from + next + length))) Cover((from + next, length), at => at);
+        }
+
+        bool IsPartOfWord(int at) => at >= 0 && at < folded.Length && char.IsLetterOrDigit(folded[at]);
 
         // "f u c k" and "f.u.c.k": single letters one after the other are read as one word.
         void Spaced()
@@ -265,7 +293,7 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
 
     // ---- voice ----
 
-    private string Say(string text)
+    private string Say(string text, int most)
     {
         if (text == OnlyPictures) return "";
         var said = new StringBuilder();
@@ -278,7 +306,7 @@ public sealed class ChatText(IEnumerable<string> ownWords, string language)
             times = word.Equals(last, StringComparison.OrdinalIgnoreCase) ? times + 1 : 1;
             last = word;
             if (times > 2) continue;
-            if (said.Length + word.Length >= LongestSpoken) break;
+            if (said.Length + word.Length >= most) break;
             if (said.Length > 0) said.Append(' ');
             said.Append(word);
         }

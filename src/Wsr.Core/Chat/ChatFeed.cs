@@ -12,7 +12,16 @@ public sealed class ChatFeed(ChatText text)
     private readonly HashSet<(ChatPlatform, string)> _seen = [];
     private readonly Queue<(ChatPlatform, string)> _order = new();
 
-    public ChatText Text { get; set; } = text;
+    /// <summary>New rules count for what is already here as well: a driver adds a word because he has just seen it.</summary>
+    public ChatText Text
+    {
+        get;
+        set
+        {
+            field = value;
+            for (var i = 0; i < _messages.Count; i++) _messages[i] = value.HideAgain(_messages[i]);
+        }
+    } = text;
 
     public IReadOnlyList<ChatMessage> Messages => _messages;
 
@@ -30,10 +39,13 @@ public sealed class ChatFeed(ChatText text)
         return true;
     }
 
-    /// <summary>The author has changed his text. It is not read aloud any more: moderators saw another one.</summary>
+    /// <summary>The author has changed his text. It is not read aloud by itself any more: moderators saw another one.</summary>
     public void Change(ChatPlatform platform, string id, string newText)
     {
-        if (Find(platform, id) is >= 0 and var at) _messages[at] = Text.Clean(_messages[at] with { Text = newText }) with { Read = true };
+        if (Find(platform, id) is not (>= 0 and var at)) return;
+        var changed = Text.Clean(_messages[at] with { Text = newText, Spoken = newText });
+        // Discord reports a change also when it only adds the picture of a link.
+        if (changed.Text != _messages[at].Text) _messages[at] = changed with { Read = true };
     }
 
     public void Remove(ChatPlatform platform, string id)

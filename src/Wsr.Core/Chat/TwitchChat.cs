@@ -14,11 +14,11 @@ namespace Wsr.Core.Chat;
 internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, IChatSink to, TimeProvider time) : IChatSource
 {
     private const string Address = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
-    private const double GapWorthAWord = 5;
     private static readonly string[] Events = ["channel.chat.message", "channel.chat.notification", "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear"];
     private readonly string _channel = NameIn(where);
     private string _room = "", _roomName = "";
-    private long _checkedAt, _lostAt;
+    /// <summary>The last sign of life from Twitch.</summary>
+    private long _heardAt;
 
     public int LongestFor(ChatTarget target) => 500;
 
@@ -38,21 +38,21 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, 
     {
         to.Tell(Health.Waiting, "Connecting to Twitch.");
         await account.CheckAsync(stop).ConfigureAwait(false);
-        _checkedAt = time.GetTimestamp();
         if (_room.Length == 0) await FindRoomAsync(stop).ConfigureAwait(false);
         var line = await ConnectAsync(Address, stop).ConfigureAwait(false);
-        var listening = false;
         try
         {
             await SubscribeAsync(line.Session, stop).ConfigureAwait(false);
-            listening = true;
-            SayWhatIsMissing();
+            to.SayGap(ChatPlatform.Twitch, _heardAt, time);
+            _heardAt = time.GetTimestamp();
             to.Rooms([new ChatRoom(_room, "Twitch")]);
             to.Tell(Health.Good, $"Connected to the chat of {_roomName}.");
             while (true)
             {
-                await CheckEveryHourAsync(stop).ConfigureAwait(false);
+                await account.CheckAsync(stop).ConfigureAwait(false);
                 var message = await line.Socket.NextAsync(line.Patience, time, stop).ConfigureAwait(false);
+                // A line that ends without a goodbye may have been dead for a while.
+                if (message.Kind != LiveMessageKind.Closed || line.Socket.CloseCode != 0) _heardAt = time.GetTimestamp();
                 if (message.Kind == LiveMessageKind.Closed) throw new WebFault(WebFaultKind.Closed, $"Twitch closed the line ({line.Socket.CloseCode}).");
                 var json = Json.Parse(message.Data.Span);
                 switch (json.Get("metadata").Text("message_type"))
@@ -65,7 +65,6 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, 
         }
         finally
         {
-            if (listening) _lostAt = time.GetTimestamp();
             await line.Socket.DisposeAsync().ConfigureAwait(false);
         }
     }
@@ -125,29 +124,6 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, 
             if (kind != Events[0]) Log.Warn($"twitch refused {kind} ({status})");
             else if (status is 401 or 403) throw new ChatException($"Twitch does not let you read the chat of {_roomName}. Please sign in again.");
             else throw new WebFault(WebFaultKind.Refused, $"Twitch refused to send the chat ({status}).");
-        }
-    }
-
-    private void SayWhatIsMissing()
-    {
-        if (_lostAt == 0) return;
-        var gap = time.GetElapsedTime(_lostAt).TotalSeconds;
-        if (gap < GapWorthAWord) return;
-        to.Add(new ChatMessage(ChatPlatform.Twitch, $"gap-{time.GetTimestamp()}", _room) { Kind = ChatKind.System, Text = gap < 90 ? $"{gap:F0} seconds of chat are missing here" : $"{gap / 60:F0} minutes of chat are missing here" });
-    }
-
-    private async Task CheckEveryHourAsync(CancellationToken stop)
-    {
-        if (time.GetElapsedTime(_checkedAt).TotalHours < 1) return;
-        try
-        {
-            await account.CheckAsync(stop).ConfigureAwait(false);
-            _checkedAt = time.GetTimestamp();
-        }
-        catch (WebFault)
-        {
-            // The line itself is fine. Ask again in five minutes.
-            _checkedAt = time.GetTimestamp() - (long)(55 * 60 * (double)time.TimestampFrequency);
         }
     }
 
@@ -212,7 +188,8 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, 
     /// <summary>Subscriptions, gifts, raids, announcements: Twitch writes the sentence itself.</summary>
     private ChatMessage News(JsonElement e)
     {
-        var kind = e.Text("notice_type");
+        // In a chat that several streamers share, the same news come under names of their own.
+        var kind = e.Text("notice_type").Replace("shared_chat_", "", StringComparison.Ordinal);
         var message = Read(Start(e) with { Kind = kind == "raid" ? ChatKind.Raid : kind == "announcement" ? ChatKind.Text : ChatKind.Member }, e.Get("message"));
         var sentence = e.Text("system_message");
         return message with { Text = $"{sentence} {message.Text}", Spoken = $"{sentence} {message.Spoken}" };
@@ -256,7 +233,8 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, 
     {
         var (status, answer) = await account.PostAsync("chat/messages", json =>
         {
-            json.WriteString("broadcaster_id", _room);
+            // Not simply this chat: the driver may have changed the channel since he began to write.
+            json.WriteString("broadcaster_id", target.Channel);
             json.WriteString("sender_id", account.UserId);
             json.WriteString("message", text);
             if (target.MessageId.Length > 0) json.WriteString("reply_parent_message_id", target.MessageId);

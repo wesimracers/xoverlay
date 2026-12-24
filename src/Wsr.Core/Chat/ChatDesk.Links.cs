@@ -81,7 +81,7 @@ public sealed partial class ChatDesk
         {
             case TwitchAccount.Secret:
                 _twitch?.Retire();
-                _twitch = TwitchAccount.Load(_world.Web, _world.Secrets, _world.TwitchClient);
+                _twitch = TwitchAccount.Load(_world.Web, _world.Secrets, _world.TwitchClient, _world.Time);
                 break;
             case YouTubeChat.Secret:
                 _google?.Retire();
@@ -103,8 +103,14 @@ public sealed partial class ChatDesk
         Follow(ChatPlatform.YouTube, chat.YouTube, $"{chat.YouTubeChannel}/{Changes(YouTubeChat.Secret)}/{Changes(YouTubeChat.KeySecret)}", link =>
         {
             var key = _world.Secrets.Read(YouTubeChat.KeySecret) ?? "";
-            if (_google is null && key.Length == 0) link.Tell(Health.Attention, "YouTube needs a key of your own Google project first.");
-            else link.Run(new YouTubeChat(_world.Web, _google, key, chat.YouTubeChannel, _budget = new YouTubeBudget(Path.Combine(_world.Folder, "youtube-count.json"), _google?.Client ?? key, _world.Time), () => Driving(Now) ? Volatile.Read(ref _raceLeft) : double.NaN, link, _world.Time));
+            if (_google is null && key.Length == 0)
+            {
+                link.Tell(Health.Attention, "YouTube needs a key of your own Google project first.");
+                return;
+            }
+            var project = _google?.Client ?? key;
+            if (_budget?.IsFor(project) != true) _budget = new YouTubeBudget(Path.Combine(_world.Folder, "youtube-count.json"), project, _world.Time);
+            link.Run(new YouTubeChat(_world.Web, _google, key, chat.YouTubeChannel.Trim(), _budget, () => Driving(Now) ? Volatile.Read(ref _raceLeft) : double.NaN, link, _world.Time));
         });
         Follow(ChatPlatform.Discord, chat.Discord, $"{Changes(DiscordChat.Secret)}", link =>
         {
@@ -125,6 +131,8 @@ public sealed partial class ChatDesk
     {
         if (on && _links.GetValueOrDefault(platform)?.Key == key) return;
         if (_links.Remove(platform, out var old)) old.Stop.Cancel();
+        // It may be another channel now: words for everybody there are not for everybody here.
+        if (_target is { MessageId: "" } && _target.Platform == platform) (_target, _picked) = (null, false);
         if (on) begin(_links[platform] = new Link(this, platform, key));
         else Delete(() => _feed.Clear(platform));
     }

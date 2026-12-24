@@ -23,11 +23,18 @@ public sealed class ChatDiscordTests : IDisposable
         return line;
     }
 
+    private const string Welcome = """{"op":0,"t":"READY","s":1,"d":{"session_id":"s1","resume_gateway_url":"wss://resume.discord.gg","user":{"id":"99"},"application":{"id":"77"}}}""";
+
     private void Ready(FakeSocket line)
+    {
+        ThereAreChannels();
+        line.Arrive(Welcome);
+    }
+
+    private void ThereAreChannels()
     {
         _web.On(Api + "users/@me/guilds", 200, """[{"id":"50","name":"Team"}]""");
         _web.On(Api + "guilds/50/channels", 200, """[{"id":"11","type":0,"name":"racing","position":1},{"id":"12","type":0,"name":"garage","position":0},{"id":"13","type":4,"name":"group"}]""");
-        line.Arrive("""{"op":0,"t":"READY","s":1,"d":{"session_id":"s1","resume_gateway_url":"wss://resume.discord.gg","user":{"id":"99"},"application":{"id":"77"}}}""");
     }
 
     private static string Message(int number, string id, string channel, string content, string more = "") => $$$"""
@@ -53,7 +60,7 @@ public sealed class ChatDiscordTests : IDisposable
         var (chat, run) = Start("11");
         Assert.Contains("\"intents\":33280", await line.Sent());
         Ready(line);
-        line.Arrive(Message(2, "1", "11", "hello <@5> in <#12> <a:clap:123> **now** ||he wins||", ""","mentions":[{"id":"5","username":"jo","global_name":"Jo"}]"""));
+        line.Arrive(Message(2, "1", "11", "hello <@5> in <#12> <a:clap:123> **now** ~5 __laps__ ~~six~~ ||he wins||", ""","mentions":[{"id":"5","username":"jo","global_name":"Jo"}]"""));
         line.Arrive(Message(3, "2", "12", "not chosen"));
         _web.On(Api + "channels/70", 200, """{"id":"70","type":11,"name":"Stint 3","parent_id":"11"}""").On(Api + "channels/71", 200, """{"id":"71","type":11,"name":"Other","parent_id":"12"}""");
         line.Arrive(Message(4, "3", "70", "in a thread"));
@@ -63,10 +70,10 @@ public sealed class ChatDiscordTests : IDisposable
         line.Arrive("""{"op":0,"t":"MESSAGE_DELETE_BULK","s":8,"d":{"ids":["1","2"],"channel_id":"11"}}""");
         await _time.Until(() => _to.All.Contains("remove 2"));
 
-        Assert.Equal(["Jo the Fast: hello @Jo in #garage :clap: now (spoiler)", "Jo the Fast: in a thread", "Jo the Fast: (picture)", "change 3 corrected", "remove 1", "remove 2"], _to.All);
+        Assert.Equal(["Jo the Fast: hello @Jo in #garage :clap: now ~5 laps six (spoiler)", "Jo the Fast: in a thread", "Jo the Fast: (picture)", "change 3 corrected", "remove 1", "remove 2"], _to.All);
         Assert.Equal(("#racing", "#Stint 3"), (_to.Messages.First().Room, _to.Messages.Last().Room));
         Assert.Equal([("#garage", false), ("#racing", true)], _to.Places.Select(place => (place.Name, place.Read)));
-        Assert.Contains("client_id=77&scope=bot&permissions=68608", chat.Invitation);
+        Assert.Contains("client_id=77&scope=bot&permissions=274877975552", chat.Invitation);
         await End(run);
     }
 
@@ -90,6 +97,59 @@ public sealed class ChatDiscordTests : IDisposable
         await End(run);
         // After a goodbye Discord would have forgotten the session. When the chat is switched off it may.
         Assert.Equal((true, false), (line.Dropped, next.Dropped));
+    }
+
+    [Fact]
+    public async Task When_Discord_has_forgotten_the_session_the_feed_says_how_much_is_missing()
+    {
+        var line = Prepare();
+        var (_, run) = Start();
+        await line.Sent();
+        Ready(line);
+        await _time.Until(() => _to.State.StartsWith("Good", StringComparison.Ordinal), step: 0);
+        line.Close(1006);
+        await _time.Until(() => line.Disposed, step: 0);
+        _time.Set(_time.GetUtcNow().AddMinutes(12));
+        Ready(Prepare());
+        await _time.Until(() => !_to.Messages.IsEmpty);
+        Assert.Equal("12 minutes of Discord chat are missing here", _to.Messages.Single().Text);
+        await End(run);
+    }
+
+    [Theory]
+    [InlineData(200, "Attention: The bot is in no server yet. Invite it below.")]
+    [InlineData(503, "Good: Connected to Discord.")]
+    [InlineData(0, "Good: Connected to Discord.")]
+    public async Task Channels_that_are_not_there_yet_are_asked_for_again(int status, string said)
+    {
+        var line = Prepare();
+        var (_, run) = Start();
+        await line.Sent();
+        _web.On(Api + "users/@me/guilds", _ => status == 0 ? throw new WebFault(WebFaultKind.Timeout, "a hiccup") : FakeWeb.Reply(status, "[]"));
+        line.Arrive(Welcome);
+        await _time.Until(() => _to.State == said, step: 0);
+        // The bot was invited in the meantime, or Discord answers again. Every sign of life is answered with an 11.
+        ThereAreChannels();
+        line.Arrive("""{"op":11}""");
+        await _time.Until(() => _to.Places.Count == 2, step: 0);
+        Assert.Equal("Good: Connected to Discord.", _to.State);
+        Assert.False(line.Disposed);
+        await End(run);
+    }
+
+    [Fact]
+    public async Task A_thread_whose_name_cannot_be_asked_for_is_read_all_the_same()
+    {
+        var line = Prepare();
+        var (_, run) = Start();
+        await line.Sent();
+        Ready(line);
+        _web.On(Api + "channels/70", _ => throw new WebFault(WebFaultKind.Timeout, "a hiccup"));
+        line.Arrive(Message(2, "1", "70", "in a thread"));
+        await _time.Until(() => !_to.Messages.IsEmpty, step: 0);
+        Assert.Equal(("in a thread", "#channel"), (_to.Messages.First().Text, _to.Messages.First().Room));
+        Assert.False(line.Disposed);
+        await End(run);
     }
 
     [Fact]

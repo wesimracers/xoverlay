@@ -17,15 +17,17 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
     private const string Api = "https://discord.com/api/v10/";
     /// <summary>Messages in servers, and permission to see their text.</summary>
     private const int Wanted = 512 | 32768;
-    /// <summary>See channels, write, read what was written before.</summary>
-    private const int Permissions = 1024 | 2048 | 65536;
-    private const int Dispatch = 0, Beat = 1, Identify = 2, Resume = 6, Reconnect = 7, InvalidSession = 9;
+    /// <summary>See channels, write there, read what was written before, write in threads.</summary>
+    private const long Permissions = 1024 | 2048 | 65536 | (1L << 38);
+    private const int Dispatch = 0, Beat = 1, Identify = 2, Resume = 6, Reconnect = 7, InvalidSession = 9, BeatHeard = 11;
     /// <summary>Names of channels and threads, with the channel a thread belongs to.</summary>
     private readonly Dictionary<string, (string Name, string Parent)> _names = [];
     private volatile IReadOnlyList<ChatRoom> _rooms = [];
     private volatile IReadOnlyList<string> _chosen = chosen;
     private string _session = "", _resumeAt = "", _me = "";
-    private long _sequence = -1, _seenAt;
+    /// <summary>The last message or sign of life of a session that worked.</summary>
+    private long _heardAt;
+    private long _sequence = -1;
 
     /// <summary>Address that brings the bot into a server, empty until it has signed in once.</summary>
     public string Invitation { get; private set; } = "";
@@ -37,7 +39,7 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
 
     private async Task TalkAsync(CancellationToken stop)
     {
-        var resuming = _session.Length > 0 && time.GetElapsedTime(_seenAt).TotalMinutes < 5;
+        var resuming = _session.Length > 0 && time.GetElapsedTime(_heardAt).TotalMinutes < 5;
         if (!resuming)
         {
             (_session, _sequence) = ("", -1);
@@ -72,13 +74,17 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
                 // Every sign of life is answered, so a line that is silent for longer is dead.
                 var message = await socket.NextAsync(pulse + 15, time, stop).ConfigureAwait(false);
                 if (message.Kind == LiveMessageKind.Closed) throw Closed(socket.CloseCode);
-                _seenAt = time.GetTimestamp();
                 var json = Json.Parse(message.Data.Span);
                 switch (json.Number("op"))
                 {
                     case Dispatch:
                         if (json.Number("s") is var number && !double.IsNaN(number)) _sequence = (long)number;
                         await HearAsync(json.Text("t"), json.Get("d"), stop).ConfigureAwait(false);
+                        _heardAt = time.GetTimestamp();
+                        break;
+                    case BeatHeard when _session.Length > 0:
+                        _heardAt = time.GetTimestamp();
+                        if (_rooms.Count == 0) await LookAroundAsync(stop).ConfigureAwait(false);
                         break;
                     case Beat: await SayBeatAsync(socket, stop).ConfigureAwait(false); break;
                     case Reconnect: return;
@@ -97,7 +103,7 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
 
     private async Task<string> AskForAddressAsync(CancellationToken stop)
     {
-        var (status, answer) = await GetAsync("gateway/bot", stop).ConfigureAwait(false);
+        var (status, answer) = await web.JsonAsync(Call("GET", "gateway/bot", []), stop).ConfigureAwait(false);
         if (status == 401) throw WrongToken();
         if (answer.Get("session_start_limit").Number("remaining") < 20) throw new ChatException("Discord takes no more sign-ins of this bot today. Switch it on again tomorrow.");
         return status == 200 ? Trusted(answer.Text("url")) : throw new WebFault(WebFaultKind.Other, $"Discord gave no address ({status}).");
@@ -181,10 +187,13 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         switch (what)
         {
             case "READY":
+                // A new session repeats nothing of what was written since the old one.
+                to.SayGap(ChatPlatform.Discord, _heardAt, time);
                 (_session, _resumeAt, _me) = (d.Text("session_id"), Trusted(d.Text("resume_gateway_url")), d.Get("user").Text("id"));
                 Invitation = $"https://discord.com/oauth2/authorize?client_id={Uri.EscapeDataString(d.Get("application").Text("id"))}&scope=bot&permissions={Permissions}";
                 await LookAroundAsync(stop).ConfigureAwait(false);
                 break;
+            case "RESUMED" when _rooms.Count == 0: await LookAroundAsync(stop).ConfigureAwait(false); break;
             case "RESUMED": to.Tell(Health.Good, "Connected to Discord."); break;
             case "MESSAGE_CREATE": await TakeAsync(d, stop).ConfigureAwait(false); break;
             case "MESSAGE_UPDATE" when d.Get("content").ValueKind == JsonValueKind.String: to.Change(d.Text("id"), Readable(d)); break;
@@ -195,15 +204,18 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         }
     }
 
-    /// <summary>Which channels are there? For their names and for the list on the chat page.</summary>
+    /// <summary>
+    /// Which channels are there? For their names, for the list on the chat page and for answers. While there are none it is
+    /// asked again with every sign of life: Discord may have had a hiccup, or the bot is just being invited.
+    /// </summary>
     private async Task LookAroundAsync(CancellationToken stop)
     {
         const int text = 0, voice = 2, news = 5, mostServers = 20;
-        var (_, servers) = await GetAsync("users/@me/guilds", stop).ConfigureAwait(false);
+        var servers = await AskAsync("users/@me/guilds", stop).ConfigureAwait(false);
         var found = new List<ChatRoom>();
         foreach (var server in Json.List(servers).Take(mostServers))
         {
-            var (_, channels) = await GetAsync($"guilds/{server.Text("id")}/channels", stop).ConfigureAwait(false);
+            var channels = await AskAsync($"guilds/{server.Text("id")}/channels", stop).ConfigureAwait(false);
             foreach (var channel in Json.List(channels).Where(channel => channel.Number("type") is text or voice or news).OrderBy(channel => channel.Number("position")))
             {
                 var room = new ChatRoom(channel.Text("id"), Name(channel), ChatText.Plain(server.Text("name"), 40));
@@ -213,7 +225,7 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         }
         _rooms = found;
         Choose(_chosen);
-        var alone = !Json.List(servers).Any();
+        var alone = servers.ValueKind == JsonValueKind.Array && servers.GetArrayLength() == 0;
         to.Tell(alone ? Health.Attention : Health.Good, alone ? "The bot is in no server yet. Invite it below." : "Connected to Discord.");
     }
 
@@ -232,8 +244,8 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
     {
         if (_names.TryGetValue(id, out var known)) return known;
         // Most likely a thread: it belongs to the channel in which it was opened.
-        var (status, channel) = await GetAsync($"channels/{Uri.EscapeDataString(id)}", stop).ConfigureAwait(false);
-        return status == 200 ? _names[id] = (Name(channel), channel.Text("parent_id")) : ("#channel", "");
+        var channel = await AskAsync($"channels/{Uri.EscapeDataString(id)}", stop).ConfigureAwait(false);
+        return channel.ValueKind == JsonValueKind.Object ? _names[id] = (Name(channel), channel.Text("parent_id")) : ("#channel", "");
     }
 
     private async Task TakeAsync(JsonElement d, CancellationToken stop)
@@ -277,7 +289,9 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
                 text.Append(name);
                 at = end;
             }
-            else if (raw[at] is not ('*' or '`' or '~') && !(raw[at] == '_' && raw.AsSpan(at).StartsWith("__"))) text.Append(raw[at]);
+            // Underlined and struck out. A single one means something: "~5 laps".
+            else if (raw[at] is '_' or '~' && at + 1 < raw.Length && raw[at + 1] == raw[at]) at++;
+            else if (raw[at] is not ('*' or '`')) text.Append(raw[at]);
         }
         if (text.Length > 0) return text.ToString();
         var file = d.Items("attachments").FirstOrDefault();
@@ -341,7 +355,18 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         }
     }
 
-    private Task<(int Status, JsonElement Body)> GetAsync(string path, CancellationToken stop) => web.JsonAsync(Call("GET", path, []), stop);
+    /// <summary>Names and lists are worth a try, but no reason to lose the line: nothing (every field empty) when Discord does not answer.</summary>
+    private async Task<JsonElement> AskAsync(string path, CancellationToken stop)
+    {
+        try
+        {
+            return await web.JsonAsync(Call("GET", path, []), stop).ConfigureAwait(false) is (200, var answer) ? answer : default;
+        }
+        catch (WebFault)
+        {
+            return default;
+        }
+    }
 
     private WebCall Call(string method, string path, byte[] body) => new(method, Api + path)
     {

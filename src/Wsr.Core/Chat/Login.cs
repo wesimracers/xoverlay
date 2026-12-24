@@ -20,7 +20,7 @@ internal sealed class Login
     private readonly SemaphoreSlim _renewing = new(1);
     private volatile Keys _keys;
     private bool _unsaved;
-    private volatile bool _retired;
+    private volatile bool _retired, _ended;
 
     private sealed record Keys(string Access, string Renew, string Client, string ClientSecret, string Rights);
 
@@ -45,6 +45,9 @@ internal sealed class Login
 
     /// <summary>Somebody has signed in anew: from now on this login must not write its keys over the new ones.</summary>
     public void Retire() => _retired = true;
+
+    /// <summary>The service does not renew it any more: only signing in again helps.</summary>
+    public bool Ended => _ended;
 
     public string Client => _keys.Client;
     public string ClientSecret => _keys.ClientSecret;
@@ -73,7 +76,8 @@ internal sealed class Login
             var form = Json.Form(_renewAt, "grant_type", "refresh_token", "refresh_token", used.Renew, "client_id", used.Client);
             if (used.ClientSecret.Length > 0) form = Json.Form(_renewAt, "grant_type", "refresh_token", "refresh_token", used.Renew, "client_id", used.Client, "client_secret", used.ClientSecret);
             var (status, answer) = used.Renew.Length == 0 ? (401, default) : await _web.JsonAsync(form, CancellationToken.None).ConfigureAwait(false);
-            if (status is 400 or 401 or 403) throw new ChatException($"The {_service} login has ended. Please sign in again.");
+            _ended = status is 400 or 401 or 403;
+            if (_ended) throw new ChatException($"The {_service} login has ended. Please sign in again.");
             if (status != 200 || answer.Text("access_token").Length == 0) throw new WebFault(WebFaultKind.Other, $"{_service} did not renew the login ({status}).");
             // Google sends its second key only once and goes on using it.
             var fresh = used with { Access = answer.Text("access_token"), Renew = answer.Text("refresh_token") is { Length: > 0 } next ? next : used.Renew };

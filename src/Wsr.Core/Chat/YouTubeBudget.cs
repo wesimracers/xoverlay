@@ -8,7 +8,7 @@ namespace Wsr.Core.Chat;
 /// YouTube gives a Google project 10,000 units a day. Opening the chat costs five of them and lasts about ten seconds, so
 /// reading without a break ends after six hours. This spreads what is left over the time that is left: a race of 24 hours
 /// has chat to the end, only with short pauses, and nothing is lost in a pause. The count is kept on disk, because the app
-/// may start several times a day.
+/// may start several times a day. Reading, answers and the chat page use it at the same time.
 /// </summary>
 public sealed class YouTubeBudget
 {
@@ -20,7 +20,9 @@ public sealed class YouTubeBudget
     private const int WrittenAhead = 50;
     private const double ShortestCycle = 11;
     private static readonly TimeZoneInfo California = Zone();
-    private readonly string _path, _project;
+    /// <summary>One for all, because they share one file.</summary>
+    private static readonly Lock Gate = new();
+    private readonly string _path, _key, _project;
     private readonly TimeProvider _time;
     private DateOnly _day;
     private int _used, _searches, _written;
@@ -29,13 +31,15 @@ public sealed class YouTubeBudget
     /// <param name="key">Key or client id: another project has its own units.</param>
     public YouTubeBudget(string path, string key, TimeProvider time)
     {
-        (_path, _time) = (path, time);
+        (_path, _key, _time) = (path, key, time);
         _project = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 4));
         _day = Today;
         if (SafeFile.Read(path, bytes => (object)Json.Parse(bytes)) is not System.Text.Json.JsonElement kept || kept.Text("project") != _project || kept.Text("day") != $"{_day:yyyy-MM-dd}") return;
         _written = _used = (int)Math.Clamp(kept.Number("used"), 0, PerDay);
         _searches = (int)Math.Clamp(kept.Number("searches"), 0, SearchesPerDay);
     }
+
+    public bool IsFor(string key) => key == _key;
 
     private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), California).Date);
 
@@ -44,33 +48,47 @@ public sealed class YouTubeBudget
     {
         get
         {
-            TurnPage();
-            return _used;
+            lock (Gate)
+            {
+                TurnPage();
+                return _used;
+            }
         }
     }
 
     public void Spend(int units)
     {
-        TurnPage();
-        if (Interlocked.Add(ref _used, units) > _written) Write();
+        lock (Gate)
+        {
+            TurnPage();
+            _used = Math.Min(PerDay, _used + units);
+            if (_used > _written) Write();
+        }
     }
 
     public bool MaySearch
     {
         get
         {
-            TurnPage();
-            return _searches < SearchesPerDay;
+            lock (Gate)
+            {
+                TurnPage();
+                return _searches < SearchesPerDay;
+            }
         }
     }
 
-    public void Searched()
+    /// <param name="wasLast">YouTube says that none is left; somebody else uses the same project.</param>
+    public void Searched(bool wasLast = false)
     {
-        _searches++;
-        Write();
+        lock (Gate)
+        {
+            _searches = wasLast ? SearchesPerDay : _searches + 1;
+            Write();
+        }
     }
 
-    /// <summary>YouTube says that nothing is left; somebody else uses the same project.</summary>
+    /// <summary>The same for the units.</summary>
     public void Drain() => Spend(Math.Max(0, PerDay - Used));
 
     /// <summary>Seconds from one opening of the chat to the next, so that the units last until <paramref name="end"/>, or until YouTube gives new ones.</summary>
@@ -98,16 +116,17 @@ public sealed class YouTubeBudget
     /// <summary>Writes a little more than was used: after a crash the count may be too high, never too low.</summary>
     private void Write()
     {
-        _written = Math.Min(PerDay, _used + WrittenAhead);
+        var ahead = Math.Min(PerDay, _used + WrittenAhead);
         try
         {
             SafeFile.Write(_path, Json.Write(json =>
             {
                 json.WriteString("project", _project);
                 json.WriteString("day", $"{_day:yyyy-MM-dd}");
-                json.WriteNumber("used", _written);
+                json.WriteNumber("used", ahead);
                 json.WriteNumber("searches", _searches);
             }), keepOld: false);
+            _written = ahead;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

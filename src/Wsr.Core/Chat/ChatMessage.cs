@@ -56,7 +56,12 @@ public sealed record ChatTarget(ChatPlatform Platform, string Channel, string Ro
     /// <summary>"Mark on Twitch", "everyone in #team".</summary>
     public string InWords => $"{(Author.Length > 0 ? Author : "everyone")} {(Platform == ChatPlatform.Discord ? "in" : "on")} {Room}";
 
-    public static ChatTarget For(ChatMessage message) => new(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? message.Room : message.Platform.ToString(), message.Id, message.Author);
+    /// <summary>Whoever answers his own message speaks to everyone.</summary>
+    public static ChatTarget For(ChatMessage message)
+    {
+        var room = new ChatTarget(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? message.Room : message.Platform.ToString());
+        return message.Mine ? room : room with { MessageId = message.Id, Author = message.Author };
+    }
 }
 
 public enum SendOutcome : byte

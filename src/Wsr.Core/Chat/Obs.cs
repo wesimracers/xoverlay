@@ -11,7 +11,7 @@ namespace Wsr.Core.Chat;
 /// </summary>
 internal sealed class Obs : IAsyncDisposable
 {
-    public const string Secret = "obs";
+    public const string Secret = "obs", UsualAddress = "127.0.0.1:4455";
     private const int UsualPort = 4455;
     private readonly ILiveSocket _socket;
     private readonly TimeProvider _time;
