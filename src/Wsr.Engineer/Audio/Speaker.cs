@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Wsr.Core.Race;
 using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Audio;
@@ -18,16 +17,9 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     private readonly Lock _gate = new();
     /// <summary>Null = no thread, nothing open. A thread that finds another one here has been left behind.</summary>
     private volatile Thread? _thread;
-    private volatile string _deviceId = "", _problem = "", _openId = "";
+    private volatile string _deviceId = "", _problem = "";
     private int _ahead = LeastAhead, _hangs;
     private double _alive, _restUntil;
-    private bool _cued;
-    private volatile bool _isBluetooth;
-
-    /// <summary>Seconds until a speaker is open and awake. Many headsets swallow the first sound.</summary>
-    private const double WakesIn = 0.8;
-    /// <summary>Milliseconds that a sound needs from Windows to the ear: by cable or with a stick of its own, and by Bluetooth, where it depends on the headset. The first one also holds the age of what the game says.</summary>
-    public const int UsualDelay = 25, UsualBluetoothDelay = 250;
 
     /// <summary>Seconds after the last sound. An answer comes sooner, so the click and the answer share one open speaker.</summary>
     internal double KeepOpen { get; init; } = 4;
@@ -35,9 +27,6 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     internal double Patience { get; init; } = 2;
     /// <summary>Seconds a driver may take before its thread is left behind.</summary>
     internal double Hopeless { get; init; } = 5;
-
-    /// <summary>What the driver has set for single speakers, see <see cref="Core.Settings.EngineerSettings.SpeakerDelays"/>.</summary>
-    public IReadOnlyDictionary<string, int> Delays { get; set; } = new Dictionary<string, int>();
 
     public IReadOnlyList<AudioDevice> Devices => _devices.Get();
     public string Problem => _problem;
@@ -69,24 +58,6 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     }
 
     public TimeSpan Stop() => _mixer.Stop();
-
-    /// <summary>
-    /// The next braking point, or the next place for the throttle: it is heard exactly then. After every frame, always from the
-    /// same thread, because its moment moves with the car; one that is far away costs nothing. None = silence.
-    /// </summary>
-    /// <param name="volume">See <see cref="Mixer.Cue"/>.</param>
-    public void Cue(in TargetCue cue, float volume)
-    {
-        // What was set for another speaker says nothing about this one: a quarter of a second too late is sixteen metres.
-        var delay = (Delays.TryGetValue(_openId, out var known) ? known : _isBluetooth ? UsualBluetoothDelay : UsualDelay) / 1000.0;
-        var isNear = cue.At - Now < CueCaller.Lead + WakesIn + delay;
-        if (!isNear && !_cued) return;
-        _cued = isNear;
-        if (!_mixer.Cue(isNear ? cue : TargetCue.None, volume, delay)) return;
-        LeaveHungThread();
-        // Whoever drives does not wait until Windows has made a thread.
-        if (_thread is null) ThreadPool.UnsafeQueueUserWorkItem(static speaker => speaker.StartThread(), this, preferLocal: false);
-    }
 
     public async Task WhenSilentAsync(CancellationToken stop)
     {
@@ -145,7 +116,6 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                         (open, var problem) = Open(asked);
                         if (!StillMine()) return;
                         (_problem, tookSound, nextLook) = (problem, Now, Now + (KeepOpen / 4));
-                        (_openId, _isBluetooth) = (open.Id, open.Bluetooth);
                         _mixer.SpeakerChanged();
                         _ahead = Math.Max(LeastAhead, _ahead - AheadStep);
                         Write(open, _ahead);

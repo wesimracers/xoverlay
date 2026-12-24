@@ -14,7 +14,6 @@
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
 | Your setup | The AI service you chose | Only when you talk about setups. Never a bought setup, unless you allow it |
-| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |

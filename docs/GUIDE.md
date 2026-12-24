@@ -5,7 +5,6 @@ You do not have to read this. Start the app, answer a few short questions and dr
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
 - [Overlays](#overlays)
-- [Target lap](#target-lap)
 - [The engineer](#the-engineer)
 - [Setups](#setups)
 - [Buttons](#buttons)
@@ -75,7 +74,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? |
-| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
+| Inputs | Throttle and brake of the last seconds |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -88,20 +87,6 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 **Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
-
-## Target lap
-
-Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
-
-The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
-
-**To see it:** the overlay *Inputs* gets a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
-
-**To hear it:** three ticks, and a fourth one where you brake. They begin near your own braking point and move a little towards the target's each time you manage it, never further than your car can do today. They are off until you switch them on, and silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
-
-**The engineer** knows the lap too. In practice he tells you on the straight when one corner clearly costs you time, with the reason: "Three tenths in turn five. The target brakes ten metres later." Ask him where you are losing time, how the target takes a corner, or how you compare.
-
-**A lap from a service is not yours.** Like a bought setup, nothing of it goes to an AI unless you allow it after reading the rules of the service, and your viewers do not see it. Until then the engineer speaks of it with the voice of Windows.
 
 ## The engineer
 

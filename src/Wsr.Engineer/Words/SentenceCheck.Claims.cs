@@ -43,13 +43,6 @@ public sealed partial class SentenceCheck
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
-            // The target lap is no car on the road. It is quicker where he loses time to it, and nowhere else.
-            if (word is Claim.FasterNow or Claim.SlowerNow && Find(clause, "the-target") is not null)
-            {
-                var needed = ActorOf(clause, from, to) == Actor.Me == (word == Claim.FasterNow) == !IsNegated(clause, from) ? Claim.MeFaster : Claim.HimFaster;
-                if (!_facts.Entries.Exists(entry => entry.Cars == Subject.None && (entry.Proves & needed) != 0)) problems.Add(new Problem(ProblemKind.Claim, words, "The facts about the target lap do not show this."));
-                continue;
-            }
             // "He got past, we're down to P6": the place is ours. "You're the leader" names no other car.
             var cars = (word & OursUnlessNamed) != 0 ? view.OwnCars : view.Cars != 0 ? view.Cars : BitOperations.IsPow2((ulong)(said & Meaning.Who)) ? said & Meaning.Who : Subject.None;
             if (word == Claim.Leading && !view.Named && subjects.Exists(match => match.Meaning == Subject.Leader && match.From >= from && match.To <= to)) cars &= ~Subject.Leader;

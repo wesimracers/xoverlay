@@ -32,8 +32,6 @@ return args switch
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
-    ["target", var output, .. var more] when output.EndsWith(".png", StringComparison.Ordinal) => TargetSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "ground", "dark"), Option(more, "colours", "") == "blind", Option(more, "ahead", "")),
-    ["target", "proof", .. var more] => TargetProof.Run(int.Parse(Option(more, "laps", "20")), float.Parse(Option(more, "weight", "1"), System.Globalization.CultureInfo.InvariantCulture)),
     ["target", _, ..] => TargetReport.Run(args[1..]),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
@@ -94,7 +92,7 @@ static int Usage()
     Console.WriteLine("wsr-lab downloads <empty folder> (an invented Windows user with sixty new downloads, for wesimracers.exe --data <folder>; prints where they belong)");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
-    Console.WriteLine("wsr-lab target <lap.blap> ... [telemetry.ibt ...], or target proof [laps=20] [weight=1.04], or target <output.png> [scale=1] [ground=bright|dark] [colours=blind] [ahead=3]");
+    Console.WriteLine("wsr-lab target <lap.blap> ...");
     Console.WriteLine("wsr-lab comeback <old recording.jsonl> [its next part.jsonl], or demo <seconds> [falls=600,1800,3000] [away=0] [named=yes|no]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
