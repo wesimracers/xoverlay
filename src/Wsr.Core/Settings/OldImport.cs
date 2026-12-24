@@ -74,7 +74,7 @@ public static class OldImport
     [
         ("relative_settings", "rows_ahead", 2, "relative", "ahead"), ("relative_settings", "rows_behind", 2, "relative", "behind"), ("relative_settings", "avg_laps", 5, "relative", "average-laps"),
         ("standings_settings", "rows_ahead", 3, "standings", "ahead"), ("standings_settings", "rows_behind", 3, "standings", "behind"), ("standings_settings", "top_per_class", 3, "standings", "top"),
-        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"), ("input_settings", "window_seconds", 12, "inputs", "seconds"),
+        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"),
     ];
 
     /// <summary>What starts anew here, with its old start values: whoever had changed it should know.</summary>
@@ -82,6 +82,7 @@ public static class OldImport
     [
         ("alert_settings", "the order of the alerts", [("priority_alert", 1), ("priority_yellow", 2), ("priority_dirty", 3), ("priority_blue", 4)]),
         ("tyre_settings", "the tyre temperatures", [("cold_temp", 60), ("warm_temp", 75), ("ideal_high", 95), ("hot_temp", 105)]),
+        ("input_settings", "the length of the input trace", [("window_seconds", 12)]),
     ];
 
     /// <summary>Allowed as long as the driver had not made a list of his own: name and program.</summary>

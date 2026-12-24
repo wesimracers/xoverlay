@@ -104,3 +104,31 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
         return folders;
     }
 }
+
+/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: engineer and sign-in.</summary>
+internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn
+{
+    public Crew Crew { get; } = new("Windows voice", "", "", "", "");
+    public IReadOnlyList<(string Id, string Title)> Voices => [];
+    public IReadOnlyList<(string Id, string Title)> Microphones => [];
+    public IReadOnlyList<(string Id, string Title)> Speakers => [];
+    public (decimal Session, decimal Month) Spent => default;
+    public void TryKey(string service)
+    {
+    }
+
+    public string KeyNote(string service) => "";
+    public void SayHello()
+    {
+    }
+
+    public bool SignedIn => false;
+    public string Note => "";
+    public void Begin()
+    {
+    }
+
+    public void SignOut()
+    {
+    }
+}
