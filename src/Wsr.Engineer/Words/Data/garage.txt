@@ -710,9 +710,10 @@ pt-PT any  O manual fala disso. O texto está no teu ecrã.
 es    any  El manual habla de eso. El texto está en tu pantalla.
 
 [manual.silent] 1
-en    any  The manual says nothing about that.
-pt    any  O manual não fala disso.
-es    any  El manual no dice nada de eso.
+en    any  I find nothing about that in the manual.
+pt-BR any  Não acho nada sobre isso no manual.
+pt-PT any  Não encontro nada sobre isso no manual.
+es    any  No encuentro nada sobre eso en el manual.
 
 [manual.none] 1
 en    any  I have no manual for this car.

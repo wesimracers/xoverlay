@@ -196,7 +196,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         }
         // The brain translates what he has asked for.
         var found = ManualTalk.Passages(text, about, Language.English);
-        if (found.Count == 0) sheet.Word("text", "the manual says nothing about that");
+        if (found.Count == 0) sheet.Word("text", "nothing found under these words");
         else if (found[0].IsNamed && !ManualTalk.IsAboutPressure(found[0].Section)) show(found[0].Section);
         foreach (var (number, (section, isNamed)) in found.Index())
         {

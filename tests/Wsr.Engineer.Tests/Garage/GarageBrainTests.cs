@@ -163,7 +163,7 @@ public sealed class GarageBrainTests
     [InlineData("en", "What does the manual say about the third spring?", "That's on page one of the manual. The text is on your screen.")]
     [InlineData("pt-BR", "O que o manual diz sobre a terceira mola?", "Está na página um do manual. O texto está na sua tela.")]
     [InlineData("es-ES", "¿Qué dice el manual sobre el tercer muelle?", "Está en la página uno del manual. El texto está en tu pantalla.")]
-    [InlineData("en", "What does the manual say about the coffee machine?", "The manual says nothing about that.")]
+    [InlineData("en", "What does the manual say about the coffee machine?", "I find nothing about that in the manual.")]
     [InlineData("en", "What does the manual say about tyre pressures?", "That's on page one of the manual. The text is on your screen.")]
     public void Without_a_brain_he_names_the_page_and_shows_the_passage(string language, string asked, string answer)
     {
