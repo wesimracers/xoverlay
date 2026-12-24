@@ -4,6 +4,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests.FactTests;
@@ -13,7 +14,7 @@ namespace Wsr.Engineer.Tests.FactTests;
 public sealed class FactsPlansTests : IDisposable
 {
     /// <summary>Lap 10 of a race of 40 minutes, the player third of five in his class.</summary>
-    private static readonly Lazy<FactsRace> Shared = new(() => new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 6)], Player = 2, RaceSeconds = 2400 }).To(900).To(960, 0.1));
+    private static readonly Lazy<FactsRace> Shared = new(() => new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 6)], Player = 2, RaceSeconds = 2400 }).WithoutStrategist().To(900).To(960, 0.1));
     private readonly List<Action> _undo = [];
 
     private static FactsRace Play => Shared.Value;
@@ -88,7 +89,8 @@ public sealed class FactsPlansTests : IDisposable
             if (sheet.Text("stop.why") is null) return false;
             called++;
             Assert.False(isLast, "called in on the last lap");
-            Assert.Equal(("fuel", "box"), (sheet.Text("stop.why"), sheet.Text("stop.call")));
+            // The brain must not say "stay out" while the PC says "box".
+            foreach (var one in new[] { sheet, play.Whole() }) Assert.Equal(("fuel", "box"), (one.Text("stop.why"), one.Text("stop.call")));
             Assert.InRange(sheet.Value("fuel.left_laps"), 0, 2);
             Assert.Equal("Fuel for this lap only. Box.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("box.empty", sheet)!.Text);
             return true;
@@ -118,7 +120,7 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public async Task The_letter_of_a_plan_stays_right_after_a_stop()
     {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 });
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 }).WithoutStrategist();
         PlannedStop At(int lap) => new(lap, 40, float.NaN, 'D');
         void Plan(params PlannedStop[] left)
         {
@@ -141,6 +143,86 @@ public sealed class FactsPlansTests : IDisposable
         var plans = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":3,"tyres":"keep","fuel":-1}"""), play.Race, FactsRace.Rules, CancellationToken.None);
         Assert.Equal((0, 1, 50), (plans.Value("plan_a.stops_left"), plans.Value("plan_b.stops_left"), plans.Value("plan_b.next_stop_on_lap")));
         Assert.False(plans.Has("plan_a.next_stop_on_lap"));
+    }
+
+    /// <summary>With a plan for the next lap and fuel for this one only, the plan has to give way, in the picture too.</summary>
+    [Fact]
+    public void An_empty_tank_comes_before_the_plan()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 3600 }) { Twist = frame => frame.Player.FuelLitres = frame.SessionTime < 900 ? frame.Player.FuelLitres : 3.4f }.WithoutStrategist();
+        play.To(900).To(905, 0.1);
+        var lap = play.Race.Frame.PlayerCar.Lap;
+        FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(lap + 1, 60, float.NaN, 'D')] });
+        FactsRace.Plant(play.Race.Strategy, "Window", (lap + 1, lap + 1));
+        var sheet = play.Whole();
+        Assert.Equal(("box", "fuel", lap), (sheet.Text("stop.call"), sheet.Text("stop.why"), (int)sheet.Value("stop.on_lap")));
+        Assert.False(sheet.Has("stop.in_laps") || sheet.Has("stop.from_lap"));
+        Assert.NotEqual("stay_out", play.For("box.stay").Text("stop.call"));
+    }
+
+    /// <summary>The window is open from its first lap on. "Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
+    [Fact]
+    public void Of_the_window_and_the_pace_only_what_holds_now_is_said()
+    {
+        PlantPlan(new PlannedStop(Lap + 3, 40, float.NaN, 'D')).Plant(Race.Strategy, "Window", (Lap + 1, Lap + 4));
+        Assert.Null(Say("window.open"));
+        Assert.NotNull(Say("window.any"));
+        Plant(Race.Strategy, "Window", (Lap - 1, Lap + 4));
+        Assert.NotNull(Say("window.open"));
+        Plant(Race.Strategy, "Window", (Lap + 3, Lap + 3));
+        Assert.Null(Say("window.any"));
+        Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Push, GoalReason.CarBehindIsAThreat, -1, 3, 1, float.NaN, Lap));
+        Assert.NotNull(Say("goal.push"));
+        Assert.Null(Say("goal.hold"));
+        Assert.Null(Say("goal.save"));
+    }
+
+    /// <summary>25 seconds with all stops counted are not 25 seconds on the road.</summary>
+    [Fact]
+    public void A_net_gap_is_told_as_one()
+    {
+        Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 25, 14, float.NaN, Lap));
+        var sheet = Play.Whole();
+        Assert.NotInRange(sheet.Value("ahead.gap_s"), 24, 26);
+        foreach (var (language, right, wrong) in new[]
+        {
+            (Language.English, "With all stops counted it's {0} to the car ahead.", "The car ahead is {0} up the road."), (Language.Brazil, "Contando as paradas, são {0} para o da frente.", "O da frente está a {0}."),
+            (Language.Spain, "Contando las paradas, son {0} con el de delante.", "El de delante está a {0}."),
+        })
+            foreach (var number in new[] { "{goal.net_gap_ahead_s}", Speaker.For(language).Say(sheet.Find("goal.net_gap_ahead_s")!.Value) })
+            {
+                Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(right, number)).Complaint);
+                Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(wrong, number)).Complaint);
+            }
+    }
+
+    /// <summary>What goes in is said once: by the strategist when he has a plan, else by how much is missing.</summary>
+    [Fact]
+    public void With_a_plan_nobody_hears_two_amounts_of_fuel()
+    {
+        PlantPlan(new PlannedStop(Lap + 3, 40, float.NaN, 'D'));
+        var sheet = Play.Whole();
+        Assert.Equal(40, sheet.Value("stop.add_l"));
+        Assert.False(sheet.Has("fuel.add_l"));
+        PlantPlan(new PlannedStop(Lap + 3, 0, float.NaN, 'D'));
+        Assert.False(Play.Whole().Has("stop.add_l"));
+    }
+
+    /// <summary>On the grid the plan is there and can be asked for. "Stay out" would be no advice yet.</summary>
+    [Fact]
+    public async Task Before_the_start_he_hears_the_plan_but_no_order()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 }).WithoutStrategist();
+        Assert.True(play.Until(() => play.Race.Session is { IsRace: true, Racing: false } && play.Race.Me >= 0, 5));
+        var plan = new StopOption { Stops = [new PlannedStop(24, 60, float.NaN, 'D')] };
+        FactsRace.Plant(play.Race.Strategy, "Plan", plan);
+        FactsRace.Plant(play.Race.Strategy, "Letters", new (char, StopOption)[] { ('A', plan) });
+        var sheet = play.Whole();
+        Assert.Equal((24, 60), (sheet.Value("stop.on_lap"), sheet.Value("stop.add_l")));
+        Assert.False(sheet.Has("stop.call"));
+        var asked = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":3,"tyres":"best","fuel":-1}"""), play.Race, FactsRace.Rules, CancellationToken.None);
+        Assert.Equal(24, asked.Value("plan_a.next_stop_on_lap"));
+        Assert.False(asked.Has("problem.why"));
     }
 
     [Fact]
@@ -232,7 +314,28 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("No rain in the forecast.", Say("answer.forecast"));
         // Ten minutes of dry weather say nothing about the whole race.
         Race.Weather.Take([new RainPoint(now, now + 600, 0.1f, 0, false)]);
+        Assert.Equal("The chance of rain is ten percent at most.", Say("answer.forecast"));
+        Race.Weather.Take([new RainPoint(now - 900, now - 1, 0.9f, 0, false)]);
         Assert.Equal("I don't have a forecast.", Say("answer.forecast"));
+    }
+
+    /// <summary>"How long will it rain?" The brain must not have to read that out of a list, and without a brain there is a forecast too.</summary>
+    [Fact]
+    public void While_it_rains_he_says_how_long()
+    {
+        var play = new FactsRace(DemoScript.RainBegins with { Field = [(DemoScript.Gtp, 3)], Player = 1 }).To(1740).To(1800, 0.1);
+        var now = play.Frame.SessionTime;
+        string? Say() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.forecast", play.For("answer.forecast"))?.Text;
+        Assert.Equal("I don't have a forecast.", Say());
+        play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true), new RainPoint(now + 600, now + 1500, 0.6f, 0.1f, true), new RainPoint(now + 1500, now + 5000, 0.1f, 0, true)]);
+        Assert.Equal("I think the rain goes on for twenty-five minutes.", Say());
+        Assert.False(play.Whole().Has("weather.rain_in_min"));
+        play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true)]);
+        Assert.Equal("I think it rains for at least ten minutes.", Say());
+        // "It's going to rain in a minute." How long he has not said, and half an hour is only what the strategist takes it for.
+        play.Race.Weather.Take(Forms.ForecastFrom("""{"periods":[{"from_min":1,"to_min":0,"chance_pct":100,"rain":"light"}]}""", now - 120, out _)!);
+        Assert.Equal("It's raining. The forecast doesn't say how long.", Say());
+        Assert.DoesNotContain(play.Whole().Facts, fact => fact.Path.StartsWith("weather.rain_", StringComparison.Ordinal) && fact.Kind == FactKind.Minutes);
     }
 
     [Fact]

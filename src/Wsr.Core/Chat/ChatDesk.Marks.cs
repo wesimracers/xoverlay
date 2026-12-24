@@ -14,17 +14,15 @@ public sealed partial class ChatDesk
     // Written by the race thread, except the switch.
     private volatile bool _marksByItself;
     private volatile int _lap = -1, _place;
-    private int _epoch = -1;
     private long _lastEvent;
     private double _markedByItselfAt = double.NegativeInfinity;
 
     private void WatchForMarks(RaceState race)
     {
-        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.ClassPosition);
-        // After a restart of the app the race is known again with all that has happened: nothing of it happens now.
-        if (!_marksByItself || !race.Session.IsRace || race.Epoch != _epoch)
+        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Standings.PlaceOf(race.Me));
+        if (!_marksByItself || !race.Session.IsRace)
         {
-            (_epoch, _lastEvent) = (race.Epoch, race.Events.LastNumber);
+            _lastEvent = race.Events.LastNumber;
             return;
         }
         while (race.Events.TryNext(ref _lastEvent, out var happened))

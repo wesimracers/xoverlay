@@ -28,6 +28,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private readonly SynchronizationContext _loop;
     private readonly long _born;
     private readonly CancellationTokenSource _gone = new();
+    /// <summary>He is switched off. True at once, while whoever waited for something still gets his turn: nobody may begin to speak then.</summary>
+    private volatile bool _isOver;
 
     // For everybody.
     private volatile bool _busy, _inCar;
@@ -106,13 +108,15 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     public void Tick() => Post(() =>
     {
         if (_inCar) _droveAt = Now;
+        if (_inCar && _clips.WantsStock) Go(StockAsync);
         if (_state != LineState.Silent) return;
-        var stays = _setup.Settings.StayConnected && Now - _droveAt < KeepLineAfterDriving;
-        if (_link is { } link && (link.EndsSoon || (link.Voice.Traits.BillsWhileOpen && !stays && Now - _quietSince > KeepLine))) CloseLine();
-        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { Traits.BillsWhileOpen: true } voice) Go(async () =>
+        // A line of ears and mouth opens nothing by itself, so it may always be there.
+        var stays = _setup is { Speaks: true, Line.Traits.BillsWhileOpen: false } || (_setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving);
+        if (_link is { } link && (link.EndsSoon || (!stays && Now - _quietSince > KeepLine))) CloseLine();
+        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { } voice) Go(async () =>
         {
             var names = await _race.AskAsync(Names, _gone.Token);
-            if (_link is null) OpenLine(voice, names);
+            if (_link is null && _setup.Line == voice) OpenLine(voice, names);
         });
         if (_story.IsLong && !_shortening) Go(ShortenAsync);
     });
@@ -121,13 +125,14 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Post(() =>
+        _loop.Post(_ =>
         {
+            _isOver = true;
             Quieten();
             _gone.CancelSoon();
             ended.TrySetResult();
-        });
-        if (!_gone.IsCancellationRequested) await ended.Task;
+        }, null);
+        await ended.Task;
         await _closing;
     }
 
@@ -143,7 +148,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     private void Post(Action work) => _loop.Post(_ =>
     {
-        if (!_gone.IsCancellationRequested) work();
+        if (!_isOver) work();
     }, null);
 
     /// <summary>Starts something that goes on by itself. A fault in it ends there, and not in the app.</summary>
@@ -172,6 +177,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         GiveUp();
         _prepared?.Stop.CancelSoon();
         _prepared = null;
+        _stocking.CancelSoon();
+        _stocking = new();
         CloseLine();
     }
 
