@@ -649,6 +649,19 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void A_car_that_limps_past_is_counted_down_at_its_own_pace()
+    {
+        var stage = Running((Mine, 0.3));
+        stage.Cars[1].Slower = 2;
+        // It has been so slow for a lap and is a tenth of a lap behind him when he spins.
+        stage.RunTo(stage.Cars[1].Distance + 0.1);
+        while ((stage.Cars[0].Distance - stage.Cars[1].Distance) % 1 is < 0.1 or > 0.12) stage.Run(0.1);
+        stage.Cars[0].Stands = true;
+        stage.Run(2);
+        Assert.Equal((stage.Cars[0].Distance - stage.Cars[1].Distance) % 1 * 120, stage.Race.Traffic.RejoinGap, 0.4);
+    }
+
+    [Fact]
     public void A_car_nobody_knows_does_not_hide_the_next_one()
     {
         var stage = Running((Mine, -0.1), (Mine, -0.2), (Mine, -0.4));
