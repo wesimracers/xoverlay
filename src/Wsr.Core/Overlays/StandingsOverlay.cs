@@ -313,7 +313,8 @@ public sealed class StandingsOverlay : Overlay
             list.Text(cell, TableParts.Join(buffer, Format.Whole(number, row.LapsDown), "L"), style.Value, style.Theme.Text, TextAlign.Right);
             return;
         }
-        var lap = race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
+        // Who has finished has done that many laps, whatever the game goes on counting.
+        var lap = race.Laps[row.Car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
         if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, row.Car), 2), style.Value, style.Theme.Label, TextAlign.Right);
         else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, style.Theme.Label, TextAlign.Right);
     }
