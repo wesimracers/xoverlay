@@ -16,18 +16,18 @@ function Toast($text) {
   "$text : setting=$($n.Setting)"
   $n.Show((New-Object Windows.UI.Notifications.ToastNotification $x))
 }
-function Try($name) { Toast $name; Start-Sleep 2; Shot $name; Start-Sleep 7 }
+function Attempt($name) { Toast $name; Start-Sleep 2; Shot $name; Start-Sleep 7 }
 $push = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
 $set = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
 Get-Process explorer,ShellExperienceHost -ErrorAction SilentlyContinue | Format-Table Name,Id
-Try 'one-normal'
+Attempt 'one-normal'
 New-Item -Force $push -ErrorAction SilentlyContinue | Out-Null
 Set-ItemProperty $push ToastEnabled 0 -Type DWord
-Try 'two-toastenabled-0'
+Attempt 'two-toastenabled-0'
 Set-ItemProperty $push ToastEnabled 1 -Type DWord
-Try 'three-toastenabled-1'
+Attempt 'three-toastenabled-1'
 New-Item -Force $set -ErrorAction SilentlyContinue | Out-Null
 Set-ItemProperty $set NOC_GLOBAL_SETTING_TOASTS_ENABLED 0 -Type DWord
-Try 'four-noc-0'
+Attempt 'four-noc-0'
 Remove-ItemProperty $set NOC_GLOBAL_SETTING_TOASTS_ENABLED
-Try 'five-noc-removed'
+Attempt 'five-noc-removed'
