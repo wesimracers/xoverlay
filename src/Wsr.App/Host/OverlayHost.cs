@@ -115,7 +115,9 @@ internal sealed class OverlayHost : IDisposable
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Size = item.Overlay.Measure(Context, item.Style);
-            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
+            var place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
+            // What the driver holds in his hand stays there, however large it gets meanwhile.
+            item.Place = item.Window is { Held: true, Place: var held } ? place with { X = held.X, Y = held.Y } : place;
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
