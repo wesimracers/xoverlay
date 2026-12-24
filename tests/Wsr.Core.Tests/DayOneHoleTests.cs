@@ -220,6 +220,23 @@ public sealed class DayOneHoleTests
         Assert.Equal((-1, 2), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
     }
 
+    /// <summary>He was in the lane already when the app came. That was before the green flag, so it is no stop.</summary>
+    [Fact]
+    public void Who_starts_from_the_pit_lane_has_not_stopped_yet()
+    {
+        var stage = new LapsStage(3, at: -0.3);
+        Stand(stage, Rival);
+        stage.Cars[Rival].OnPitRoad = true;
+        stage.Run(12);
+        stage.Phase = SessionPhase.Racing;
+        stage.Run(8);
+        DriveOff(stage, Rival);
+        stage.Run(8);
+        DriveOut(stage, Rival);
+        stage.RunTo(2.2, Rival);
+        Assert.Equal((0, true, 2, 0), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps, stage.Pits(Rival).TyresFrom));
+    }
+
     /// <summary>Nobody saw the own car stand, but there is more in the tank than before.</summary>
     [Theory]
     [InlineData(true)]
