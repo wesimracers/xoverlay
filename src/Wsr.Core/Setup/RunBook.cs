@@ -16,15 +16,21 @@ internal sealed class RunBook
     /// <summary>Share of the lap within which two corners are the same one: the slowest point is not in the same place on every evening.</summary>
     private const float SamePlace = 0.015f;
     private readonly IKnowledge _knowledge;
-    private readonly KnowledgeKey _key;
+    /// <summary>A book of many evenings is large. The run that goes on has a small file of its own.</summary>
+    private readonly KnowledgeKey _key, _openKey;
     private IReadOnlyList<Corner>? _today;
 
     public RunBook(IKnowledge knowledge, Sim sim, string track, string car)
     {
-        (_knowledge, _key) = (knowledge, new KnowledgeKey("test-runs", sim, track, car));
+        (_knowledge, _key, _openKey) = (knowledge, new KnowledgeKey("test-runs", sim, track, car), new KnowledgeKey("test-run-now", sim, track, car));
         var known = knowledge.Load(_key, RunsJson.Default.RunsDocument);
         (Runs, Corners) = ([.. (known?.Runs ?? []).Select(run => run.Open())], known?.Corners ?? new Dictionary<int, KnownCorner>());
+        Interrupted = knowledge.Load(_openKey, RunsJson.Default.RunsDocument)?.Runs is [var open, ..] ? open.Open() : null;
+        if (Interrupted is not null) Take(Interrupted);
     }
+
+    /// <summary>The app, or the PC, has ended in the middle of this run.</summary>
+    public TestRun? Interrupted { get; }
 
     /// <summary>By the number they have in the runs.</summary>
     public IReadOnlyDictionary<int, KnownCorner> Corners { get; private set; }
@@ -41,6 +47,9 @@ internal sealed class RunBook
         for (var i = 0; i < runs.Count - 1 && runs.Sum(known => known.Feelings.Count) > MostNotes; i++) runs[i] = runs[i] with { Feelings = [] };
         Runs = runs;
     }
+
+    /// <summary>The run that goes on, after every lap of it. Null when it is over and the book has it.</summary>
+    public void SaveOpen(TestRun? run) => _knowledge.Save(_openKey, new RunsDocument { Runs = run is null ? [] : [StoredRun.Of(run)] }, RunsJson.Default.RunsDocument);
 
     public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], Corners = Corners, GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);
 

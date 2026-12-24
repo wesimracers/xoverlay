@@ -10,8 +10,8 @@ namespace Wsr.Core.Tests;
 internal sealed class SetupEvening
 {
     public readonly LapsStage Stage;
-    public readonly SetupLab Lab;
-    public readonly MemoryKnowledge Knowledge;
+    public SetupLab Lab { get; private set; }
+    public MemoryKnowledge Knowledge { get; private set; }
     public readonly StageTime Time = new();
     private readonly Random _random = new(3);
     private readonly Func<LapsStage, RaceState> _through;
@@ -79,13 +79,28 @@ internal sealed class SetupEvening
         Run(6);
         (Car.Spot, Car.OnPitRoad) = (TrackSpot.OnTrack, false);
         if (late is not null) Load(late);
-        for (var i = 1; i <= laps + 2; i++)
+        GoOn(laps + 2, lap, each, stays);
+    }
+
+    /// <summary>More laps for somebody who has stayed out.</summary>
+    public void GoOn(int laps, double lap = 60, Action<int>? each = null, bool stays = false)
+    {
+        for (var i = 1; i <= laps; i++)
         {
             Car.LapTime = lap + (0.1 * Bell(_random));
             each?.Invoke(i);
             RunTo(Math.Floor(Car.Distance) + 1.05);
         }
         if (!stays) Park();
+    }
+
+    /// <summary>The app falls over without a word and is started again. Only what was written by then is left.</summary>
+    public void Crash()
+    {
+        var left = new MemoryKnowledge();
+        foreach (var (key, file) in Knowledge.Files) left.Files[key] = file;
+        (Knowledge, Lab) = (left, new SetupLab(left, new StageCars(Facts), RunAtOnce.Instance, Time));
+        Lab.Follow(_through(Stage));
     }
 
     /// <summary>An hour later, in the garage of another session.</summary>

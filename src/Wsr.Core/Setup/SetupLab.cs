@@ -93,8 +93,8 @@ public sealed class SetupLab : ITestBench
             if (view.Place is null) return (Health.Waiting, "Get into a car once, then its setup appears.");
             if (view.Test is { Phase: not TestPhase.Done } test) return (Health.Good, $"A test is running, run {test.At + 1} of {test.Runs.Count}.");
             if (view.Trial is not null) return (Health.Good, "A test of one corner is running.");
-            var unknown = view.Setups.Count(entry => entry.Origin == SetupOrigin.Unknown);
-            return unknown > 0 ? (Health.Attention, unknown == 1 ? "Say where your new setup is from." : $"Say where {unknown} setups are from.") : (Health.Good, "Every clean lap in practice counts.");
+            // Old telemetry can bring many that nobody has said anything about. Only the one on the car is worth a question here.
+            return view.Entry(view.OnCar) is { Origin: SetupOrigin.Unknown } ? (Health.Attention, "Say where the setup on your car is from.") : (Health.Good, "Every clean lap in practice counts.");
         }
     }
 
@@ -168,6 +168,9 @@ public sealed class SetupLab : ITestBench
             Know(corners);
             // The app was started again in the same session: what he drives now can still be compared with what he drove before.
             _session = _book?.Runs is [.., var last] && Math.Abs(last.Session - began) < SameSession ? last.Session : began;
+            // It ended in the middle of a run: that one goes on now, or it is over.
+            _run = _book?.Interrupted;
+            if (_run is not null && _run.Session != _session) CloseRun();
         });
     }
 
@@ -348,7 +351,10 @@ public sealed class SetupLab : ITestBench
 
     // ---- the page, on the window thread ----
 
-    internal void Tell(long print, SetupOrigin origin) => DoHere(place => _shelf.Tell(place.Sim, place.Car, print, origin));
+    internal void Tell(IReadOnlyList<long> prints, SetupOrigin origin) => DoHere(place =>
+    {
+        foreach (var print in prints) _shelf.Tell(place.Sim, place.Car, print, origin);
+    });
 
     internal void Remove(long print) => DoHere(place => _shelf.Remove(place.Sim, place.Car, print));
 
@@ -436,7 +442,7 @@ public sealed class SetupLab : ITestBench
             run = new TestRun(setup is null ? "" : $"{setup.Name}#{setup.Sheet.UpdateCount}", _time.GetUtcNow(), _build, controls, [], [], []) { Print = setup?.Print ?? 0, Session = _session };
         }
         _run = run with { Laps = [.. run.Laps, lap] };
-        _book.Take(_run);
+        Update(_run);
         _test?.Lap(WhyNot(lap, _run), isOut: (lap.Marks & LapMarks.Out) != 0, lap.Time);
     }
 
@@ -453,7 +459,9 @@ public sealed class SetupLab : ITestBench
     private void Update(TestRun run)
     {
         _book!.Take(run);
-        if (_run?.At == run.At) _run = run;
+        if (_run?.At != run.At) return;
+        _run = run;
+        _book.SaveOpen(run);
     }
 
     /// <summary>He stands in the garage: nothing of what he has driven may get lost now, whatever he does next.</summary>
@@ -470,6 +478,7 @@ public sealed class SetupLab : ITestBench
         if (run.Print != 0) _shelf.AddLaps(place.Sim, place.Car, run.Print, run.Laps.Count);
         foreach (var note in run.Feelings) _feelings.Check(note, run, book.Runs, count: true);
         book.Save();
+        book.SaveOpen(null);
     }
 
     private void Press(CommandKind command)

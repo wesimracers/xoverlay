@@ -44,6 +44,7 @@ public sealed partial class SetupPage : Page
         DrawPlace(ui, lab, view, place);
         DrawTabs(ui, shops, Enum.GetValues<Tab>());
         if (_tab != Tab.Shops && view.GarageNews is var (more, gone) && more.Count + gone.Count > 0) ui.Notice(NewsOf(more, gone), UiTheme.Warn, Shapes.Info);
+        if (_tab == Tab.Test && view.Test is not { Phase: not TestPhase.Done } && view.Entry(view.OnCar) is { Origin: SetupOrigin.Unknown } onCar) DrawQuestion(ui, lab, onCar);
         switch (_tab)
         {
             case Tab.Shops: DrawShops(ui, app, shops); break;
