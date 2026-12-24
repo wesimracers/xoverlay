@@ -51,22 +51,22 @@ pt-PT tough Mantém este ritmo. Sem toques, senão é penalização. | Mantém e
 es    calm  Mantén este ritmo. Cualquier toque es sanción. | Mantén este ritmo y deja espacio. Cualquier toque ahora es sanción.
 es    warm  Con calma ahora. Cualquier toque es sanción. | Con calma ahora, deja espacio. Cualquier toque es sanción.
 es    tough Mantén este ritmo. Sin toques, o hay sanción. | Mantén este ritmo y aléjate de los líos. Cualquier toque es sanción.
-? goal.ahead_s goal.behind_s
-en    calm  Hold this pace. You have room both ways. | Hold this pace. With all stops counted it's {goal.ahead_s} ahead and {goal.behind_s} behind.
-en    warm  Easy now. You have room both ways. | Easy now, you have room. {goal.ahead_s} ahead and {goal.behind_s} behind, stops counted.
-en    tough Hold this pace. No risks now. | Hold this pace, no risks. {goal.ahead_s} ahead and {goal.behind_s} behind, stops counted.
-pt-BR calm  Mantém esse ritmo. Tem folga na frente e atrás. | Mantém esse ritmo. Contando as paradas, são {goal.ahead_s} na frente e {goal.behind_s} atrás.
-pt-BR warm  Com calma agora. Tem folga dos dois lados. | Com calma, você tem folga. {goal.ahead_s} na frente e {goal.behind_s} atrás, contando as paradas.
-pt-BR tough Mantém esse ritmo. Sem risco agora. | Mantém esse ritmo, sem risco. {goal.ahead_s} na frente e {goal.behind_s} atrás, contando as paradas.
-pt-PT calm  Mantém este ritmo. Há folga à frente e atrás. | Mantém este ritmo. Contando as paragens, são {goal.ahead_s} à frente e {goal.behind_s} atrás.
-pt-PT warm  Com calma agora. Há folga à frente e atrás. | Com calma, tens folga. {goal.ahead_s} à frente e {goal.behind_s} atrás, contando as paragens.
-pt-PT tough Mantém este ritmo. Sem riscos agora. | Mantém este ritmo, sem riscos. {goal.ahead_s} à frente e {goal.behind_s} atrás, contando as paragens.
-es-ES calm  Mantén este ritmo. Hay margen delante y detrás. | Mantén este ritmo. Contando las paradas, son {goal.ahead_s} delante y {goal.behind_s} detrás.
-es-ES warm  Con calma ahora. Hay margen delante y detrás. | Con calma, tienes margen. {goal.ahead_s} delante y {goal.behind_s} detrás, contando las paradas.
-es-ES tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.ahead_s} delante y {goal.behind_s} detrás, contando las paradas.
-es-419 calm  Mantén este ritmo. Hay margen adelante y atrás. | Mantén este ritmo. Contando las paradas, son {goal.ahead_s} adelante y {goal.behind_s} atrás.
-es-419 warm  Con calma ahora. Hay margen adelante y atrás. | Con calma, tienes margen. {goal.ahead_s} adelante y {goal.behind_s} atrás, contando las paradas.
-es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.ahead_s} adelante y {goal.behind_s} atrás, contando las paradas.
+? goal.net_gap_ahead_s goal.net_gap_behind_s
+en    calm  Hold this pace. You have room both ways. | Hold this pace. With all stops counted it's {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind.
+en    warm  Easy now. You have room both ways. | Easy now, you have room. {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind, stops counted.
+en    tough Hold this pace. No risks now. | Hold this pace, no risks. {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind, stops counted.
+pt-BR calm  Mantém esse ritmo. Tem folga na frente e atrás. | Mantém esse ritmo. Contando as paradas, são {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás.
+pt-BR warm  Com calma agora. Tem folga dos dois lados. | Com calma, você tem folga. {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás, contando as paradas.
+pt-BR tough Mantém esse ritmo. Sem risco agora. | Mantém esse ritmo, sem risco. {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás, contando as paradas.
+pt-PT calm  Mantém este ritmo. Há folga à frente e atrás. | Mantém este ritmo. Contando as paragens, são {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás.
+pt-PT warm  Com calma agora. Há folga à frente e atrás. | Com calma, tens folga. {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás, contando as paragens.
+pt-PT tough Mantém este ritmo. Sem riscos agora. | Mantém este ritmo, sem riscos. {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás, contando as paragens.
+es-ES calm  Mantén este ritmo. Hay margen delante y detrás. | Mantén este ritmo. Contando las paradas, son {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás.
+es-ES warm  Con calma ahora. Hay margen delante y detrás. | Con calma, tienes margen. {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás, contando las paradas.
+es-ES tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás, contando las paradas.
+es-419 calm  Mantén este ritmo. Hay margen adelante y atrás. | Mantén este ritmo. Contando las paradas, son {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás.
+es-419 warm  Con calma ahora. Hay margen adelante y atrás. | Con calma, tienes margen. {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás, contando las paradas.
+es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás, contando las paradas.
 
 [goal.save] 3
 ? goal.why=skips_stop
@@ -221,7 +221,7 @@ pt-BR any  Tanto faz parar da {stop.from_lap} até a {stop.to_lap}.
 pt-PT any  Tanto faz parar da {stop.from_lap} até à {stop.to_lap}.
 es    any  Da igual parar de la {stop.from_lap} a la {stop.to_lap}.
 
-[box.clean-air] 0 stop.call=box stop.air=clean
+[box.clean-air] 0 stop.call=box stop.now_air=clean
 en    any  Box this lap. Clean air.
 pt-BR any  Box nesta volta. Ar limpo.
 pt-PT any  Box nesta volta. Ar limpo.

@@ -87,7 +87,10 @@ public sealed class OtherAiServicesTests
         var parts = Make("openai");
 
         Assert.IsNotType<CascadeVoice>(parts.Voice.Part);
-        Assert.Equal(("live-model", "", ""), (parts.Voice.Model, parts.Mouth.Model, parts.Missing));
+        Assert.Equal(("live-model", "live-model", ""), (parts.Voice.Model, parts.Mouth.Model, parts.Missing));
+        // Its clips are made with the live voice too: another model could be another person.
+        _settings.Voice.Model = "older-model";
+        Assert.Equal(("older-model", "older-model"), (Make("openai").Voice.Model, Make("openai").Mouth.Model));
     }
 
     [Theory]

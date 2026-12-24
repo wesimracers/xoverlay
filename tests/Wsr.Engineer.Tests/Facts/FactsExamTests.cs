@@ -65,6 +65,37 @@ public sealed class FactsExamTests
         Assert.Empty(passed);
     }
 
+    /// <summary>
+    /// The right number of another thing: every other value of its kind takes the place of the right one, by its name and in words. A check
+    /// that only looks for the number lets all of them through.
+    /// </summary>
+    [Fact]
+    public void A_right_number_in_the_wrong_place_does_not_get_through()
+    {
+        // These are of the same car, or of him some laps ago: by their name they can still be put in, in words nowhere.
+        string[] unexplained = ["gap_after_lap", "event_", "bill_", "spread"];
+        var (passed, tried) = (new List<string>(), 0);
+        foreach (var question in ExamPaper.Questions.Where(question => question.Form is null))
+        {
+            var sheet = Known(question);
+            foreach (var language in Languages)
+            {
+                if (question.Answer(language, sheet) is not { } answer) continue;
+                foreach (var (path, other, text, isByName) in ExamBrains.Swapped(answer, sheet, language))
+                {
+                    if (isByName && unexplained.Any(name => other.Contains(name, StringComparison.Ordinal))) continue;
+                    // "Faltam quinze voltas" may be the race or the fuel, and it is true of both.
+                    if (path == "session.to_go_laps" && other == "fuel.short_laps" && language.IsPortuguese()) continue;
+                    tried++;
+                    if (ExamBrains.Say(text, sheet, question.Asked(language), language) is (var heard, null)) passed.Add($"[{question.Name}] {language.Code()} {other} as {path}: {heard}");
+                }
+            }
+        }
+        Show("exam-swapped", passed.Prepend($"{tried} tried"));
+        Assert.True(tried > 1500, $"{tried} tried");
+        Assert.Empty(passed);
+    }
+
     /// <summary>The strategist is asked in the exam too. Until he has enough laps he does not know; this is what is said when he does.</summary>
     [Fact]
     public void What_a_plan_costs_can_be_said()
