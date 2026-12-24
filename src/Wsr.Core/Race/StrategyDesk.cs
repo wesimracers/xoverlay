@@ -129,6 +129,8 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     public IReadOnlyList<RejoinForecast> Rejoin { get; private set; } = [];
     /// <summary>Tyres that cost no time at the next stop, because filling takes longer: 0, 2 or 4.</summary>
     public int FreeTyres { get; private set; }
+    /// <summary>New tyres go on at this stop: the plan wants them, or they cost no time. For the order on the card and for the words about it.</summary>
+    public bool TakesTyres(in PlannedStop stop) => stop.Tyres != Model.TyreMark.Unknown || FreeTyres == 4;
     /// <summary>Push, hold or save.</summary>
     public PaceGoal Goal { get; private set; } = PaceGoal.None;
     /// <summary>Null while the driver does not save, or when nothing can be said.</summary>

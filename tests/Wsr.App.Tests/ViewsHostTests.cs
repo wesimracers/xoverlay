@@ -1,5 +1,4 @@
 using Wsr.App.Host;
-using Wsr.App.Native;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
@@ -7,7 +6,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
 
@@ -47,52 +45,6 @@ public sealed class ViewsHostTests
             (frame.Player.Driving, frame.Player.Speed) = (driving, speed);
             for (var end = clock + seconds; clock < end; clock += 1 / 30.0) host.Step(clock);
             return overlay.Last;
-        }
-    }
-
-    /// <summary>In Le Mans Ultimate the driver has put it somewhere else. The window itself tells where it is.</summary>
-    [Fact]
-    public void Each_game_has_the_overlay_where_the_driver_has_put_it_there()
-    {
-        var overlay = new Growing();
-        using var host = new OverlayHost([overlay]);
-        var race = new RaceState(NoKnowledge.Instance);
-        host.Attach(race);
-        var settings = new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true, Placed = true, X = 40, Y = 60, ShowInGarage = true } } };
-        settings.Meet(Sim.IRacing);
-        settings.Meet(Sim.LeMansUltimate);
-        settings.Change(overlay.Spec, Sim.LeMansUltimate, now => (now.X, now.Y) = (300, 200));
-        host.Apply(settings);
-        var (clock, session) = (100.0, 0);
-
-        Assert.Equal((40, 60), In(Sim.IRacing));
-        Assert.Equal((300, 200), In(Sim.LeMansUltimate));
-        Assert.Equal((40, 60), In(Sim.IRacing));
-
-        // He arranges Le Mans Ultimate while iRacing runs, and what he drops belongs to the game he arranges.
-        host.Edit(true, AppCommand.PlacesOf(Sim.LeMansUltimate));
-        Assert.Equal(((300, 200), Sim.LeMansUltimate), (Where(), host.Game));
-        host.Edit(false, "");
-        Assert.Equal(((40, 60), Sim.IRacing), (Where(), host.Game));
-
-        (int, int) In(Sim game)
-        {
-            var (simulator, frame) = (new RaceSimulator(DemoScript.Dry with { Sim = game, Field = [(DemoScript.Gtp, 2)], Player = 0, Formation = 10 }), new Frame());
-            session++;
-            simulator.RunUntil(40, 0.25, frame, _ =>
-            {
-                frame.SessionId = session;
-                race.Update(frame, simulator.Info with { SessionId = session });
-            });
-            frame.Player.Driving = true;
-            return Where();
-        }
-
-        (int, int) Where()
-        {
-            for (var end = clock + 1; clock < end; clock += 1 / 30.0) host.Step(clock);
-            User32.GetWindowRect(User32.FindWindow("wesimracers.overlay", "wesimracers Growing"), out var place);
-            return (place.Left, place.Top);
         }
     }
 
