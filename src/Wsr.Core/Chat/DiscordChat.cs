@@ -11,7 +11,7 @@ namespace Wsr.Core.Chat;
 /// line and wants a sign of life from us every 40 seconds. After a break it repeats what was missed.
 /// </summary>
 /// <param name="chosen">Channel ids; none = every channel the bot can see.</param>
-internal sealed class DiscordChat(IWeb web, string token, IReadOnlyCollection<string> chosen, IChatSink to, TimeProvider time) : IChatSource
+internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> chosen, IChatSink to, TimeProvider time) : IChatSource
 {
     public const string Secret = "discord";
     private const string Api = "https://discord.com/api/v10/";
@@ -20,7 +20,10 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyCollection<st
     /// <summary>See channels, write, read what was written before.</summary>
     private const int Permissions = 1024 | 2048 | 65536;
     private const int Dispatch = 0, Beat = 1, Identify = 2, Resume = 6, Reconnect = 7, InvalidSession = 9;
-    private readonly Dictionary<string, ChatRoom> _rooms = [];
+    /// <summary>Names of channels and threads, with the channel a thread belongs to.</summary>
+    private readonly Dictionary<string, (string Name, string Parent)> _names = [];
+    private volatile IReadOnlyList<ChatRoom> _rooms = [];
+    private volatile IReadOnlyList<string> _chosen = chosen;
     private string _session = "", _resumeAt = "", _me = "";
     private long _sequence = -1, _seenAt;
 
@@ -184,40 +187,54 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyCollection<st
     {
         const int text = 0, voice = 2, news = 5, mostServers = 20;
         var (_, servers) = await GetAsync("users/@me/guilds", stop).ConfigureAwait(false);
-        var list = servers.ValueKind == JsonValueKind.Array ? servers.EnumerateArray().Take(mostServers).ToList() : [];
-        foreach (var server in list)
+        var found = new List<ChatRoom>();
+        foreach (var server in Json.List(servers).Take(mostServers))
         {
             var (_, channels) = await GetAsync($"guilds/{server.Text("id")}/channels", stop).ConfigureAwait(false);
-            if (channels.ValueKind != JsonValueKind.Array) continue;
-            foreach (var channel in channels.EnumerateArray().Where(channel => channel.Number("type") is text or voice or news).OrderBy(channel => channel.Number("position")))
-                _rooms[channel.Text("id")] = new ChatRoom(channel.Text("id"), "#" + ChatText.Plain(channel.Text("name"), 25), ChatText.Plain(server.Text("name"), 40), Reads(channel.Text("id")));
+            foreach (var channel in Json.List(channels).Where(channel => channel.Number("type") is text or voice or news).OrderBy(channel => channel.Number("position")))
+            {
+                var room = new ChatRoom(channel.Text("id"), Name(channel), ChatText.Plain(server.Text("name"), 40));
+                found.Add(room);
+                _names[room.Id] = (room.Name, "");
+            }
         }
-        to.Rooms([.. _rooms.Values.Where(room => room.Group.Length > 0)]);
-        to.Tell(list.Count == 0 ? Health.Attention : Health.Good, list.Count == 0 ? "The bot is in no server yet. Invite it below." : "Connected to Discord.");
+        _rooms = found;
+        Choose(_chosen);
+        var alone = !Json.List(servers).Any();
+        to.Tell(alone ? Health.Attention : Health.Good, alone ? "The bot is in no server yet. Invite it below." : "Connected to Discord.");
     }
 
-    private bool Reads(string id) => chosen.Count == 0 || chosen.Contains(id);
-
-    private async Task<ChatRoom> RoomAsync(string id, CancellationToken stop)
+    /// <summary>Other channels from now on, without signing in again.</summary>
+    public void Choose(IReadOnlyList<string> channels)
     {
-        if (_rooms.TryGetValue(id, out var known)) return known;
+        _chosen = channels;
+        to.Rooms([.. _rooms.Select(room => room with { Read = Reads(room.Id) })]);
+    }
+
+    private bool Reads(string id) => _chosen.Count == 0 || _chosen.Contains(id);
+
+    private static string Name(JsonElement channel) => "#" + ChatText.Plain(channel.Text("name"), 25);
+
+    private async Task<(string Name, string Parent)> NameAsync(string id, CancellationToken stop)
+    {
+        if (_names.TryGetValue(id, out var known)) return known;
         // Most likely a thread: it belongs to the channel in which it was opened.
         var (status, channel) = await GetAsync($"channels/{Uri.EscapeDataString(id)}", stop).ConfigureAwait(false);
-        var room = new ChatRoom(id, "#" + (channel.Text("name") is { Length: > 0 } name ? ChatText.Plain(name, 25) : "channel"), Read: Reads(id) || Reads(channel.Text("parent_id")));
-        return status == 200 ? _rooms[id] = room : room;
+        return status == 200 ? _names[id] = (Name(channel), channel.Text("parent_id")) : ("#channel", "");
     }
 
     private async Task TakeAsync(JsonElement d, CancellationToken stop)
     {
         const int ordinary = 0, reply = 19, command = 20;
         if (d.Number("type") is not (ordinary or reply or command)) return;
-        var room = await RoomAsync(d.Text("channel_id"), stop).ConfigureAwait(false);
+        var channel = d.Text("channel_id");
+        var (room, parent) = await NameAsync(channel, stop).ConfigureAwait(false);
         var text = Readable(d);
-        if (!room.Read || text.Length == 0) return;
+        if (text.Length == 0 || !(Reads(channel) || Reads(parent))) return;
         var author = d.Get("author");
-        to.Add(new ChatMessage(ChatPlatform.Discord, d.Text("id"), room.Id)
+        to.Add(new ChatMessage(ChatPlatform.Discord, d.Text("id"), channel)
         {
-            AuthorId = author.Text("id"), Author = FirstOf(d.Get("member").Text("nick"), author.Text("global_name"), author.Text("username")), Text = text, Spoken = text, Room = room.Name,
+            AuthorId = author.Text("id"), Author = FirstOf(d.Get("member").Text("nick"), author.Text("global_name"), author.Text("username")), Text = text, Spoken = text, Room = room,
             Role = author.Flag("bot") ? ChatRole.Bot : ChatRole.None, Mine = author.Text("id") == _me,
             ToMe = d.Get("referenced_message").Get("author").Text("id") == _me || d.Items("mentions").Any(user => user.Text("id") == _me),
         });
@@ -258,7 +275,7 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyCollection<st
     {
         ['@', '&', ..] => "@role",
         ['@', ..] => "@" + (d.Items("mentions").FirstOrDefault(user => user.Text("id") == mark.TrimStart('@', '!')) is { ValueKind: JsonValueKind.Object } user ? FirstOf(user.Get("member").Text("nick"), user.Text("global_name"), user.Text("username")) : "somebody"),
-        ['#', ..] => _rooms.TryGetValue(mark[1..], out var room) ? room.Name : "#channel",
+        ['#', ..] => _names.TryGetValue(mark[1..], out var channel) ? channel.Name : "#channel",
         ['t', ':', ..] => "(time)",
         [':', ..] or ['a', ':', ..] when mark.Split(':') is [_, var emoji, _] => $":{emoji}:",
         ['h', 't', 't', 'p', ..] => mark,

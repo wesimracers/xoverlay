@@ -14,6 +14,15 @@ public static class SampleRace
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script ?? DemoScript.Busy);
         simulator.RunUntil(seconds, 1 / 20.0, new Frame(), frame => race.Update(frame, simulator.Info));
-        return new OverlayContext(race) { Heart = new HeartRate(142, race.Now) };
+        return new OverlayContext(race) { Heart = new HeartRate(142, race.Now), Chat = Chat };
     }
+
+    private static readonly ChatPanel Chat = new(
+    [
+        new("Twitch", "", "pitwall_pete", "that was close in the first corner, well saved", false, false),
+        new("YouTube", "", "Anna", "\u20AC5.00 Good luck for the last hour!", false, true),
+        new("Discord", "#team", "Jo", "I'm in the car in ten minutes, tyres are ready", false, false),
+        new("Twitch", "", "You", "box in two laps", true, false),
+        new("Twitch", "", "mark_racing", "how much fuel do you need to the end?", false, true, Target: true),
+    ], "about thirty litres, it will be tight", false, "mark_racing on Twitch", "Press send, or record again.");
 }

@@ -1,6 +1,9 @@
 using Wsr.Core.Chat;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -85,6 +88,14 @@ public sealed class ChatDeskTests : IDisposable
         _time.Advance(0.6);
         line.Arrive(what);
         await _time.Until(effect, step: 0);
+    }
+
+    private async Task Dictate()
+    {
+        Press(CommandKind.RecordReply);
+        await _time.Until(() => _ears.Open == 1);
+        Press(CommandKind.RecordReply);
+        await _time.Until(() => _panel.Draft.Length > 0);
     }
 
     private int Answers => _web.Calls.Count(call => call.Address == Write);
@@ -192,6 +203,42 @@ public sealed class ChatDeskTests : IDisposable
     }
 
     [Fact]
+    public async Task A_new_recording_keeps_its_person_while_the_last_answer_is_still_on_its_way()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        await Dictate();
+        var answer = new TaskCompletionSource();
+        _web.On(Write, _ =>
+        {
+            answer.Task.Wait(3000);
+            return FakeWeb.Reply(200, """{"data":[{"message_id":"77","is_sent":true}]}""");
+        });
+        Press(CommandKind.SendReply);
+        await _time.Until(() => Answers == 1, step: 0);
+        Press(CommandKind.RecordReply);
+        await _time.Until(() => _panel.Recording, step: 0);
+        await Arrives(line, Message("2", "Anna", "hi"), () => View.Messages.Count == 2);
+        answer.SetResult();
+        await _time.Until(() => _panel.Note.StartsWith("Sent to Mark", StringComparison.Ordinal), step: 0);
+        _time.Advance(5);
+        await _desk.DoneAsync();
+        Assert.Equal((true, "Mark on Twitch"), (_panel.Recording, _panel.ReplyTo));
+    }
+
+    [Fact]
+    public async Task A_message_that_a_flood_has_pushed_out_was_not_deleted()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Write("on my way");
+        for (var i = 0; i < ChatFeed.Most + 5; i++) line.Arrive(Message($"f{i}", $"raider {i}", "hi"));
+        line.Arrive(Deleted("f300"));
+        await _time.Until(() => View.Messages is [.., { Id: "f304" }]);
+        Assert.Equal(("Mark on Twitch", ""), (_panel.ReplyTo, _panel.Note));
+    }
+
+    [Fact]
     public async Task When_the_line_breaks_after_sending_it_says_maybe_and_does_not_send_again()
     {
         var line = await Connect();
@@ -213,12 +260,13 @@ public sealed class ChatDeskTests : IDisposable
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        _desk.Write("on my way");
+        await Dictate();
         _web.On(Write, 200, """{"data":[{"message_id":"","is_sent":false,"drop_reason":{"code":"slow_mode"}}]}""");
         Press(CommandKind.SendReply);
         await _time.Until(() => _panel.Note == "Not sent: slow mode, wait a little.");
+        // Whoever has spoken it cannot look at the note.
         await _time.Until(() => _voice.Said.Contains("Not sent: slow mode, wait a little."));
-        Assert.Equal("on my way", _panel.Draft);
+        Assert.Equal("thanks, box in two laps", _panel.Draft);
     }
 
     [Fact]
@@ -226,10 +274,7 @@ public sealed class ChatDeskTests : IDisposable
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        Press(CommandKind.RecordReply);
-        await _time.Until(() => _ears.Open == 1);
-        Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Draft.Length > 0);
+        await Dictate();
         await _time.Until(() => _panel.Draft.Length == 0, step: 10);
         Press(CommandKind.SendReply);
         await _time.Until(() => _panel.Note.StartsWith("There is nothing to send", StringComparison.Ordinal));
@@ -296,6 +341,57 @@ public sealed class ChatDeskTests : IDisposable
         // The one who was heard last gets the answer.
         Assert.Equal("Anna on Twitch", _panel.ReplyTo);
         Assert.True(View.Messages.All(message => message.Read));
+    }
+
+    [Fact]
+    public async Task At_speed_only_what_the_driver_asks_for_is_read_and_the_race_thread_is_left_alone()
+    {
+        _settings.Chat.ReadAloud = true;
+        var line = await Connect();
+        var race = new RaceState(NoKnowledge.Instance);
+        var frame = new Frame { SessionId = 1, PlayerIndex = 0, CarCount = 1 };
+        void Drive(bool driving, double seconds)
+        {
+            frame.Player.Driving = driving;
+            for (var i = 0; i < seconds * 2; i++)
+            {
+                _time.Advance(0.5);
+                frame.Clock = _time.Seconds;
+                race.Update(frame, RaceInfo.Empty);
+                _desk.Watch(race);
+            }
+        }
+
+        Drive(true, 1);
+        line.Arrive(Message("1", "Mark", "how are the tyres?"));
+        await _time.Until(() => View.Messages.Count == 1, step: 0.1);
+        for (var i = 0; i < 10; i++)
+        {
+            Drive(true, 1);
+            await _desk.DoneAsync();
+        }
+        Assert.Empty(_voice.Said);
+        Press(CommandKind.ReadChat);
+        await _time.Until(() => _voice.Said.Contains("Mark: how are the tyres?"), step: 0);
+        await _time.Until(() => !View.Reading, step: 0);
+        // Back in the pits everything is read, also small talk.
+        line.Arrive(Message("2", "Anna", "good luck"));
+        await _time.Until(() => View.Messages.Count == 2, step: 0.1);
+        for (var i = 0; i < 6; i++)
+        {
+            Drive(false, 1);
+            await _desk.DoneAsync();
+        }
+        await _time.Until(() => _voice.Said.Contains("Anna: good luck"), step: 0);
+        await _desk.DoneAsync();
+        foreach (var driving in new[] { true, false })
+        {
+            Drive(driving, 1);
+            await _desk.DoneAsync();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++) _desk.Watch(race);
+            Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        }
     }
 
     [Fact]

@@ -27,6 +27,7 @@ public static class Placement
         ["tyres"] = (Anchor.BottomRight, 0.01f, 0.02f),
         ["heart"] = (Anchor.BottomRight, 0.14f, 0.02f),
         ["wind"] = (Anchor.BottomRight, 0.20f, 0.02f),
+        ["chat"] = (Anchor.BottomRight, 0.01f, 0.22f),
     };
 
     public static void PlaceNew(string id, OverlaySettings settings, Box screen, int order)

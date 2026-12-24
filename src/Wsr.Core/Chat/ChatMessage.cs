@@ -54,6 +54,8 @@ public sealed record ChatMessage(ChatPlatform Platform, string Id, string Channe
 public sealed record ChatTarget(ChatPlatform Platform, string Channel, string Room, string MessageId = "", string Author = "")
 {
     public string InWords => Author.Length > 0 ? $"{Author} on {Room}" : $"everyone on {Room}";
+
+    public static ChatTarget For(ChatMessage message) => new(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? $"{message.Room} on Discord" : message.Platform.ToString(), message.Id, message.Author);
 }
 
 public enum SendOutcome : byte

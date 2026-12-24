@@ -39,8 +39,8 @@ public sealed class ChatOverlay : Overlay
         };
         var textLeft = left + (sign.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure("DC")) + style.Unit + (style.Unit / 2));
         var room = list.Width - (2 * style.Unit) - textLeft;
-        var name = line.Author.Length == 0 ? 0 : Math.Min(room * 2 / 3, Wide(style.ValueBold, line.Author) + style.Unit);
-        var place = line.Channel.Length == 0 ? 0 : Math.Min(room - name, Wide(style.Label, line.Channel) + style.Unit);
+        var name = line.Author.Length == 0 ? 0 : Math.Min(room / 2, Wide(style.ValueBold, line.Author) + (2 * style.Unit));
+        var place = line.Channel.Length == 0 ? 0 : Math.Min(room / 4, Wide(style.Label, line.Channel) + (2 * style.Unit));
         var text = line.Text.AsSpan();
         var first = Cut(text, style.Value, room - name - place);
         var rows = first < text.Length ? MostRows : 1;
@@ -50,8 +50,8 @@ public sealed class ChatOverlay : Overlay
         if (line.Highlight) list.Fill(new Box(0, top + 1, style.BarWidth, block.Height - 2), theme.Caution);
         var y = top + (style.Unit / 2);
         if (sign.Length > 0) list.Text(new Box(left, y, textLeft - left, height), sign, style.Label, tint);
-        if (name > 0) list.Text(new Box(textLeft, y, name - (style.Unit / 2), height), line.Author, style.ValueBold, line.Mine ? theme.Label : theme.Key);
-        if (place > 0) list.Text(new Box(textLeft + name, y, place - (style.Unit / 2), height), line.Channel, style.Label, theme.Label);
+        if (name > 0) list.Text(new Box(textLeft, y, name - style.Unit, height), line.Author, style.ValueBold, line.Mine ? theme.Text : theme.Key);
+        if (place > 0) list.Text(new Box(textLeft + name, y, place - style.Unit, height), line.Channel, style.Label, theme.Label);
         var color = sign.Length == 0 ? theme.Off : line.Mine ? theme.Label : line.Highlight || line.Target ? theme.Key : theme.Text;
         list.Text(new Box(textLeft + name + place, y, room - name - place, height), text[..first], style.Value, color);
         if (rows > 1) list.Text(new Box(textLeft, y + height, room, height), text[first..].TrimStart(), style.Value, color);

@@ -29,10 +29,14 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     private volatile ChatView _view = ChatView.Empty;
 
     private ChatTarget? _target;
-    /// <summary>The driver has chosen, is dictating or has a draft: the target follows the chat no longer.</summary>
-    private bool _targetHeld;
-    private string _draft = "", _note = "", _unsure = "";
-    private double _draftUntil = double.PositiveInfinity, _noteUntil, _sentAt = double.NegativeInfinity, _shownAt = double.NegativeInfinity;
+    /// <summary>The driver has picked the target himself.</summary>
+    private bool _picked;
+    private string _draft = "", _note = "";
+    /// <summary>An answer that may or may not have arrived.</summary>
+    private (ChatTarget Target, string Text, string Draft)? _unsure;
+    /// <summary>Infinity for a draft that was typed.</summary>
+    private double _draftUntil = double.PositiveInfinity;
+    private double _noteUntil, _sentAt = double.NegativeInfinity, _shownAt = double.NegativeInfinity;
     private bool _sending, _changed, _hurry;
 
     public ChatDesk(ChatSurroundings world)
@@ -54,6 +58,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         _settings = settings;
         _feed.Text = new ChatText(settings.Chat.HiddenWords, settings.Engineer.Language);
         FollowSettings();
+        if (!settings.Chat.Replies) DropDraft();
         _changed = true;
     });
 
@@ -74,16 +79,11 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         }
     }
 
-    public void Address(ChatTarget? target) => Post(() =>
-    {
-        (_target, _targetHeld, _hurry) = (target, target is not null, true);
-    });
+    public void Address(ChatTarget? target) => Post(() => (_target, _picked, _hurry) = (target, target is not null, true));
 
     public void Write(string draft) => Post(() =>
     {
-        if (draft == _draft) return;
-        (_draft, _draftUntil, _changed) = (draft, double.PositiveInfinity, true);
-        _targetHeld |= draft.Length > 0 && _target is not null;
+        if (draft != _draft) (_draft, _draftUntil, _changed) = (draft, double.PositiveInfinity, true);
     });
 
     private void Post(Action order) => _work.Writer.TryWrite(order);
@@ -150,9 +150,9 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         var now = Now;
         var next = double.PositiveInfinity;
         if (_note.Length > 0 && now >= _noteUntil) (_note, _changed) = ("", true);
-        if (_draft.Length > 0 && now >= _draftUntil) (_draft, _targetHeld, _draftUntil, _changed) = ("", false, double.PositiveInfinity, true);
+        if (now >= _draftUntil) DropDraft();
         Wait(_note.Length > 0 ? _noteUntil : double.PositiveInfinity);
-        Wait(_draft.Length > 0 ? _draftUntil : double.PositiveInfinity);
+        Wait(_draftUntil);
         Wait(ChooseTarget(now));
         Wait(ReadByItself(now));
         if (_hurry || (_changed && now - _shownAt >= PictureEvery)) Show(now);
@@ -164,7 +164,12 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
 
     private void Say(string note, double seconds = 20) => (_note, _noteUntil, _hurry) = (note, Now + seconds, true);
 
+    private void DropDraft() => (_draft, _draftUntil, _picked, _changed) = ("", double.PositiveInfinity, false, true);
+
     // ---- who gets the answer ----
+
+    /// <summary>Words for one person never go on to the next by themselves: the target stays while there is a draft or a recording.</summary>
+    private bool TargetHeld => _picked || _draft.Length > 0 || _recording is not null;
 
     /// <summary>
     /// As long as the driver has not chosen, an answer goes to the message he heard last, or to the newest one he can have
@@ -173,31 +178,35 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     /// <returns>When to look again.</returns>
     private double ChooseTarget(double now)
     {
-        if (_targetHeld)
-        {
-            if (_target is not { MessageId.Length: > 0 } held || _feed.Find(held.Platform, held.MessageId) >= 0) return double.PositiveInfinity;
-            // Never on to the next person by itself while there are words for this one.
-            _target = null;
-            _targetHeld = _draft.Length > 0 || _recording is not null;
-            Say($"{held.Author}'s message was deleted. Choose who gets the answer.");
-            return double.PositiveInfinity;
-        }
-        var (found, later) = (_heard is { } heard && now - _heardAt < 60 && _feed.Find(heard.Platform, heard.Id) >= 0 && CanWrite(heard.Platform) ? AnswerTo(heard) : null, double.PositiveInfinity);
+        if (TargetHeld) return double.PositiveInfinity;
+        var (found, later) = (_heard is { } heard && now - _heardAt < 60 && _feed.Find(heard.Platform, heard.Id) >= 0 && CanWrite(heard.Platform) ? ChatTarget.For(heard) : null, double.PositiveInfinity);
         for (var i = _feed.Messages.Count - 1; found is null && i >= Math.Max(0, _feed.Messages.Count - PanelLines); i--)
         {
             var message = _feed.Messages[i];
             if (message.Mine || message.Kind == ChatKind.System || (message.Role & ChatRole.Bot) != 0 || !CanWrite(message.Platform)) continue;
             if (now - message.At < SeenAfter) later = message.At + SeenAfter;
-            else found = AnswerTo(message);
+            else found = ChatTarget.For(message);
         }
         found ??= Everyone() is [var only] ? only : null;
         if (found != _target) (_target, _changed) = (found, true);
         return later;
     }
 
-    private string WhyNobody() => !_settings.Chat.Replies ? "Answers are switched off on the chat page." : Everyone().Count > 0 ? "Nobody is chosen. Pick a message on the chat page." : "You cannot write anywhere yet. See the chat page.";
+    /// <summary>Moderators delete something. If it was the message that gets the answer, or the one that is being read, let go of it.</summary>
+    private void Delete(Action deletion)
+    {
+        var held = _target is { MessageId.Length: > 0 } target && TargetHeld && IsHere(target.Platform, target.MessageId) ? target : null;
+        var read = _reading?.Lines is [{ Message: { } message }, ..] && IsHere(message.Platform, message.Id) ? message : null;
+        deletion();
+        if (read is not null && !IsHere(read.Platform, read.Id)) StopReading();
+        if (held is null || IsHere(held.Platform, held.MessageId)) return;
+        (_target, _picked) = (null, false);
+        if (TargetHeld) Say($"The message of {held.Author} was deleted. Choose who gets the answer.");
 
-    private static ChatTarget AnswerTo(ChatMessage message) => new(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? $"{message.Room} on Discord" : message.Platform.ToString(), message.Id, message.Author);
+        bool IsHere(ChatPlatform platform, string id) => _feed.Find(platform, id) >= 0;
+    }
+
+    private string WhyNobody() => !_settings.Chat.Replies ? "Answers are switched off on the chat page." : Everyone().Count > 0 ? "Nobody is chosen. Pick a message on the chat page." : "You cannot write anywhere yet. See the chat page.";
 
     private List<ChatTarget> Everyone()
     {
@@ -217,14 +226,14 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         else if (Now - _sentAt < AnswerEvery) Say("One moment: one answer every two seconds.");
         else
         {
-            var source = _links[target.Platform].Source!;
-            var text = ChatText.Outgoing(_draft, source.LongestFor(target));
+            var (source, draft) = (_links[target.Platform].Source!, _draft);
+            var text = ChatText.Outgoing(draft, source.LongestFor(target));
             _sending = true;
             Say("Sending.");
             Start(async () =>
             {
                 var result = await SendAsync(source, target, text).ConfigureAwait(false);
-                Post(() => Sent(target, text, result));
+                Post(() => Sent(target, text, draft, result));
             });
         }
     }
@@ -245,36 +254,39 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         }
     }
 
-    private void Sent(ChatTarget target, string text, SendResult result)
+    private void Sent(ChatTarget target, string text, string draft, SendResult result)
     {
-        (_sending, _sentAt) = (false, Now);
+        (_sending, _sentAt, _unsure) = (false, Now, null);
         switch (result.Outcome)
         {
             case SendOutcome.Sent:
-                Arrived(target);
+                Arrived(target, draft);
                 if (result.Id.Length > 0) _feed.Add(new ChatMessage(target.Platform, result.Id, target.Channel) { Author = "You", Text = text, Mine = true, At = Now });
                 break;
             case SendOutcome.Refused:
                 Say($"Not sent: {result.Why}.");
-                Speak($"Not sent: {result.Why}.");
+                if (!double.IsPositiveInfinity(_draftUntil)) Speak($"Not sent: {result.Why}.");
                 break;
             default:
-                _unsure = text;
+                _unsure = (target, text, draft);
                 Say("Maybe sent. Look at the chat before you press again.", 60);
                 break;
         }
     }
 
-    private void Arrived(ChatTarget target)
+    /// <param name="draft">What it was made from: the driver may already have begun the next one.</param>
+    private void Arrived(ChatTarget target, string draft)
     {
-        (_draft, _draftUntil, _targetHeld, _unsure) = ("", double.PositiveInfinity, false, "");
+        if (_draft == draft) DropDraft();
         Say($"Sent to {target.InWords}.", 6);
     }
 
     /// <summary>The service shows us our own words: so they did arrive.</summary>
     private void NoticeEcho(ChatMessage message)
     {
-        if (message.Mine && _unsure.Length > 0 && message.Text.EndsWith(_unsure, StringComparison.Ordinal) && _target is { } target) Arrived(target);
+        if (!message.Mine || _unsure is not var (target, text, draft) || !message.Text.EndsWith(text, StringComparison.Ordinal)) return;
+        _unsure = null;
+        Arrived(target, draft);
     }
 
     // ---- pictures ----
@@ -291,10 +303,10 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
                 message.Paid.Length > 0 ? $"{message.Paid} {message.Text}" : message.Text, message.Mine, message.ToMe || message.Kind is ChatKind.Paid or ChatKind.Raid,
                 replies && _target is { } target && target.Platform == message.Platform && target.MessageId == message.Id));
         }
-        _world.ShowPanel(new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note));
+        _world.ShowPanel(_links.Keys.All(platform => platform == ChatPlatform.Pulsoid) ? ChatPanel.Empty : new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note));
         _view = new ChatView
         {
-            Messages = [.. _feed.Messages], Everyone = Everyone(), Target = _target, Draft = _draft, Note = _note, Recording = _recording is not null, Reading = _reading is not null, Silent = now < _silentUntil,
+            Messages = [.. _feed.Messages], Everyone = Everyone(), Target = _target, TargetHeld = TargetHeld, Draft = _draft, Note = _note, Recording = _recording is not null, Reading = _reading is not null, Silent = now < _silentUntil,
             LongestDraft = _target is { } to && _links.GetValueOrDefault(to.Platform)?.Source is { } source ? source.LongestFor(to) : 500,
             CanRecord = _world.Ears is not null, CanRead = _world.Voice is not null, Services = _links.ToDictionary(link => link.Key, link => link.Value.Status), SignIn = _signIn, Kept = _kept.ToHashSet(),
             DiscordRooms = _links.GetValueOrDefault(ChatPlatform.Discord)?.Rooms ?? [], DiscordInvitation = (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Invitation ?? "",
@@ -309,6 +321,8 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         Post(() =>
         {
             foreach (var link in _links.Values) link.Stop.Cancel();
+            _signingIn?.Cancel();
+            StopReading();
             _work.Writer.TryComplete();
         });
         await _worker.ConfigureAwait(false);

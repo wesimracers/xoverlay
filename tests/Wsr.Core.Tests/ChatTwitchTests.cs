@@ -90,20 +90,16 @@ public sealed class ChatTwitchTests : IDisposable
     [Fact]
     public async Task Two_calls_with_an_ended_key_renew_it_once()
     {
-        var both = new TaskCompletionSource();
-        var waiting = 0;
-        _web.On("https://api.twitch.tv/helix/", _ => FakeWeb.Reply(401, "{}")).On("https://api.twitch.tv/helix/", _ => FakeWeb.Reply(401, "{}"));
+        for (var i = 0; i < 4; i++) _web.On("https://api.twitch.tv/helix/", call => FakeWeb.Reply(call.Headers.Any(header => header.Value == "Bearer a2") ? 200 : 401, "{}"));
         _web.On(Token, _ =>
         {
-            Interlocked.Increment(ref waiting);
-            both.Task.Wait(200);
+            Thread.Sleep(50);
             return FakeWeb.Reply(200, """{"access_token":"a2","refresh_token":"r2"}""");
         });
-        _web.On("https://api.twitch.tv/helix/", 200, "{}").On("https://api.twitch.tv/helix/", 200, "{}");
         var account = Account;
         var answers = await Task.WhenAll(Task.Run(() => account.GetAsync("users?login=a", default)), Task.Run(() => account.GetAsync("users?login=b", default)));
         Assert.All(answers, answer => Assert.Equal(200, answer.Status));
-        Assert.Equal(1, waiting);
+        Assert.Single(_web.Calls, call => call.Address == Token);
         Assert.Contains("\"renew\":\"r2\"", _secrets.Read("twitch"));
     }
 

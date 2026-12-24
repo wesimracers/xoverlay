@@ -27,8 +27,8 @@ public sealed partial class ChatDesk
 
     // Shared with the race thread, one number each.
     private double _frameAt = double.NegativeInfinity, _timeToListen, _raceLeft = double.NaN;
-    /// <summary>How many quiet seconds the shortest waiting message needs.</summary>
-    private double _wantsSeconds = double.PositiveInfinity;
+    /// <summary>How many quiet seconds a waiting message needs, NaN when none waits.</summary>
+    private double _wantsSeconds = double.NaN;
     private volatile bool _active, _readsByItself;
 
     /// <summary>After every frame, on the race thread. Notes whether the driver has time to listen; allocates nothing on ordinary frames.</summary>
@@ -41,7 +41,7 @@ public sealed partial class ChatDesk
         Volatile.Write(ref _frameAt, race.Now);
         if (time >= Volatile.Read(ref _wantsSeconds))
         {
-            Volatile.Write(ref _wantsSeconds, double.PositiveInfinity);
+            Volatile.Write(ref _wantsSeconds, double.NaN);
             Post(() => { });
         }
         else if (time <= 0 && _readsByItself)
@@ -65,22 +65,25 @@ public sealed partial class ChatDesk
     /// <returns>When to look again.</returns>
     private double ReadByItself(double now)
     {
-        Volatile.Write(ref _wantsSeconds, double.PositiveInfinity);
+        Volatile.Write(ref _wantsSeconds, double.NaN);
         if (!_settings.Chat.ReadAloud || _world.Voice is null || _reading is not null || _recording is not null) return double.PositiveInfinity;
         if (now < _silentUntil || now < _busyUntil) return Math.Max(_silentUntil, _busyUntil);
-        if (ReadAloud.Next(_feed.Messages, now, TimeToListen(now)) is { } next)
+        var choice = ReadAloud.Look(_feed.Messages, now, TimeToListen(now));
+        if (choice.Next is { } next)
         {
             Read([(next.Spoken, next)], asked: false);
             return double.PositiveInfinity;
         }
-        Volatile.Write(ref _wantsSeconds, ReadAloud.RoomNeeded(_feed.Messages, now));
-        return _feed.Messages.Any(message => ReadAloud.Waits(message, now)) ? now + 1 : double.PositiveInfinity;
+        Volatile.Write(ref _wantsSeconds, choice.Needs);
+        // The race thread calls when there is room. When the game closes it falls silent: then look by ourselves.
+        return double.IsNaN(choice.Needs) ? choice.LookAgain : Math.Min(choice.LookAgain, now + FreshFrame);
     }
 
     /// <summary>The button: the newest three that were not read yet, or the last one again. Pressed while the voice reads, it stops it.</summary>
     private void ReadNow()
     {
         if (_world.Voice is null) Say("There is no Windows voice for reading aloud.");
+        else if (_recording is not null) return;
         else if (_reading is not null) StopReading();
         else
         {
@@ -101,7 +104,7 @@ public sealed partial class ChatDesk
 
     private void Read(List<(string, ChatMessage?)> lines, bool asked)
     {
-        _reading = new Reading(lines, asked, CancellationTokenSource.CreateLinkedTokenSource(_over.Token));
+        _reading = new Reading(lines, asked, new CancellationTokenSource());
         _readsByItself = !asked;
         ReadOn(_reading);
     }
@@ -189,8 +192,8 @@ public sealed partial class ChatDesk
         {
             StopReading();
             var dictation = new Dictation(Now, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            (_recording, _targetHeld, _draft, _draftUntil) = (dictation, true, "", double.PositiveInfinity);
-            Say($"Speak now. For {target.InWords}.", LongestRecording);
+            (_recording, _target, _draft, _draftUntil) = (dictation, target, "", double.PositiveInfinity);
+            Say("Speak now.", LongestRecording);
             Start(() => DictateAsync(ears, dictation));
         }
     }
@@ -223,14 +226,13 @@ public sealed partial class ChatDesk
     {
         _recording = null;
         text = ChatText.Outgoing(text, _target is { } to && _links.GetValueOrDefault(to.Platform)?.Source is { } source ? source.LongestFor(to) : 500);
-        _targetHeld = text.Length > 0;
         if (text.Length == 0)
         {
             Say(trouble);
             return;
         }
         (_draft, _draftUntil) = (text, Now + DraftLasts);
-        Say(_target is { } target ? $"For {target.InWords}. Press send, or record again." : "Choose on the chat page who gets it.", DraftLasts);
+        Say(_target is not null ? "Press send, or record again." : "Choose on the chat page who gets it.", DraftLasts);
         Speak(_target is { Author.Length: > 0 } person ? $"{person.Author}: {text}" : text);
     }
 }

@@ -16,8 +16,9 @@ public sealed class HeartOverlay : Overlay
         Options = [new NumberOption("highest", "Your highest pulse", "The number changes its colour at 80 and 90 percent of it. 0 = never.", 0, 0, 230, 1, "bpm")],
     };
 
+    /// <summary>An even height, so that the two round halves of the background meet without a seam.</summary>
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        ((5 * style.Unit) + HeartSize(style) + (int)MathF.Ceiling(style.Hero.Measure("000")), style.Hero.CapHeight + (4 * style.Unit));
+        ((5 * style.Unit) + HeartSize(style) + (int)MathF.Ceiling(style.Hero.Measure("000")), (style.Hero.CapHeight + (4 * style.Unit) + 1) / 2 * 2);
 
     private static int HeartSize(OverlayStyle style) => (int)(style.Hero.CapHeight * 1.15f);
 

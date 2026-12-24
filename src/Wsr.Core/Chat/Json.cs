@@ -93,7 +93,10 @@ internal static class Json
 
     public static bool Flag(this JsonElement json, string name) => json.Get(name).ValueKind == JsonValueKind.True;
 
-    public static IEnumerable<JsonElement> Items(this JsonElement json, string name) => json.Get(name) is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
+    public static IEnumerable<JsonElement> Items(this JsonElement json, string name) => List(json.Get(name));
+
+    /// <summary>The entries of a list, none when it is something else.</summary>
+    public static IEnumerable<JsonElement> List(JsonElement json) => json.ValueKind == JsonValueKind.Array ? json.EnumerateArray() : [];
 
     public static byte[] Write(Action<Utf8JsonWriter> fields)
     {

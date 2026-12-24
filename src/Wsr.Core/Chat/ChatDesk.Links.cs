@@ -44,23 +44,11 @@ public sealed partial class ChatDesk
 
         void IChatSink.Change(string id, string newText) => Order(() => desk._feed.Change(platform, id, newText));
 
-        void IChatSink.Remove(string id) => Order(() =>
-        {
-            desk._feed.Remove(platform, id);
-            desk.StopWhatIsGone();
-        });
+        void IChatSink.Remove(string id) => Order(() => desk.Delete(() => desk._feed.Remove(platform, id)));
 
-        void IChatSink.RemoveAuthor(string authorId) => Order(() =>
-        {
-            desk._feed.RemoveAuthor(platform, authorId);
-            desk.StopWhatIsGone();
-        });
+        void IChatSink.RemoveAuthor(string authorId) => Order(() => desk.Delete(() => desk._feed.RemoveAuthor(platform, authorId)));
 
-        void IChatSink.Clear() => Order(() =>
-        {
-            desk._feed.Clear(platform);
-            desk.StopWhatIsGone();
-        });
+        void IChatSink.Clear() => Order(() => desk.Delete(() => desk._feed.Clear(platform)));
 
         void IChatSink.Rooms(IReadOnlyList<ChatRoom> rooms) => Order(() => Rooms = rooms);
 
@@ -101,7 +89,7 @@ public sealed partial class ChatDesk
         var chat = _settings.Chat;
         Follow(ChatPlatform.Twitch, chat.Twitch, $"{chat.TwitchChannel}/{Changes(TwitchAccount.Secret)}", link =>
         {
-            if (_world.TwitchClient.Length == 0) link.Tell(Health.Attention, "This version is not registered at Twitch yet, so its chat cannot be opened.");
+            if (_world.TwitchClient.Length == 0) link.Tell(Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.");
             else if (_twitch is null) link.Tell(Health.Attention, "Sign in to Twitch first.");
             else link.Run(new TwitchChat(_world.Web, _twitch, chat.TwitchChannel.Trim().TrimStart('@', '#'), link, _world.Time));
         });
@@ -111,15 +99,16 @@ public sealed partial class ChatDesk
             if (_google is null && key.Length == 0) link.Tell(Health.Attention, "YouTube needs a key of your own Google project first.");
             else link.Run(new YouTubeChat(_world.Web, _google, key, chat.YouTubeChannel, _budget = new YouTubeBudget(Path.Combine(_world.Folder, "youtube-count.json"), _google?.Client ?? key, _world.Time), () => Driving(Now) ? Volatile.Read(ref _raceLeft) : double.NaN, link, _world.Time));
         });
-        Follow(ChatPlatform.Discord, chat.Discord, $"{string.Join(',', chat.DiscordChannels)}/{Changes(DiscordChat.Secret)}", link =>
+        Follow(ChatPlatform.Discord, chat.Discord, $"{Changes(DiscordChat.Secret)}", link =>
         {
-            if (_world.Secrets.Read(DiscordChat.Secret) is { Length: > 0 } token) link.Run(new DiscordChat(_world.Web, token, [.. chat.DiscordChannels], link, _world.Time));
+            if (_world.Secrets.Read(DiscordChat.Secret) is { Length: > 0 } token) link.Run(new DiscordChat(_world.Web, token, chat.DiscordChannels, link, _world.Time));
             else link.Tell(Health.Attention, "Discord needs the token of your own bot first.");
         });
+        (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Choose(chat.DiscordChannels);
         Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{Changes(Pulsoid.Secret)}", link =>
         {
             if (_world.Secrets.Read(Pulsoid.Secret) is { Length: > 0 } stored) Start(() => Pulsoid.RunAsync(_world.Web, Pulsoid.KeyIn(stored), _world.ShowHeart, link.Tell, _world.Time, link.Stop.Token));
-            else link.Tell(Health.Attention, "Sign in to Pulsoid first.");
+            else link.Tell(Health.Attention, _world.PulsoidClient.Length == 0 ? "This version is not registered at Pulsoid yet, so nobody can sign in. It needs a token." : "Sign in to Pulsoid first.");
         });
         _marksByItself = _settings.Recording.MarkObsReplay && _settings.Stream.ObsAddress.Length > 0;
         _active = _links.Count > 0 || _settings.Stream.ObsAddress.Length > 0 || chat.TwitchMarks;
@@ -130,7 +119,7 @@ public sealed partial class ChatDesk
         if (on && _links.GetValueOrDefault(platform)?.Key == key) return;
         if (_links.Remove(platform, out var old)) old.Stop.Cancel();
         if (on) begin(_links[platform] = new Link(this, platform, key));
-        else _feed.Clear(platform);
+        else Delete(() => _feed.Clear(platform));
     }
 
     private int Changes(string secret) => _changes.GetValueOrDefault(secret);
@@ -145,11 +134,6 @@ public sealed partial class ChatDesk
 
     private bool CanWrite(ChatPlatform platform) =>
         _settings.Chat.Replies && _links.GetValueOrDefault(platform) is { Rooms.Count: > 0, Source: not null } && (platform != ChatPlatform.Twitch || _twitch?.Allows(TwitchAccount.WriteRight) == true);
-
-    private void StopWhatIsGone()
-    {
-        if (_reading?.Lines is [{ Message: { } message }, ..] && _feed.Find(message.Platform, message.Id) < 0) StopReading();
-    }
 
     // ---- keys and sign-in ----
 
@@ -187,7 +171,7 @@ public sealed partial class ChatDesk
     public void SignIn(ChatPlatform platform, string clientFile = "") => Post(() =>
     {
         _signingIn?.Cancel();
-        var stop = _signingIn = CancellationTokenSource.CreateLinkedTokenSource(_over.Token);
+        var stop = _signingIn = new CancellationTokenSource();
         (_signIn, _hurry) = (new SignInStep(platform, "", ""), true);
         var rights = TwitchRights;
         Start(async () =>
