@@ -127,7 +127,7 @@ public sealed class ViewsMapTests
         }
     }
 
-    /// <summary>In two recorded races it stood in the pit lane for a third and for half of the time, a few metres behind the line.</summary>
+    /// <summary>In two recorded races it stood in the pit lane for a third and for half of the time, a little behind the start line.</summary>
     [Fact]
     public void The_safety_car_is_a_warning_on_the_track_and_nothing_while_it_waits()
     {
@@ -175,7 +175,9 @@ public sealed class ViewsMapTests
         {
             var commands = Map(track, ("rivals", "off")).Commands.ToArray();
             var road = commands.Where(command => command.Kind == DrawKind.Line).ToArray();
-            var signs = commands.Where(command => command.Kind == DrawKind.Text || (command.Kind == DrawKind.Shape && command.Resource != 0 && command.Color != Theme.Standard.Panel && command.Box.Width == _stage.Style(_overlay).Label.Size)).Select(command => Middle(command.Box)).ToArray();
+            // Every sign has a dark edge below it.
+            var signs = commands.Where(command => command.Kind == DrawKind.Text || (command.Kind == DrawKind.Shape && command.Color != Theme.Standard.Panel && (command.Resource == Shapes.Drop || (command.Resource == Shapes.TriangleUp && command.Box.Width == 11))))
+                .Select(command => Middle(command.Box)).ToArray();
             Assert.Equal(10 + 6, signs.Length);
             foreach (var (x, y) in signs)
             {
@@ -371,14 +373,18 @@ public sealed class ViewsMapTests
         Assert.NotEmpty(empty.Draw(_overlay, empty.Style(_overlay)).Commands.ToArray());
     }
 
-    [Fact]
-    public void Six_classes_fit_into_a_low_window()
+    [Theory]
+    [InlineData(6)]
+    [InlineData(20)]
+    public void Many_classes_fit_into_a_low_window(int classes)
     {
-        DemoClass Other(int id) => DemoScript.Gt3 with { Name = $"Class {id}", Id = id, TopSpeed = 70 - id };
-        var stage = new ViewsStage(100, DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 3), (Other(4), 3), (Other(5), 3), (Other(6), 3)], Player = 10, Formation = 10 });
+        DemoClass Class(int id) => DemoScript.Gt3 with { Name = $"Class {id}", Id = id, TopSpeed = 90 - id };
+        var stage = new ViewsStage(60, DemoScript.Dry with { Field = [.. Enumerable.Range(1, classes).Select(id => (Class(id), 2))], Player = (classes * 2) - 1, Formation = 10 });
+        Assert.Equal(classes, stage.Race.Standings.Classes.Length);
         var settings = new OverlaySettings { Options = { ["shape"] = "strip" }, Height = 48 };
         var list = stage.Draw(_overlay, stage.Style(_overlay, settings: settings));
         Assert.Equal(48, list.Height);
         Assert.Empty(stage.Faults(list));
+        Assert.NotEqual(default, Me(list));
     }
 }

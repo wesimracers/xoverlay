@@ -44,6 +44,7 @@ public sealed class MapOverlay : Overlay
 {
     /// <summary>A line of the outline may leave out points that lie no farther from it, in pixels.</summary>
     private const float Straight = 0.35f;
+    private const int MostLanes = 8;
     private static readonly int Diamond = Shapes.Add("M12 1 L23 12 L12 23 L1 12 Z");
 
     /// <summary>The outline in pixels, and the few of its points that are needed to draw it. Worked out again for another outline or another size.</summary>
@@ -309,14 +310,15 @@ public sealed class MapOverlay : Overlay
                 var (mine, pointed) = (race.SameClass(car, race.Me), context.Pointed.Car == car && race.Now < context.Pointed.Until);
                 var isTrouble = race.Info.Driver(car)!.IsPaceCar || race.Status.IsInTrouble(car);
                 if (layer != (rivals.Contains(car) ? Layer.WithPlace : isTrouble || pointed ? Layer.Trouble : mine ? Layer.MyClass : Layer.OtherClasses)) continue;
-                if (layer == Layer.WithPlace) WithPlace(race, style, list, car, places[car], pointed);
+                var plate = PlateOf(race, style, car);
+                if (layer == Layer.WithPlace) WithPlace(race.Frame.Cars[car].ClassPosition, plate, style, list, places[car], pointed);
                 else if (isTrouble) Trouble(style, list, places[car], pointed);
-                else if (lanes == default) Dot(race, style, list, car, places[car], (int)MathF.Round(style.Value.Size * (mine ? 0.66f : 0.5f)), pointed);
-                else Tick(race, style, list, car, places[car], mine ? lanes.Own : lanes.Other, pointed);
+                else if (lanes == default) Dot(plate, style, list, places[car], (int)MathF.Round(style.Value.Size * (mine ? 0.66f : 0.5f)), pointed);
+                else Tick(plate, style, list, places[car], mine ? lanes.Own : lanes.Other, pointed);
             }
         }
         if (ghost is { } back) Ghost(style, list, back);
-        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(race, style, list, places[race.Me]);
+        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me]);
     }
 
     /// <summary>The cars that carry their place: one before and one behind the driver, and the leader. Not where the driver or another one would cover the number: half a number says less than none.</summary>
@@ -340,44 +342,47 @@ public sealed class MapOverlay : Overlay
         static bool Touch((float X, float Y) one, (float X, float Y) other, int size) => Math.Abs(one.X - other.X) < size && Math.Abs(one.Y - other.Y) < size;
     }
 
-    private static Rgba ColorOf(RaceState race, OverlayStyle style, int car, in ClassPlate plate) => race.Frame.Cars[car].OnPitRoad ? style.Theme.Off : plate.Plate;
-
-    private static ClassPlate PlateOf(RaceState race, OverlayStyle style, int car) => race.Info.Driver(car) is { } driver ? ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId)) : default;
+    /// <summary>The colours of his class, grey in the pit lane.</summary>
+    private static ClassPlate PlateOf(RaceState race, OverlayStyle style, int car)
+    {
+        var driver = race.Info.Driver(car)!;
+        var plate = ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId));
+        return race.Frame.Cars[car].OnPitRoad ? plate with { Plate = style.Theme.Off, Ink = style.Theme.Off.ReadableInk } : plate;
+    }
 
     /// <summary>His shape tells the class as well as his colour.</summary>
-    private static void Dot(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, int size, bool pointed)
+    private static void Dot(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, int size, bool pointed)
     {
-        var (theme, plate, dot) = (style.Theme, PlateOf(race, style, car), Square(at, size));
-        var color = ColorOf(race, style, car, plate);
+        var (theme, dot) = (style.Theme, Square(at, size));
         if (pointed) list.Fill(dot.Inset(-4), theme.Key, dot.Width);
         if (plate.Notches <= 2)
         {
             var radius = plate.Notches == 1 ? size : 0;
             list.Fill(dot.Inset(-1), theme.Panel, radius);
-            list.Fill(dot, color, radius);
+            list.Fill(dot, plate.Plate, radius);
             return;
         }
         var shape = plate.Notches == 3 ? Diamond : Shapes.TriangleDown;
         list.Shape(dot.Inset(-2), shape, theme.Panel);
-        list.Shape(dot.Inset(-1), shape, color);
+        list.Shape(dot.Inset(-1), shape, plate.Plate);
     }
 
-    private static void Tick(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, int height, bool pointed)
+    private static void Tick(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, int height, bool pointed)
     {
         var width = Math.Max(2, style.Value.Size / 4);
         var box = new Box((int)MathF.Round(at.X - (width / 2f)), (int)MathF.Round(at.Y - (height / 2f)) + 1, width, height - 2);
         // The dark edge keeps the cars of a train apart.
         list.Fill(pointed ? box.Inset(-2) : box with { X = box.X - 1 }, pointed ? style.Theme.Key : style.Theme.Panel);
-        list.Fill(box, ColorOf(race, style, car, PlateOf(race, style, car)));
+        list.Fill(box, plate.Plate);
     }
 
-    private static void WithPlace(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, bool pointed)
+    private static void WithPlace(int place, in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, bool pointed)
     {
-        var (disc, color) = (Square(at, style.Label.LineHeight + 2), ColorOf(race, style, car, PlateOf(race, style, car)));
+        var disc = Square(at, style.Label.LineHeight + 2);
         list.Fill(disc.Inset(pointed ? -3 : -1), pointed ? style.Theme.Key : style.Theme.Panel, disc.Width);
-        list.Fill(disc, color, disc.Width);
+        list.Fill(disc, plate.Plate, disc.Width);
         Span<char> buffer = stackalloc char[8];
-        list.Text(disc, Format.Whole(buffer, race.Frame.Cars[car].ClassPosition), style.Label, color.ReadableInk, TextAlign.Center);
+        list.Text(disc, Format.Whole(buffer, place), style.Label, plate.Ink, TextAlign.Center);
     }
 
     /// <summary>Standing, slow or off the track; and the safety car, which means the same for everybody.</summary>
@@ -389,13 +394,13 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself.</summary>
-    private static void Me(RaceState race, OverlayStyle style, DisplayList list, (float X, float Y) at)
+    private static void Me(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at)
     {
         var (ring, pen) = (Square(at, style.Value.Size), Math.Max(2, style.Value.Size / 7));
         list.Fill(ring.Inset(-1), style.Theme.Panel, ring.Width);
         list.Fill(ring, style.Theme.Key, ring.Width);
         list.Fill(ring.Inset(pen), style.Theme.Panel, ring.Width);
-        list.Fill(ring.Inset(pen * 2), PlateOf(race, style, race.Me).Plate, ring.Width);
+        list.Fill(ring.Inset(pen * 2), plate.Plate, ring.Width);
     }
 
     /// <summary>Small, thin and empty: he is not there.</summary>
@@ -442,8 +447,9 @@ public sealed class MapOverlay : Overlay
     private static void Strip(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list, Box whole)
     {
         var (race, theme, unit) = (context.Race, style.Theme, style.Unit);
-        var lanes = Math.Max(1, race.Standings.Classes.Length);
-        var mine = race.Me >= 0 && race.Info.Driver(race.Me) is { } me ? RankOf(race, me.ClassId) - 1 : -1;
+        // Of more classes than that the slowest share the last lane.
+        var lanes = Math.Clamp(race.Standings.Classes.Length, 1, MostLanes);
+        var mine = race.Me >= 0 && race.Info.Driver(race.Me) is { } me ? Math.Min(lanes, RankOf(race, me.ClassId)) - 1 : -1;
         int numbers = style.Switch("corners") ? style.Label.LineHeight : 0, signs = style.Label.Size + 2, tall = style.Label.LineHeight + 4, low = Math.Max(6, (int)(style.Value.Size * 0.56f));
         // Six classes in a low window: the lanes of the others get thinner, then the numbers go, then his own lane gives way.
         while (Height() > whole.Height && low > 4) low--;
