@@ -13,7 +13,6 @@ public sealed class CarLibrary : ICarLibrary
     private static readonly JsonDocumentOptions Forgiving = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private readonly string _ownFile;
     private volatile CarReader _cars = null!;
-    private DateTime _ownFrom;
 
     /// <param name="ownFile">"my-cars.json" in the data folder. Empty = only our facts.</param>
     public CarLibrary(string ownFile = "")
@@ -34,16 +33,9 @@ public sealed class CarLibrary : ICarLibrary
     /// </param>
     public CarFacts? Find(string carPath) => _cars.Find(carPath);
 
-    /// <summary>For a page that he comes back to from the editor: reads his file again when it is another one than last time.</summary>
-    public void LookAgain()
-    {
-        if (_ownFile.Length > 0 && File.GetLastWriteTimeUtc(_ownFile) != _ownFrom) ReadOwn();
-    }
-
     /// <summary>Reads the user's file again, after he has changed it. A mistake in it never costs one of our facts.</summary>
     public void ReadOwn()
     {
-        if (_ownFile.Length > 0) _ownFrom = File.GetLastWriteTimeUtc(_ownFile);
         using var stream = typeof(CarLibrary).Assembly.GetManifestResourceStream("cars.json")!;
         var ours = JsonDocument.Parse(stream).RootElement;
         var problem = "";
