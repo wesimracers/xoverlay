@@ -322,7 +322,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             var said = OpenAiErrors.Read(body);
             throw OpenAiCalls.Failed(IsFinal(said.Code) ? OpenAiErrors.SignInAgain with { Code = said.Code } : OpenAiErrors.From(said, answer.Status, plan: true));
         }
-        catch (WebFault fault)
+        catch (IOException fault)
         {
             throw OpenAiCalls.Failed(OpenAiErrors.From(fault, plan: true));
         }
@@ -358,7 +358,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             if (who.Number("exp") + Margin < Seconds) throw Failed(AiErrorKind.Unknown, "wrong_clock", "The clock of this PC is wrong. Please set date and time, then sign in again.");
             return (who.Text("sub"), who.Text("email"));
         }
-        catch (WebFault fault)
+        catch (IOException fault)
         {
             throw OpenAiCalls.Failed(OpenAiErrors.From(fault, plan: true));
         }
