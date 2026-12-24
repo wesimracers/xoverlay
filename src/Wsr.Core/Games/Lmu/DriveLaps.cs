@@ -1,3 +1,4 @@
+using System.Text;
 using Wsr.Core.Games.RFactor2;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -163,7 +164,8 @@ internal sealed class DriveLaps
 
     /// <summary>What there is to learn: every lap as if it had been watched live, whole ones with the car every ten metres.</summary>
     /// <param name="wheelRange">Of the steering wheel, in radians from end to end.</param>
-    public List<RunLap> Driven(double wheelRange)
+    /// <param name="setup">Names the tyres the drive began on.</param>
+    public List<RunLap> Driven(double wheelRange, SetupSheet? setup)
     {
         var laps = new List<RunLap>(All.Count);
         var (compounds, tread, ground) = (_drive.FindWheels("TyresCompound"), _drive.FindWheels("Tyres Wear"), _drive.FindWheels("SurfaceTypes"));
@@ -189,13 +191,20 @@ internal sealed class DriveLaps
                 | (!lap.IsWhole ? LapMarks.Incomplete : float.IsNaN(lap.Time) ? LapMarks.Invalid : 0) | (filled || energyFilled ? LapMarks.Refuelled : 0)
                 | (wetness != wetnessBefore ? LapMarks.TrackChanged : 0) | (lap.StintLap == 2 && thisLap == 2 ? LapMarks.FreshTyres : 0) | (WasOffTrack(ground, lap) ? LapMarks.OffTrack : 0);
             var time = !lap.IsWhole || lap.Time > 0 ? lap.Time : (float)(lap.To - lap.From);
-            var mark = compounds.Length == 0 ? TyreMark.Unknown : EngineReader.MostOf([.. compounds.Select(wheel => LmuReader.MarkOf((int)wheel[last]))]);
+            var mark = compounds.Length == 0 ? TyreMark.Unknown : EngineReader.MostOf([.. compounds.Select((wheel, i) => MarkOf(wheel, i, last, setup))]);
             var road = temperature is null ? float.NaN : (float)temperature[last];
             var record = new LapRecord(lap.Number, time, marks, lap.To, mark, wetness, (short)lap.StintLap, (short)thisLap, used, left, energyUsed, road, TrafficCost: 0);
             laps.Add(new RunLap(record, lap.IsWhole ? trace.Of(lap) : []));
         }
         return MarkSlow(laps);
     }
+
+    /// <summary>
+    /// The file only says the place of a tyre in the list of this car on this track: 0 is medium here and soft there. The setup
+    /// names the one the drive began on; what is fitted later stays unknown.
+    /// </summary>
+    private static char MarkOf(Signal tyre, int wheel, long tick, SetupSheet? setup) =>
+        tyre[tick] == tyre[0] && setup?.Values.GetValueOrDefault($"{SvmFile.Wheels[wheel]}/Compound") is { } name ? EngineReader.MarkOf(Encoding.UTF8.GetBytes(name)) : TyreMark.Unknown;
 
     /// <summary>The same measure as for laps watched live.</summary>
     private static List<RunLap> MarkSlow(List<RunLap> laps)

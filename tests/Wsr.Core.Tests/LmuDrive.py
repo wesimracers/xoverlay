@@ -1,7 +1,7 @@
 """Makes LmuDrive.duckdb.gz, an invented recording in the form in which LMU writes its own. Needs duckdb 1.4.0, the version in LMU's folder.
 
 The track is a circle of 2000 m, driven to the left. The drive: out of the garage, lap 5 with a hole of 0.6 s in the clock, lap 6 that does not
-count, lap 7 with a stop before the line (20 litres, new hard tyres), lap 8 out of the pit lane, lap 9, and back into the garage.
+count, lap 7 with a stop before the line (20 litres, new tyres of another kind), lap 8 out of the pit lane, lap 9, and back into the garage.
 """
 import duckdb, gzip, json, math, os
 
@@ -11,7 +11,7 @@ rows, laps, times, pits, gear, ground, tyres = [], [], [], [], [], [], []
 clock, driven, count, fuel, tread, wait = 100.0, 50.0, 3, 60.0, 100.0, 5.0
 begun, lane, last_gear, official = clock, True, None, -1.0
 stopped = False
-laps.append((clock, count)); times.append((clock, 0.0)); pits.append((clock, 1)); ground.append((clock, 0, 0, 0, 0)); tyres.append((clock, 1, 1, 1, 1))
+laps.append((clock, count)); times.append((clock, 0.0)); pits.append((clock, 1)); ground.append((clock, 0, 0, 0, 0)); tyres.append((clock, 0, 0, 0, 0))
 while driven < 7 * LAP - 60:
     place = driven % LAP
     lap = int(driven // LAP) + 4
@@ -21,7 +21,7 @@ while driven < 7 * LAP - 60:
         pits.append((round(clock, 4), int(lane)))
     if lap == 7 and place > 1950 and not stopped:
         stopped, wait, fuel, tread = True, 20.0, fuel + 20, 100.0
-        tyres.append((round(clock + 15, 4), 2, 2, 2, 2))
+        tyres.append((round(clock + 15, 4), 1, 1, 1, 1))
     speed = 0.0 if wait > 0 else 16.0 if lane else speed_at(place)
     push = 0.0 if wait > 0 or lane else 8 * math.tau / 500 * math.cos(math.tau * place / 500) * speed
     new_gear = 1 if speed < 20 else 5 if speed > 50 else 4
@@ -99,7 +99,8 @@ event('Minimum Path Wetness', '%', 'FLOAT', [(100.0, 0.0), (round(clock - 20, 2)
 db.execute('create table "Clutch RPM" as select (1000 + 10 * range)::FLOAT as value from range(130000)')         # more than one group of rows
 setting = lambda key, value, most, text, free=True, there=True: (key, {'key': key, 'value': value, 'minValue': 0, 'maxValue': most, 'stringValue': text, 'lastSavedStringValue': text, 'available': there, 'isFreeSetting': free, 'numChangesValue': 0})
 setup = dict([setting('VM_STEER_LOCK', 7, 21, '540deg (18.5deg)'), setting('VM_FRONT_ANTISWAY', 3, 8, 'P3'), setting('VM_REAR_WING', 5, 11, '6.7 deg', free=False), setting('VM_FUEL_LEVEL', 60, 101, '0.60'), setting('VM_ENGINE_BOOST', 0, 1, 'N/A', there=False)]
-             + [setting(f'WM_CAMBER-W_{w}', 20 + i, 28, f'-{2 + i / 10} deg') for i, w in enumerate(('FL', 'FR', 'RL', 'RR'))] + [setting(f'VM_GEAR_{i}', i, 40, f'{i}. Gang, {200 - 10 * i} km/h') for i in range(1, 10)])
+             + [setting(f'WM_CAMBER-W_{w}', 20 + i, 28, f'-{2 + i / 10} deg') for i, w in enumerate(('FL', 'FR', 'RL', 'RR'))]
+             + [setting(f'WM_COMPOUND-W_{w}', 1, 4, '98% Medium') for w in ('FL', 'FR', 'RL', 'RR')] + [setting(f'VM_GEAR_{i}', i, 40, f'{i}. Gang, {200 - 10 * i} km/h') for i in range(1, 10)])
 setup |= {'gearGraph': {'numForwardGears': 6, 'unit': 'kph'}, 'symmetric': True, 'notes': 'x' * 20000}
 about = [('Version', '1'), ('DriverName', 'Private Person'), ('SteamID', '76500000000000000'), ('RecordingTime', '2026-05-01T18_00_00Z'), ('SessionTime', '11:30:22'), ('SessionType', 'Practice'), ('TrackName', 'Test Ring'),
          ('TrackLayout', 'Test Ring - Oval'), ('WeatherConditions', 'Leicht bewölkt'), ('CarName', 'Test Team 2026 #7:LM'), ('CarClass', 'GT3'), ('CarSetup', json.dumps(setup, ensure_ascii=False))]

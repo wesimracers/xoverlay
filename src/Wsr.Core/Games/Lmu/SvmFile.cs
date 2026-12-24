@@ -12,6 +12,8 @@ namespace Wsr.Core.Games.Lmu;
 public static class SvmFile
 {
     private const string Ending = "Setting";
+    /// <summary>The sections of the wheels, in our order.</summary>
+    internal static readonly string[] Wheels = ["FRONTLEFT", "FRONTRIGHT", "REARLEFT", "REARRIGHT"];
 
     /// <summary>What belongs to the race and not to the setup: a change here is no change of the setup.</summary>
     public static bool IsRaceChoice(string key) => key is "GENERAL/Fuel" or "GENERAL/FuelCapacity" or "GENERAL/VirtualEnergy" || key.StartsWith("GENERAL/NumPitstops", StringComparison.Ordinal)
@@ -79,7 +81,7 @@ public static class SvmFile
     {
         if (name.StartsWith("WM_", StringComparison.Ordinal) && name.LastIndexOf("-W_", StringComparison.Ordinal) is > 0 and var wheel)
         {
-            var section = name[(wheel + 3)..] switch { "FL" => "FRONTLEFT", "FR" => "FRONTRIGHT", "RL" => "REARLEFT", "RR" => "REARRIGHT", var other => other };
+            var section = name[(wheel + 3)..] switch { "FL" => Wheels[0], "FR" => Wheels[1], "RL" => Wheels[2], "RR" => Wheels[3], var other => other };
             return $"{section}/{WheelNames.GetValueOrDefault(name[3..wheel], name[3..wheel])}";
         }
         return Names.TryGetValue(name.StartsWith("VM_", StringComparison.Ordinal) ? name[3..] : name, out var key) ? key : $"OTHER/{name}";

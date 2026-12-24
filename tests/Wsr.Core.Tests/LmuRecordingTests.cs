@@ -107,7 +107,8 @@ public sealed class LmuRecordingTests : IDisposable
             run.Laps.Select(lap => lap.Lap.Marks));
         // A lap that does not count is measured by us.
         Assert.Equal(40.53f, run.Laps[2].Lap.Time, 0.011f);
-        Assert.Equal([(1, 1, 'M'), (2, 2, 'M'), (3, 3, 'M'), (4, 4, 'H'), (1, 1, 'H'), (2, 2, 'H'), (3, 3, 'H')], run.Laps.Select(lap => ((int)lap.Lap.StintLap, (int)lap.Lap.TyreLaps, lap.Lap.Tyre)));
+        // The setup names the tyres of the start. Those of the stop are only another place in a list we do not have.
+        Assert.Equal([(1, 1, 'M'), (2, 2, 'M'), (3, 3, 'M'), (4, 4, '\0'), (1, 1, '\0'), (2, 2, '\0'), (3, 3, '\0')], run.Laps.Select(lap => ((int)lap.Lap.StintLap, (int)lap.Lap.TyreLaps, lap.Lap.Tyre)));
         // One value says that the tank is empty, and at the stop 20 litres go in: neither is fuel used.
         Assert.All(run.Laps.Skip(1).Take(5), lap => Assert.Equal(1.5f, lap.Lap.FuelUsed, 0.015f));
         Assert.All(run.Laps, lap => Assert.True(float.IsNaN(lap.Lap.EnergyUsed)));     // 66500001792 percent

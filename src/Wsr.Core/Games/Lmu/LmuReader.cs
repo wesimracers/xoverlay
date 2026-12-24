@@ -152,9 +152,7 @@ public sealed class LmuReader : EngineReader
     private protected override float Rubber(ReadOnlySpan<byte> session) => session[SessionAt.Rubber] is <= 4 and var step ? step / 4f : float.NaN;
 
     private protected override char MarkOf(ReadOnlySpan<byte> car, int wheel) => Raw.Text(car, CarAt.FrontCompoundName, 18).IsEmpty ? TyreMark.Unknown
-        : MarkOf(car[CarAt.Wheels + (wheel * WheelAt.Bytes) + WheelAt.Compound]) is not TyreMark.Unknown and var mark ? mark : base.MarkOf(car, wheel);
-
-    internal static char MarkOf(int compound) => compound switch { 0 => 'S', 1 => 'M', 2 => 'H', 3 => 'W', _ => TyreMark.Unknown };
+        : car[CarAt.Wheels + (wheel * WheelAt.Bytes) + WheelAt.Compound] switch { 0 => 'S', 1 => 'M', 2 => 'H', 3 => 'W', _ => base.MarkOf(car, wheel) };
 
     private protected override void TakeMoreOf(ref CarSample sample, Grid.Entry entry, ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments)
     {

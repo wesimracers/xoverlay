@@ -195,9 +195,11 @@ public abstract partial class EngineReader
     }
 
     /// <summary>rFactor 2 only has the name that the maker of the car gave the tyre.</summary>
-    private protected virtual char MarkOf(ReadOnlySpan<byte> car, int wheel)
+    private protected virtual char MarkOf(ReadOnlySpan<byte> car, int wheel) => MarkOf(Raw.Text(car, wheel < 2 ? CarAt.FrontCompoundName : CarAt.RearCompoundName, 18));
+
+    /// <summary>"Medium", "98% Soft", "Rain": 'D' when the name says nothing about the hardness.</summary>
+    internal static char MarkOf(ReadOnlySpan<byte> name)
     {
-        var name = Raw.Text(car, wheel < 2 ? CarAt.FrontCompoundName : CarAt.RearCompoundName, 18);
         if (name.IsEmpty || Raw.Says(name, "N/A"u8)) return TyreMark.Unknown;
         if (Raw.Says(name, "wet"u8) || Raw.Says(name, "rain"u8) || Raw.Says(name, "inter"u8)) return 'W';
         return Raw.Says(name, "soft"u8) ? 'S' : Raw.Says(name, "med"u8) ? 'M' : Raw.Says(name, "hard"u8) ? 'H' : 'D';
