@@ -1,3 +1,4 @@
+using Wsr.App.Guard;
 using Wsr.App.Native;
 using Wsr.Core.Buttons;
 
@@ -83,10 +84,19 @@ internal sealed unsafe class KeySender
         }
         fixed (SentInput* first = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(inputs))
             if (inputs.Count > 0) InputApi.SendInput((uint)inputs.Count, first, sizeof(SentInput));
+        NoteOwnKeys();
     }
 
+    /// <summary>Windows takes these keys for the hand of the user, and he would seem to have opened every window that comes now.</summary>
+    private static void NoteOwnKeys() => QuietRace.OwnKeysAt = (uint)Environment.TickCount;
+
     /// <summary>False when nothing was sent. True says nothing about a game with higher rights: Windows swallows the key and reports success.</summary>
-    private static bool Send(SentInput input) => InputApi.SendInput(1, &input, sizeof(SentInput)) == 1;
+    private static bool Send(SentInput input)
+    {
+        var sent = InputApi.SendInput(1, &input, sizeof(SentInput)) == 1;
+        NoteOwnKeys();
+        return sent;
+    }
 
     private static SentInput Released(SentInput press)
     {
