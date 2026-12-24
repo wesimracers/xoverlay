@@ -2,6 +2,7 @@ using System.Text.Json;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Review;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.History;
@@ -107,7 +108,7 @@ internal sealed record SessionNumbers
 
     // ---- the file, written on the worker ----
 
-    public byte[] ToJson()
+    public byte[] ToJson(IReadOnlyList<RaceBill> bills)
     {
         var bytes = new MemoryStream();
         using (var json = new Utf8JsonWriter(bytes))
@@ -116,6 +117,7 @@ internal sealed record SessionNumbers
             json.WriteNumber("format", 1);
             json.WriteString("note", "What is missing is unknown. Lap marks say why a lap is not comparable. Fractions run from 0 at the line to 1, wetness steps from 1 = dry to 7 = extremely wet.");
             WriteSession(json);
+            WriteBills(json, bills);
             WriteLaps(json);
             WriteDriving(json);
             WriteIncidents(json);
@@ -168,6 +170,20 @@ internal sealed record SessionNumbers
         Known(json, "fuelPerLapLitres", FuelPerLap);
         if (LostInTraffic > 0) Known(json, "lostInTrafficSecondsEstimated", LostInTraffic);
         json.WriteEndObject();
+    }
+
+    private static void WriteBills(Utf8JsonWriter json, IReadOnlyList<RaceBill> bills)
+    {
+        if (bills.Count == 0) return;
+        json.WriteString("aboutTimeToOthers", "Seconds, positive = lost to that car. The parts add up to secondsBehind. They say where the time went, not why.");
+        List(json, "timeToOthers", bills, bill =>
+        {
+            json.WriteString("number", bill.Number);
+            Known(json, "place", bill.Place);
+            json.WriteNumber("lapsCompared", bill.Laps);
+            Known(json, "secondsBehind", bill.Gap);
+            foreach (var line in bill.Lines) Known(json, $"{char.ToLowerInvariant(line.Part.ToString()[0])}{line.Part.ToString()[1..]}{(line.IsEstimate ? "EstimatedWithin" : "")}", line.Seconds);
+        });
     }
 
     private void WriteLaps(Utf8JsonWriter json)
