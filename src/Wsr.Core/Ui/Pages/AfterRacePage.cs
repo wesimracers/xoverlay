@@ -190,7 +190,7 @@ public sealed class AfterRacePage : Page
                 break;
             case 1 when _saving != Saving.Running:
                 _saving = Saving.Running;
-                memory.SavePicture($"{race.Id}_race-bill", ReviewPicture.Draw(race, bill, ui.Fonts), worked => _saving = worked ? Saving.Done : Saving.Failed);
+                memory.SavePicture($"{race.Id}_race-bill{(bill.Place > 0 ? $"-P{bill.Place}" : "")}", ReviewPicture.Draw(race, bill, ui.Fonts), worked => _saving = worked ? Saving.Done : Saving.Failed);
                 break;
         }
         if (ui.More("How it is counted")) ui.Document(string.Join('\n', BillWords.Rules.Select(rule => $"- {rule}")));
