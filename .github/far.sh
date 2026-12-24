@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -15; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -8; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages size=860x560,1180x820 scale=1 2>&1 | tail -3
+dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" > run.txt 2>&1; grep -E "Passed:|Failed:|Total tests" run.txt; grep -A14 "\[FAIL\]" run.txt | head -60; grep "QuietRace" run.txt | grep -E "Passed|Failed"; grep "Keys_are_heard" run.txt | grep -E "Passed|Failed"
