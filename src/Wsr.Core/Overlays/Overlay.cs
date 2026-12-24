@@ -1,4 +1,3 @@
-using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -11,8 +10,6 @@ public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
     public HeartRate Heart { get; set; } = HeartRate.None;
-    /// <summary>For the preview and while the driver arranges: an overlay that is mostly empty (alerts, traffic) shows an example.</summary>
-    public bool Example { get; set; }
     public ChatPanel Chat { get; set; } = ChatPanel.Empty;
     public EngineerCard Card { get; set; } = EngineerCard.Empty;
     public PointedCar Pointed { get; set; } = PointedCar.None;
@@ -20,8 +17,6 @@ public sealed class OverlayContext(RaceState race)
     public string Tap { get; set; } = "";
     /// <summary>What the driver just switched, shown for two seconds.</summary>
     public Notice Notice { get; set; } = Notice.None;
-    /// <summary>For the grid: whether anything is still wrong before the race. Null = nobody has looked, or the race is on.</summary>
-    public CheckUp? CheckUp { get; set; }
     /// <summary>Cars of marked drivers, by car index. Worked out again for every new <see cref="RaceInfo"/>.</summary>
     public IReadOnlySet<int> MarkedCars { get; set; } = new HashSet<int>();
 }
@@ -45,11 +40,8 @@ public sealed record HeartRate(int Beats, double Clock)
     public static readonly HeartRate None = new(0, double.NegativeInfinity);
 }
 
-/// <param name="Platform">"Twitch", "YouTube", "Discord"; empty = a line of our own.</param>
-/// <param name="Channel">Where it was written, when that is worth a word: "#team".</param>
-/// <param name="Highlight">Meant for the driver, or somebody paid for it.</param>
-/// <param name="Target">The one who gets the answer.</param>
-public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight, bool Target = false);
+/// <param name="Channel">Discord only.</param>
+public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight);
 
 /// <summary>The last few messages of the race chat.</summary>
 /// <param name="ReplyTo">Who gets the draft, in words: "Mark on Twitch". Empty = nobody chosen, so nothing can be sent.</param>
