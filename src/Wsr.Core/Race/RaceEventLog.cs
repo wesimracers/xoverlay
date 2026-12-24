@@ -22,6 +22,7 @@ public enum RaceEventKind : byte
     LapCompleted,
     /// <summary>Value and Before = lap times. Not for the first two laps of a race: they always beat the start.</summary>
     PersonalBest, ClassBest,
+    /// <summary>Value and Before = class position, once the new one has lasted two seconds.</summary>
     PositionGained, PositionLost,
     /// <summary>The car turned in from the track. Comes when it is sure, at most 5 s later.</summary>
     PitEntered,
@@ -29,6 +30,7 @@ public enum RaceEventKind : byte
     PitExited,
     /// <summary>From wet to dry tyres or back at a stop. Value and Before = <see cref="TyreKind"/>.</summary>
     TyreKindChanged,
+    /// <summary>A lasting change, confirmed by several laps. Value = seconds per lap, positive = slower; Before = the normal lap until then.</summary>
     PaceSlower, PaceFaster,
     /// <summary>Value = seconds when the game says it. Kind and reason: <see cref="CarStatusBoard.LastPenalty"/>.</summary>
     PenaltyGiven, PenaltyServed,
