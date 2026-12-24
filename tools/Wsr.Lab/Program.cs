@@ -6,6 +6,7 @@ return args switch
     ["ui", var output] => UiSheet.Run(output, 1f),
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
     ["gaps", var recording] => GapReport.Run(recording),
+    ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     _ => Usage(),
 };
@@ -17,6 +18,7 @@ static int Usage()
     Console.WriteLine("wsr-lab fonts <folder with ttf files> <output.png>");
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
+    Console.WriteLine("wsr-lab scout <old recording.jsonl> [<more parts of this race, joined with +> <another race> ...]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     return 2;
 }
