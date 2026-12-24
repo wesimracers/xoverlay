@@ -96,6 +96,9 @@ public sealed class PitBook : RaceModule
     /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
     public bool CrewAtWork { get; private set; }
 
+    /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel (iRacing).</summary>
+    public PitService TyresChanged => _changed;
+
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
     /// takes here today. An estimate with fewer than four stops.

@@ -1,0 +1,269 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Tests;
+
+public sealed class ResourcesTyreTests
+{
+    private const PitService Left = PitService.LeftFront | PitService.LeftRear;
+
+    private static TyreBook TyresOf(ResourcesStage stage) => stage.Race.Tyres;
+
+    [Fact]
+    public void Between_stops_the_tread_is_worked_out_from_what_the_crew_has_measured()
+    {
+        var stage = new ResourcesStage(80).Start();
+        stage.RunTo(9.5);
+        // Nothing learned yet: the last certain word is that they were new, and it is old.
+        Assert.Equal((1f, Trust.Old), (TyresOf(stage).Tread(Wheel.LeftRear).Value, TyresOf(stage).Tread(Wheel.LeftRear).Trust));
+        Assert.Equal((Reading.Unknown, Reading.Unknown, -1), (TyresOf(stage).LapsLeft, TyresOf(stage).Temperature(Wheel.LeftRear, TyreZone.Left), TyresOf(stage).LapsSinceReading));
+        stage.Temp = 90;
+        stage.Stop(20, PitService.AllTyres);
+        stage.RunTo(15.5);
+        // The game still shows the set that came in. The new one has done five and a half laps.
+        Assert.Equal(0.9, stage.Shown[0], 0.01);
+        var tread = TyresOf(stage).Tread(Wheel.LeftRear);
+        Assert.Equal((stage.Tread[2], Trust.Estimated), (tread.Value, tread.Trust), new Near(0.004f));
+        Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftRear).Value, 0.0005);
+        Assert.Equal((stage.Tread[2] - 0.5) / 0.01, TyresOf(stage).LapsLeft.Value, 1.5);
+        Assert.Equal((5, 5), (TyresOf(stage).LapsSinceReading, TyresOf(stage).Laps));
+        var heat = TyresOf(stage).Temperature(Wheel.RightFront, TyreZone.Middle);
+        Assert.Equal((91f, Trust.Old), (heat.Value, heat.Trust));
+        Assert.InRange(heat.AgeSeconds, 330, 420);
+        // The next stop puts it right.
+        stage.Wear[2] = 0.02f;
+        stage.RunTo(19.5);
+        stage.Stop(20);
+        Assert.Equal(stage.Tread[2], TyresOf(stage).Tread(Wheel.LeftRear).Value, 0.004);
+    }
+
+    [Fact]
+    public void A_stop_for_fuel_only_keeps_the_tyres_and_their_age()
+    {
+        var stage = new ResourcesStage(80).Start();
+        stage.RunTo(9.5);
+        stage.Stop(20);
+        stage.RunTo(14.5);
+        Assert.Equal(14, TyresOf(stage).Laps);
+        Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.004);
+        Assert.Equal(0.853, stage.Tread[0], 0.004);
+    }
+
+    [Fact]
+    public void Two_new_tyres_are_two_new_tyres()
+    {
+        var stage = new ResourcesStage(80).Start();
+        stage.RunTo(9.5);
+        stage.Stop(20, Left);
+        stage.RunTo(12.5);
+        foreach (var wheel in Enum.GetValues<Wheel>()) Assert.Equal(stage.Tread[(int)wheel], TyresOf(stage).Tread(wheel).Value, 0.004);
+        Assert.True(TyresOf(stage).Tread(Wheel.LeftRear).Value > 0.95f && TyresOf(stage).Tread(Wheel.RightRear).Value < 0.9f);
+        // The worst one decides how long they last.
+        Assert.Equal((stage.Tread[1] - 0.5) / 0.01, TyresOf(stage).LapsLeft.Value, 1.5);
+    }
+
+    [Fact]
+    public void What_the_game_shows_when_we_come_is_from_before()
+    {
+        var stage = new ResourcesStage(80) { ShownTemp = 104 };
+        Array.Fill(stage.Shown, 0.61f);
+        stage.Start().RunTo(4.5);
+        Assert.Equal(Trust.Unknown, TyresOf(stage).Temperature(Wheel.LeftFront, TyreZone.Left).Trust);
+        Assert.Equal(1, TyresOf(stage).Tread(Wheel.LeftFront).Value);
+        // Whoever joins a running race does not know which set is on the car.
+        var late = new ResourcesStage(80);
+        late.Stage.Cars[0].Distance = 12.4;
+        (late.Stage.Phase, late.Stage.Left) = (SessionPhase.Racing, 2000);
+        late.RunTo(14.2);
+        Assert.Equal((Trust.Unknown, -1), (TyresOf(late).Tread(Wheel.LeftFront).Trust, TyresOf(late).Laps));
+        late.Stop(10, PitService.AllTyres);
+        late.RunTo(17.2);
+        Assert.Equal(1, TyresOf(late).Tread(Wheel.LeftFront).Value);
+        Assert.Equal(2, TyresOf(late).Laps);
+    }
+
+    [Fact]
+    public void Wear_is_remembered_by_compound_and_by_how_wet_it_was()
+    {
+        var notes = new Notebook();
+        var evening = new ResourcesStage(80, knowledge: notes).Start();
+        evening.RunTo(10.5);
+        evening.Stop(20, PitService.AllTyres);
+        evening.Stage.Weather = evening.Stage.Weather with { Wetness = 3 };
+        Array.Fill(evening.Wear, 0.02f);
+        evening.RunTo(20.5);
+        evening.Stop(20, PitService.AllTyres);
+        evening.Race.End();
+
+        var next = new ResourcesStage(80, knowledge: notes).Start();
+        next.RunTo(2.2);
+        Assert.Equal(0.01, TyresOf(next).WearPerLap(Wheel.RightFront).Value, 0.0005);
+        Assert.Equal(next.Tread[1], TyresOf(next).Tread(Wheel.RightFront).Value, 0.004);
+        next.Stage.Weather = next.Stage.Weather with { Wetness = 3 };
+        next.Stage.Run(1);
+        Assert.Equal(0.02, TyresOf(next).WearPerLap(Wheel.RightFront).Value, 0.001);
+        // On a really wet track nobody has driven them: the longest experience stands in.
+        next.Stage.Weather = next.Stage.Weather with { Wetness = 6 };
+        next.Stage.Run(1);
+        Assert.InRange(TyresOf(next).WearPerLap(Wheel.RightFront).Value, 0.009f, 0.021f);
+        next.Stage.Cars[0].Tyre = 'W';
+        next.RunTo(2.9);
+        next.Stage.Stop(0, 30);
+        next.Stage.Run(1);
+        Assert.Equal(TyreKind.Dry, TyresOf(next).Kind(0));      // it was already shown before the stop
+        var wet = new ResourcesStage(80, knowledge: notes);
+        wet.Stage.Cars[0].Tyre = 'W';
+        wet.Start().RunTo(1.5);
+        Assert.Equal(Trust.Unknown, TyresOf(wet).WearPerLap(Wheel.RightFront).Trust);
+    }
+
+    [Fact]
+    public void Live_tyres_are_simply_shown()
+    {
+        var stage = new ResourcesStage(80, sim: Sim.LeMansUltimate).Start();
+        stage.RunTo(6.3);
+        var tread = TyresOf(stage).Tread(Wheel.LeftFront);
+        Assert.Equal((stage.Tread[0], Trust.Measured, 0f), (tread.Value, tread.Trust, tread.AgeSeconds), new Near(0.0001f));
+        Assert.Equal((0.01, 0), (Math.Round(TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 4), TyresOf(stage).LapsSinceReading));
+        stage.Stop(0, PitService.AllTyres);
+        stage.RunTo(12.3);
+        Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.0001);
+        Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 0.0005);       // the new set is no negative wear
+        Assert.Equal((stage.Tread[0] - 0.5) / 0.01, TyresOf(stage).LapsLeft.Value, 2.5);
+    }
+
+    [Fact]
+    public void Tyres_that_come_to_their_end_are_told_once_per_set()
+    {
+        var stage = new ResourcesStage(80, sim: Sim.LeMansUltimate).Start();
+        Array.Fill(stage.Tread, 0.6f);
+        stage.RunTo(12.5);
+        Assert.Equal(1, stage.Stage.Count(RaceEventKind.TyresAging));
+        stage.Stop(0, PitService.AllTyres);
+        Array.Fill(stage.Tread, 0.56f);
+        stage.RunTo(18);
+        Assert.Equal(2, stage.Stage.Count(RaceEventKind.TyresAging));
+    }
+
+    // ---- the compound of every car ----
+
+    [Fact]
+    public void A_compound_that_changes_on_the_track_is_not_believed()
+    {
+        // iRacing, recorded: a GT3 showed wets from the sixth lap after its stop to the end of the race, at full dry pace.
+        var stage = LapsStage.Started(2);
+        stage.RunTo(3.5);
+        stage.Cars[1].Tyre = 'W';
+        stage.RunTo(6.5);
+        Assert.Equal('D', stage.Race.Tyres.Mark(1));
+        // It goes on lying through a stop. Three laps at the pace of the others are enough.
+        stage.Stop(1, 30);
+        stage.RunTo(11.2, 1);
+        Assert.Equal('D', stage.Race.Tyres.Mark(1));
+    }
+
+    [Fact]
+    public void A_compound_that_changes_during_a_stop_is_believed_at_the_exit()
+    {
+        var stage = LapsStage.Started(2);
+        stage.RunTo(3.5);
+        stage.Stop(1, 30, () => stage.Cars[1].Tyre = 'W');
+        stage.Run(3);
+        Assert.Equal(('W', TyreKind.Wet, 0), (stage.Race.Tyres.Mark(1), stage.Race.Tyres.Kind(1), stage.Race.Tyres.LapsOf(1)));
+        stage.RunTo(6.2, 1);
+        Assert.Equal((2, 6), (stage.Race.Tyres.LapsOf(1), stage.Race.Tyres.LapsOf(0)));
+    }
+
+    [Fact]
+    public void A_flicker_at_the_start_or_at_the_exit_changes_nothing()
+    {
+        var stage = new LapsStage(1, at: -0.3);
+        stage.Run(7);
+        stage.Cars[0].Tyre = 'W';
+        stage.Run(3);
+        stage.Cars[0].Tyre = 'D';
+        stage.Run(2);
+        stage.Phase = SessionPhase.Racing;
+        stage.RunTo(2.5);
+        Assert.Equal('D', stage.Race.Tyres.Mark(0));
+        stage.RunTo(2.94);
+        stage.Stop(0, 20);
+        stage.Cars[0].Tyre = 'W';
+        stage.Run(2);
+        stage.Cars[0].Tyre = 'D';
+        stage.Run(20);
+        Assert.Equal('D', stage.Race.Tyres.Mark(0));
+    }
+
+    [Fact]
+    public void Coming_late_the_pace_shows_who_is_not_on_wets()
+    {
+        var stage = new LapsStage(6, at: 20.4, phase: SessionPhase.Racing) { Left = 2000, Time = 2000, Weather = WeatherSample.Unknown with { Wetness = 2, Rain = 0 } };
+        (stage.Cars[2].Tyre, stage.Cars[4].Tyre) = ('W', 'W');
+        stage.Cars[4].LapTime = 66;     // this one really is on wets
+        stage.Run(10);
+        Assert.Equal(('W', 'W'), (stage.Race.Tyres.Mark(2), stage.Race.Tyres.Mark(4)));
+        stage.RunTo(25.4, 4);
+        Assert.Equal(('D', 'W'), (stage.Race.Tyres.Mark(2), stage.Race.Tyres.Mark(4)));
+    }
+
+    [Fact]
+    public void A_game_that_knows_its_compounds_is_believed_at_once()
+    {
+        var stage = LapsStage.Started(1, Sim.LeMansUltimate);
+        stage.Cars[0].Tyre = 'S';
+        stage.Run(1);
+        Assert.Equal(('S', TyreKind.Dry), (stage.Race.Tyres.Mark(0), stage.Race.Tyres.Kind(0)));
+        Assert.Equal((TyreMark.Unknown, -1), (stage.Race.Tyres.Mark(-1), stage.Race.Tyres.LapsOf(-1)));
+    }
+
+    // ---- fade ----
+
+    /// <summary>A lap of 60 s that costs 0.012 s per litre and 0.02 s per lap of age, on a track that gets slower for all by 0.01 s per lap.</summary>
+    private static ResourcesStage Fading(PitService tyres, float drift, int laps)
+    {
+        var stage = new ResourcesStage(60, cars: 8);
+        var (age, luck) = (0, new Random(5));
+        stage.Start();
+        for (var lap = 0; lap < laps; lap++)
+        {
+            if (lap == 16)
+            {
+                stage.RunTo(15.5);
+                stage.Stop(45, tyres);
+                if (tyres != PitService.None) age = 0;
+            }
+            stage.RunTo(lap);
+            stage.Stage.Cars[0].LapTime = 60 + (0.012 * stage.Fuel) + (0.02 * age++) + (drift * lap) + (0.1 * luck.NextDouble());
+            foreach (var car in stage.Stage.Cars[1..]) car.LapTime = 60.5 + (drift * lap) + (0.1 * luck.NextDouble());
+        }
+        stage.Stage.Run(5);
+        return stage;
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.01f)]
+    public void Fade_is_found_after_a_stop_for_fuel_only(float drift)
+    {
+        var stage = Fading(PitService.None, drift, 34);
+        Assert.Equal(Trust.Estimated, TyresOf(stage).Fade.Trust);
+        Assert.Equal(0.02, TyresOf(stage).Fade.Value, 0.006);
+    }
+
+    [Fact]
+    public void As_long_as_fuel_and_tyres_age_together_nothing_is_claimed()
+    {
+        Assert.Equal(Trust.Unknown, TyresOf(Fading(PitService.None, 0, 15)).Fade.Trust);
+        Assert.Equal(Trust.Unknown, TyresOf(Fading(PitService.AllTyres, 0, 34)).Fade.Trust);
+    }
+
+    /// <summary>Tuples with numbers that are only nearly the same.</summary>
+    private sealed class Near(float within) : IEqualityComparer<(float, Trust)>, IEqualityComparer<(float, Trust, float)>
+    {
+        public bool Equals((float, Trust) a, (float, Trust) b) => MathF.Abs(a.Item1 - b.Item1) <= within && a.Item2 == b.Item2;
+        public bool Equals((float, Trust, float) a, (float, Trust, float) b) => MathF.Abs(a.Item1 - b.Item1) <= within && a.Item2 == b.Item2 && MathF.Abs(a.Item3 - b.Item3) <= within;
+        public int GetHashCode((float, Trust) obj) => 0;
+        public int GetHashCode((float, Trust, float) obj) => 0;
+    }
+}

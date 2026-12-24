@@ -1,0 +1,284 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Tests;
+
+public sealed class ResourcesWeatherTests
+{
+    private const int Me = 1;
+
+    /// <summary>Laps of about 35 seconds. Wet at first; dry tyres are faster from 420 s on, the rest of the field only comes in at 900 s.</summary>
+    private static readonly DemoScript Drying = new()
+    {
+        Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+        Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 5)], Formation = 10, RaceSeconds = 1000, Player = Me, Seed = 31,
+        Weather = [new(0, 5, 0.3f), new(200, 4, 0.1f), new(420, 3, 0), new(900, 2, 0)],
+    };
+
+    /// <summary>Dry at first; wets are faster from 520 s on.</summary>
+    private static readonly DemoScript Rain = Drying with { Weather = [new(0, 1, 0), new(360, 2, 0.1f), new(430, 3, 0.2f), new(520, 4, 0.4f), new(700, 5, 0.5f)] };
+
+    private static Plant Changes(int car, float at, TyreKind to) => new(PlantKind.ChangesTyres, at, 5000, car, Strength: to == TyreKind.Wet ? 1 : 0);
+
+    private readonly record struct Word(double At, Crossover Crossover, TyreKind Own);
+
+    /// <summary>Plays a script and notes every change of the answer.</summary>
+    private static List<Word> Play(DemoScript script, double until, IKnowledge? knowledge = null, Action<RaceState, RaceSimulator>? look = null)
+    {
+        var race = new RaceState(knowledge ?? NoKnowledge.Instance);
+        var simulator = new RaceSimulator(script);
+        var words = new List<Word>();
+        simulator.RunUntil(until, 0.1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            look?.Invoke(race, simulator);
+            var now = race.Weather.Crossover;
+            if (words.Count == 0 || (words[^1].Crossover.Better, words[^1].Crossover.Active, words[^1].Crossover.Trust) != (now.Better, now.Active, now.Trust)) words.Add(new Word(simulator.Time, now, race.Tyres.Kind(Me)));
+        });
+        race.End();
+        return words;
+    }
+
+    [Theory]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    public void Two_early_birds_on_dry_tyres_show_the_moment_and_never_too_early(int seed)
+    {
+        var words = Play(Drying with { Seed = seed, Plants = [Changes(3, 260, TyreKind.Dry), Changes(7, 300, TyreKind.Dry)] }, 640);
+        var call = words.First(word => word.Crossover.Better == TyreKind.Dry);
+        Assert.InRange(call.At, 420, 490);      // within two laps
+        Assert.Equal(TyreKind.Wet, call.Own);
+        Assert.Equal((2, true), (call.Crossover.Cars, call.Crossover.Active));
+        // Two laps each make it a fact, and then the seconds are right too.
+        var proven = words.First(word => word.Crossover is { Better: TyreKind.Dry, Trust: Trust.Measured });
+        Assert.InRange(proven.At, 420, 490);
+        Assert.InRange(proven.Crossover.Gain, 1.5f, 3.2f);
+        Assert.DoesNotContain(words, word => word.At > call.At && word.Crossover.Better != TyreKind.Dry);
+        // Before that they say the truth too: still slower.
+        Assert.Contains(words, word => word.At < 420 && word.Crossover is { Better: TyreKind.Wet, Gain: < 0 });
+    }
+
+    [Fact]
+    public void One_car_alone_is_no_proof_in_its_first_lap()
+    {
+        var first = double.NaN;
+        var words = Play(Drying with { Plants = [Changes(3, 430, TyreKind.Dry)] }, 640, look: (race, _) =>
+        {
+            if (double.IsNaN(first) && race.Tyres.Kind(3) == TyreKind.Dry) first = race.Frame.SessionTime;
+        });
+        var call = words.First(word => word.Crossover.Better == TyreKind.Dry);
+        Assert.InRange(call.At - first, 50, 120);
+        Assert.Equal((1, Trust.Estimated), (call.Crossover.Cars, call.Crossover.Trust));
+    }
+
+    [Fact]
+    public void One_car_that_lies_about_its_tyres_changes_nothing()
+    {
+        var words = Play(Drying with { Plants = [new(PlantKind.ShowsWrongTyre, 0, 5000, 3)] }, 640);
+        Assert.DoesNotContain(words, word => word.Crossover.Better == TyreKind.Dry);
+    }
+
+    [Theory]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    public void In_the_rain_the_first_cars_on_wets_show_the_moment(int seed)
+    {
+        var words = Play(Rain with { Seed = seed, Plants = [Changes(3, 370, TyreKind.Wet), Changes(7, 400, TyreKind.Wet)] }, 640);
+        var call = words.First(word => word.Crossover.Better == TyreKind.Wet);
+        Assert.InRange(call.At, 520, 590);
+        Assert.Equal(TyreKind.Dry, call.Own);
+        Assert.True(call.Crossover is { Active: true, Cars: >= 2, Gain: > 0 });
+    }
+
+    [Fact]
+    public void In_the_rain_it_is_also_seen_when_nobody_has_tried_wets()
+    {
+        var words = Play(Rain, 620);
+        var call = words.First(word => word.Crossover.Better == TyreKind.Wet);
+        Assert.InRange(call.At, 520, 590);
+        Assert.Equal((0, 0, Trust.Estimated), (call.Crossover.Cars, call.Crossover.Laps, call.Crossover.Trust));
+    }
+
+    [Fact]
+    public void A_dry_race_never_brings_a_word()
+    {
+        var words = Play(Drying with { Weather = [new(0, 1, 0)] }, 700, look: (race, _) => Assert.True(race.Weather is { Raining: false, Track: TrackTrend.Steady or TrackTrend.Unknown }));
+        Assert.Equal((false, TyreKind.Unknown), (Assert.Single(words).Crossover.Active, words[0].Crossover.Better));
+    }
+
+    [Fact]
+    public void What_wets_cost_is_remembered_for_the_class_here_and_everywhere()
+    {
+        var notes = new Notebook();
+        Play(Drying with { Weather = [new(0, 5, 0.3f), new(200, 4, 0), new(420, 2, 0), new(500, 1, 0)] }, 1000, notes);
+        Assert.Equal(["", "", "demo-park", "demo-park"], notes.Pages.Keys.Where(key => key.Topic == "wet-tyres").Select(key => key.Track).Order());
+        foreach (var name in new[] { "GTP", "GT3" })
+        {
+            var note = notes.Load(new KnowledgeKey("wet-tyres", Sim.IRacing, "demo-park", name), ResourceJson.Default.WetNote)!;
+            Assert.Equal(1.13, note.Pace, 0.02);        // 12.5 to 13% in the simulator, against the best lap a little more
+            Assert.True(note.Cars >= 3);
+        }
+    }
+
+    [Fact]
+    public void A_corner_that_stays_wet_is_found()
+    {
+        var found = new List<int>();
+        Play(Drying with { Plants = [.. Enumerable.Range(2, 5).Select(car => Changes(car, 440, TyreKind.Dry)), new(PlantKind.SlowPlace, 0, 5000, Place: 0.5f, Length: 0.1f, Strength: 0.15f)] }, 640, look: (race, simulator) =>
+        {
+            if (simulator.Time < 639) return;
+            found.Clear();
+            for (var part = 0; part < FieldScout.Parts; part++)
+                if (race.Weather.IsDamp(part)) found.Add(part);
+        });
+        Assert.Equal([20, 21, 22, 23], found);
+    }
+
+    // ---- the sky ----
+
+    private static WeatherSample Sky(byte wetness = 1, float rain = 0, float temp = 30) => WeatherSample.Unknown with { Wetness = wetness, Rain = rain, TrackTemp = temp };
+
+    [Fact]
+    public void Rain_that_comes_and_goes_is_one_shower()
+    {
+        var stage = LapsStage.Started(1);
+        var weather = stage.Race.Weather;
+        stage.Weather = Sky(rain: 0.2f);
+        stage.Run(3);
+        Assert.False(weather.Raining);      // a single wrong number is no rain
+        stage.Run(4);
+        Assert.True(weather.Raining);
+        stage.Weather = Sky();
+        stage.Run(40);
+        Assert.True(weather.Raining);
+        stage.Run(25);
+        Assert.False(weather.Raining);
+    }
+
+    [Fact]
+    public void The_games_steps_tell_where_the_track_goes()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        stage.Run(60);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+        stage.Weather = Sky(4, 0.2f);
+        stage.Run(90);
+        Assert.Equal(TrackTrend.GettingWetter, stage.Race.Weather.Track);
+        stage.Run(700);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);      // it goes on raining, and nothing changes
+        stage.Weather = Sky(3);
+        stage.Run(1500);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);      // nobody adds water: it dries, also between two steps
+        stage.Weather = Sky();
+        stage.Run(90);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+    }
+
+    [Fact]
+    public void The_track_temperature_is_compared_with_ten_minutes_ago()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        var temp = 30f;
+        stage.Run(400, () => stage.Weather = Sky(temp: temp -= 0.005f));
+        Assert.True(float.IsNaN(stage.Race.Weather.TrackTempChange));
+        stage.Run(400, () => stage.Weather = Sky(temp: temp -= 0.005f));
+        Assert.Equal(-6, stage.Race.Weather.TrackTempChange, 0.1);
+    }
+
+    [Theory]
+    [InlineData(0, 10, 0)]          // it comes from ahead
+    [InlineData(180, -10, 0)]
+    [InlineData(270, 0, 10)]        // from the left: it pushes to the right
+    [InlineData(90, 0, -10)]
+    public void Wind_is_told_as_the_car_feels_it(float fromDegrees, float head, float side)
+    {
+        const float heading = 0.7f;
+        var stage = LapsStage.Started(1);
+        stage.Cockpit = player => player.Heading = heading;
+        stage.Weather = Sky() with { WindSpeed = 10, WindFrom = (heading + (fromDegrees * MathF.PI / 180)) % MathF.Tau };
+        stage.Run(1);
+        var weather = stage.Race.Weather;
+        Assert.Equal((head, side), (MathF.Round(weather.HeadWind, 3) + 0f, MathF.Round(weather.SideWind, 3) + 0f));
+        Assert.True(weather.WindMatters);
+        stage.Weather = stage.Weather with { WindSpeed = 7.5f };
+        stage.Run(1);
+        Assert.True(weather.WindMatters);       // a lull
+        stage.Weather = stage.Weather with { WindSpeed = 5 };
+        stage.Run(1);
+        Assert.False(weather.WindMatters);
+    }
+
+    [Fact]
+    public void A_game_without_wind_has_none()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Cockpit = player => player.Heading = 1;
+        stage.Run(1);
+        Assert.True(float.IsNaN(stage.Race.Weather.HeadWind) && float.IsNaN(stage.Race.Weather.SideWind) && !stage.Race.Weather.WindMatters);
+    }
+
+    [Fact]
+    public void Rubber_is_named_as_the_game_does()
+    {
+        var stage = LapsStage.Started(1);
+        Assert.Equal("", stage.Race.Weather.Rubber);
+        stage.Info = stage.Info with { Version = 2, RubberText = new Dictionary<int, string> { [0] = "moderately low usage" } };
+        stage.Run(1);
+        Assert.Equal("moderately low", stage.Race.Weather.Rubber);
+        stage.Weather = Sky() with { Rubber = 0.5f };
+        stage.Run(1);
+        Assert.Equal("medium", stage.Race.Weather.Rubber);
+    }
+
+    [Theory]
+    [InlineData("high usage", "carry over", "high")]
+    [InlineData("low usage", "moderate carry over", "low")]
+    [InlineData("", "slight carry over", "slight")]
+    [InlineData("low usage", "moderately high usage", "moderately high")]
+    public void Carried_over_rubber_is_that_of_the_session_before(string before, string now, string expected)
+    {
+        var stage = new LapsStage(1, at: -0.3);
+        stage.Info = stage.Info with { Sessions = [.. stage.Info.Sessions, new SessionItem(1, SessionKind.Race, "RACE", 3600, -1)], RubberText = new Dictionary<int, string> { [0] = before, [1] = now } };
+        stage.Cockpit = _ => stage.Frame.SessionIndex = 1;
+        stage.Run(8);
+        Assert.Equal(expected, stage.Race.Weather.Rubber);
+    }
+
+    [Fact]
+    public void A_forecast_is_used_until_the_sky_or_time_has_proved_it_wrong()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        var weather = stage.Race.Weather;
+        Assert.Equal((Trust.Unknown, true), (weather.ForecastTrust, float.IsNaN(weather.RainIn)));
+        IReadOnlyList<RainPoint> plan = [new(0, stage.Time + 300, 0, 0, false), new(stage.Time + 300, stage.Time + 4000, 0.8f, 0.3f, false)];
+        weather.Take(plan);
+        Assert.Same(plan, weather.Forecast);
+        Assert.Equal((Trust.Estimated, 300f), (weather.ForecastTrust, weather.RainIn));
+        stage.Run(400);
+        Assert.Equal((Trust.Estimated, 0f), (weather.ForecastTrust, weather.RainIn));
+        stage.Run(600);
+        Assert.Equal(Trust.Old, weather.ForecastTrust);      // ten minutes late and still dry
+        weather.Take([new(stage.Time, stage.Time + 9000, 0.2f, float.NaN, true)]);
+        Assert.Equal((Trust.Estimated, true), (weather.ForecastTrust, float.IsNaN(weather.RainIn)));
+        stage.Run(1900);
+        Assert.Equal(Trust.Old, weather.ForecastTrust);      // read aloud half an hour ago
+    }
+
+    [Fact]
+    public void Rain_that_is_forecast_soon_opens_the_question_before_it_falls()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Run(10);
+        Assert.False(stage.Race.Weather.Crossover.Active);
+        stage.Race.Weather.Take([new(stage.Time + 400, stage.Time + 4000, 0.8f, 0.3f, true)]);
+        stage.Run(10);
+        Assert.Equal((true, TyreKind.Unknown), (stage.Race.Weather.Crossover.Active, stage.Race.Weather.Crossover.Better));
+    }
+}
