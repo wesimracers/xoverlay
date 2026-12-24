@@ -168,7 +168,7 @@ rate = =meter # | # mas rapid~ | # mas lent~ | =recortar # | =quitar # | =ganar 
   | disminuy~ * en # | =acercar * en # | mas rapid~ # | mas lent~ #
 overall = general | en la general | de la general | absoluta | todas las clases | todas las categorias | en total de todas
 net = contando todas las para~ | contando las para~ | con todas las para~ | virtual | proyeccion | en la practica | neta | real | cuando paren todos | cuando todos paren | despues de las paradas | tras las paradas | contando las paradas | descontando las paradas | de verdad | efectivamente | en terminos reales | cuando todos hayan parado | con las paradas
- 
+
 after-stop = sales | parar ahora | #stops ahora | te deja en | te deja # | te deja | entrando ahora | caerias a | caerias al | caes a | caerias | te dejaria | sale | salir | saliendo | salimos | saldria~ | saldras | vuelves | =volver | volveria~ | si * paras | si * paro | si * entro | si * entras | si * paramos | parando ahora | despues de la parada | tras la parada | tras parar | si parases | si pararas
   | =reincorporar | si entras ahora | saldriamos | quedaria~ | salgo
 gained = =ganar | subiste | subes | has subido | =recuperar | mas #places | =remontar | sumaste

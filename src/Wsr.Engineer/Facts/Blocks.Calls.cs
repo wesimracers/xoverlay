@@ -278,7 +278,8 @@ internal sealed partial class Blocks
         var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);
         var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest) return;
+        const float littleLater = 0.05f; // the laps to go may be up to a second old
+        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 
@@ -485,20 +486,21 @@ internal sealed partial class Blocks
     private void Letter()
     {
         Sheet.Block("plan");
-        if (race.Strategy.Plan is not { } plan) return;
+        if (race.Strategy.Plan is not { } plan || !HasMe || race.Pits[race.Me].Count is not (>= 0 and var made)) return;
         foreach (var (letter, agreed) in race.Strategy.Letters)
         {
-            if (!ReferenceEquals(agreed, plan) && !IsSameIdea(agreed, plan)) continue;
+            if (!IsSameIdea(agreed.Stops, made, plan.Stops)) continue;
             Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
             return;
         }
     }
 
-    private static bool IsSameIdea(StopOption one, StopOption other)
+    /// <summary>The plans of before the race hold every stop, the one we follow only those still to come.</summary>
+    private static bool IsSameIdea(IReadOnlyList<PlannedStop> agreed, int made, IReadOnlyList<PlannedStop> left)
     {
-        if (one.Stops.Count != other.Stops.Count) return false;
-        for (var i = 0; i < one.Stops.Count; i++)
-            if (TyreMark.KindOf(one.Stops[i].Tyres) != TyreMark.KindOf(other.Stops[i].Tyres)) return false;
+        if (agreed.Count != made + left.Count) return false;
+        for (var i = 0; i < left.Count; i++)
+            if (TyreMark.KindOf(agreed[made + i].Tyres) != TyreMark.KindOf(left[i].Tyres)) return false;
         return true;
     }
 }
