@@ -6,3 +6,6 @@
 *.ttf binary
 *.otf binary
 *.wav binary
+# Lists to which every part adds a line of its own: both sides stay.
+tools/Wsr.Lab/Program.cs merge=union
+src/Wsr.Core/Overlays/AllOverlays.cs merge=union
