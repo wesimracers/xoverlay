@@ -78,6 +78,7 @@ internal static class EngineerReport
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
             race.Update(frame, info);
+            Planted.Strategy(race);
             After(race);
         }
 
