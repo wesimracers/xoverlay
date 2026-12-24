@@ -28,8 +28,8 @@ internal static class FuelReport
     private static void Play(string[] paths, double from, Notebook knowledge)
     {
         var race = new RaceState(knowledge);
-        var (claims, tyres, said) = (new List<Claim>(), new TyreWatch(), new WeatherWatch());
-        var (track, next) = ("", 0.0);
+        var (claims, stops, tyres, said) = (new List<Claim>(), new List<string>(), new TyreWatch(), new WeatherWatch());
+        var (track, next, wasIn) = ("", 0.0, false);
         foreach (var path in paths)
         {
             foreach (var (frame, info) in new OldRecording(path).Read())
@@ -43,12 +43,17 @@ internal static class FuelReport
                 if (race.Me < 0 || race.Session is not { IsRace: true, Racing: true }) continue;
                 tyres.After(race);
                 said.Look(race);
+                var isIn = race.Pits[race.Me].InLane;
+                if (isIn && !wasIn) stops.Add($"  into the pits on lap {frame.PlayerCar.Lap} with {race.Fuel.Level:F1} L: add {race.Fuel.ToAdd:F0} L{(race.Fuel.ToAddIsFullTank ? " (full, and one more stop)" : "")} for {race.Finish.LapsTotalSafe} laps");
+                wasIn = isIn;
                 if (frame.SessionTime < next || !frame.PlayerCar.InWorld || !race.Fuel.Available) continue;
                 next = frame.SessionTime + 2;
                 claims.Add(new Claim(frame.PlayerCar.RaceDistance, race.Fuel.Level, race.Fuel.LapsLeft, race.Fuel.LapsKnown));
             }
         }
         PrintFuel(race, claims);
+        foreach (var stop in stops) Console.WriteLine(stop);
+        if (race.Laps[race.Me].Finished) Console.WriteLine($"  at the flag after {race.Laps[race.Me].All.Length} laps: {race.Laps[race.Me].All[^1].FuelLeft:F1} L left");
         tyres.Print(race);
         said.Print();
         race.End();

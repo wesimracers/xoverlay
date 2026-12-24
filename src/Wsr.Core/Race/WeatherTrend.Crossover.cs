@@ -6,7 +6,10 @@ namespace Wsr.Core.Race;
 /// <summary>Wet or dry tyres, asked of every car.</summary>
 public sealed partial class WeatherTrend
 {
-    private const int Parts = FieldScout.Parts, EnoughParts = Parts * 6 / 10, Kept = 128;
+    /// <summary>A round counts when nearly all of it is there: the first dry tyres shine in the dry part of the lap, and the wet corners may be the last ones.</summary>
+    private const int Parts = FieldScout.Parts, EnoughParts = Parts * 85 / 100;
+    /// <summary>Looks to remember: ten minutes and a bit.</summary>
+    private const int Kept = 128;
     /// <summary>A middle lap on wets against the best dry lap of the same car, before anything has been learned: 1.12 (GT3) to 1.14 (GTP) in a recorded race.</summary>
     private const float UsualWetPace = 1.13f;
     /// <summary>A stretch is damp where dry tyres are so much slower than in the driest part. The game's reference lap is good to 5% in single corners, so it takes more there.</summary>
@@ -14,7 +17,6 @@ public sealed partial class WeatherTrend
 
     private readonly Runner[] _cars = new Runner[Frame.MaxCars];
     private readonly float[] _pace = new float[Frame.MaxCars];
-    /// <summary>The last ten minutes.</summary>
     private readonly Moment[] _past = new Moment[Kept];
     private long _looks;
     private float _wetPace;
@@ -22,12 +24,16 @@ public sealed partial class WeatherTrend
     private bool _told, _recalled;
     private TyreKind _toldFor;
 
-    /// <summary>Own = how much slower than the field on the same tyres the car normally is, from so many laps. Reference = the lap it is measured with, HasOwn when that is a dry lap of its own.</summary>
     private struct Runner
     {
-        public float Own, Reference;
+        /// <summary>How much slower than the field on the same tyres the car normally is, from so many laps.</summary>
+        public float Own;
         public int Known, Laps;
+        /// <summary>Seconds of the lap it is measured with. HasOwn = that is a dry lap of its own.</summary>
+        public float Reference;
         public bool HasOwn;
+        /// <summary>Session time at which its newest round began.</summary>
+        public double Since;
     }
 
     /// <summary>The field at one moment: pace on dry and on wet tyres and the cars behind it, NaN when nobody drives on them.</summary>
@@ -70,8 +76,8 @@ public sealed partial class WeatherTrend
     }
 
     /// <summary>
-    /// The newest round of a car against its reference lap, part by part: 0.12 = 12% slower. NaN in the pits and until most of
-    /// a round after them is done.
+    /// The newest round of a car against its reference lap, part by part: 0.12 = 12% slower. NaN in the pits and until a round
+    /// after them is nearly done.
     /// </summary>
     private float PaceOf(int car, ref Runner runner)
     {
@@ -89,10 +95,10 @@ public sealed partial class WeatherTrend
         // With another reference the same driving gives another number: what is normal for the car moves with it.
         if (runner.Known > 0 && runner.Reference != reference) runner.Own += MathF.Log(runner.Reference / reference);
         (runner.Reference, runner.HasOwn) = (reference, isOwn);
-        var since = Math.Max(Frame.SessionTime - (1.2 * round * Parts / known), Race.Pits[car].LeftAt is var left && double.IsNaN(left) ? 0 : left);
+        runner.Since = double.MaxNumber(Frame.SessionTime - (1.2 * round * Parts / known), Race.Pits[car].LeftAt);
         var (driven, usual, used) = (0f, 0f, 0);
         for (var part = 0; part < Parts; part++)
-            if (Race.Field.PassedAt(car, part) > since && Race.Field.Time(car, part) is var time && time > 0) (driven, usual, used) = (driven + time, usual + lap[part], used + 1);
+            if (Race.Field.PassedAt(car, part) > runner.Since && Race.Field.Time(car, part) is var time && time > 0) (driven, usual, used) = (driven + time, usual + lap[part], used + 1);
         return used < EnoughParts ? float.NaN : MathF.Log(driven / usual);
     }
 
@@ -176,9 +182,9 @@ public sealed partial class WeatherTrend
         if (own.Cars < 3 || other.Cars < 3) (own, other) = (Gather(kind, -1), Gather(otherKind, -1));
         var changing = Raining || (Track is TrackTrend.Drying or TrackTrend.GettingWetter && weather.Wetness is 0 or >= 2) || (kind == TyreKind.Dry && RainIn < TenMinutes && ForecastTrust == Trust.Estimated);
         var nobody = other.Cars == 0;
-        // On a drying track nobody can know how slicks would go before somebody has tried. How wets go is known: always about the same.
-        // iRacing lets them on the track only after race control has declared it wet.
+        // iRacing lets wets on the track only after race control has declared it wet.
         var allowed = weather.DeclaredWet || (Frame.Known & KnownFacts.WetDeclared) == 0;
+        // How slicks would go on a drying track nobody can know before somebody has tried. How wets go is known: always about the same.
         var untried = kind == TyreKind.Dry && changing && allowed ? AgainstOwnBest() - MathF.Log(_wetPace) : float.NaN;
         if (nobody && float.IsNaN(untried)) return new Crossover { Active = changing, Gain = float.NaN, GainTrend = float.NaN };
         var apart = nobody ? untried : own.Pace - other.Pace;
@@ -228,13 +234,12 @@ public sealed partial class WeatherTrend
         if (now.DryCars < enough || (weather.Wetness == 1 && !Raining)) return;
         var own = !float.IsNaN(AgainstOwnBest());
         Span<float> slower = stackalloc float[Parts], sorted = stackalloc float[Parts], cars = stackalloc float[Frame.MaxCars];
-        var newest = Frame.SessionTime - 250;
         for (var part = 0; part < Parts; part++)
         {
             var count = 0;
             for (var car = 0; car < _pace.Length; car++)
             {
-                if (float.IsNaN(_pace[car]) || Race.Tyres.Kind(car) != TyreKind.Dry || (own && !_cars[car].HasOwn) || !(Race.Field.PassedAt(car, part) > newest) || Race.Field.PassedAt(car, part) < Race.Pits[car].LeftAt) continue;
+                if (float.IsNaN(_pace[car]) || Race.Tyres.Kind(car) != TyreKind.Dry || (own && !_cars[car].HasOwn) || !(Race.Field.PassedAt(car, part) > _cars[car].Since)) continue;
                 var share = Race.Field.Time(car, part) / Race.Field.DryTime(car, part).Value;
                 if (share > 0) cars[count++] = share;
             }
