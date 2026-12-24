@@ -167,10 +167,10 @@ public sealed class LmuTextTests
             System.IO.File.WriteAllText(Path.Combine(folder.CreateSubdirectory("player").FullName, "TempModFile.svm"), File);
             var (later, now, path) = (new Later(), 10.0, Encoding.UTF8.GetBytes(folder.FullName));
             var setup = new SetupOnCar(later, () => now);
-            Assert.False(setup.Look(false, false, path, "McLaren 720S LMGT3 Evo"));
+            Assert.False(setup.Look(false, path, "McLaren 720S LMGT3 Evo"));
             setup.Forget();
             later.Job!();
-            Assert.False(setup.Look(false, false, path, "Ferrari 296 LMGT3 Evo"));
+            Assert.False(setup.Look(false, path, "Ferrari 296 LMGT3 Evo"));
             Assert.Null(setup.Sheet);
         }
         finally

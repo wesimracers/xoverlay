@@ -1,26 +1,21 @@
 using Wsr.Core.Games.RFactor2;
 using Wsr.Core.Model;
-using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Games.Lmu;
 
 /// <summary>
 /// The setup that is on the player's car now. LMU keeps it in a small text file of its own and writes that anew when the car
-/// leaves the garage; it is read on the background thread, some seconds after every change between garage and car. Until it
-/// is written it can hold the setup of an earlier session: a bought one must not pass for the setup of a series.
+/// leaves the garage; it is read on the background thread, some seconds after every change between garage and car.
 /// </summary>
 internal sealed class SetupOnCar(IWorker worker, Func<double> now)
 {
-    /// <summary>How long the game may take to write the file, and how far the time of a file may be off.</summary>
-    private const double WriteSeconds = 3, ClockSeconds = 2;
+    private const double WriteSeconds = 3;
+    private const long LargestFile = 256 * 1024;
     private static readonly string[] Kinds = ["Evo", "LMP2", "LMP3", "LMDh", "LMH"];
-    private readonly SavedSetups _saved = new();
     private volatile SetupSheet? _read;
     private double _due = double.NegativeInfinity;
     private bool _driving;
-    /// <summary>When this session with one setup for everybody began, by the clock of the PC. Null in any other session.</summary>
-    private DateTime? _fixedSince;
     private int _changes;
 
     /// <summary>Null until it is known. <see cref="SetupSheet.UpdateCount"/> counts the setups seen on this car.</summary>
@@ -29,39 +24,36 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     /// <summary>Another car: its setup is not known yet.</summary>
     public void Forget() => (_read, Sheet, _changes, _due) = (null, null, 0, now() + WriteSeconds);
 
-    /// <summary>With every timing table. True when there is another setup on the car, or more is known about it.</summary>
-    /// <param name="isFixed">The session has one setup for everybody.</param>
+    /// <summary>With every timing table. True when there is another setup on the car.</summary>
     /// <param name="userData">LMU's own folder, as the game names it.</param>
-    public bool Look(bool driving, bool isFixed, ReadOnlySpan<byte> userData, string car)
+    public bool Look(bool driving, ReadOnlySpan<byte> userData, string car)
     {
         if (driving != _driving) (_driving, _due) = (driving, now() + WriteSeconds);
-        if (isFixed != _fixedSince.HasValue) _fixedSince = isFixed ? DateTime.UtcNow : null;
         if (now() > _due && car.Length > 0 && !userData.IsEmpty)
         {
             _due = double.NaN;
-            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car, _fixedSince);
+            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car);
         }
         if (_read is not { } read) return false;
         _read = null;
         // The driver can have taken another car while the file was read.
-        if (read.CarPath != car) return false;
-        var isKnown = Sheet is { } sheet && Same(sheet, read);
-        if (isKnown && (read.Origin == SetupOrigin.Unknown || read.Origin == Sheet!.Origin)) return false;
-        Sheet = read with { UpdateCount = isKnown ? _changes : ++_changes };
+        if (read.CarPath != car || (Sheet is { } sheet && Same(sheet, read))) return false;
+        Sheet = read with { UpdateCount = ++_changes };
         return true;
     }
 
     /// <summary>A method of its own: a lambda in <see cref="Look"/> would cost memory on every call.</summary>
-    private void ReadLater(string path, string car, DateTime? fixedSince) => worker.Run(() => Read(path, car, fixedSince));
+    private void ReadLater(string path, string car) => worker.Run(() => Read(path, car));
 
-    private void Read(string path, string car, DateTime? fixedSince)
+    private void Read(string path, string car)
     {
         try
         {
-            var file = new FileInfo(path);
-            if (!file.Exists || SavedSetups.SheetIn(file) is not { } sheet || !Fits(sheet.CarPath, car)) return;
-            var origin = file.LastWriteTimeUtc.AddSeconds(ClockSeconds) >= fixedSince ? SetupOrigin.Series : SetupOrigin.Unknown;
-            _read = sheet with { CarPath = car, Origin = origin, Name = _saved.NameOf(sheet, new DirectoryInfo(Path.Combine(file.DirectoryName!, "Settings"))) };
+            if (!File.Exists(path) || new FileInfo(path).Length > LargestFile) return;
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var content = new byte[file.Length];
+            file.ReadExactly(content);
+            if (SvmFile.Read(content, "") is { } sheet && Fits(sheet.CarPath, car)) _read = sheet with { CarPath = car };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -91,7 +83,7 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     /// <summary>Fuel and tyre compound do not make another setup.</summary>
     private static bool Same(SetupSheet one, SetupSheet two)
     {
-        if (one.Name != two.Name || one.Values.Count != two.Values.Count) return false;
+        if (one.Values.Count != two.Values.Count) return false;
         foreach (var (key, value) in one.Values)
             if (!SvmFile.IsRaceChoice(key) && (!two.Values.TryGetValue(key, out var other) || other != value)) return false;
         return true;

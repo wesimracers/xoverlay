@@ -41,9 +41,7 @@ public sealed class OtherAiCascadeTests
 
         await talk.Session.SayAsync($"{One} {Two} {Three}", null, default);
         // With a second place the others are ready long before the first one.
-        await OtherAi.Until(() => _mouth.Begun.Count == (atOnce == 1 ? 1 : 3), "every place is used");
-        await Task.Delay(20);
-        Assert.Equal(1, _mouth.Running);
+        await OtherAi.Until(() => _mouth.Begun.Count == (atOnce == 1 ? 1 : 3) && _mouth.Running == 1, "every place is used");
         _mouth.LetGo();
 
         Assert.Equal([$"said {One} ", $"sound {One}", $"said {Two} ", $"sound {Two}", $"said {Three} ", $"sound {Three}", "silent"], await talk.NextAsync(7));
@@ -597,7 +595,8 @@ public sealed class OtherAiCascadeTests
         {
             (Model, Voice, Language) = (model, voice, language);
             Begun.Enqueue(text);
-            MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _running));
+            var running = Interlocked.Increment(ref _running);
+            lock (Begun) MostAtOnce = Math.Max(MostAtOnce, running);
             try
             {
                 if (Hold(text)) await _go.Task.WaitAsync(stop);

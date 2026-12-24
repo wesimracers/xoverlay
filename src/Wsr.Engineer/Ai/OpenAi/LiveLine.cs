@@ -53,6 +53,8 @@ internal sealed class LiveLine : IDisposable
     private readonly CancellationTokenSource _gone;
     private long _lastNews;
     private int _counted;
+    /// <summary>Messages put into the outbox, those that have left, and the number of the last one with sound from the microphone.</summary>
+    private int _queued, _left, _lastVoice;
 
     private LiveLine(ILiveSocket socket, string model, ISpending spending, TimeProvider clock, DateTimeOffset? endsAt)
     {
@@ -113,12 +115,19 @@ internal sealed class LiveLine : IDisposable
     }
 
     /// <summary>What the microphone gave us. An even number of bytes.</summary>
-    public void Hear(ReadOnlySpan<byte> sound) => _outbox.Writer.TryWrite(SoundMessage(sound));
+    public void Hear(ReadOnlySpan<byte> sound)
+    {
+        Queue(SoundMessage(sound));
+        _lastVoice = _queued;
+    }
+
+    /// <summary>Everything from the microphone has left this PC. On a slow connection that takes longer than speaking it.</summary>
+    public bool HasSentAll => Volatile.Read(ref _left) >= _lastVoice;
 
     /// <summary>One <see cref="Step"/> of silence. The model's clock stands still without sound, even in the middle of a word, so something must always flow.</summary>
     public void HearSilence()
     {
-        if (_outbox.Reader.Count < MostWaiting) _outbox.Writer.TryWrite(Silence);
+        if (_outbox.Reader.Count < MostWaiting) Queue(Silence);
     }
 
     /// <param name="kind">"instructions" = rules, can interrupt; "thinking" = a silent fact; "commentary" = to be spoken.</param>
@@ -154,7 +163,12 @@ internal sealed class LiveLine : IDisposable
             write(json);
             json.WriteEndObject();
         }
-        _outbox.Writer.TryWrite(bytes.WrittenMemory);
+        Queue(bytes.WrittenMemory);
+    }
+
+    private void Queue(ReadOnlyMemory<byte> message)
+    {
+        if (_outbox.Writer.TryWrite(message)) _queued++;
     }
 
     private static byte[] SoundMessage(ReadOnlySpan<byte> sound)
@@ -172,7 +186,11 @@ internal sealed class LiveLine : IDisposable
     {
         try
         {
-            await foreach (var message in _outbox.Reader.ReadAllAsync(_gone.Token)) await _socket.SendAsync(message, binary: false, _gone.Token);
+            await foreach (var message in _outbox.Reader.ReadAllAsync(_gone.Token))
+            {
+                await _socket.SendAsync(message, binary: false, _gone.Token);
+                Interlocked.Increment(ref _left);
+            }
         }
         catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException)
         {
