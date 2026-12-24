@@ -182,7 +182,11 @@ public sealed class ShopsWindowsTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "files.json"), "[]");
         Ready(program, start);
         Fetch();
-        if (One.Result == $"{runs} is not installed on this PC, and this add-on needs it.") return;
+        if (One.Result == $"{runs} is not installed on this PC, and this add-on needs it.")
+        {
+            Assert.DoesNotContain((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'), place => !place.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(place, $"{runs}.exe")));
+            return;
+        }
         Assert.Equal("1 wait for your answer.", One.Result);
         Fetch();
         Assert.True(One.IsAllowed);
