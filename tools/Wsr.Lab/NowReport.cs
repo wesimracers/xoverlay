@@ -38,8 +38,7 @@ internal static class NowReport
             if (race.Pits.Lost == lost) continue;
             lost = race.Pits.Lost;
             if (float.IsNaN(lost.Total)) continue;
-            Console.WriteLine($"{TimeSpan.FromSeconds(race.Now):h\\:mm\\:ss}          this stop has cost {lost.Total:F1} s too much: "
-                + $"{lost.Approach:F1} on the way in, {lost.Wait:F1} waiting, {lost.Exit:F1} on the way out");
+            Console.WriteLine($"{TimeSpan.FromSeconds(race.Now):h\\:mm\\:ss}          this stop has cost {lost.Total:F1} s too much: {lost.Approach:F1} on the way in, {lost.Wait:F1} waiting, {lost.Exit:F1} on the way out");
         }
         now.End(race);
         alerts.End(race);
@@ -126,8 +125,7 @@ internal static class NowReport
         {
             var (lit, paints) = (_kinds.Sum(kind => kind.Value.Seconds), Math.Max(1.0, _paints));
             Console.WriteLine($"{title}: lit {lit / minutes / 0.6:F0}% of the time, the shortest {_shortest:F1} s");
-            var braking = _hasPedals ? $"{_paintsWhileBraking} of {_paints} while he braked" : "nobody knows how many while he braked: there are no pedals in it";
-            Console.WriteLine($"  {_paints / minutes:F1} repaints a minute ({braking}), {_boxes / paints:F1} places and {_pixels / paints:F0} pixels each");
+            Console.WriteLine($"  {_paints / minutes:F1} repaints a minute ({(_hasPedals ? $"{_paintsWhileBraking} of {_paints} while he braked" : "nobody knows how many while he braked: there are no pedals in it")}), {_boxes / paints:F1} places and {_pixels / paints:F0} pixels each");
             foreach (var (kind, (count, seconds)) in _kinds.OrderByDescending(kind => kind.Value.Seconds))
                 Console.WriteLine($"  {kind,-22} {count,4} times, {count / minutes * 60,5:F1} an hour, {seconds / count,5:F1} s each");
         }

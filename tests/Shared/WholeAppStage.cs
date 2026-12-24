@@ -2,12 +2,10 @@ using Wsr.Core.Buttons;
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
-using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
@@ -22,7 +20,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -30,8 +28,7 @@ internal static class WholeApp
     public static void Furnish(StandInApp app, string folder)
     {
         app.Settings.Buttons = Buttons();
-        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
-        app.Extras.InsertRange(0, [cars, Tested(cars)]);
+        app.Extras.Insert(0, new CarLibrary(Path.Combine(folder, "my-cars.json")));
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
     }
 
@@ -137,31 +134,6 @@ internal static class WholeApp
             Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
             DiscordRooms = [new("d", "#team", "Night Shift Racing"), new("e", "#general", "Night Shift Racing", Read: false), new("f", "#results", "League")], Obs = "Connected to OBS 32.2.0. The replay buffer is running.",
         };
-    }
-
-    // ---- setups ----
-
-    /// <summary>Two setups of one car, driven against each other on two evenings.</summary>
-    public static SetupLab Tested(ICarLibrary cars, string path = "acuraarx06gtp", string name = "Acura ARX-06 GTP")
-    {
-        const string build = "2026.12.16.02", track = "iracing-106";
-        var lab = new SetupLab(NoKnowledge.Instance, cars, RunAtOnce.Instance);
-        var (first, second) = (Sheet("fixed 26S4", 1, "14 deg", "3"), Sheet("race_v3", 2, "13 deg", "4"));
-        var race = new RaceState(NoKnowledge.Instance);
-        race.Update(new Frame(), new RaceInfo { Sim = Sim.IRacing, GameBuild = build, Track = new TrackInfo { Key = track, Name = "Watkins Glen International" }, PlayerCar = new PlayerCarInfo { Path = path, Name = name }, Setup = first });
-        lab.Follow(race);
-        for (var run = 0; run < 10; run++)
-        {
-            var (evening, isFirst) = (new DateTimeOffset(2026, 12, 18 + (run / 5), 20, 0, 0, TimeSpan.Zero), run % 5 % 2 == 0);
-            var laps = Enumerable.Range((run % 5 * 5) + 1, 5).Select((lap, i) => new LapRecord(lap, (isFirst ? 90.4f : 90.1f) + (0.1f * ((lap * 7) % 4)), i == 0 ? LapMarks.Out : LapMarks.None, lap * 90, 'D', 1, (short)(i + 1), (short)(i + 1), 2.5f, 50 - (2.5f * i), float.NaN, 28, 0));
-            lab.Learn(Sim.IRacing, path, track, new TestRun("", evening.AddMinutes(run % 5 * 12), build, [], [.. laps], [], []) { Session = evening.ToUnixTimeSeconds() }, isFirst ? first : second);
-        }
-        return lab;
-
-        SetupSheet Sheet(string file, int count, string wing, string bar) => new(path, file, count, new Dictionary<string, string>
-        {
-            ["Chassis/LeftFront/CornerWeight"] = "2700 N", ["Chassis/Rear/FuelLevel"] = "58.0 L", ["Chassis/Rear/RearWingAngle"] = wing, ["Chassis/Rear/ArbBlades"] = bar, ["Chassis/Front/ArbBlades"] = "3", ["Chassis/GearsDifferential/DiffPreload"] = "75 Nm",
-        });
     }
 
     // ---- races and manuals ----

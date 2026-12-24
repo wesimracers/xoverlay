@@ -1,0 +1,168 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Engineer.Facts;
+
+/// <summary>Weather, grip, places on the lap, and how the driver drives them.</summary>
+internal sealed partial class Blocks
+{
+    private static readonly string?[] Wetness = [null, "dry", "mostly dry", "very lightly wet", "lightly wet", "moderately wet", "very wet", "extremely wet"];
+
+    // ---- weather ----
+
+    public void Weather()
+    {
+        var (weather, trend) = (Frame.Weather, race.Weather);
+        Sheet.Block("weather");
+        Word("track", weather.Wetness < Wetness.Length ? Wetness[weather.Wetness] : null);
+        Word("trend", trend.Track switch { TrackTrend.Drying => "drying", TrackTrend.Steady => "steady", TrackTrend.GettingWetter => "wetter", _ => null });
+        if (!float.IsNaN(weather.Rain)) Sheet.Word("rain", trend.Raining ? "yes" : "no");
+        if (weather.DeclaredWet) Sheet.Word("declared", "wet");
+        Put("air", weather.AirTemp, FactKind.Celsius);
+        Put("track", weather.TrackTemp, FactKind.Celsius);
+        const float felt = 1.5f;
+        if (MathF.Abs(trend.TrackTempChange) >= felt) Sheet.Word("track_temperature", trend.TrackTempChange > 0 ? "rising" : "falling");
+        Put("wind", weather.WindSpeed, FactKind.Speed);
+        Yes("wind_matters", trend.WindMatters);
+        OtherTyres();
+        Forecast();
+    }
+
+    /// <summary>Which kind of tyre is quicker now, and how well that is known.</summary>
+    private void OtherTyres()
+    {
+        var crossover = race.Weather.Crossover;
+        if (!crossover.Active || crossover.Better == TyreKind.Unknown) return;
+        if (crossover.Trust != Trust.Measured)
+        {
+            Word("maybe_tyre", TyreWord(crossover.Better));
+            return;
+        }
+        Word("faster_tyre", TyreWord(crossover.Better));
+        Put("faster_by", MathF.Abs(crossover.Gain), FactKind.SecondsPerLap, 1, Trust.Estimated);
+    }
+
+    /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list.</summary>
+    private void Forecast()
+    {
+        const float likely = 0.5f, dry = 0.2f;
+        var (now, trust, age) = (Frame.SessionTime, race.Weather.ForecastTrust, (float)(race.Now - race.Weather.ForecastAt));
+        var coming = race.Weather.Forecast.Where(point => point.To > now).ToList();
+        if (coming.Count == 0) return;
+        if (coming.FindIndex(point => point.Chance >= likely) is >= 0 and var from)
+        {
+            var end = coming.FindIndex(from, point => point.Chance < likely);
+            if (!race.Weather.Raining) Put("rain_in", (float)Math.Max(0, coming[from].From - now), FactKind.Minutes, 0, trust, age);
+            else if (from == 0 && end > 0) Put("rain_ends_in", (float)(coming[end].From - now), FactKind.Minutes, 0, trust, age);
+            Put("rain_chance", coming[from].Chance, FactKind.Share, 0, trust, age);
+            return;
+        }
+        var (most, until) = (coming.Max(point => point.Chance), coming[^1].To - now);
+        // Dry only when it speaks of the whole rest of the session.
+        if (trust != Trust.Old && most < dry && until >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft)) Sheet.Word("forecast", "dry");
+        else
+        {
+            Put("rain_chance", most, FactKind.Share, 0, trust, age);
+            Put("forecast_for", (float)until, FactKind.Minutes, 0, trust, age);
+        }
+    }
+
+    // ---- places ----
+
+    /// <summary>Where the field has just become slower, the stretch that begins next.</summary>
+    public void Grip()
+    {
+        Sheet.Block("grip");
+        var next = -1;
+        var stretches = race.Field.Slippery;
+        for (var i = 0; i < stretches.Length; i++)
+            if (next < 0 || Way(stretches[i].From) < Way(stretches[next].From)) next = i;
+        if (next >= 0) Stretch(stretches[next].From, stretches[next].To);
+    }
+
+    private void Stretch(float from, float to)
+    {
+        var (first, last) = (race.Track.PlaceAt(from), race.Track.PlaceAt(to));
+        if (first.Kind == PlaceKind.Unknown || last.Kind == PlaceKind.Unknown) return;
+        // The same corner twice is one place.
+        if (first.Kind != PlaceKind.Share && first with { Fraction = 0 } == last with { Fraction = 0 }) At("where", first);
+        else
+        {
+            At("from_where", first);
+            At("to_where", last);
+        }
+    }
+
+    /// <summary>How far it is to a place, as a share of the lap.</summary>
+    private float Way(float to)
+    {
+        var way = HasMe && Mine.InWorld ? to - Mine.LapFraction : to;
+        return way - MathF.Floor(way);
+    }
+
+    /// <summary>The next place of the lap that catches many drivers.</summary>
+    public void Trap()
+    {
+        Sheet.Block("trap");
+        var next = float.NaN;
+        foreach (ref readonly var trap in race.Field.Traps)
+            if (float.IsNaN(next) || Way(trap.Fraction) < Way(next)) next = trap.Fraction;
+        At("where", next);
+    }
+
+    /// <summary>For the picture: where many leave the track, and while a faster class comes, where being passed costs least.</summary>
+    public void PlacesToKnow()
+    {
+        if (race.Field.Traps.Length > 0)
+        {
+            Trap();
+            Sheet.Word("why", "many cars leave the track there");
+        }
+        if (!IsOn || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
+        Cheap();
+        if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
+    }
+
+    /// <summary>Where the sun stands in the driver's eyes when he brakes: low, and in the direction he drives.</summary>
+    public void Sun()
+    {
+        const float low = 12 * (MathF.PI / 180), ahead = 20 * (MathF.PI / 180);
+        var weather = Frame.Weather;
+        Sheet.Block("sun");
+        if (!(weather.SunHeight > 0) || !(weather.SunHeight < low)) return;
+        foreach (var corner in race.Track.Corners)
+        {
+            var off = race.Track.DirectionAt(corner.BrakingStart) - weather.SunFrom;
+            if (float.IsNaN(off) || MathF.Abs(off - (MathF.Round(off / MathF.Tau) * MathF.Tau)) >= ahead) continue;
+            At("where", corner.Apex);
+            return;
+        }
+    }
+
+    // ---- driving ----
+
+    /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
+    /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
+    public void Corner(int corner = 0, string block = "corner")
+    {
+        const float worthIt = 0.1f;
+        Sheet.Block(block);
+        CornerSummary? found = null;
+        foreach (var known in race.Driving.Corners)
+            if (corner > 0 ? known.Corner == corner : known.TypicalLoss >= worthIt && !(known.TypicalLoss <= found?.TypicalLoss)) found = known;
+        if (found is null) return;
+        At("where", PlaceOf(found.Corner));
+        Put("lost", found.TypicalLoss, FactKind.Seconds, 1);
+        if (race.Driving.BestAndUsual(found.Corner) is var (best, usual)) WhatHeDoesBetterAtHisBest(best, usual);
+    }
+
+    /// <summary>The first thing in the corner that is another one in his own best pass: he has done it already, so he can.</summary>
+    private void WhatHeDoesBetterAtHisBest(CornerPass best, CornerPass usual)
+    {
+        const float step = 5, most = 15, slower = 1, laterOnThrottle = 8;
+        var later = MathF.Min(most, MathF.Floor((usual.BrakePoint - best.BrakePoint) / step) * step);
+        if (later >= step) Put("brake_later", later, FactKind.Metres);
+        else if (best.ApexSpeed - usual.ApexSpeed >= slower) Sheet.Word("phase", "middle");
+        else if (usual.ThrottlePoint - best.ThrottlePoint >= laterOnThrottle) Sheet.Word("phase", "exit");
+    }
+}

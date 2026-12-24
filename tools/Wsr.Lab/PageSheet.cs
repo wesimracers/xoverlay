@@ -76,16 +76,6 @@ internal static class PageSheet
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
-        ("overlays-strategy", at => Open(at, "Overlays").Click("Strategy")),
-        ("overlays-map", at => Open(at, "Overlays").Click("Map")),
-        ("overlays-strip", at => Open(at, "Overlays").Click("Map").Click("Strip")),
-        ("overlays-engineer", at =>
-        {
-            // The page of the same name comes first.
-            var stage = Open(at, "Overlays");
-            var rpm = stage.Find("RPM")!.Value;
-            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
-        }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
@@ -118,12 +108,8 @@ internal static class PageSheet
         ("races", at => Open(at, "Races")),
         ("races-more", at => Open(at, "Races").ScrollTo("Erase this session", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Erase this session").Turn(at, 3)),
         ("races-first", at => Open(at, "Races", app => app.Extras.Insert(0, new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance)))),
-        ("setup", at => Open(at, "Setup")),
-        ("setup-test", at => Open(at, "Setup").Click("Start")),
-        ("setup-setups", at => Open(at, "Setup").Click("Setups")),
-        ("setup-results", at => Open(at, "Setup").Click("Results")),
-        ("car", at => Open(at, "Setup").Click("Car")),
-        ("car-settings", at => Open(at, "Setup").Click("Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
+        ("car", at => Open(at, "Car")),
+        ("car-settings", at => Open(at, "Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
         ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
         ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
         ("buttons-more", at => Open(at, "Buttons").Turn(at, 30)),
