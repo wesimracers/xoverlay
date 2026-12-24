@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Wsr.Core.Demo;
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -93,9 +94,9 @@ internal sealed class CockpitStage
         return this;
     }
 
-    public CockpitStage Says(string text = "", string proposal = "", string tap = "", bool listens = false, params string[] proof)
+    public CockpitStage Says(string text = "", string proposal = "", string tap = "", bool listens = false, bool thinks = false, params string[] proof)
     {
-        Context.Card = EngineerCard.Empty with { Text = text, Proposal = proposal, Listening = listens, Proof = proof, Clock = Race.Now };
+        Context.Card = EngineerCard.Empty with { Text = text, Proposal = proposal, Listening = listens, Thinking = thinks, Proof = proof, Clock = Race.Now };
         Context.Tap = tap;
         return this;
     }
@@ -183,6 +184,9 @@ internal sealed class CockpitStage
     public static IEnumerable<(string Title, CockpitStage Stage)> Moments()
     {
         yield return ("Nothing matters", At());
+        yield return ("On the grid, all is well", OnTheGrid());
+        yield return ("On the grid, something is wrong", OnTheGrid(new Finding(true, "Not enough fuel for the race", "45 litres are about 3 laps short. With about 9 litres more you would not have to stop."),
+            new Finding(true, "Windows saves power", "That slows the game down.")));
         yield return ("Only the quiet line", At().Plan(Hold, Window));
         yield return ("Faster cars, the engineer speaks", At().Topic(Of(NowKind.FasterBehind, 0, 2, 8, Turn9, 1)).Plan(Hold, Window).Says("Two GTPs, eight seconds.", tap: "say again"));
         yield return ("Mixed group, place not sure", At().Topic(Of(NowKind.FasterBehind, 0, 12, 11, default, 2)).Plan(Hold, Window));
@@ -191,13 +195,15 @@ internal sealed class CockpitStage
         yield return ("Now", At().Topic(Of(NowKind.FasterBehind, 5, 1, 0, Turn9, 1)));
         yield return ("Slippery", At().Topic(Of(NowKind.Slippery, -1, 5, 12, Turn5, 0.6f)).Plan(new(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 8, 0.12f, 4), Window));
         yield return ("Fight", At().Topic(Of(NowKind.Fight, 8, 0, 0.8f, Turn5, 4, 0)).Plan(Hold, new NextMark(NextKind.LastLap, 41, 41, -1)));
+        yield return ("Fight, his pace not known", At().Topic(Of(NowKind.Fight, 8, 0, -0.9f, default, 5, 0, Trust.Estimated)));
         yield return ("Not your race", At().Topic(Of(NowKind.NotYourRace, 8, 0, -0.6f, default, 6, -1)).Plan(Hold, Window));
         yield return ("Changed", At().Topic(Of(NowKind.Changed, 8, 0, float.NaN, default, 8, 11)).Plan(Hold, Window));
         yield return ("Changed for the worse", At().Topic(Of(NowKind.Changed, -1, 0, float.NaN, default, 11, 4)).Plan(Hold, Window));
         yield return ("Other tyres", At().Topic(Of(NowKind.OtherTyres, -1, 5, float.NaN, default, 1.2f, (float)TyreKind.Dry)).Plan(Hold, Window));
         yield return ("Other tyres, not sure", At().Topic(Of(NowKind.OtherTyres, -1, 1, float.NaN, default, 2.4f, (float)TyreKind.Wet, Trust.Estimated)));
         yield return ("Stop window", At().Topic(Of(NowKind.StopWindow, -1, 0, float.NaN, default, 29, 24)).Plan(Hold, Window));
-        yield return ("Box this lap", At().Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 62)).Plan((24, 29), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, 'D')] }).Plan(Hold, Window));
+        yield return ("Box this lap", At().Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 62, trust: Trust.Estimated)).Plan((24, 29), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, 'D')] }).Plan(Hold, Window));
+        yield return ("Box this lap, no fuel", At().Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 89)));
         yield return ("Box this lap, LMU", At(Sim.LeMansUltimate).Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 62, 88)).Says("Box this lap. Box.", tap: "confirm"));
         yield return ("Drive-through", At(Sim.LeMansUltimate, frame => Punish(frame, PenaltyKind.DriveThrough, PenaltyReason.PitSpeeding)).Topic(Of(NowKind.Penalty, 7, 1))
             .Plan(Hold, Window).Says(tap: "what was that"));
@@ -207,14 +213,30 @@ internal sealed class CockpitStage
         foreach (var metres in (float[])[85, 40, 15])
             yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres))
                 .Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window).Says("Copy.", tap: "say again"));
+        yield return ("Pit lane for the first time", At().Topic(Of(NowKind.PitLane, 7, value: 85, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = 85, ToBrake = 3 }));
         yield return ("Too far left", At(Sim.IRacing, frame => frame.Player.StallStatus = PitStallStatus.TooFarLeft).Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Misplaced }));
-        yield return ("The crew works", At().Topic(Of(NowKind.PitLane, 7, value: 14)).Stop(OwnStop.None with { Step = StopStep.Work, WorkLeft = 14 }).Says("You are fighting the car in P four."));
+        yield return ("The crew works", At().Topic(Of(NowKind.PitLane, 7, value: 14, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.Work, WorkLeft = 14 }).Says("You are fighting the car in P four."));
         yield return ("Go", At().Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Go, Enough = true }));
-        yield return ("Go or repair", At().Topic(Of(NowKind.PitLane, 7, value: 32)).Stop(OwnStop.None with { Step = StopStep.Optional, WorkLeft = 32 }));
-        yield return ("Way out", At().Topic(Of(NowKind.PitLane, 7, value: 120)).Stop(OwnStop.None with { Step = StopStep.Out, ToExit = 120 }));
-        yield return ("Proof", At().Plan(Hold, Window).Says("He stops first.", proof: ["gap 6.4 s", "pace \u22120.3", "~stop L31", "tread 62% (3 laps)"]));
+        yield return ("Go or repair", At().Topic(Of(NowKind.PitLane, 7, value: 32, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.Optional, WorkLeft = 32 }));
+        yield return ("Way out", At().Topic(Of(NowKind.PitLane, 7, value: 120, trust: Trust.Estimated)).Stop(OwnStop.None with { Step = StopStep.Out, ToExit = 120 }));
+        yield return ("Proof", At().Plan(Hold, Window).Says("He stops first.", proof: ["gap 6.4 s", "pace \u22120.3", "~stop L31"]));
+        yield return ("Proof in two rows", At().Plan(Hold, Window).Says("He stops first.", tap: "say again", proof: ["gap ahead 6.4 s", "~trend ahead \u22120.3 s a lap", "tyres left front 62% (3 min old)"]));
+        yield return ("A sentence that needs the whole line", At().Topic(Of(NowKind.FasterBehind, 0, 2, 8, Turn9, 1)).Plan(Hold, Window).Says("Box this lap. Four new tyres and about sixty litres.", tap: "say again"));
+        yield return ("A long sentence", At().Topic(Of(NowKind.Fight, 8, 0, 0.8f, Turn5, 4, 0)).Plan(Hold, Window)
+            .Says("Hold this pace. Thirty-five seconds to the car ahead and fifty-three to the one behind.", tap: "say again"));
+        yield return ("The longest one", At().Plan(Hold, Window)
+            .Says("Cuatro vueltas con estos neum\u00E1ticos. El m\u00E1s gastado es el delantero izquierdo, al cuarenta y cinco por ciento. A\u00FAn duran cuatro vueltas.", tap: "what did I miss"));
+        yield return ("He thinks", At().Says("He stops first.", thinks: true).Run(7).Calm().Topic(NowTopic.None));
         yield return ("A proposal waits", At().Plan(Hold, Window).Says(proposal: "62 L and new dry tyres?", tap: "set it"));
         yield return ("He listens", At().Topic(Of(NowKind.Fight, 8, 0, -0.4f, default, 5, 0)).Plan(Hold, Window).Says(listens: true));
+    }
+
+    /// <summary>In the car before the start, with what the doctor has found.</summary>
+    private static CockpitStage OnTheGrid(params Finding[] findings)
+    {
+        var stage = new CockpitStage(seconds: 20) { Game = frame => frame.Player.Speed = 0 }.Run(1);
+        stage.Context.CheckUp = new CheckUp(findings);
+        return stage;
     }
 
     private static void Punish(Frame frame, PenaltyKind kind, PenaltyReason reason)
