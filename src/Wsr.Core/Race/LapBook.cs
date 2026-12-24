@@ -116,8 +116,11 @@ public sealed class CarLaps
         bool Fits(int lap) => _laps[lap].IsClean && (_laps[lap].Marks & LapMarks.TrackChanged) == 0 && SameConditions(_laps[lap], _laps[newest]);
     }
 
+    /// <summary>More than 7% slower than the car's usual lap or, as long as nobody knows that one, a quarter slower than the best lap.</summary>
+    internal bool IsSlow(in LapRecord lap, float best) => lap.Time > (Usual(lap) is > 0 and var usual ? usual * 1.07f : best * 1.25f);
+
     /// <summary>The middle one of the newest nine laps in the same conditions that nothing explains. NaN when there are fewer than three.</summary>
-    internal float Usual(in LapRecord like)
+    private float Usual(in LapRecord like)
     {
         Span<float> times = stackalloc float[9];
         var count = 0;
@@ -144,14 +147,18 @@ public sealed class CarLaps
 }
 
 /// <summary>
-/// Lap times of every car, with the reasons why a lap does not count. How many laps a car has done is what the game says:
-/// it takes back the formation lap, the start and the lap after the flag, and adds one for a tow. When a lap began and
-/// ended is measured by us.
+/// Lap times of every car, with the reasons why a lap does not count. Whether a lap is over is for the game to say: its
+/// counter takes back the formation lap, the start and the lap after the flag, and adds one for a tow. When it was over is
+/// measured by us at the line.
 /// </summary>
 public sealed class LapBook : RaceModule
 {
-    /// <summary>Seconds. Counter and line belong together when they are closer than Together.</summary>
-    private const double Together = 2, WaitForTime = 4, WaitForAnything = 6, LongestWait = 9, ShortestLap = 8, Unseen = 5, OffTrack = 1.5, LookEvery = 0.5;
+    /// <summary>
+    /// Seconds. Line and counter belong together when they are closer than Patience; what was no lap, iRacing takes back after
+    /// five. The time of a lap can appear a little before the line (LMU) or up to WaitForTime after it.
+    /// </summary>
+    private const double Patience = 7, EarlyTime = 3, WaitForTime = 4, LongestWait = 9, ShortestLap = 8, Unseen = 5, Unexplained = 15, OffTrack = 1.5, OldSign = 2,
+        LookEvery = 0.5;
     private readonly CarLaps[] _cars = new CarLaps[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
     private readonly Dictionary<int, float> _classBest = [];
@@ -192,9 +199,13 @@ public sealed class LapBook : RaceModule
             if (Info.Driver(car) is not { IsPaceCar: false }) continue;
             ref readonly var sample = ref Frame.Cars[car];
             ref var watch = ref _watches[car];
-            if (sample.InWorld && sample.SeenAt != watch.SeenAt) Follow(car, ref watch, sample);
-            // Out of sight iRacing's results text goes on counting, but some seconds late: it can only add.
-            else if (!sample.InWorld && watch.Known && sample.LapsCompleted > watch.Count) Count(car, ref watch, sample.LapsCompleted, Frame.SessionTime);
+            if (!sample.InWorld && watch.Known)
+            {
+                // Out of sight iRacing's results text goes on counting, but some seconds late: it can only add.
+                Count(car, ref watch, sample, Math.Max(watch.Count, sample.LapsCompleted), Frame.SessionTime);
+                LookForEnd(car, ref watch, sample, Frame.SessionTime);
+            }
+            else if (sample.InWorld && sample.SeenAt != watch.SeenAt) Follow(car, ref watch, sample);
             if (watch.Known) Settle(car, _cars[car], ref watch, sample);
         }
         if (Race.Now < _nextLook) return;
@@ -204,102 +215,99 @@ public sealed class LapBook : RaceModule
 
     private void Follow(int car, ref Watch watch, in CarSample sample)
     {
-        var laps = _cars[car];
-        if (!watch.Known) Meet(laps, ref watch, sample, car);
-        else if (!(sample.SeenAt - watch.SeenAt < Unseen)) watch.Marks |= LapMarks.Incomplete;
-        watch.SeenAt = sample.SeenAt;
-        if (Race.Passed(car, 0, out var at)) Cross(car, ref watch, at);
-        Count(car, ref watch, sample.LapsCompleted, sample.SeenAt);
-        if (sample.LapsCompleted == 0 && !watch.Begun && sample.LapFraction < 0.5f) watch.Begun = true;
-        Mark(car, laps, ref watch, sample);
-        (laps.RunningSince, laps.RunningMarks) = (watch.Began, watch.Marks);
+        var now = sample.SeenAt;
+        if (!watch.Known) Meet(car, ref watch, sample);
+        else if (!(now - watch.SeenAt < Unseen)) watch.Marks |= LapMarks.Incomplete;
+        watch.SeenAt = now;
+        if (Race.Passed(car, 0, out var at)) Cross(car, ref watch, sample, at);
+        else if (sample.LapsCompleted == 0 && !watch.Begun && sample.LapFraction < 0.5f) watch.Begun = true;
+        Count(car, ref watch, sample, sample.LapsCompleted, now);
+        LookForEnd(car, ref watch, sample, now);
+        Mark(car, ref watch, sample);
+        watch.Held = sample.HeldAtLine;
     }
 
     /// <summary>First sight of a car. A car the game has not counted a lap for has still to cross the line to begin.</summary>
-    private void Meet(CarLaps laps, ref Watch watch, in CarSample sample, int car)
+    private void Meet(int car, ref Watch watch, in CarSample sample)
     {
-        (watch.Known, watch.Count, watch.Begun, watch.From) = (true, sample.LapsCompleted, sample.LapsCompleted >= 0, sample.SeenAt);
-        watch.Marks = watch.Begun && !_starting ? LapMarks.Incomplete : LapMarks.None;
-        watch.Points = PointsOf(car, sample);
-        TakeStock(car, ref watch, sample);
-        laps.Last = watch.Shown = sample.LastLap;
-        Improve(car, laps, sample.BestLap);
+        Begin(ref watch, sample.SeenAt, double.NaN, LoadOf(car, sample), sample.LapsCompleted >= 0 && !_starting ? LapMarks.Incomplete : LapMarks.None);
+        (watch.Known, watch.Count, watch.Begun, watch.Done) = (true, sample.LapsCompleted, sample.LapsCompleted >= 0, watch.Done with { Number = Math.Max(0, sample.LapsCompleted) });
+        watch.Points = Race.Status.PointsOf(car);
+        _cars[car].Last = watch.Shown = sample.LastLap;
+        Improve(car, sample.BestLap);
     }
 
-    /// <summary>The car crosses the line: its lap is over, or its first one begins.</summary>
-    private void Cross(int car, ref Watch watch, double at)
+    /// <summary>The car crosses the line. That ends no lap yet, but the first one begins here.</summary>
+    private void Cross(int car, ref Watch watch, in CarSample sample, double at)
     {
-        var counted = at - watch.RoseAt < Together;
-        (watch.Line, watch.RoseAt) = (at, double.NaN);
-        if (_cars[car].Finished || (watch.Begun && at - watch.Began < ShortestLap)) return;
-        if (watch.Begun) End(car, ref watch, at, counted ? watch.Count : watch.Count + 1, counted);
-        else (watch.Begun, watch.Marks) = (true, LapMarks.None);
-        TakeStock(car, ref watch, Frame.Cars[car]);
-        (watch.Began, watch.From) = (at, at);
+        if (!watch.Begun) Begin(ref watch, at, at, LoadOf(car, sample), LapMarks.None);
+        else if (!(at - watch.Began < ShortestLap) && !(at - watch.Line < ShortestLap)) (watch.Line, watch.EndLoad) = (at, LoadOf(car, sample));
     }
 
-    /// <summary>
-    /// The game's own number of laps. It goes up at the line, for a tow while the car stands in its box, and in iRacing also
-    /// where nothing ended: then it comes back by one a few seconds later.
-    /// </summary>
-    private void Count(int car, ref Watch watch, int count, double now)
+    private void Begin(ref Watch watch, double from, double began, in Load load, LapMarks marks) =>
+        (watch.Begun, watch.From, watch.Began, watch.Load, watch.Marks, watch.Wetness, watch.Traffic, watch.Line, watch.RoseAt) = (true, from, began, load, marks, Frame.Weather.Wetness, 0, double.NaN, double.NaN);
+
+    /// <summary>The game's own number of laps. It can waver at the line, and at the start it goes up where a lap only begins.</summary>
+    private void Count(int car, ref Watch watch, in CarSample sample, int count, double now)
     {
         if (count == watch.Count) return;
-        var up = count > watch.Count;
+        var isNew = count > watch.Count && count > watch.Done.Number && !(now - watch.Began < ShortestLap) && !(now - watch.FinishedAt > Patience);
         watch.Count = count;
-        if (up && watch is { Waiting: true, Counted: false }) (watch.Counted, watch.Done) = (true, watch.Done with { Number = count });
-        else if (_cars[car].Finished) return;
-        else if (up && count > 0 && !(now - watch.Line < Together)) (watch.RoseAt, watch.RoseTime) = (now, watch.Shown);
-        else if (!up) (watch.RoseAt, watch.Waiting) = (double.NaN, watch.Waiting && watch.Done.Number <= count);
+        watch.RoseAt = isNew ? now : double.NaN;
+        if (isNew && !(now - watch.Line < Patience)) (watch.RisePlace, watch.EndLoad) = (sample.LapFraction, LoadOf(car, sample));
     }
 
-    /// <summary>Takes stock at the end of a lap. Its time comes later. What traffic has cost is one frame old here and therefore still that of this lap.</summary>
-    private void End(int car, ref Watch watch, double at, int number, bool counted)
+    private void LookForEnd(int car, ref Watch watch, in CarSample sample, double now)
     {
-        var pits = Race.Pits[car];
-        var (fuel, energy) = (pits.FuelIn - watch.FuelIn, pits.EnergyIn - watch.EnergyIn);
-        var marks = watch.Marks;
-        if (Race.Session.IsRace && number <= 1) marks |= LapMarks.First;
-        if (watch.Invalid) marks |= LapMarks.Invalid;
+        if (double.IsNaN(watch.RoseAt)) return;
+        if (Math.Abs(watch.RoseAt - watch.Line) < Patience) End(car, ref watch, watch.Line);
+        // The place stands still at the line, so the counter is all there is. In iRacing it only does for a single picture.
+        else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt);
+        // Nobody saw the line: a tow, or the car was out of sight.
+        else if (now - watch.RoseAt > Patience) End(car, ref watch, watch.RoseAt, LapMarks.Incomplete);
+    }
+
+    /// <summary>Closes the lap and begins the next one. Its time comes later.</summary>
+    private void End(int car, ref Watch watch, double at, LapMarks more = LapMarks.None)
+    {
+        var seen = at.Equals(watch.Line);
+        var (session, pits, weather) = (Race.Session, Race.Pits[car], Frame.Weather);
+        var (number, marks, before, now) = (watch.Count, watch.Marks | more, watch.Load, watch.EndLoad);
+        var (fuel, energy) = (now.FuelIn - before.FuelIn, now.EnergyIn - before.EnergyIn);
+        var (stint, tyres) = (now.StintFrom < 0 ? -1 : number - now.StintFrom, now.TyresFrom < 0 ? -1 : number - now.TyresFrom);
+        if (session.IsRace && number <= 1) marks |= LapMarks.First;
         if (fuel > 0.2f || energy > 0.5f) marks |= LapMarks.Refuelled;
-        if (watch.Wetness > 0 && Frame.Weather.Wetness > 0 && watch.Wetness != Frame.Weather.Wetness) marks |= LapMarks.TrackChanged;
+        if (watch.Wetness > 0 && weather.Wetness > 0 && watch.Wetness != weather.Wetness) marks |= LapMarks.TrackChanged;
         if (watch.Traffic > (at - watch.From) / 10) marks |= LapMarks.Traffic;
-        var (stint, tyres) = (pits.StintFrom < 0 ? -1 : number - pits.StintFrom, pits.TyresFrom < 0 ? -1 : number - pits.TyresFrom);
         if (stint == 2 && tyres == 2 && !double.IsNaN(pits.LeftAt)) marks |= LapMarks.FreshTyres;
-        var left = car == Race.Me ? Frame.Player.FuelLitres : float.NaN;
-        var isNew = number > (_cars[car].All is [.., var last] ? last.Number : 0);
-        (watch.Waiting, watch.Counted, watch.DoneFrom, watch.Own, watch.OldTime) = (isNew, counted, watch.From, (float)(at - watch.Began), watch.Shown);
-        watch.Done = new LapRecord(number, float.NaN, marks, at, watch.Tyre, Frame.Weather.Wetness, (short)stint, (short)tyres, watch.Fuel - left + fuel, left,
-            ((watch.Energy - Frame.Cars[car].EnergyFraction) * 100) + energy, Frame.Weather.TrackTemp, Race.Prices.OnThisLap(car));
-        _cars[car].Finished = at >= Race.Session.WonAt;
-        watch.Marks = (marks & LapMarks.Neutralised) != 0 && !Race.Session.Neutralised ? LapMarks.First : LapMarks.None;
+        (watch.Waiting, watch.DoneFrom, watch.Own) = (true, watch.From, seen ? (float)(at - watch.Began) : float.NaN);
+        watch.Done = new LapRecord(number, float.NaN, marks, at, watch.Tyre, weather.Wetness, (short)stint, (short)tyres, before.Fuel - now.Fuel + fuel, now.Fuel,
+            ((before.Energy - now.Energy) * 100) + energy, weather.TrackTemp, now.TrafficCost);
+        Begin(ref watch, at, seen ? at : double.NaN, now, (marks & LapMarks.Neutralised) != 0 && !session.Neutralised ? LapMarks.First : LapMarks.None);
+        if (!(watch.RisePlace < 0.05f)) watch.Marks |= more;
     }
 
-    /// <summary>What the car has on board when a lap begins.</summary>
-    private void TakeStock(int car, ref Watch watch, in CarSample sample)
-    {
-        var pits = Race.Pits[car];
-        (watch.Fuel, watch.Energy, watch.FuelIn, watch.EnergyIn) = (car == Race.Me ? Frame.Player.FuelLitres : float.NaN, sample.EnergyFraction, pits.FuelIn, pits.EnergyIn);
-        (watch.Wetness, watch.Traffic) = (Frame.Weather.Wetness, 0);
-    }
+    /// <summary>What traffic has cost is one frame old here: at the line it is still that of the lap before.</summary>
+    private Load LoadOf(int car, in CarSample sample) => new(car == Race.Me ? Frame.Player.FuelLitres : float.NaN, sample.EnergyFraction, Race.Pits[car].FuelIn, Race.Pits[car].EnergyIn,
+        Race.Pits[car].StintFrom, Race.Pits[car].TyresFrom, Race.Prices.OnThisLap(car));
 
-    private void Mark(int car, CarLaps laps, ref Watch watch, in CarSample sample)
+    private void Mark(int car, ref Watch watch, in CarSample sample)
     {
+        var (now, session) = (sample.SeenAt, Race.Session);
         if (sample.Spot != TrackSpot.OffTrack) watch.OffFrom = double.NaN;
-        else if (double.IsNaN(watch.OffFrom)) watch.OffFrom = sample.SeenAt;
-        laps.Off = double.IsNaN(watch.OffFrom) ? 0 : (float)(sample.SeenAt - watch.OffFrom);
-        if (laps.Off >= OffTrack) watch.Marks |= LapMarks.OffTrack;
-        if (Race.Session.Neutralised) watch.Marks |= LapMarks.Neutralised;
-        var points = PointsOf(car, sample);
+        else if (double.IsNaN(watch.OffFrom)) watch.OffFrom = now;
+        var off = double.IsNaN(watch.OffFrom) ? 0 : (float)(now - watch.OffFrom);
+        _cars[car].Off = off;
+        if (off >= OffTrack) watch.Marks |= LapMarks.OffTrack;
+        if (session.Neutralised) watch.Marks |= LapMarks.Neutralised;
+        var points = Race.Status.PointsOf(car);
         if (points > watch.Points && watch.Points >= 0) watch.Marks |= LapMarks.Incident;
         watch.Points = points;
-        watch.Invalid = (sample.Flags & CarFlags.LapInvalid) != 0 || (car == Race.Me && Frame.Player.LapInvalid);
+        // Around the line the sign can still belong to the lap before, or be gone already.
+        if (((sample.Flags & CarFlags.LapInvalid) != 0 || (car == Race.Me && Frame.Player.LapInvalid)) && now - watch.From > OldSign) watch.Marks |= LapMarks.Invalid;
         if (!sample.OnPitRoad && Race.Tyres.Mark(car) is not TyreMark.Unknown and var tyre) watch.Tyre = tyre;
-        watch.Marks |= PitMarks(Race.Pits[car], watch.From, sample.SeenAt);
-        if (sample.Outcome == CarOutcome.Finished && Race.Session.IsRace) laps.Finished = true;
+        watch.Marks |= PitMarks(Race.Pits[car], watch.From, now);
     }
-
-    private int PointsOf(int car, in CarSample sample) => car == Race.Me ? Frame.Player.Incidents : sample.Incidents;
 
     private static LapMarks PitMarks(CarPits pits, double from, double to)
     {
@@ -310,58 +318,57 @@ public sealed class LapBook : RaceModule
 
     private void Settle(int car, CarLaps laps, ref Watch watch, in CarSample sample)
     {
-        var now = Frame.SessionTime;
-        if (now - watch.RoseAt > Together)
+        var session = Race.Session;
+        if (sample.LastLap > 0)
         {
-            // Counted, but nobody saw the line: a tow, or the car was out of sight.
-            watch.Marks |= LapMarks.Incomplete;
-            End(car, ref watch, watch.RoseAt, watch.Count, counted: true);
-            TakeStock(car, ref watch, sample);
-            (watch.Own, watch.OldTime) = (float.NaN, watch.RoseTime);
-            (watch.Begun, watch.Began, watch.From, watch.RoseAt) = (true, double.NaN, watch.RoseAt, double.NaN);
-            if (!(sample.LapFraction < 0.1f)) watch.Marks |= LapMarks.Incomplete;
+            // The same time read from the results text differs in the last digit.
+            if (!(MathF.Abs(sample.LastLap - watch.Shown) < 0.0006f)) (laps.Last, watch.ShownAt) = (sample.LastLap, Frame.SessionTime);
+            watch.Shown = sample.LastLap;
         }
-        if (watch.Waiting) Book(car, laps, ref watch, sample, now - watch.Done.EndedAt);
-        if (IsNews(sample.LastLap, watch.Shown)) laps.Last = watch.Shown = sample.LastLap;
-        if (!watch.Waiting && sample.BestLap > 0 && !(sample.BestLap >= laps.Best)) Improve(car, laps, sample.BestLap);
+        if (watch.Waiting) Book(car, laps, ref watch, sample);
+        // The game's best lap gets here with the lap itself. Only one that no lap explains was driven while we did not look.
+        if (!(sample.BestLap > 0) || sample.BestLap >= laps.Best) watch.BetterFrom = Frame.SessionTime;
+        else if (Frame.SessionTime - watch.BetterFrom > Unexplained) Improve(car, sample.BestLap);
+        if (session.IsRace && double.IsNaN(watch.FinishedAt) && (sample.Outcome == CarOutcome.Finished || watch.Done.EndedAt >= session.WonAt)) watch.FinishedAt = Frame.SessionTime;
+        (laps.RunningSince, laps.RunningMarks, laps.Finished) = (watch.Began, watch.Marks, !double.IsNaN(watch.FinishedAt));
     }
 
-    /// <summary>The same time read from the results text differs in the last digit.</summary>
-    private static bool IsNews(float time, float shown) => time > 0 && !(MathF.Abs(time - shown) < 0.0006f);
-
     /// <summary>Adds the lap that waits for its time, when everything about it is known.</summary>
-    private void Book(int car, CarLaps laps, ref Watch watch, in CarSample sample, double waited)
+    private void Book(int car, CarLaps laps, ref Watch watch, in CarSample sample)
     {
-        // After a long silence the game shows the time of a later lap.
-        var published = IsNews(sample.LastLap, watch.OldTime) && watch.Count <= watch.Done.Number;
-        if (!watch.Counted)
+        var waited = Frame.SessionTime - watch.Done.EndedAt;
+        if (watch.Count < watch.Done.Number)
         {
-            if (waited > Together) watch.Waiting = false;       // the game does not count it
+            // The game has taken it back.
+            if (waited > Patience) (watch.Waiting, watch.Done) = (false, watch.Done with { Number = laps.All is [.., var last] ? Math.Max(last.Number, watch.Count) : watch.Count });
             return;
         }
-        if (!published && waited < (float.IsNaN(watch.Own) ? WaitForAnything : WaitForTime)) return;
+        // A time from before the line must fit. After a long silence it is that of a later lap.
+        var since = watch.ShownAt - watch.Done.EndedAt;
+        var published = watch.Count == watch.Done.Number && (since >= 0 || (since > -EarlyTime && Frame.Sim != Sim.IRacing && !(MathF.Abs(watch.Shown - watch.Own) > 0.5f)));
+        if (!published && waited < (float.IsNaN(watch.Own) ? Patience : WaitForTime)) return;
         if (Race.Pits[car].Unsure && waited < LongestWait) return;
         watch.Waiting = false;
         // Two laps can take exactly the same time: then the number on show is right although it has not changed.
-        var time = published || MathF.Abs(sample.LastLap - watch.Own) < 0.1f ? sample.LastLap : watch.Own;
+        var time = published || MathF.Abs(watch.Shown - watch.Own) < 0.02f ? watch.Shown : watch.Own;
         var lap = watch.Done with { Time = time, Marks = watch.Done.Marks | PitMarks(Race.Pits[car], watch.DoneFrom, watch.Done.EndedAt) };
-        var usual = laps.Usual(lap);
-        if (time > (float.IsNaN(usual) ? float.MinNumber(laps.Best, ClassBestOf(car)) * 1.25f : usual * 1.07f)) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
+        // For a lap that does not count, for example with a corner cut, iRacing shows no time, or one that it does not take for the best.
+        var counts = Frame.Sim != Sim.IRacing || !sample.InWorld || !(time > 0) || (sample.LastLap > 0 && !(time < sample.BestLap - 0.001f));
+        if (!counts) lap = lap with { Marks = lap.Marks | LapMarks.Invalid };
+        if (laps.IsSlow(lap, float.MinNumber(laps.Best, ClassBest(Info.Driver(car)?.ClassId ?? -1)))) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
         laps.Add(lap);
         Race.Events.Add(RaceEventKind.LapCompleted, car, value: time, lap: lap.Number);
         if (!(time > 0)) return;
         laps.Last = time;
-        Improve(car, laps, time, valid: (lap.Marks & LapMarks.Invalid) == 0, tell: !Race.Session.IsRace || lap.Number > 2);
+        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0, tell: !Race.Session.IsRace || lap.Number > 2);
     }
 
-    private float ClassBestOf(int car) => ClassBest(Info.Driver(car)?.ClassId ?? -1);
-
     /// <summary>Keeps the best laps. The lap after the start is always better than the start itself: that is no news. A lap that does not count is only the driver's own best.</summary>
-    private void Improve(int car, CarLaps laps, float time, bool valid = true, bool tell = false)
+    private void Improve(int car, float time, bool valid = true, bool tell = false)
     {
         if (time is not (>= 20 and <= 2000) || Info.Driver(car) is not { } driver) return;
-        var (own, all) = (laps.Best, ClassBest(driver.ClassId));
-        if (!(time >= own)) laps.Best = time;
+        var (own, all) = (_cars[car].Best, ClassBest(driver.ClassId));
+        if (!(time >= own)) _cars[car].Best = time;
         if (!valid) return;
         if (tell && time < own) Race.Events.Add(RaceEventKind.PersonalBest, car, value: time, before: own);
         if (tell && time < all) Race.Events.Add(RaceEventKind.ClassBest, car, value: time, before: all);
@@ -393,21 +400,23 @@ public sealed class LapBook : RaceModule
         }
     }
 
+    /// <summary>How a car goes over the line: what it has on board, what came in at stops so far, laps done when stint and tyres began, what traffic has cost since the last line.</summary>
+    private readonly record struct Load(float Fuel, float Energy, float FuelIn, float EnergyIn, int StintFrom, int TyresFrom, float TrafficCost);
+
     /// <summary>What is remembered of a car from one measurement to the next.</summary>
     private struct Watch
     {
         public static readonly Watch New = new()
         {
-            SeenAt = double.NaN, Line = double.NaN, RoseAt = double.NaN, Began = double.NaN, From = double.NaN, OffFrom = double.NaN, Shown = float.NaN, Points = -1, Count = -1,
+            SeenAt = double.NaN, Line = double.NaN, RoseAt = double.NaN, Began = double.NaN, From = double.NaN, OffFrom = double.NaN, ShownAt = double.NaN, FinishedAt = double.NaN, Shown = float.NaN, Points = -1, Count = -1,
         };
 
-        public bool Known;
-        public double SeenAt;
-        /// <summary>The newest line crossing, and the moment the counter went up without one.</summary>
-        public double Line, RoseAt;
+        public bool Known, Held;
+        public double SeenAt, FinishedAt, BetterFrom;
         public int Count, Points;
-        /// <summary>The newest lap time the game has shown, and the one it showed at RoseAt.</summary>
-        public float Shown, RoseTime;
+        /// <summary>The newest lap time the game has shown.</summary>
+        public float Shown;
+        public double ShownAt;
 
         // ---- the running lap ----
         /// <summary>The car is on a lap that counts.</summary>
@@ -416,17 +425,21 @@ public sealed class LapBook : RaceModule
         public double Began, From;
         public double OffFrom;
         public LapMarks Marks;
-        public float Fuel, Energy, FuelIn, EnergyIn, Traffic;
+        public Load Load;
+        public float Traffic;
         public byte Wetness;
         public char Tyre;
-        public bool Invalid;
+        /// <summary>The half of its end that has come so far, the line or the counter, NaN when none; and how the car was at that moment.</summary>
+        public double Line, RoseAt;
+        public float RisePlace;
+        public Load EndLoad;
 
         // ---- the lap that waits for its time ----
-        /// <summary>Counted = the game's counter has gone up for it.</summary>
-        public bool Waiting, Counted;
+        public bool Waiting;
+        /// <summary>Keeps the number of the newest lap that has ended.</summary>
         public LapRecord Done;
         public double DoneFrom;
-        /// <summary>Our own time for it, and the time the game showed before it.</summary>
-        public float Own, OldTime;
+        /// <summary>Our own time for it.</summary>
+        public float Own;
     }
 }
