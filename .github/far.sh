@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L everything out/hd.png 1920 1080 14; $L everything out/wqhd.png 2560 1440 19; ls out
+mkdir -p out; rm -rf out/*; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --no-build --nologo -v q --logger "console;verbosity=normal" > out/log-$p.txt 2>&1; grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 out/log-$p.txt | cut -c1-600 | head -60; done
