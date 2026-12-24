@@ -129,8 +129,6 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
-**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Yes, do that* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many.
-
 **He never calls something better that is not proven.** Too little, too different or too much traffic is told as it is. Laps from another evening count too.
 
 **One corner:** two gears or two braking points in one corner, tested against each other in eight laps.
@@ -141,7 +139,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
 
-**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC. Ask "What does the manual say about the third spring?" and the passage stands on your screen, with its page.
+**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
 
 He gives no advice on tyre pressures.
 
@@ -160,10 +158,6 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 **Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes two or three plans with letters. The letters stay for the whole race; only the laps move. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
-
-**A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
-
-**Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 

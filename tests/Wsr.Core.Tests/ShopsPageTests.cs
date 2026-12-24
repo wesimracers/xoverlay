@@ -326,7 +326,7 @@ public sealed class ShopsPageTests : IDisposable
         // One changed click in the garage does not make it his own, but his own word does.
         evening.Load(SetupStage.Gt3("R1.sto", 2, ("Chassis/Rear/RearWingAngle", "8 degrees")));
         Assert.All(evening.View.Setups, setup => Assert.True(setup.Restricted));
-        evening.Lab.Tell([evening.View.Setups[0].Setup.Print], SetupOrigin.Own);
+        evening.Lab.Tell(evening.View.Setups[0].Setup.Print, SetupOrigin.Own);
         evening.Load(SetupStage.Gt3("R1.sto", 3, ("Chassis/Rear/RearWingAngle", "9 degrees")));
         Assert.Equal((SetupOrigin.Own, SetupOrigin.Own, SetupOrigin.Bought), (evening.View.Setups[0].Origin, evening.View.Setups[1].Origin, evening.View.Setups[^1].Origin));
     }

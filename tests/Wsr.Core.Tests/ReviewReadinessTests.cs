@@ -22,7 +22,8 @@ public sealed class ReviewReadinessTests : IDisposable
     {
         var evening = new Practice(_folder, "2026.12.16.02");
         evening.DriveLaps(0.3f);
-        Assert.Equal([NeedKind.Fuel, NeedKind.PitLane, NeedKind.Pace, NeedKind.Map, NeedKind.Steering], evening.Open);
+        // What a stop costs is known roughly for every track: the pace is worth more.
+        Assert.Equal([NeedKind.Fuel, NeedKind.Pace, NeedKind.PitLane, NeedKind.Map, NeedKind.Steering], evening.Open);
         evening.DriveLaps(3.5f);
         Assert.Equal((Trust.Estimated, 2), (evening[NeedKind.Fuel].Known.Trust, evening[NeedKind.Fuel].Known.Laps));
         evening.DriveLaps(7.5f);
