@@ -6,13 +6,13 @@ namespace Wsr.Core.Shops;
 /// <summary>The words of a name in small letters without accents, cut wherever something else than a letter or digit stands: "VRS_26S4_Nürburgring GP" gives vrs, 26s4, nurburgring and gp.</summary>
 internal static class NameWords
 {
-    /// <summary>One name that the cutting would take apart: before it, and after it.</summary>
-    private static readonly (string Written, string Word)[] Together = [("992.1", "9921"), ("992.2", "9922")], Again = [(" mx 5 ", " mx5 "), (" m hybrid ", " mhybrid ")];
+    /// <summary>One name written in several ways, which the cutting would take apart.</summary>
+    private static readonly (string Written, string Word)[] Together = [("992.1", "9921"), ("992.2", "9922"), ("mx-5", "mx5"), ("mx 5", "mx5"), ("mx_5", "mx5")];
 
     public static string[] Of(string text)
     {
-        var plain = new StringBuilder(text.Length + 2);
-        foreach (var letter in $" {text} ")
+        var plain = new StringBuilder(text.Length);
+        foreach (var letter in text)
         {
             // A Mac writes the dots of "ü" as a letter of their own.
             if (char.GetUnicodeCategory(letter) == UnicodeCategory.NonSpacingMark) continue;
@@ -25,7 +25,6 @@ internal static class NameWords
         foreach (var (written, word) in Together) plain.Replace(written, word);
         for (var i = 0; i < plain.Length; i++)
             if (!char.IsAsciiLetterOrDigit(plain[i])) plain[i] = ' ';
-        foreach (var (written, word) in Again) plain.Replace(written, word);
         return plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 

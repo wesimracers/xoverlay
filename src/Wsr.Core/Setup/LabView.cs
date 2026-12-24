@@ -21,8 +21,7 @@ internal sealed partial class PlacesJson : JsonSerializerContext;
 /// <param name="Restricted">Nothing of it goes to an AI.</param>
 /// <param name="LapsHere">Laps on this track that count.</param>
 /// <param name="Said">What the driver has said about it here last, in his own words.</param>
-/// <param name="Shop">Where it was bought, empty when nobody knows.</param>
-internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Origin, bool Restricted, int LapsHere, IReadOnlyList<FeelingNote> Said, string Shop);
+internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Origin, bool Restricted, int LapsHere, IReadOnlyList<FeelingNote> Said);
 
 /// <summary>A setup against the one that everything is compared with.</summary>
 /// <param name="Other">A race lap of the one it is compared with, from the same evenings. Never compare race laps of different results.</param>

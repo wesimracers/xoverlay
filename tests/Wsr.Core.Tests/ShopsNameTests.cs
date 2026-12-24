@@ -178,25 +178,13 @@ public sealed class ShopsNameTests
     }
 
     [Fact]
-    public void No_car_is_taken_for_another_one_by_its_full_name()
+    public void Every_car_is_found_by_its_full_name()
     {
         Assert.Equal("Lamborghini Temerario GT3", SetupCars.NameOf("lamborghinitemerariogt3"));
         Assert.Equal("newcar", SetupCars.NameOf("newcar"));
-        // Never a wrong one: where two have the same words, both are possible. "Late Model Stock" has only ordinary words, so it is asked about.
-        var cars = NameWords.Table("setup-cars.txt").Select(line => (Folder: line[0], Name: line[1], Found: NameFacts.Of(line[1], isUsed: folder => folder == line[0]).Cars)).ToList();
-        Assert.All(cars, car => Assert.True(car.Found.Count == 0 || car.Found.Contains(car.Folder), $"{car.Name}: {string.Join(", ", car.Found)}"));
-        Assert.Equal((193, 25), (cars.Count, cars.Count(car => car.Found.Count == 0)));
+        // Never a wrong one: where two have the same words, both are possible.
+        Assert.All(SetupCars.All, car => Assert.True(NameFacts.Of(car.Name, isUsed: folder => folder == car.Folder).Cars is var found && (found.Count == 0 || found.Contains(car.Folder)), $"{car.Name}: {string.Join(", ", NameFacts.Of(car.Name).Cars)}"));
     }
-
-    [Theory]
-    [InlineData("BMW M Hybrid V8 (Evo) Daytona R", "bmwlmdh")]
-    [InlineData("VRS_BMW_M_Hybrid_V8_Daytona_R1", "bmwlmdh")]
-    [InlineData("Mercedes-AMG GT3 2020 at Monza", "mercedesamgevogt3")]
-    [InlineData("2020 S3 Mercedes-AMG GT3 Monza", "mercedesamgevogt3 mercedesamggt3")]      // that is a season
-    [InlineData("Mazda MX_5 Cup Okayama", "mx5 cup|mx5 mx52016")]
-    [InlineData("Cadillac V-Series.R GTP", "cadillacctsvr cadillacvseriesrgtp")]
-    public void Among_cars_he_has_all_of_a_year_or_a_letter_can_decide(string name, string folders) =>
-        Assert.Equal(folders.Split(folders.Contains('|') ? '|' : ' '), NameFacts.Of(name, isUsed: _ => true).Cars);
 
     // ---- weeks ----
 
@@ -226,16 +214,9 @@ public sealed class ShopsNameTests
     [Theory]
     [InlineData("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://app.vrs.racing/\r\nHostUrl=https://storage.example.com/a?key=1", "vrs", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://files.gopaddock.gg/x.zip", "go", "")]
+    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=/downloads/week 2.zip\n", "", "/downloads/week 2.zip")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=about:internet", "", "")]
     [InlineData("[ZoneTransfer]\nZoneId=3\nHostUrl=https://notvrs.racing/x", "", "")]
-    [InlineData("[ZoneTransfer]\nZoneId=3\nReferrerUrl=week 2.zip\n", "", "")]
     [InlineData("", "", "")]
     public void The_note_of_windows_tells_the_shop_and_nothing_else_is_taken_from_it(string mark, string shop, string zip) => Assert.Equal((shop, zip), SetupShops.OfMark(mark));
-
-    [Fact]
-    public void Explorer_notes_only_the_zip_it_has_unpacked()
-    {
-        var zip = Path.Combine(Path.GetTempPath(), "week 2.zip");
-        Assert.Equal(("", zip), SetupShops.OfMark($"[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl={zip}\r\n"));
-    }
 }

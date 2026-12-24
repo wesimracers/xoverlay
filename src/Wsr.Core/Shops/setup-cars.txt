@@ -12,7 +12,7 @@ audir8lmsevo2gt3 | Audi R8 LMS EVO II GT3
 audir18 | Audi R18 | old
 audirs3lms | Audi RS3 LMS TCR | old
 audirs3lmsgen2 | Audi RS3 LMS Gen2 TCR
-bmwlmdh | BMW M Hybrid V8 | gtp lmdh hybrid
+bmwlmdh | BMW M Hybrid V8 | gtp lmdh
 bmwm2csr | BMW M2 CS Racing (F87) - 2020
 bmwm2g87 | BMW M2 Racing (G87)
 bmwm4evogt4 | BMW M4 G82 GT4 Evo | m4gt4
