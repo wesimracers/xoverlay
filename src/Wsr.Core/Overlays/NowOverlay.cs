@@ -417,6 +417,7 @@ public sealed class NowOverlay : Overlay
         var car = -1;
         for (var i = 0; i < race.Info.Drivers.Count; i++)
             if (race.Info.Driver(i) is { IsPaceCar: false } driver && driver.ClassId != mine?.ClassId && (car < 0 || driver.ClassSpeed > race.Info.Driver(car)!.ClassSpeed)) car = i;
-        return NowTopic.None with { Kind = NowKind.FasterBehind, Car = car, Count = 2, Seconds = 8, Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated };
+        var isFaster = !(race.Info.Driver(car)?.ClassSpeed < mine?.ClassSpeed);
+        return NowTopic.None with { Kind = isFaster ? NowKind.FasterBehind : NowKind.SlowerAhead, Car = car, Count = 2, Seconds = 8, Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated };
     }
 }
