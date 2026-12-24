@@ -19,10 +19,10 @@ internal sealed record Clip(string Text, byte[] Sound, int Rate, bool Spare)
 internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider clock)
 {
     private const int MostKept = 24, KnowsThePace = 3, MostStockings = 3;
-    /// <summary>What cannot wait, and stays as long as this voice speaks.</summary>
-    private readonly Dictionary<string, Clip> _stock = [];
     /// <summary>In seconds. Whoever is slower than this is of no use to anybody any more.</summary>
     private const double Slow = 15, SlowWhenChecked = 30, RestAfterFault = 60;
+    /// <summary>What cannot wait, and stays as long as this voice speaks.</summary>
+    private readonly Dictionary<string, Clip> _stock = [];
     private readonly Dictionary<string, Clip> _kept = [];
     private readonly Queue<string> _order = new();
     private readonly Language _language = Languages.Parse(setup.Settings.Language);

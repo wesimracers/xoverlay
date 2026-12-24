@@ -69,6 +69,59 @@ public sealed class MemoryPageTests : IDisposable
     }
 
     [Fact]
+    public void What_the_engineer_has_written_stands_with_its_race_and_goes_with_it()
+    {
+        var memory = Memory();
+        var race = memory.History.All[0] with { Numbers = ["Watkins Glen/261224-203015.json"] };
+        memory.History.Add(race);
+        Directory.CreateDirectory(Path.Combine(_folder, "summaries", "Watkins Glen"));
+        File.WriteAllText(Path.Combine(_folder, "summaries", race.Numbers[0]), "{}");
+        memory.KeepSummary(race, "Watkins Glen, Porsche 911 GT3 R\n2026-12-24 20:30, Race, P3\n\nWhat was good\nFrom P7 to P3.\n\nFor next time\nBegin in turn 5.\n");
+        var window = new Window(memory);
+        Assert.True(window.Shows("What was good") && window.Shows("From P7 to P3.") && window.Shows("Begin in turn 5."));
+        Assert.True(window.Shows("With a key you can ask him."));
+        // Where and when stands on the page already.
+        Assert.False(window.Shows("2026-12-24 20:30, Race, P3"));
+        window.Click("Sebring");
+        Assert.False(window.Shows("What was good"));
+        window.Click("Watkins Glen");
+        window.Click("Erase this session");
+        window.Click("Erase for good");
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries", "Watkins Glen")));
+    }
+
+    [Fact]
+    public void A_question_about_a_race_is_asked_with_enter_or_the_button_and_never_twice()
+    {
+        const string hint = "Where did I lose the most?";
+        var window = new Window(Memory());
+        Assert.False(window.Shows(hint));
+        window.Questions.Missing = "";
+        window.Send(default);
+        window.Click(hint);
+        window.Type("Why P3?");
+        Assert.Equal(new RaceAnswer("Why P3?", ""), Assert.Single(window.Questions.Answers));
+        Assert.True(window.Shows("Why P3?") && window.Shows("One moment."));
+        Assert.Equal(0.2, window.RefreshEvery);
+        // He still thinks. The next question can be written, but not asked.
+        window.Click(hint);
+        window.Type("And lap 12?");
+        Assert.Single(window.Questions.Answers);
+        window.Questions.Answers[0] = new RaceAnswer("Why P3?", "Pace, 78 s.");
+        window.Send(default);
+        Assert.True(window.Shows("Pace, 78 s."));
+        window.Click("Ask");
+        Assert.Equal("And lap 12?", window.Questions.Answers[1].Question);
+        // Leaving the box asks nothing.
+        window.Questions.Answers[1] = new RaceAnswer("And lap 12?", "1:42.5.");
+        window.Send(default);
+        window.Click(hint);
+        window.Send(new UiEvent(UiEventKind.Letter, Letter: 'x'));
+        window.Click("Your sessions");
+        Assert.Equal(2, window.Questions.Answers.Count);
+    }
+
+    [Fact]
     public void A_word_is_no_iracing_number()
     {
         var window = new Window(Memory());
@@ -229,7 +282,9 @@ public sealed class MemoryPageTests : IDisposable
 
         private static int Middle(Box box) => box.Y + (box.Height / 2);
 
-        public T Service<T>() where T : class => (T)(object)Memory;
+        /// <summary>Who answers questions about a race. Nobody, until a test says otherwise.</summary>
+        public Desk Questions { get; } = new();
+        public T Service<T>() where T : class => Questions as T ?? (T)(object)Memory;
         public void Save(bool sameStep = false) { }
         public void Undo() { }
         public void Do(AppCommand command) { }
@@ -238,5 +293,13 @@ public sealed class MemoryPageTests : IDisposable
         public void OpenLink(string address) { }
         public string? PickFile(string title, string filter) => null;
         public string? PickFolder(string title) => null;
+    }
+
+    private sealed class Desk : IRaceQuestions
+    {
+        public string Missing { get; set; } = "With a key you can ask him.";
+        public List<RaceAnswer> Answers { get; } = [];
+        public IReadOnlyList<RaceAnswer> About(string session) => Answers;
+        public void Ask(SessionRecord session, string question) => Answers.Add(new RaceAnswer(question, ""));
     }
 }
