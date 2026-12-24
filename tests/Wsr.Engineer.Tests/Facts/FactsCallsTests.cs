@@ -213,6 +213,26 @@ public sealed class FactsCallsTests
 
     private static readonly DemoScript Small = DemoScript.Dry with { Field = [(DemoScript.Gtp, 7), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 10)], Player = 3 };
 
+    /// <summary>He gets out while the engineer looks at the window, and a car leaves the session between two frames.</summary>
+    [Fact]
+    public void Without_a_driver_and_with_cars_that_are_gone_nothing_breaks()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 4)], Player = 2, RaceSeconds = 1800 }).WithoutStrategist();
+        foreach (var hasDriver in new[] { true, false })
+        {
+            if (!hasDriver) play.Twist = frame => frame.PlayerIndex = -1;
+            play.To(play.Truth.Time + 600);
+            FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(12, 40, float.NaN, 'D')] });
+            FactsRace.Plant(play.Race.Strategy, "Window", (3, 12));
+            foreach (var call in Phrases.Calls)
+                foreach (var car in new[] { -1, 3, 60, Frame.MaxCars, 5000 })
+                {
+                    using var json = System.Text.Json.JsonDocument.Parse(play.For(call, new CallSubject(car, Event: new RaceEvent { Car = car })).ToJson());
+                    Assert.False(!hasDriver && json.RootElement.TryGetProperty("me", out _), $"{call} speaks of a driver who is not there");
+                }
+        }
+    }
+
     /// <summary>A race in which everything happens that a game can show: flags, a yellow, a car that stands, a slippery stretch, a place that catches people, low sun, a crooked stop.</summary>
     [Fact]
     public void A_race_in_iRacing_full_of_trouble()

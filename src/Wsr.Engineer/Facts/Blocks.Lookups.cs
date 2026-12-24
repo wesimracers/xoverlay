@@ -365,7 +365,7 @@ internal sealed partial class Blocks
     {
         const float much = 0.25f, worthIt = 1;
         Sheet.Block("bill");
-        if (car < 0 || !HasMe || race.Info.Driver(race.Me) is not { } me) return;
+        if (!HasMe || race.Info.Driver(race.Me) is not { } me || race.Info.Driver(car) is null) return;
         if (RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) is not { } bill || !(MathF.Abs(bill.Gap) >= worthIt)) return;
         if (bill.Gap < 0)
         {

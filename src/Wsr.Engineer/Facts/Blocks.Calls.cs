@@ -290,6 +290,7 @@ internal sealed partial class Blocks
             Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
         }
         Stop();
+        if (!HasRace) return;
         // Open is it from its first lap on, and "any time" is more than one lap.
         var (first, last) = race.Strategy.Window;
         if ((call == "window.open" && !(Mine.Lap >= first && Mine.Lap <= last)) || (call == "window.any" && last <= first)) Sheet.Drop("stop.to_lap");
