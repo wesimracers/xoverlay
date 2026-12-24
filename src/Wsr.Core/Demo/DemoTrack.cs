@@ -98,8 +98,12 @@ public sealed class DemoTrack
 
     public float At(float[] values, float fraction)
     {
-        var place = (fraction - MathF.Floor(fraction)) * Points;
-        var index = (int)place % Points;
-        return values[index] + ((values[(index + 1) % Points] - values[index]) * (place - MathF.Floor(place)));
+        if (fraction is < 0 or >= 1) fraction -= MathF.Floor(fraction);
+        var place = fraction * Points;
+        var index = (int)place;
+        var between = place - index;
+        if (index == Points) index = 0;
+        var next = index + 1 == Points ? 0 : index + 1;
+        return values[index] + ((values[next] - values[index]) * between);
     }
 }

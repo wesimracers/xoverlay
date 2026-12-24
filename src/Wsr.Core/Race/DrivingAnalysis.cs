@@ -207,8 +207,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
             _steeringSet = known.Steering ?? "";
             if (known.RearSlip?.Length == _rearSlip.Length) _rearSlip = [.. known.RearSlip];
             (_dry, _wet) = (new DrivingTyreCurve(known.DryCount, known.DryForce), new DrivingTyreCurve(known.WetCount, known.WetForce));
-            // New tyres may have come with a new version of the game.
-            if (known.GameBuild != Info.GameBuild)
+            // New tyres may have come with it.
+            if (GameUpdate.Between(Info.Sim, known.GameBuild, Info.GameBuild))
             {
                 _dry.Doubt();
                 _wet.Doubt();
