@@ -144,7 +144,7 @@ public abstract class Speaker
             FactKind.Celsius or FactKind.Angle => Decimal(value, 1, Degree),
             FactKind.Metres => value >= 1000 ? Decimal(value / 1000, 1, Kilometre) : Decimal(value, value < 10 ? 1 : 0, Metre),
             FactKind.Millimetres => Decimal(value, 1, Millimetre),
-            FactKind.Points => Decimal(value, 2, Point), // LMU gives a quarter of a point for track limits
+            FactKind.Points => Count((long)value, Point),
             FactKind.Count => Meaning.CountedBy(fact.Path) switch
             {
                 Counted.Laps => Count((long)value, Lap),

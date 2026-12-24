@@ -1,4 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30
-for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$|MethodBaseInvoker" | cut -c1-500 | tail -40; done; true
+dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~Cockpit|FullyQualifiedName~GapTests" 2>&1 | grep -E "\[[0-9]+ s\]|\[[0-9]+ m|Total|Passed:|Failed" | sort -t[ -k2 -rn | head -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~PanelTests" 2>&1 | grep -E "\[|Total|Passed:|Failed" | head
