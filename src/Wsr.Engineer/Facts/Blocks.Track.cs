@@ -45,19 +45,17 @@ internal sealed partial class Blocks
     private void Forecast()
     {
         const float likely = 0.5f, dry = 0.2f;
-        const double old = 1800;
-        var (points, now) = (race.Weather.Forecast, Frame.SessionTime);
-        if (points.Count == 0) return;
-        var isOld = points[0].FromDriver && race.Now - race.Weather.ForecastAt > old;
-        foreach (var point in points)
+        var (points, now, trust) = (race.Weather.Forecast, Frame.SessionTime, race.Weather.ForecastTrust);
+        if (trust == Trust.Unknown) return;
+        if (!float.IsNaN(race.Weather.RainIn))
         {
-            if (!(point.Chance >= likely) || !(point.To > now)) continue;
-            if (!race.Weather.Raining) Put("rain_in", (float)Math.Max(0, point.From - now), FactKind.Minutes, 0, isOld ? Trust.Old : Trust.Estimated, (float)(race.Now - race.Weather.ForecastAt));
-            Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
+            var age = (float)(race.Now - race.Weather.ForecastAt);
+            if (!race.Weather.Raining) Put("rain_in", race.Weather.RainIn, FactKind.Minutes, 0, trust, age);
+            Put("rain_chance", points.First(point => point.Chance >= likely && point.To > now).Chance, FactKind.Share, 0, trust, age);
             return;
         }
         // Only when it speaks of the whole rest of the session.
-        if (!isOld && points.All(point => point.Chance < dry) && points[^1].To - now >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft)) Sheet.Word("forecast", "dry");
+        if (trust != Trust.Old && points.All(point => point.Chance < dry) && points[^1].To - now >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft)) Sheet.Word("forecast", "dry");
     }
 
     // ---- places ----
@@ -112,21 +110,11 @@ internal sealed partial class Blocks
         if (!(weather.SunHeight > 0) || !(weather.SunHeight < low)) return;
         foreach (var corner in race.Track.Corners)
         {
-            var off = DirectionAt(corner.BrakingStart) - weather.SunFrom;
-            if (MathF.Abs(off - (MathF.Round(off / MathF.Tau) * MathF.Tau)) >= ahead) continue;
+            var off = race.Track.DirectionAt(corner.BrakingStart) - weather.SunFrom;
+            if (float.IsNaN(off) || MathF.Abs(off - (MathF.Round(off / MathF.Tau) * MathF.Tau)) >= ahead) continue;
             At("where", corner.Apex);
             return;
         }
-    }
-
-    /// <summary>Which way the track goes here, clockwise from north, NaN until the outline is known.</summary>
-    private float DirectionAt(float fraction)
-    {
-        var outline = race.Track.Outline;
-        if (outline.Count == 0) return float.NaN;
-        var at = (int)(fraction * outline.Count) % outline.Count;
-        var (from, to) = (outline[at], outline[(at + 1) % outline.Count]);
-        return MathF.Atan2(to.X - from.X, to.Y - from.Y);
     }
 
     // ---- driving ----
@@ -143,5 +131,16 @@ internal sealed partial class Blocks
         if (found is null) return;
         At("where", PlaceOf(found.Corner));
         Put("lost", found.TypicalLoss, FactKind.Seconds, 1);
+        if (race.Driving.BestAndUsual(found.Corner) is var (best, usual)) WhatHeDoesBetterAtHisBest(best, usual);
+    }
+
+    /// <summary>The first thing in the corner that is another one in his own best pass: he has done it already, so he can.</summary>
+    private void WhatHeDoesBetterAtHisBest(CornerPass best, CornerPass usual)
+    {
+        const float step = 5, most = 15, slower = 1, laterOnThrottle = 8;
+        var later = MathF.Min(most, MathF.Floor((usual.BrakePoint - best.BrakePoint) / step) * step);
+        if (later >= step) Put("brake_later", later, FactKind.Metres);
+        else if (best.ApexSpeed - usual.ApexSpeed >= slower) Sheet.Word("phase", "middle");
+        else if (usual.ThrottlePoint - best.ThrottlePoint >= laterOnThrottle) Sheet.Word("phase", "exit");
     }
 }

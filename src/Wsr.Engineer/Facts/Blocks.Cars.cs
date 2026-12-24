@@ -251,7 +251,8 @@ internal sealed partial class Blocks
     /// <summary>One car or a group that the driver will meet.</summary>
     public void Traffic(in TrafficItem item)
     {
-        Identity(item.Car, withClass: true);
+        // "Three GTPs" when one of them is an LMP2 would be wrong.
+        Identity(item.Car, withClass: !item.Mixed);
         Put("gap", item.Seconds, FactKind.Seconds, 1);
         Meeting(item);
     }
@@ -259,6 +260,7 @@ internal sealed partial class Blocks
     private void Meeting(in TrafficItem item)
     {
         if (item.GroupSize > 1) Sheet.Add("cars", item.GroupSize, FactKind.Count);
+        Yes("of_several_classes", item.Mixed);
         if (!float.IsNaN(item.MeetsIn)) Sheet.Word("gap_trend", "closing");
         Put("meets_in", item.MeetsIn, FactKind.Seconds, 0, Trust.Estimated);
         if (item.PlaceSure) At("meets_where", item.MeetsAt);
