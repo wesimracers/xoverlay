@@ -146,7 +146,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = After(ReviewStage.Race() with { Bills = [], Calls = [], Smoothness = null });
         Assert.True(stage.Shows("P4"));
-        Assert.True(stage.Shows("Too short to say where the time went."));
+        Assert.True(stage.Shows("I have seen too little of this race."));
         Assert.False(stage.Shows("Your engineer"));
         Assert.False(stage.Shows("Did the game run smoothly?"));
     }
