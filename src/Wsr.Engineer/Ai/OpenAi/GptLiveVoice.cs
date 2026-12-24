@@ -60,15 +60,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
         json.WriteNumber("rate", 24_000);
         json.WriteEndObject();
         json.WriteStartObject("output");
-        var voice = OpenAiModels.VoiceFor(request.Voice, request.Language);
-        if (voice.StartsWith("voice_", StringComparison.Ordinal))
-        {
-            // One the driver designed at OpenAI.
-            json.WriteStartObject("voice");
-            json.WriteString("id", voice);
-            json.WriteEndObject();
-        }
-        else json.WriteString("voice", voice);
+        json.WriteString("voice", OpenAiModels.VoiceFor(request.Voice, request.Language));
         json.WriteEndObject();
         json.WriteEndObject();
         json.WriteString("speech_eagerness", "medium");

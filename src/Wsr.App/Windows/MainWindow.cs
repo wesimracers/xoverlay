@@ -186,7 +186,12 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     private void TellScreenReader(UiNode[] nodes)
     {
-        ScreenReader.Show(new ScreenReader.Picture(Handle, nodes, _ui.Focused, _editor?.Handle ?? 0, _editor?.Id ?? 0));
+        if (_editor is { Handle: not 0 } editor && Array.Find(nodes, node => node.Id == editor.Id) is { } box)
+        {
+            editor.Name(box);
+            nodes = Array.FindAll(nodes, node => node != box);
+        }
+        ScreenReader.Show(new ScreenReader.Picture(Handle, nodes, _ui.Focused));
         if (_ui.Message != _said && _ui.Message.Length > 0) ScreenReader.Say(_ui.Message);
         _said = _ui.Message;
     }
