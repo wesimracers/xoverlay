@@ -201,6 +201,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     private void Publish(double now)
     {
+        Log.Info($"worst step {_worstStep:0.000}");
         _nextStatus = now + 1;
         var info = _race.Info;
         _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,

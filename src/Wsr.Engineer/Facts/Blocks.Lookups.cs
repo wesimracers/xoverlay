@@ -345,45 +345,37 @@ internal sealed partial class Blocks
         Bill(car);
     }
 
+    /// <summary>What the time between the driver and another car is made of since the green flag. It tells where, never why.</summary>
     private void Bill(int car)
     {
-        if (BillAgainst(car) is { } bill) EveryLine(Sheet, bill, Bare(NumberOf(car)));
-    }
-
-    private RaceBill? BillAgainst(int car) =>
-        race.Info.Driver(race.Me) is { } me ? RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) : null;
-
-    /// <summary>What the time between the driver and another car is made of since the green flag. It tells where, never why.</summary>
-    internal static void EveryLine(FactSheet sheet, RaceBill bill, string number)
-    {
         const float worthIt = 0.5f;
-        sheet.Block("bill_" + number).Word("is", "where the time against him was lost or won since the green flag").Add("up_to_lap", bill.Laps, FactKind.LapNumber);
+        if (race.Info.Driver(race.Me) is not { } me) return;
+        var bill = RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId));
+        if (bill is null) return;
+        Sheet.Block("bill_" + Bare(NumberOf(car))).Word("is", "where the time against him was lost or won since the green flag").Add("up_to_lap", bill.Laps, FactKind.LapNumber);
         foreach (var line in bill.Lines.Where(line => MathF.Abs(line.Seconds) >= worthIt).OrderBy(line => line.IsEstimate).ThenByDescending(line => MathF.Abs(line.Seconds)))
-            sheet.Add($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
-    }
-
-    private void BillAfterTheFlag(int car)
-    {
-        Sheet.Block("bill");
-        if (HasMe && race.Info.Driver(car) is not null && BillAgainst(car) is { } bill) InTwoNumbers(Sheet, bill, hasWon: race.Frame.PlayerCar.ClassPosition == 1);
+            Put($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
     }
 
     /// <summary>
     /// The race in two numbers: the time to the winner of the class (or to the second, for the winner), and where most of it was lost.
     /// Nothing when too many laps are missing to say so, or when it was lost where a driver can do nothing about it.
     /// </summary>
-    internal static void InTwoNumbers(FactSheet sheet, RaceBill bill, bool hasWon)
+    private void BillAfterTheFlag(int car)
     {
         const float much = 0.25f, worthIt = 1;
-        if (!(MathF.Abs(bill.Gap) >= worthIt)) return;
+        Sheet.Block("bill");
+        if (!HasMe || race.Info.Driver(race.Me) is not { } me || race.Info.Driver(car) is null) return;
+        if (RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) is not { } bill || !(MathF.Abs(bill.Gap) >= worthIt)) return;
         if (bill.Gap < 0)
         {
-            if (hasWon) sheet.Add("won_by", -bill.Gap, FactKind.Seconds);
+            if (race.Standings.PlaceOf(race.Me) == 1) Put("won_by", -bill.Gap, FactKind.Seconds, 0);
             return;
         }
         var (unseen, most) = (bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen), bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds));
         if (Math.Max(unseen.MyCount, unseen.TheirCount) > bill.Laps * much || !(most.Seconds >= worthIt) || most.Part is BillPart.LapToLap or BillPart.Yellow or BillPart.NotSeen) return;
-        sheet.Add("behind", bill.Gap, FactKind.Seconds).Add($"lost_{WordFor(most.Part)}", most.Seconds, FactKind.Seconds);
+        Put("behind", bill.Gap, FactKind.Seconds, 0);
+        Put($"lost_{WordFor(most.Part)}", most.Seconds, FactKind.Seconds, 0);
     }
 
     private static string WordFor(BillPart part) => part switch

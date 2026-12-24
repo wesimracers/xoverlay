@@ -80,7 +80,7 @@ internal static class SetupDifference
         var meaning = line.Meaning;
         var isReading = meaning.Kind == LineKind.Reading;
         var facts = FactsOf(line, car);
-        var change = new SettingChange(line.Path, meaning.Name, meaning.Id, one?.Text ?? "", two?.Text ?? "", float.NaN, isReading) { Area = meaning.Area };
+        var change = new SettingChange(line.Path, meaning.Name, meaning.Id, one?.Text ?? "", two?.Text ?? "", float.NaN, isReading);
         if (isReading || one is null || two is null) return change;
         var difference = one.Unit == two.Unit ? two.Number - one.Number : float.NaN;
         var step = StepOf(line, facts, learned);

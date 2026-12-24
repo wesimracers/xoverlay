@@ -47,8 +47,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn);
     private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false);
-    private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. DeepTools, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
-    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
+    private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. setup.Knows.LookUps, Forms.Remind, Forms.Forecast, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
+    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, Forms.Remind, Forms.Forecast];
 
     /// <summary>The driver has begun to talk: whoever will answer can get ready.</summary>
     public async Task WarmUpAsync(Story story, CancellationToken stop)
@@ -171,7 +171,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <returns>The answers, and whether there was nothing but forms that were taken.</returns>
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
-        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or PassOn
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or PassOn
             ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
@@ -202,9 +202,6 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 race.Weather.Take(forecast);
                 inquiry.Forecast(race, before);
                 return "";
-            case Forms.SetupName:
-                if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, out why) is not { } words) return why;
-                return direct(new Heard(HeardKind.Unsure) { Car = words }, race) ? "" : "The app cannot do anything with that now. Answer him yourself, with get_setup.";
             default: return "Nobody else is there. Answer with what the data shows.";
         }
     }

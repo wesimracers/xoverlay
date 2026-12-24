@@ -1,6 +1,5 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
-using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -12,7 +11,7 @@ using Wsr.Core.Util;
 namespace Wsr.Tests;
 
 /// <summary>The app for pages without Windows, game or internet. A test fills in what the page shall see.</summary>
-internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IRaceQuestions, IPlanSignIn, ISecretStore, IQuietList
+internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList
 {
     private readonly SettingsStore _store = new(Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"));
 
@@ -61,11 +60,6 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public string KeyNote(string service) => "";
     public int Hellos { get; private set; }
     public void SayHello() => Hellos++;
-
-    public string Missing { get; set; } = "With a key for an AI you can ask him about any lap, stop or rival.";
-    public List<RaceAnswer> Answers { get; } = [];
-    public IReadOnlyList<RaceAnswer> About(string session) => Answers;
-    public void Ask(SessionRecord session, string question) => Answers.Add(new RaceAnswer(question, ""));
 
     public bool SignedIn { get; set; }
     public string Note { get; set; } = "";
