@@ -84,13 +84,7 @@ public sealed class WebPagesTests
                 letters[tank].Add(await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}")));
             }
         }
-        for (var i = 0; i < letters[0].Count; i++)
-        {
-            var (one, other) = (letters[0][i], letters[1][i]);
-            if (one == other) continue;
-            var at = Enumerable.Range(0, Math.Min(one.Length, other.Length)).First(k => one[k] != other[k]);
-            Assert.Fail($"WHERE {i} at {at}: {one[..Math.Min(80, one.Length)]} ... {one[Math.Max(0, at - 260)..Math.Min(one.Length, at + 60)]} ||||| {other[Math.Max(0, at - 260)..Math.Min(other.Length, at + 60)]}");
-        }
+        Assert.Equal(letters[0], letters[1]);
 
         static void SaveFuel(PlayerSample player)
         {

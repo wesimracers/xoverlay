@@ -132,9 +132,7 @@ internal sealed partial class Blocks
         var plan = race.Strategy.PlanOf(car);
         if (plan.EnergyLaps >= 0) Put("energy_left", plan.EnergyLaps, FactKind.Laps, 1);
         if (plan.Trust == Trust.Unknown) return;
-        // Whoever misses less than that of a tank stretches it and drives on.
-        const float stretched = 0.15f;
-        var left = plan.StopsOwed > 0 ? Math.Max(1, MathF.Ceiling(plan.StopsOwed - stretched)) : 0;
+        var left = MathF.Round(plan.StopsOwed);
         Put("stops_left", left, FactKind.Count, 0, Trust.Estimated);
         if (!(left <= 0)) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
         Yes("saving_fuel", plan.SavingFuel);
