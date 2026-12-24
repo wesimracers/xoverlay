@@ -66,12 +66,12 @@ internal static class Forms
         why = "";
         var (name, when, least, most, unit) = Kinds.FirstOrDefault(kind => Same(kind.Name, root.Text("when")));
         if (name is null) return Wrong("There is no such kind of reminder.", out why);
-        var number = Number(root.At("number"));
+        var number = (float)root.Amount("number");
         if (!(number >= least && number <= most) && unit.Length > 0) return Wrong($"\"number\" must be {least} to {most}: {unit}.", out why);
         var side = Sides.FirstOrDefault(side => Same(side.Name, root.Text("car"))).Side;
         var topic = Topics.FirstOrDefault(topic => Same(topic, root.Text("tell"))) ?? "";
         var words = Clean(root.Text("words"));
-        var laps = Math.Clamp((int)root.Number("for_laps"), 0, 200);
+        var laps = root.Amount("for_laps") is > 0 and var ends ? (int)Math.Min(ends, 200) : 0;
         if (when is not (OrderWhen.OnLap or OrderWhen.InLaps or OrderWhen.InMinutes or OrderWhen.AtTurn or OrderWhen.EveryLaps)) words = "";
         if (when == OrderWhen.EveryLaps && topic.Length == 0 && words.Length == 0) return Wrong("Say what he wants to hear: \"tell\" or \"words\".", out why);
         if (when is not (OrderWhen.GapUnder or OrderWhen.GapOver or OrderWhen.RivalPits)) side = SideOf(topic);
@@ -89,16 +89,16 @@ internal static class Forms
         var points = new List<RainPoint>();
         foreach (var period in root.List("periods").Take(MostPeriods))
         {
-            var (from, to, chance) = (period.Number("from_min"), period.Number("to_min"), period.Number("chance_pct"));
-            if (from is < 0 or > OneDay || to > OneDay || chance is < 0 or > 100) return Wrong("Minutes must be 0 to 1440 from now, the chance 0 to 100.", out why, (IReadOnlyList<RainPoint>?)null);
+            var (from, to, chance) = (period.Amount("from_min"), period.Amount("to_min"), period.Amount("chance_pct"));
+            if (from is not (>= 0 and <= OneDay) || to > OneDay || chance is not (>= 0 and <= 100)) return Wrong("\"from_min\" must be 0 to 1440 minutes from now, \"chance_pct\" 0 to 100.", out why, (IReadOnlyList<RainPoint>?)null);
             var rain = Rains.LastOrDefault(rain => Same(rain.Name, period.Text("rain")), Rains[^1]).Strength;
             if (rain == 0) chance = 0;
-            points.Add(new RainPoint(now + (from * 60), to > from ? now + (to * 60) : double.NaN, chance / 100f, chance == 0 ? 0 : rain, FromDriver: true));
+            points.Add(new RainPoint(now + (from * 60), to > from ? now + (to * 60) : double.NaN, (float)(chance / 100), chance == 0 ? 0 : rain, FromDriver: true));
         }
         points.Sort((one, other) => one.From.CompareTo(other.From));
         // What has no end lasts until the next period begins, the last one for half an hour.
         for (var i = 0; i < points.Count; i++)
-            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + 1800 };
+            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + RainPoint.Assumed };
         return points;
     }
 
@@ -112,8 +112,6 @@ internal static class Forms
 
     /// <summary>Some brains change capitals, or write a line for a space.</summary>
     private static bool Same(string ours, string theirs) => string.Equals(ours.Replace('-', '_'), theirs.Trim().Replace('-', '_').Replace(' ', '_'), StringComparison.OrdinalIgnoreCase);
-
-    private static float Number(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out var number) ? number : float.NaN;
 
     /// <summary>His words are spoken later: letters, digits and pauses, nothing that a voice takes for something else.</summary>
     private static string Clean(string words)
