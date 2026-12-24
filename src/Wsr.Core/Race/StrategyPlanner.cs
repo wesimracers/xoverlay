@@ -108,7 +108,7 @@ internal sealed class StrategyPlanner
     public bool Counted { get; private set; }
 
     /// <param name="counts">Looks for the best way with 0 to so many stops, each for itself; 0 = any number.</param>
-    /// <param name="shorter">The race may also be up to so many laps shorter: <see cref="Best"/> can be asked for that too.</param>
+    /// <param name="shorter">The race may also be up to so many laps shorter: <see cref="Best"/> can be asked for that too. What a kind of tyre costs lap by lap is then as many laps off.</param>
     public void Solve(StintProblem problem, int counts, int shorter = 0)
     {
         (_problem, _shorter, _laps) = (problem, shorter, Math.Min(problem.Laps, Horizon));

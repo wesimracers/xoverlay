@@ -113,18 +113,21 @@ public readonly record struct RivalPlan(int Car, float LapsUntilStop, float Stop
 /// </summary>
 public sealed partial class StrategyDesk : RaceModule
 {
-    /// <summary>Seconds between two looks at the field, and between two runs of the search: one lap brings several reasons to think again.</summary>
-    private const double LookEvery = 2, RunEvery = 2, WhileUnknown = 15;
+    /// <summary>
+    /// Seconds between two looks at the field and two runs of the search. One lap brings several reasons to think again, and at the line
+    /// the length of the race is known a moment after the lap: so he waits until everything has settled, and says one thing instead of three.
+    /// </summary>
+    private const double LookEvery = 2, RunEvery = 5, Settles = 1, WhileUnknown = 15;
     private readonly StrategyPits _pits;
     private readonly StrategyField _field;
     private readonly StrategyBrain _brain = new();
     private readonly StrategySaving _saving;
     private AgreedPlan[] _agreed = [];
     private GoalWish _wish;
-    private double _nextLook, _lastRun;
+    private double _nextLook, _lastRun, _dueAt;
     private long _seen;
     private int _lap, _total, _safe, _yellows, _made, _stopLap;
-    private bool _due, _running, _begun;
+    private bool _running, _begun;
 
     public StrategyDesk(RaceState race) : base(race)
     {
@@ -165,7 +168,7 @@ public sealed partial class StrategyDesk : RaceModule
     /// </summary>
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
-    public int NetPosition => _field.NetPosition;
+    public int NetPosition { get; private set; }
     /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race: nobody can know then.</summary>
     public IReadOnlyList<float> PlaceChances { get; private set; } = [];
     /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
@@ -226,8 +229,8 @@ public sealed partial class StrategyDesk : RaceModule
         _field.Reset();
         _saving.Reset();
         _sun.Clear();
-        (_agreed, _input, _nextLook, _lastRun, _seen, _sunSeen) = ([], null, 0, 0, Race.Events.LastNumber, double.NegativeInfinity);
-        (_lap, _total, _safe, _yellows, _made, _stopLap, _due, _running, _begun) = (-1, -1, -1, 0, -1, -1, false, false, false);
+        (_agreed, _input, _nextLook, _lastRun, _dueAt, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
+        (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (-1, -1, -1, 0, -1, -1, false, false);
         (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
         Take(new StrategyAnswer());
     }
@@ -260,7 +263,8 @@ public sealed partial class StrategyDesk : RaceModule
             PitLoss = me >= 0 && (Race.Fuel.Available || Info.PlayerCar.TankLitres > 0) ? new Reading(_pits.Loss(_pits.FullStop), _pits.Trust) : Reading.Unknown;
             _field.Look();
             WatchSun();
-            if (Race.Finish.LapsTotal != _total || Race.Finish.LapsTotalSafe != _safe) (_total, _safe, _due) = (Race.Finish.LapsTotal, Race.Finish.LapsTotalSafe, true);
+            if (Race.Finish.LapsTotal != _total || Race.Finish.LapsTotalSafe != _safe) ThinkAgain();
+            (_total, _safe) = (Race.Finish.LapsTotal, Race.Finish.LapsTotalSafe);
         }
         if (me < 0) return;
         // Under a yellow and while the track changes nobody can know how hard to drive: the word goes at once, not with the next lap.
@@ -297,22 +301,28 @@ public sealed partial class StrategyDesk : RaceModule
                 case RaceEventKind.PitExited when Race.Pits[news.Car].Stops is [.., var stop] && stop.StandSeconds.Equals(news.Before):
                     var stops = Race.Pits[news.Car].Stops;
                     _pits.TakeStop(news.Car, stop, _field.TakeStop(news.Car, stop, stop.Lap - (stops.Length > 1 ? stops[^2].Lap : 0)));
-                    _due |= isMine || Race.SameClass(news.Car, Race.Me);
+                    if (isMine || Race.SameClass(news.Car, Race.Me)) ThinkAgain();
                     break;
                 case RaceEventKind.LapCompleted:
                     if ((Race.Laps[news.Car].All[^1].Marks & LapMarks.Out) != 0) _pits.TakeOutLap(news.Car);
                     if (Race.Session is { IsRace: true, Racing: true }) _field.TakeLap(news.Car, news.Lap);
-                    if (isMine) _saving.TakeLap(Race.Laps[news.Car].All[^1]);
-                    _due |= isMine;
+                    if (!isMine) break;
+                    _saving.TakeLap(Race.Laps[news.Car].All[^1]);
+                    ThinkAgain();
                     break;
                 case RaceEventKind.LapAnalysed: _saving.TakeDriving(Race.Driving.LastLap); break;
-                case RaceEventKind.CautionStarted: (_yellows, _due) = (_yellows + 1, true); break;
+                case RaceEventKind.CautionStarted:
+                    _yellows++;
+                    ThinkAgain();
+                    break;
                 case RaceEventKind.PenaltyGiven or RaceEventKind.PenaltyServed when isMine:
                 case RaceEventKind.PitEntered or RaceEventKind.Retired when Race.SameClass(news.Car, Race.Me):
-                case RaceEventKind.GreenFlag or RaceEventKind.CautionEnded or RaceEventKind.WetnessChanged or RaceEventKind.RainStarted or RaceEventKind.RainStopped or RaceEventKind.CrossoverNear: _due = true; break;
+                case RaceEventKind.GreenFlag or RaceEventKind.CautionEnded or RaceEventKind.WetnessChanged or RaceEventKind.RainStarted or RaceEventKind.RainStopped or RaceEventKind.CrossoverNear: ThinkAgain(); break;
             }
         }
     }
+
+    private void ThinkAgain() => _dueAt = double.IsNaN(_dueAt) ? Race.Now + Settles : _dueAt;
 
     /// <summary>Once per lap at the line, and when something important has happened. Not before the car is out of the pits and its stop is counted: until then that stop is still in the plan.</summary>
     private void Think(int me)
@@ -326,14 +336,17 @@ public sealed partial class StrategyDesk : RaceModule
         var lap = Frame.PlayerCar.Lap;
         // The counter of a game can go wild for a moment.
         if (lap < _lap - 1) return;
-        if (lap != _lap) (_lap, _due) = (lap, true);
-        if (_running || !(_due || (Plan is null && Race.Now - _lastRun > WhileUnknown)) || Race.Now - _lastRun < RunEvery) return;
-        (_due, _lastRun) = (false, Race.Now);
-        if (LookAround() is not { } input)
-        {
-            Take(new StrategyAnswer());
-            return;
-        }
+        if (lap != _lap) ThinkAgain();
+        _lap = lap;
+        if (_running || Race.Now - _lastRun < RunEvery || !(Race.Now >= _dueAt || (Plan is null && Race.Now - _lastRun > WhileUnknown))) return;
+        (_dueAt, _lastRun) = (double.NaN, Race.Now);
+        if (LookAround() is { } input) Ask(input);
+        else Take(new StrategyAnswer());
+    }
+
+    /// <summary>Apart from <see cref="Think"/>: what the worker is given would else be made on every frame.</summary>
+    private void Ask(StrategyInput input)
+    {
         _running = true;
         Race.InBackground(() => _brain.Solve(input), answer =>
         {
@@ -356,6 +369,7 @@ public sealed partial class StrategyDesk : RaceModule
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
         _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;
         if (answer.Plan is { Stops: [var stop, ..] }) _field.TakesTyres = stop.Tyres != Model.TyreMark.Unknown;
+        NetPosition = _field.CountPlaces();
         Saving = isRace ? _saving.BillOf(answer) : null;
         Next = isRace && answer.Plan is not null ? ComingUp() : [];
         if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var first, ..] ? first.Lap : float.NaN);

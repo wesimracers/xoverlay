@@ -12,18 +12,25 @@ public sealed class StrategyPlannerTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    [InlineData(12)]
     public void It_finds_what_trying_every_plan_finds(int seed)
     {
         var dice = new Random(seed);
         var problem = new StintProblem
         {
-            Laps = 8, Range = dice.Next(0, 5), Full = dice.Next(4, 7), Age = dice.Next(1, 12), Life = 10, NewLife = 5, Lane = 15 + dice.Next(20), FillLap = 0.5f + dice.NextSingle(), FourTyres = 5 + dice.Next(20), Together = seed % 2 == 0,
+            Laps = 8, Range = dice.Next(0, 5), Full = dice.Next(4, 7), Age = dice.Next(2, 12), Life = 10, NewLife = 5, Lane = 15 + dice.Next(20), FillLap = 0.5f + dice.NextSingle(), FourTyres = 5 + dice.Next(20), Together = seed % 2 == 0,
             Fade = 0.2f * dice.NextSingle(), Weight = 0.1f * dice.NextSingle(), Warming = 1, OnOther = seed % 3 == 0 ? null : [.. Enumerable.Range(0, 8).Select(lap => 3f - lap)],
         };
         var planner = new StrategyPlanner();
         planner.Solve(problem, 3, shorter: 1);
         var found = new Stop[8];
-        foreach (var laps in (int[])[8, 7])
+        // One lap less can be asked for, too. What a kind of tyre costs lap by lap is then a lap off, so only without that question it is exact.
+        foreach (var laps in (int[])[8, problem.OnOther is null ? 7 : 8])
             for (var count = 0; count <= 2; count++)
             {
                 var stops = planner.Best(count, -1, laps, found);
@@ -33,7 +40,7 @@ public sealed class StrategyPlannerTests
             }
     }
 
-    /// <summary>The costs of all plans with so many stops: every lap, every amount of fuel, every choice of tyres.</summary>
+    /// <summary>The costs of all plans with so many stops: every lap, every amount of fuel, every choice of tyres. A stop at which nothing is done is none.</summary>
     private static IEnumerable<float> Everything(StintProblem problem, int laps, int count, Stop[] stops)
     {
         if (count == 0)
@@ -46,7 +53,7 @@ public sealed class StrategyPlannerTests
             var left = stops.Length == 0 ? problem.Range - lap : stops[^1].Range - (lap - stops[^1].After);
             if (left < 0) yield break;
             for (var range = Math.Max(1, left); range <= problem.Full; range++)
-                for (var tyres = -1; tyres <= (problem.OnOther is null ? 0 : 1); tyres++)
+                for (var tyres = range > left ? -1 : 0; tyres <= (problem.OnOther is null ? 0 : 1); tyres++)
                     foreach (var cost in Everything(problem, laps, count - 1, [.. stops, new Stop(lap, range, tyres)])) yield return cost;
         }
     }

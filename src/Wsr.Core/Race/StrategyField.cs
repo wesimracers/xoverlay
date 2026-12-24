@@ -60,8 +60,6 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     }
     /// <summary>The player's own plan takes new tyres. The others of his class weigh the same things: what is right for him is the best guess for them.</summary>
     public bool TakesTyres { get; set; } = true;
-    /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
-    public int NetPosition { get; private set; }
 
     public void Reset()
     {
@@ -70,7 +68,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         for (var car = 0; car < _tanks.Length; car++) Forget(car);
         _classes.Clear();
         _usual.Clear();
-        (OwnStops, NetPosition, TakesTyres) = (null, 0, true);
+        (OwnStops, TakesTyres) = (null, true);
     }
 
     public void Forget(int car)
@@ -101,7 +99,6 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver) _tanks[car] = TankOf(car, driver);
         (_ownNeed, _ownTank) = (race.Me >= 0 ? NeedOf(race.Me) : float.NaN, OwnTank());
-        CountPlaces();
     }
 
     /// <summary>A car has left the pits. In iRacing nobody shows what it has taken, but more than fits through the hose in that time it cannot be.</summary>
@@ -357,12 +354,14 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         return StrategyGap.Below(gap - (slower * laps * 0.9f / (1 + (laps / 60))), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
     }
 
-    /// <summary>A place is won or lost only when it is by more than a second and a half: two cars that are level would change it every time we look.</summary>
-    private void CountPlaces()
+    /// <summary>
+    /// Class position with everybody's remaining stops counted, 0 when unknown. A place is won or lost only when it is by more than a second
+    /// and a half: two cars that are level would change it every time.
+    /// </summary>
+    public int CountPlaces()
     {
         const float play = 1.5f;
-        NetPosition = 0;
-        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar.LapsCompleted < 3) return;
+        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar.LapsCompleted < 3) return 0;
         var place = 1;
         for (var car = 0; car < race.Frame.CarCount; car++)
         {
@@ -370,7 +369,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
             _order[car] = float.IsNaN(gap) ? (sbyte)0 : gap > -play * _order[car] ? (sbyte)1 : (sbyte)-1;
             if (_order[car] > 0) place++;
         }
-        NetPosition = place;
+        return place;
     }
 
     /// <summary>See <see cref="StrategyDesk.Catch"/>.</summary>
