@@ -7,6 +7,7 @@ using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Tests;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Lab;
 
@@ -25,7 +26,7 @@ internal static class GarageEvenings
         return 0;
     }
 
-    /// <summary>The page that he writes about a real race when there is no AI, one for each session in the recording.</summary>
+    /// <summary>The page that he writes about a real race when there is no AI, one for each session in the recording, and what he says in the garage.</summary>
     public static int Write(string[] recordings, string language)
     {
         var folder = Directory.CreateTempSubdirectory("wsr-lab-").FullName;
@@ -43,9 +44,21 @@ internal static class GarageEvenings
                 memory.After(race);
             }
             race.End();
+            // The recording may stop before the flag: then the race is over all the same.
+            race.GoSilent();
             using var writer = new SummaryWriter(memory, RunAtOnce.Instance);
+            var tongue = Languages.Parse(language);
+            var phrases = new Phrases(tongue, settings.Engineer.Character, new SpeakingTime(tongue));
             foreach (var session in memory.Newest(9))
-                Console.WriteLine(memory.NumbersOf(session) is { } numbers ? writer.TextAsync(session, numbers, settings, new(null, "", ""), default).GetAwaiter().GetResult() : $"{session.Kind}: {session.Laps} laps are too few.\n");
+            {
+                var numbers = memory.NumbersOf(session);
+                Console.WriteLine(numbers is null ? $"{session.Kind}: {session.Laps} laps are too few.\n" : writer.TextAsync(session, numbers, settings, new(null, "", ""), default).GetAwaiter().GetResult());
+                if (session.Kind != SessionKind.Race) continue;
+                var story = RaceStory.Of(session, numbers, new Units(Metric: true, Celsius: true));
+                foreach (var call in new[] { "debrief.result", "race.bill", "debrief.next" })
+                    if (phrases.Say(call, story) is { } line) Console.WriteLine($"He says: {line.Text}");
+                Console.WriteLine();
+            }
         }
         finally
         {

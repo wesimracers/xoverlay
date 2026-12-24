@@ -175,8 +175,9 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 Add("sum.trouble-spot", facts);
                 break;
             case "next":
-                const float lateGo = 1.5f, pointsPerLap = 0.25f;
-                if (Has("spot_1.where") && Text("spot_1.verdict") == "proven") Add("sum.next-spot", facts);
+                const float lateGo = 1.5f, pointsPerLap = 0.25f, often = 3;
+                // More room at a place where it went wrong again and again is good advice, whether it was luck or not.
+                if (Text("spot_1.verdict") == "proven" || (Value("spot_1.evenings") == 1 && Value("spot_1.times") >= often)) Add("sum.next-spot", facts);
                 else if (Value("race.points") >= pointsPerLap * Value("race.laps")) Add("sum.next-clean", facts);
                 Add("sum.next-corner", facts);
                 if (said.Count < 2 && Value("pit.late_go_s") >= lateGo) Add("sum.next-go", facts);

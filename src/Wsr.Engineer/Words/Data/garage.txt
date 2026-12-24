@@ -988,6 +988,11 @@ en    any  It has gone wrong {spot_1.times} times {spot_1.where} by now. That is
 pt-BR any  Já deu errado {spot_1.times} vezes {spot_1.where}. Isso não parece acaso.
 pt-PT any  Já correu mal {spot_1.times} vezes {spot_1.where}. Isso não parece acaso.
 es    any  Ya salió mal {spot_1.times} veces {spot_1.where}. No parece casualidad.
+? spot_1.where spot_1.times spot_1.evenings=1
+en    any  It went wrong {spot_1.times} times {spot_1.where} this evening.
+pt-BR any  Deu errado {spot_1.times} vezes {spot_1.where} nesta sessão.
+pt-PT any  Correu mal {spot_1.times} vezes {spot_1.where} nesta sessão.
+es    any  Salió mal {spot_1.times} veces {spot_1.where} en esta sesión.
 ? spot_1.where spot_1.times
 en    any  It has gone wrong {spot_1.times} times {spot_1.where} by now. That may still be coincidence.
 pt-BR any  Já deu errado {spot_1.times} vezes {spot_1.where}. Ainda pode ser acaso.

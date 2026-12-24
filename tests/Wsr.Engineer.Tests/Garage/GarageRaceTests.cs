@@ -222,6 +222,10 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Contains("It has gone wrong 3 times at 2% of the lap by now.", page, StringComparison.Ordinal);
         Assert.Contains("Give yourself more room at 2% of the lap.", page, StringComparison.Ordinal);
         Assert.DoesNotContain(heard.Facts, fact => fact.Path.StartsWith("spot_1", StringComparison.Ordinal));
+        // All of it in this one race: whether that was luck nobody knows, but more room there cannot hurt.
+        (page, _) = await Written(8, $"{{{trouble.Replace("\"sessions\":2,\"proven\":true", "\"sessions\":1,\"proven\":false", StringComparison.Ordinal)}}}");
+        Assert.Contains("It went wrong 3 times at 2% of the lap this evening.", page, StringComparison.Ordinal);
+        Assert.Contains("Give yourself more room at 2% of the lap.", page, StringComparison.Ordinal);
         // It went wrong there on other evenings. This time it did not.
         (page, _) = await Written(8, $"{{{trouble.Replace("0.995", "0.5", StringComparison.Ordinal)}}}");
         Assert.DoesNotContain("at 2%", page, StringComparison.Ordinal);
