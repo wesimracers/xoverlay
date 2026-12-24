@@ -106,6 +106,8 @@ internal static unsafe partial class SmallReader
     {
         const ushort text = 8;
         if (Ask(element, property) is not { Type: text } answer) return null;
+        // Windows writes an empty text as no text at all.
+        if (answer.Value == 0) return "";
         var found = Marshal.PtrToStringBSTR(answer.Value);
         Marshal.FreeBSTR(answer.Value);
         return found;

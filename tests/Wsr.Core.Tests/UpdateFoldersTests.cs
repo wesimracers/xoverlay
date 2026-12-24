@@ -27,6 +27,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Put(own, "secrets.dat", $"keys of {name}");
         Put(own, "logs/wesimracers.log", $"log of {name}");
         Put(own, "quiet.json", $"something about the Windows of {name}");
+        Put(own, "telemetry-files.txt", $"files in the documents of {name}");
         return own;
     }
 
@@ -85,7 +86,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Assert.Equal(new Folders(anna, anna), Start(anna));
         Assert.Equal(("changed together", "a race of both", "laps of anna", "keys of anna"), (Get(anna, "settings.json"), Get(anna, "recordings/race.wsr"), Get(anna, "knowledge/iracing/pace.json"), Get(anna, "secrets.dat")));
         Assert.Equal("overlays of anna", Get(Directory.GetDirectories(anna, "before sharing*").Single(), "settings.json"));
-        Assert.Equal(["knowledge", "logs", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
+        Assert.Equal(["knowledge", "logs", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
         // Ben goes on, and the next start of Anna is an ordinary one.
         Put(Shared, "settings.json", "changed without her");
         Assert.Equal(new Folders(anna, anna), Start(anna));

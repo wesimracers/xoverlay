@@ -7,16 +7,20 @@ using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Doctor;
 using Wsr.Core.Games;
+using Wsr.Core.Games.IRacing;
 using Wsr.Core.Guard;
-using Wsr.Core.Knowledge;
+using Wsr.Core.History;
 using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Recording;
+using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
 
@@ -29,9 +33,10 @@ internal sealed class Parts : IDisposable
     private readonly WinHttpWeb _web = new();
 
     /// <param name="folder">Settings, recordings and everything learned: of this Windows user or shared.</param>
-    /// <param name="ownFolder">Logins: always of this Windows user.</param>
+    /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
-    public Parts(AppHost app, string folder, string ownFolder, bool demo)
+    /// <param name="replay">Play this recording instead, in real time.</param>
+    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay)
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
@@ -43,29 +48,37 @@ internal sealed class Parts : IDisposable
         app.Offer<IWeb>(_web);
         Worker = new Worker();
 
-        // Games and what is shown of them.
-        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
-        var lmu = new LmuGame(NoKnowledge.Instance, Worker, _web, cars);
-        IReadOnlyList<IGameReader> readers = demo ? [new DemoReader(DemoScript.Busy)] : [.. lmu.Readers];
+        // Memory and games. What is played teaches nothing about the driver: it gets a memory of its own.
+        var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
+        var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, Worker);
+        ICarLibrary cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
+        var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
+        var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
+        IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, NoKnowledge.Instance, Worker, Overlays);
-        Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
-        app.Offer(cars);
-        app.Offer(Manuals);
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
 
-        // Everything that can be switched on and off on its own.
+        // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
+        var recording = new RecordingService(memory, Loop, Overlays);
         var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
         Loop.Watch(buttons.Follow);
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(microphone, _ => null, voice, new Speaker(sound), () => false));
         var pages = new WebService(Loop, Overlays, secrets);
+        var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
-        var doctor = new DoctorService(app, Loop, Worker, NoKnowledge.Instance);
+        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
-        Services = [buttons, chat, pages, lmu, quiet, doctor, updates];
+        Services = [recording, buttons, chat, pages, telemetry, lmu, quiet, doctor, updates];
+        Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
         var missing = new NotConnectedYet();
+        app.Offer(cars);
+        app.Offer(Manuals);
+        app.Offer<IPitCommands>(new IRacingPitCommands(Loop));
+        app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
+        app.Offer<IPastRaces>(memory);
         app.Offer<IDesktop>(new Desktop());
         app.Offer<IButtonDesk>(buttons);
         app.Offer<IStreamPages>(pages);
@@ -74,8 +87,12 @@ internal sealed class Parts : IDisposable
         app.Offer<IPlanSignIn>(missing);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
-        app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, NotConnectedYet.KeepMarks));
-        Pages = [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
+        app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
+        Pages =
+        [
+            new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new GeneralPage(), new UpdatesPage(),
+        ];
     }
 
     public Worker Worker { get; }

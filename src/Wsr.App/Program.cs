@@ -78,7 +78,7 @@ internal static class Program
         Crash.Begin();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         int result;
-        using (var app = new AppHost(folders, demo: args.Contains("--demo")))
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1)))
         {
             result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
             Crash.End();

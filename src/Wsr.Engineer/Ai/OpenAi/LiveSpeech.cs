@@ -79,13 +79,14 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         _lastSound = now;
         if (sound is null || Loudness(sound) < Audible)
         {
+            var isBreath = _quiet < LongestBreath;
             _quiet += seconds;
             SendsSilence |= _quiet >= 0.5;
             if (!Running) return true;
-            // The driver gets a pause at once, or it would be twice as long. But not the endless one before a text that was left out.
+            // The driver gets a breath at once, or it would be twice as long. A longer pause means that a text was left out.
             var silence = sound ?? new byte[bytes & ~1];
             if (reading) _pause.Add(silence);
-            else if (_quiet < LongestBreath + 0.1) emit(new LiveSound(silence));
+            else if (isBreath) emit(new LiveSound(silence));
             // A breath between two sentences is not the end, and the last word may still be on its way.
             if (_quiet >= LongestBreath ? Owed().Count == 0 : _quiet >= EndWhenAllIsSaid && IsComplete) End();
             return true;
