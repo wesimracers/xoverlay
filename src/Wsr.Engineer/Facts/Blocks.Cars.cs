@@ -61,10 +61,9 @@ internal sealed partial class Blocks
     private void ToMe(int car, bool withTrend)
     {
         var (front, back) = _order.PlaceOf(car) < _order.PlaceOf(race.Me) ? (car, race.Me) : (race.Me, car);
-        var isClosing = false;
-        if (InRace) isClosing = Gap(front, back, withTrend);
+        var isClosing = InRace && Gap(front, back, withTrend);
         // Outside of races it is how much quicker the best lap is.
-        else if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second)) Put("gap", second.GapToLeader - OrZero(first.GapToLeader), FactKind.Seconds, 1);
+        if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second)) Put("gap", second.GapToLeader - OrZero(first.GapToLeader), FactKind.Seconds, 1);
         if (!withTrend) return;
         if (Quicker(race.Me, car) is var quicker && !float.IsNaN(quicker))
         {
