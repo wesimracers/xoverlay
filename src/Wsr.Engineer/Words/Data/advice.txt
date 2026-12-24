@@ -153,7 +153,7 @@ pt-BR any  Essa briga vale {fight.place}.
 pt-PT any  Esta luta vale {fight.place}.
 es    any  Esta pelea vale {fight.place}.
 
-[race.he-stops] 3
+[race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
 en    warm  He still has to stop. Just follow him. | He still has to stop and you don't. Follow him, the place comes to you.
 en    tough He still has to stop. Don't waste time. | He still has to stop and you don't. Follow him, no fighting.
@@ -187,7 +187,7 @@ es    any  {rival.place} tiene bandera de reparación.
 
 # ---- Saving, stops and tyres
 
-[saving.too-dear] 3
+[saving.too-dear] 3 saving.is=too_dear
 en    calm  Saving costs more than a stop. Drive normally. | While you save we lose more than a stop costs. Drive normally.
 en    warm  Saving costs more than a stop. Drive freely. | Saving costs us more than a stop. Forget it and drive freely.
 en    tough Saving costs more than a stop. Push. | Saving costs us more than a stop. Enough of that. Push.
@@ -201,7 +201,7 @@ es    calm  Ahorrar cuesta más que una parada. Ve normal. | Ahorrando perdemos 
 es    warm  Ahorrar cuesta más que una parada. Ve con soltura. | Ahorrar nos está costando más que una parada. Olvídalo y ve con soltura.
 es    tough Ahorrar cuesta más que una parada. Aprieta. | Ahorrar nos está costando más que una parada. Basta ya. Aprieta.
 
-[saving.unknown] 4
+[saving.unknown] 4 saving.is=unknown
 en    any  You are saving. Give me a few normal laps. | You are saving. Give me a few normal laps, so I can see what it costs.
 pt-BR any  Você está economizando. Me dá algumas voltas normais. | Você está economizando. Me dá algumas voltas normais, pra eu ver quanto custa.
 pt-PT any  Estás a poupar. Dá-me algumas voltas normais. | Estás a poupar. Dá-me algumas voltas normais, para eu ver quanto custa.
@@ -325,7 +325,8 @@ es    any  Te [queda/quedan] {limits.left_points}. A este paso el límite llega 
 
 # ---- The track
 
-[traffic.group] 2 road_behind.cars road_behind.class
+[traffic.group] 2
+? road_behind.cars road_behind.class
 en    any  {road_behind.cars} behind, {road_behind.class}, {road_behind.gap_s}.
 pt    any  {road_behind.cars} atrás, {road_behind.class}, a {road_behind.gap_s}.
 es-ES any  {road_behind.cars} detrás, {road_behind.class}, a {road_behind.gap_s}.
@@ -334,6 +335,11 @@ en    any  Group behind, {road_behind.cars}, {road_behind.class}, {road_behind.g
 pt    any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
 es-ES any  Grupo detrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
 es-419 any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
+? road_behind.cars
+en    any  {road_behind.cars} behind, {road_behind.gap_s}.
+pt    any  {road_behind.cars} atrás, a {road_behind.gap_s}.
+es-ES any  {road_behind.cars} detrás, a {road_behind.gap_s}.
+es-419 any  {road_behind.cars} atrás, a {road_behind.gap_s}.
 
 [traffic.cheapest] 4 cheap.where
 en    any  Let faster cars go {cheap.where}. | Let faster cars go {cheap.where}. It costs nothing there.
