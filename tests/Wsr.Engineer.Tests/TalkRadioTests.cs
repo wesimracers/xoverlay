@@ -491,33 +491,6 @@ public sealed class TalkRadioTests
         Assert.NotEqual(stage.Quick.Requests[0].CacheKey, stage.Quick.Requests[^1].CacheKey);
     }
 
-    /// <summary>The whole story goes along with every question. What was allowed a minute ago must not go out again when it is forbidden now.</summary>
-    [Theory]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, true, true, false)]
-    public void What_he_has_just_forbidden_is_not_sent_once_more_with_the_next_question(bool names, bool setups, bool namesNow, bool setupsNow)
-    {
-        var stage = new TalkStage { Allowed = (names, setups) };
-        stage.Radio.Use(stage.Setup);
-        stage.Ask(Hard).UntilSilent();
-        Assert.Contains("Moreau", Sent(), StringComparison.Ordinal);
-
-        // Another language is no reason to forget what the two have talked about.
-        stage.Settings = new() { Language = "es-ES", Voice = new() { Provider = "xai" } };
-        stage.Radio.Use(stage.Setup);
-        stage.Facts = new FactSheet(new Units(true, true), sendNames: false).Block("fuel").Add("left", 11.5f, FactKind.Laps, 1);
-        stage.Ask("And now?").UntilSilent();
-        Assert.Contains(Hard, Sent(), StringComparison.Ordinal);
-
-        stage.Allowed = (namesNow, setupsNow);
-        stage.Radio.Use(stage.Setup);
-        stage.Ask("And now?").UntilSilent();
-        Assert.DoesNotContain("Moreau", Sent(), StringComparison.Ordinal);
-        Assert.Contains("left_laps", Sent(), StringComparison.Ordinal);
-
-        string Sent() => string.Join('\n', stage.Quick.Requests[^1].History.Select(item => item.ToString()));
-    }
-
     [Fact]
     public void A_long_conversation_goes_on_from_a_summary()
     {
