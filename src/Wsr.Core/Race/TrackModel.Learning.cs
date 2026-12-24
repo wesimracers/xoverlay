@@ -124,14 +124,16 @@ public sealed partial class TrackModel
         var (samples, length, turns) = (Trace.Copy(_stretchFrom, Trace.Count), Length, _turns);
         Race.InBackground(() => Study(samples, length, [], [], turns), lesson =>
         {
-            (_drafting, _stretch, _stretchFrom) = (false, 0, Trace.Count - 1);
+            Again();
             if (lesson is null || _bends.Count > 0) return;
             _outline.Take(lesson.Lap);
             if (rolls) return;
             RoadNow.Add(lesson.Lap, lesson.Normal);
             Use(lesson.Bends);
             RoadNow.Laps.Clear();
-        }, () => _drafting = false);
+        }, Again);
+
+        void Again() => (_drafting, _stretch, _stretchFrom) = (false, 0, Trace.Count - 1);
     }
 
     private static Lesson? Study(TraceSample[] samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
@@ -314,16 +316,16 @@ public sealed partial class TrackModel
     public override void Store()
     {
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
+        // A draft is not kept: it can be any lap.
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
-            if (road.Normal is { } normal && Info.PlayerCar.Path.Length > 0)
+            if (road is { Normal: { } normal, Laps.Count: > 0 } && Info.PlayerCar.Path.Length > 0)
                 Race.Knowledge.Save(KeyOf(road.Topic, Info.PlayerCar.Path), new PaceDocument([.. normal.Seconds.Select(seconds => MathF.Round(seconds, 4))], normal.Work) { GameBuild = Info.GameBuild }, TrackJson.Default.PaceDocument);
-        if (!Ready && Outline.Count == 0 && float.IsNaN(PitEntry) && float.IsNaN(PitExit)) return;
+        var restsOn = Math.Max(_laps.Count, _restsOn);
+        if (restsOn == 0 && Outline.Count == 0 && float.IsNaN(PitEntry) && float.IsNaN(PitExit)) return;
         // More laps than the corners in use rest on: next time these are better.
-        var isBetter = Ready && _laps.Count > _restsOn;
-        var bends = isBetter ? _found : _bends;
-        var corners = isBetter && (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal) is { } lap ? TrackCorners.Drive(bends, lap) : Corners;
-        Race.Knowledge.Save(KeyOf("track"), new TrackDocument(Length, Ready ? Math.Max(_laps.Count, _restsOn) : 0, [.. Ready ? corners.Select((corner, i) => Kept(corner, bends[i])) : []],
-            [.. _names], [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))], _lane.Lines) { GameBuild = Info.GameBuild }, TrackJson.Default.TrackDocument);
+        var (bends, corners) = restsOn == 0 ? ([], []) : _laps.Count <= _restsOn ? (_bends, Corners) : (_found, TrackCorners.Drive(_found, (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal)!));
+        Race.Knowledge.Save(KeyOf("track"), new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], [.. _names],
+            [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))], _lane.Lines) { GameBuild = Info.GameBuild }, TrackJson.Default.TrackDocument);
     }
 
     private KeptCorner Kept(Corner corner, in RoadBend bend)

@@ -6,13 +6,16 @@ namespace Wsr.Core.Race;
 internal readonly record struct SlipRuler(float ToRear, float Steering, float Wheelbase)
 {
     /// <summary>How far the rear tyres point away from where they go.</summary>
-    public float Rear(float forward, float side, float yaw) => -MathF.Sign(yaw) * Angle(side - (ToRear * yaw), forward);
+    public float Rear(float forward, float side, float yaw) => -SideOf(yaw) * Angle(side - (ToRear * yaw), forward);
 
     public float Front(float forward, float side, float yaw, float steering) =>
-        MathF.Sign(yaw) * (float.RadiansToDegrees(steering * Wheelbase / Steering) - Angle(side + ((Wheelbase - ToRear) * yaw), forward));
+        SideOf(yaw) * (float.RadiansToDegrees(steering * Wheelbase / Steering) - Angle(side + ((Wheelbase - ToRear) * yaw), forward));
 
     /// <summary>Steering beyond what the bend needs; positive = understeer.</summary>
-    public float Balance(float forward, float yaw, float steering) => MathF.Sign(yaw) * float.RadiansToDegrees(((steering / Steering) - (yaw / MathF.Max(forward, 1))) * Wheelbase);
+    public float Balance(float forward, float yaw, float steering) => SideOf(yaw) * float.RadiansToDegrees(((steering / Steering) - (yaw / MathF.Max(forward, 1))) * Wheelbase);
+
+    /// <summary>1 = to the left. Math.Sign would throw for an unknown value.</summary>
+    internal static int SideOf(float yaw) => yaw > 0 ? 1 : yaw < 0 ? -1 : 0;
 
     private static float Angle(float side, float forward) => float.RadiansToDegrees(MathF.Atan2(side, MathF.Max(forward, 1)));
 }

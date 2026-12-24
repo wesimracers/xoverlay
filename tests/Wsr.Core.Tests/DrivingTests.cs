@@ -91,7 +91,7 @@ public sealed class DrivingTests
     private static readonly IEqualityComparer<(int, float)> Close = EqualityComparer<(int, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.4f);
 
     [Fact]
-    public void A_car_ahead_and_other_weather_do_not_become_the_measure()
+    public void A_car_ahead_other_weather_and_a_full_tank_are_not_compared_with_the_best_pass()
     {
         var evening = Measured(TrackEvening.Alone(DemoScript.Gtp));
         evening.RunLaps(4.2);
@@ -109,6 +109,10 @@ public sealed class DrivingTests
         evening.RunLaps(8.2);
         Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost)));
         Assert.Equal(2, evening.Race.Driving.Corners[0].Passes);
+        // Dry again, but with a tank fuller than ever today.
+        evening.Edit = frame => frame.Player.FuelLitres += 40;
+        evening.RunLaps(10.2);
+        Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost)));
     }
 
     [Fact]
@@ -338,33 +342,82 @@ public sealed class DrivingTests
         else Assert.Equal(0, health.SecondsPerLap);
     }
 
+    private static void Lap(DrivingHealth health, int number, float speed, float wind = 0, float fuel = 50, byte wetness = 1, int power = 0, LapMarks marks = 0, bool isFree = true) => health.Take(
+        new LapRecord(number, 100, marks, 0, 'D', wetness, 5, 5, 3, fuel, float.NaN, 30, 0), [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], power, 0.5f);
+
     [Fact]
-    public void Runs_behind_another_car_or_in_another_wind_do_not_count_as_damage()
+    public void Whatever_else_makes_a_car_slower_does_not_count_as_damage()
     {
         var health = new DrivingHealth();
         health.Reset();
-        void Lap(int number, float speed, float wind = 0, bool isFree = true, float fuel = 50) => health.Take(number, [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], fuel, 0.5f);
-        for (var lap = 1; lap <= 8; lap++) Lap(lap, 80 + (lap % 2 * 0.2f));
+        for (var lap = 1; lap < 8; lap++) Lap(health, lap, 80 + (lap % 2 * 0.2f));
         health.Contact(9);
-        for (var lap = 10; lap <= 14; lap++) Lap(lap, 78, isFree: false);
-        Assert.Equal((0, Trust.Unknown), (health.Check.Laps, health.Check.Trust));
-        for (var lap = 15; lap <= 17; lap++) Lap(lap, 78, wind: 4);
-        Assert.Equal((3, Trust.Unknown), (health.Check.Laps, health.Check.Trust));
-        for (var lap = 18; lap <= 22; lap++) Lap(lap, 78);
+        // This one ended before the contact and is only looked at now.
+        Lap(health, 8, 80);
+        for (var lap = 10; lap < 14; lap++)
+        {
+            Lap(health, lap, 78, isFree: false);
+            Lap(health, lap, 78, wind: 4);
+            Lap(health, lap, 78, fuel: 88);
+            Lap(health, lap, 78, wetness: 4);
+            Lap(health, lap, 78, marks: LapMarks.First);
+            Lap(health, lap, 78, marks: LapMarks.OffTrack);
+        }
+        for (var lap = 14; lap < 18; lap++) Lap(health, lap, 78, power: 1);
+        Assert.Equal((9, 0, Trust.Unknown), (health.Check.SinceLap, health.Check.Laps, health.Check.Trust));
+        // Back to the old setting: this lap was driven with both.
+        Lap(health, 18, 78);
+        Lap(health, 19, 78);
+        Lap(health, 20, 78);
+        Assert.Equal((2, Trust.Unknown), (health.Check.Laps, health.Check.Trust));
+        Lap(health, 21, 78);
         Assert.Equal((Trust.Measured, 2.1f, 1.05f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
         // A second contact: the car was already slow, and that is not forgotten.
         health.Contact(23);
-        for (var lap = 24; lap <= 26; lap++) Lap(lap, 77);
-        Assert.Equal((23, Trust.Measured), (health.Check.SinceLap, health.Check.Trust));
+        for (var lap = 24; lap < 27; lap++) Lap(health, lap, 77);
+        Assert.Equal((23, 3, Trust.Measured), (health.Check.SinceLap, health.Check.Laps, health.Check.Trust));
         Assert.Equal(3.1f, health.Check.TopSpeedLoss, 0.11f);
         // After a stop it may have been repaired: measured again.
         health.Stopped();
-        Assert.Equal(Trust.Unknown, health.Check.Trust);
-        // With a full tank every car is slower. That is no damage.
-        for (var lap = 28; lap <= 30; lap++) Lap(lap, 79, fuel: 88);
-        Assert.Equal(Trust.Unknown, health.Check.Trust);
-        for (var lap = 40; lap <= 44; lap++) Lap(lap, 80.1f);
+        Assert.Equal((23, 0, Trust.Unknown), (health.Check.SinceLap, health.Check.Laps, health.Check.Trust));
+        for (var lap = 28; lap < 31; lap++) Lap(health, lap, 80.1f);
         Assert.Equal((Trust.Measured, 0f, 0f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
+    }
+
+    [Fact]
+    public void The_longest_straight_decides_and_only_a_real_straight_shows_a_bent_car()
+    {
+        var health = new DrivingHealth();
+        health.Reset();
+        // The longest one ends in a bend. How fast the car is on the other one also depends on the corner before it.
+        void Drive(int lap, float shorter, float steering) => health.Take(new LapRecord(lap, 100, 0, 0, 'D', 1, 5, 5, 3, 50, float.NaN, 30, 0), [new(80, float.NaN, 0, true), new(shorter, steering, 0, true), default], [0, 0, 0], 0, 0.5f);
+        for (var lap = 1; lap < 6; lap++) Drive(lap, 70, 1);
+        health.Contact(6);
+        for (var lap = 7; lap < 10; lap++) Drive(lap, 68, 4);
+        Assert.Equal((Trust.Measured, 0f, 3f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.Pull), Nearly);
+        // A car that pulls to one side is no measure for the next contact.
+        health.Contact(10);
+        for (var lap = 11; lap < 14; lap++) Drive(lap, 68, 4);
+        Assert.Equal((Trust.Measured, 0f, 3f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.Pull), Nearly);
+    }
+
+    [Fact]
+    public void A_harmless_contact_is_no_damage_hours_later_when_the_air_has_changed()
+    {
+        var health = new DrivingHealth();
+        health.Reset();
+        for (var lap = 1; lap < 9; lap++) Lap(health, lap, 80);
+        health.Contact(9);
+        for (var lap = 10; lap < 100; lap++)
+        {
+            Lap(health, lap, 80 - (lap * 0.02f));
+            if (lap % 30 == 0) health.Stopped();
+        }
+        Assert.Equal((9, Trust.Measured, 0f), (health.Check.SinceLap, health.Check.Trust, health.Check.SecondsPerLap));
+        // The next one is measured against the laps just before it.
+        health.Contact(100);
+        for (var lap = 101; lap < 105; lap++) Lap(health, lap, 77);
+        Assert.Equal((Trust.Measured, 1.1f, 0.55f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
     }
 
     private static readonly IEqualityComparer<(Trust, float, float)> Nearly = EqualityComparer<(Trust, float, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.11f && Math.Abs(a.Item3 - b.Item3) < 0.11f);

@@ -79,6 +79,27 @@ public sealed class TrackTests
     }
 
     [Fact]
+    public void One_clean_lap_is_enough_for_the_next_session_and_an_unclean_one_is_not()
+    {
+        var shelf = new TrackShelf();
+        var practice = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        practice.RunLaps(1.2);
+        practice.Race.End();
+        Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.PaceDocument));
+        var qualifying = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        qualifying.Run(20);
+        // The shape of the way out of the pits is good enough for a map, its corners are not.
+        Assert.Equal((false, 0, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
+        qualifying.RunLaps(2.1);
+        Assert.False(qualifying.Race.Track.Ready);
+        qualifying.Race.End();
+        var race = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        race.Run(20);
+        Assert.True(race.Race.Track.Ready);
+        AssertBends(race.Race.Track);
+    }
+
+    [Fact]
     public void A_track_that_was_rebuilt_is_learned_anew()
     {
         var shelf = new TrackShelf();
@@ -318,6 +339,22 @@ public sealed class TrackTests
     }
 
     [Fact]
+    public void Where_the_clock_starts_behind_the_line_the_car_seems_to_wait_and_the_lap_still_counts()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Sim = Sim.LeMansUltimate }, perSecond: 50);
+        // For twenty metres behind the line LMU's reader leaves the player at the end of the lap. Elsewhere it moves him on between two measurements.
+        evening.Edit = frame =>
+        {
+            var place = (float)(evening.Truth.Distance(0) - Math.Floor(evening.Truth.Distance(0)));
+            (frame.PlayerCar.LapFraction, frame.PlayerCar.SeenAt) = (place < 20 / Metres ? MathF.BitDecrement(1) : place, frame.SessionTime);
+        };
+        evening.RunLaps(3.1);
+        AssertBends(evening.Race.Track);
+        Assert.Equal(evening.Race.Laps[0].All[^1].Time, evening.Race.Track.Pace!.Lap, 0.3f);
+        Assert.InRange(evening.Race.Track.Pace.SpeedAt(0.001f), 60, 90);
+    }
+
+    [Fact]
     public void The_load_rises_at_once_and_falls_after_a_moment()
     {
         var stage = new LapsStage(1) { Step = 0.02 };
@@ -347,6 +384,16 @@ public sealed class TrackTests
         Assert.False(track.Busy);
         Drive(1, 0, 0.25f, 1);
         Assert.Equal((2, TrackZone.Corner), (track.Load, track.Zone));
+    }
+
+    [Fact]
+    public void On_the_grid_with_the_foot_on_the_brake_the_driver_has_time()
+    {
+        var stage = new LapsStage(1) { Step = 0.02 };
+        stage.Cars[0].Stands = true;
+        stage.Cockpit = player => (player.Speed, player.Throttle, player.Brake, player.YawRate, player.Steering, player.AbsActive) = (0, 0, 1, 0, 0, false);
+        stage.Run(8);
+        Assert.Equal(((byte)0, TrackZone.Straight, true), (stage.Race.Track.Load, stage.Race.Track.Zone, float.IsNaN(stage.Race.Track.SecondsToBraking)));
     }
 
     [Fact]

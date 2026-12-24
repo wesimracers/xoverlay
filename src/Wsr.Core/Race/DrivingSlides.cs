@@ -52,7 +52,7 @@ internal sealed class DrivingSlides
         else if (double.IsNaN(_onKerbSince)) _onKerbSince = sample.Time;
         if (sample.Is(TraceMarks.Gap | TraceMarks.Pits)) _from = double.NaN;
         var limit = _limits[(int)Corner.SpeedOf(sample.Speed)];
-        var against = MathF.Abs(yaw) > LeastYaw && steering * MathF.Sign(yaw) < -Against && rear > limit * AgainstShare;
+        var against = MathF.Abs(yaw) > LeastYaw && steering * SlipRuler.SideOf(yaw) < -Against && rear > limit * AgainstShare;
         if (!sample.Is(TraceMarks.Pits) && (sample.Speed > Slowest || IsOn) && (rear > limit || against))
         {
             if (!IsOn) (_from, _place, _peak, _cause) = (sample.Time, sample.Place, 0, CauseOf(sample));

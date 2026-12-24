@@ -9,8 +9,8 @@ internal sealed class TrackEffort
     private const double Hold = 0.3, Smooth = 0.1;
     /// <summary>Shares of the hardest side force of a normal lap: a bend, and a hard one.</summary>
     private const float Bend = 0.4f, HardBend = 0.6f;
-    /// <summary>Steering wheel in radians per second. Nine tenths of a lap are slower than this.</summary>
-    private const float HastyHands = 1.2f;
+    /// <summary>Steering wheel in radians per second: nine tenths of a lap are slower than this. And m/s below which a car stands or is pushed around.</summary>
+    private const float HastyHands = 1.2f, Crawling = 5;
     /// <summary>m/s2, until the first corners have shown more. In a spin a car feels more than on any lap, so the largest value counts a little less.</summary>
     private const float UsualForce = 15, OfTheLargest = 0.85f;
     private readonly double[] _seenAt = new double[4];
@@ -54,10 +54,12 @@ internal sealed class TrackEffort
         (_feltAt, _steering) = (now, player.Steering);
         HardestForce = Math.Max(HardestForce, _force * OfTheLargest);
 
+        // On the grid the driver may hold the brake for minutes, and has all the time in the world.
         var share = _force / HardestForce;
-        var braking = player.Brake > TrackLap.BrakeOn;
-        var lifting = !easy && player.Speed > 5 && ThrottleOf(player) < TrackLap.FullThrottle;
-        var level = braking || player.AbsActive || sliding || (_hands > HastyHands && share > HardBend) ? 3 : lifting || share > HardBend ? 2 : share > Bend ? 1 : 0;
+        var drives = player.Speed > Crawling;
+        var braking = drives && player.Brake > TrackLap.BrakeOn;
+        var lifting = drives && !easy && ThrottleOf(player) < TrackLap.FullThrottle;
+        var level = braking || sliding || (_hands > HastyHands && share > HardBend) ? 3 : lifting || share > HardBend ? 2 : share > Bend ? 1 : 0;
         Load = 0;
         for (var load = 1; load < _seenAt.Length; load++)
         {

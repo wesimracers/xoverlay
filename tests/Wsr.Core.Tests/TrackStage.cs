@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
@@ -17,9 +19,10 @@ internal sealed class TrackShelf : IKnowledge
     public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = JsonSerializer.Serialize(document, type);
 }
 
-/// <summary>An invented race and the race state that watches it.</summary>
+/// <summary>An invented race and the race state that watches it. The race state goes on when a module fails, so a fault would pass unseen: here every one counts.</summary>
 internal sealed class TrackEvening
 {
+    private static readonly ConcurrentQueue<string> Faults = new();
     public readonly RaceState Race;
     public readonly RaceSimulator Truth;
     public readonly List<RaceEvent> Events = [];
@@ -35,18 +38,27 @@ internal sealed class TrackEvening
         Info = Truth.Info;
     }
 
+    static TrackEvening() => Log.Written += line =>
+    {
+        if (line.Contains("error TrackModel", StringComparison.Ordinal) || line.Contains("error DrivingAnalysis", StringComparison.Ordinal) || line.Contains("error background work", StringComparison.Ordinal)) Faults.Enqueue(line);
+    };
+
     public RaceInfo Info { get; set; }
 
     /// <summary>One car alone, always the same lap.</summary>
     public static DemoScript Alone(DemoClass type, params Plant[] plants) => DemoScript.Dry with { Field = [(type, 1)], Player = 0, Noise = 0, Formation = 10, Plants = plants };
 
-    public void Run(double until, Action<Frame>? each = null) => Truth.RunUntil(until, _step, _frame, frame =>
+    public void Run(double until, Action<Frame>? each = null)
     {
-        Edit?.Invoke(frame);
-        Race.Update(frame, Info);
-        each?.Invoke(frame);
-        while (Race.Events.TryNext(ref _seen, out var next)) Events.Add(next);
-    });
+        Truth.RunUntil(until, _step, _frame, frame =>
+        {
+            Edit?.Invoke(frame);
+            Race.Update(frame, Info);
+            each?.Invoke(frame);
+            while (Race.Events.TryNext(ref _seen, out var next)) Events.Add(next);
+        });
+        Assert.Empty(Faults);
+    }
 
     /// <summary>Until the player has done so many laps, and some seconds more.</summary>
     public void RunLaps(double laps, Action<Frame>? each = null)

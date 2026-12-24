@@ -41,7 +41,7 @@ internal struct TraceSample
 internal sealed class TrackTrace
 {
     /// <summary>Seconds between two samples: closer is too much, farther apart is a hole.</summary>
-    private const double Closest = 0.0125, Farthest = 0.25;
+    private const double Closest = 0.0125, Farthest = 0.5;
     private const int Smallest = 1 << 13, Largest = 1 << 16;
     private TraceSample[] _ring = new TraceSample[Smallest];
     private bool _broken = true;
@@ -74,6 +74,8 @@ internal sealed class TrackTrace
             var moved = sample.Place - Last.Place;
             moved = MathF.Abs(moved - MathF.Round(moved)) * lapMetres;
             var stands = sample.Speed < 0.3f && Last.Speed < 0.3f;
+            // Between the line of the distance and the line of the clock LMU lets the car wait at the end of the lap.
+            if (moved == 0 && !stands && passed is > 0 and <= Farthest) return false;
             _broken = passed < 0 || (passed > Farthest && !stands) || moved > (Math.Max(sample.Speed, Last.Speed) * passed * 1.2) + 5;
             // A car that stands needs only two samples: since when, and until when.
             if (stands && !_broken && Count - 1 > First && this[Count - 2].Speed < 0.3f) Count--;
@@ -98,7 +100,10 @@ internal sealed class TrackTrace
     {
         if (from < First || until > Count || until <= from) return [];
         var copy = new TraceSample[until - from];
-        for (var i = 0; i < copy.Length; i++) copy[i] = this[from + i];
+        var start = (int)(from & (_ring.Length - 1));
+        var first = Math.Min(copy.Length, _ring.Length - start);
+        _ring.AsSpan(start, first).CopyTo(copy);
+        _ring.AsSpan(0, copy.Length - first).CopyTo(copy.AsSpan(first));
         return copy;
     }
 }

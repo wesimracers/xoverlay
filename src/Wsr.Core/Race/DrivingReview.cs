@@ -1,4 +1,23 @@
+using Wsr.Core.Model;
+
 namespace Wsr.Core.Race;
+
+/// <summary>What must be alike before two laps can be compared. To a driver "dry" and "mostly dry" are the same.</summary>
+/// <param name="Fuel">Litres, NaN when unknown.</param>
+internal readonly record struct DrivingConditions(TyreKind Tyre, int Wetness, float Fuel)
+{
+    /// <summary>Litres. So much more cost about half a percent of the lap time.</summary>
+    private const float SameFuel = 15;
+
+    public static DrivingConditions Of(in LapRecord lap)
+    {
+        // Where the box lies before the line most of the lap was driven with the old fuel: like no other lap.
+        const LapMarks refuelledAtTheEnd = LapMarks.In | LapMarks.Refuelled;
+        return new DrivingConditions(TyreMark.KindOf(lap.Tyre), Math.Max(2, (int)lap.Wetness), (lap.Marks & refuelledAtTheEnd) == refuelledAtTheEnd ? float.PositiveInfinity : lap.FuelLeft);
+    }
+
+    public bool AreLike(in DrivingConditions other) => Tyre == other.Tyre && Wetness == other.Wetness && !(MathF.Abs(Fuel - other.Fuel) > SameFuel);
+}
 
 /// <summary>One finished lap with everything needed to look at it in the background: copies only.</summary>
 /// <param name="Samples">From the straight before the first corner to the straight after the last one.</param>
@@ -12,7 +31,7 @@ internal sealed record LapToReview(TraceSample[] Samples, int LineFrom, int Line
     float[] BestSlip, (double From, double Until)[] Slides, float HardestForce, bool KnowsKerbs, bool KnowsAbs, bool KnowsTraction, float[] Watched);
 
 /// <summary>The car near the end of a straight. Not free = it was held up, helped by a tow, or not at full throttle for long enough: then the speed means nothing.</summary>
-/// <param name="Steering">Degrees of the steering wheel, positive to the left.</param>
+/// <param name="Steering">Degrees of the steering wheel, positive to the left. NaN where the road bends.</param>
 internal readonly record struct StraightRun(float Speed, float Steering, float Heading, bool IsFree);
 
 /// <summary>What was found in a lap.</summary>
@@ -118,7 +137,7 @@ internal sealed class DrivingReview
         var ends = apex + (TrackCorners.Ahead(corner.Apex, _lap.Cuts[(index + 1) % _lap.Cuts.Count]) * _lap.Length);
         if (_lap.Cuts.Count == 1) ends = begins + _lap.Length;
         var (from, until) = (FirstAt(begins), FirstAt(ends));
-        if (from < 1 || until >= _samples.Length) return null;
+        if (from < 1 || until <= from || until >= _samples.Length) return null;
         for (var i = from; i <= until; i++)
             if (_samples[i].Is(TraceMarks.Gap | TraceMarks.Pits)) return null;
         var (entry, exit) = (apex - (TrackCorners.Ahead(corner.Entry, corner.Apex) * _lap.Length), Math.Min(ends, apex + (TrackCorners.Ahead(corner.Apex, corner.Exit) * _lap.Length)));
@@ -295,19 +314,19 @@ internal sealed class DrivingReview
     /// <summary>Speed and steering at a place that the car reached at full throttle for at least three seconds, with nobody close ahead.</summary>
     private StraightRun Straight(float place)
     {
-        const double run = 3;
+        const double run = 3, end = 0.5;
+        const float widest = 1500;
         var i = FirstAt(place * _lap.Length);
         if (i < 1 || i >= _samples.Length) return default;
-        var (speed, steering, count, isFree) = (0f, 0f, 0, false);
-        for (var k = i; k >= 0; k--)
+        var (speed, steering, yaw, count, isFree) = (0f, 0f, 0f, 0, false);
+        for (var k = i; k >= 0 && !isFree; k--)
         {
             ref readonly var sample = ref _samples[k];
             if (sample.Throttle < FullThrottle || sample.Brake > BrakeOff || sample.Is(TraceMarks.Gap | TraceMarks.Pits | TraceMarks.OffTrack | TraceMarks.Tow)) break;
             var before = _samples[i].Time - sample.Time;
-            if (before < 0.5) (speed, steering, count) = (speed + sample.Speed, steering + sample.Steering, count + 1);
+            if (before < end) (speed, steering, yaw, count) = (speed + sample.Speed, steering + sample.Steering, yaw + sample.Yaw, count + 1);
             isFree = before >= run;
-            if (isFree) break;
         }
-        return new StraightRun(speed / Math.Max(1, count), float.RadiansToDegrees(steering / Math.Max(1, count)), _samples[i].Heading, isFree);
+        return isFree ? new StraightRun(speed / count, MathF.Abs(yaw) * widest < speed ? float.RadiansToDegrees(steering / count) : float.NaN, _samples[i].Heading, true) : default;
     }
 }

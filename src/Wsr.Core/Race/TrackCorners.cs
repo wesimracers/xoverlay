@@ -57,7 +57,7 @@ internal static class TrackCorners
         bends.Sort((a, b) => a.Tightest.CompareTo(b.Tightest));
         return bends;
 
-        static int SideOf(float value) => MathF.Abs(value) <= 1 / Widest ? 0 : MathF.Sign(value);
+        static int SideOf(float value) => value > 1 / Widest ? 1 : value < -1 / Widest ? -1 : 0;
     }
 
     /// <summary>Where a long bend falls apart into corners of its own, counted from its beginning.</summary>
