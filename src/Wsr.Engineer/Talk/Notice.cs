@@ -128,9 +128,6 @@ internal abstract class Notice(string kind)
 
     protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
 
-    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track.</summary>
-    internal static float LapTime(RaceState race) => race.Me >= 0 && race.Pace[race.Me].Typical is > 0 and var known ? known : 100;
-
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 
@@ -146,11 +143,8 @@ internal abstract class Notice(string kind)
         return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 
-    /// <summary>
-    /// Share of the lap to the pit entry, below 0 when it is behind him. Until the first car has shown where it is, some way before the line:
-    /// a call that comes early costs nothing, one that comes late a lap.
-    /// </summary>
-    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 0.9f) - race.Frame.PlayerCar.LapFraction;
+    /// <summary>Share of the lap to the pit entry; until the first car has shown it, to the line. Below 0 when it is behind him.</summary>
+    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 1) - race.Frame.PlayerCar.LapFraction;
 
     /// <summary>Seconds until the driver gets to this place of the lap.</summary>
     protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;

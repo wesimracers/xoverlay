@@ -154,8 +154,8 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
             Drop();
             if (stop.Step == StopStep.In) (_counted, _worked) = (3, false);
             _worked |= stop.Step is StopStep.Work or StopStep.Optional;
-            // A penalty is served without a crew: nobody waves him off. In practice he may stand as long as he likes.
-            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
+            // A penalty is served without a crew: nobody waves him off.
+            if (stop.Step == StopStep.Go && _worked) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
             if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
             (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
         }
