@@ -15,6 +15,9 @@ public static class Log
 
     public static event Action<string>? Written;
 
+    /// <summary>An error is about to be written down. On the thread that had it.</summary>
+    public static event Action<Exception>? Failed;
+
     public static void Open(string folder)
     {
         if (_folder is not null) return;
@@ -34,21 +37,39 @@ public static class Log
         if (LastTime.TryGetValue(text, out var last) && now - last < RepeatSeconds * 1000) return;
         if (LastTime.Count > 500) LastTime.Clear();
         LastTime[text] = now;
+        Failed?.Invoke(error);
         Add("error", $"{text}\n{error.StackTrace}");
     }
 
-    /// <summary>Error messages of Windows and .NET like to contain folders with the user's name in them.</summary>
-    private static string Clean(string text)
+    /// <summary>Error messages of Windows and .NET like to contain folders with the user's name in them, or that of another user of this PC.</summary>
+    public static string Clean(string text)
     {
+        const string users = @"\Users\";
+        for (var at = text.IndexOf(users, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(users, at + users.Length, StringComparison.OrdinalIgnoreCase))
+        {
+            // Without another folder behind it nobody knows where the name ends, so the rest of the line goes too.
+            var name = at + users.Length;
+            var end = text.AsSpan(name).IndexOfAny('\\', '\n');
+            text = string.Concat(text.AsSpan(0, name), "~", end < 0 ? "" : text.AsSpan(name + end));
+        }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return home.Length > 3 ? text.Replace(home, "~", StringComparison.OrdinalIgnoreCase) : text;
     }
+
+    /// <summary>Waits until everything is in the file. For a crash and for the end of the app.</summary>
+    public static void Flush(int milliseconds = 1000)
+    {
+        var until = Environment.TickCount64 + milliseconds;
+        while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
+    }
+
+    private static int _open;
 
     private static void Add(string level, string text)
     {
         var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {level} {text}";
         Written?.Invoke(line);
-        Queue.TryAdd(line);
+        if (Queue.TryAdd(line)) Interlocked.Increment(ref _open);
     }
 
     private static void Write()
@@ -65,6 +86,10 @@ public static class Log
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Thread.Sleep(1000);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _open);
             }
         }
     }

@@ -102,7 +102,8 @@ internal sealed class OldRecording(string path)
             ref var car = ref frame.Cars[i];
             car.Spot = (TrackSpot)IntAt(s, "CarIdxTrackSurface", i);
             var fraction = place[i].GetSingle();
-            car.LapFraction = fraction < 0 ? float.NaN : fraction;
+            // At the line the game writes a hair less than zero: only -1 means that the car is not there.
+            car.LapFraction = fraction < -0.5f ? float.NaN : Math.Max(0, fraction);
             car.OnPitRoad = s.GetProperty("CarIdxOnPitRoad")[i].GetBoolean();
             car.SeenAt = frame.SessionTime;
             car.Lap = IntAt(s, "CarIdxLap", i);
@@ -132,6 +133,8 @@ internal sealed class OldRecording(string path)
         player.CurrentLapTime = Single(s, "LapCurrentLapTime");
         player.InPitStall = Bool(s, "PlayerCarInPitStall");
         player.PitServiceActive = Bool(s, "PitstopActive");
+        player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
+        frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];
         for (var wheel = 0; wheel < 4; wheel++)
         {

@@ -1,3 +1,5 @@
+using Wsr.Core.Race;
+
 namespace Wsr.Core.Model;
 
 /// <summary>
@@ -13,6 +15,8 @@ public sealed record RaceInfo
     public long Version { get; init; }
     /// <summary>The <see cref="Frame.SessionId"/> these facts belong to. Texts arrive later than numbers: the reader writes it only after it has checked that the text is from this session.</summary>
     public long SessionId { get; init; }
+    /// <summary>Stable name of the event, the same after a restart of the game or of this app, for example "iracing-71234567-0". Empty when the game gives none.</summary>
+    public string EventKey { get; init; } = "";
     /// <summary>Version of the game, for example "2026.12.16.02" or "1.5.0.2". Learned numbers can become wrong with a new one.</summary>
     public string GameBuild { get; init; } = "";
     public TrackInfo Track { get; init; } = TrackInfo.Unknown;
@@ -25,6 +29,10 @@ public sealed record RaceInfo
     public SetupSheet? Setup { get; init; }
     /// <summary>Qualifying result: car index to class position from 1.</summary>
     public IReadOnlyDictionary<int, int> QualifyingClassPosition { get; init; } = new Dictionary<int, int>();
+    /// <summary>The weather the game has planned for this session, empty when it does not say (LMU, only with <see cref="Settings.RaceSettings.LmuLocalPage"/>). The race state hands it to <see cref="WeatherTrend.Take"/>.</summary>
+    public IReadOnlyList<RainPoint> Forecast { get; init; } = [];
+    /// <summary>What a stop costs as the game itself says it, null when it does not (LMU, only with <see cref="Settings.RaceSettings.LmuLocalPage"/>).</summary>
+    public PitTimes? PitTimes { get; init; }
     /// <summary>iRacing's words for the rubber on track at the start of each session, by session index.</summary>
     public IReadOnlyDictionary<int, string> RubberText { get; init; } = new Dictionary<int, string>();
 
@@ -51,6 +59,7 @@ public sealed record TrackInfo
     public int TurnCount { get; init; }
 }
 
+/// <param name="TimeLimit">Seconds, in races from the green flag on, without the formation lap. NaN when there is none.</param>
 public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit);
 
 public sealed record DriverEntry
@@ -100,6 +109,8 @@ public sealed record PlayerCarInfo
     public float TankLitres { get; init; } = float.NaN;
     public float FuelKgPerLitre { get; init; } = float.NaN;
     public int ForwardGears { get; init; }
+    /// <summary>Metres. The reader takes it from the car library; NaN when there is no manual: then balance angles are estimates.</summary>
+    public float Wheelbase { get; init; } = float.NaN;
     public string SetupName { get; init; } = "";
     public bool SetupModified { get; init; }
     public bool SetupPassedTech { get; init; } = true;
@@ -128,4 +139,15 @@ public sealed record EventRules
 }
 
 /// <summary>A car setup as a flat list of "Section/Item" to text with units. Bought setups stay private: see the setup rules.</summary>
-public sealed record SetupSheet(string CarPath, string Name, int UpdateCount, IReadOnlyDictionary<string, string> Values);
+public sealed record SetupSheet(string CarPath, string Name, int UpdateCount, IReadOnlyDictionary<string, string> Values)
+{
+    /// <summary>
+    /// The position of each setting where the game counts them (LMU), same keys. Compare these, not the texts: LMU writes
+    /// the texts in the language of the game. One step in the garage is one position.
+    /// </summary>
+    public IReadOnlyDictionary<string, SettingPosition> Positions { get; init; } = new Dictionary<string, SettingPosition>();
+}
+
+/// <param name="Lowest">Lowest and highest position the car allows, both -1 when unknown (setup files do not say it).</param>
+/// <param name="Locked">A fixed-setup session does not let the driver change it.</param>
+public readonly record struct SettingPosition(int Now, int Lowest = -1, int Highest = -1, bool Locked = false);

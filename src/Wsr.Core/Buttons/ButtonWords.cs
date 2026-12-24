@@ -122,6 +122,7 @@ public static class ButtonWords
             new(new(CommandKind.StopRecording), app, "Stop recording"),
             new(new(CommandKind.OpenSettings), app, "Open this window"),
             new(new(CommandKind.Quit), app, "Close wesimracers"),
+            new(new(CommandKind.StartAgain), app, "Start wesimracers again"),
         ];
     }
 }

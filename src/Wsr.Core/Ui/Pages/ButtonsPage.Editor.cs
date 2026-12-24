@@ -206,6 +206,7 @@ public sealed partial class ButtonsPage
                 var chosen = line.Action.Kind == kind || (kind == ActionKind.ShiftHold && line.Action.Kind == ActionKind.ShiftToggle);
                 var tile = new Box(row.X + (i * (width + gap)), row.Y, width, row.Height - gap);
                 var touch = _ui.Interact(_ui.Id(title), tile);
+                _ui.Describe(_ui.Id(title), UiRole.Radio, title, tile, on: chosen);
                 if (touch.Hover) _ui.Cursor = UiCursor.Hand;
                 _ui.List.Fill(tile, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, _ui.Px(6));
                 _ui.List.Stroke(tile, chosen ? UiTheme.Accent : touch.Focused ? UiTheme.Strong : UiTheme.Border, Math.Max(1, _ui.Px(chosen ? 1.5f : 1)), _ui.Px(6));

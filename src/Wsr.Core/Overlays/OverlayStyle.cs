@@ -13,6 +13,7 @@ public readonly record struct ColumnPlace(ColumnSpec Spec, string Header, int X,
 /// </summary>
 public sealed class OverlayStyle
 {
+    private readonly ColumnPlace[] _columns;
     private readonly Dictionary<string, bool> _switches = [];
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
@@ -28,7 +29,8 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
-        var size = Math.Max(11, (int)MathF.Round(valuePixels * look.TextSize * settings.TextSize));
+        // A wrong number in the file must not make windows larger than the screen.
+        var size = Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * settings.TextSize), 11, 120);
         Size = (settings.Width > 0 ? settings.Width : (int)(spec.FreeSize.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(spec.FreeSize.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);
         ValueBold = fonts.Get(look.Font, 600, size);
@@ -39,9 +41,9 @@ public sealed class OverlayStyle
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
         RowHeight = (int)MathF.Round(size * roomy / 2f) * 2;
         HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
-        DigitWidth = Value.Measure("0");
+        DigitWidth = WidthOfDigit(fonts);
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        Columns = PlaceColumns(settings.ColumnsInOrder(spec));
+        _columns = [.. PlaceColumns(settings.ColumnsInOrder(spec))];
     }
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>
@@ -64,9 +66,9 @@ public sealed class OverlayStyle
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
     public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>
-    public IReadOnlyList<ColumnPlace> Columns { get; }
+    public ReadOnlySpan<ColumnPlace> Columns => _columns;
     /// <summary>Width of all columns with the borders.</summary>
-    public int TableWidth => Columns.Count == 0 ? 0 : Columns[^1].X + Columns[^1].Width + (2 * Unit);
+    public int TableWidth => Columns.Length == 0 ? 0 : Columns[^1].X + Columns[^1].Width + (2 * Unit);
     /// <summary>Space for the class bar at the left edge.</summary>
     public int BarWidth => Unit;
 
@@ -84,6 +86,18 @@ public sealed class OverlayStyle
 
     /// <summary>The ids that are switched on, in the driver's order. In the file a "-" before an id means off.</summary>
     public IReadOnlyList<string> Order(string id) => _orders[id];
+
+    /// <summary>
+    /// Columns are designed in digits of our own font. A font with wider letters or signs makes them wider, so that whatever
+    /// fits in ours fits in every font.
+    /// </summary>
+    private float WidthOfDigit(FontSet fonts)
+    {
+        var wider = 0.8f;
+        foreach (var (font, weight, text) in (ReadOnlySpan<(SizedFont, int, string)>)[(Key, 600, "+12.3"), (Value, 500, "1:41.4"), (Value, 500, "BMW"), (Label, 500, "POS")])
+            wider = Math.Max(wider, font.Measure(text) / fonts.Get("", weight, font.Size).Measure(text));
+        return fonts.Get("", 500, Value.Size).Measure("0") * wider;
+    }
 
     private void Resolve(OptionSpec option, string? text)
     {

@@ -11,6 +11,8 @@ public sealed unsafe class Surface : IDisposable
 {
     private readonly Rasterizer _rasterizer = new();
     private byte[] _mask = new byte[1024];
+    /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers.</summary>
+    private readonly Dictionary<(Shape Shape, int Width, int Height), byte[]> _shapes = [];
     private void* _owned;
     private Box _clip;
 
@@ -92,11 +94,7 @@ public sealed unsafe class Surface : IDisposable
             for (var x = 0; x < corner; x++)
             {
                 var coverage = CornerCoverage(x, y, radius);
-                if (coverage == 0) continue;
-                Plot(box.X + x, box.Y + y, source, coverage);
-                Plot(box.Right - 1 - x, box.Y + y, source, coverage);
-                Plot(box.X + x, box.Bottom - 1 - y, source, coverage);
-                Plot(box.Right - 1 - x, box.Bottom - 1 - y, source, coverage);
+                if (coverage != 0) PlotCorners(box, x, y, source, coverage);
             }
         }
     }
@@ -104,6 +102,11 @@ public sealed unsafe class Surface : IDisposable
     public void StrokeRound(Box box, float radius, int thickness, Rgba color)
     {
         if (box.IsEmpty || color.A == 0 || thickness <= 0) return;
+        if (thickness * 2 >= Math.Min(box.Width, box.Height))
+        {
+            FillRound(box, radius, color);
+            return;
+        }
         radius = Math.Min(radius, Math.Min(box.Width, box.Height) * 0.5f);
         var corner = Math.Max((int)MathF.Ceiling(radius), thickness);
         Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + thickness), color);
@@ -118,11 +121,7 @@ public sealed unsafe class Surface : IDisposable
             {
                 var coverage = CornerCoverage(x, y, radius);
                 if (x >= thickness && y >= thickness) coverage -= Math.Min(coverage, CornerCoverage(x - thickness, y - thickness, inner));
-                if (coverage == 0) continue;
-                Plot(box.X + x, box.Y + y, source, coverage);
-                Plot(box.Right - 1 - x, box.Y + y, source, coverage);
-                Plot(box.X + x, box.Bottom - 1 - y, source, coverage);
-                Plot(box.Right - 1 - x, box.Bottom - 1 - y, source, coverage);
+                if (coverage != 0) PlotCorners(box, x, y, source, coverage);
             }
         }
     }
@@ -151,6 +150,7 @@ public sealed unsafe class Surface : IDisposable
     public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
     {
         var source = Premultiply(color);
+        thickness = Math.Min(thickness, box.Height);
         var half = thickness * 0.5f;
         var usable = box.Height - thickness;
         for (var i = 0; i < values.Length && i < box.Width; i++)
@@ -175,9 +175,18 @@ public sealed unsafe class Surface : IDisposable
     {
         if (box.IsEmpty || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;
-        if (_mask.Length < needed) _mask = new byte[needed];
-        shape.Render(_rasterizer, _mask, box.Width, box.Height, turn);
-        BlendMask(box.X, box.Y, _mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
+        var key = (shape, box.Width, box.Height);
+        if (turn != 0 || !_shapes.TryGetValue(key, out var mask))
+        {
+            if (turn == 0) _shapes[key] = mask = new byte[needed];
+            else
+            {
+                if (_mask.Length < needed) _mask = new byte[needed];
+                mask = _mask;
+            }
+            shape.Render(_rasterizer, mask, box.Width, box.Height, turn);
+        }
+        BlendMask(box.X, box.Y, mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
     }
 
     /// <summary>Lays a coverage mask in one colour over the picture.</summary>
@@ -201,6 +210,17 @@ public sealed unsafe class Surface : IDisposable
                 *target = coverage == 255 ? opaque : Scale(opaque, coverage) + Scale(*target, 255 - coverage);
             }
         }
+    }
+
+    /// <summary>The same pixel in all four corners. In a box of odd size the middle row or column belongs to both sides and is painted once.</summary>
+    private void PlotCorners(Box box, int x, int y, uint source, uint coverage)
+    {
+        int left = box.X + x, right = box.Right - 1 - x, top = box.Y + y, bottom = box.Bottom - 1 - y;
+        Plot(left, top, source, coverage);
+        if (right != left) Plot(right, top, source, coverage);
+        if (bottom == top) return;
+        Plot(left, bottom, source, coverage);
+        if (right != left) Plot(right, bottom, source, coverage);
     }
 
     private void Plot(int x, int y, uint premultiplied, uint coverage)
@@ -243,8 +263,7 @@ public sealed unsafe class Surface : IDisposable
 
     public void Dispose()
     {
-        if (_owned == null) return;
-        NativeMemory.Free(_owned);
+        if (_owned != null) NativeMemory.Free(_owned);
         _owned = null;
         Pixels = null;
         Width = Height = 0;

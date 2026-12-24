@@ -21,6 +21,12 @@ public readonly record struct Crossover
     public Trust Trust { get; init; }
 }
 
+/// <summary>A piece of a rain forecast. iRacing gives apps none: then it is what the driver read aloud.</summary>
+/// <param name="From">Session time.</param>
+/// <param name="Chance">0..1.</param>
+/// <param name="Rain">Expected strength 0..1, NaN when unknown.</param>
+public readonly record struct RainPoint(double From, double To, float Chance, float Rain, bool FromDriver);
+
 /// <summary>What the weather does and what it means for the tyres.</summary>
 public sealed class WeatherTrend(RaceState race) : RaceModule(race)
 {
@@ -29,6 +35,14 @@ public sealed class WeatherTrend(RaceState race) : RaceModule(race)
     public float TrackTempChange { get; private set; } = float.NaN;
     public bool Raining { get; private set; }
     public Crossover Crossover { get; private set; }
+
+    /// <summary>In order of time, empty when there is none.</summary>
+    public IReadOnlyList<RainPoint> Forecast { get; private set; } = [];
+    /// <summary>Our clock when the forecast was taken.</summary>
+    public double ForecastAt { get; private set; } = double.NaN;
+
+    /// <summary>A new forecast replaces the old one. On the race thread.</summary>
+    public void Take(IReadOnlyList<RainPoint> forecast) => (Forecast, ForecastAt) = (forecast, Race.Now);
 
     /// <summary>Wind along the car in m/s: positive = headwind. NaN when the game has no wind.</summary>
     public float HeadWind { get; private set; } = float.NaN;
@@ -39,6 +53,10 @@ public sealed class WeatherTrend(RaceState race) : RaceModule(race)
 
     /// <summary>Rubber on the track in the game's words, empty when unknown.</summary>
     public string Rubber { get; private set; } = "";
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

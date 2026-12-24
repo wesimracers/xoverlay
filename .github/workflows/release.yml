@@ -1,0 +1,88 @@
+name: release
+
+# Started by hand only. It builds and checks one version and puts it into a draft that visitors cannot see. It publishes
+# nothing, and it cannot sign updates: that key is not on GitHub. What comes before and after: docs/RELEASING.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  ready:
+    name: May this version be released
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - id: look
+        run: |
+          set -o pipefail
+          dotnet build tools/Wsr.Sign -c Release -v q
+          version=$(dotnet run --project tools/Wsr.Sign -c Release --no-build -- ready notes.md | tail -1)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version"; then
+            echo "::error::Version $version is out already. Set a new one in Directory.Build.props."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+          retention-days: 7
+
+  build:
+    name: Build, all tests and checks
+    needs: ready
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    name: Make the draft
+    needs: [ready, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.ready.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - name: Proof that this file was made here, from this source
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: app/wesimracers.exe
+      - name: Draft with the program and what is needed to read its crash reports
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::There is a draft for $VERSION already. Delete it on GitHub and start again."
+            exit 1
+          fi
+          zip -j "symbols-$VERSION.zip" app/wesimracers.pdb
+          cat >> notes.md <<'EOF'
+
+          **How to start:** download `wesimracers.exe` and open it. Windows may say "Windows protected your PC", because the app is new. Click *More info* and then *Run anyway*. If your virus scanner names a virus, do not run it and tell us.
+          Whoever wants to be sure that the file was made here: `gh attestation verify wesimracers.exe -R wesimracers/xoverlay`
+          EOF
+          gh release create "v$VERSION" app/wesimracers.exe "symbols-$VERSION.zip" --draft --title "wesimracers $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          echo "The draft is ready. Go on with step 3 in docs/RELEASING.md." >> "$GITHUB_STEP_SUMMARY"

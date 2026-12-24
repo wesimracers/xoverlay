@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Wsr.Core.Race;
 
 /// <summary>One line of the standings.</summary>
@@ -41,7 +43,7 @@ public sealed class StandingsBoard(RaceState race) : RaceModule(race)
     private readonly List<ClassTable> _classes = new(8);
 
     /// <summary>Fastest class first. Pace car and spectators are left out.</summary>
-    public IReadOnlyList<ClassTable> Classes => _classes;
+    public ReadOnlySpan<ClassTable> Classes => CollectionsMarshal.AsSpan(_classes);
     /// <summary>The player's class, null when unknown.</summary>
     public ClassTable? Mine { get; private set; }
 
@@ -57,6 +59,12 @@ public sealed class StandingsBoard(RaceState race) : RaceModule(race)
                 }
         row = default;
         return false;
+    }
+
+    public override void Reset()
+    {
+        _classes.Clear();
+        Mine = null;
     }
 
     public override void Update()

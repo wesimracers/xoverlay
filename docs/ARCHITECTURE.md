@@ -1,6 +1,6 @@
 # How wesimracers is built
 
-One small Windows program, about 2 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
+One small Windows program, about 5 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
 This page is the contract between all parts. Read it before writing code.
 
 ## What matters, in this order
@@ -13,11 +13,13 @@ This page is the contract between all parts. Read it before writing code.
 ## Hard rules
 
 - Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
-- Games are only read. The single exception is iRacing's pit request, sent through its official commands after the driver pressed Confirm. Never pedals, steering, in-car controls or game memory. LMU's online services and web interface are never contacted.
+- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off when the driver chose that. Never pedals, steering, in-car controls, camera, replay or game memory.
+- LMU's online services are never contacted. The page LMU serves on this PC is read for two things only, rain forecast and pit-stop times: at most twice per session, only in the garage, and only when the driver has switched it on.
+- No Windows service, no administrator rights, nothing that suppresses security prompts.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
 - Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
-- The AI only reads. It cannot press buttons, change settings, send chat or start programs.
+- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in two small forms of ours, a reminder and the weather forecast he read aloud. Our code checks the form and reads it back; one press deletes it.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
 ## Projects
@@ -34,7 +36,7 @@ This page is the contract between all parts. Read it before writing code.
 ## How data flows
 
 ```
-game memory --> IGameReader --> Frame + RaceInfo --> RaceState (21 modules) --> overlays --> display list --> changed rectangles --> window
+game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> overlays --> display list --> changed rectangles --> window
                                                           |
                                                           +--> engineer (asks questions on the race thread)
                                                           +--> recorder, knowledge store (background thread)
@@ -42,7 +44,9 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (21 modules) --> 
 
 - **Frame**: one reading in the same units for every game. Reused, never kept.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
-- **RaceState**: everything worked out from it. One instance, one thread.
+- **RaceState**: everything worked out from it. One instance, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
+- Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
+- Numbers of the game and texts of the game arrive at different moments. Facts of another session are never mixed with this one: `RaceInfo.SessionId` must match.
 - **Overlay**: turns the race state into a list of drawing commands, complete every time. Comparing it with the previous list gives the few rectangles to paint.
 
 ## Threads
@@ -53,7 +57,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (21 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
-| Sound | exists only while somebody talks | |
+| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
@@ -62,7 +66,7 @@ Nothing is shared by locking. Complete snapshots are swapped in one step, or wor
 
 Metres, seconds, metres per second, radians in the model (degrees only where a name says so), litres, kilograms, Celsius, fractions 0..1.
 Left is positive for steering, yaw rate and lateral acceleration. Forward is positive. Wind is where it comes **from**, clockwise from north.
-Unknown floats are `NaN`, unknown indexes and counts are `-1`. Lap fractions run from 0 at the line to just under 1.
+Unknown floats are `NaN`, unknown indexes and counts are `-1`, and yes/no facts a game does not report are missing in `Frame.Known`: say "not reported", never "no". Lap fractions run from 0 at the line to just under 1.
 Gaps on the road: positive = ahead of the player, negative = behind. Differences in lap time: negative = faster.
 Tyre and wheel order: left front, right front, left rear, right rear; zones left, middle, right seen from behind the car.
 
@@ -79,11 +83,23 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `costs/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept. Only `costs/` grows line by line, so that two at once can write into the same month.
+
+## The program file
+
+One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
+Once a day, never while a game runs, it asks GitHub for `update.json`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
+Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. A new private file must be added to the list in `Folders`.
+
+## Before a race
+
+`DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
 
 ## Overlays
 
-- Four text sizes: label, value, key number, hero. One key number per overlay.
+- Four text sizes: label, value, key number, hero. One key number per overlay. The size follows from the monitor and how far the driver sits: 16 arc minutes for an ordinary value.
+- An overlay belongs to a monitor and hangs on one of six points of it. A layout may differ by game, session or car.
+- It says who may see it: everybody, nobody who races against the driver, or only the driver.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
 - The size never changes while driving. Windows are created once and stay.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
@@ -92,7 +108,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 ## The engineer
 
 - Code calculates and notices; the AI explains and chooses words.
-- Numbers reach the AI only through a `FactSheet`, which remembers them. Every sentence is checked against it before it is spoken.
+- Numbers reach the AI only through a `FactSheet`, which converts, rounds and remembers them. Every sentence is checked against it, with its subject, before it is spoken.
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
 - Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.

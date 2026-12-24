@@ -1,6 +1,9 @@
 namespace Wsr.Core.Settings;
 
-/// <summary>Protection against anything that could interrupt a race. Works only while a game runs.</summary>
+/// <summary>
+/// Keeps other programs quiet while a game is in front: ordinary windows and the keyboard, nothing else. Questions of
+/// Windows about security and administrator rights are never suppressed, see <see cref="Guard.QuietRules"/>.
+/// </summary>
 public sealed class ShieldSettings
 {
     public bool On = true;
@@ -13,10 +16,6 @@ public sealed class ShieldSettings
     public bool ReturnFocus = true;
     /// <summary>Windows setting that stops programs from taking the foreground.</summary>
     public bool LockFocus = true;
-    public bool MuteNotifications = true;
-    public bool BlockFirewallPrompts = true;
-    /// <summary>No administrator questions while racing. Some programs cannot start during that time.</summary>
-    public bool BlockAdminPrompts = true;
     /// <summary>Nobody may come to the front: the list below is kept but ignored.</summary>
     public bool BlockAll;
     /// <summary>Programs that may come to the front.</summary>
@@ -33,8 +32,6 @@ public sealed class AllowedApp
     public string Name = "";
     public string Process = "";
     public string Path = "";
-    /// <summary>For apps from the Microsoft Store.</summary>
-    public string StoreId = "";
 }
 
 /// <summary>The chat is on when at least one platform is on.</summary>
@@ -45,6 +42,12 @@ public sealed class ChatSettings
     public string YouTubeChannel = "";
     /// <summary>Channel ids. Empty = every channel the bot can read.</summary>
     public List<string> DiscordChannels = [];
+    /// <summary>Answer from the app. Off = it only reads, and asks Twitch only for the right to read.</summary>
+    public bool Replies = true;
+    /// <summary>The mark button also sets a marker in the Twitch recording. Needs a right of its own.</summary>
+    public bool TwitchMarks;
+    /// <summary>Words to hide besides the built-in insults. A star at the end stands for any ending.</summary>
+    public List<string> HiddenWords = [];
     public bool ReadAloud;
     /// <summary>Let the AI suggest or shorten replies. Sends chat text to the AI service.</summary>
     public bool AiHelp;
@@ -52,20 +55,25 @@ public sealed class ChatSettings
 
 public sealed class StreamSettings
 {
-    /// <summary>Small web server on this PC for OBS and for phones. Off = no server at all.</summary>
+    /// <summary>Hides the game from viewers while a setup could be seen. With this, <see cref="Page"/> and <see cref="Phone"/> all off there is no web server at all.</summary>
     public bool GarageCover;
     /// <summary>Empty = no text.</summary>
     public string GarageText = "IN THE GARAGE";
     public string GarageColor = "#0E1116";
     public string GarageTextColor = "#F2F4F7";
-    /// <summary>What viewers see in OBS.</summary>
-    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
-    /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
+    /// <summary>What viewers see in OBS. They want names; the driver knows his rivals by number.</summary>
+    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true, Columns = [new() { Id = "name" }] }, ["relative"] = new() { On = true, Columns = [new() { Id = "name" }] } } };
+    /// <summary>The pit wall: overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands. As it is the driver's own screen, it takes his <see cref="AppSettings.Look"/>.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
+    /// <summary>A page for an old phone on the door: "Racing, free at about 21:48". No names, no race data.</summary>
+    public bool Door;
     public int Port = 8765;
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
     public string ObsAddress = "";
+
+    /// <summary>The one rule for everything that goes to OBS.</summary>
+    public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);
 }
 
 public sealed class RecordingSettings

@@ -168,7 +168,7 @@ public sealed unsafe partial class InputTests
         WaitFor(() => !IsDown(NoKey) && !IsDown(NoOtherKey) && !IsDown(Ctrl) && !IsDown(Alt), "all keys up");
     }
 
-    /// <summary>A password manager or the speech recognition of Windows. The hook does not count these letters, so nobody may miss them.</summary>
+    /// <summary>A password manager or the speech recognition of Windows. The hook does not count their letters, so nobody may miss them. Here they are empty, so that nothing is written anywhere.</summary>
     [Fact]
     public void Text_from_another_program_is_no_sign_of_a_lost_hook()
     {
@@ -179,9 +179,9 @@ public sealed unsafe partial class InputTests
         void Count(string line) => warnings += line.Contains("hook", StringComparison.Ordinal) ? 1 : 0;
         Log.Written += Count;
         const uint unicode = 4, up = 2;
-        foreach (var letter in "0123456789")
+        for (var letter = 0; letter < 10; letter++)
         {
-            var input = new SentInput { Type = 1, Scan = letter, KeyFlags = unicode };
+            var input = new SentInput { Type = 1, KeyFlags = unicode };
             InputApi.SendInput(1, &input, sizeof(SentInput));
             input.KeyFlags = unicode | up;
             InputApi.SendInput(1, &input, sizeof(SentInput));

@@ -11,7 +11,7 @@ using Wsr.Engineer.Talk;
 namespace Wsr.App.Host;
 
 /// <summary>What the loop is doing, for the settings screen.</summary>
-internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs)
+internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "")
 {
     public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
 }
@@ -31,7 +31,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly List<Action<RaceState>> _watchers = [];
-    private IGameReader? _reader;
+    private IGameReader? _reader, _silent;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
@@ -40,17 +40,20 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private long _framesSeen;
     private double _worstStep;
 
-    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, OverlayHost overlays)
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays)
     {
         _readers = readers;
         _overlays = overlays;
-        _race = new RaceState(knowledge);
+        _race = new RaceState(knowledge, worker);
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
     public LoopStatus Status => _status;
+
+    /// <summary>A game runs, whether it gives data or not. Ask on the race thread.</summary>
+    public bool GameRuns => _reader is not null || _silent?.Problem is not null;
 
     public void Start() => _thread.Start();
 
@@ -101,6 +104,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _worstStep = Math.Max(_worstStep, Clock - started);
             if (started >= _nextStatus) Publish(started);
         }
+        Try("keeping what was learned", _race.End);
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -126,26 +130,22 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void FindGame()
     {
         _nextSearch = Clock + 1;
+        _silent = null;
         foreach (var reader in _readers)
         {
-            if (!Runs(reader) || reader.Read(_frame) == ReadResult.NoGame) continue;
+            if (!Runs(reader)) continue;
+            if (reader.Read(_frame) == ReadResult.NoGame)
+            {
+                _silent = reader;       // it runs but gives nothing: it may know why
+                continue;
+            }
             _reader = reader;
             Log.Info($"connected to {reader.Sim}");
             return;
         }
     }
 
-    private static bool Runs(IGameReader reader)
-    {
-        if (reader.ProcessNames.Count == 0) return true;
-        foreach (var name in reader.ProcessNames)
-        {
-            var found = Process.GetProcessesByName(name);
-            foreach (var process in found) process.Dispose();
-            if (found.Length > 0) return true;
-        }
-        return false;
-    }
+    private static bool Runs(IGameReader reader) => reader.ProcessNames.Count == 0 || Programs.Runs(reader.ProcessNames);
 
     private void Step()
     {
@@ -165,6 +165,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
+                _race.Keep();
                 return;
         }
         frame.Clock = Clock;
@@ -191,7 +192,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _nextStatus = now + 1;
         var info = _race.Info;
         _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, _reader?.Problem ?? "", info.Track.Name, _race.Session.Name,
-            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000);
+            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
+            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
         _framesSeen = 0;
         _worstStep = 0;
     }

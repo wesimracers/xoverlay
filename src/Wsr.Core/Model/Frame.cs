@@ -39,6 +39,9 @@ public sealed class Frame
     public float TimeOfDay = float.NaN;
     public TrackFlags Flags;
     public bool PitsOpen = true;
+    /// <summary>While the game shows a replay: session time and session number of the picture, and the car it follows. NaN and -1 otherwise.</summary>
+    public double ReplayTime = double.NaN;
+    public int ReplaySession = -1, WatchedCar = -1;
     public int PlayerIndex = -1;
     /// <summary>One more than the highest used index in <see cref="Cars"/>.</summary>
     public int CarCount;
@@ -77,6 +80,8 @@ public sealed class Frame
         TimeOfDay = float.NaN;
         Flags = TrackFlags.None;
         PitsOpen = true;
+        ReplayTime = double.NaN;
+        ReplaySession = WatchedCar = -1;
         PlayerIndex = -1;
         CarCount = 0;
         Array.Fill(Cars, CarSample.Unknown);
@@ -134,12 +139,20 @@ public struct CarSample
     /// their readers turn it into -1. -1 for a car not in the world = unknown.
     /// </summary>
     public int LapsCompleted;
-    /// <summary>Position along the lap, 0 at the line. NaN when the car is not in the world. LMU's distance can exceed the lap in the pit lane: stop it below 1, never wrap it.</summary>
+    /// <summary>
+    /// Position along the lap, 0 at the line. NaN when the car is not in the world. LMU's distance can exceed the lap in the pit
+    /// lane: until the game has counted the lap it stops below 1. iRacing writes a hair less than 0 at the line: that is 0, only
+    /// its -1 means absent.
+    /// </summary>
     public float LapFraction;
     /// <summary>The game's own reference time for this car MODEL at this position. Never subtract it between different models.</summary>
     public float SimTimeAtPosition;
     /// <summary>Gap to the overall leader as the game reports it. iRacing updates it only at the line. Races only: elsewhere iRacing puts the fastest lap here. 0 for anybody but the leader, and below 0, is NaN.</summary>
     public float TimeBehindLeader;
+    /// <summary>
+    /// The newest lap time the game has published. It comes later than the line: in iRacing 1.6 s after <see cref="LapsCompleted"/>
+    /// went up, up to 3.7 s in our recordings, in LMU sometimes one update. Until it changes it is still the lap BEFORE.
+    /// </summary>
     public float LastLap;
     public float BestLap;
     /// <summary>
@@ -180,7 +193,12 @@ public struct CarSample
     /// <summary>World position in metres (LMU, rFactor 2), for the track map.</summary>
     public float X, Z;
 
-    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && !float.IsNaN(LapFraction);
+    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction is >= 0 and <= 1;
+    /// <summary>
+    /// The place is stopped just below 1 and says nothing: the car may be well behind the line already. LMU's reader does that
+    /// in the pit lane and while the counter is late, iRacing's for a car a hair before the line.
+    /// </summary>
+    public readonly bool HeldAtLine => LapFraction is > 0.99999f and < 1;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
     public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }
@@ -201,7 +219,12 @@ public sealed class PlayerSample
 
     /// <summary>The driver is in the car and driving (not garage, not spectating, not replay).</summary>
     public bool Driving;
-    public bool InGarage, GarageScreenVisible, InReplay;
+    public bool InGarage, InReplay;
+    /// <summary>
+    /// The setup may be on the screen. The garage cover for viewers hangs on it, so when in doubt it is true: LMU and
+    /// rFactor 2 do not tell their menu pages apart, there it is true whenever the driver is not in the car and no replay runs.
+    /// </summary>
+    public bool GarageScreenVisible;
     /// <summary>The driver pressed the game's own "mark" button.</summary>
     public bool DriverMark;
 
@@ -311,7 +334,7 @@ public struct WeatherSample
     public static readonly WeatherSample Unknown = new()
     {
         AirTemp = float.NaN, TrackTemp = float.NaN, Rain = float.NaN, WindSpeed = float.NaN, WindFrom = float.NaN,
-        Humidity = float.NaN, AirDensity = float.NaN, Fog = float.NaN, Rubber = float.NaN,
+        Humidity = float.NaN, AirDensity = float.NaN, Fog = float.NaN, Rubber = float.NaN, SunHeight = float.NaN, SunFrom = float.NaN,
     };
 
     public float AirTemp, TrackTemp;
@@ -327,6 +350,8 @@ public struct WeatherSample
     public float Humidity, AirDensity, Fog;
     /// <summary>Rubber on the racing line 0..1 where the game publishes a number.</summary>
     public float Rubber;
+    /// <summary>Height of the sun above the horizon and the direction it stands in, clockwise from north, radians (iRacing).</summary>
+    public float SunHeight, SunFrom;
 }
 
 /// <summary>What the game says about its own smoothness. Used to prove we do not disturb it.</summary>

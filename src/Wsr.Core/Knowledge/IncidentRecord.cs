@@ -14,14 +14,16 @@ public sealed record IncidentRecord
     public int Lap { get; init; }
     public float Fraction { get; init; }
     public int Corner { get; init; }
-    /// <summary>0 for a close call.</summary>
-    public int Points { get; init; }
+    /// <summary>Nothing happened, but nearly.</summary>
+    public bool CloseCall { get; init; }
+    /// <summary>-1 when the game has no points (LMU, rFactor 2).</summary>
+    public int Points { get; init; } = -1;
     public IncidentCause Cause { get; init; }
     public string Car { get; init; } = "";
     public string GameBuild { get; init; } = "";
 
     public float Wetness { get; init; }
-    public float TrackTemp { get; init; }
+    public float TrackTemp { get; init; } = float.NaN;
     public float HeadWind { get; init; } = float.NaN;
     public float SideWind { get; init; } = float.NaN;
     public int TyreLaps { get; init; }

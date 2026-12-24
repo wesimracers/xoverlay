@@ -192,10 +192,12 @@ public sealed partial class ButtonsPage : Page
     }
 
     /// <summary>The search looks for the button, its job, where it is and the driver's own note.</summary>
-    private bool IsFound(Mapping line) => _ui.Matches($"{NameOf(line)} {ButtonWords.Does(line.Action, _jobs)}", $"{(InputId.TryParse(line.Input, out var input) ? PlaceOf(input) : "")} {line.Note}");
+    private bool IsFound(Mapping line) => _ui.Matches($"{NameOf(line)} {ButtonWords.Does(line.Action, _jobs)}", $"{PlaceOf(line)} {line.Note}");
 
     /// <summary>What cannot be read is shown as it is.</summary>
     private static string NameOf(Mapping line) => InputId.TryParse(line.Input, out var input) ? ButtonWords.NameOf(input) : line.Input;
+
+    private string PlaceOf(Mapping line) => InputId.TryParse(line.Input, out var input) ? PlaceOf(input) : "";
 
     private string PlaceOf(InputId input) => ButtonWords.PlaceOf(input, Settings.Devices.Concat(_now.Controllers.Select(controller => controller.Entry)));
 
@@ -238,6 +240,7 @@ public sealed partial class ButtonsPage : Page
         var lit = line.On && _lit.Exists(acting => acting.Always == always && lines[acting.Index].Layer == line.Layer && lines[acting.Index].Input == line.Input);
         var open = row with { Width = row.Width - _ui.Px(58) };
         var touch = _ui.Interact(HashCode.Combine(_ui.Id("line"), always, index), open);
+        _ui.Describe(HashCode.Combine(_ui.Id("line"), always, index), UiRole.Button, $"{NameOf(line)} {PlaceOf(line)}: {ButtonWords.Does(line.Action, _jobs)}. {problem}", open);
         if (lit) _ui.List.Fill(row, UiTheme.Accent.WithAlpha(0.16f), _ui.Px(5));
         else if (touch.Hover) _ui.List.Fill(row, UiTheme.Hover, _ui.Px(5));
         else _ui.List.Fill(new Box(row.X, row.Bottom - 1, row.Width, 1), UiTheme.Border.WithAlpha(0.5f));
@@ -254,7 +257,7 @@ public sealed partial class ButtonsPage : Page
         _ui.List.Text(Box.FromEdges(third + _ui.Px(12), row.Y, end, row.Bottom), remark, _ui.Small, remark == problem ? UiTheme.Warn : UiTheme.Soft);
 
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
-        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), line.On))
+        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), $"{NameOf(line)} on", line.On))
         {
             line.On = !line.On;
             _app.Save();
@@ -269,10 +272,11 @@ public sealed partial class ButtonsPage : Page
     private string? ReplacedBy(Mapping line, bool always) => always && ButtonCheck.IsReplaced(line, Shown, Settings) ? $"Another job under \"{ListTitle}\" goes first." : null;
 
     /// <summary>A switch without colour: in a long list every line is on, and that is nothing special.</summary>
-    private bool Switched(Box box, int id, bool on)
+    private bool Switched(Box box, int id, string name, bool on)
     {
         var place = new Box(box.X, box.Y + ((box.Height - _ui.Px(18)) / 2), box.Width, _ui.Px(18));
         var touch = _ui.Interact(id, place.Inset(-_ui.Px(5)));
+        _ui.Describe(id, UiRole.Switch, name, place, on: on);
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
         var (radius, knob) = (place.Height / 2f, place.Height - _ui.Px(6));
         if (on) _ui.List.Fill(place, touch.Hover ? UiTheme.InputBorder : UiTheme.InputBorder.Mix(UiTheme.Card, 0.5f), radius);
@@ -373,6 +377,7 @@ public sealed partial class ButtonsPage : Page
     private bool Chip(Box box, int id, string title, bool chosen)
     {
         var touch = _ui.Interact(id, box);
+        _ui.Describe(id, UiRole.Switch, title, box, on: chosen);
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
         _ui.List.Fill(box, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
         if (touch.Focused) _ui.List.Stroke(box.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));

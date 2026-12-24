@@ -40,6 +40,9 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     /// <summary>Median time per cell of a class in this session, empty when unknown.</summary>
     public ReadOnlySpan<float> ClassCellTimes(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.CellTimes : default;
 
+    /// <summary>Time per cell of the fastest clean lap of a class in this session (one lap, not a median), empty when unknown.</summary>
+    public ReadOnlySpan<float> BestLapCells(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.BestCells : default;
+
     public override void Reset()
     {
         foreach (var runner in _runners) runner?.Reset();
@@ -76,7 +79,11 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     private Reading Along(int car, float from, float distance)
     {
         if (float.IsNaN(distance) || Info.Driver(car) is not { } driver) return Reading.Unknown;
-        if (_runners[car] is { Own.Ready: true } runner) return Reading.Measured(runner.Own.Between(from, distance));
+        if (_runners[car] is { Own.Ready: true } runner)
+        {
+            var seconds = runner.Own.Between(from, distance) * runner.Slower;
+            return runner.Slower == 1 ? Reading.Measured(seconds) : Reading.Estimated(seconds);
+        }
         if (_classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready) return Reading.Estimated(shared.Between(from, distance));
         // The first lap contains the start and says nothing about pace.
         var last = Frame.Cars[car].LastLap;
@@ -104,17 +111,40 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         private int _filled = -1;
         private bool _following, _clean;
         private double[] _running = new double[Cells + 1];
+        private readonly double[] _passed = new double[Cells];
+        private int _unbroken;
 
         /// <summary>Times of the finished lap at every border, index 0 = the line, <see cref="Cells"/> = the line again.</summary>
         public double[] Finished { get; private set; } = new double[Cells + 1];
         public CurveSet Own { get; } = new();
+        /// <summary>
+        /// Present pace against the learned curve over the last quarter lap: above 1 = slower. It stays 1 until the difference
+        /// is larger than traffic or a mistake makes it: rain shows here long before three new laps are done.
+        /// </summary>
+        public float Slower { get; private set; } = 1;
 
-        public void Interrupt() => (_following, _filled) = (false, -1);
+        private void Compare(int border)
+        {
+            const int part = 12;
+            if (!Own.Ready || _unbroken <= part * 4) return;
+            float sum = 0, low = float.MaxValue, high = 0;
+            for (var i = 0; i < 4; i++)
+            {
+                int end = (border - (i * part) + Cells) % Cells, start = (end - part + Cells) % Cells;
+                var ratio = (float)(_passed[end] - _passed[start]) / Math.Max(0.05f, Own.Between(start / (float)Cells, part / (float)Cells));
+                (sum, low, high) = (sum + ratio, Math.Min(low, ratio), Math.Max(high, ratio));
+            }
+            var middle = (sum - low - high) / 2;
+            Slower = middle is > 0.92f and < 1.08f ? 1 : Math.Clamp(middle, 0.8f, 2);
+        }
+
+        public void Interrupt() => (_following, _filled, _unbroken) = (false, -1, 0);
 
         public void Reset()
         {
             Interrupt();
             Own.Clear();
+            Slower = 1;
         }
 
         /// <summary>True when a whole clean lap has just been completed; it is in <see cref="Finished"/>.</summary>
@@ -132,7 +162,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             if (elapsed is < 0 or > 2 || moved is < -0.002f or > 0.05f)
             {
                 // The clock went back, data is missing, or the car was moved: never join both sides.
-                (_fraction, _time, _filled) = (fraction, time, -1);
+                (_fraction, _time, _filled, _unbroken) = (fraction, time, -1, 0);
                 return false;
             }
             if (moved <= 0) return false;
@@ -145,6 +175,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             for (var border = first; border <= last; border++)
             {
                 var passed = _time + (elapsed * (border - start) / (moved * (double)Cells));
+                _passed[border % Cells] = passed;
+                _unbroken = pits ? 0 : _unbroken + 1;
                 if (border % Cells == 0)
                 {
                     if (_filled == Cells - 1 && _clean)
@@ -163,6 +195,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
                 else _filled = -1;
             }
             (_fraction, _time) = (fraction, time);
+            if (last >= first) Compare(last % Cells);
             return done;
         }
     }
@@ -172,17 +205,25 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         private readonly float[][] _laps = new float[KeepClassLaps][];
         private readonly float[] _curve = new float[Cells + 1], _cells = new float[Cells];
+        private readonly float[] _best = new float[Cells];
+        private float _bestLap = float.MaxValue;
         private int _count, _next;
 
         public bool Ready => _count > 0;
         public ReadOnlySpan<float> CellTimes => _cells;
+        public ReadOnlySpan<float> BestCells => _best;
 
-        public void Clear() => _count = _next = 0;
+        public void Clear() => (_count, _next, _bestLap) = (0, 0, float.MaxValue);
 
         public void Add(double[] crossings, int keep)
         {
             var lap = _laps[_next] ??= new float[Cells + 1];
             for (var i = 0; i <= Cells; i++) lap[i] = (float)(crossings[i] - crossings[0]);
+            if (lap[Cells] < _bestLap)
+            {
+                _bestLap = lap[Cells];
+                for (var i = 0; i < Cells; i++) _best[i] = lap[i + 1] - lap[i];
+            }
             _next = (_next + 1) % keep;
             _count = Math.Min(_count + 1, keep);
             TakeMedian();

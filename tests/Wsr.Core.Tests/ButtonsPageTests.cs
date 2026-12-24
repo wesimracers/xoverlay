@@ -47,6 +47,17 @@ public sealed class ButtonsPageTests
     }
 
     [Fact]
+    public void A_screen_reader_hears_every_control_that_the_keyboard_can_reach()
+    {
+        _stage.Draw();
+        PagesTests.Hear(_stage.Ui, () => _stage.Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
+        _stage.Click("Press a key in the game");
+        _wheel.Press("Joy:wheel-hub:Button 8");
+        _stage.Draw();
+        PagesTests.Hear(_stage.Ui, () => _stage.Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
+    }
+
+    [Fact]
     public void A_talk_button_takes_two_clicks_and_one_press()
     {
         _stage.Click("Talk to the engineer");
@@ -333,7 +344,7 @@ public sealed class ButtonsPageTests
     public void Search_finds_a_button_by_what_it_does()
     {
         Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "VolumeUp"), Send("Joy:wheel-hub:Button 9", "F20")]);
-        _stage.Click("Search settings");
+        _stage.Click("Find a setting");
         _stage.Type("volume");
         Assert.True(_stage.Shows("Button 8"));
         Assert.False(_stage.Shows("Button 9"));

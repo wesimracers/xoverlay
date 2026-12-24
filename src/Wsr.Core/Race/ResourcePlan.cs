@@ -10,7 +10,8 @@ public enum ResourceKind : byte
 
 /// <summary>
 /// What is left in the tank, what a lap costs, and what it takes to finish. The same rules serve fuel and virtual energy.
-/// Use per lap comes from the last laps that count for fuel, as the driver chose in the race settings. All values NaN until known.
+/// Use per lap comes from the last laps that count for fuel, as the driver chose in the race settings. The finish is always
+/// <see cref="RaceFinish.LapsTotalSafe"/>. All values NaN until known.
 /// </summary>
 public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule(race)
 {
@@ -40,7 +41,13 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// <summary>Use per lap that would avoid the stop. NaN when already enough, or when it would take more than 15% saving.</summary>
     public float SaveTarget { get; private set; } = float.NaN;
     /// <summary>Of fuel and energy, this one runs out first.</summary>
-    public bool Limiting { get; private set; }
+    public bool Limiting => Available && (!Other.Available || LapsLeft <= Other.LapsLeft);
+
+    private ResourcePlan Other => Kind == ResourceKind.Fuel ? Race.Energy : Race.Fuel;
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {
