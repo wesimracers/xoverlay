@@ -92,7 +92,7 @@ internal sealed class FrameBlock
         {
             ref var sample = ref frame.Cars[car];
             var now = _cars.AsSpan(_carNumbers, Mine.CarColumns);
-            now[0] = Seen(ref sample.SeenAt, seenNow, frame.SessionTime);
+            now[0] = Seen(ref sample.SeenAt, seenNow, frame.SessionTime, _session);
             var fields = new Writer(this, now[CarTimes..], Mine.CarAt + (car * Mine.CarRare));
             FrameFields.Car(ref sample, ref fields);
             var last = _lastCars.AsSpan(car * Mine.CarColumns, Mine.CarColumns);
@@ -147,7 +147,11 @@ internal sealed class FrameBlock
         frame.ReplayTime = row[5] == Unknown ? double.NaN : row[5] / 1e3;
     }
 
-    private static int Seen(ref double seenAt, double measuredNow, double sessionTime)
+    /// <summary>
+    /// In the same steps as the session clock: a car that was measured in an earlier frame keeps exactly the time it had there,
+    /// otherwise it would look like a new measurement. More than half an hour ago is as good as half an hour ago.
+    /// </summary>
+    private static int Seen(ref double seenAt, double measuredNow, double sessionTime, long start)
     {
         if (double.IsNaN(seenAt)) return Unknown;
         if (seenAt.Equals(measuredNow))
@@ -155,9 +159,9 @@ internal sealed class FrameBlock
             seenAt = sessionTime;
             return SeenNow;
         }
-        var tenths = (int)Math.Clamp(Math.Round(seenAt * 1e4), int.MinValue + 1, int.MaxValue - 1);
-        seenAt = tenths / 1e4;
-        return tenths;
+        var micro = (int)Math.Clamp(Math.Round(seenAt * 1e6) - start, Unknown + 1, SeenNow - 1);
+        seenAt = (start + micro) / 1e6;
+        return micro;
     }
 
     // ---- reading ----
@@ -200,7 +204,7 @@ internal sealed class FrameBlock
                 _nextRow += _counts.CarColumns;
             }
             ref var sample = ref frame.Cars[car];
-            sample.SeenAt = last[0] switch { Unknown => double.NaN, SeenNow => frame.SessionTime, _ => last[0] / 1e4 };
+            sample.SeenAt = last[0] switch { Unknown => double.NaN, SeenNow => frame.SessionTime, _ => (_session + last[0]) / 1e6 };
             var fields = new Reader(_rare.AsSpan(_counts.CarAt + (car * _counts.CarRare), _counts.CarRare), last[CarTimes..]);
             FrameFields.Car(ref sample, ref fields);
         }

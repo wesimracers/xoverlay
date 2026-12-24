@@ -53,6 +53,44 @@ public sealed class MemoryRecordingTests : IDisposable
         }
     }
 
+    /// <summary>Also the ones that somebody adds later.</summary>
+    [Fact]
+    public void Every_fact_about_a_race_comes_back()
+    {
+        var facts = (RaceInfo)Made(typeof(RaceInfo), new Random(5));
+        var back = RecordingFile.ValueOf(RecordingFile.Text(PartKind.Info, 0, facts, RecordingJson.Default.RaceInfo), RecordingJson.Default.RaceInfo);
+        Assert.Equal(TextOf(facts), TextOf(back));
+        Assert.DoesNotContain("NaN", TextOf(facts), StringComparison.Ordinal);
+
+        static object Made(Type type, Random random)
+        {
+            if (Nullable.GetUnderlyingType(type) is { } inner) return Made(inner, random);
+            if (type == typeof(string)) return $"text {random.Next()} é \"山\"";
+            if (type.IsEnum) return Enum.ToObject(type, 1);
+            if (type.IsPrimitive) return type == typeof(bool) ? true : type == typeof(char) ? 'W' : Convert.ChangeType(random.Next(1, 100), type);
+            if (type.IsGenericType)
+            {
+                var parts = type.GetGenericArguments();
+                var all = Activator.CreateInstance((parts.Length == 1 ? typeof(List<>) : typeof(Dictionary<,>)).MakeGenericType(parts))!;
+                all.GetType().GetMethod("Add")!.Invoke(all, [.. parts.Select(part => Made(part, random))]);
+                return all;
+            }
+            var how = type.GetConstructors().OrderByDescending(constructor => constructor.GetParameters().Length).FirstOrDefault();
+            var made = how is null ? Activator.CreateInstance(type)! : how.Invoke([.. how.GetParameters().Select(parameter => Made(parameter.ParameterType, random))]);
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.SetMethod is not null)) property.SetValue(made, Made(property.PropertyType, random));
+            return made;
+        }
+
+        static string TextOf(object? value) => value switch
+        {
+            null => "nothing",
+            string text => text,
+            System.Collections.IEnumerable all => $"[{string.Join(", ", all.Cast<object?>().Select(TextOf))}]",
+            _ when value.GetType().IsPrimitive || value is Enum => $"{value}",
+            _ => string.Join("\n", value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).Select(property => $"{property.Name}={TextOf(property.GetValue(value))}")),
+        };
+    }
+
     [Fact]
     public void The_numbers_that_matter_are_rounded_finer_than_anybody_can_see()
     {
@@ -69,6 +107,23 @@ public sealed class MemoryRecordingTests : IDisposable
         Assert.Equal(-1.234567, frame.Player.Steering, 0.0002);
         Assert.Equal(-0.123456, frame.Player.SideSpeed, 0.001);
         Assert.Equal(0.234567, frame.Player.YawRate, 0.0002);
+    }
+
+    /// <summary>LMU measures cars five times a second. Another time would tell every module that the car was measured again, and stood still meanwhile.</summary>
+    [Fact]
+    public void A_car_keeps_the_time_at_which_it_was_measured_in_the_frames_that_follow()
+    {
+        var (frame, seen) = (new Frame { SessionId = 1, CarCount = 1 }, new HashSet<double>());
+        var block = new FrameBlock();
+        for (var i = 0; i < 400; i++)
+        {
+            (frame.SessionTime, frame.Clock) = (812.3456784 + (i / 60.0), 5000 + (i / 60.0));
+            frame.Cars[0] = CarSample.Unknown with { SeenAt = 812.3456784 };
+            if (block.IsFullFor(frame)) block.Clear();
+            block.Write(frame);
+            seen.Add(frame.Cars[0].SeenAt);
+        }
+        Assert.Equal([812.345678], seen);
     }
 
     [Fact]
