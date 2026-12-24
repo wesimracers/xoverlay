@@ -40,6 +40,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     private readonly PitDesk _pits;
     private readonly Director _director;
     private volatile bool _mayTalk, _ended;
+    private ITextToSpeech? _mouth;
 
     // Only the race thread.
     private int _epoch = -1;
@@ -106,8 +107,16 @@ internal sealed class EngineerShift : IAsyncDisposable
     private void Tell(RadioSetup setup)
     {
         var parts = setup.Parts;
+        Take(parts.Mouth.Part);
         var thinks = parts.Quick.Part is not null || parts.Deep.Part is not null;
         OnRaceThread(_ => (_director.CanThink, _director.StaysHere) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks)));
+    }
+
+    /// <summary>Some mouths keep a line open for the next sentence. The one that is not needed any more hangs up.</summary>
+    private void Take(ITextToSpeech? mouth)
+    {
+        (_mouth as IDisposable)?.Dispose();
+        _mouth = mouth;
     }
 
     public void SayHello() => _radio.Hello();
@@ -161,6 +170,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _ended = true;
         _pits.Dispose();
         OnRaceThread(_ => (_with.Screen.Card, _with.Screen.Tap, _with.Screen.Pointed) = (EngineerCard.Empty, "", PointedCar.None));
+        Take(null);
         await _radio.DisposeAsync().ConfigureAwait(false);
     }
 
