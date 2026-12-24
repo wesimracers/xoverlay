@@ -59,9 +59,14 @@ internal static class ViewSheet
         yield return Draw("Garage, how long", said with { Text = "Testing today? How long do you have?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
         yield return Draw("Garage, what he would try", said with
         {
-            Text = "In forty-five minutes we can try three changes quickly, or prove one of them. Quick tests?", Proposal = "Quick test, 45 minutes", Title = "WORTH TRYING", Proof = ["the manual's order: rear wing, ride heights"],
-            Keys = [("Feels better", "Quick tests"), ("Feels worse", "One, properly")],
-            Steps = [new("Rear wing", "6", "8", null), new("Front roll bar", "3 (P2)", "2 (P1)", null), new("Third spring, front", "150 N/mm", "130 N/mm", null), new("Brake bias", "54.5%", "54.0%", null), new("Differential preload", "60 Nm", "45 Nm", null)],
+            Text = "Four changes quickly, for a direction, or one properly, to prove seven tenths or more?", Proposal = "Quick tests, 90 minutes", Title = "WORTH TRYING, by the manual: front ride height, rear ride height, rear wing",
+            Keys = [("Feels worse", "One of them, properly")],
+            Steps = [new("Rear wing", "7 degrees", "6 degrees", null), new("Rear ride height", "66.0 mm", "about 69.0 mm", null), new("Front ride height", "50.0 mm", "about 48.0 mm", null), new("Differential preload", "100 Nm", "120 Nm", null), new("Front spring", "230 N/mm", "about 207 N/mm", null)],
+        }, garage: true);
+        yield return Draw("Garage, what to do", said with
+        {
+            Text = "Now lower the rear wing, from seven to six. What goes with it is on your screen.",
+            Steps = [new("Rear wing", "7 degrees", "6 degrees", true), new("Rear pushrod, until the ride height shows", "", "51.8 mm", null), new("Load race_v3", "", "", null)],
         }, garage: true);
         yield return Draw("Garage, better or worse", said with { Text = "And? Better, the same or worse than before?", Keys = [("Feels better", "Better"), ("Feels the same", "The same"), ("Feels worse", "Worse"), unsure] }, garage: true);
         yield return Draw("Garage, from the manual", said with { Text = "That's on page twelve of the manual. The text is on your screen.", Title = "MANUAL, PAGE 12", Passage = passage }, garage: true);

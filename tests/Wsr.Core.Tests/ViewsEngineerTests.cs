@@ -123,6 +123,22 @@ public sealed class ViewsEngineerTests
         Assert.Single(list.Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
     }
 
+    /// <summary>What he has to turn, as the setup lab writes it for real cars, in both kinds of units.</summary>
+    [Theory]
+    [InlineData("Rear ride height", "66.0 mm", "about 69.0 mm")]
+    [InlineData("Front spring", "230 N/mm", "about 207 N/mm")]
+    [InlineData("Front heave spring", "1050 lbs/in", "about 1155 lbs/in")]
+    [InlineData("Front heave perch offset", "-1.250 in", "about -1.065 in")]
+    [InlineData("Rear pushrod, until the ride height shows", "", "1.985 in")]
+    [InlineData("Differential preload", "100 Nm", "120 Nm")]
+    public void The_value_to_set_is_never_cut(string setting, string from, string to)
+    {
+        var cut = _stage.Faults(Draw(_said with { Steps = [new(setting, from, to, null)] }, garage: true)).ToList();
+        Assert.DoesNotContain(cut, fault => fault.StartsWith(to, StringComparison.Ordinal) || (from.Length > 0 && fault.StartsWith(from, StringComparison.Ordinal)));
+        // The name may lose its end, but not so much that nobody knows what is meant.
+        Assert.DoesNotContain(cut, fault => fault.StartsWith(setting, StringComparison.Ordinal) && setting.Length < 22);
+    }
+
     [Fact]
     public void A_passage_of_the_manual_stands_below_its_page()
     {

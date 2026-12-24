@@ -225,19 +225,20 @@ public sealed class EngineerOverlay : Overlay
         else list.Stroke(box.Inset(1), theme.Label, Math.Max(1, unit / 3), unit * 0.6f);
         var right = row.Right;
         var ink = step.Done == true ? theme.Label : theme.Key;
-        Right(step.To, style.ValueBold, ink);
+        // The value to set must never be cut: "about 207 N/mm".
+        Right(step.To, style.ValueBold, ink, row.Width * 2 / 5);
         if (step.From.Length > 0)
         {
             var arrow = style.Label.Size;
             list.Shape(new Box(right - arrow - unit, row.Y + ((row.Height - arrow) / 2), arrow, arrow), Shapes.ChevronRight, theme.Label);
             right -= arrow + (2 * unit);
-            Right(step.From, style.Value, theme.Label);
+            Right(step.From, style.Value, theme.Label, row.Width / 4);
         }
         list.Text(Box.FromEdges(row.X + size + (2 * unit), row.Y, right - unit, row.Bottom), step.Text, style.Value, step.Done == true ? theme.Label : theme.Text);
 
-        void Right(string text, SizedFont font, Rgba color)
+        void Right(string text, SizedFont font, Rgba color, int most)
         {
-            var width = Math.Min((int)MathF.Ceiling(font.Measure(text)), row.Width / 4);
+            var width = Math.Min((int)MathF.Ceiling(font.Measure(text)), most);
             right -= width;
             list.Text(row with { X = right, Width = width }, text, font, color);
         }
