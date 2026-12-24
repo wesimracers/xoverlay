@@ -16,10 +16,6 @@ public enum ProblemKind : byte
     /// <summary>A driver or car that was not given.</summary>
     Name,
     TooSure, Pressure, Crash,
-    /// <summary>He says that he has done or will do something only the driver or the app can do.</summary>
-    Pretends,
-    /// <summary>Nobody who drives can listen that long.</summary>
-    TooLong,
 }
 
 /// <param name="Words">The part of the sentence that is wrong.</param>
@@ -64,8 +60,6 @@ public sealed partial class SentenceCheck
     private const Subject OnRoad = Subject.RoadAhead | Subject.RoadBehind;
     /// <summary>Words between two numbers that belong together.</summary>
     private const int MostBetween = 5;
-    /// <summary>Seconds of one sentence.</summary>
-    private const float LongestDriving = 9, LongestStanding = 12;
 
     private readonly record struct Use(FactEntry Entry, int Start, int End, Limit Limit)
     {
@@ -79,8 +73,6 @@ public sealed partial class SentenceCheck
     private readonly FactIndex _facts;
     private readonly List<FoundNumber> _asked = [];
     private readonly double _lapSeconds;
-    private readonly SpeakingTime _time;
-    private readonly bool _isOurs;
     private Subject _before;
     /// <summary>The first sentence still answers the question, the next ones may start something new.</summary>
     private bool _answers = true;
@@ -88,10 +80,9 @@ public sealed partial class SentenceCheck
     private readonly bool _askedWhoIsFaster;
 
     /// <param name="question">What the driver asked: it says what a short answer is about.</param>
-    /// <param name="isOurs">One of our own phrases: "I'll tell you" is true there, because the app does it.</param>
-    public SentenceCheck(Language language, FactSheet sheet, string question = "", bool isOurs = false)
+    public SentenceCheck(Language language, FactSheet sheet, string question = "")
     {
-        (_language, _isOurs, _time) = (language, isOurs, new SpeakingTime(language));
+        _language = language;
         _speaker = Speaker.For(language);
         _lexicon = Lexicon.For(language);
         _otherCar = _lexicon.Patterns("him");
@@ -114,32 +105,28 @@ public sealed partial class SentenceCheck
         if (problems.Count > 0) return new Checked("", [], problems);
         var read = new Sentence(text, _lexicon, _facts, filled);
         var used = new List<Use>();
-        var proofs = new List<Fact>();
         var said = _before;
         foreach (var (items, _) in read.Clauses) said |= SubjectsOf(items) | CarsIn(items) | CarsByAction(items);
         var before = _before;
         var answers = _answers;
         var actor = Actor.Nobody;
-        for (var at = 0; at < read.Clauses.Count; at++)
+        foreach (var clause in read.Clauses)
         {
-            var clause = read.Clauses[at];
             var view = Look(clause, before, answers);
-            CheckSide(read, at, before, problems);
             (before, answers) = (view.About, false);
             for (var i = 0; i < clause.Items.Count; i++) CheckItem(text[clause.Items[i].Start..clause.Items[i].End], clause.Items[i], Near(view, clause.Items, i), said, used, problems);
+            CheckSide(text, clause.Items, problems);
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
-            if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, proofs, problems);
+            if (!view.If) CheckClaims(read, clause.Items, view, said, actor, _askedWhoIsFaster && _answers && clause == read.Clauses[0], problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
             CheckForbidden(text, clause.Items, problems);
         }
-        CheckPressure(read, problems);
         CheckNames(read, problems);
-        if (!_isOurs && _time.Seconds(text) is var seconds && seconds > (brief ? LongestDriving : LongestStanding)) problems.Add(new Problem(ProblemKind.TooLong, text, "Too long for the radio. One short sentence."));
         if (problems.Count > 0) return new Checked("", [], problems);
         // What was refused is not said, so the next sentence follows the one before it.
         (_before, _answers) = (before, false);
-        return new Checked(SpeechText.Clean(Honest(read, used, brief), _language), [.. used.Select(use => use.Entry.Fact).Concat(proofs).Distinct()], problems);
+        return new Checked(SpeechText.Clean(Honest(read, used, brief), _language), [.. used.Select(use => use.Entry.Fact).Distinct()], problems);
     }
 
     /// <summary>For our own phrases, which a test has checked: fills and marks only. Null when a fact is missing.</summary>
@@ -166,7 +153,7 @@ public sealed partial class SentenceCheck
         // Only tyres "last" when nobody speaks of fuel, and only a stop brings you back out.
         if (own.HasFlag(Subject.GoodFor) && ((own | before) & (Subject.Fuel | Subject.Energy)) == 0) own |= Subject.Tyres;
         if (own.HasFlag(Subject.AfterStop)) own |= Subject.Stop;
-        if ((own & (Subject.Save | Subject.Target)) != 0 && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
+        if (own.HasFlag(Subject.Save) && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
 
         // Who and what it is about lives on in the next clause and the next sentence, the rest not so long.
         if (!answers) before &= part.Starts ? Meaning.Who | Meaning.Topic | Meaning.WhichLap | Meaning.Wheel : ~Meaning.Edge;

@@ -17,7 +17,7 @@ public static class Placement
         ["now"] = (Anchor.Bottom, 0, 0.16f),
         ["strategy"] = (Anchor.BottomLeft, 0.01f, 0.24f),
         ["map"] = (Anchor.TopRight, 0.01f, 0.52f),
-        ["engineer"] = (Anchor.TopLeft, 0.24f, 0.03f),
+        ["engineer"] = (Anchor.TopLeft, 0.2075f, 0.031f),
         ["chat"] = (Anchor.TopLeft, 0.01f, 0.36f),
         ["radar"] = (Anchor.Bottom, 0, 0.30f),
         ["relative"] = (Anchor.BottomLeft, 0.01f, 0.02f),
