@@ -36,10 +36,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly OverlayHost _overlays;
     private readonly Comeback? _comeback;
     private readonly ReplayRace? _replay;
+    private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop;
+    private bool _hurries;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
@@ -54,7 +56,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
-        (_readers, _overlays, _comeback, _replay) = (readers, overlays, comeback, replay);
+        (_readers, _overlays, _comeback, _replay, _worker) = (readers, overlays, comeback, replay, worker);
         _race = new RaceState(knowledge, new Waking(worker, _wake));
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, () =>
@@ -130,6 +132,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
             if (FallsOver) _race.GoSilent();
+            if (_hurries != _comeback is { IsBusy: true }) _worker.Hurry(_hurries = !_hurries);
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);

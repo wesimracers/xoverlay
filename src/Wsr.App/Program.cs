@@ -54,8 +54,15 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
-            _ => Start(args),
+            _ => Leave(Start(args)),
         };
+    }
+
+    /// <summary>All is saved. At an ordinary end Windows' voices would wait five seconds for a thread of theirs that is gone already, and so long would Windows wait that shuts down, or the new version after an update.</summary>
+    private static int Leave(int result)
+    {
+        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), result);
+        return result;
     }
 
     private static int Start(string[] args)
@@ -122,7 +129,7 @@ internal static class Program
         // One that is just ending does not listen any more. Then this one takes its place, or he would sit there without any.
         for (var began = Environment.TickCount64; Environment.TickCount64 - began < LongestEnd;)
         {
-            if (User32.SendMessageTimeout(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0, 0, 500, out _) != 0) break;
+            if (User32.SendMessageTimeout(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0, 0, 500, out var opens) != 0 && opens != 0) break;
             if (HasEnded(only, 100)) return only;
         }
         only.Dispose();

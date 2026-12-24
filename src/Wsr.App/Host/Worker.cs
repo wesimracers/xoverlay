@@ -16,14 +16,16 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     private readonly ConcurrentQueue<Action> _jobs = new();
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread _thread;
-    private volatile bool _stop;
+    private volatile bool _stop, _hurries;
     /// <summary>All jobs together. While one runs, the moment when it began is taken off: then it is below zero.</summary>
     private long _busy;
 
     public Worker()
     {
-        _thread = new Thread(Work) { Name = "worker", IsBackground = true, Priority = ThreadPriority.Lowest };
+        _thread = new Thread(Work) { Name = "worker", IsBackground = true };
+        // Only now the lowest priority: starting waits for the first step of the new thread, and on a busy PC that would come seconds later.
         _thread.Start();
+        Hurry(false);
     }
 
     /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
@@ -43,15 +45,21 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         _wake.Set();
     }
 
+    public void Hurry(bool on)
+    {
+        _hurries = on;
+        _thread.Priority = on ? ThreadPriority.Normal : ThreadPriority.Lowest;
+    }
+
     private void Work()
     {
-        SaveEnergy(true);
+        var saves = false;
         do
         {
             _wake.WaitOne();
             while (_jobs.TryDequeue(out var job))
             {
-                if (_stop) SaveEnergy(false);
+                if (saves == _hurries) SaveEnergy(saves = !_hurries);
                 Volatile.Write(ref _busy, _busy - Stopwatch.GetTimestamp());
                 try
                 {
@@ -78,8 +86,8 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     /// <summary>Finishes what is waiting: the last jobs hold what the whole session has taught. Now somebody waits for them.</summary>
     public void Dispose()
     {
+        Hurry(true);
         _stop = true;
-        _thread.Priority = ThreadPriority.Normal;
         _wake.Set();
         if (_thread.Join(LongestEnd)) _wake.Dispose();
     }

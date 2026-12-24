@@ -249,7 +249,21 @@ public sealed partial class PitBook : RaceModule
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * BestPace(car, sample))) < LeastLost;
+
+    /// <summary>
+    /// Its best lap may be one that nobody saw, so the word of the game counts too. The start and a stop can have made all of its first
+    /// laps slow: then only the others of its class tell how fast it could have been.
+    /// </summary>
+    private float BestPace(int car, in CarSample sample)
+    {
+        const int oneOfThemIsClean = 4;
+        var best = float.MinNumber(Race.Laps[car].Best, sample.BestLap);
+        if (sample.LapsCompleted >= oneOfThemIsClean) return best;
+        for (var other = 0; other < Frame.CarCount; other++)
+            if (Info.Driver(other)?.ClassId == Info.Driver(car)?.ClassId) best = float.MinNumber(best, Frame.Cars[other].BestLap);
+        return best;
+    }
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;

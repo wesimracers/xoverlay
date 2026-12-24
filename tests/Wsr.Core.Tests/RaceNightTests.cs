@@ -14,7 +14,7 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>Nights on which the games themselves go mad. Longer ones: WSR_NIGHTS=500.</summary>
+/// <summary>Nights on which the games themselves go mad: whatever they write, nothing falls over. More and longer ones: WSR_NIGHTS=500, beginning with WSR_NIGHT=1000.</summary>
 public sealed class RaceNightTests : IDisposable
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, RaceSeconds = 500, FuelAtStart = 0.2f };
@@ -31,14 +31,14 @@ public sealed class RaceNightTests : IDisposable
     [InlineData(Sim.RFactor2)]
     public void Whatever_stands_in_the_memory_of_a_game_nothing_falls_over(Sim sim)
     {
-        var nights = int.Parse(Environment.GetEnvironmentVariable("WSR_NIGHTS") ?? "1");
+        var (nights, seconds) = Environment.GetEnvironmentVariable("WSR_NIGHTS") is { } many ? (int.Parse(many), 560) : (1, 150);
         var first = int.Parse(Environment.GetEnvironmentVariable("WSR_NIGHT") ?? "1");
         var faults = new Dictionary<string, int>();
-        for (var night = first; night < first + nights; night++) Night(sim, night, faults);
+        for (var night = first; night < first + nights; night++) Night(sim, night, seconds, faults);
         Assert.True(faults.Count == 0, string.Join("\n\n", faults.OrderByDescending(fault => fault.Value).Select(fault => $"{fault.Value} x {fault.Key}")));
     }
 
-    private void Night(Sim sim, int night, Dictionary<string, int> faults)
+    private void Night(Sim sim, int night, double seconds, Dictionary<string, int> faults)
     {
         var (random, me) = (new Random(night), Environment.CurrentManagedThreadId);
         void Hear(Exception error)
@@ -61,7 +61,7 @@ public sealed class RaceNightTests : IDisposable
             var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
             using var surface = new Surface(1200, 900);
             var (steps, step) = (0, new[] { 1 / 60.0, 0.05, 0.1 }[random.Next(3)]);
-            while (simulator.Time < 560)
+            while (simulator.Time < seconds)
             {
                 simulator.Step(step, truth);
                 game.Show(truth, steps, step);

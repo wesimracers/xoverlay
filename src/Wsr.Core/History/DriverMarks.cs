@@ -32,7 +32,7 @@ public sealed class DriverMarks
         return SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark)) is { } read ? [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))] : null;
     }
 
-    private long WrittenAt => File.GetLastWriteTimeUtc(_path).Ticks;
+    private long WrittenAt => (SafeFile.WrittenAt(_path) ?? SafeFile.NoFile).Ticks;
 
     /// <summary>The list as it is now: another Windows user of the same folder may have marked somebody since, in his own copy of the app.</summary>
     private DriverMark[] Newest()

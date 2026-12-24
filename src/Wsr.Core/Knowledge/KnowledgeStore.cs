@@ -45,13 +45,11 @@ public sealed class KnowledgeStore : IKnowledge
     private sealed record Entry(byte[]? Json, KnowledgeDocument? Fresh, State State)
     {
         /// <summary>When the file was written that it knows.</summary>
-        public DateTime Written { get; init; } = NoFile;
+        public DateTime Written { get; init; } = SafeFile.NoFile;
 
         public bool Exists => Json is not null || Fresh is not null || State == State.LeftAlone;
     }
 
-    /// <summary>What Windows says about a file that does not exist.</summary>
-    private static readonly DateTime NoFile = DateTime.FromFileTimeUtc(0);
     private static readonly Entry Nothing = new(null, null, State.Open);
 
     /// <summary>False: nothing new is kept. What was learned before stays and is used.</summary>
@@ -142,27 +140,15 @@ public sealed class KnowledgeStore : IKnowledge
             if (_read) _entries.TryAdd(path, FromDisk(path));
         }
         // What is on its way to the disk, or was erased just now, is newer than anything there.
-        else if (known is { Fresh: null, State: not State.Closed } && WrittenAt(path) is { } written && written != known.Written) _entries.TryUpdate(path, FromDisk(path), known);
-    }
-
-    /// <summary>Null when Windows does not tell: then nothing is known to be new.</summary>
-    private DateTime? WrittenAt(string path)
-    {
-        try
-        {
-            return File.GetLastWriteTimeUtc(Path.Combine(_folder, path));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        else if (known is { Fresh: null, State: not State.Closed } && SafeFile.WrittenAt(Path.Combine(_folder, path)) is { } written && written != known.Written) _entries.TryUpdate(path, FromDisk(path), known);
     }
 
     private Entry FromDisk(string path)
     {
-        var (file, written) = (Path.Combine(_folder, path), WrittenAt(path));
+        var file = Path.Combine(_folder, path);
+        var written = SafeFile.WrittenAt(file) ?? SafeFile.NoFile;
         var json = SafeFile.Read(file, bytes => bytes.Length <= LargestFile && IsWhole(bytes) ? bytes : null);
-        return json is null && !File.Exists(file) ? Nothing : new Entry(json, null, json is null ? State.LeftAlone : State.Open) { Written = written ?? NoFile };
+        return json is null && !File.Exists(file) ? Nothing : new Entry(json, null, json is null ? State.LeftAlone : State.Open) { Written = written };
     }
 
     private static T? Read<T>(byte[] json, JsonTypeInfo<T> type) where T : KnowledgeDocument
@@ -186,9 +172,10 @@ public sealed class KnowledgeStore : IKnowledge
         // Erased or saved again in the meantime.
         if (!_entries.TryGetValue(path, out var now) || !ReferenceEquals(now, fresh)) return;
         var json = ReadableJson.From(JsonSerializer.SerializeToUtf8Bytes((T)fresh.Fresh!, type));
-        TryTo("saving knowledge", () => SafeFile.Write(Path.Combine(_folder, path), json));
+        var file = Path.Combine(_folder, path);
+        TryTo("saving knowledge", () => SafeFile.Write(file, json));
         // When the disk has refused, the file is as old as before, and what we know is newer.
-        _entries.TryUpdate(path, new Entry(json, null, State.Open) { Written = WrittenAt(path) ?? NoFile }, fresh);
+        _entries.TryUpdate(path, new Entry(json, null, State.Open) { Written = SafeFile.WrittenAt(file) ?? SafeFile.NoFile }, fresh);
     }
 
     private static void TryTo(string what, Action step)

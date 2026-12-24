@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Wsr.App.Host;
 using Wsr.App.Native;
+using Wsr.App.Sound;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Games;
@@ -9,6 +10,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Tests;
 
@@ -44,6 +46,56 @@ public sealed class RaceNightTests
                     saved++;
                 });
         Assert.Equal(40, saved);
+    }
+
+    /// <summary>The app is started again in the middle of the race: its overlays wait for what the background thread finds.</summary>
+    [Fact]
+    public async Task On_a_busy_PC_the_start_waits_for_nobody() => await WhileTheGameTakesEveryCore(() =>
+    {
+        var began = Stopwatch.GetTimestamp();
+        using var worker = new Worker();
+        var started = Stopwatch.GetElapsedTime(began).TotalSeconds;
+        worker.Hurry(true);
+        using var found = new ManualResetEventSlim();
+        worker.Run(found.Set);
+        found.Wait();
+        var done = Stopwatch.GetElapsedTime(began).TotalSeconds;
+        Assert.True(started < 1 && done < 1, $"started after {started:F1} s, found after {done:F1} s");
+        return Task.CompletedTask;
+    });
+
+    /// <summary>What he says about the corner ahead is worth nothing after it.</summary>
+    [Fact]
+    public async Task On_a_busy_PC_the_voice_of_Windows_does_not_come_too_late() => await WhileTheGameTakesEveryCore(async () =>
+    {
+        var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
+        var took = new List<double>();
+        foreach (var words in (string[])["Box this lap.", "Fuel for three laps.", "The car behind is a second faster."])
+        {
+            var began = Stopwatch.GetTimestamp();
+            await foreach (var _ in voice.SpeakAsync(words, "", "", "en", CancellationToken.None)) break;
+            took.Add(Stopwatch.GetElapsedTime(began).TotalSeconds);
+        }
+        Assert.True(took[1] < 1 && took[2] < 1, $"The sentences came after {string.Join(", ", took.Select(seconds => $"{seconds:F1} s"))}.");
+    });
+
+    private static async Task WhileTheGameTakesEveryCore(Func<Task> test)
+    {
+        using var over = new CancellationTokenSource();
+        var game = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => new Thread(() =>
+        {
+            while (!over.IsCancellationRequested) Thread.SpinWait(1000);
+        }) { IsBackground = true }).ToList();
+        game.ForEach(thread => thread.Start());
+        try
+        {
+            await test();
+        }
+        finally
+        {
+            over.Cancel();
+            game.ForEach(thread => thread.Join());
+        }
     }
 
     private static bool IsThere(Overlay overlay) => User32.FindWindow("wesimracers.overlay", $"wesimracers {overlay.Spec.Title}") is not 0 and var window && User32.IsWindowVisible(window);
