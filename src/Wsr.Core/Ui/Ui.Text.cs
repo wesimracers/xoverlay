@@ -123,7 +123,7 @@ public sealed partial class Ui
         if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Help = placeholder, Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
         if (Asked(id, UiActionKind.Set) && _asked.Text.Length <= most)
         {
-            _edit = value = _asked.Text;
+            _edit = value = Pasted(_asked.Text, secret);
             return Changed();
         }
         if (touch.Hover) Cursor = UiCursor.Text;

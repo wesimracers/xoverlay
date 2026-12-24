@@ -18,8 +18,15 @@ internal struct Variant
 
     public static Variant Of(bool value) => new() { Type = 11, Value = value ? 0xFFFF : 0 };
 
-    /// <summary>Whoever receives it frees the text.</summary>
+    public static Variant Of(double number) => new() { Type = 5, Value = (nint)BitConverter.DoubleToInt64Bits(number) };
+
+    /// <summary>As an answer it belongs to whoever asked. Everywhere else: <see cref="Free"/>.</summary>
     public static Variant Of(string text) => new() { Type = 8, Value = Marshal.StringToBSTR(text) };
+
+    public readonly void Free()
+    {
+        if (Type == 8) Marshal.FreeBSTR(Value);
+    }
 }
 
 /// <summary>Windows' link to screen readers. Loaded when the first one asks.</summary>

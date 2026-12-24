@@ -26,7 +26,7 @@ internal sealed class SelfCheck
     private readonly List<string> _lines = [];
     private readonly string _folder;
     private readonly CheckPage _page = new();
-    private string _trying = "Start";
+    private string _trying = "", _users = "";
     private bool _failed;
 
     private SelfCheck(string folder) => _folder = folder;
@@ -59,7 +59,11 @@ internal sealed class SelfCheck
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
-        MainWindow.Current?.Dispose();
+        if (MainWindow.Current is { } window)
+        {
+            if (_users.Length > 0) WindowsDesktop.WriteClipboard(window.Handle, _users);
+            window.Dispose();
+        }
         Note("Memory", Memory);
     }
 
@@ -260,9 +264,11 @@ internal sealed class SelfCheck
         return "appear without taking the keyboard";
     }
 
-    private static string Clipboard()
+    /// <summary>What the user had copied is put back at the end.</summary>
+    private string Clipboard()
     {
         var window = MainWindow.Current!.Handle;
+        _users = WindowsDesktop.ReadClipboard(window);
         Expect(WindowsDesktop.WriteClipboard(window, Name) && WindowsDesktop.ReadClipboard(window) == Name, "text came back changed. Another program may be using the clipboard");
         Expect(WindowsDesktop.WriteClipboard(window, "") && WindowsDesktop.ReadClipboard(window).Length == 0, "could not be emptied");
         return "keeps text and can be emptied";
@@ -322,7 +328,9 @@ internal sealed class SelfCheck
 
     private void Try(string name, string otherwise, Func<string> check)
     {
+        // When the app dies in a check, this line stays the last one and tells in which.
         _trying = name;
+        Save($"{"TRYING",-8} {name}");
         try
         {
             Write("OK", check());
@@ -334,14 +342,15 @@ internal sealed class SelfCheck
         }
     }
 
-    /// <summary>The file is written after every line: when the app dies in a check, the last line tells in which.</summary>
     private void Write(string result, string text)
     {
-        lock (_lines)
-        {
-            _lines.Add($"{result,-8} {_trying}: {text}");
-            File.WriteAllLines(Path.Combine(_folder, "check.txt"), _lines);
-        }
+        lock (_lines) _lines.Add($"{result,-8} {_trying}: {text}");
+        Save();
+    }
+
+    private void Save(params string[] more)
+    {
+        lock (_lines) File.WriteAllLines(Path.Combine(_folder, "check.txt"), [.. _lines, .. more]);
     }
 
     private void GiveUp()

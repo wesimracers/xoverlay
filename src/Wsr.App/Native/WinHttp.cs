@@ -13,6 +13,8 @@ internal static unsafe partial class WinHttp
     public const uint ReceiveResponseTimeout = 7, Proxy = 38, Context = 45, DisableFeature = 63, MaxDrain = 92, UpgradeToLive = 114, Decompression = 118, EnableProtocol = 133, Ipv6FastFallback = 140, ExpireConnection = 143;
     // What a header query asks for
     public const uint StatusCode = 19 | 0x20000000, AllHeaders = 22;
+    /// <summary>What is wrong with a certificate: not valid yet or no more.</summary>
+    public const uint DateInvalid = 0x20;
     // Reports to the callback
     public const uint HandleClosing = 0x800, SecureFailure = 0x10000, HeadersAvailable = 0x20000, DataAvailable = 0x40000, ReadComplete = 0x80000, WriteComplete = 0x100000, RequestError = 0x200000,
         SendComplete = 0x400000, CloseComplete = 0x2000000, Reports = HandleClosing | SecureFailure | HeadersAvailable | DataAvailable | ReadComplete | WriteComplete | RequestError | SendComplete | CloseComplete;

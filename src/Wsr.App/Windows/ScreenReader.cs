@@ -88,12 +88,18 @@ internal static unsafe class ScreenReader
 
     private static void TellChange(UiNode was, UiNode node)
     {
-        const int toggleState = 30086, isSelected = 30079, isOpen = 30070, value = 30045;
-        if (was.Value != node.Value) Tell(node.Id, face => Automation.UiaRaiseAutomationPropertyChangedEvent((void*)face, value, default, Variant.Of(node.Value)));
+        const int toggleState = 30086, isSelected = 30079, isOpen = 30070, text = 30045, number = 30047;
+        if (was.Value != node.Value) TellProperty(node.Id, text, default, Variant.Of(node.Value));
+        if (was.Number.Now != node.Number.Now) TellProperty(node.Id, number, Variant.Of((double)was.Number.Now), Variant.Of((double)node.Number.Now));
         if (was.On == node.On) return;
-        var now = node.On ? 1 : 0;
-        if (node.Role is UiRole.Entry or UiRole.Radio) Tell(node.Id, face => Automation.UiaRaiseAutomationPropertyChangedEvent((void*)face, isSelected, Variant.Of(was.On), Variant.Of(node.On)));
-        else Tell(node.Id, face => Automation.UiaRaiseAutomationPropertyChangedEvent((void*)face, node.Role == UiRole.Choice ? isOpen : toggleState, Variant.Of(1 - now), Variant.Of(now)));
+        if (node.Role is UiRole.Entry or UiRole.Radio) TellProperty(node.Id, isSelected, Variant.Of(was.On), Variant.Of(node.On));
+        else TellProperty(node.Id, node.Role == UiRole.Choice ? isOpen : toggleState, Variant.Of(was.On ? 1 : 0), Variant.Of(node.On ? 1 : 0));
+    }
+
+    private static void TellProperty(int id, int property, Variant before, Variant after)
+    {
+        Tell(id, face => Automation.UiaRaiseAutomationPropertyChangedEvent((void*)face, property, before, after));
+        after.Free();
     }
 
     // ---- the answers ----
