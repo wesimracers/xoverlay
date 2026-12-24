@@ -21,11 +21,14 @@ public enum FactKind : byte
     Minutes,
     /// <summary>Text only: a word of ours, a name from outside, a value from the garage screen, something the game does not tell.</summary>
     Word, Name, Setting, NotReported,
+    /// <summary>A place on the lap, see <see cref="Fact.Where"/>.</summary>
+    Where,
 }
 
 /// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
 /// <param name="Value">Exactly as told: converted and rounded. NaN for text.</param>
-public readonly record struct Fact(string Path, FactKind Kind, float Value, string Text, Trust Trust);
+/// <param name="AgeSeconds">How old an <see cref="Trust.Old"/> value is, 0 when nobody knows.</param>
+public readonly record struct Fact(string Path, FactKind Kind, float Value, string Text, Trust Trust, float AgeSeconds = 0, Place Where = default);
 
 /// <summary>
 /// The numbers the AI gets, and at the same time the list against which every spoken number is checked. Values come in as
@@ -46,7 +49,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     }
 
     /// <summary>Never a negative number: say the direction as a word beside it ("closing", "slower").</summary>
-    public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured)
+    public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured, float ageSeconds = 0)
     {
         if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
         value = kind switch
@@ -59,10 +62,25 @@ public sealed class FactSheet(Units units, bool sendNames)
             FactKind.Minutes => value / 60,
             _ => value,
         };
-        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust);
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
 
-    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust);
+    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust, reading.AgeSeconds);
+
+    /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
+    public FactSheet Where(string key, Place place)
+    {
+        var own = Clean(place.Name ?? "", 24);
+        var name = own.Length > 0 ? own : place.Turn > 0 ? $"turn {place.Turn}" : "";
+        var text = (place.Kind, name.Length) switch
+        {
+            (PlaceKind.Unknown, _) => "",
+            (PlaceKind.Share, _) or (_, 0) => $"{place.Fraction * 100:F0}% of the lap",
+            (PlaceKind.StraightAfterTurn, _) => "straight after " + name,
+            _ => name,
+        };
+        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = own });
+    }
 
     /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>
     public FactSheet Word(string key, string word) => Keep(key, FactKind.Word, float.NaN, word);
@@ -145,9 +163,9 @@ public sealed class FactSheet(Units units, bool sendNames)
         json.WriteEndArray();
     }
 
-    private FactSheet Keep(string key, FactKind kind, float value, string text, Trust trust = Trust.Measured)
+    private FactSheet Keep(string key, FactKind kind, float value, string text, Trust trust = Trust.Measured, float ageSeconds = 0, Place where = default)
     {
-        _facts.Add(new Fact(_block + key, kind, value, text, trust));
+        _facts.Add(new Fact(_block + key, kind, value, text, trust, ageSeconds, where));
         return this;
     }
 

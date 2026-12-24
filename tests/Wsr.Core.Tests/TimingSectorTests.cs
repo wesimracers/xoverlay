@@ -76,6 +76,55 @@ public sealed class TimingSectorTests
         Assert.Equal(2, stage.Race.Sectors.Current);
     }
 
+    /// <summary>The car blinks at the line: the game counts the lap, but nobody has seen where the last sector ended.</summary>
+    [Fact]
+    public void A_lap_whose_end_nobody_saw_has_no_sectors_either()
+    {
+        var stage = With(0, 0.25f, 0.6f);
+        stage.RunTo(1.97);
+        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+        stage.Cars[0].Away = true;
+        stage.Run(4);
+        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 2.04);
+        stage.RunTo(2.2);
+        Assert.Equal(2, stage.Laps(0).All[^1].Number);
+        Assert.All(Lap(stage.Race.Sectors.Last, 0), time => Assert.True(float.IsNaN(time)));
+        stage.RunTo(4.1);
+        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+    }
+
+    /// <summary>iRacing needs 1.6 seconds and more for the time of a lap. The driver looks at his sectors right after the line.</summary>
+    [Fact]
+    public void The_lap_that_has_just_ended_stands_there_until_its_time_is_known()
+    {
+        var stage = With(0, 0.25f, 0.6f);
+        stage.RunTo(1.98);
+        stage.Cars[0].LapTime = 66;
+        stage.RunTo(2.01);
+        Assert.True(stage.Race.Sectors.Waits(0));
+        Assert.Equal([15, 21, 24.1f], Lap(stage.Race.Sectors.Running, 0), new Near(0.05));
+        Assert.Equal(1, stage.Laps(0).All[^1].Number);
+        stage.Run(2);
+        Assert.False(stage.Race.Sectors.Waits(0));
+        Assert.Equal([15, 21, 24.1f], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+        Assert.All(Lap(stage.Race.Sectors.Running, 0), time => Assert.True(float.IsNaN(time)));
+    }
+
+    /// <summary>The game stands still for almost two seconds while the car crosses a border and, right behind it, the line.</summary>
+    [Fact]
+    public void Two_borders_in_one_step_are_taken_in_driving_order()
+    {
+        var stage = With(0, 0.5f, 0.97f);
+        stage.RunTo(1.969);
+        stage.Step = 1.9;
+        stage.Run(1.9);
+        stage.Step = 0.1;
+        stage.RunTo(2.1);
+        Assert.Equal([30, 28.2f, 1.8f], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+        stage.RunTo(3.1);
+        Assert.Equal([30, 28.2f, 1.8f], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+    }
+
     [Fact]
     public void Sectors_that_do_not_fit_the_lap_time_are_thrown_away()
     {
@@ -87,6 +136,25 @@ public sealed class TimingSectorTests
         stage.Run(3);
         Assert.True(float.IsNaN(stage.Race.Sectors.Last(0, 0)));
         Assert.Equal(15, stage.Race.Sectors.Last(1, 0), 0.05);
+    }
+
+    /// <summary>LMU puts a car that goes to the garage behind the line. That ends no lap, so the last one stays on show.</summary>
+    [Fact]
+    public void Going_back_to_the_garage_ends_no_lap()
+    {
+        var stage = new LapsStage(1, SessionKind.Practice, Sim.LeMansUltimate, at: 0.01, phase: SessionPhase.Racing);
+        stage.Cars[0].Twist = seen => seen with
+        {
+            Sector = (sbyte)(seen.LapFraction < 0.25f ? 0 : seen.LapFraction < 0.6f ? 1 : 2),
+            RunningSectors = seen.LapFraction < 0.25f ? Splits.Unknown : seen.LapFraction < 0.6f ? new Splits(15, float.NaN) : new Splits(15, 21),
+        };
+        stage.RunTo(2.7);
+        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
+        stage.Cars[0].Away = true;
+        stage.Run(30);
+        (stage.Cars[0].Away, stage.Cars[0].Distance, stage.Cars[0].Laps) = (false, 3.02, 2);
+        stage.Run(14);
+        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
     }
 
     [Fact]

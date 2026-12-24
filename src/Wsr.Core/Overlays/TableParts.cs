@@ -5,9 +5,17 @@ using Wsr.Core.Util;
 
 namespace Wsr.Core.Overlays;
 
+/// <summary>Whose best a time is.</summary>
+public enum BestOf : byte { Nobody, Driver, Class }
+
 /// <summary>Pieces that every table overlay shares, so a class plate or a pit sign looks the same everywhere.</summary>
 public static class TableParts
 {
+    /// <summary>The sign beside everything that is the best of a whole class.</summary>
+    private static readonly int Star = Shapes.Add("M12 2 L14.9 8.9 L22.4 9.5 L16.7 14.4 L18.4 21.7 L12 17.8 L5.6 21.7 L7.3 14.4 L1.6 9.5 L9.1 8.9 Z");
+    private const int MostDots = 160;
+    private static readonly string Dots = new('·', MostDots);
+
     /// <summary>The coloured bar at the left edge, cut into as many blocks as the class is steps away from the fastest.</summary>
     public static void ClassBar(DisplayList list, OverlayStyle style, int y, int height, in ClassPlate plate)
     {
@@ -16,28 +24,64 @@ public static class TableParts
         for (var i = 0; i < plate.Notches; i++) list.Fill(new Box(0, y + 1 + (i * (block + gap)), style.BarWidth, block), plate.Plate);
     }
 
-    /// <summary>A car number on its class colour.</summary>
-    public static void Plate(DisplayList list, OverlayStyle style, Box cell, string number, in ClassPlate plate)
+    /// <summary>1 for the fastest class of the session.</summary>
+    public static int ClassRank(RaceState race, int classId)
     {
-        var inset = Math.Max(1, (cell.Height - style.Value.LineHeight) / 2);
-        list.Fill(cell.Inset(0, inset), plate.Plate, style.Unit * 0.6f);
-        list.Text(cell, number, style.ValueBold, plate.Ink, TextAlign.Center);
+        var classes = race.Standings.Classes;
+        for (var i = 0; i < classes.Length; i++)
+            if (classes[i].ClassId == classId) return i + 1;
+        return 1;
     }
+
+    /// <summary>The newest lap is known and counts. Else its time says nothing about who is quick.</summary>
+    public static bool LastCounts(RaceState race, int car)
+    {
+        var laps = race.Laps[car];
+        return laps.Last > 0 && !(laps.All is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(laps.Last));
+    }
+
+    /// <summary>The best lap that counts, the one the game ranks by. Our own lap book also keeps a better one that was cut.</summary>
+    public static float BestLap(RaceState race, int car) => race.Frame.Cars[car].BestLap is > 0 and var best ? best : race.Laps[car].Best;
+
+    /// <summary>The car with the best last lap of a class, -1 when nobody has one.</summary>
+    public static int FastestLast(RaceState race, ClassTable table)
+    {
+        var fastest = -1;
+        foreach (ref readonly var row in table.Rows)
+            if (LastCounts(race, row.Car) && (fastest < 0 || race.Laps[row.Car].Last < race.Laps[fastest].Last)) fastest = row.Car;
+        return fastest;
+    }
+
+    /// <summary>A plate leaves a little air above and below, so that those of two rows do not touch.</summary>
+    private static Box Inner(OverlayStyle style, Box cell) => cell.Inset(0, Math.Max(1, (cell.Height - style.Value.LineHeight) / 2));
+
+    /// <summary>A car number or a class on its colour.</summary>
+    public static void Plate(DisplayList list, OverlayStyle style, Box cell, ReadOnlySpan<char> text, Rgba plate, Rgba ink, SizedFont? font = null)
+    {
+        list.Fill(Inner(style, cell), plate, style.Unit * 0.6f);
+        list.Text(cell, text, Fitting(style, text, cell.Width - 2, font ?? style.ValueBold), ink, TextAlign.Center);
+    }
+
+    /// <summary>A word in capitals on a filled plate: a state that is different from normal.</summary>
+    public static void Tag(DisplayList list, OverlayStyle style, Box cell, ReadOnlySpan<char> text, Rgba fill, Rgba ink) => Plate(list, style, cell, text, fill, ink, style.Label);
 
     public static void Headers(DisplayList list, OverlayStyle style, int y)
     {
-        foreach (var column in style.Columns)
-            list.Text(new Box(column.X, y, column.Width, style.HeaderHeight), column.Header, style.Label, style.Theme.Label, column.Spec.Align);
+        foreach (var column in style.Columns) Header(list, style, column, y, column.Header);
     }
 
+    /// <summary>A heading that says what its cell shows right now. One that the driver has written himself stays.</summary>
+    public static void Header(DisplayList list, OverlayStyle style, in ColumnPlace column, int y, ReadOnlySpan<char> text, Rgba? color = null) =>
+        list.Text(new Box(column.X, y, column.Width, style.HeaderHeight), column.Header == column.Spec.Header ? text : column.Header, style.Label, color ?? style.Theme.Label, column.Spec.Align);
+
     /// <summary>
-    /// The one state worth knowing about a car, in one place: a filled sign for what is happening now, an outlined one for
-    /// what lies behind it (the lap of its last stop).
+    /// The one state worth knowing about a car, in one place: a filled sign for what is happening now, a quiet "L31" for what
+    /// lies behind it, the lap of its last stop. In the pit lane with the seconds since it came in.
     /// </summary>
-    public static void Status(DisplayList list, OverlayStyle style, Box cell, CarStatus status, int lastStopLap)
+    public static void Status(DisplayList list, OverlayStyle style, Box cell, CarStatus status, float laneSeconds, int lastStopLap, Rgba quiet)
     {
         var theme = style.Theme;
-        var (text, fill, ink) = status switch
+        var (word, fill, ink) = status switch
         {
             CarStatus.Disqualified => ("DQ", theme.Critical, Rgba.White),
             CarStatus.Gone => ("OUT", theme.Line, theme.Label),
@@ -52,33 +96,112 @@ public static class TableParts
             CarStatus.OutLap => ("NEW", theme.Line, theme.Key),
             _ => ("", default, default),
         };
-        var inset = Math.Max(1, (cell.Height - style.Value.LineHeight) / 2);
-        var tag = cell.Inset(0, inset);
-        if (text.Length > 0)
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[10];
+        if (word.Length == 0)
         {
-            list.Fill(tag, fill, style.Unit * 0.6f);
-            list.Text(cell, text, style.Label, ink, TextAlign.Center);
+            if (lastStopLap >= 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, quiet, TextAlign.Center);
             return;
         }
-        if (lastStopLap < 0) return;
-        Span<char> buffer = stackalloc char[12], number = stackalloc char[10];
-        list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, theme.Label, TextAlign.Center);
+        scoped ReadOnlySpan<char> text = word;
+        if (status is CarStatus.InPitBox or CarStatus.InPitLane && laneSeconds >= 1)
+        {
+            var seconds = Join(buffer, "PIT ", Format.Whole(number, (int)laneSeconds));
+            // Who stays for hours, as in practice, is just in the pits.
+            if (style.Label.Measure(seconds) <= cell.Width - style.Unit) text = seconds;
+        }
+        Tag(list, style, cell, text, fill, ink);
     }
 
     /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet. The game's own letter wins when it has one.</summary>
-    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark)
+    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark, Rgba quiet)
     {
         var kind = TyreMark.KindOf(mark);
         if (kind == TyreKind.Unknown) mark = '-';
-        list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
+        list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => quiet, _ => style.Theme.Off }, TextAlign.Center);
     }
 
-    /// <summary>A number with its trust: "~" in front of estimates, old and unknown ones in grey.</summary>
-    public static void Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
+    /// <summary>
+    /// A number with its trust: a quiet "~" in front of estimates, old and unknown ones in grey. When it is too long for its
+    /// column it is written smaller: without its end it could be taken for another one. Returns the place it takes.
+    /// </summary>
+    public static Box Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
     {
-        Span<char> buffer = stackalloc char[24];
-        if (trust == Trust.Estimated && text.Length < 23) text = Format.With(buffer, '~', text);
-        list.Text(cell, trust == Trust.Unknown ? Format.Missing : text, font ?? style.Value, style.Theme.ForTrust(trust, color), align);
+        if (trust == Trust.Unknown) text = Format.Missing;
+        var about = trust == Trust.Estimated ? (int)MathF.Ceiling(style.Value.Measure("~")) + (style.Unit / 4) : 0;
+        font = Fitting(style, text, cell.Width - about, font ?? style.Value);
+        var width = (int)MathF.Ceiling(font.Measure(text));
+        var left = align switch { TextAlign.Left => cell.X + about, TextAlign.Center => cell.X + ((cell.Width + about - width) / 2), _ => cell.Right - width };
+        if (about > 0) list.Text(new Box(left - about, cell.Y, about, cell.Height), "~", style.Value, style.Theme.Label);
+        if (about > 0 && align == TextAlign.Center) cell = cell with { X = cell.X + about, Width = cell.Width - about };
+        list.Text(align == TextAlign.Left ? cell with { X = left, Width = cell.Width - about } : cell, text, font, style.Theme.ForTrust(trust, color), align);
+        return new Box(left, cell.Y, width, cell.Height);
+    }
+
+    /// <summary>Puts two texts together, a number and its unit: "24" and "L".</summary>
+    public static ReadOnlySpan<char> Join(Span<char> buffer, scoped ReadOnlySpan<char> first, scoped ReadOnlySpan<char> second)
+    {
+        first.CopyTo(buffer);
+        second.CopyTo(buffer[first.Length..]);
+        return buffer[..(first.Length + second.Length)];
+    }
+
+    /// <summary>A bright number and right behind it its quiet rest: 18/42, P11/24. Returns where it ends.</summary>
+    public static int Pair(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> number, scoped ReadOnlySpan<char> rest, Rgba color)
+    {
+        var (bright, quiet) = (style.ValueBold, style.Value);
+        if (bright.Measure(number) + quiet.Measure(rest) > cell.Width) bright = quiet = style.Label;
+        var width = (int)MathF.Ceiling(bright.Measure(number));
+        list.Text(cell with { Width = width + 1 }, number, bright, color);
+        var end = cell.X + width + (int)MathF.Ceiling(quiet.Measure(rest));
+        list.Text(Box.FromEdges(cell.X + width, cell.Y, end + 1, cell.Bottom), rest, quiet, style.Theme.Label);
+        return end;
+    }
+
+    /// <summary>The largest font from this one down in which the whole text fits.</summary>
+    private static SizedFont Fitting(OverlayStyle style, ReadOnlySpan<char> text, int width, SizedFont font)
+    {
+        foreach (var smaller in (ReadOnlySpan<SizedFont>)[font, style.Key, style.ValueBold, style.Label])
+            if (smaller.Size <= font.Size && smaller.Measure(text) <= width) return smaller;
+        return style.Label;
+    }
+
+    /// <summary>
+    /// A lap or a sector. The best of the class has a star, one's own best a dot, both at the left edge of the cell: the
+    /// number keeps its place.
+    /// </summary>
+    public static void Time(DisplayList list, OverlayStyle style, Box cell, float seconds, int decimals, Rgba color, BestOf best = BestOf.Nobody, SizedFont? font = null)
+    {
+        Span<char> buffer = stackalloc char[16];
+        var known = seconds > 0;
+        if (known && best != BestOf.Nobody)
+        {
+            var size = (int)(style.Value.CapHeight * (best == BestOf.Class ? 0.95f : 0.8f));
+            list.Shape(new Box(cell.X, cell.Y + ((cell.Height - size + 1) / 2), size, size), best == BestOf.Class ? Star : Shapes.Dot, best == BestOf.Class ? style.Theme.Best : style.Theme.Gain);
+            cell = cell with { X = cell.X + size + 1, Width = cell.Width - size - 1 };
+            color = best == BestOf.Class ? style.Theme.Best : style.Theme.Gain;
+        }
+        Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), known ? Trust.Measured : Trust.Unknown, color, font);
+    }
+
+    /// <summary>A lap that does not count: still there, but crossed out.</summary>
+    public static void Struck(DisplayList list, OverlayStyle style, Box cell, float seconds, int decimals)
+    {
+        Span<char> buffer = stackalloc char[16];
+        var place = Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), Trust.Measured, style.Theme.Label);
+        list.Fill(place with { Y = cell.Y + (cell.Height / 2), Height = Math.Max(1, style.Unit / 3) }, style.Theme.Label);
+    }
+
+    /// <summary>A dotted line on the border of two rows: places in between are left out.</summary>
+    public static void LeftOut(DisplayList list, OverlayStyle style, int y)
+    {
+        var dots = Math.Clamp((int)((list.Width - (4 * style.Unit)) / style.Label.Measure("·")), 0, MostDots);
+        list.Text(new Box(style.BarWidth, y - (style.Unit / 2) - 1, list.Width - style.BarWidth, (style.Unit / 2 * 2) + 2), Dots.AsSpan(0, dots), style.Label, style.Theme.Off, TextAlign.Center);
+    }
+
+    /// <summary>The engineer talks about this car: the ear finds the place for the eye.</summary>
+    public static void Point(OverlayContext context, OverlayStyle style, DisplayList list, int y, int car)
+    {
+        if (context.Pointed.Car == car && context.Race.Now < context.Pointed.Until) list.Stroke(new Box(0, y, list.Width, style.RowHeight), style.Theme.Key, Math.Max(2, style.Unit / 2));
     }
 
     /// <summary>First letters of a car maker for the CAR column, from the car's name.</summary>
@@ -92,5 +215,131 @@ public static class TableParts
             if (used == 3) break;
         }
         return buffer[..used];
+    }
+}
+
+/// <summary>Columns that say something about one car, described once for every table that has them.</summary>
+internal static class CarColumns
+{
+    public static readonly ColumnSpec
+        Position = new("pos", "POS", "Position in class", 2.4f),
+        Number = new("number", "#", "Car number on its class colour", 4.2f, Align: TextAlign.Center),
+        Name = new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left),
+        Car = new("car", "CAR", "Car maker", 4.2f, Align: TextAlign.Center),
+        Flag = new("flag", "FLAG", "Country", 3, OnByDefault: false, Align: TextAlign.Center, Only: Sim.IRacing),
+        Rating = new("rating", "iR", "Licence and iRating", 6.2f, Only: Sim.IRacing),
+        Gained = new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
+        Best = new("best", "BEST", "Best lap", 7, OnByDefault: false),
+        Average = new("average", "AVG", "Your average lap minus theirs", 5, OnByDefault: false),
+        Last = new("last", "LAST", "Last lap", 7),
+        Incidents = new("incidents", "INC", "Incident points (a guess for other iRacing drivers)", 3.4f, OnByDefault: false, Not: Sim.RFactor2),
+        Tyre = new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
+        Status = new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),
+        Penalty = new("penalty", "PEN", "Disqualified, penalty, damage or cut", 4.4f, OnByDefault: false, Align: TextAlign.Center),
+        SinceStop = new("since-stop", "LPIT", "Laps since the last stop or the start", 3.4f, OnByDefault: false);
+
+    public static readonly NumberOption AverageLaps = new("average-laps", "Laps in AVG", "", 5, 1, 30, 1);
+}
+
+/// <summary>One car in a table: draws the cells of <see cref="CarColumns"/>.</summary>
+internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, DisplayList list, int car, DriverEntry driver)
+{
+    /// <summary>From here on the order between the two can still change, so he is worth a fight.</summary>
+    private const float MyRace = 0.1f;
+    private readonly RaceState _race = context.Race;
+    /// <summary>On the lighter ground of the player's row everything is one step brighter.</summary>
+    private readonly Rgba _quiet = car == context.Race.Me ? style.Theme.Key : style.Theme.Text, _label = car == context.Race.Me ? style.Theme.LabelOnMine : style.Theme.Label;
+
+    /// <summary>Place in class, 0 = unknown.</summary>
+    public int Place { get; init; }
+    /// <summary>He is as many laps into the race as the player. Decides the look of the place while the strategist does not know better.</summary>
+    public bool SameLap { get; init; }
+    /// <summary>His last lap is the best one of the class.</summary>
+    public bool Fastest { get; init; }
+    public Rgba Plate { get; init; }
+    public Rgba Ink { get; init; }
+
+    /// <summary>False when it is not one of the common columns.</summary>
+    public bool Draw(string column, Box cell)
+    {
+        var theme = style.Theme;
+        Span<char> buffer = stackalloc char[24];
+        switch (column)
+        {
+            case "pos":
+                var mine = IsMyRace();
+                list.Text(cell, Place > 0 ? Format.Whole(buffer, Place) : Format.Missing, mine ? style.ValueBold : style.Value, Place <= 0 ? theme.Off : mine ? theme.Key : theme.Label, TextAlign.Right);
+                break;
+            case "number": TableParts.Plate(list, style, cell, driver.CarNumber, Plate, Ink); break;
+            case "name": list.Text(cell, driver.Name, style.Value, _quiet); break;
+            case "car": TableParts.Value(list, style, cell, TableParts.Maker(buffer, driver.CarName), Trust.Measured, _quiet, align: TextAlign.Center); break;
+            case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
+            case "rating": Rating(cell); break;
+            case "gained": Gained(cell); break;
+            case "best": TableParts.Time(list, style, cell, TableParts.BestLap(_race, car), 1, _quiet); break;
+            case "average": Average(cell); break;
+            case "last": Last(cell); break;
+            case "incidents":
+                var points = car == _race.Me && _race.Incidents.Points >= 0 ? Reading.Measured(_race.Incidents.Points) : _race.Status.Incidents(car);
+                TableParts.Value(list, style, cell, Format.Number(buffer, points.Value), points.Trust, _quiet);
+                break;
+            case "tyre": TableParts.Tyre(list, style, cell, _race.Tyres.Mark(car), _quiet); break;
+            case "status": TableParts.Status(list, style, cell, _race.Status[car], _race.Pits[car].LaneSeconds, _race.Pits[car].LastStopLap, _label); break;
+            case "penalty":
+                if (_race.Status[car] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning) TableParts.Status(list, style, cell, _race.Status[car], float.NaN, -1, _label);
+                break;
+            case "since-stop":
+                var laps = _race.Pits[car].StintLaps;
+                list.Text(cell, laps >= 0 ? Format.Whole(buffer, laps) : Format.Missing, style.Value, laps >= 0 ? _quiet : theme.Off, TextAlign.Right);
+                break;
+            default: return false;
+        }
+        return true;
+    }
+
+    /// <summary>What the strategist says comes from fuel and stops too, so viewers get the simple answer: same class, same lap.</summary>
+    private bool IsMyRace()
+    {
+        if (car == _race.Me) return true;
+        if (!_race.SameClass(car, _race.Me)) return false;
+        var threat = context.HidesPlans ? float.NaN : _race.Strategy.PlanOf(car).Threat;
+        return float.IsNaN(threat) ? SameLap : threat >= MyRace;
+    }
+
+    private void Last(Box cell)
+    {
+        var last = _race.Laps[car].Last;
+        if (last > 0 && !TableParts.LastCounts(_race, car)) TableParts.Struck(list, style, cell, last, 1);
+        else TableParts.Time(list, style, cell, last, 1, _quiet, Fastest ? BestOf.Class : BestOf.Nobody);
+    }
+
+    private void Average(Box cell)
+    {
+        if (car == _race.Me) return;
+        Span<char> buffer = stackalloc char[12];
+        var laps = (int)style.Number("average-laps");
+        var difference = (_race.Me < 0 ? float.NaN : _race.Laps[_race.Me].AverageOf(laps)) - _race.Laps[car].AverageOf(laps);
+        // Another class is always quicker or slower: that is neither good nor bad.
+        list.Text(cell, Format.Signed(buffer, difference), style.Value, style.Theme.ForDelta(difference, _race.SameClass(car, _race.Me) ? 0.05f : float.PositiveInfinity), TextAlign.Right);
+    }
+
+    private void Rating(Box cell)
+    {
+        if (driver.Rating < 0) return;
+        Span<char> buffer = stackalloc char[12];
+        list.Text(cell, Format.Thousands(buffer, driver.Rating), style.Value, _quiet, TextAlign.Right);
+        if (driver.Licence.Length > 0) list.Text(new Box(cell.X, cell.Y, style.DigitsToPixels(1.4f), cell.Height), driver.Licence.AsSpan(0, 1), style.ValueBold, Licence(driver.Licence[0]));
+    }
+
+    /// <summary>iRacing's licence colours, lifted so that every letter is readable on the dark panel.</summary>
+    private static Rgba Licence(char letter) => Rgba.Rgb(letter switch { 'R' => 0xFF5A52, 'D' => 0xFF9B45, 'C' => 0xF2DC3A, 'B' => 0x35C759, 'A' => 0x6E9BFF, _ => 0xF2F4F7 });
+
+    private void Gained(Box cell)
+    {
+        if (!_race.Standings.TryRow(car, out var row)) return;
+        Span<char> buffer = stackalloc char[12];
+        var theme = style.Theme;
+        if (row.PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
+        else list.Text(cell, Format.Missing, style.Value, theme.Off, TextAlign.Right);
     }
 }
