@@ -71,7 +71,7 @@ public sealed class TalkEveningTests
             }
             _stage.Voice.OnConnect = () => Next(Trouble.Hangs, Trouble.Fails);
             _stage.Voice.OnQuestion = () => Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks);
-            _stage.Voice.OnSentence = () => Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks);
+            _stage.Voice.OnSentence = () => Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks, _stage.Voice.Exact ? Trouble.Breaks : Trouble.Stops);
             _stage.Mouth.OnSentence = () => Next(Trouble.Hangs, Trouble.Fails);
             _stage.Ears.OnClip = () => Next(Trouble.Hangs, Trouble.Fails);
         }
@@ -81,6 +81,7 @@ public sealed class TalkEveningTests
             _stage.Voice.Understands = Between(0.1, _random.NextDouble() < _trouble ? 14 : 1.5);
             _stage.Voice.Begins = Between(0.1, _random.NextDouble() < _trouble ? 6 : 1);
             _stage.Voice.Opens = Between(0, _random.NextDouble() < _trouble ? 8 : 0.8);
+            _stage.Voice.Stalls = Between(0, 2);
             _stage.Mouth.FirstSound = Between(0.1, _random.NextDouble() < _trouble ? 8 : 2);
             _stage.Quick.FirstWord = Between(0.2, _random.NextDouble() < _trouble ? 9 : 2);
             _stage.Deep.FirstWord = Between(1, _random.NextDouble() < _trouble ? 60 : 8);

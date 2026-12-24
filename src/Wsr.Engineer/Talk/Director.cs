@@ -155,9 +155,6 @@ public sealed partial class Director
         _words = (language, character, race.Epoch);
         if (known) return;
         _phrases = null;
-        // What was made ready is in the old words.
-        foreach (var notice in _notices)
-            if (notice.Waits is { } remark) remark.Made = null;
         race.InBackground(() =>
         {
             var time = new SpeakingTime(language);
