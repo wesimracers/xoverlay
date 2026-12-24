@@ -7,6 +7,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tests/Shared/*Stage.cs;../../tests/Shared/Exam/*.cs" LinkBase="Shared" />
     <ProjectReference Include="../../src/Wsr.Core/Wsr.Core.csproj" />
     <ProjectReference Include="../../src/Wsr.Engineer/Wsr.Engineer.csproj" />
   </ItemGroup>

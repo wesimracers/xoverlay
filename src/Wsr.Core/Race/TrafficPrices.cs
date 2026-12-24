@@ -16,7 +16,7 @@ internal sealed partial class PriceJson : JsonSerializerContext;
 /// <summary>
 /// What it costs to pass and to be passed by another class, place by place, learned from every pass of the whole field and
 /// kept per track. The place decides between nothing and half a second.
-/// A pass is seen when a car has left a part of the lap before one that entered it earlier. Its cost is what each of the two
+/// A pass is seen when a car leaves a part of the lap before one that entered it earlier. Its cost is what each of the two
 /// lost in the parts around it against its own usual time there, corrected by what the whole field loses there now. When
 /// several passes lie close together they share the loss, so that the sum over a lap stays right.
 /// </summary>
@@ -114,37 +114,34 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
 
     public override void Update()
     {
-        foreach (ref readonly var pass in Race.Field.Finished)
-        {
-            var runner = _runners[pass.Car] ??= new Runner();
-            runner.Drive(pass, Race.Field.SlowerThanUsual(pass.Part));
-            if (pass.Clean && Info.Driver(pass.Car) is { } driver) FindPasses(pass, driver, runner);
-            runner.Settle();
-        }
+        var finished = Race.Field.Finished;
+        foreach (ref readonly var pass in finished) (_runners[pass.Car] ??= new Runner()).Drive(pass, Race.Field.SlowerThanUsual(pass.Part));
+        foreach (ref readonly var pass in finished) FindPasses(finished, pass);
+        foreach (ref readonly var pass in finished) _runners[pass.Car]!.Settle();
     }
 
-    /// <summary>
-    /// Two cars have changed places when the one that drove into the part last came out of it first. They are compared as soon
-    /// as both are through: LMU and rFactor 2 show the player's car as it is now and the others up to 0.2 s later.
-    /// </summary>
-    private void FindPasses(in PartPass pass, DriverEntry driver, Runner runner)
+    /// <summary>Every car that entered the part before this one and has not left it before this one has been passed in it.</summary>
+    private void FindPasses(ReadOnlySpan<PartPass> finished, in PartPass pass)
     {
+        if (!pass.Clean || Info.Driver(pass.Car) is not { } driver) return;
         for (var car = 0; car < Frame.CarCount; car++)
         {
-            if (_runners[car] is not { } other || other == runner || Info.Driver(car) is not { } his) continue;
-            var (from, until, back) = other.WasIn(pass.Part);
-            if (from < pass.From && until > pass.Until) TakePass(pass.Part, driver, runner, 1, his, other, back);
-            else if (from > pass.From && until < pass.Until) TakePass(pass.Part, his, other, back, driver, runner, 1);
+            var (part, since, clean) = Race.Field.PartOf(car);
+            if (clean && part == pass.Part && since < pass.From && Frame.Cars[car].InWorld) TakePass(pass, driver, car, back: 0);
         }
+        // Both can leave the part between two measurements.
+        foreach (ref readonly var other in finished)
+            if (other.Clean && other.Part == pass.Part && other.From < pass.From && other.Until > pass.Until) TakePass(pass, driver, other.Car, back: 1);
     }
 
-    private void TakePass(int part, DriverEntry faster, Runner passer, int passerBack, DriverEntry slower, Runner passed, int passedBack)
+    /// <param name="back">1 = the slower car has finished that part too, 0 = it is still in it.</param>
+    private void TakePass(in PartPass pass, DriverEntry faster, int car, int back)
     {
-        if (!IsFaster(faster, slower)) return;
+        if (Info.Driver(car) is not { } slower || !IsFaster(faster, slower) || _runners[car] is not { } passed) return;
         Known++;
-        var place = part * Places / FieldScout.Parts;
-        passer.Meet(TableOf(faster.ClassId, slower.ClassId, IsWet), place, passerBack, PartsBefore);
-        passed.Meet(TableOf(slower.ClassId, faster.ClassId, IsWet), place, passedBack, before: 0);
+        var place = pass.Part * Places / FieldScout.Parts;
+        _runners[pass.Car]!.Meet(TableOf(faster.ClassId, slower.ClassId, IsWet), place, back: 1, PartsBefore);
+        passed.Meet(TableOf(slower.ClassId, faster.ClassId, IsWet), place, back, before: 0);
     }
 
     private static bool IsFaster(DriverEntry one, DriverEntry other) =>
@@ -217,7 +214,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     }
 
     /// <summary>A pass whose cost is still being measured.</summary>
-    /// <param name="Step">The part in which it happened, counted by the runner, and <paramref name="Before"/> more parts in which it had begun to cost time.</param>
+    /// <param name="Step">The part in which it happened, counted by the runner.</param>
     /// <param name="Guess">What was assumed so far on lap <paramref name="Lap"/>.</param>
     private readonly record struct Meeting(Table Table, int Place, int Step, int Before, float Guess, float Weight, int Lap);
 
@@ -226,8 +223,6 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     {
         /// <summary>Long enough for a pass, the parts around it, and later passes that share them.</summary>
         private const int Steps = 16;
-        /// <summary>When the car was in its latest parts, NaN where that was not clean.</summary>
-        private readonly (double From, double Until)[] _times = new (double, double)[Steps];
         private readonly float[] _lost = new float[Steps];
         /// <summary>The same as a share of the usual time.</summary>
         private readonly float[] _slower = new float[Steps];
@@ -250,7 +245,6 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         /// <summary>The car was out of sight: what was being measured is lost.</summary>
         private void Break()
         {
-            Array.Fill(_times, (double.NaN, double.NaN));
             Array.Fill(_lost, float.NaN);
             Array.Fill(_slower, float.NaN);
             Array.Clear(_shared);
@@ -266,7 +260,6 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
                 if (pass.Part <= _part || !(pass.From - _until < 60)) NewLap();
             }
             var lost = pass.Clean ? (float)(pass.Until - pass.From) - (pass.Usual * (1 + fieldSlower)) : float.NaN;
-            _times[_step % Steps] = pass.Clean ? (pass.From, pass.Until) : (double.NaN, double.NaN);
             (_lost[_step % Steps], _slower[_step % Steps]) = (Math.Clamp(lost, -1, 3), lost / pass.Usual);
             _step++;
             _shared[(_step + PartsAfter) % Steps] = 0;
@@ -276,14 +269,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
 
         private void NewLap() => (_lap, ThisLap) = (_lap + 1, 0);
 
-        /// <summary>When the car was in this part of the lap, and how many parts back that is: 1 = it has just finished it. NaN when that is too long ago or was not clean.</summary>
-        public (double From, double Until, int Back) WasIn(int part)
-        {
-            var back = ((_part - part + FieldScout.Parts) % FieldScout.Parts) + 1;
-            var (from, until) = back <= Steps ? _times[(_step - back + Steps) % Steps] : (double.NaN, double.NaN);
-            return (from, until, back);
-        }
-
+        /// <param name="back">1 = it happened in the part just finished, 0 = in the running one.</param>
         public void Meet(Table table, int place, int back, int before)
         {
             var (step, guess) = (_step - back, table.Guess(place));
@@ -294,7 +280,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
             _open[_openCount++] = new Meeting(table, place, step, before, guess, weight, _lap);
         }
 
-        /// <summary>Measures the passes that share nothing with the next ones any more.</summary>
+        /// <summary>Measures the passes for which no later one can change the shares any more.</summary>
         public void Settle()
         {
             for (var i = _openCount - 1; i >= 0; i--)
