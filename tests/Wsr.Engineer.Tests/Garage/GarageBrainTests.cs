@@ -60,6 +60,19 @@ public sealed class GarageBrainTests
         Assert.Equal("setup.origin", stage.Said.Last());
     }
 
+    /// <summary>The old setup is on the car now: what "as she sits" means only the app knows.</summary>
+    [Theory]
+    [InlineData("leave_the_car_as_it_is_now", 0)]
+    [InlineData("back_to_the_setup_from_before", 0)]
+    [InlineData("keep_the_new_version", 2)]
+    public async Task What_he_decides_in_his_own_words_is_done(string says, int kept)
+    {
+        var stage = GarageTalkTests.AtTheDecision();
+        await Ask(stage, "Nah mate, whatever, just go with that then", $$"""tool:setup_work {"says":"{{says}}","minutes":0,"complaint":"none","where":"everywhere","turn":0,"gear":0,"brake_later_m":0}""");
+        stage.Live(8);
+        Assert.Equal((TestPhase.Load, kept), (stage.Lab.ForAi().Test!.Phase, stage.Lab.ForAi().Test!.Kept!.Count));
+    }
+
     [Theory]
     [InlineData("not json at all")]
     [InlineData("""{"says":"nothing_of_these","minutes":0,"complaint":"none","where":"everywhere"}""")]

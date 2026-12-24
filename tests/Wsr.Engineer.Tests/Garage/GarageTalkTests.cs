@@ -61,7 +61,7 @@ public sealed class GarageTalkTests
     }
 
     /// <summary>The new version and then the old one again were driven, and he is asked what to keep.</summary>
-    private static GarageStage AtTheDecision()
+    internal static GarageStage AtTheDecision()
     {
         var stage = AtFirstChange();
         DoTheList(stage);
