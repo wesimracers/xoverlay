@@ -22,7 +22,7 @@ internal sealed record Parts(Worker Worker, RaceLoop Loop, OverlayHost Overlays,
         app.Offer<Core.Guard.IQuietList>(quiet);
         var missing = new NotConnectedYet();
         app.Offer<IDesktop>(new Desktop());
-        app.Offer<IOldApps>(new OldApps(folder, _ => (null, [])));
+        app.Offer<IOldApps>(new OldApps(NotConnectedYet.ReadInputForge, NotConnectedYet.KeepMarks));
         app.Offer<IEngineerDesk>(missing);
         app.Offer<IPlanSignIn>(missing);
         app.Offer<IDataHome>(missing);
