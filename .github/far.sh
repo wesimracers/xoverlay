@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -20; dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=iracing time=1800 | grep -v "live "; dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=lmu time=1800 | grep -v "live "; nproc; cat /proc/cpuinfo | grep "model name" | head -1
+dotnet build tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Cockpit' 2>&1 | grep -vE '^  Passed |^\s*$|^A total|^Starting|^\[xUnit|^Test Run|NETCoreApp|^VSTest|^Results' | head -140
