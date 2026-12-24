@@ -1,0 +1,156 @@
+using Wsr.Core.Race;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>From a question to its answer: first without a brain, then with one, and in the end from what this PC knows itself.</summary>
+public sealed partial class Radio
+{
+    // In seconds.
+    /// <summary>The driver waits: after this time he hears that somebody is at work.</summary>
+    private const double OneMoment = 2.5;
+    /// <summary>From the question to the end of the answer.</summary>
+    private const double QuickAnswer = 12, LongAnswer = 45, LongAnswerStanding = 90;
+    private const double RaceAnswers = 2;
+
+    private volatile Noted? _noted;
+
+    /// <summary>What stood there before the driver read a forecast aloud, and until when he can take his own back.</summary>
+    private sealed record Noted(IReadOnlyList<RainPoint> Before, double Until);
+
+    private async Task AnswerAsync(Question question)
+    {
+        Show(question.Text, Driver);
+        Settle();
+        try
+        {
+            if (Hearing.Understand(question.Text, _language) is { Kind: not HeardKind.Unsure } heard && await DirectAsync(heard, question.Stop.Token)) _story.Asked(question.Text);
+            else if (_thinker.CanThink) await ThinkAsync(question);
+            else await NearestAsync(question, _setup.Parts.Quick.Missing);
+        }
+        catch (AiException error)
+        {
+            // What he has said already was checked and stands for itself.
+            if (question.Speech is { Sentences.Count: > 0 } begun) await CompleteAsync(begun);
+            else
+            {
+                // "One moment" has become pointless.
+                if (question.Speech is { } speech && speech == _onAir) CutOff(speech);
+                else question.Speech?.End();
+                await ApologiseAsync(question, error.Error);
+            }
+        }
+        finally
+        {
+            if (_question == question)
+            {
+                _question = null;
+                Settle();
+            }
+        }
+    }
+
+    private async Task ThinkAsync(Question question)
+    {
+        using var patience = new Patience(QuickAnswer, _clock, question.Stop.Token);
+        var speech = question.Speech = new Speech(_speaker, _time) { Line = question.Line, Question = question.Id };
+        Go(async () =>
+        {
+            await Wait(OneMoment);
+            if (_question == question && speech is { IsOver: false, Sentences.Count: 0 } && _setup.Speaks) Give(speech, _phrases.Say("radio.checking", NoFacts)!.Text);
+        });
+        Outcome outcome;
+        try
+        {
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), (now, before) => Post(() => Go(() => ReadBackAsync(now, before))), patience.Token));
+        }
+        catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
+        {
+            throw AiFaults.New(AiErrorKind.Timeout, (_setup.Parts.Quick.Part ?? _setup.Parts.Deep.Part)!.Provider, "too_slow");
+        }
+        speech.IsKnown = true;
+        await CompleteAsync(speech);
+        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync("radio.unknown");
+
+        void Tell(Checked sentence)
+        {
+            if (speech.IsOver) return;
+            speech.Sentences.Add(sentence.Text);
+            speech.Facts.AddRange(sentence.Facts);
+            Show(speech.Text, Engineer);
+            Give(speech, sentence.Text);
+        }
+    }
+
+    /// <summary>Waits until everything that was given is heard.</summary>
+    private async Task CompleteAsync(Speech speech)
+    {
+        speech.Complete = true;
+        if (!speech.IsBeginning) speech.End();
+        TryToEnd(speech);
+        await speech.Over;
+    }
+
+    /// <summary>No brain has answered: he says so, and what he knows himself.</summary>
+    private async Task ApologiseAsync(Question question, AiError why)
+    {
+        if (why.Kind == AiErrorKind.Refused)
+        {
+            _story.TakeBack();
+            await FixedAsync("radio.unknown", why.Message);
+            return;
+        }
+        await FixedAsync(why.Code == "own_limit" ? "radio.limit" : "radio.offline", why.Message);
+        await NearestAsync(question, "", isApologised: true);
+    }
+
+    /// <summary>The fixed answer whose words come up in the question, when there is just one.</summary>
+    private async Task NearestAsync(Question question, string missing, bool isApologised = false)
+    {
+        if (_question != question) return;
+        if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic), question.Stop.Token)) return;
+        if (!isApologised) await FixedAsync("radio.unknown", missing);
+    }
+
+    /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there.</summary>
+    private async Task<bool> DirectAsync(Heard heard, CancellationToken stop)
+    {
+        using var patience = new Patience(RaceAnswers, _clock, stop);
+        try
+        {
+            return await _race.AskAsync(race => Direct(heard, race), patience.Token);
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    // ---- the forecast he read aloud ----
+
+    /// <summary>Says what was noted. One press of "no" takes it back.</summary>
+    private async Task ReadBackAsync(IReadOnlyList<RainPoint> now, IReadOnlyList<RainPoint> before)
+    {
+        _noted = new Noted(before, Now + 15);
+        var facts = NoFacts.Block("weather");
+        var session = now.Count > 0 ? await _race.AskAsync(race => race.Frame.SessionTime, _gone.Token) : 0;
+        if (now.FirstOrDefault(point => point.Chance >= 0.2f) is { Chance: > 0 } rain)
+        {
+            facts.Add("rain_in", (float)Math.Max(60, rain.From - session), FactKind.Minutes).Add("rain_chance", rain.Chance, FactKind.Share);
+        }
+        else if (now.Count > 0) facts.Word("forecast", "dry");
+        await FixedAsync(_phrases.Say(now.Count > 0 ? "forecast.noted" : "radio.copy", facts)!);
+    }
+
+    /// <summary>"No" right after a forecast was read back. False when there is nothing of that kind. On the race thread.</summary>
+    public bool TakeBack(RaceState race)
+    {
+        if (_noted is not { } noted || Now > noted.Until) return false;
+        _noted = null;
+        race.Weather.Take(noted.Before);
+        Post(() => Go(() => FixedAsync("radio.copy")));
+        return true;
+    }
+}
