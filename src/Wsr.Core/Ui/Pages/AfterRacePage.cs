@@ -11,9 +11,7 @@ public sealed class AfterRacePage : Page
 {
     public const string Name = "After the race";
     private const int Listed = 15;
-    private string _chosen = "", _newest = "";
-    /// <summary>Number and name of the other car, empty = the first one.</summary>
-    private (string, string) _against;
+    private string _chosen = "", _newest = "", _against = "";
     private bool _waiting;
     private volatile Saving _saving;
 
@@ -45,12 +43,12 @@ public sealed class AfterRacePage : Page
             return;
         }
         // After another race that one is what he wants to see.
-        if (races[0].Id != _newest) (_newest, _chosen, _against) = (races[0].Id, races[0].Id, default);
-        if (ui.Kept<Wish>() is { Race.Length: > 0 } wish) (_chosen, _against, wish.Race) = (wish.Race, default, "");
+        if (races[0].Id != _newest) (_newest, _chosen, _against) = (races[0].Id, races[0].Id, "");
+        if (ui.Kept<Wish>() is { Race.Length: > 0 } wish) (_chosen, _against, wish.Race) = (wish.Race, "", "");
         // It may have been erased meanwhile.
-        if (!races.Exists(race => race.Id == _chosen)) (_chosen, _against) = (races[0].Id, default);
+        if (!races.Exists(race => race.Id == _chosen)) (_chosen, _against) = (races[0].Id, "");
         var listed = races.Where((race, i) => i < Listed || race.Id == _chosen).Select(race => (race.Id, $"{race.Track}, {When(race.At)}")).ToList();
-        if (listed.Count > 1 && ui.ChoiceAt(new Box(top.Right - ui.Px(300), top.Y + ui.Px(4), ui.Px(300), ui.Px(32)), "Race", ref _chosen, listed)) _against = default;
+        if (listed.Count > 1 && ui.ChoiceAt(new Box(top.Right - ui.Px(300), top.Y + ui.Px(4), ui.Px(300), ui.Px(32)), "Race", ref _chosen, listed)) _against = "";
         if (memory.Open(_chosen) is not { } opened)
         {
             _waiting = true;
@@ -74,12 +72,12 @@ public sealed class AfterRacePage : Page
 
     private void DrawRace(Ui ui, IAppModel app, IPastRaces memory, SessionRecord race)
     {
-        var bill = race.Bills.FirstOrDefault(one => KeyOf(one) == _against) ?? (race.Bills is [var usual, ..] ? usual : null);
+        var bill = race.Bills.FirstOrDefault(one => one.Number == _against) ?? (race.Bills is [var usual, ..] ? usual : null);
         DrawResult(ui, race);
         if (bill is not null) DrawBill(ui, memory, race, bill);
         var wide = ui.Width >= ui.Px(760);
         var cards = new List<Action>(3);
-        if (bill is not null && BillWords.OnTheLap(bill) is { Length: > 0 } where) cards.Add(() => DrawLap(ui, bill, where));
+        if (bill is { Sections.Count: > 0 }) cards.Add(() => DrawLap(ui, bill));
         if (race.Smoothness is { } smooth) cards.Add(() => DrawSmoothness(ui, smooth));
         if (race.Calls.Count > 0) cards.Add(() => DrawCalls(ui, race.Calls));
         foreach (var row in cards.Chunk(wide ? 2 : 1))
@@ -99,7 +97,7 @@ public sealed class AfterRacePage : Page
     private static void DrawResult(Ui ui, SessionRecord race)
     {
         using var card = ui.Card();
-        var sentences = race.Bills is [var bill, ..] ? BillWords.Headline(race, bill) : WithoutBill(race);
+        var (title, text) = Headline(race);
         var left = ui.Px(116);
         var columns = ui.Split(left, Math.Max(1, ui.Width - ui.Px(16) - left));
         using (columns.Next())
@@ -111,19 +109,27 @@ public sealed class AfterRacePage : Page
         using (columns.Next())
         {
             ui.Space(6);
-            ui.Paragraph(sentences[0], UiTheme.Strong, ui.Title);
-            if (sentences.Length > 1) ui.Paragraph(string.Join(' ', sentences.Skip(1)), UiTheme.Text, ui.Heading);
+            ui.Paragraph(title, UiTheme.Strong, ui.Title);
+            if (text.Length > 0) ui.Paragraph(text, UiTheme.Text, ui.Heading);
             ui.Space(6);
             ui.Paragraph(InLines(ui, Facts(race)), UiTheme.Soft);
         }
         columns.Done();
     }
 
-    private static string[] WithoutBill(SessionRecord race)
+    /// <summary>The one thing to know, and what decided it.</summary>
+    private static (string Title, string Text) Headline(SessionRecord race)
     {
-        var early = BillWords.EndedEarly(race);
-        if (race.CarsInClass < 2) return [early.Length > 0 ? early : "You were alone in your class."];
-        return [early.Length > 0 ? early : "I have seen too little of this race.", "It takes a few whole laps to say where the time went."];
+        var over = race.End switch
+        {
+            SessionEnd.Disqualified => "You were disqualified.",
+            SessionEnd.Retired => $"Your race ended on lap {race.Laps + 1}.",
+            SessionEnd.Left => $"You left on lap {race.Laps + 1}.",
+            _ => "",
+        };
+        if (race.Bills is not [var bill, ..]) return (over.Length > 0 ? over : race.CarsInClass < 2 ? "You were alone in your class." : "I have seen too little of this race.", race.CarsInClass < 2 ? "" : "It takes a few whole laps to say where the time went.");
+        var result = $"{BillWords.Result(bill, race.ClassPlace)}.";
+        return over.Length > 0 ? (over, $"At that time: {char.ToLowerInvariant(result[0])}{result[1..]} {BillWords.Reason(bill)}") : (result, BillWords.Reason(bill));
     }
 
     private static string[] Facts(SessionRecord race)
@@ -155,20 +161,20 @@ public sealed class AfterRacePage : Page
     {
         var top = ui.Rest;
         using var card = ui.Card("Where the time went");
-        var against = new Box(top.Right - ui.Px(16 + 300), top.Y + ui.Px(12), ui.Px(300), ui.Px(32));
-        var other = KeyOf(bill);
-        if (race.Bills.Count < 2) ui.List.Text(against with { X = against.X - ui.Px(60), Width = against.Width + ui.Px(60) }, $"against {NameOf(bill)}", ui.Body, UiTheme.Soft, TextAlign.Right);
+        var against = new Box(top.Right - ui.Px(16 + 236), top.Y + ui.Px(12), ui.Px(236), ui.Px(32));
+        var other = bill.Number;
+        if (race.Bills.Count < 2) ui.List.Text(against with { X = against.X - ui.Px(60), Width = against.Width + ui.Px(60) }, $"against {NameOf(race, bill)}", ui.Body, UiTheme.Soft, TextAlign.Right);
         else
         {
             ui.List.Text(against with { X = against.X - ui.Px(70), Width = ui.Px(60) }, "against", ui.Body, UiTheme.Soft, TextAlign.Right);
-            if (ui.ChoiceAt(against, "Against", ref other, [.. race.Bills.Select(one => (KeyOf(one), NameOf(one)))])) _against = other;
+            if (ui.ChoiceAt(against, "Against", ref other, [.. race.Bills.Select(one => (one.Number, NameOf(race, one)))])) _against = other;
         }
         ui.Space(12);
         var chart = ui.Take(BillChart.HeightOf(bill, ui.Scale));
         BillChart.Draw(ui.List, chart, bill, new BillFonts(ui.BodyBold, ui.Small, ui.BodyBold, ui.Heading), ui.Scale);
         foreach (var line in BillChart.Exact(bill)) ui.Describe(ui.Id(BillWords.Title(line.Part)), UiRole.Text, $"{BillWords.Title(line.Part)}, {BillChart.Signed(line.Seconds)}. {BillWords.Detail(line)}", chart, focusable: false);
         ui.Describe(ui.Id("sum"), UiRole.Text, $"Together {BillChart.Signed(bill.Gap)}", chart, focusable: false);
-        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) ui.Paragraph($"~ {BillWords.Estimate(race, bill, line)}");
+        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) ui.Paragraph($"~ {BillWords.Estimate(bill, line)}");
         if (BillWords.Reach(bill, race.Laps) is { Length: > 0 } reach)
         {
             ui.Space(4);
@@ -198,18 +204,20 @@ public sealed class AfterRacePage : Page
         _saving = Saving.None;
     }
 
-    private static (string, string) KeyOf(RaceBill bill) => (bill.Number, bill.Name);
-
-    /// <summary>"P1  #10  Bernhard Keller".</summary>
-    private static string NameOf(RaceBill bill) => string.Join("  ", new[] { bill.Place > 0 ? $"P{bill.Place}" : "", bill.Number.Length > 0 ? $"#{bill.Number}" : "", bill.Name }.Where(part => part.Length > 0));
+    private static string NameOf(SessionRecord race, RaceBill bill)
+    {
+        var name = race.People.FirstOrDefault(person => person.Number == bill.Number && person.Class == race.Class)?.Name ?? "";
+        return $"{(bill.Place > 0 ? $"P{bill.Place}  " : "")}#{bill.Number}  {name}".TrimEnd();
+    }
 
     // ---- the lap ----
 
     /// <summary>Twenty pieces of the lap from left to right: up = lost, down = won.</summary>
-    private static void DrawLap(Ui ui, RaceBill bill, string where)
+    private static void DrawLap(Ui ui, RaceBill bill)
     {
         using var card = ui.Card("Where on the lap");
-        ui.Paragraph(where);
+        var each = bill.Sections.Sum();
+        ui.Paragraph(MathF.Abs(each) < 0.05f ? "On a usual lap the two of you were level." : $"On a usual lap you {(each > 0 ? "lost" : "won")} {MathF.Abs(each):F1} s. {BillWords.OnTheLap(bill)}");
         ui.Space(8);
         // It takes a tenth of a second to fill the height: a few hundredths must not look like a disaster.
         const float tenth = 0.1f;
@@ -228,21 +236,22 @@ public sealed class AfterRacePage : Page
         DrawPlaces(ui, bill, ui.Take(ui.Px(22)));
     }
 
-    /// <summary>Under the worst columns what people call these places, and the ends of the lap where there is room.</summary>
+    /// <summary>The ends of the lap, and under the worst columns what people call these places.</summary>
     private static void DrawPlaces(Ui ui, RaceBill bill, Box line)
     {
-        var taken = new List<(int From, int Until)>(4);
-        foreach (var place in bill.Places) Write(SessionNumbers.WordsFor(place) ?? $"{place.Fraction * 100:F0} %", place.Fraction, UiTheme.Text);
-        Write("start", 0, UiTheme.Soft);
-        Write("finish", 1, UiTheme.Soft);
-
-        void Write(string words, float at, Rgba ink)
+        const string start = "start", end = "finish";
+        ui.List.Text(line, start, ui.Small, UiTheme.Soft);
+        ui.List.Text(line, end, ui.Small, UiTheme.Soft, TextAlign.Right);
+        var gap = ui.Px(12);
+        List<(int From, int Until)> taken = [(line.X, line.X + (int)ui.Small.Measure(start) + gap), (line.Right - (int)ui.Small.Measure(end) - gap, line.Right)];
+        foreach (var place in bill.Places)
         {
-            var (width, gap) = ((int)ui.Small.Measure(words) + 2, ui.Px(12));
-            var from = Math.Clamp(line.X + (int)(line.Width * at) - (width / 2), line.X, line.Right - width);
-            if (taken.Exists(other => from < other.Until + gap && other.From < from + width + gap)) return;
+            var words = SessionNumbers.WordsFor(place) ?? $"{place.Fraction * 100:F0} %";
+            var width = (int)ui.Small.Measure(words) + 2;
+            var from = Math.Clamp(line.X + (int)(line.Width * place.Fraction) - (width / 2), line.X, line.Right - width);
+            if (taken.Exists(other => from < other.Until + gap && other.From < from + width + gap)) continue;
             taken.Add((from, from + width));
-            ui.List.Text(new Box(from, line.Y, width, line.Height), words, ui.Small, ink);
+            ui.List.Text(new Box(from, line.Y, width, line.Height), words, ui.Small, UiTheme.Text);
         }
     }
 
@@ -257,20 +266,19 @@ public sealed class AfterRacePage : Page
         {
             var said = call.HeldBack.Length == 0;
             var row = OnLap(ui, call.Lap, call.Words, said ? UiTheme.Text : UiTheme.Soft, !said ? $"Held back: {call.HeldBack}" : call.Right == false ? call.Off : "");
-            if (call.Right is not { } right || row.Intersect(ui.List.Clip).IsEmpty) continue;
+            if (call.Right is not { } right) continue;
             var mark = new Box(row.Right - ui.Px(18), row.Y + ui.Px(2), ui.Px(16), ui.Px(16));
             ui.List.Shape(mark, right ? Shapes.Check : Shapes.Cross, right ? UiTheme.Good : UiTheme.Bad);
             ui.Describe(ui.Id($"{call.Lap} {call.Words}"), UiRole.Text, right ? "was right" : "was wrong", mark, focusable: false);
         }
     }
 
-    /// <summary>One line of a list that goes by laps. A long text makes it higher. A day of racing has hundreds: only those in sight are drawn.</summary>
+    /// <summary>One line of a list that goes by laps. A long text makes it higher.</summary>
     private static Box OnLap(Ui ui, int lap, string text, Rgba ink, string note = "")
     {
         var left = ui.Px(66);
         var width = ui.Width - left - ui.Px(28);
         var row = ui.Take((ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (note.Length > 0 ? ui.CountLines(note, ui.Small, width) * ui.Px(18) : 0) + ui.Px(8));
-        if (row.Intersect(ui.List.Clip).IsEmpty) return row;
         using (ui.Column(row with { Width = left })) ui.Paragraph($"Lap {lap}", UiTheme.Soft);
         using (ui.Column(new Box(row.X + left, row.Y, width, row.Height)))
         {
