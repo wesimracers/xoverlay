@@ -136,7 +136,8 @@ public sealed partial class SentenceCheck
         }
         CheckPressure(read, problems);
         CheckNames(read, problems);
-        if (!_isOurs && _time.Seconds(text) is var seconds && seconds > (brief ? LongestDriving : LongestStanding)) problems.Add(new Problem(ProblemKind.TooLong, text, "Too long for the radio. One short sentence."));
+        if (!_isOurs && _time.Seconds(text) > (brief ? LongestDriving : LongestStanding))
+            problems.Add(new Problem(ProblemKind.TooLong, text, "Too long for the radio. One short sentence."));
         if (problems.Count > 0) return new Checked("", [], problems);
         // What was refused is not said, so the next sentence follows the one before it.
         (_before, _answers) = (before, false);

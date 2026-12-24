@@ -89,7 +89,8 @@ internal sealed partial class Blocks
     private int One(string asked)
     {
         if (!Several(asked, out var cars) || cars.Count == 1) return cars.Count == 1 ? cars[0] : -1;
-        Problem("which_car", "There are several cars like this. Ask the driver which one, or name them all.", string.Join(", ", cars.Take(MostCars).Select(car => $"{race.Info.Driver(car)!.ClassName} P{(race.Standings.TryRow(car, out var row) ? row.ClassPosition : 0)}")));
+        var places = cars.Take(MostCars).Select(car => $"{race.Info.Driver(car)!.ClassName} P{(race.Standings.TryRow(car, out var row) ? row.ClassPosition : 0)}");
+        Problem("which_car", "There are several cars like this. Ask the driver which one, or name them all.", string.Join(", ", places));
         return -1;
     }
 

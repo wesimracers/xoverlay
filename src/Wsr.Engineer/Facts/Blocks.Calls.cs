@@ -15,7 +15,8 @@ internal sealed partial class Blocks
     private static readonly ConcurrentDictionary<string, string[]> Needs = new();
 
     private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call =>
-        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!')).Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
+        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!'))
+                .Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
             .Select(path => path[..path.IndexOf('.', StringComparison.Ordinal)]).Distinct()]);
 
     public void For(string call, in CallSubject subject)

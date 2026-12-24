@@ -14,15 +14,21 @@ public static class Lookups
     /// <summary>Always the same list in the same order, so the services can cache it.</summary>
     public static IReadOnlyList<ToolSpec> All { get; } =
     [
-        Tool("get_car", "One car now: place, gap to the driver, whose laps are quicker, lap times, stint, stops, tyres, penalties, what he will probably do. For me also tyres, damage and penalties in detail.", Text("car", Car)),
-        Tool("get_field", "The order in a class with gaps to the driver, stops and tyres of every car.", Text("class", "mine, all (the leader of every class), or a class name such as GT3"), Whole("from_place", "first place to show, 1 = the leader, 0 = around the driver"), Whole("count", "1 to 8")),
+        Tool("get_car", "One car now: place, gap to the driver, whose laps are quicker, lap times, stint, stops, tyres, penalties, what he will probably do. For me also tyres, damage and penalties in detail.",
+            Text("car", Car)),
+        Tool("get_field", "The order in a class with gaps to the driver, stops and tyres of every car.",
+            Text("class", "mine, all (the leader of every class), or a class name such as GT3"), Whole("from_place", "first place to show, 1 = the leader, 0 = around the driver"), Whole("count", "1 to 8")),
         Tool("list_laps", "Finished laps of one car, newest first, with the reason when a lap does not count, the average of the clean ones and the sector times.", Text("car", Car), Whole("count", "1 to 12")),
         Tool("list_stops", "The stops of one car so far: lap, time in the pit lane and standing, tyres. For me also fuel and where time was lost.", Text("car", Car)),
-        Tool("compare_cars", "Two cars: gap now and lap by lap before, whose laps are quicker and where on the lap, whether one catches the other, and for me where the time since the start went: pace, pits, slow laps, traffic.", Text("car_a", Car), Text("car_b", Car), Whole("laps", "laps to look ahead, 1 to 30, normally 10")),
-        Tool("get_driving", "How the driver drives: where on the lap he loses time against his own best and against his class, slides, balance, consistency.", Whole("corner", "official turn number, 0 = the places where he loses most")),
+        Tool("compare_cars", "Two cars: gap now and lap by lap before, whose laps are quicker and where on the lap, whether one catches the other, and for me where the time since the start went: pace, pits, slow laps, traffic.",
+            Text("car_a", Car), Text("car_b", Car), Whole("laps", "laps to look ahead, 1 to 30, normally 10")),
+        Tool("get_driving", "How the driver drives: where on the lap he loses time against his own best and against his class, slides, balance, consistency.",
+            Whole("corner", "official turn number, 0 = the places where he loses most")),
         Tool("test_plan", "What if: asks the strategist about one plan. The place after the stop, what it costs against the best plan, and what would make it the better one. Also lists the agreed plans.",
-            Whole("stop_in_laps", "0 = at the end of this lap, -1 = no more stop"), Choice("tyres", "", "keep", "dry", "wet", "best"), Whole("fuel", "litres, or percent for cars limited by energy; -1 = as much as is best")),
-        Tool("get_weather", "Track and air, rain, wind, whether slicks or wets are quicker now, slippery or damp parts of the lap, and the forecast where there is one.", Whole("minutes_ahead", "0 = only now, up to 120")),
+            Whole("stop_in_laps", "0 = at the end of this lap, -1 = no more stop"), Choice("tyres", "", "keep", "dry", "wet", "best"),
+            Whole("fuel", "litres, or percent for cars limited by energy; -1 = as much as is best")),
+        Tool("get_weather", "Track and air, rain, wind, whether slicks or wets are quicker now, slippery or damp parts of the lap, and the forecast where there is one.",
+            Whole("minutes_ahead", "0 = only now, up to 120")),
         Tool("get_settings", "In-car settings: how they are now, what the driver has changed in this session, and what he normally uses.", Choice("which", "", "all", "changed")),
         Tool("list_events", "What happened lately: stops, places won and lost, incidents, penalties, flags, weather.", Whole("minutes", "1 to 60"), Choice("about", "", "everything", "my_car", "my_class", "track")),
     ];

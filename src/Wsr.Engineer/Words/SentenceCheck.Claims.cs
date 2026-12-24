@@ -180,7 +180,8 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>"García", "car 94" or "that's García": only who, not what about him.</summary>
-    private bool IsOnlyCar(List<Item> clause) => CarsIn(clause) != 0 && clause.TrueForAll(item => item.Cars != 0 || _lexicon["the"].Contains(item.Word) || _lexicon["car-word"].Contains(item.Word) || _lexicon["that-is"].Any(words => words.Split(' ').Contains(item.Word)));
+    private bool IsOnlyCar(List<Item> clause) => CarsIn(clause) != 0 && clause.TrueForAll(item => item.Cars != 0 || _lexicon["the"].Contains(item.Word)
+        || _lexicon["car-word"].Contains(item.Word) || _lexicon["that-is"].Any(words => words.Split(' ').Contains(item.Word)));
 
     private static List<Clause> SentenceAround(Sentence read, int at)
     {
@@ -196,7 +197,8 @@ public sealed partial class SentenceCheck
             problems.Add(new Problem(ProblemKind.TooSure, text[clause[from].Start..clause[to - 1].End], "Nobody can be that sure. Leave it out."));
         if (Find(clause, "crash") is var (first, last)) problems.Add(new Problem(ProblemKind.Crash, text[clause[first].Start..clause[last - 1].End], "The engineer does not talk about crashes or who caused them."));
         if (_isOurs) return;
-        if (Find(clause, "pretends") is var (start, end)) problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
+        if (Find(clause, "pretends") is var (start, end))
+            problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
         // What the driver has asked for stands in the facts, so then it is true. Whatever is new he hears anyway.
         if (Find(clause, "promise") is var (begin, stop) && Find(clause, "any-news") is null && !_facts.Entries.Exists(entry => entry.Fact.Path.StartsWith("reminder_", StringComparison.Ordinal)))
             problems.Add(new Problem(ProblemKind.Pretends, text[clause[begin].Start..clause[stop - 1].End], "Nobody has noted that, so it will not happen. Do not promise it."));

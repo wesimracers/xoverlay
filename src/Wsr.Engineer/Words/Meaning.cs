@@ -89,7 +89,8 @@ internal static class Meaning
     public static readonly Claim[] Opposites =
     [
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
-        Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
+        Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets,
+        Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
         Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater,
         Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
@@ -130,7 +131,8 @@ internal static class Meaning
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
         ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
         ["track very wet"] = Claim.TrackWet, ["track extremely wet"] = Claim.TrackWet, ["enough yes"] = Claim.Enough, ["enough no"] = Claim.ShortNow, ["call box"] = Claim.BoxNow, ["call stay out"] = Claim.StayOut,
-        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow, ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks | Claim.Softs, ["tyre medium"] = Claim.Slicks | Claim.Mediums, ["tyre hard"] = Claim.Slicks | Claim.Hards, ["tyre wet"] = Claim.Wets,
+        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow,
+        ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks | Claim.Softs, ["tyre medium"] = Claim.Slicks | Claim.Mediums, ["tyre hard"] = Claim.Slicks | Claim.Hards, ["tyre wet"] = Claim.Wets,
         ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
         ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
