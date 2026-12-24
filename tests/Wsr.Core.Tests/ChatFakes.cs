@@ -71,9 +71,7 @@ internal sealed class FakeTime : TimeProvider
     /// </summary>
     public async Task Until(Func<bool> condition, double step = 0.1, int most = 3000)
     {
-        // While our clock stands still, waiting longer changes nothing but the chance of a starved thread.
-        var started = Environment.TickCount64;
-        for (var i = 0; i < most || (step == 0 && Environment.TickCount64 - started < 20_000); i++)
+        for (var i = 0; i < most; i++)
         {
             if (condition()) return;
             // First without moving the clock: most things only need another thread to run.
@@ -169,13 +167,10 @@ internal sealed class FakeVoice : IChatVoice
     /// <summary>What happens when it speaks. By default it is done at once.</summary>
     public Func<CancellationToken, Task<bool>> Speaks { get; set; } = _ => Task.FromResult(true);
 
-    public Task<bool> SayAsync(string text, Action begins, CancellationToken stop)
+    public Task<bool> SayAsync(string text, CancellationToken stop)
     {
         Said.Enqueue(text);
-        var speaking = Speaks(stop);
-        // Who refuses at once has not begun.
-        if (!speaking.IsCompleted || speaking.Result) begins();
-        return speaking;
+        return Speaks(stop);
     }
 }
 
@@ -236,7 +231,7 @@ internal sealed class SlowBody : Stream
 internal sealed class ChatWindow : IAppModel, IUiHost, IChatDesk
 {
     public static readonly FontSet Fonts = new([new BuiltInFonts()], BuiltInFonts.Family);
-    private const int Height = 3000;
+    private const int Width = 920, Height = 3000;
     private readonly ChatPage _page = new();
     private readonly Ui.Ui _ui;
     private readonly DisplayList _list = new();
@@ -260,7 +255,6 @@ internal sealed class ChatWindow : IAppModel, IUiHost, IChatDesk
     public AppStatus Status => AppStatus.Empty;
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public double Clock { get; set; } = 1;
-    public int Width { get; init; } = 920;
 
     public IReadOnlyList<string> Shown
     {

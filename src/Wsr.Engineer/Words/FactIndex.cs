@@ -11,7 +11,10 @@ internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves)
 /// <summary>The sheet prepared for checking sentences: every fact with its meaning, and the cars by number, name and class.</summary>
 internal sealed class FactIndex
 {
+    private const Subject Front = Subject.Ahead | Subject.RoadAhead, Rear = Subject.Behind | Subject.RoadBehind;
     private readonly Dictionary<string, Subject> _numbers = [], _names = [];
+    /// <summary>For each car the places it has in the sheet: the leader may be the car ahead too, and one from a look-up is in front or behind.</summary>
+    private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
     private readonly HashSet<string> _given = [];
 
@@ -22,9 +25,14 @@ internal sealed class FactIndex
             ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["road_ahead"] = Subject.RoadAhead, ["road_behind"] = Subject.RoadBehind, ["me"] = Subject.None,
         };
         // Every "x.car" or "x_name" makes a car of all facts that start with x, "stop.now_ahead" for example.
-        var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
+        var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4, Subject.Car5, Subject.Car6, Subject.Car7, Subject.Car8]);
         foreach (var fact in sheet.Facts)
-            if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other)) known[owner] = other;
+            if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other))
+            {
+                known[owner] = other;
+                // "faster_behind" and "slower_ahead" are where they are; "stop.now_ahead" is where he would be.
+                if (!owner.Contains('.', StringComparison.Ordinal)) _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
+            }
         var myClass = sheet.Facts.FirstOrDefault(fact => fact.Path == "me.class").Text;
         foreach (var fact in sheet.Facts)
         {
@@ -40,10 +48,12 @@ internal sealed class FactIndex
             switch (Ending(fact.Path).Key)
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
+                case "side" when car != 0: _sides[car] = fact.Text == "ahead" ? Front : Rear; break;
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
                 case "class" when fact.Text != myClass && car != 0: _classes.Add((tokens, car)); break;
             }
         }
+        foreach (var cars in _numbers.Values) foreach (var car in Each(cars)) _same[car] = _same.GetValueOrDefault(car) | cars;
         NameWorstTyre();
         HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));
@@ -72,6 +82,17 @@ internal sealed class FactIndex
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
+
+    /// <summary>The same cars under all the names they have in the sheet.</summary>
+    public Subject Same(Subject cars) => Each(cars).Aggregate(cars, (all, car) => all | _same.GetValueOrDefault(car));
+
+    /// <summary>Where these cars are: ahead, behind, or leading. None when nobody knows.</summary>
+    public Subject SidesOf(Subject cars) => Each(cars).Aggregate(cars & (Front | Rear | Subject.Leader), (all, car) => all | _sides.GetValueOrDefault(car));
+
+    private static IEnumerable<Subject> Each(Subject cars)
+    {
+        for (var rest = (ulong)(cars & Meaning.Who); rest != 0; rest &= rest - 1) yield return (Subject)(rest & (~rest + 1));
+    }
 
     /// <summary>A class other than the driver's that starts at this token, "GT3".</summary>
     public (Subject Cars, int Length)? ClassAt(List<Token> tokens, int at)
