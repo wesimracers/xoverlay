@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-F='FullyQualifiedName~DayOneHole'
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter "$F" 2>&1 | grep 'error\|^  Failed\|Passed:\|Expected\|Actual\|Message' -A1 | cut -c1-250 | head -40
-for m in 8; do echo MUTATION $m; git checkout -q src; python3 mut.txt . $m; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter "$F" 2>&1 | grep 'error\|^  Failed\|Passed:' | cut -c1-200; done
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-330 | head -60; for t in Core Engineer; do timeout 420 dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=detailed" 2>&1 | grep -E "^  Failed |Assert\.|Expected|Actual|Range|^Total|Passed:|Failed:|Total time|Tests.*cs:line|Exception| bytes| TIME" | grep -v "xUnit.net 00" | cut -c1-240 | tail -150; done
