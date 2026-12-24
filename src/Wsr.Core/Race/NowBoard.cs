@@ -194,7 +194,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         topic = NowTopic.None;
         var isOn = Topic.Kind == NowKind.SlowerAhead;
         foreach (ref readonly var item in Race.Traffic.SlowerAhead)
-            if (item.MeetsIn <= SlowerFrom + (isOn ? Play : 0) && (isOn || item.GroupSize > 1 || item.MeetsCorner > 0)) return Meets(NowKind.SlowerAhead, item, out topic);
+            if (item.MeetsIn <= SlowerFrom + (isOn ? Play : 0) && (isOn || item.GroupSize > 1 || Race.Track.CornerAt(item.MeetsAt) is not null)) return Meets(NowKind.SlowerAhead, item, out topic);
         return false;
     }
 
