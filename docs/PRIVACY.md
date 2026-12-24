@@ -1,6 +1,6 @@
 # Privacy
 
-**wesimracers has no server.** No account, no statistics, no reports by itself. Nothing leaves your PC unless you switch on something that needs it.
+**wesimracers has no server.** No account, no statistics, no reports by itself. Nothing leaves your PC unless you switch on something that needs it. Two questions go to the internet from the start, and both can be switched off: is there a new version, and is there a manual for your car?
 
 | What | Where it goes | When |
 |---|---|---|
@@ -19,7 +19,7 @@
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
-| Car manuals | Fetched from iRacing's public pages | About once a week, for cars you drive. Can be switched off |
+| Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
 **AI services** have rules of their own for what they keep. Google may use what you send with a free key; with a paid key it does not. The others do not train on what is sent with a key. With your ChatGPT plan instead of a key, the settings of your ChatGPT account count.
