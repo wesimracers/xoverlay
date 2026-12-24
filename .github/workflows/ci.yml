@@ -30,15 +30,18 @@ jobs:
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Tests
-        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=normal"
+        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=minimal"
       - name: Build the app as one native file
+        if: ${{ !cancelled() }}
         run: dotnet publish src/Wsr.App -c Release -o out/app
       - name: What came out
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           Get-ChildItem out/app -Recurse | Select-Object Name, Length | Format-Table -AutoSize
           (Get-FileHash out/app/wesimracers.exe).Hash
       - name: Benchmark on a real desktop
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $p = Start-Process out/app/wesimracers.exe -ArgumentList '--bench', "$pwd/out/bench" -PassThru
@@ -46,6 +49,7 @@ jobs:
           Get-Content out/bench/*.txt
           if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - name: Voices and sound of Windows
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $p = Start-Process out/app/wesimracers.exe -ArgumentList '--sound', "$pwd/out/sound" -PassThru
@@ -53,6 +57,7 @@ jobs:
           Get-Content out/sound/sound.txt
           if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - name: Self-check of everything the app needs from Windows
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $p = Start-Process out/app/wesimracers.exe -ArgumentList '--check', "$pwd/out/check", 'https://github.com' -PassThru

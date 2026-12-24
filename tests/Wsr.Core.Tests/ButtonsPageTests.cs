@@ -283,7 +283,7 @@ public sealed class ButtonsPageTests
     public void Search_finds_a_button_by_what_it_does()
     {
         Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "VolumeUp"), Send("Joy:wheel-hub:Button 9", "F20")]);
-        _stage.Click("Search settings");
+        _stage.Click("Find a setting");
         _stage.Type("volume");
         Assert.True(_stage.Shows("Button 8"));
         Assert.False(_stage.Shows("Button 9"));
