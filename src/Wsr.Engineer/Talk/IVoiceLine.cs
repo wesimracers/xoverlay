@@ -1,6 +1,5 @@
 using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
 
@@ -11,18 +10,13 @@ namespace Wsr.Engineer.Talk;
 /// <param name="Until">On the clock of <see cref="RaceState.Now"/>. Later it would be old news: dropped.</param>
 /// <param name="Car">Gets a frame in the lists while he speaks of it, -1 = nobody.</param>
 /// <param name="Free">The AI may find its own words for it, through the same check. Never for anything that cannot wait.</param>
-/// <param name="Line">The sentence, when the director has chosen it already. For a free call it is what is said when the AI finds nothing better.</param>
-public sealed record Call(string Name, FactSheet Facts, float Room = float.PositiveInfinity, double Until = double.PositiveInfinity, int Car = -1, bool Free = false, Line? Line = null);
+public sealed record Call(string Name, FactSheet Facts, float Room = float.PositiveInfinity, double Until = double.PositiveInfinity, int Car = -1, bool Free = false);
 
 /// <param name="Text">What the driver really heard, cut where it was cut off.</param>
 /// <param name="Call">Null for an answer out of a conversation.</param>
 /// <param name="Whole">False when it was stopped half-way or could not be said.</param>
 /// <param name="Clock">Our steady clock at its end.</param>
-public sealed record Spoken(string Text, Call? Call, bool Whole, double Clock)
-{
-    /// <summary>What the words rest on, for "prove it".</summary>
-    public IReadOnlyList<Fact> Facts { get; init; } = [];
-}
+public sealed record Spoken(string Text, Call? Call, bool Whole, double Clock);
 
 public enum LineState : byte { Silent, Listening, Thinking, Speaking }
 

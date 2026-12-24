@@ -132,8 +132,7 @@ spare = spare | extra | surplus | over at the end | margin | reserve | left over
 add = add | adding | putting in | you put in | need #litres | needs #litres | put in | fill~ | take on | taking | refuel~ | top up | need * from the stop | going in | put * in
 tank = tank size | tank holds | full tank | capacity | tank takes | holds | size of the tank
 use = use | using | uses | burn~ | consum~ | a lap | per lap | each lap | every lap | fuel use
-save = save~ | saving | less a lap | less per lap
-target = target | down to #use | fuel number | aim for | bring it down
+save = target | save~ | saving | down to #use | fuel number | aim for | bring it down
 stint = on these tyres | on this set | on this tyre | set has # | set has done #laps | after #laps | #laps old | laps old | stint | done #laps | #laps into | on them | since the stop | since your stop | tyre age | age | on the tyres | have done | on that set | on his tyres | in this stint
 good-for = good for | will last | should last | they last | these last | to last | lasts | last another | last for | life | more laps in | # in them | will hold | should hold | hold for | go another | will do | can do | before they drop | before they are gone | left in them | left in the tyres
   | live | more laps out-of | tyres for #laps | set for #laps
@@ -183,7 +182,7 @@ steady = steady | stable | static | holding at | holding steady | holding statio
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them.
 none = open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
-  | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the | less than
+  | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping
 faster-now = #rate * on you | #rate * on @ | faster | quicker | more pace | better pace | has the pace on | have the pace on | the quicker car | the faster car | the edge on you | the edge on him | more speed
@@ -257,7 +256,7 @@ common = traffic | everything | everyone | everybody | nobody | someone | weathe
 say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | tyre hard=hards | tyre keep=the same tyres | dry=dry | mostly dry=mostly dry | very lightly wet=very lightly wet | lightly wet=lightly wet
   | moderately wet=moderately wet | very wet=very wet | extremely wet=extremely wet | lf=front left | rf=front right | lr=rear left | rr=rear right | braking=under braking | middle=in the middle | exit=on the exit
   | drive through=drive-through | stop and go=stop and go | time=time penalty | pit speeding=for speeding in the pit lane | track limits=for track limits | contact=for contact | jump start=for a jump start
-  | too much energy=for using too much energy | incident points=for incident points | black flag=black flag | left=left | right=right
+  | too much energy=for using too much energy | left=left | right=right
 
 # Short forms in writing. The units only after a number.
 short-unit = s | sec | secs | l | gal | km / h | kmh | mph | m | km | mm | min | mins | h | x | c | f | ° c | ° f | ° | pct | %

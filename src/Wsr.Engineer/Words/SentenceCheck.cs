@@ -149,7 +149,7 @@ public sealed partial class SentenceCheck
         // Only tyres "last" when nobody speaks of fuel, and only a stop brings you back out.
         if (own.HasFlag(Subject.GoodFor) && ((own | before) & (Subject.Fuel | Subject.Energy)) == 0) own |= Subject.Tyres;
         if (own.HasFlag(Subject.AfterStop)) own |= Subject.Stop;
-        if ((own & (Subject.Save | Subject.Target)) != 0 && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
+        if (own.HasFlag(Subject.Save) && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
         before &= ~Meaning.Edge;
         // "... and the race has nineteen left": no longer the fuel.
         if (own.HasFlag(Subject.ToGo) && (own & (Meaning.Topic | Subject.Short | Subject.Left)) == 0 && clause.Exists(item => IsKind(item, FactKind.Laps))) before &= ~Meaning.Topic;
@@ -305,7 +305,7 @@ public sealed partial class SentenceCheck
             FactKind.Places => Clash(Subject.Gained | Subject.Lost),
             FactKind.Celsius => Clash(Subject.Air | Subject.Track),
             FactKind.Points or FactKind.Count => false,
-            _ => Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save | Subject.Target),
+            _ => Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save),
         };
 
         bool Clash(Subject group) => (view.Own & group) != 0 && (view.Own & group & entry.Subject) == 0 && (entry.Subject & (group | Meaning.Topic)) != 0;

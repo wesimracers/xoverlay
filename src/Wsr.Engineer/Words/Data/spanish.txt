@@ -138,8 +138,7 @@ spare = sobra~ | de sobra | margen | extra | reserva | de mas | te sobra~
 add = carga | echaremos | echamos | cargaremos | vais a meter | van a cargar | cargar | cargamos | mete | meter | metemos | ponemos | pon | poner | anade | anadir | echa | echar | agrega | agregar | reposta | repostar | llena | llenar | rellena | recarga | recargar | hay que meter | hay que cargar | por meter
 tank = tamano del tanque | tanque lleno | deposito lleno | capacidad | caben | cabe | el tanque es | tanque lleva | deposito tiene
 use = gastas | gastamos | gasta # | consum~ | por vuelta | cada vuelta | usas | usando | uso | la vuelta | gasto
-save = ahorra~ | ahorrar | menos por vuelta
-target = objetivo | meta | baja a | bajar a | reduce a | reducir a
+save = objetivo | meta | ahorra~ | ahorrar | baja a | bajar a | reduce a | reducir a
 stint = #laps encima | con estos neumaticos | juego lleva #laps | juego * lleva #laps | juego tiene #laps | juego * tiene #laps | despues de #laps | tras #laps | en estos neumaticos | stint | llevan ya #laps | tienen #laps | ya tienen #laps | de uso | de vida | desde la parada | edad | relevo
   | han hecho #laps | hicieron #laps | han rodado #laps | llantas de #laps | neumaticos de #laps | gomas de #laps | neumaticos con #laps | llantas con #laps | gomas con #laps | llevan #laps | con los suyos | con las suyas | con los tuyos | con las tuyas
 good-for = aguanta~ | dura~ | aun aguantan | duran | mas # con estos | dan para | da para mas | vida | rinden | les quedan | resisten | neumaticos para #laps | neumatico para #laps
@@ -271,7 +270,7 @@ common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia |
 # What the driver hears for our own words in the facts: Spain / Latin America.
 say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
   | lf=delantero izquierdo | rf=delantero derecho | lr=trasero izquierdo | rr=trasero derecho | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
-  | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | incident points=por puntos de incidentes | black flag=bandera negra | left=izquierda | right=derecha
+  | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
