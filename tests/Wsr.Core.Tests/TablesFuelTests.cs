@@ -1,0 +1,296 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+
+namespace Wsr.Core.Tests;
+
+public sealed class TablesFuelTests
+{
+    /// <summary>On lap 18 with so many laps in the tank and so many to go.</summary>
+    private static OverlayContext Tank(float left, float toGo, float target = float.NaN, float add = 24, Sim sim = Sim.IRacing, string type = "GT3", int known = 5)
+    {
+        var context = TablesStage.Alone(sim, className: type);
+        Fill(context.Race.Fuel, left, toGo, target, add, known);
+        return context;
+    }
+
+    private static void Fill(ResourcePlan plan, float left, float toGo, float target = float.NaN, float add = 24, int known = 5)
+    {
+        TablesStage.Put(plan, nameof(ResourcePlan.Available), true);
+        TablesStage.Put(plan, nameof(ResourcePlan.Level), 40f);
+        TablesStage.Put(plan, nameof(ResourcePlan.Capacity), 100f);
+        TablesStage.Put(plan, nameof(ResourcePlan.LastLap), 2.91f);
+        TablesStage.Put(plan, nameof(ResourcePlan.PerLap), 2.87f);
+        TablesStage.Put(plan, nameof(ResourcePlan.LapsKnown), known);
+        TablesStage.Put(plan, nameof(ResourcePlan.LapsLeft), left);
+        TablesStage.Put(plan, nameof(ResourcePlan.Margin), left - toGo);
+        TablesStage.Put(plan, nameof(ResourcePlan.SaveTarget), target);
+        TablesStage.Put(plan, nameof(ResourcePlan.ToAdd), add);
+    }
+
+    private static TablePicture Draw(OverlayContext context, LookSettings? look = null) => TablesStage.Draw(new FuelOverlay(), context, look: look);
+
+    [Fact]
+    public void The_laps_in_the_tank_are_the_largest_number()
+    {
+        var picture = Draw(Tank(11.4f, 24));
+        Assert.Equal("11.4 24.0 24 L 2.91 2.87", picture.Lines[1]);
+        Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);
+        Assert.Equal("LAPS LEFT TO GO ADD LAST AVG", picture.Lines[0]);
+    }
+
+    [Theory]
+    [InlineData(11.4f, 9.7f, float.NaN, "1.7 LAPS TO SPARE")]
+    [InlineData(11.4f, 11f, float.NaN, "TIGHT 0.4 LAPS TO SPARE")]
+    [InlineData(11.4f, 12.3f, 2.66f, "SHORT 2.6 L TARGET 2.66")]
+    [InlineData(11.4f, 40f, float.NaN, "STOP BY L28")]
+    [InlineData(0.5f, 40f, float.NaN, "STOP THIS LAP")]
+    [InlineData(0.7f, 40f, float.NaN, "STOP THIS LAP")]
+    [InlineData(1.7f, 40f, float.NaN, "STOP BY L19")]
+    public void One_sentence_says_what_follows(float left, float toGo, float target, string expected) => Assert.Equal(expected, Draw(Tank(left, toGo, target)).Lines[^1]);
+
+    [Fact]
+    public void The_last_lap_for_a_stop_can_really_be_driven_to_its_end()
+    {
+        // 17.4 laps are done. With 11.4 more he gets to 28.8: lap 28 ends at the line, lap 29 on the grass.
+        Assert.Equal("STOP BY L28", Draw(Tank(11.4f, 40)).Lines[^1]);
+        Assert.Equal("STOP BY L29", Draw(Tank(11.7f, 40)).Lines[^1]);
+    }
+
+    [Fact]
+    public void Short_only_for_the_lap_that_is_planned_for_safety_is_no_alarm()
+    {
+        var context = Tank(11.4f, 12.3f, 2.66f);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
+        var picture = Draw(context);
+        Assert.Equal("SHORT 2.6 L FOR ONE MORE LAP", picture.Lines[^1]);
+        Assert.Equal((0, 1), (picture.Count(DrawKind.Fill, picture.Style.Theme.Critical), picture.Count(DrawKind.Fill, picture.Style.Theme.Caution)));
+    }
+
+    /// <summary>With few columns there is less room for the sentence. "2.6 L" alone could be what is left.</summary>
+    [Fact]
+    public void A_sentence_that_is_cut_never_says_the_opposite()
+    {
+        var context = Tank(11.4f, 12.3f, 2.66f);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
+        var settings = new OverlaySettings { Columns = [.. new FuelOverlay().Spec.Columns.Where(column => column.Id is not ("left" or "to-go")).Select(column => new ColumnSettings { Id = column.Id, On = false })] };
+        Assert.Equal("SHORT 2.6 L", TablesStage.Draw(new FuelOverlay(), context, settings).Lines[^1]);
+    }
+
+    /// <summary>4.44 laps in the tank and 3.26 to go are 1.18, but the driver reads 4.4 and 3.3.</summary>
+    [Fact]
+    public void What_is_to_spare_is_the_difference_of_the_two_numbers_above_it()
+    {
+        var picture = Draw(Tank(4.44f, 3.26f));
+        Assert.StartsWith("4.4 3.3 ", picture.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("1.1 LAPS TO SPARE", picture.Lines[^1]);
+    }
+
+    /// <summary>Fuel burns unevenly round the lap, so the numbers waver a little. The words and the large number must not.</summary>
+    [Fact]
+    public void Nothing_jumps_to_and_fro_when_two_things_are_nearly_equal()
+    {
+        var context = Tank(11.4f, 40, sim: Sim.LeMansUltimate);
+        Fill(context.Race.Energy, 11.3f, 40);
+        var picture = Draw(context);
+        Assert.Equal((picture.Style.Hero, "STOP BY L28"), (picture.Find("11.3").Font, picture.Lines[^1]));
+        foreach (var energy in new[] { 11.45f, 11.35f, 11.45f, 11.35f })
+        {
+            Fill(context.Race.Energy, energy, 40);
+            context.Race.Frame.Clock += 1;
+            picture.Again();
+            Assert.Equal(picture.Style.Hero, picture.Texts.Last(text => text.Box.X == picture.Style.Columns[1].X).Font);
+        }
+        // Half a lap more is no wavering.
+        Fill(context.Race.Energy, 12, 40);
+        picture.Again();
+        Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);
+        // At 17.4 laps done 11.62 more reach lap 29 by a hair: not yet. 11.8 do. Less counts at once.
+        foreach (var (left, expected) in new[] { (11.62f, "STOP BY L28"), (11.8f, "STOP BY L29"), (11.58f, "STOP BY L28") })
+        {
+            Fill(context.Race.Fuel, left, 40);
+            Fill(context.Race.Energy, left + 1, 40);
+            picture.Again();
+            Assert.Equal(expected, picture.Lines[^1]);
+        }
+    }
+
+    [Fact]
+    public void Another_sentence_must_be_right_for_three_seconds()
+    {
+        var context = Tank(11.4f, 10.3f);
+        var picture = Draw(context);
+        Assert.Equal("1.1 LAPS TO SPARE", picture.Lines[^1]);
+        Fill(context.Race.Fuel, 11.4f, 10.5f);
+        picture.Again();
+        Assert.Equal("0.9 LAPS TO SPARE", picture.Lines[^1]);
+        context.Race.Frame.Clock += 3.1;
+        picture.Again();
+        Assert.Equal("TIGHT 0.9 LAPS TO SPARE", picture.Lines[^1]);
+        // Only the last call for a stop does not wait, and as soon as there is no car any more there is nothing to say.
+        Fill(context.Race.Fuel, 0.4f, 10.5f);
+        picture.Again();
+        Assert.Equal("STOP THIS LAP", picture.Lines[^1]);
+        Fill(context.Race.Fuel, float.NaN, float.NaN);
+        picture.Again();
+        Assert.DoesNotContain("STOP", picture.Lines[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Colours_come_with_a_word()
+    {
+        var theme = Theme.Standard;
+        Assert.Equal(1, Draw(Tank(11.4f, 12.3f, 2.66f)).Count(DrawKind.Fill, theme.Critical));
+        Assert.Equal(1, Draw(Tank(11.4f, 11)).Count(DrawKind.Fill, theme.Caution));
+        var quiet = Draw(Tank(11.4f, 40));
+        Assert.Equal((0, 0), (quiet.Count(DrawKind.Fill, theme.Critical), quiet.Count(DrawKind.Fill, theme.Caution)));
+    }
+
+    [Fact]
+    public void Numbers_from_an_earlier_evening_are_estimates()
+    {
+        var picture = Draw(Tank(11.4f, 24, known: 0));
+        Assert.Equal("~ 11.4 24.0 24 L 2.91 ~ 2.87", picture.Lines[1]);
+        Assert.Equal("STOP BY ~ L28", picture.Lines[^1]);
+        Assert.Equal("SHORT ~2.6 L TARGET ~ 2.66", Draw(Tank(11.4f, 12.3f, 2.66f, known: 0)).Lines[^1]);
+        // After every stop on other tyres it is one again: the number must not become smaller for that.
+        picture = Draw(Tank(38.8f, 60, known: 0));
+        Assert.Equal(picture.Style.Hero, picture.Find("38.8").Font);
+    }
+
+    [Fact]
+    public void One_lap_more_for_safety_and_a_tank_that_is_too_small_are_said_in_the_headings()
+    {
+        var context = Tank(11.4f, 24);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 40);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 41);
+        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.ToAddIsFullTank), true);
+        Assert.Equal("LAPS LEFT TO GO +1 FILL UP LAST AVG", Draw(context).Lines[0]);
+    }
+
+    [Fact]
+    public void Saving_shows_its_price_beside_the_price_of_a_stop()
+    {
+        var context = Tank(11.4f, 24);
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 41, 35, 12, 9, 40, [1, 7], Trust.Measured));
+        var picture = Draw(context);
+        Assert.Equal("SAVING +41 s STOP 35 s", picture.Lines[^1]);
+        Assert.Equal(picture.Style.Theme.Loss, picture.Find("+41 s").Color);
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 12, 35, 12, 3, 40, [1, 7], Trust.Estimated));
+        picture = Draw(context);
+        Assert.Equal("SAVING ~ +12 s STOP ~ 35 s", picture.Lines[^1]);
+        Assert.Equal(picture.Style.Theme.Key, picture.Find("+12 s").Color);
+    }
+
+    [Fact]
+    public void Tyres_that_cost_no_time_have_a_small_sign()
+    {
+        var context = Tank(11.4f, 24);
+        Assert.Equal(0, Draw(context).Count(DrawKind.Shape, Theme.Standard.Text));
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.FreeTyres), 4);
+        var picture = Draw(context);
+        Assert.Equal("STOP BY L28 4 FREE", picture.Lines[^1]);
+        Assert.Equal(1, picture.Count(DrawKind.Shape, Theme.Standard.Text));
+    }
+
+    [Fact]
+    public void Tyres_that_are_gone_before_the_tank_is_empty_have_the_arrow()
+    {
+        var context = Tank(11.4f, 24);
+        TablesStage.Put(context.Race.Tyres, nameof(TyreBook.LapsLeft), Reading.Estimated(6.2f));
+        var picture = Draw(context);
+        Assert.Equal("STOP BY L28 TYRES ~ L23", picture.Lines[^1]);
+        Assert.Equal(1, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
+        // The arrow stands between the word and its number, as in front of the energy in LMU.
+        foreach (ref readonly var command in picture.List.Commands)
+            if (command.Kind == DrawKind.Shape) Assert.InRange(command.Box.X, picture.Find("TYRES").Box.Right - 2, picture.Find("L23").Left - command.Box.Width);
+        TablesStage.Put(context.Race.Tyres, nameof(TyreBook.LapsLeft), Reading.Estimated(12));
+        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
+    }
+
+    [Fact]
+    public void In_LMU_what_ends_first_is_large_and_has_the_arrow()
+    {
+        var context = Tank(11.4f, 24, sim: Sim.LeMansUltimate);
+        Fill(context.Race.Energy, 9.8f, 24, add: 38);
+        var picture = Draw(context);
+        Assert.Equal("FUEL 11.4 24.0 24 L 2.91 2.87", picture.Lines[1]);
+        Assert.Equal("NRG 9.8 24.0 38 % 2.91 2.87", picture.Lines[2]);
+        Assert.Equal("STOP BY L27", picture.Lines[^1]);
+        Assert.Equal((picture.Style.Hero, picture.Style.Key), (picture.Find("9.8").Font, picture.Find("11.4").Font));
+        Assert.Equal(1, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
+        Fill(context.Race.Energy, 12.8f, 24, add: 38);
+        picture.Again();
+        Assert.Equal((picture.Style.Key, picture.Style.Hero), (picture.Find("12.8").Font, picture.Find("11.4").Font));
+        // As long as one of them is unknown nobody can say which one that is.
+        Fill(context.Race.Energy, float.NaN, float.NaN);
+        picture.Again();
+        Assert.Equal(0, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing, "GT3", 1)]
+    [InlineData(Sim.RFactor2, "GT3", 1)]
+    [InlineData(Sim.LeMansUltimate, "LMGT3", 2)]
+    [InlineData(Sim.LeMansUltimate, "Hypercar", 2)]
+    [InlineData(Sim.LeMansUltimate, "LMP2", 1)]
+    [InlineData(Sim.LeMansUltimate, "GTE", 1)]
+    public void Only_cars_with_virtual_energy_have_a_line_for_it_and_that_is_there_before_its_first_value(Sim sim, string type, int lines)
+    {
+        var picture = Draw(TablesStage.Alone(sim, className: type));
+        Assert.Equal(lines == 2, picture.Shows("NRG"));
+        Assert.Equal(lines, (picture.Height - picture.Style.HeaderHeight - picture.Style.RowHeight) / ((picture.Style.Hero.CapHeight + (3 * picture.Style.Unit)) / 2 * 2));
+    }
+
+    [Fact]
+    public void Gallons_are_rounded_up_so_that_the_last_drop_is_there()
+    {
+        // 24 litres are 6.34 gallons.
+        var picture = Draw(Tank(11.4f, 12.3f, 2.66f), new LookSettings { MetricUnits = false });
+        Assert.Equal("11.4 12.3 6.4 gal 0.769 0.758", picture.Lines[1]);
+        Assert.Equal("SHORT 0.7 gal TARGET 0.703", picture.Lines[^1]);
+    }
+
+    [Fact]
+    public void In_practice_a_full_tank_is_the_plan()
+    {
+        var context = TablesStage.Alone(kind: SessionKind.Practice);
+        Fill(context.Race.Fuel, 11.4f, float.NaN, add: float.NaN);
+        var picture = Draw(context);
+        Assert.Equal("11.4 -- -- 2.91 2.87", picture.Lines[1]);
+        Assert.Equal("FULL TANK 34 LAPS", picture.Lines[^1]);
+    }
+
+    [Fact]
+    public void After_the_flag_nobody_is_told_to_stop()
+    {
+        var context = Tank(0.4f, 0);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.Finished), true);
+        Assert.Equal(2, Draw(context).Lines.Length);
+    }
+
+    /// <summary>A whole race: what the overlay says two laps before the driver stops is what he then does.</summary>
+    [Fact]
+    public void The_last_lap_for_a_stop_is_the_one_on_which_the_invented_driver_runs_dry()
+    {
+        var script = TablesStage.Script with { Field = [(Demo.DemoScript.Gt3, 4)], Player = 1, FuelAtStart = 0.25f };
+        var said = new Dictionary<int, string>();
+        TablePicture? picture = null;
+        var stoppedOn = 0;
+        var context = TablesStage.Play(script, 1200, each: frame => stoppedOn = stoppedOn == 0 && frame.Cars[1].OnPitRoad ? frame.Cars[1].Lap : stoppedOn, after: now =>
+        {
+            if (stoppedOn > 0 || now.Race.Frame.Cars[1].LapsCompleted < 3) return;
+            picture ??= Draw(now);
+            picture.Again();
+            said[now.Race.Frame.Cars[1].Lap] = picture.Lines[^1];
+        });
+        // He comes in when there is less than 1.6 laps in the tank, so one lap later at the latest it would have been over.
+        Assert.InRange(stoppedOn, 5, 12);
+        Assert.All(said.Where(lap => lap.Key < stoppedOn && lap.Value.StartsWith("STOP BY", StringComparison.Ordinal)), lap => Assert.InRange(int.Parse(lap.Value[(lap.Value.LastIndexOf('L') + 1)..]), stoppedOn, stoppedOn + 1));
+        Assert.Contains(said.Values, text => text.StartsWith("STOP BY", StringComparison.Ordinal));
+    }
+}

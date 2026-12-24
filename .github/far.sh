@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head
-for i in 0 1 2 3; do ( first=$(( 200001 + i * 5000 )); WSR_PROGRESS=$PWD/out/progress-$i.txt WSR_EVENINGS=5000 WSR_FIRST=$first timeout 1000 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter FullyQualifiedName~TalkEvening --logger 'console;verbosity=normal' > out/run-$i.txt 2>&1; echo "process $i: $? at $(cat out/progress-$i.txt)" ) & done; wait
-grep -hE '^ *evening|heard|line' out/run-*.txt | grep -E '^ *evening' | cut -c1-250 | head -30; true
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; L="dotnet run --project tools/Wsr.Lab -c Release --no-build --"; $L tables out/s127 scale=1.2667 > /dev/null; $L tables out/s1 scale=1 only=busy,pits,late,told,lmu-told,names,everything > /dev/null; $L tables out/s15 scale=1.5 only=busy,drying,rain,lmu,pits,start > /dev/null; $L tables out/s2 scale=2 only=busy,late,told,lmu-told,drying > /dev/null; $L tables screen out/screen.png; $L tables costs; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^\s*$" | tail -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^\s*$" | tail -12
