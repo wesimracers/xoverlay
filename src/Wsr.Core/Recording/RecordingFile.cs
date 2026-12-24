@@ -77,6 +77,16 @@ internal static class RecordingFile
     public static RaceInfo? FirstFacts(Stream file) =>
         Walk(file, 0).FirstOrDefault(part => part.Kind == PartKind.Info) is { Length: > 0 } first ? ValueOf(Read(file, first), RecordingJson.Default.RaceInfo) : null;
 
+    /// <summary>Lets Windows bring all of a file into memory: whoever plays it on the race thread must not wait for a disk.</summary>
+    public static void Warm(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.SequentialScan);
+        var block = new byte[1 << 20];
+        while (file.Read(block) > 0)
+        {
+        }
+    }
+
     public static Part Read(Stream file, PartPlace place)
     {
         var bytes = new byte[place.Length];

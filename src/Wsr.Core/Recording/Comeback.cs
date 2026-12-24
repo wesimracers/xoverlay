@@ -30,8 +30,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     private readonly Frame _past = new();
     private readonly List<GameReport> _reports = [];
     private Stage _stage;
-    /// <summary>The session it is about, or was about last.</summary>
-    private long _session;
+    /// <summary>The session it is about, or was about last, and the last one that got through without a look for its first part.</summary>
+    private long _session, _passed;
     private long _since, _ticks;
     private bool _isTried;
     private Task<Find>? _search;
@@ -72,7 +72,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The session has ended as it should: its recording may be tried again.</summary>
     public void AllIsWell()
     {
-        if (!_isTried) return;
+        // What ends while the past is played is the session before.
+        if (!_isTried || _stage == Stage.Feeding) return;
         _isTried = false;
         worker.Run(() => RecordingFolder.TryDelete(Tried));
     }
@@ -93,6 +94,12 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
             foreach (var report in _reports) live.Report(report);
             _reports.Clear();
             return false;
+        }
+        // A replay in place of the session shows nobody: which one it is must wait until the game is back in it.
+        if (live is { CarCount: 0, Player.InReplay: true })
+        {
+            _passed = live.SessionId;
+            return live.SessionId == _session;
         }
         if (live.SessionId != _session) Begin(race, live.SessionId);
         _kept = (live.SessionTime, live.Clock, live.Tick);
@@ -137,6 +144,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
             _note = NoteOn(_found.Reason);
             return;
         }
+        // The race state must begin with the first frame of the past.
+        if (_passed == _session) race.Forget();
         (replay.SessionId, replay.WithSettings) = (_session, false);
         recorder.KnownThen = replay.Knowledge;
         reader.GoOnFrom(_found.Facts, _found.Places);
@@ -264,16 +273,12 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         return "";
     }
 
-    /// <summary>Chooses how much of a long recording is taken, and lets Windows bring all of it into memory: the race thread must not wait for a disk.</summary>
+    /// <summary>Chooses how much of a long recording is taken.</summary>
     private static void Prepare(ReplayReader replay, FileInfo file)
     {
         if (replay.EndSessionTime - replay.NextSessionTime > Longest) replay.JumpTo(replay.EndSessionTime - Longest);
         var seconds = replay.EndSessionTime - replay.NextSessionTime;
         replay.Step = seconds > ManyHours ? Coarser : seconds > 3 * LastPart ? Coarse : 0;
-        using var all = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.SequentialScan);
-        var block = new byte[1 << 20];
-        while (all.Read(block) > 0)
-        {
-        }
+        RecordingFile.Warm(file.FullName);
     }
 }

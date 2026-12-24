@@ -102,6 +102,8 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
     private bool _mark, _started;
 
     public long LastNumber { get; private set; }
+    /// <summary>Everything up to this number was taken back.</summary>
+    private long _gone;
 
     /// <param name="lap">The lap it belongs to when that is not the running one.</param>
     public void Add(RaceEventKind kind, int car = -1, int other = -1, float value = float.NaN, float before = float.NaN, int lap = -1)
@@ -115,7 +117,7 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
     /// <summary>The next event after <paramref name="number"/>; false when there is none yet.</summary>
     public bool TryNext(ref long number, out RaceEvent next)
     {
-        number = Math.Max(number, LastNumber - Size);
+        number = Math.Max(number, Math.Max(_gone, LastNumber - Size));
         if (number >= LastNumber)
         {
             next = default;
@@ -124,6 +126,9 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         next = _ring[++number % Size];
         return true;
     }
+
+    /// <summary>As if nothing had ever happened. Only the numbers go on.</summary>
+    internal void Empty() => _gone = LastNumber;
 
     /// <summary>The list goes on: readers may be behind. Only what we compare with is forgotten.</summary>
     public override void Reset()

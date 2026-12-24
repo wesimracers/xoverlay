@@ -33,25 +33,27 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly Comeback? _comeback;
+    private readonly ReplayRace? _replay;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
-    private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _overlayStep;
+    private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
     private double _nextSearch, _nextStatus;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
 
     /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
-    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null)
+    /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
-        (_readers, _overlays, _comeback) = (readers, overlays, comeback);
+        (_readers, _overlays, _comeback, _replay) = (readers, overlays, comeback, replay);
         _race = new RaceState(knowledge, worker);
         _overlays.Attach(_race);
-        (_pumpStep, _searchStep, _frameStep, _pastStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), () => _overlays.Step(Clock));
+        (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
@@ -116,6 +118,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
             if (CatchesUp) Try("the past", _pastStep);
+            else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             if (started >= _nextStatus) Publish(started);
@@ -134,7 +137,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         handles[0] = _wake.SafeWaitHandle.DangerousGetHandle();
         var news = _reader?.NewsEvent ?? 0;
         handles[1] = news;
-        var time = CatchesUp ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
+        var time = CatchesUp || _replay is { HasWork: true } ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
         User32.MsgWaitForMultipleObjectsEx(news == 0 ? 1u : 2u, handles, Math.Min(time, _overlays.WaitAtMost), User32.QS_ALLINPUT, User32.MWMO_INPUTAVAILABLE);
     }
 
@@ -199,6 +202,15 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         if (_follower is { } follower) Show(follower);
     }
 
+    /// <summary>The overlays go with the picture, also when it shows a replay.</summary>
+    private void FollowReplay()
+    {
+        var moment = _reader?.Replay ?? ReplayMoment.None;
+        _replay!.Follow(moment);
+        _race.OnScreen = _replay.Race ?? _race;
+        _overlays.Follow(_race.OnScreen, _replay.IsBehind, moment.Car);
+    }
+
     private void Show(Action<RaceState> watcher)
     {
         try
@@ -214,10 +226,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Publish(double now)
     {
         _nextStatus = now + 1;
-        var info = _race.Info;
-        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
+        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
-            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild, _comeback?.Note ?? "");
+            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
+            inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
         _framesSeen = 0;
         _worstStep = 0;
     }

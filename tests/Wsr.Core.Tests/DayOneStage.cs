@@ -1,3 +1,4 @@
+using System.Text;
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.History;
@@ -190,4 +191,41 @@ internal sealed class WallClock(Func<double> steady, Func<double>? wall = null) 
     public override DateTimeOffset GetUtcNow() => Start.AddSeconds(steady() + (wall?.Invoke() ?? 0) + Extra);
 
     public override long GetTimestamp() => (long)((steady() + (Extra += Slow)) * 1e6);
+}
+
+/// <summary>What a race state has to tell at this moment, as text: enough numbers to notice the smallest difference.</summary>
+internal static class Told
+{
+    public static string By(RaceState race)
+    {
+        var text = new StringBuilder($"{race.Frame.SessionTime:R} {race.Now:R} live {race.Live} me {race.Me} {race.Session.Name} {race.Session.Phase} {race.Session.TimeLeft:R} {race.Session.TimeGone:R} {race.Session.SawStart} {race.Session.WonAt:R}\n");
+        foreach (var row in race.Relative.Ahead) text.Append($"ahead {row.Car} {row.Interval:R} {row.Closing:R} {row.LapsApart}\n");
+        foreach (var row in race.Relative.Behind) text.Append($"behind {row.Car} {row.Interval:R} {row.Closing:R} {row.LapsApart}\n");
+        foreach (var table in race.Standings.Classes)
+            foreach (var row in table.Rows) text.Append($"{table.Name} {row.ClassPosition} {row.Car} {row.GapToLeader:R} {row.Interval:R} {row.LapsDown} {row.PlacesGained}\n");
+        for (var car = 0; car < race.Frame.CarCount; car++)
+        {
+            var (laps, pits) = (race.Laps[car], race.Pits[car]);
+            text.Append($"car {car} {laps.All.Length} {laps.Last:R} {laps.Best:R} {laps.Finished} {pits.Count} {pits.StintLaps} {pits.InLane} {pits.Unsure} {race.Status[car]} {race.Pace[car].Now:R} {race.Tyres.Mark(car)} {race.Tyres.LapsOf(car)}\n");
+        }
+        foreach (var plan in (ReadOnlySpan<ResourcePlan>)[race.Fuel, race.Energy])
+            text.Append($"{plan.Kind} {plan.Level:R} {plan.PerLap:R} {plan.LastLap:R} {plan.LapsLeft:R} {plan.Margin:R} {plan.ToAdd:R} {plan.SaveTarget:R} {plan.LapsKnown} {plan.Used:R}\n");
+        var (finish, traffic, driving, player) = (race.Finish, race.Traffic, race.Driving, race.Frame.Player);
+        text.Append($"finish {finish.LapsTotal} {finish.LapsToGo:R} {finish.SecondsToGo:R} {finish.Certainty:R} {finish.LastLap}\n");
+        text.Append($"traffic {traffic.ClosingFast} {traffic.ClosingGap:R} {traffic.LetPass} {traffic.RejoinGap:R} {traffic.TimeLost:R}\n");
+        text.Append($"delta {race.Delta.Against(DeltaAgainst.SessionBest):R} {race.Delta.Against(DeltaAgainst.LastLap):R} {race.Delta.Against(DeltaAgainst.ClassBest):R}\n");
+        text.Append($"driving {driving.LastLap?.Time:R} {driving.LastLap?.FullThrottle:R} {driving.Slides.Count} {driving.Health.SinceLap} {driving.RearSlip:R}\n");
+        text.Append($"player {player.Throttle:R} {player.Brake:R} {player.Steering:R} {player.Gear} {player.FuelLitres:R} {player.Speed:R}\n");
+        text.Append($"points {race.Incidents.Points} {race.Incidents.Session.Count} {race.Incidents.PenaltyChance:R}\n");
+        text.Append($"weather {race.Weather.Track} {race.Frame.Weather.TrackTemp:R} {race.Weather.Forecast.Count} orders {race.Orders.Open.Count}\n");
+        text.Append($"track {race.Track.Ready} {race.Track.Zone} {race.Track.Corners.Count} {race.Track.SecondsToBraking:R}\n");
+        var number = 0L;
+        while (race.Events.TryNext(ref number, out var happened))
+            if (happened.Clock > race.Now - 60) text.Append($"event {happened.Kind} {happened.Car} {happened.Clock:R} {happened.Value:R}\n");
+        return text.ToString();
+    }
+
+    /// <summary>The first lines that differ, or nothing.</summary>
+    public static string Difference(string one, string other) =>
+        string.Join('\n', one.Split('\n').Zip(other.Split('\n')).Where(pair => pair.First != pair.Second).Take(6).Select(pair => $"  was {pair.First}\n  is  {pair.Second}"));
 }

@@ -130,6 +130,7 @@ public sealed class ReplayReader : IGameReader
         _block.Clear();
         _infos.Clear();
         _inputs.Clear();
+        _knowledge.Clear();
         Events.Clear();
         (Info, _given, _due, _number, Damaged) = (RaceInfo.Empty, null, 0, 0, 0);
         for (_part = 0; _part < target; _part++)
@@ -234,6 +235,8 @@ public sealed class ReplayReader : IGameReader
     private sealed class RecordedKnowledge : IKnowledge
     {
         private readonly Dictionary<KnowledgeKey, JsonElement> _documents = [];
+
+        public void Clear() => _documents.Clear();
 
         public void Add(LearnedText learned) => _documents[new KnowledgeKey(learned.Topic, learned.Sim, learned.Track, learned.Car)] = learned.Document;
 

@@ -105,6 +105,15 @@ public sealed class RaceState
     public NowBoard Moment { get; }
     public EntrantBook Entrants { get; }
 
+    /// <summary>
+    /// What the driver is looking at: this state, or that of the moment in the picture while the game shows a replay and we have a
+    /// recording of it. Whoever tells him something takes this one; whoever does something for him takes the running session.
+    /// </summary>
+    public RaceState OnScreen { get => field ?? this; set; }
+
+    /// <summary>It is fed from a recording: what it says was so then and is over.</summary>
+    public bool IsPast { get; init; }
+
     /// <summary>The game delivers data. False while it is closed or silent: show nothing, but forget nothing, the same race may go on in a minute.</summary>
     public bool Live { get; private set; }
 
@@ -287,6 +296,7 @@ public sealed class RaceState
     {
         (_sessionId, Live) = (0, false);
         Clear();
+        Events.Empty();
     }
 
     private void Clear()
