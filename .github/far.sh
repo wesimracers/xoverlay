@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --logger 'console;verbosity=normal' -p:RunAnalyzers=false --filter 'FullyQualifiedName~TalkRadio|FullyQualifiedName~What_he_asks_about' 2>&1 | grep -vE '^\s*$|^  Passed '
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -20; for p in App Core; do dotnet test tests/Wsr.$p.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "Passed Wsr|^$|   at System|InvokeStub" | cut -c1-300 | head -40; done

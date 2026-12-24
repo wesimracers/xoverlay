@@ -484,7 +484,7 @@ internal sealed partial class Blocks
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
         if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
         if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
-        if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
+        if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyreWord(stop.Tyres) ?? "keep");
     }
 
     /// <summary>The letter of the plan we follow. Its laps have moved since the race began, its idea has not.</summary>
