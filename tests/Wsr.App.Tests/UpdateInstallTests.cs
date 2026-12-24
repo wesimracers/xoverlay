@@ -103,17 +103,30 @@ public sealed class UpdateInstallTests : IDisposable
         // Twice: the second one exchanges a file that is there already.
         foreach (var text in new[] { "one"u8.ToArray(), "two"u8.ToArray() }) SafeFile.Write(Path.Combine(folder, "knowledge", "settings.json"), text);
         Assert.Equal("two", File.ReadAllText(Path.Combine(folder, "knowledge", "settings.json")));
+        // Somebody else has written it. Whoever has made a file may change its list at any time, so it must not stay his.
+        var by = new FileSecurity();
+        by.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        new FileInfo(Path.Combine(folder, "knowledge", "settings.json")).SetAccessControl(by);
+        // A link in there leads to something that was never shared: its own list stays as it is.
+        var diary = Directory.CreateDirectory(Path.Combine(_root, "diary"));
+        DataHome.Allow(diary.FullName, [me]);
+        Directory.CreateSymbolicLink(Path.Combine(folder, "knowledge", "way out"), _root);
         DataHome.Allow(folder, [me]);
         Assert.Equal([me], DataHome.People(folder)!);
+        Assert.True(diary.GetAccessControl().AreAccessRulesProtected);
         // Windows gives an exchanged file the list of the one before for itself, so it would still be open to somebody who has to go.
-        foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
-            Assert.DoesNotContain(somebody, new FileInfo(file).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value));
+        foreach (var file in new DirectoryInfo(Path.Combine(folder, "knowledge")).GetFiles())
+        {
+            var rights = file.GetAccessControl();
+            Assert.DoesNotContain(somebody, rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value));
+            Assert.Equal(me, rights.GetOwner(typeof(SecurityIdentifier))!.Value);
+        }
         // Whoever leads us to another folder could change it later.
         var elsewhere = Path.Combine(_root, "link");
         Directory.CreateSymbolicLink(elsewhere, folder);
         Assert.Null(DataHome.People(elsewhere));
         Assert.True(Folders.Leave(folder, me));
-        Assert.False(Directory.Exists(folder));
+        Assert.Equal((false, true), (Directory.Exists(folder), diary.Exists));
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
-using Wsr.Core.Update;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Doctor;
@@ -85,9 +84,6 @@ public static class Checks
         if (problem.Length > 0) yield return new(true, "Trouble with the shared data", problem, "General");
         if (ahead is not null) yield return new(false, $"Somebody who shares your setup has version {ahead}", "Update too. An older version loses settings that it does not know.");
     }
-
-    public static Finding? Update(UpdateState update) => update is not { Step: UpdateStep.Found, News: { } news } ? null
-        : new(false, $"Version {news.Version} is out", "It can wait until after the race.");
 
     /// <param name="wanted">The driver talks to the engineer or answers his chat by voice.</param>
     public static Finding? Microphone(bool blocked, bool wanted) => !blocked || !wanted ? null

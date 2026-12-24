@@ -52,7 +52,7 @@ internal static class PageSheet
 
     private static readonly UpdateState Found = new(UpdateStep.Found, "Version 1.4.0 is out.", new UpdateNews(new Version(1, 4, 0), default, default, new Version(10, 0), "", 1, "", ["New: the traffic clock names the corner where a faster car reaches you.", "Fixed: fuel after a stop under yellow.", "Fixed: the overlays came back on the wrong monitor when the PC had slept."]));
 
-    private static readonly CheckUp Trouble = new([Checks.Drive("D:", 412L << 20)!, new(true, "A monitor is not connected", "Standings, Fuel and Weather belong to it and show up on the game's monitor instead. Switch it on, or move them.", "Overlays"), Checks.Update(Found)!]);
+    private static readonly CheckUp Trouble = new([Checks.Drive("D:", 412L << 20)!, new(true, "A monitor is not connected", "Standings, Fuel and Weather belong to it and show up on the game's monitor instead. Switch it on, or move them.", "Overlays"), .. Checks.OtherPrograms(["RacelabApps"], engineerTalks: false).OfType<Finding>()]);
 
     private static readonly string Report = new ProblemReport
     {

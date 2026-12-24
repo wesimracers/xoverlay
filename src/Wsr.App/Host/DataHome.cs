@@ -1,6 +1,7 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32;
+using Wsr.App.Native;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -166,29 +167,29 @@ internal sealed class DataHome : IDataHome
     }
 
     /// <summary>Lets in exactly these people, Windows itself and administrators.</summary>
-    internal static void Allow(string folder, IEnumerable<string> people)
+    internal static unsafe void Allow(string folder, IEnumerable<string> people)
     {
         const InheritanceFlags everythingInside = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        var me = new SecurityIdentifier(Me);
         var rules = new DirectorySecurity();
         rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        rules.SetOwner(new SecurityIdentifier(Me));
+        rules.SetOwner(me);
         foreach (var id in people.Append(Windows).Append(Administrators).Distinct())
             rules.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(id), FileSystemRights.FullControl, everythingInside, PropagationFlags.None, AccessControlType.Allow));
-        var directory = new DirectoryInfo(folder);
-        if (!directory.Exists)
+        if (!Directory.Exists(folder))
         {
-            directory.Create(rules);
+            new DirectoryInfo(folder).Create(rules);
             return;
         }
-        directory.SetAccessControl(rules);
-        // Files that were exchanged and folders that somebody else has made keep the old list. They would stay open to whoever has to go.
-        foreach (var inside in directory.EnumerateDirectories("*", SearchOption.AllDirectories)) inside.SetAccessControl(AsAbove(new DirectorySecurity()));
-        foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories)) file.SetAccessControl(AsAbove(new FileSecurity()));
-
-        static T AsAbove<T>(T rights) where T : FileSystemSecurity
-        {
-            rights.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-            return rights;
-        }
+        // Without the owner and the lists of what lies inside, whoever has to go could still open what he has written, or let himself in again.
+        const uint ownerAndPeople = 0x80000005;
+        const int file = 1, never = 1;
+        var list = new RawSecurityDescriptor(rules.GetSecurityDescriptorBinaryForm(), 0).DiscretionaryAcl!;
+        byte[] owner = new byte[me.BinaryLength], who = new byte[list.BinaryLength];
+        me.GetBinaryForm(owner, 0);
+        list.GetBinaryForm(who, 0);
+        int error;
+        fixed (byte* first = owner, second = who) error = Advapi32.TreeResetSecurity(folder, file, ownerAndPeople, first, null, second, null, keepOwnLists: 0, progress: 0, never, args: 0);
+        if (error != 0) throw new IOException($"The list of people could not be changed ({error}).");
     }
 }

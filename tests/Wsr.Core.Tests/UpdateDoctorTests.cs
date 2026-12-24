@@ -6,7 +6,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
-using Wsr.Core.Update;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
@@ -129,15 +128,6 @@ public sealed class UpdateDoctorTests
     {
         Assert.Null(Checks.Logins(""));
         Assert.Equal("They belong to another PC.", Checks.Logins("They belong to another PC.")!.Text);
-    }
-
-    [Fact]
-    public void A_waiting_update_is_never_an_alarm()
-    {
-        var news = new UpdateNews(new Version(1, 4, 0), Now, Now, new Version(10, 0), "", 1, "", []);
-        Assert.False(Checks.Update(new(UpdateStep.Found, "", news))!.Serious);
-        Assert.Null(Checks.Update(new(UpdateStep.Newest, "")));
-        Assert.Null(Checks.Update(new(UpdateStep.Fetching, "", news)));
     }
 
     [Theory]

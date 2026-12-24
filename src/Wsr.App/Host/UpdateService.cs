@@ -51,7 +51,6 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         if (Home == ProgramHome.Installed && place.Version != Program.Version) Works(() => place.Register(Program.Version));
         // The program may lie somewhere else since the user has switched this on.
         if (StartsWithWindows == true) StartWithWindows(true);
-        doctor.Add(() => [Checks.Update(Update)]);
         if (Home != ProgramHome.Loose || Program.IsTest) return;
         // An installed one that is newer would have taken over by now.
         InstalledVersion = place.Version?.ToString() ?? "";
