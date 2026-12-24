@@ -140,6 +140,7 @@ public sealed class DayOneFuzz(ITestOutputHelper output)
 
         void Compare(string when)
         {
+            if (Environment.GetEnvironmentVariable("CAR") is { } wantedCar) told.Add($"\n  CAR {when}at {whole.Race.Frame.SessionTime:F1}\n    whole {Say(whole.Race, int.Parse(wantedCar))}\n    again {Say(app.Race, int.Parse(wantedCar))}");
             if (Math.Abs(whole.Race.Finish.SecondsToGo - app.Race.Finish.SecondsToGo) > 60) told.Add($"\n  SECONDS {seed} {when}at {whole.Race.Frame.SessionTime:F0}: whole {Go(whole.Race)}\n      again {Go(app.Race)}");
             if (whole.Race.Finish.Finished != app.Race.Finish.Finished) told.Add($"\n  FINISHED {seed} {sim} {when}at {whole.Race.Frame.SessionTime:F1}: whole {Say(whole.Race, 1)}\n      again {Say(app.Race, 1)}\n   leader {game.Race.LineCrossings(0)[^1]:F1} {game.Race.LineCrossings(1)[^1]:F1}");
             for (var car = 0; car < 12 && when.Length > 0; car++) if (whole.Race.Status[car] != app.Race.Status[car]) told.Add($"\n  STATUS {whole.Race.Status[car]} is {app.Race.Status[car]}: {seed} {sim} {when}at {whole.Race.Frame.SessionTime:F1} car {car} {app.Race.Frame.Cars[car].Outcome} {whole.Race.Frame.Cars[car].Outcome} {Say(app.Race, car)}");
