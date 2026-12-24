@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v n -p:RunAnalyzers=false --filter FullyQualifiedName~What_an_add_on 2>&1 | grep -A100 "\[FAIL\]" | head -110
+dotnet build tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false 2>&1 | tail -3; for i in 1 2 3 4; do dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --filter FullyQualifiedName~What_an_add_on --logger "trx;LogFileName=a$i.trx" --results-directory out 2>&1 | grep -E "FAIL|Passed!|Failed!"; done; true
