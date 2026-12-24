@@ -32,6 +32,8 @@ internal sealed class StrategyLifts(RaceState race)
     private const float Falls = 0.012f;
     /// <summary>Seconds earlier than usual that count as lifting. Who is so close behind somebody else lifts because of him.</summary>
     private const float Early = 0.4f, Follows = 1;
+    /// <summary>Metres per lap by which the latest places fade: over hundreds of laps they would get later and later, until every lap looks like saving.</summary>
+    private const float Fading = 0.4f;
     /// <summary>So much less energy than on his thirsty laps is saving: a good tow alone brings less.</summary>
     private const float LessEnergy = 0.05f;
     /// <summary>Straights that make a saving lap, and how many of the last laps must be such.</summary>
@@ -151,7 +153,10 @@ internal sealed class StrategyLifts(RaceState race)
             if ((before - usual[^1]) / driver.Top >= Early) driver.Lifted++;
         }
         for (var i = 0; i < usual.Length; i++)
+        {
+            usual[i] += Fading;
             if (before < usual[i]) (usual[i], before) = (before, usual[i]);
+        }
     }
 
     /// <summary>A car has finished a lap.</summary>
