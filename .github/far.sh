@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app -p:IlcGenerateMapFile=true -p:IlcGenerateMstatFile=true 2>&1 | grep -E "error|warning" | head; find src/Wsr.App/obj -name "*.map*" -o -name "*.mstat" | xargs ls -la; mkdir -p out/map; find src/Wsr.App/obj -name "*.map*" -exec cp {} out/map/ \;; find src/Wsr.App/obj -name "*.mstat" -exec cp {} out/map/ \;; rm -f out/app/*.pdb
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; ls tools/Wsr.Lab/bin/Release/; for s in busy lmu; do $L overlays out/$s.png scene=$s scale=1.27 only=relative; done; $L overlays out/busy2.png scene=busy scale=2 only=relative
