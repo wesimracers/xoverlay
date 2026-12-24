@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~Review" 2>&1 | grep -v "^\s*at \|\[PASS\]" | grep -v "^  Passed.*\[<\|^  Passed.*\[[0-9]* ms" | tail -40
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|->|rror\(s\)" | sort -u | tail -5; ls -la out/app | head; ./out/app/wesimracers.exe --check out/check; echo "exit $?"; ls -la out/check | head -30; rm -rf out/app
