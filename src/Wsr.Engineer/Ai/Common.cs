@@ -47,4 +47,7 @@ public interface ICredentials
     bool Has(string provider);
 
     ValueTask<string> GetAsync(string provider, CancellationToken stop);
+
+    /// <summary>The service did not accept this one although it looked good. A sign-in renews itself at the next call; a key stays as it is.</summary>
+    void Refused(string provider, string secret) { }
 }

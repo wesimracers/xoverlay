@@ -66,6 +66,8 @@ public sealed class WebFault(WebFaultKind kind, string message, int status = 0, 
 {
     public WebFaultKind Kind { get; } = kind;
     public int Status { get; } = status;
+    /// <summary>What the service wrote when it refused a live connection, its first few KB. Only this tells "no credit left" from "too fast". Empty when unknown.</summary>
+    public string Answer { get; init; } = "";
 }
 
 public enum LiveMessageKind : byte { Text, Binary, Closed }
