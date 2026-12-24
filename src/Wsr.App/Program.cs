@@ -54,6 +54,7 @@ internal static class Program
 
     private static int Start(string[] args)
     {
+        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
         if (uint.TryParse(args.SkipWhile(arg => arg != After).ElementAtOrDefault(1), out var before)) Programs.WaitForEnd(before, 15000);

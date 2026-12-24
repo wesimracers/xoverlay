@@ -208,6 +208,7 @@ public sealed partial class ButtonsPage
                 var chosen = line.Action.Kind == kind || (kind == ActionKind.ShiftHold && line.Action.Kind == ActionKind.ShiftToggle);
                 var tile = new Box(row.X + (i * (width + gap)), row.Y, width, row.Height - gap);
                 var touch = _ui.Interact(_ui.Id(title), tile);
+                _ui.Describe(_ui.Id(title), UiRole.Radio, title, tile, on: chosen);
                 if (touch.Hover) _ui.Cursor = UiCursor.Hand;
                 _ui.List.Fill(tile, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, _ui.Px(6));
                 _ui.List.Stroke(tile, chosen ? UiTheme.Accent : touch.Focused ? UiTheme.Strong : UiTheme.Border, Math.Max(1, _ui.Px(chosen ? 1.5f : 1)), _ui.Px(6));
@@ -292,6 +293,7 @@ public sealed partial class ButtonsPage
             var on = (mods & mod) != 0;
             var chip = new Box(x, line.Y + _ui.Px(6), _ui.Px(64), _ui.Px(32));
             var touch = _ui.Interact(_ui.Id(name), chip);
+            _ui.Describe(_ui.Id(name), UiRole.Switch, name, chip, on: on);
             _ui.List.Fill(chip, on ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
             if (touch.Focused) _ui.List.Stroke(chip.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
             _ui.List.Text(chip, name, on ? _ui.BodyBold : _ui.Body, on ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);

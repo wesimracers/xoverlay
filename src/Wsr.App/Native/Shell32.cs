@@ -185,9 +185,6 @@ internal struct TrackMouse { public uint Size, Flags; public nint Window; public
 internal static partial class Kernel32
 {
     [LibraryImport("kernel32")]
-    public static partial int WerSetFlags(uint flags);
-
-    [LibraryImport("kernel32")]
     public static partial nint GlobalAlloc(uint flags, nuint bytes);
 
     [LibraryImport("kernel32")]

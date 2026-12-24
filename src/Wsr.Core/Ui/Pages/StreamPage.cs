@@ -232,6 +232,7 @@ public sealed class StreamPage : Page
             if (x > line.X && x + width > line.Right) (line, x) = (ui.Take(ui.Px(34)), line.X);
             var chip = new Box(x, line.Y + ui.Px(3), width, ui.Px(28));
             var touch = ui.Interact(ui.Id(text), chip);
+            ui.Describe(ui.Id(text), UiRole.Switch, text, chip, on: on);
             ui.List.Fill(chip, on ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, ui.Px(14));
             ui.List.Stroke(chip, touch.Focused ? UiTheme.Strong : on ? UiTheme.Accent : UiTheme.InputBorder, Math.Max(1, ui.Px(1)), ui.Px(14));
             ui.List.Text(chip, text, ui.Small, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Center);
@@ -285,6 +286,7 @@ public sealed class StreamPage : Page
             var patch = new Box(place.X + (i * (size + ui.Px(5))), y, size, size);
             if (patch.Right > box.X) break;
             var touch = ui.Interact(ui.Id(Colors[i]), patch);
+            ui.Describe(ui.Id(Colors[i]), UiRole.Radio, Colors[i], patch, on: Colors[i] == value);
             _ = Rgba.TryParse(Colors[i], out var color);
             ui.List.Fill(patch, color, ui.Px(4));
             ui.List.Stroke(patch, Colors[i] == value || touch.Focused || touch.Hover ? UiTheme.Strong : UiTheme.InputBorder, ui.Px(Colors[i] == value ? 2 : 1), ui.Px(4));
