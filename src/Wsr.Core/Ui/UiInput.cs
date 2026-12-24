@@ -22,10 +22,6 @@ public interface IUiHost
 {
     string ReadClipboard();
     void WriteClipboard(string text);
-    /// <summary>A picture for other programs. It is copied: whoever made it disposes it.</summary>
-    void WriteClipboard(Surface picture)
-    {
-    }
     void OpenLink(string address);
     /// <summary>Asks for a file to open. Null when cancelled. Filter: "Setups|*.sto;*.svm".</summary>
     string? PickFile(string title, string filter);
