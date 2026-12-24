@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; rm -rf out/*; export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~FactsLookup|FullyQualifiedName~Tests.Words|FullyQualifiedName~FactsExam" > out/log.txt 2>&1; grep -E "error|^ +Failed |Passed:|Failed:|^ +(Assert|System)|Expected|Actual|is said as" -A1 out/log.txt | cut -c1-600 | head -60; cut -c1-400 out/exam-good.txt | head
+dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L bench; mkdir -p out/lab; cp -r tools/Wsr.Lab/bin/Release/net10.0/*.dll tools/Wsr.Lab/bin/Release/net10.0/*.json out/lab/
