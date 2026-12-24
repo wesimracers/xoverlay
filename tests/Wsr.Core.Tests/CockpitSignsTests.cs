@@ -153,8 +153,7 @@ public sealed class CockpitSignsTests
             stage.Cars[0].LapTime = time;
             stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 1);
         }
-        // Three laps: 63, 60 and 62 seconds, and now the half of one at the pace of 62.
-        stage.RunTo(Math.Floor(stage.Cars[0].Distance) - 0.5 + 1);
+        stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 0.5);
         Assert.Equal(("+1.00", "1:01.0"), Shown("session"));
         Assert.Equal(("0.00", "1:02.0"), Shown("last"));
 
@@ -162,11 +161,7 @@ public sealed class CockpitSignsTests
         {
             var delta = new DeltaOverlay();
             var style = CockpitStage.Dress(delta, stage.Info, 15, new OverlaySettings { Options = { ["lap"] = "on", ["against"] = against } });
-            var (list, context) = (new DisplayList(), new OverlayContext(stage.Race));
-            var (width, height) = delta.Measure(context, style);
-            list.Begin(width, height, style.Background);
-            delta.Compose(context, style, list);
-            return CockpitStage.TextsOf(list).Split(" | ") is [var first, "LAP", var lap] ? (first, lap) : default;
+            return CockpitStage.TextsOf(CockpitStage.Draw(new OverlayContext(stage.Race), delta, style, new DisplayList())).Split(" | ") is [var first, "LAP", var lap] ? (first, lap) : default;
         }
     }
 
