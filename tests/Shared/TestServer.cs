@@ -82,8 +82,7 @@ internal sealed class TestServer : IDisposable
 /// <summary>One caller of a <see cref="TestServer"/>.</summary>
 internal sealed class TestVisitor(TcpClient client, Stream stream)
 {
-    // Small at first: a caller may keep many connections open that he never uses.
-    private byte[] _buffer = new byte[1024];
+    private readonly byte[] _buffer = new byte[65536];
     private int _length, _bodyStart;
 
     /// <summary>First line and headers as they arrived.</summary>
@@ -102,7 +101,6 @@ internal sealed class TestVisitor(TcpClient client, Stream stream)
         int end;
         while ((end = _buffer.AsSpan(0, _length).IndexOf("\r\n\r\n"u8)) < 0)
         {
-            if (_length == _buffer.Length) Array.Resize(ref _buffer, _length * 2);
             var read = await stream.ReadAsync(_buffer.AsMemory(_length));
             if (read == 0) return false;
             _length += read;
@@ -115,7 +113,6 @@ internal sealed class TestVisitor(TcpClient client, Stream stream)
     public async Task<string> ReadBodyAsync()
     {
         var wanted = _bodyStart + int.Parse(Header("Content-Length"));
-        if (wanted > _buffer.Length) Array.Resize(ref _buffer, wanted);
         while (_length < wanted) _length += await stream.ReadAsync(_buffer.AsMemory(_length));
         return Encoding.UTF8.GetString(_buffer, _bodyStart, wanted - _bodyStart);
     }

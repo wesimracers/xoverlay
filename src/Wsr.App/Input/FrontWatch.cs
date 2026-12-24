@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.Core.Model;
@@ -45,42 +44,32 @@ internal sealed unsafe class FrontWatch(IReadOnlyDictionary<string, Sim> games) 
     /// <param name="window">The window in front, 0 = none.</param>
     public void Look(nint window)
     {
-        const uint stillRunning = 259;
         InputApi.GetWindowThreadProcessId(window, out var id);
         IsOurs = id == Environment.ProcessId;
+        const uint stillRunning = 259;
         if (_process != 0 && InputApi.GetExitCode(_process, out var code) && code != stillRunning) Forget();
-        (Front, Blind) = id == 0 ? default : id == _gameId ? (Game, Barrier == KeyBarrier.HigherRights) : Meet(id);
-    }
-
-    /// <summary>This game runs, but it was not in front since we began to look: the driver has started us later, or he is looking at our window.</summary>
-    public void Find(Sim game)
-    {
-        foreach (var name in games.Keys.Where(name => games[name] == game))
-            foreach (var process in Process.GetProcessesByName(name))
-                using (process)
-                    if (Game == Sim.None) Meet((uint)process.Id);
-    }
-
-    /// <summary>Finds out which program this is. A game stays in mind until it ends.</summary>
-    private (Sim Game, bool HigherRights) Meet(uint id)
-    {
+        if (id == _gameId && id != 0)
+        {
+            (Front, Blind) = (Game, Barrier == KeyBarrier.HigherRights);
+            return;
+        }
         const uint limited = 0x1000, wait = 0x100000, notYet = 258;
-        var process = InputApi.OpenProcess(limited | wait, 0, id);
-        if (process == 0) process = InputApi.OpenProcess(limited, 0, id);
-        if (process == 0) return default;
-        var higher = LevelOf(process) > OwnLevel;
+        (Front, Blind) = (Sim.None, false);
+        var process = id == 0 ? 0 : InputApi.OpenProcess(limited | wait, 0, id);
+        if (process == 0 && id != 0) process = InputApi.OpenProcess(limited, 0, id);
+        if (process == 0) return;
+        Blind = LevelOf(process) > OwnLevel;
         var name = NameOf(process);
         if (!games.TryGetValue(name, out var game))
         {
             InputApi.CloseHandle(process);
-            return (Sim.None, higher);
+            return;
         }
         Forget();
-        (_gameId, _process, Game, GameName) = (id, process, game, name);
+        (_gameId, _process, Front, Game, GameName) = (id, process, game, game, name);
         // Asked once: a protection against cheating may hand out a process without the right to wait for it.
         GameEnd = InputApi.WaitForSingleObject(process, 0) == notYet ? process : 0;
-        Barrier = higher ? KeyBarrier.HigherRights : IsProtected(process) ? KeyBarrier.Protected : KeyBarrier.None;
-        return (game, higher);
+        Barrier = Blind ? KeyBarrier.HigherRights : IsProtected(process) ? KeyBarrier.Protected : KeyBarrier.None;
     }
 
     /// <summary>The game has ended.</summary>

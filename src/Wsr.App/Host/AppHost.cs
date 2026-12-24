@@ -31,10 +31,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Shell _shell;
     private readonly bool _demo;
     private int _savedMark;
-    private bool _arranging, _hidden, _ended;
+    private bool _arranging, _hidden;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null)
+    public AppHost(Folders folders, bool demo)
     {
         _instance = this;
         _demo = demo;
@@ -44,7 +44,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay);
+        _parts = new Parts(this, folders.Data, folders.Own, demo);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -295,8 +295,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 Apply(_store.Current);
                 return true;
             case User32.WM_ENDSESSION when w != 0:
-                // Windows ends the program as soon as this returns: the running session must be stored before.
-                Dispose();
                 User32.PostQuitMessage(0);
                 return true;
         }
@@ -307,8 +305,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     public void Dispose()
     {
-        if (_ended) return;
-        _ended = true;
         MainWindow.Current?.Dispose();
         foreach (var service in _parts.Services)
         {
