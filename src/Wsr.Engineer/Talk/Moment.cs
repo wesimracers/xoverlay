@@ -14,13 +14,8 @@ internal sealed class Moment
     private const float ShortWithoutMap = 3.5f, AfterCornerWithoutMap = 0.5f, FreshWithoutMap = 1;
     /// <summary>Another car that is so close (seconds) leaves room for a short sentence only.</summary>
     private const float Near = 1;
-    /// <summary>A faster car that is with the driver in so many seconds: then only what is over soon.</summary>
-    private const float Arrives = 3;
-    /// <summary>
-    /// Seconds. A rival closer than Near is a fight after FightFor, and one that has gone on in the same order until Train is none any
-    /// more: whoever follows somebody for ten laps still wants to hear the rest of the race. A rival who falls back is gone at Away.
-    /// </summary>
-    private const float FightFor = 5, Train = 60, Away = 1.5f;
+    /// <summary>A faster car that is with the driver in so many seconds, and a rival closer than this for so long: then only what is over soon.</summary>
+    private const float Arrives = 3, FightFor = 5;
     /// <summary>In the last two laps only what is over soon, and the fight for a place.</summary>
     private const float LastLaps = 2;
     /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again.</summary>
@@ -30,9 +25,7 @@ internal sealed class Moment
     private const float UnknownWork = 5, BeforeGo = 2;
 
     private SideBySide _beside;
-    private double _besideAt, _troubleAt, _neutralAt, _fightSince;
-    /// <summary>The rivals close to him, -1 = none.</summary>
-    private int _ahead, _behind;
+    private double _besideAt, _troubleAt, _neutralAt, _closeSince;
     private float _delay, _boxFor;
     private SpeakPlace _where;
 
@@ -44,14 +37,14 @@ internal sealed class Moment
     public string Why { get; private set; } = "";
     /// <summary>A car is close: short sentences.</summary>
     public bool Traffic { get; private set; }
-    /// <summary>He has to brake, or fights with the wheel. A foot on the brake in the box or behind the safety car is no work.</summary>
+    /// <summary>He has to brake, or fights with the wheel.</summary>
     public bool Busy { get; private set; }
     /// <summary>He stands in his box while the crew works: time for what had to wait.</summary>
     public bool InBox { get; private set; }
     private bool _fight, _arrives, _ends;
     private TrackModel _track = null!;
 
-    public void Reset() => (_beside, _besideAt, _troubleAt, _neutralAt, _fightSince, _ahead, _behind) = (SideBySide.Unknown, double.NegativeInfinity, double.NegativeInfinity, double.NaN, 0, -1, -1);
+    public void Reset() => (_beside, _besideAt, _troubleAt, _neutralAt, _closeSince) = (SideBySide.Unknown, double.NegativeInfinity, double.NegativeInfinity, double.NaN, double.NaN);
 
     /// <summary>The driver has touched something or spun: he does not want to hear about tyres now.</summary>
     public void Trouble(double clock) => _troubleAt = clock;
@@ -67,19 +60,17 @@ internal sealed class Moment
         _ends = race.Session.IsRace && race.Finish.LapsToGo < LastLaps;
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
         var standing = pits is { InLane: true, Standing: true } || player.InPitStall || (race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp } && player.Speed < 1);
+        Busy = _track.Load >= 3;
         InBox = player.Driving && race.Pits.Mine.Step == StopStep.Work;
         // "Go" must not cut off anything.
         _boxFor = InBox ? float.IsNaN(race.Pits.Mine.WorkLeft) ? UnknownWork : race.Pits.Mine.WorkLeft - BeforeGo : float.PositiveInfinity;
         Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
-        Busy = !Free && _track.Load >= 3;
         Why = player.InReplay ? "a replay was running"
             : !player.Driving || standing ? ""
             : pits is { InLane: true } ? "he was in the pit lane"
-            : now - _troubleAt < AfterTrouble ? "something had just happened to him"
-            // Two by two behind the safety car is no fight.
-            : now - _neutralAt > OnlyTheOrder ? ""
             : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
             : now - _besideAt < Spotter ? "the spotter was speaking"
+            : now - _troubleAt < AfterTrouble ? "something had just happened to him"
             : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"
             : FirstLap(race) ? "the race had just begun"
             : FastLap(race) ? "he was on a qualifying lap"
@@ -89,15 +80,14 @@ internal sealed class Moment
 
     private void LookAround(RaceState race, double now)
     {
-        Traffic = race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Relative.Behind is [{ Interval: > -Near }, ..];
-        var (ahead, behind) = (CloseRival(race.Relative.Ahead, _ahead), CloseRival(race.Relative.Behind, _behind));
-        // Somebody new, or one who was on the other side before.
-        if ((ahead >= 0 && ahead != _ahead) || (behind >= 0 && behind != _behind)) _fightSince = now;
-        (_ahead, _behind) = (ahead, behind);
-        _fight = (ahead >= 0 || behind >= 0) && now - _fightSince is > FightFor and < Train;
+        var (nearest, rival) = (float.PositiveInfinity, false);
+        if (race.Relative.Ahead is [var ahead, ..]) (nearest, rival) = (ahead.Interval, ahead.Role == RelativeRole.Rival && ahead.Interval < Near);
+        if (race.Relative.Behind is [var behind, ..]) (nearest, rival) = (MathF.Min(nearest, -behind.Interval), rival || (behind.Role == RelativeRole.Rival && -behind.Interval < Near));
+        Traffic = nearest < Near;
+        if (!rival) _closeSince = double.NaN;
+        else if (double.IsNaN(_closeSince)) _closeSince = now;
+        _fight = now - _closeSince > FightFor;
         _arrives = race.Traffic.FasterBehind is [{ MeetsIn: < Arrives }, ..];
-
-        static int CloseRival(ReadOnlySpan<RelativeRow> rows, int known) => rows is [{ Role: RelativeRole.Rival } row, ..] && MathF.Abs(row.Interval) < (row.Car == known ? Away : Near) ? row.Car : -1;
     }
 
     private static bool FirstLap(RaceState race) => race.Session.IsRace && race.Me >= 0 && (race.Session.Phase == SessionPhase.Formation || (race.Session.Phase == SessionPhase.Racing && race.Frame.PlayerCar.LapsCompleted < 1));

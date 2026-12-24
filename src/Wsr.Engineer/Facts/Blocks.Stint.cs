@@ -36,7 +36,9 @@ internal sealed partial class Blocks
             if (IsClose(plan)) Sheet.Word("to_the_end", "too close to call");
             // The plan is made for the longest race that is still possible.
             if (race.Finish.LapsTotalSafe > race.Finish.LapsTotal) Sheet.Add("planned_to_lap", race.Finish.LapsTotalSafe, FactKind.LapNumber, 0, Trust.Estimated);
-            if (plan.ToAdd > 0)
+            // In the box with a full tank there is always a drop that still fits.
+            const float aDrop = 0.5f;
+            if (plan.ToAdd > aDrop)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);

@@ -69,7 +69,6 @@ public sealed class BeforeRacePage : Page
                 ui.Paragraph($"{now.Track}  \u00B7  {now.Car}", UiTheme.Soft);
             }
             if (trouble is not null) DrawWayOut(ui, trouble, checkUp.Findings.Count(finding => finding.Serious) - 1);
-            else if (now.Stage == RaceStage.Over) Link(ui, ui.Take(ui.Px(34)), "Where every second went", AfterRacePage.Name);
         }
         columns.Done();
     }
@@ -89,13 +88,8 @@ public sealed class BeforeRacePage : Page
             }
             x += width + ui.Px(16);
         }
-        Link(ui, new Box(x, line.Y, line.Right - x, ui.Px(34)), more == 0 ? "Everything that was looked at" : $"{Numbers[Math.Min(more, Numbers.Length - 1)]} more to look at", UpdatesPage.Name);
-    }
-
-    private static void Link(Ui ui, Box line, string text, string page)
-    {
-        ui.LinkAt(line.X, line.Y, line.Height, text, out var clicked);
-        if (clicked) ui.GoTo = page;
+        ui.LinkAt(x, line.Y, ui.Px(34), more == 0 ? "Everything that was looked at" : $"{Numbers[Math.Min(more, Numbers.Length - 1)]} more to look at", out var all);
+        if (all) ui.GoTo = UpdatesPage.Name;
     }
 
     private static (int Icon, Rgba Color, string Title, string Text) Headline(Preparation now)
@@ -109,7 +103,7 @@ public sealed class BeforeRacePage : Page
             RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "I know this car on this track: what a lap needs, what a stop costs and how fast you are."),
             RaceStage.BeforeStart => (Shapes.Check, UiTheme.Good, "Ready.", plan.Length > 0 ? plan : open.Count > 0 ? "I do not know this car on this track well yet. I learn while you drive." : "Have a good race."),
             RaceStage.Racing => (Shapes.Flag, UiTheme.Accent, "The race is on.", plan.Length > 0 ? plan : "Everything here can wait until afterwards."),
-            _ => (Shapes.Flag, UiTheme.Accent, "The race is over.", "What I have learned here today stays for the next time."),
+            _ => (Shapes.Flag, UiTheme.Accent, "The race is over.", "Where the time went stands under After the race."),
         };
 
         static string WhatToDo(List<Need> open, float lapSeconds)
@@ -157,7 +151,7 @@ public sealed class BeforeRacePage : Page
 
     private static string StateOf(Need need)
     {
-        var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
+        var when = need.Known.Learned is { } at ? $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}" : "";
         return need.Known.Trust switch
         {
             Trust.Measured => $"measured{when}",
