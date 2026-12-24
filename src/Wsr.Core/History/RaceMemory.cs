@@ -199,7 +199,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     public void After(RaceState race)
     {
         _notes.Follow(race, _keep);
-        _sections.Follow(race);
+        if (_keep) _sections.Follow(race);
         (_present, _me) = (race.Info, race.Me);
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);

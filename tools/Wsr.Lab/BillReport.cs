@@ -22,16 +22,17 @@ internal static class BillReport
         var cars = race.Info.Drivers.OfType<DriverEntry>().Where(driver => race.Laps[driver.CarIndex].All.Length > 0).ToList();
         if (other == "all") return CheckAll(race, cars);
         var mine = me.Length > 0 ? cars.First(car => car.CarNumber == me) : race.Info.Driver(_player)!;
-        var rivals = cars.Where(car => car != mine && (other.Length > 0 ? car.CarNumber == other : car.ClassId == mine.ClassId));
-        var rival = rivals.OrderByDescending(car => race.Laps[car.CarIndex].All[^1].Number).ThenBy(car => race.Laps[car.CarIndex].All[^1].EndedAt).First();
+        // In the order of the last line that was seen of them.
+        var order = cars.Where(car => car.ClassId == mine.ClassId).OrderByDescending(car => race.Laps[car.CarIndex].All[^1].Number).ThenBy(car => race.Laps[car.CarIndex].All[^1].EndedAt).ToList();
+        var rival = other.Length > 0 ? cars.First(car => car.CarNumber == other) : order.First(car => car != mine);
         if (RaceBill.Between(BillCar.Of(race, mine.CarIndex), BillCar.Of(race, rival.CarIndex), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, mine.ClassId)) is not { } bill)
         {
             Console.WriteLine("One of the two has too few free laps for a bill.");
             return 1;
         }
-        bill = bill with { Number = rival.CarNumber, Place = other.Length > 0 ? 0 : 1 };
+        bill = bill with { Number = rival.CarNumber, Place = order.IndexOf(rival) + 1 };
         Console.WriteLine($"{race.Info.Track.Name}: car {mine.CarNumber} against car {rival.CarNumber}, {mine.ClassName}{(rival.ClassId == mine.ClassId ? "" : $" and {rival.ClassName}")}");
-        Console.WriteLine($"{BillWords.Result(bill, 0)}. {BillWords.Reason(bill)}");
+        Console.WriteLine($"{BillWords.Result(bill, order.IndexOf(mine) + 1)}. {BillWords.Reason(bill)}");
         foreach (var line in BillChart.Exact(bill)) Console.WriteLine($"  {BillWords.Title(line.Part),-16} {BillChart.Signed(line.Seconds),9}   {BillWords.Detail(line)}");
         Console.WriteLine($"  {"Together",-16} {BillChart.Signed(bill.Gap),9}");
         foreach (var line in bill.Lines.Where(line => line.IsEstimate)) Console.WriteLine($"~ {BillWords.Estimate(bill, line)}");
@@ -41,7 +42,7 @@ internal static class BillReport
             Console.WriteLine($"On a usual lap {whole.Sections.Sum():F2} s. {BillWords.OnTheLap(whole)}\n  {string.Join(' ', whole.Sections.Select(lost => $"{lost:F2}"))}");
         if (picture.Length > 0)
         {
-            using var drawn = ReviewPicture.Draw(new SessionRecord { At = DateTimeOffset.Now, Track = race.Info.Track.Name, Car = mine.CarName, Class = mine.ClassName }, bill, new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
+            using var drawn = ReviewPicture.Draw(new SessionRecord { At = DateTimeOffset.Now, Track = race.Info.Track.Name, Car = mine.CarName, Class = mine.ClassName, ClassPlace = order.IndexOf(mine) + 1, CarsInClass = order.Count }, bill, new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
             Png.Save(picture, drawn);
         }
         return 0;

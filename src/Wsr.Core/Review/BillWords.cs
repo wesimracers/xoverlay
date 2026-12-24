@@ -84,7 +84,8 @@ public static class BillWords
         Span<char> buffer = stackalloc char[16];
         return line.Part switch
         {
-            BillPart.Pace => Format.LapTime(buffer, seconds, 1).ToString(),
+            // Two cars that are nearly the same must not look the same.
+            BillPart.Pace => Format.LapTime(buffer, seconds, MathF.Abs(line.Mine - line.Theirs) < 0.1f ? 2 : 1).ToString(),
             _ when count == 0 => "none",
             BillPart.PitLane => $"{Count(count, "visit")}, {Seconds(seconds)}",
             _ => $"{Count(count, "lap")}, {Seconds(seconds)}",
