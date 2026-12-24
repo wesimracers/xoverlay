@@ -107,6 +107,12 @@ es    warm  Plan nuevo. Sin más paradas. | Plan nuevo, sin más paradas. Solo h
 es-ES tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el coche a casa.
 es-419 tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el auto a casa.
 
+# Three, two, one: at one he has to brake for his box.
+[stop.count] 0 stop.count
+en    any  {stop.count}.
+pt    any  {stop.count}.
+es    any  {stop.count}.
+
 [stop.go] 0
 en    any  Go, go, go.
 pt    any  Vai, vai, vai.
@@ -129,37 +135,37 @@ es-419 calm  Sales {me.place}. | Sales {me.place}. {behind.gap_s} con el de atr�
 es-419 warm  Sales {me.place}. Busca tu ritmo. | Sales {me.place}, con {behind.gap_s} sobre el de atrás. Busca tu ritmo.
 es-419 tough Sales {me.place}. A trabajar. | Sales {me.place}. {behind.gap_s} con el de atrás. A trabajar.
 
-[stall.left] 0
+[stall.left] 0 stall.is=left
 en    any  Too far left. Move right.
 pt    any  Muito à esquerda. Mais para a direita.
 es    any  Demasiado a la izquierda. Más a la derecha.
 
-[stall.right] 0
+[stall.right] 0 stall.is=right
 en    any  Too far right. Move left.
 pt    any  Muito à direita. Mais para a esquerda.
 es    any  Demasiado a la derecha. Más a la izquierda.
 
-[stall.forward] 0
+[stall.forward] 0 stall.is=forward
 en    any  Too far forward. Back up.
 pt-BR any  Passou da marca. Dá ré.
 pt-PT any  Passaste da marca. Recua.
 es-ES any  Te has pasado de la marca. Retrocede.
 es-419 any  Te pasaste de la marca. Retrocede.
 
-[stall.back] 0
+[stall.back] 0 stall.is=back
 en    any  Not far enough. Pull forward.
 pt-BR any  Ainda não chegou na marca. Avança.
 pt-PT any  Ainda não chegaste à marca. Avança.
 es    any  Aún no llegas a la marca. Avanza.
 
-[stall.angle] 0
+[stall.angle] 0 stall.is=crooked
 en    any  The car is crooked. Straighten it.
 pt-BR any  O carro está torto. Endireita.
 pt-PT any  O carro está torto. Endireita-o.
 es-ES any  El coche está torcido. Enderézalo.
 es-419 any  El auto está torcido. Enderézalo.
 
-[stall.no-repair] 1
+[stall.no-repair] 1 stall.is=beyond_repair
 en    any  The crew can't repair this.
 pt-BR any  A equipe não consegue consertar isso.
 pt-PT any  A equipa não consegue reparar isto.
@@ -270,7 +276,7 @@ es-419 calm  Última vuelta. | Última vuelta. Trae el auto a casa.
 es    warm  Última vuelta. Tráelo a casa. | Última vuelta. Una más como las otras.
 es    tough Última vuelta. Sin errores.
 
-[flag.finish] 2 me.place
+[flag.finish] 2 me.finished=yes me.place
 en    calm  That's the flag. {me.place}. | That's the flag. We finish {me.place}.
 en    warm  That's the flag, {me.place}. Great work. | That's the flag, we finish {me.place}. Great work, enjoy the lap back.
 en    tough That's the flag. {me.place}. Good job. | That's the flag. We finish {me.place}. Good job, now bring it back.
@@ -312,8 +318,13 @@ pt-PT tough Penalização, {penalty.kind}. Cumpre e segue.
 es    calm  Tenemos una sanción: {penalty.kind}.
 es    warm  Sanción, {penalty.kind}. Son cosas que pasan.
 es    tough Sanción, {penalty.kind}. Cúmplela y sigue.
+? penalty.open=yes
+en    any  We have a penalty to serve.
+pt-BR any  Temos uma punição para cumprir.
+pt-PT any  Temos uma penalização para cumprir.
+es    any  Tenemos una sanción que cumplir.
 
-[penalty.served] 3
+[penalty.served] 3 penalty.served=yes
 en    calm  Penalty served. | Penalty served. Back to your pace.
 en    warm  Penalty served. Fresh start. | Penalty served. That's done, fresh start.
 en    tough Penalty served. No more of those.
@@ -738,19 +749,34 @@ es    calm  Combustible justo, [falta/faltan] {fuel.short_laps}. | Combustible j
 es    warm  Combustible justo, [falta/faltan] {fuel.short_laps}. Lo arreglamos. | Combustible justo, [falta/faltan] {fuel.short_laps}. Levanta un poco antes y lo arreglamos.
 es    tough Combustible justo, [falta/faltan] {fuel.short_laps}. Levanta antes. | Combustible justo, [falta/faltan] {fuel.short_laps}. Levanta antes hasta que yo te diga.
 
-[fuel.save] 3 fuel.save_l_per_lap
-en    calm  Fuel target, {fuel.save_l_per_lap}. | Fuel target is {fuel.save_l_per_lap}. That saves us the stop.
-en    warm  Target {fuel.save_l_per_lap}. You can do that. | Target is {fuel.save_l_per_lap}. Hit that and we skip the stop.
-en    tough Fuel target, {fuel.save_l_per_lap}. Hit it. | Fuel target is {fuel.save_l_per_lap}. Hit it every lap and we skip the stop.
-pt-BR calm  Alvo de consumo, {fuel.save_l_per_lap}. | Alvo de consumo, {fuel.save_l_per_lap}. Isso economiza a parada.
-pt-BR warm  Alvo de {fuel.save_l_per_lap}. Você consegue. | Alvo de {fuel.save_l_per_lap}. Acerta isso e a gente pula a parada.
-pt-BR tough Alvo de consumo, {fuel.save_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.save_l_per_lap}. Cumpre em toda volta e a gente pula a parada.
-pt-PT calm  Alvo de consumo, {fuel.save_l_per_lap}. | Alvo de consumo, {fuel.save_l_per_lap}. Isso poupa-nos a paragem.
-pt-PT warm  Alvo de {fuel.save_l_per_lap}. Tu consegues. | Alvo de {fuel.save_l_per_lap}. Acerta nisso e saltamos a paragem.
-pt-PT tough Alvo de consumo, {fuel.save_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.save_l_per_lap}. Cumpre em todas as voltas e saltamos a paragem.
-es    calm  Objetivo de consumo, {fuel.save_l_per_lap}. | Objetivo de consumo, {fuel.save_l_per_lap}. Eso nos ahorra la parada.
-es    warm  Objetivo, {fuel.save_l_per_lap}. Tú puedes. | Objetivo de consumo, {fuel.save_l_per_lap}. Si lo logras, nos ahorramos la parada.
-es    tough Objetivo de consumo, {fuel.save_l_per_lap}. Cúmplelo. | Objetivo de consumo, {fuel.save_l_per_lap}. Cúmplelo en cada vuelta y nos ahorramos la parada.
+# One more lap is possible for which it would not be enough. Nobody knows yet whether it comes, so no number is told.
+[fuel.tight] 2 fuel.short_laps
+en    calm  Fuel is tight. Save a little. | Fuel is tight. At {fuel.target_l_per_lap} it lasts to the flag.
+en    warm  Fuel is tight. Save a little, no stress. | Fuel is tight. At {fuel.target_l_per_lap} it lasts to the flag. You can do that.
+en    tough Fuel is tight. Save a little, every lap. | Fuel is tight. {fuel.target_l_per_lap}, every lap, and it lasts to the flag.
+pt-BR calm  O combustível está no limite. Economiza um pouco. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada.
+pt-BR warm  O combustível está no limite. Economiza um pouco, sem estresse. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada. Você consegue.
+pt-BR tough O combustível está no limite. Economiza em toda volta. | O combustível está no limite. Com {fuel.target_l_per_lap}, em toda volta, dá até a bandeirada.
+pt-PT calm  O combustível está à justa. Poupa um pouco. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada.
+pt-PT warm  O combustível está à justa. Poupa um pouco, sem stress. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada. Tu consegues.
+pt-PT tough O combustível está à justa. Poupa em todas as voltas. | O combustível está à justa. Com {fuel.target_l_per_lap}, em todas as voltas, dá até à bandeirada.
+es    calm  El combustible va justo. Ahorra un poco. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera.
+es    warm  El combustible va justo. Ahorra un poco, sin agobios. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera. Tú puedes.
+es    tough El combustible va justo. Ahorra en cada vuelta. | El combustible va justo. Con {fuel.target_l_per_lap}, en cada vuelta, llegamos a la bandera.
+
+[fuel.save] 3 fuel.target_l_per_lap
+en    calm  Fuel target, {fuel.target_l_per_lap}. | Fuel target is {fuel.target_l_per_lap}. That saves us the stop.
+en    warm  Target {fuel.target_l_per_lap}. You can do that. | Target is {fuel.target_l_per_lap}. Hit that and we skip the stop.
+en    tough Fuel target, {fuel.target_l_per_lap}. Hit it. | Fuel target is {fuel.target_l_per_lap}. Hit it every lap and we skip the stop.
+pt-BR calm  Alvo de consumo, {fuel.target_l_per_lap}. | Alvo de consumo, {fuel.target_l_per_lap}. Isso economiza a parada.
+pt-BR warm  Alvo de {fuel.target_l_per_lap}. Você consegue. | Alvo de {fuel.target_l_per_lap}. Acerta isso e a gente pula a parada.
+pt-BR tough Alvo de consumo, {fuel.target_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.target_l_per_lap}. Cumpre em toda volta e a gente pula a parada.
+pt-PT calm  Alvo de consumo, {fuel.target_l_per_lap}. | Alvo de consumo, {fuel.target_l_per_lap}. Isso poupa-nos a paragem.
+pt-PT warm  Alvo de {fuel.target_l_per_lap}. Tu consegues. | Alvo de {fuel.target_l_per_lap}. Acerta nisso e saltamos a paragem.
+pt-PT tough Alvo de consumo, {fuel.target_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.target_l_per_lap}. Cumpre em todas as voltas e saltamos a paragem.
+es    calm  Objetivo de consumo, {fuel.target_l_per_lap}. | Objetivo de consumo, {fuel.target_l_per_lap}. Eso nos ahorra la parada.
+es    warm  Objetivo, {fuel.target_l_per_lap}. Tú puedes. | Objetivo de consumo, {fuel.target_l_per_lap}. Si lo logras, nos ahorramos la parada.
+es    tough Objetivo de consumo, {fuel.target_l_per_lap}. Cúmplelo. | Objetivo de consumo, {fuel.target_l_per_lap}. Cúmplelo en cada vuelta y nos ahorramos la parada.
 
 [fuel.good] 3 fuel.spare_laps
 en    calm  Fuel is good to the end. | Fuel is good to the end, {fuel.spare_laps} to spare.
@@ -793,6 +819,20 @@ pt-PT tough [Falta/Faltam] {energy.short_laps} de energia. Começa a poupar. | [
 es    calm  [Falta/Faltan] {energy.short_laps} de energía. | [Falta/Faltan] {energy.short_laps} de energía. Levanta un poco antes en las frenadas fuertes.
 es    warm  [Falta/Faltan] {energy.short_laps} de energía. Podemos ahorrarla. | [Falta/Faltan] {energy.short_laps} de energía. Levanta un poco antes, casi no cuesta tiempo.
 es    tough [Falta/Faltan] {energy.short_laps} de energía. Empieza a ahorrar. | [Falta/Faltan] {energy.short_laps} de energía. Levanta antes, en cada vuelta, desde ahora.
+
+[energy.tight] 2 energy.short_laps
+en    calm  Energy is tight. Save a little.
+en    warm  Energy is tight. Save a little, no stress.
+en    tough Energy is tight. Save a little, every lap.
+pt-BR calm  A energia está no limite. Economiza um pouco.
+pt-BR warm  A energia está no limite. Economiza um pouco, sem estresse.
+pt-BR tough A energia está no limite. Economiza em toda volta.
+pt-PT calm  A energia está à justa. Poupa um pouco.
+pt-PT warm  A energia está à justa. Poupa um pouco, sem stress.
+pt-PT tough A energia está à justa. Poupa em todas as voltas.
+es    calm  La energía va justa. Ahorra un poco.
+es    warm  La energía va justa. Ahorra un poco, sin agobios.
+es    tough La energía va justa. Ahorra en cada vuelta.
 
 [energy.good] 3 energy.spare_laps
 en    calm  Energy is good to the end. | Energy is good to the end, {energy.spare_laps} to spare.
@@ -1051,7 +1091,7 @@ es-ES tough Has hecho {me.last_lap_time}. Vamos. | Has hecho {me.last_lap_time},
 es-419 warm  Hiciste {me.last_lap_time}. Vas bien. | Hiciste {me.last_lap_time}, tu mejor es {me.best_lap_time}. Vas bien.
 es-419 tough Hiciste {me.last_lap_time}. Vamos. | Hiciste {me.last_lap_time}, tu mejor es {me.best_lap_time}. Ve por ella.
 
-[lap.best] 4 me.best_lap_time
+[lap.best] 4 me.last_lap_is_best=yes me.best_lap_time
 en    calm  Personal best, {me.best_lap_time}. | That's your personal best, {me.best_lap_time}.
 en    calm  Best lap yet, {me.best_lap_time}. | Your best lap yet, {me.best_lap_time}.
 en    warm  Personal best, {me.best_lap_time}. Lovely lap. | That's your personal best, {me.best_lap_time}. Lovely lap, enjoy it.
@@ -1077,7 +1117,14 @@ es    warm  Mejor vuelta personal, {me.best_lap_time}. Muy bien. | Mejor vuelta 
 es    tough Tu mejor vuelta, {me.best_lap_time}. Bien. Repite. | Tu mejor vuelta, {me.best_lap_time}. Bien. Ahora repite.
 es    tough Mejor vuelta, {me.best_lap_time}. Ese es el nivel. | Mejor vuelta, {me.best_lap_time}. Ese es el nivel desde ahora.
 
-[lap.class-best] 4 me.best_lap_time
+# After the fast laps of a qualifying: what everybody wants to know then.
+[lap.qualifying] 3 me.place me.best_lap_time
+en    any  {me.place}, {me.best_lap_time}. | {me.place}. Your best lap is {me.best_lap_time}.
+pt-BR any  {me.place}, {me.best_lap_time}. | {me.place}. Sua melhor volta é {me.best_lap_time}.
+pt-PT any  {me.place}, {me.best_lap_time}. | {me.place}. A tua melhor volta é {me.best_lap_time}.
+es    any  {me.place}, {me.best_lap_time}. | {me.place}. Tu mejor vuelta es {me.best_lap_time}.
+
+[lap.class-best] 4 me.has_fastest_lap=yes me.best_lap_time
 en    calm  Fastest lap of the class, {me.best_lap_time}.
 en    warm  Fastest lap of the class, {me.best_lap_time}. Superb. | That's the fastest lap of the class, {me.best_lap_time}. Superb.
 en    tough Fastest lap of the class, {me.best_lap_time}. Now win it.
