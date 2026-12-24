@@ -164,7 +164,7 @@ public sealed partial class SentenceCheck
             var token = tokens[at];
             if (Classes.Contains(token.Text))
             {
-                var number = at + 1 < tokens.Count && tokens[at + 1] is { Kind: TokenKind.Whole } next && next.Start == token.End ? next.Text : "";
+                var number = at + 1 < tokens.Count && tokens[at + 1].Start == token.End ? tokens[at + 1].Text : "";
                 if (!_facts.IsGiven(token.Text + number)) problems.Add(new Problem(ProblemKind.Name, read.Text[token.Start..(token.End + number.Length)], "This class is not in the facts."));
                 continue;
             }
