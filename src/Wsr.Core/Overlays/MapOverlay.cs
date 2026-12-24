@@ -346,7 +346,7 @@ public sealed class MapOverlay : Overlay
     private static ClassPlate PlateOf(RaceState race, OverlayStyle style, int car)
     {
         var driver = race.Info.Driver(car)!;
-        var plate = ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId));
+        var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, driver.ClassId));
         return race.Frame.Cars[car].OnPitRoad ? plate with { Plate = style.Theme.Off, Ink = style.Theme.Off.ReadableInk } : plate;
     }
 
@@ -433,14 +433,6 @@ public sealed class MapOverlay : Overlay
 
     private static Box Square((float X, float Y) middle, int size) => new((int)MathF.Round(middle.X - (size / 2f)), (int)MathF.Round(middle.Y - (size / 2f)), size, size);
 
-    private static int RankOf(RaceState race, int classId)
-    {
-        var classes = race.Standings.Classes;
-        for (var i = 0; i < classes.Length; i++)
-            if (classes[i].ClassId == classId) return i + 1;
-        return 1;
-    }
-
     // ---- the strip ----
 
     /// <summary>The lap from left to right: turn numbers, the road with what is special about it, and a lane for every class, the fastest on top.</summary>
@@ -449,7 +441,7 @@ public sealed class MapOverlay : Overlay
         var (race, theme, unit) = (context.Race, style.Theme, style.Unit);
         // Of more classes than that the slowest share the last lane.
         var lanes = Math.Clamp(race.Standings.Classes.Length, 1, MostLanes);
-        var mine = race.Me >= 0 && race.Info.Driver(race.Me) is { } me ? Math.Min(lanes, RankOf(race, me.ClassId)) - 1 : -1;
+        var mine = race.Me >= 0 && race.Info.Driver(race.Me) is { } me ? Math.Min(lanes, TableParts.ClassRank(race, me.ClassId)) - 1 : -1;
         int numbers = style.Switch("corners") ? style.Label.LineHeight : 0, signs = style.Label.Size + 2, tall = style.Label.LineHeight + 4, low = Math.Max(6, (int)(style.Value.Size * 0.56f));
         // Six classes in a low window: the lanes of the others get thinner, then the numbers go, then his own lane gives way.
         while (Height() > whole.Height && low > 4) low--;
@@ -491,7 +483,7 @@ public sealed class MapOverlay : Overlay
         }
         Span<(float X, float Y)> places = stackalloc (float, float)[race.Frame.CarCount];
         for (var car = 0; car < places.Length; car++)
-            places[car] = IsOnTheMap(race, car) ? (X(line, race.Frame.Cars[car].LapFraction), middles[Math.Min(lanes, RankOf(race, race.Info.Driver(car)!.ClassId)) - 1]) : (float.NaN, float.NaN);
+            places[car] = IsOnTheMap(race, car) ? (X(line, race.Frame.Cars[car].LapFraction), middles[Math.Min(lanes, TableParts.ClassRank(race, race.Info.Driver(car)!.ClassId)) - 1]) : (float.NaN, float.NaN);
         // His place in the lap, through all lanes.
         if (mine >= 0 && places[race.Me] is { X: not float.NaN and var here }) list.Fill(new Box((int)here - (thick / 2), line.Y - unit, thick, top - line.Y + unit), theme.Key);
         Cars(places, AfterStop(track, context, style) is { } back ? (X(line, back < 0 ? back + 1 : back), middles[mine]) : null, context, style, list, (tall, low));
