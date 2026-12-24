@@ -1,0 +1,76 @@
+using System.Text;
+using Wsr.App.Windows;
+
+namespace Wsr.App.Tests;
+
+public sealed class EdgesSecretTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-edges-").FullName;
+
+    private string File => Path.Combine(_folder, "secrets.dat");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void A_login_is_there_after_a_restart_and_cannot_be_read_in_the_file()
+    {
+        new SecretStore(_folder).Write("twitch", "refresh-ção-1");
+        var again = new SecretStore(_folder);
+        Assert.Equal((true, "refresh-ção-1", ""), (again.Has("twitch"), again.Read("twitch"), again.Problem));
+        Assert.DoesNotContain("refresh", Encoding.UTF8.GetString(System.IO.File.ReadAllBytes(File)), StringComparison.Ordinal);
+        Assert.DoesNotContain("twitch", Encoding.UTF8.GetString(System.IO.File.ReadAllBytes(File)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_used_login_is_never_kept_beside_the_new_one()
+    {
+        var store = new SecretStore(_folder);
+        store.Write("twitch", "one");
+        store.Write("twitch", "two");
+        Assert.Equal("two", new SecretStore(_folder).Read("twitch"));
+        Assert.Equal([File], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void A_forgotten_key_is_gone_and_the_others_stay()
+    {
+        var store = new SecretStore(_folder);
+        store.Write("openai", "sk-1");
+        store.Write("obs", "2");
+        store.Write("openai", null);
+        store.Write("obs", "2");
+        var again = new SecretStore(_folder);
+        Assert.Equal((false, null, "2"), (again.Has("openai"), again.Read("openai"), again.Read("obs")));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(300)]
+    public void A_file_from_another_PC_asks_to_sign_in_again_and_is_not_lost(int size)
+    {
+        var foreign = new byte[size];
+        Random.Shared.NextBytes(foreign);
+        System.IO.File.WriteAllBytes(File, foreign);
+        var store = new SecretStore(_folder);
+        Assert.Contains("sign in again", store.Problem, StringComparison.Ordinal);
+        Assert.Null(store.Read("openai"));
+        store.Write("openai", "sk-new");
+        Assert.Equal("", store.Problem);
+        Assert.Equal(foreign, System.IO.File.ReadAllBytes(File + ".unreadable"));
+        Assert.Equal(("sk-new", ""), (new SecretStore(_folder).Read("openai"), new SecretStore(_folder).Problem));
+    }
+
+    [Fact]
+    public void When_the_disk_refuses_the_new_login_still_counts_and_is_saved_with_the_next_one()
+    {
+        var store = new SecretStore(_folder);
+        store.Write("obs", "old");
+        Directory.CreateDirectory(File + ".new");
+        Assert.ThrowsAny<Exception>(() => store.Write("twitch", "fresh"));
+        Assert.Equal("fresh", store.Read("twitch"));
+        Assert.Equal((null, "old"), (new SecretStore(_folder).Read("twitch"), new SecretStore(_folder).Read("obs")));
+        Directory.Delete(File + ".new");
+        store.Write("twitch", "fresh");
+        Assert.Equal("fresh", new SecretStore(_folder).Read("twitch"));
+    }
+}

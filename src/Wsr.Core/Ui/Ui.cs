@@ -84,11 +84,17 @@ public sealed partial class Ui
             ClosePopup();
             _event = default;
         }
+        if (_asked.Kind == UiActionKind.Close && _popup != 0) ClosePopup();
         Cursor = UiCursor.Arrow;
         Again = false;
         WakeAt = double.PositiveInfinity;
         _focusOrder.Clear();
         _regions.Clear();
+        _groups.Clear();
+        _described.Clear();
+        Nodes?.Clear();
+        ShowsSecret = false;
+        _editPlace = default;
         _region = new Region { Box = new Box(0, 0, width, height) };
         _scope = 17;
         _popupDraw = null;
@@ -108,6 +114,7 @@ public sealed partial class Ui
         if (_event.Kind == UiEventKind.Key && _event.Key == UiKey.Tab) MoveFocus(_event.Shift ? -1 : 1);
         if (_event.Kind == UiEventKind.Down && !_focusMoved) _focus = 0;
         if (_event.Kind is UiEventKind.Up) _active = 0;
+        _asked = default;
         if (_popupAsked != 0)
         {
             _popup = _popupAsked;
@@ -159,6 +166,12 @@ public sealed partial class Ui
                 if (focusable) Focus(id);
             }
             clicked = _event.Kind == UiEventKind.Up && _active == id;
+        }
+        if (!covered && (Asked(id, UiActionKind.Press) || Asked(id, UiActionKind.Focus)))
+        {
+            clicked = _asked.Kind == UiActionKind.Press;
+            if (focusable) Focus(id);
+            _reveal = box;
         }
         var focused = _focus == id && !covered;
         if (focused && _event.Kind == UiEventKind.Key && _event.Key is UiKey.Enter or UiKey.Space && _event.Kind == UiEventKind.Key && focused) clicked = true;
@@ -252,6 +265,7 @@ public sealed partial class Ui
             _region.Any = false;
         }
         _cardTitle = $"{Path} {title}";
+        BeginGroup(Filter.Length > 0 ? _cardTitle : title);
         return new Scoped(this, before, ScopeKind.Card);
     }
 
@@ -319,6 +333,7 @@ public sealed partial class Ui
         var width = _region.Box.Width + (2 * pad);
         var title = _region.Title;
         _region = _regions.Pop();
+        EndGroup(new Box(x, top, width, height));
         if (!any) return;
         List.Complete(card, new Box(x, top, width, height), UiTheme.Card, Px(6));
         if (Filter.Length > 0) List.Text(new Box(x + pad, top + Px(12), width - (2 * pad), Px(20)), title.Length > 0 ? $"{Path} > {title}" : Path, Small, UiTheme.Accent);
@@ -401,6 +416,10 @@ public sealed partial class Ui
     // ---- short messages ----
 
     private string _toast = "", _toastButton = "";
+
+    /// <summary>What the message at the bottom says now, empty when there is none.</summary>
+    public string Message => _toast;
+
     private double _toastUntil;
     private Action? _toastAction;
 
@@ -425,11 +444,14 @@ public sealed partial class Ui
         var buttonWidth = _toastButton.Length == 0 ? 0 : (int)MathF.Ceiling(BodyBold.Measure(_toastButton)) + pad;
         var width = textWidth + buttonWidth + (2 * pad);
         var box = new Box((List.Width - width) / 2, List.Height - Px(72), width, Px(44));
+        if (box.Overlaps(_editPlace)) box = box with { Y = Px(12) };
+        DescribeText(_toast, box);
         List.Fill(box, UiTheme.Strong, Px(6));
         List.Text(new Box(box.X + pad, box.Y, textWidth + 1, box.Height), _toast, Body, UiTheme.OnAccent);
         if (buttonWidth == 0) return;
         var button = new Box(box.Right - buttonWidth - (pad / 2), box.Y, buttonWidth, box.Height);
         List.Text(button, _toastButton, BodyBold, Rgba.Rgb(0x0B7A69), TextAlign.Center);
+        Describe(Id("toast"), UiRole.Button, _toastButton, button);
         if (!Interact(Id("toast"), button).Clicked) return;
         _toastAction?.Invoke();
         _toast = "";

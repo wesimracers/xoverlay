@@ -68,6 +68,20 @@ public sealed class WebFault(WebFaultKind kind, string message, int status = 0, 
     public int Status { get; } = status;
 }
 
+/// <summary>What every <see cref="IWeb"/> checks before anything leaves this PC.</summary>
+public static class WebRules
+{
+    public static Uri Address(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var target) && target.Scheme is "https" or "http" or "wss" or "ws" ? target : throw new WebFault(WebFaultKind.Other, "This is not a web address.");
+
+    /// <summary>Keys come from the user's clipboard, and a line break in one would smuggle in further headers.</summary>
+    public static void Check(IReadOnlyList<WebHeader> headers)
+    {
+        foreach (var header in headers)
+            if (header.Value.AsSpan().ContainsAnyExceptInRange(' ', '~')) throw new WebFault(WebFaultKind.Other, $"\"{header.Name}\" holds a letter that is not allowed there. If it is a key, copy it again.");
+    }
+}
+
 public enum LiveMessageKind : byte { Text, Binary, Closed }
 
 /// <param name="Data">The whole message, pieces already joined. Only valid until the next one is received.</param>

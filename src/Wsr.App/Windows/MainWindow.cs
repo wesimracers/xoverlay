@@ -13,35 +13,40 @@ namespace Wsr.App.Windows;
 /// </summary>
 internal sealed unsafe class MainWindow : IUiHost, IDisposable
 {
+    public const int ShiftKey = 0x10, Control = 0x11, Alt = 0x12;
     private const string ClassName = "wesimracers.window";
     private const nuint WakeTimer = 1;
     private static MainWindow? _open;
     private static bool _registered;
     private readonly Shell _shell;
     private readonly IAppModel _app;
+    private readonly GdiFontSource _otherLetters = new();
     private readonly FontSet _fonts;
     private readonly Ui _ui;
     private readonly DirtyRegion _dirty = new();
     private DisplayList _now = new(), _shown = new();
     private Dib? _picture;
-    private bool _tracking, _drawing;
+    private TextEditor? _editor;
+    private EditBox? _wanted;
+    private bool _tracking, _drawing, _hiddenFromRecordings;
+    private string _said = "";
 
     private MainWindow(Shell shell, IAppModel app)
     {
         (_shell, _app) = (shell, app);
-        _fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        _fonts = new FontSet([new BuiltInFonts(), _otherLetters], BuiltInFonts.Family);
         Register();
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
         var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
         var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);
         _open = this;
-        Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
+        Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
         if (Handle == 0) throw new InvalidOperationException("Windows refused to open the settings window.");
         const int darkTitle = 20, captionColor = 35, borderColor = 34;
         Dwm.DwmSetWindowAttribute(Handle, darkTitle, 1, sizeof(int));
-        Dwm.DwmSetWindowAttribute(Handle, captionColor, ColorRef(UiTheme.Side), sizeof(int));
-        Dwm.DwmSetWindowAttribute(Handle, borderColor, ColorRef(UiTheme.Border), sizeof(int));
+        Dwm.DwmSetWindowAttribute(Handle, captionColor, TextEditor.ColorRef(UiTheme.Side), sizeof(int));
+        Dwm.DwmSetWindowAttribute(Handle, borderColor, TextEditor.ColorRef(UiTheme.Border), sizeof(int));
         _ui = new Ui(_fonts, this, User32.GetDpiForWindow(Handle) / 96f);
         Resize();
         Draw(default);
@@ -71,12 +76,35 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     public void Refresh() => Draw(default);
 
     public string ReadClipboard() => WindowsDesktop.ReadClipboard(Handle);
-    public void WriteClipboard(string text) => WindowsDesktop.WriteClipboard(Handle, text);
     public void OpenLink(string address) => WindowsDesktop.OpenLink(address);
-    public string? PickFile(string title, string filter) => WindowsDesktop.PickFile(Handle, title, filter);
-    public string? PickFolder(string title) => WindowsDesktop.PickFolder(Handle, title);
+    public string? PickFolder(string title) => PickFile(title, "");
 
-    private static int ColorRef(Rgba color) => color.R | (color.G << 8) | (color.B << 16);
+    public string? PickFile(string title, string filter)
+    {
+        try
+        {
+            using var dialog = new FileDialog();
+            dialog.Prepare(title, filter);
+            return dialog.Show(Handle);
+        }
+        catch (ExternalException error)
+        {
+            Log.Error("file dialog", error);
+            _ui.Toast("Windows could not open the list of files. Please try again.");
+            return null;
+        }
+    }
+
+    public void WriteClipboard(string text)
+    {
+        if (!WindowsDesktop.WriteClipboard(Handle, text)) _ui.Toast("Another program is using the clipboard. Please try again.");
+    }
+
+    public string? Edit(in EditBox box)
+    {
+        _wanted = box;
+        return _editor is { Handle: not 0 } editor && editor.Id == box.Id ? editor.Text : box.Text;
+    }
 
     private void Resize()
     {
@@ -90,16 +118,18 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     private void Draw(UiEvent happened)
     {
-        if (_picture is not { } picture || _drawing) return;
+        if (_picture is null || _drawing) return;
         _drawing = true;
         try
         {
             const int mostPasses = 5;
-            for (var pass = 0; pass < mostPasses; pass++)
+            for (var pass = 0; pass < mostPasses && _picture is { } sheet; pass++)
             {
-                _shell.Draw(_ui, _app, _now, picture.Surface.Width, picture.Surface.Height, happened);
+                _wanted = null;
+                _shell.Draw(_ui, _app, _now, sheet.Surface.Width, sheet.Surface.Height, happened);
                 happened = default;
-                if (!_ui.Again) break;
+                // A page may have shown a dialog, and meanwhile the window got another size.
+                if (!_ui.Again && sheet == _picture) break;
             }
         }
         catch (Exception error)
@@ -111,6 +141,10 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         {
             _drawing = false;
         }
+        // Or it was closed.
+        if (_picture is not { } picture) return;
+        LendEditor();
+        HideFromRecordings(_ui.ShowsSecret);
         _dirty.Compare(_shown, _now);
         Painter.Paint(picture.Surface, _now, _fonts, _dirty.Boxes);
         if (!_dirty.IsEmpty)
@@ -120,9 +154,61 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
             User32.ReleaseDC(Handle, dc);
         }
         (_now, _shown) = (_shown, _now);
+        if (_ui.Nodes is { } nodes) TellScreenReader([.. nodes]);
         var wait = Math.Min(_ui.WakeAt - Clock, _shell.RefreshEvery);
         if (double.IsPositiveInfinity(wait)) User32.KillTimer(Handle, WakeTimer);
         else User32.SetTimer(Handle, WakeTimer, (uint)Math.Clamp(wait * 1000, 15, 60000), 0);
+    }
+
+    /// <summary>Puts the text field where the page wants it, or takes it away.</summary>
+    private void LendEditor()
+    {
+        if (_editor is { } old && old.Id != _wanted?.Id)
+        {
+            var typing = User32.GetFocus() == old.Handle;
+            old.Dispose();
+            _editor = null;
+            if (typing && _wanted is null) User32.SetFocus(Handle);
+        }
+        if (_wanted is not { } box) return;
+        var isNew = _editor is null;
+        _editor ??= new TextEditor(Handle, box, _ui.Body, Draw, Pasted);
+        _editor.Follow(box);
+        if (isNew) _editor.TakeKeyboard();
+    }
+
+    private void TellScreenReader(UiNode[] nodes)
+    {
+        ScreenReader.Show(new ScreenReader.Picture(Handle, nodes, _ui.Focused, _editor?.Handle ?? 0, _editor?.Id ?? 0));
+        if (_ui.Message != _said && _ui.Message.Length > 0) ScreenReader.Say(_ui.Message);
+        _said = _ui.Message;
+    }
+
+    private void Pasted(string text, bool tooLong)
+    {
+        if (tooLong) _ui.Toast($"That is too long for this box. Only the first {text.Length} letters fit.");
+        else if (_wanted is { Secret: true } || Ui.LooksLikeKey(text))
+        {
+            var copied = User32.GetClipboardSequenceNumber();
+            _ui.Toast("Your key is still in the clipboard, where every program can read it.", "Clear it", () => ClearClipboard(copied));
+        }
+        Draw(default);
+    }
+
+    /// <summary>Only when nothing else was copied since.</summary>
+    private void ClearClipboard(uint copied)
+    {
+        if (User32.GetClipboardSequenceNumber() == copied && !WindowsDesktop.WriteClipboard(Handle, "")) return;
+        _ui.Toast(WindowsDesktop.KeepsClipboardHistory ? "Cleared. Windows + V still lists it, please delete it there too." : "The clipboard is empty.");
+    }
+
+    /// <summary>Recordings, streams and screenshots then show what lies behind the window.</summary>
+    private void HideFromRecordings(bool hide)
+    {
+        if (hide == _hiddenFromRecordings) return;
+        const uint invisible = 0x11, black = 1;
+        _hiddenFromRecordings = hide;
+        if (!User32.SetWindowDisplayAffinity(Handle, hide ? invisible : 0)) User32.SetWindowDisplayAffinity(Handle, black);
     }
 
     private static void Register()
@@ -172,6 +258,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
             case User32.WM_DPICHANGED:
                 _ui.SetScale((ushort)w / 96f);
+                // The next drawing makes a new one with the right size of letters. The text is with the page.
+                _editor?.Dispose();
+                _editor = null;
                 var wish = *(Rect32*)l;
                 User32.SetWindowPos(Handle, 0, wish.Left, wish.Top, wish.Width, wish.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
                 Draw(default);
@@ -185,9 +274,24 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(new UiEvent(UiEventKind.Leave));
                 return 0;
             case User32.WM_LBUTTONDOWN:
+                var before = _editor;
                 User32.SetCapture(Handle);
-                Draw(new UiEvent(UiEventKind.Down, x, y, Shift: Pressed(0x10), Ctrl: Pressed(0x11)));
+                Draw(new UiEvent(UiEventKind.Down, x, y, Shift: Pressed(ShiftKey), Ctrl: Pressed(Control)));
+                if (_editor is null || _editor == before) return 0;
+                // From here on the mouse belongs to the text field, so the page would never hear of the release.
+                Draw(new UiEvent(UiEventKind.Up, x, y));
+                _editor?.Click(x);
                 return 0;
+            case User32.WM_SETFOCUS when _editor is { } editor:
+                User32.SetFocus(editor.Handle);
+                return 0;
+            case User32.WM_COMMAND when _editor is { } editor && l == editor.Handle:
+                const uint textChanged = 0x300;
+                if (w >> 16 != textChanged) return 0;
+                editor.Changed();
+                Draw(default);
+                return 0;
+            case User32.WM_CTLCOLOREDIT when _editor is { } editor: return editor.Paint((nint)w);
             case User32.WM_LBUTTONDBLCLK:
                 Draw(new UiEvent(UiEventKind.DoubleClick, x, y));
                 return 0;
@@ -201,7 +305,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(new UiEvent(UiEventKind.Wheel, at.X, at.Y, (short)(w >> 16)));
                 return 0;
             case User32.WM_KEYDOWN or User32.WM_SYSKEYDOWN when KeyOf((int)w) is { } key and not UiKey.None:
-                Draw(new UiEvent(UiEventKind.Key, Key: key, Shift: Pressed(0x10), Ctrl: Pressed(0x11), Alt: message == User32.WM_SYSKEYDOWN));
+                Draw(KeyEvent(key) with { Alt = message == User32.WM_SYSKEYDOWN });
                 return message == User32.WM_KEYDOWN ? 0 : null;
             case User32.WM_CHAR when w >= 32:
                 Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
@@ -209,10 +313,30 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
             case User32.WM_TIMER:
                 Draw(default);
                 return 0;
+            case User32.WM_GETOBJECT when ScreenReader.IsQuestion(l):
+                if (_ui.Nodes is null)
+                {
+                    _ui.Nodes = [];
+                    Draw(default);
+                }
+                return ScreenReader.Answer(Handle, w, l);
+            case ScreenReader.Wish:
+                while (ScreenReader.TryTake(out var action))
+                {
+                    _ui.Act(action);
+                    Draw(default);
+                }
+                return 0;
             case User32.WM_SETCURSOR when (l & 0xFFFF) == 1:
                 User32.SetCursor(User32.LoadCursor(0, _ui.Cursor switch { UiCursor.Hand => 32649, UiCursor.Text => 32513, UiCursor.Move => 32646, UiCursor.SizeColumn => 32644, _ => 32512 }));
                 return 1;
+            case User32.WM_CLOSE:
+                // Whoever types a key and closes the window at once means it.
+                _ui.Focus(0);
+                Draw(default);
+                return null;
             case User32.WM_DESTROY:
+                if (_ui.Nodes is not null) ScreenReader.Close(Handle);
                 Release();
                 return 0;
         }
@@ -227,9 +351,11 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _tracking = User32.TrackMouseEvent(ref track) != 0;
     }
 
-    private static bool Pressed(int key) => User32.GetAsyncKeyState(key) < 0;
+    public static bool Pressed(int key) => User32.GetAsyncKeyState(key) < 0;
 
-    private static UiKey KeyOf(int key) => key switch
+    public static UiEvent KeyEvent(UiKey key) => new(UiEventKind.Key, Key: key, Shift: Pressed(ShiftKey), Ctrl: Pressed(Control));
+
+    public static UiKey KeyOf(int key) => key switch
     {
         0x09 => UiKey.Tab, 0x0D => UiKey.Enter, 0x1B => UiKey.Escape, 0x20 => UiKey.Space, 0x25 => UiKey.Left, 0x26 => UiKey.Up, 0x27 => UiKey.Right, 0x28 => UiKey.Down,
         0x24 => UiKey.Home, 0x23 => UiKey.End, 0x21 => UiKey.PageUp, 0x22 => UiKey.PageDown, 0x08 => UiKey.Backspace, 0x2E => UiKey.Delete, 0x74 => UiKey.F5,
@@ -241,8 +367,11 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         Handle = 0;
         _open = null;
+        _editor?.Dispose();
+        _editor = null;
         _picture?.Dispose();
         _picture = null;
+        _otherLetters.Dispose();
     }
 
     public void Dispose()
