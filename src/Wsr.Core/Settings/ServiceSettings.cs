@@ -42,12 +42,6 @@ public sealed class ChatSettings
     public string YouTubeChannel = "";
     /// <summary>Channel ids. Empty = every channel the bot can read.</summary>
     public List<string> DiscordChannels = [];
-    /// <summary>Answer from the app. Off = it only reads, and asks Twitch only for the right to read.</summary>
-    public bool Replies = true;
-    /// <summary>The mark button also sets a marker in the Twitch recording. Needs a right of its own.</summary>
-    public bool TwitchMarks;
-    /// <summary>Words to hide besides the built-in insults. A star at the end stands for any ending.</summary>
-    public List<string> HiddenWords = [];
     public bool ReadAloud;
     /// <summary>Let the AI suggest or shorten replies. Sends chat text to the AI service.</summary>
     public bool AiHelp;
@@ -55,15 +49,15 @@ public sealed class ChatSettings
 
 public sealed class StreamSettings
 {
-    /// <summary>Hides the game from viewers while a setup could be seen. With this, <see cref="Page"/> and <see cref="Phone"/> all off there is no web server at all.</summary>
+    /// <summary>Small web server on this PC for OBS and for phones. Off = no server at all.</summary>
     public bool GarageCover;
     /// <summary>Empty = no text.</summary>
     public string GarageText = "IN THE GARAGE";
     public string GarageColor = "#0E1116";
     public string GarageTextColor = "#F2F4F7";
-    /// <summary>What viewers see in OBS. They want names; the driver knows his rivals by number.</summary>
-    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true, Columns = [new() { Id = "name" }] }, ["relative"] = new() { On = true, Columns = [new() { Id = "name" }] } } };
-    /// <summary>The pit wall: overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands. As it is the driver's own screen, it takes his <see cref="AppSettings.Look"/>.</summary>
+    /// <summary>What viewers see in OBS.</summary>
+    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
+    /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
     /// <summary>A page for an old phone on the door: "Racing, free at about 21:48". No names, no race data.</summary>
     public bool Door;
@@ -71,14 +65,11 @@ public sealed class StreamSettings
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
     public string ObsAddress = "";
-
-    /// <summary>The one rule for everything that goes to OBS.</summary>
-    public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);
 }
 
 public sealed class RecordingSettings
 {
-    /// <summary>Keep the race data so that the review, the engineer and learning can use it. Off = no recording, no entry in the list of races, nothing learned; only what the driver marks or records by hand.</summary>
+    /// <summary>Keep the race data so that the review, the engineer and learning can use it.</summary>
     public bool On = true;
     public int MaxTotalMb = 2000;
     /// <summary>Marks in the replay buffer of OBS when something happens.</summary>
