@@ -32,6 +32,18 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
 
     /// <summary>
+    /// The same for the game's own reference lap of the car's model, whoever drives it. iRacing makes it slower when the track
+    /// is wet, but by less than cars really lose: good for comparing cars at one moment. Unknown in the other games.
+    /// </summary>
+    public Reading ByModel(int car, float from, float to)
+    {
+        var distance = to - from;
+        distance -= MathF.Floor(distance);
+        if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
+        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+    }
+
+    /// <summary>
     /// Time per cell in seconds for one car (index = cell), empty when nothing is known yet. The sum is one lap.
     /// Valid until the next frame.
     /// </summary>
@@ -256,10 +268,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         }
     }
 
-    /// <summary>The game's reference curve of one car model as shares of its lap.</summary>
+    /// <summary>The game's reference curve of one car model as shares of its lap: the newest point of it in every cell. In iRacing it moves with the water on the track.</summary>
     private sealed class Reference
     {
-        private readonly float[] _share = new float[Cells];
+        private readonly float[] _place = new float[Cells], _share = new float[Cells];
         private int _known;
 
         public Reference() => Array.Fill(_share, float.NaN);
@@ -267,10 +279,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         public void Note(float fraction, float share)
         {
             var cell = (int)(fraction * Cells);
-            if ((uint)cell >= Cells || share is < 0 or > 1.2f) return;
+            // On the line the game sometimes gives the new place with the time of the old lap.
+            if ((uint)cell >= Cells || !(MathF.Abs(share - fraction) < 0.5f)) return;
             if (float.IsNaN(_share[cell])) _known++;
-            // Moved to the border of the cell with the average speed: exact enough for a first estimate.
-            _share[cell] = share - (fraction - (cell / (float)Cells));
+            (_place[cell], _share[cell]) = (fraction, share);
         }
 
         public bool TryShare(float from, float distance, out float share)
@@ -284,13 +296,14 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             return !float.IsNaN(share) && share >= 0;
         }
 
+        /// <summary>On the straight line between the points before and after. The lap begins with 0 and ends with 1.</summary>
         private float At(float fraction)
         {
-            var place = fraction * Cells;
-            var cell = Math.Min((int)place, Cells - 1);
-            var low = _share[cell];
-            var high = cell + 1 < Cells ? _share[cell + 1] : 1;
-            return low + ((high - low) * (place - cell));
+            var cell = Math.Min((int)(fraction * Cells), Cells - 1);
+            if (fraction < _place[cell]) cell--;
+            var (from, low) = cell < 0 ? (0, 0) : (_place[cell], _share[cell]);
+            var (to, high) = cell + 1 == Cells ? (1, 1) : (_place[cell + 1], _share[cell + 1]);
+            return low + ((high - low) * (fraction - from) / (to - from));
         }
     }
 }
