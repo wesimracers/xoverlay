@@ -87,15 +87,17 @@ internal static class Forms
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
         why = "";
         var says = Array.Find(Wishes, wish => Same(wish.Name, root.Text("says"))).Says;
-        var (minutes, metres) = (root.Number("minutes"), root.Number("brake_later_m"));
+        var (minutes, metres) = (root.Amount("minutes"), root.Amount("brake_later_m"));
         var words = new GarageWords
         {
-            Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
-            Turn = (int)Math.Clamp(root.Number("turn"), 0, 99), Gear = (int)Math.Clamp(root.Number("gear"), 0, 9), Metres = metres == 0 ? float.NaN : Math.Abs((float)metres),
+            Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? (float)minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
+            Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN,
         };
         if (words.Has != Says.None || !float.IsNaN(words.Minutes) || words.HasComplaint) return words;
         why = "The form is empty. Answer him yourself.";
         return null;
+
+        int Whole(string name, int most) => root.Amount(name) is > 0 and var number && number <= most ? (int)number : 0;
     }
 
     /// <summary>Null when it makes no sense; then <paramref name="why"/> tells the brain what is wrong.</summary>
@@ -137,7 +139,7 @@ internal static class Forms
         points.Sort((one, other) => one.From.CompareTo(other.From));
         // What has no end lasts until the next period begins, the last one for half an hour.
         for (var i = 0; i < points.Count; i++)
-            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + 1800 };
+            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + RainPoint.Assumed };
         return points;
     }
 

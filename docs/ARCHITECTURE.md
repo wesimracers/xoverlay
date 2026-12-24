@@ -84,7 +84,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`. Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time) and `voice/` (the engineer's sentences that cannot wait, in the chosen voice). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -131,5 +131,6 @@ A hitch of the game is noted together with what this app did in that second. A s
 - It speaks after corners, never over braking, short sentences, and prefers silence.
 - Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.
 - What goes wrong with a service ends in one short honest sentence, the reason on the card, and the answer that this PC knows itself.
+- One evening, one voice: what cannot wait ("go", "box this lap") is made once and kept, what can be foreseen becomes a clip, the rest streams over the line. Only what would come too late is said by Windows.
 - Switched off, nothing of it exists. Everything that lives is in `Host/EngineerShift.cs`, which comes and goes with the switch.
 - To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took.
