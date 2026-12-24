@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -22,6 +23,21 @@ public interface IDataHome
 
     /// <summary>Does it. Returns in plain words what the driver must know or do next, empty when there is nothing.</summary>
     string Change(Sharing wish);
+
+    /// <summary>Those who share a setup on this PC already and let this user in. Empty = nobody, or this user is in it.</summary>
+    IReadOnlyList<WindowsUser> SharedBy { get; }
+
+    /// <summary>Something was decided that begins with the next start.</summary>
+    bool WaitsForStart { get; }
+
+    /// <summary>What the others type in once to use the same sign-ins, empty while they are not shared.</summary>
+    string Code { get; }
+
+    /// <summary>Somebody shares his sign-ins with this user, who has not typed in the code yet.</summary>
+    bool WantsCode { get; }
+
+    /// <summary>False when the code does not open them.</summary>
+    bool Enter(string code);
 }
 
 /// <summary>Start, sharing with other Windows users, limits, recording, about.</summary>
@@ -41,8 +57,10 @@ public sealed class GeneralPage : Page
         var settings = app.Settings;
         ui.PageTitle("General");
         var changed = false;
-        using (ui.Card())
-            changed |= ui.Toggle("Start with Windows", ref settings.General.StartWithWindows, "It sleeps beside the Windows clock until a game runs.");
+        var desk = app.Service<IHelpDesk>();
+        if (desk.StartsWithWindows is { } starts)
+            using (ui.Card())
+                if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))
         {
@@ -87,7 +105,11 @@ public sealed class GeneralPage : Page
             if (ui.Toggle($"Share with {user.Name}", ref on)) _sharingNote = home.Change(now with { With = on ? [.. now.With, user.Id] : [.. now.With.Where(id => id != user.Id)] });
         }
         var logins = now.Logins;
-        if (now.With.Count > 0 && ui.Toggle("Share sign-ins and keys too", ref logins, "Then they also use your AI credit. Twitch is never shared.")) _sharingNote = home.Change(now with { Logins = logins });
+        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle("Share sign-ins and keys too", ref logins, "Then they also use your AI credit. Twitch is never shared.")) _sharingNote = home.Change(now with { Logins = logins });
+        if (home.Code.Length > 0 && ui.More("The code for the others")) ui.Value(home.Code, "", help: "They type it in once, at this place.");
+        var code = "";
+        if (home.WantsCode && ui.TextBox("Code for the shared sign-ins", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same sign-ins now." : "This code does not fit. Please look at it again.";
         if (_sharingNote.Length > 0) ui.Notice(_sharingNote, UiTheme.Accent, Shapes.Info);
+        if (home.WaitsForStart && ui.Button("Start again now", enabled: !app.Status.Connected)) app.Do(new AppCommand(CommandKind.StartAgain));
     }
 }

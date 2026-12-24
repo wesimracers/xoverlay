@@ -22,12 +22,19 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Save(bool sameStep = false) => _store.Commit(sameStep);
     public void Undo() => _store.Undo();
     public void Do(AppCommand command) => Commands.Add(command);
-    public T Service<T>() where T : class => (T)(object)this;
+    /// <summary>Parts of the app that have a stand-in of their own.</summary>
+    public List<object> Extras { get; } = [new StandInDesk()];
+    public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];
     public IReadOnlyList<string> Fonts { get; set; } = ["Arial", "Bahnschrift", "Consolas", "Segoe UI", "Verdana"];
 
     public IReadOnlyList<WindowsUser> OtherUsers { get; set; } = [];
+    public IReadOnlyList<WindowsUser> SharedBy { get; set; } = [];
+    public bool WaitsForStart { get; set; }
+    public string Code { get; set; } = "";
+    public bool WantsCode { get; set; }
+    public bool Enter(string code) => code == "ABCDE-FGHJK";
     public Sharing Now { get; private set; } = Sharing.Nobody;
 
     public string Change(Sharing wish)

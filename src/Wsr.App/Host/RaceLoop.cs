@@ -11,7 +11,7 @@ using Wsr.Engineer.Talk;
 namespace Wsr.App.Host;
 
 /// <summary>What the loop is doing, for the settings screen.</summary>
-internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false)
+internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "")
 {
     public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
 }
@@ -194,7 +194,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         var info = _race.Info;
         _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, _reader?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
-            _race.Frame.Player is { Driving: true, Speed: > 5 });
+            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
         _framesSeen = 0;
         _worstStep = 0;
     }

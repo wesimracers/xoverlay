@@ -38,7 +38,9 @@ public sealed class FirstRunPage : Page
     private byte[]? _inputForge;
     private ImportReport? _report;
     private int _at;
-    private bool _share, _talks;
+    /// <summary>Those who share already and let him in, or else everybody on this PC.</summary>
+    private IReadOnlyList<WindowsUser> _others = [];
+    private bool _joins, _share, _talks;
     private string _pointed = "";
 
     public override string Title => "First start";
@@ -59,7 +61,7 @@ public sealed class FirstRunPage : Page
         {
             switch (_steps[_at])
             {
-                case Step.People: DrawPeople(ui, app.Service<IDataHome>().OtherUsers); break;
+                case Step.People: DrawPeople(ui); break;
                 case Step.Import: DrawImport(ui); break;
                 case Step.Overlays: DrawOverlays(ui, app, foot.Y - ui.Px(80)); break;
                 case Step.Engineer: DrawEngineer(ui, app); break;
@@ -72,9 +74,11 @@ public sealed class FirstRunPage : Page
     {
         var home = app.Service<IDataHome>();
         // Asked for again, or somebody else has shared already: the answers start with what is true now.
-        (_share, _talks) = (home.Now.With.Count > 0, app.Settings.Engineer.On);
+        _joins = home.SharedBy.Count > 0;
+        _others = _joins ? home.SharedBy : home.OtherUsers;
+        (_share, _talks) = (home.Now.With.Count > 0 || _joins, app.Settings.Engineer.On);
         foreach (var folder in app.Service<IOldApps>().Folders) Look(folder);
-        if (home.OtherUsers.Count > 0) _steps.Add(Step.People);
+        if (_others.Count > 0) _steps.Add(Step.People);
         if (_overlayManager is not null || _inputForge is not null) _steps.Add(Step.Import);
         _steps.Add(Step.Overlays);
         _steps.Add(Step.Engineer);
@@ -166,7 +170,7 @@ public sealed class FirstRunPage : Page
     private void Answer(Ui ui, IAppModel app)
     {
         var home = app.Service<IDataHome>();
-        if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. home.OtherUsers.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
+        if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. _others.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
     }
 
     private void Finish(IAppModel app)
@@ -187,10 +191,10 @@ public sealed class FirstRunPage : Page
 
     // ---- questions ----
 
-    private void DrawPeople(Ui ui, IReadOnlyList<WindowsUser> others)
+    private void DrawPeople(Ui ui)
     {
-        var names = others.Count == 1 ? others[0].Name : $"{string.Join(", ", others.Take(others.Count - 1).Select(user => user.Name))} and {others[^1].Name}";
-        ui.PageTitle("Do you share your setup?", $"{names} {(others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
+        var names = _others.Count == 1 ? _others[0].Name : $"{string.Join(", ", _others.Take(_others.Count - 1).Select(user => user.Name))} and {_others[^1].Name}";
+        ui.PageTitle("Do you share your setup?", _joins ? $"You can use the setup of {names}, with everything it has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
         if (ui.AnswerAt(row with { Width = width }, "Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car, !_share)) _share = false;

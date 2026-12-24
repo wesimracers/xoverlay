@@ -30,6 +30,8 @@ public enum CommandKind : byte
     OpenSettings, ToggleButtons,
     /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
     SaveEvidence, StartRecording, StopRecording, Quit,
+    /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>
+    StartAgain,
 }
 
 /// <param name="Released">The button of a held command was let go.</param>
