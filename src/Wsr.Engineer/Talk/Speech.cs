@@ -52,11 +52,10 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     public bool IsBeginning { get; set; }
     public bool IsEnding { get; set; }
 
-    /// <summary>The voice had said something wrong or left it out, and that is being put right.</summary>
+    /// <summary>The voice had said something wrong, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
-    /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
-    public bool HasRoom { get; init; } = true;
+    /// <summary>He has added that this is another voice.</summary>
     public bool HasIntroduced { get; set; }
 
     /// <summary>No voice could say a part of it.</summary>
@@ -159,26 +158,14 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
         return rest;
     }
 
-    /// <summary>
-    /// What a live voice still owes when it says that it is done. Other words for the same are fine, but not another number or the
-    /// other direction, and nothing that counts may be missing.
-    /// </summary>
-    /// <returns>The sentences to say again, and whether something was wrong with them and not only missing.</returns>
-    public (IReadOnlyList<string> Again, bool IsWrong) Missed(Language language)
+    /// <summary>The sentences in which a live voice has said another number or turned the sense around. Other words for the same are fine.</summary>
+    public IReadOnlyList<string> SaidWrong(Language language)
     {
-        var all = _said.ToString();
-        if (IsRight(Given.Count)) return ([], false);
-        for (var until = 1; until <= Given.Count; until++)
-        {
-            if (IsRight(until)) return ([.. Given.Skip(until)], false);
-            if (ClipCheck.IsBeginning(Text(until), all, language)) return ([.. Given.Skip(until - 1)], false);
-        }
+        var text = string.Join(' ', Given);
+        if (ClipCheck.Compare(text, _said.ToString(), language, wording: false) is null) return [];
         // Which one it was can be told only when there are as many as there should be.
-        var (given, said) = (Split(Text(Given.Count)), Split(all));
-        return (given.Count != said.Count ? Given : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)], true);
-
-        bool IsRight(int until) => ClipCheck.Compare(Text(until), all, language, wording: false) is null;
-        string Text(int until) => string.Join(' ', Given.Take(until));
+        var (given, said) = (Split(text), Split(_said.ToString()));
+        return given.Count != said.Count ? Sentences : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)];
     }
 
     private static string Beginning(string words, double share)
