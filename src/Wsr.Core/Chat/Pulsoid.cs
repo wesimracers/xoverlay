@@ -24,7 +24,7 @@ internal static class Pulsoid
             try
             {
                 await using var socket = await OpenAsync(web, token, time, over).ConfigureAwait(false);
-                tell(Health.Waiting, "Connected. Waiting for your heart rate: is the watch or the strap on?");
+                tell(Health.Waiting, "Waiting for your heart rate. Is the watch on?");
                 await ListenAsync(socket, show, tell, time, over).ConfigureAwait(false);
             }
             finally
@@ -51,7 +51,7 @@ internal static class Pulsoid
         await using var old = time.CreateTimer(_ =>
         {
             show(HeartRate.None);
-            tell(Health.Waiting, "No heart rate arrives. Is the watch or the strap on?");
+            tell(Health.Waiting, "No heart rate arrives. Is the watch on?");
         }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         while (true)
         {

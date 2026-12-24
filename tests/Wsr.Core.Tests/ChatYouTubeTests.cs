@@ -23,7 +23,10 @@ public sealed class ChatYouTubeTests : IDisposable
 
     private YouTubeBudget Budget(string key = "key") => new(_file, key, _time);
 
-    private YouTubeChat Chat(string where = "https://youtu.be/abcdefghijk", YouTubeBudget? budget = null) => new(_web, null, "key", where, budget ?? Budget(), () => _raceLeft, _to, _time);
+    /// <summary>One that cannot write its count, as on a full disk: it works all the same.</summary>
+    private YouTubeBudget BudgetInMemory => new(Path.Combine(typeof(ChatYouTubeTests).Assembly.Location, "count"), "key", _time);
+
+    private YouTubeChat Chat(string where = "https://youtu.be/abcdefghijk", YouTubeBudget? budget = null) => new(_web, null, "key", where, budget ?? BudgetInMemory, () => _raceLeft, _to, _time);
 
     private void StreamIsLive() => _web.On(Api + "videos?", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""");
 
@@ -46,7 +49,7 @@ public sealed class ChatYouTubeTests : IDisposable
     [InlineData(24, 18, 32)]
     public void The_free_units_last_for_the_whole_race_and_answers_still_fit(int hours, double shortest, double longest)
     {
-        var budget = Budget();
+        var budget = BudgetInMemory;
         var end = _time.GetUtcNow().AddHours(hours);
         var usedToday = 0;
         double sum = 0, count = 0;
@@ -96,7 +99,7 @@ public sealed class ChatYouTubeTests : IDisposable
         await _time.Until(() => _to.Messages.Count == 3, step: 0);
         slow.Add("]");
         slow.End();
-        await _time.Until(() => _to.All.Contains("remove author UC9"));
+        await _time.Until(() => _to.All.Contains("remove author UC9"), step: 2);
 
         Assert.Equal([true, false, false, false], _to.Messages.Select(message => message.Earlier));
         Assert.Equal("brace } quote \" ü", _to.Messages.ElementAt(1).Text);
@@ -113,7 +116,7 @@ public sealed class ChatYouTubeTests : IDisposable
     {
         StreamIsLive();
         _web.On(Api + "liveChat/messages/stream", 403, """[{"error":{"code":403,"message":"The request cannot be completed because you have exceeded your quota.","errors":[{"domain":"youtube.quota","reason":"quotaExceeded"}]}}]""");
-        var budget = Budget();
+        var budget = BudgetInMemory;
         var run = Chat(budget: budget).RunAsync(_stop.Token);
         await _time.Until(() => _to.State.StartsWith("Attention: YouTube's free limit", StringComparison.Ordinal));
         var calls = _web.Calls.Count;
@@ -158,6 +161,22 @@ public sealed class ChatYouTubeTests : IDisposable
         await run;
     }
 
+    [Fact]
+    public async Task When_the_sign_in_has_ended_the_key_still_reads()
+    {
+        var secrets = new MemorySecrets();
+        secrets.Write("youtube", """{"access":"a1","renew":"r1","client":"c","clientSecret":"s","rights":""}""");
+        _web.On(Api + "channels?part=id,snippet&mine=true", 401, "{}").On("https://oauth2.googleapis.com/token", 400, """{"error":"invalid_grant"}""").On(Api + "channels?part=id,snippet&mine=true", 401, "{}");
+        StreamIsLive();
+        _web.On(Api + "liveChat/messages/stream", 200, $$"""[{"nextPageToken":"p1","items":[{{Item("1", "hello")}}]}]""");
+        var chat = new YouTubeChat(_web, Login.Load(_web, secrets, "YouTube", "youtube", GoogleSignIn.TokenAt), "key", "https://youtu.be/abcdefghijk", BudgetInMemory, () => double.NaN, _to, _time);
+        var run = chat.RunAsync(_stop.Token);
+        await _time.Until(() => !_to.Messages.IsEmpty);
+        Assert.EndsWith("To answer, please sign in again.", _to.State);
+        await _stop.CancelAsync();
+        await run;
+    }
+
     [Theory]
     [InlineData(400, """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""", "does not accept this key")]
     [InlineData(403, """{"error":{"code":403,"message":"YouTube Data API v3 has not been used in project 1 before","details":[{"reason":"SERVICE_DISABLED"}]}}""", "Switch it on there")]
@@ -178,7 +197,7 @@ public sealed class ChatYouTubeTests : IDisposable
         _web.On(Api + "liveChat/messages/stream", 404, """{"error":{"code":404,"message":"Method not found."}}""");
         _web.On(Api + "liveChat/messages?part", 200, $$"""{"nextPageToken":"p1","pollingIntervalMillis":5000,"items":[{{Item("1", "hello")}}]}""");
         var run = Chat().RunAsync(_stop.Token);
-        await _time.Until(() => !_to.Messages.IsEmpty);
+        await _time.Until(() => !_to.Messages.IsEmpty, step: 2);
         await _stop.CancelAsync();
         await run;
     }
@@ -205,35 +224,5 @@ public sealed class ChatYouTubeTests : IDisposable
         Assert.Equal(192, chat.LongestFor(target));
         Assert.Equal(new SendResult(SendOutcome.Sent, "", "mine"), await chat.SendAsync(target, "thanks", default));
         Assert.Contains("\"messageText\":\"@viewer thanks\"", FakeWeb.BodyOf(_web.Calls.Single()));
-    }
-
-    /// <summary>An answer that arrives bit by bit.</summary>
-    private sealed class SlowBody : Stream
-    {
-        private readonly System.Threading.Channels.Channel<byte[]> _parts = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
-
-        public void Add(string part) => Add(Encoding.UTF8.GetBytes(part));
-
-        public void Add(byte[] part) => _parts.Writer.TryWrite(part);
-
-        public void End() => _parts.Writer.Complete();
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            if (!await _parts.Reader.WaitToReadAsync(cancellationToken) || !_parts.Reader.TryRead(out var part)) return 0;
-            part.CopyTo(buffer);
-            return part.Length;
-        }
-
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-        public override void Flush() => throw new NotSupportedException();
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

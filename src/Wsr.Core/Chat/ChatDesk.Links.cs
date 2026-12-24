@@ -91,7 +91,7 @@ public sealed partial class ChatDesk
         {
             if (_world.TwitchClient.Length == 0) link.Tell(Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.");
             else if (_twitch is null) link.Tell(Health.Attention, "Sign in to Twitch first.");
-            else link.Run(new TwitchChat(_world.Web, _twitch, chat.TwitchChannel.Trim().TrimStart('@', '#'), link, _world.Time));
+            else link.Run(new TwitchChat(_world.Web, _twitch, chat.TwitchChannel, link, _world.Time));
         });
         Follow(ChatPlatform.YouTube, chat.YouTube, $"{chat.YouTubeChannel}/{Changes(YouTubeChat.Secret)}/{Changes(YouTubeChat.KeySecret)}", link =>
         {

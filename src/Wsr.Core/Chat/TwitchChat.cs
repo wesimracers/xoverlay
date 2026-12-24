@@ -10,19 +10,27 @@ namespace Wsr.Core.Chat;
 /// The chat of one Twitch channel. Twitch talks over a live line on which we must stay silent; everything we want goes
 /// through ordinary calls. What was written while the line was down is lost, and the feed says so.
 /// </summary>
-/// <param name="channel">Login name of the channel, empty = the driver's own.</param>
-internal sealed class TwitchChat(IWeb web, TwitchAccount account, string channel, IChatSink to, TimeProvider time) : IChatSource
+/// <param name="where">Name or link of the channel, empty = the driver's own.</param>
+internal sealed class TwitchChat(IWeb web, TwitchAccount account, string where, IChatSink to, TimeProvider time) : IChatSource
 {
     private const string Address = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
     private const double GapWorthAWord = 5;
     private static readonly string[] Events = ["channel.chat.message", "channel.chat.notification", "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear"];
+    private readonly string _channel = NameIn(where);
     private string _room = "", _roomName = "";
     private long _checkedAt, _lostAt;
-
 
     public int LongestFor(ChatTarget target) => 500;
 
     public Task RunAsync(CancellationToken stop) => Line.HoldAsync("Twitch", TalkAsync, to.Tell, time, stop);
+
+    /// <summary>"name", "@name", "#name" or the link of the channel.</summary>
+    public static string NameIn(string text)
+    {
+        const string site = "twitch.tv/";
+        if (text.IndexOf(site, StringComparison.OrdinalIgnoreCase) is >= 0 and var at) text = text[(at + site.Length)..];
+        return new string([.. text.Trim().TrimStart('@', '#').TakeWhile(letter => char.IsAsciiLetterOrDigit(letter) || letter == '_')]);
+    }
 
     private sealed record Connection(ILiveSocket Socket, string Session, double Patience);
 
@@ -64,15 +72,15 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string channel
 
     private async Task FindRoomAsync(CancellationToken stop)
     {
-        if (channel.Length == 0 || channel.Equals(account.Name, StringComparison.OrdinalIgnoreCase))
+        if (_channel.Length == 0 || _channel.Equals(account.Name, StringComparison.OrdinalIgnoreCase))
         {
             (_room, _roomName) = (account.UserId, account.Name);
             return;
         }
-        var (status, answer) = await account.GetAsync($"users?login={Uri.EscapeDataString(channel)}", stop).ConfigureAwait(false);
+        var (status, answer) = await account.GetAsync($"users?login={_channel}", stop).ConfigureAwait(false);
         if (status is not (200 or 400)) throw new WebFault(WebFaultKind.Other, $"Twitch did not answer the question for a channel ({status}).");
         var found = answer.Items("data").FirstOrDefault();
-        if (found.Text("id").Length == 0) throw new ChatException($"There is no Twitch channel \"{channel}\". Is the name right?");
+        if (found.Text("id").Length == 0) throw new ChatException($"There is no Twitch channel \"{_channel}\". Is the name right?");
         (_room, _roomName) = (found.Text("id"), found.Text("login"));
     }
 
@@ -148,14 +156,21 @@ internal sealed class TwitchChat(IWeb web, TwitchAccount account, string channel
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var target) || target.Scheme != "wss" || !target.Host.EndsWith(".twitch.tv", StringComparison.Ordinal)) throw new WebFault(WebFaultKind.Other, "Twitch sent us to a strange address.");
         var next = await ConnectAsync(address, stop).ConfigureAwait(false);
+        var moved = time.GetTimestamp();
         try
         {
-            while (await old.Socket.NextAsync(1, time, stop).ConfigureAwait(false) is { Kind: LiveMessageKind.Text } rest)
+            // Not for longer than two seconds: in a busy chat the old line never gets quiet, and everything comes on both.
+            while (time.GetElapsedTime(moved).TotalSeconds < 2 && await old.Socket.NextAsync(1, time, stop).ConfigureAwait(false) is { Kind: LiveMessageKind.Text } rest)
                 if (Json.Parse(rest.Data.Span) is var json && json.Get("metadata").Text("message_type") == "notification") Take(json);
         }
         catch (WebFault)
         {
             // Silent for a second: nothing is left on it.
+        }
+        catch
+        {
+            await next.Socket.DisposeAsync().ConfigureAwait(false);
+            throw;
         }
         await old.Socket.DisposeAsync().ConfigureAwait(false);
         return next;

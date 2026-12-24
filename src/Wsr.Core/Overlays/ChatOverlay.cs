@@ -22,13 +22,14 @@ public sealed class ChatOverlay : Overlay
         var chat = context.Chat;
         var bottom = Answer(chat, style, list);
         if (chat.Lines.Count == 0) list.Text(new Box(0, 0, list.Width, bottom), ReferenceEquals(chat, ChatPanel.Empty) ? "Switch on a chat on the chat page" : "No messages yet", style.Value, style.Theme.Off, TextAlign.Center);
-        for (var i = chat.Lines.Count - 1; i >= 0 && bottom > 0; i--) bottom = Message(chat.Lines[i], style, list, bottom);
+        for (var i = chat.Lines.Count - 1; i >= 0; i--)
+            if (!TryMessage(chat.Lines[i], style, list, ref bottom)) return;
     }
 
     private static int LineHeight(SizedFont font) => (int)MathF.Round(font.Size * 1.3f);
 
-    /// <summary>Draws one message so that it ends at <paramref name="bottom"/>, and returns where it begins.</summary>
-    private static int Message(ChatLine line, OverlayStyle style, DisplayList list, int bottom)
+    /// <summary>Draws one message above <paramref name="bottom"/> and moves that up. False when it does not fit: half a line helps nobody.</summary>
+    private static bool TryMessage(ChatLine line, OverlayStyle style, DisplayList list, ref int bottom)
     {
         var theme = style.Theme;
         var height = LineHeight(style.Value);
@@ -37,7 +38,7 @@ public sealed class ChatOverlay : Overlay
         {
             "Twitch" => ("TW", Rgba.Rgb(0xB9A3FF)), "YouTube" => ("YT", Rgba.Rgb(0xFF9A8F)), "Discord" => ("DC", Rgba.Rgb(0x9DB4FF)), _ => ("", theme.Off),
         };
-        var textLeft = left + (sign.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure("DC")) + style.Unit + (style.Unit / 2));
+        var textLeft = left + (sign.Length == 0 ? 0 : Wide(style.Label, "TW") + (2 * style.Unit));
         var room = list.Width - (2 * style.Unit) - textLeft;
         var name = line.Author.Length == 0 ? 0 : Math.Min(room / 2, Wide(style.ValueBold, line.Author) + (2 * style.Unit));
         var place = line.Channel.Length == 0 ? 0 : Math.Min(room / 4, Wide(style.Label, line.Channel) + (2 * style.Unit));
@@ -45,6 +46,7 @@ public sealed class ChatOverlay : Overlay
         var first = Cut(text, style.Value, room - name - place);
         var rows = first < text.Length ? MostRows : 1;
         var top = bottom - (rows * height) - style.Unit;
+        if (top < 0) return false;
         var block = new Box(0, top, list.Width, bottom - top);
         if (line.Target) list.Fill(block, theme.Mine);
         if (line.Highlight) list.Fill(new Box(0, top + 1, style.BarWidth, block.Height - 2), theme.Caution);
@@ -55,7 +57,8 @@ public sealed class ChatOverlay : Overlay
         var color = sign.Length == 0 ? theme.Off : line.Mine ? theme.Label : line.Highlight || line.Target ? theme.Key : theme.Text;
         list.Text(new Box(textLeft + name + place, y, room - name - place, height), text[..first], style.Value, color);
         if (rows > 1) list.Text(new Box(textLeft, y + height, room, height), text[first..].TrimStart(), style.Value, color);
-        return top;
+        bottom = top;
+        return true;
     }
 
     /// <summary>The part below the line: who gets the answer, the draft, and what happened. Returns where it begins.</summary>
@@ -67,7 +70,11 @@ public sealed class ChatOverlay : Overlay
         Span<int> noteRows = stackalloc int[2], draftRows = stackalloc int[MostDraftRows];
         var notes = Rows(chat.Note, style.Label, room, noteRows);
         var drafts = Rows(chat.Draft, style.Value, room, draftRows);
-        var height = (3 * style.Unit) + small + (drafts * large) + (notes * small);
+        // In a small panel the person stays and the rest gives way.
+        while (Height() > list.Height && drafts + notes > 0)
+            if (notes > 0) notes--;
+            else drafts--;
+        var height = Height();
         var top = list.Height - height;
         list.Fill(new Box(0, top, list.Width, height), theme.PanelAlt);
         list.Fill(new Box(0, top, list.Width, Math.Max(1, style.Unit / 4)), theme.Line);
@@ -80,6 +87,8 @@ public sealed class ChatOverlay : Overlay
         y = Draw(chat.Draft, draftRows[..drafts], style.Value, theme.Key, large);
         Draw(chat.Note, noteRows[..notes], style.Label, theme.Label, small);
         return top;
+
+        int Height() => (3 * style.Unit) + small + (drafts * large) + (notes * small);
 
         int Draw(ReadOnlySpan<char> text, ReadOnlySpan<int> ends, SizedFont font, Rgba color, int row)
         {

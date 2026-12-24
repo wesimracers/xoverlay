@@ -17,7 +17,11 @@ namespace Wsr.App.Host;
 /// <param name="Ears">Asked for every recording: who writes down what the driver says, and with which model. Null = nobody can.</param>
 /// <param name="Speaker">One of its own: the engineer must never wait behind a chat message.</param>
 /// <param name="EngineerBusy">The engineer talks, listens or is about to: the chat is quiet. Any thread.</param>
-internal sealed record ChatSound(IMicrophone Microphone, Func<EngineerSettings, (ISpeechToText Ears, string Model)?> Ears, ILocalVoice Voice, ISpeaker Speaker, Func<bool> EngineerBusy);
+internal sealed record ChatSound(IMicrophone Microphone, Func<EngineerSettings, (ISpeechToText Ears, string Model)?> Ears, ILocalVoice Voice, ISpeaker Speaker, Func<bool> EngineerBusy)
+{
+    /// <summary>Quieter than the engineer, so that the driver knows at once who it is.</summary>
+    public void Prepare(EngineerSettings engineer) => Speaker.Configure(engineer.Speaker, engineer.Volume * 0.75f, radio: false);
+}
 
 /// <summary>Race chat, heart rate and stream marks as one part of the app. All the thinking is in <see cref="ChatDesk"/>; this lends it internet, screen and sound.</summary>
 internal sealed class ChatService : IAppService
@@ -33,7 +37,7 @@ internal sealed class ChatService : IAppService
             Web = web, Secrets = secrets, Folder = folder, OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)),
             ShowPanel = panel => overlays.Context.Chat = panel, ShowHeart = rate => overlays.Context.Heart = rate,
             ShowNotice = text => overlays.Context.Notice = new Notice(text, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency),
-            Ears = sound is null ? null : new Ears(sound, () => _settings.Engineer), Voice = sound is null ? null : new Voice(sound, () => _settings.Engineer),
+            Ears = sound is null ? null : new ChatEars(sound, () => _settings.Engineer), Voice = sound is null ? null : new ChatVoice(sound, () => _settings.Engineer),
         });
         app.Offer<IChatDesk>(_desk);
         loop.Watch(_desk.Watch);
@@ -62,123 +66,128 @@ internal sealed class ChatService : IAppService
     public bool Handle(AppCommand command) => _desk.Do(command);
 
     public void Dispose() => _desk.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+}
 
-    /// <summary>A Windows voice, quieter than the engineer and, where there is a choice, another one. It stops the moment he has something to say.</summary>
-    private sealed class Voice(ChatSound sound, Func<EngineerSettings> settings) : IChatVoice
+/// <summary>A Windows voice and, where there is a choice, another one than the engineer's. It stops the moment he has something to say.</summary>
+internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings) : IChatVoice
+{
+    private const int LookEvery = 100;
+
+    public async Task<bool> SayAsync(string text, CancellationToken stop)
     {
-        private const float Quieter = 0.75f;
-        private const int LookEvery = 100;
-
-        public async Task<bool> SayAsync(string text, CancellationToken stop)
+        if (sound.EngineerBusy()) return false;
+        var engineer = settings();
+        sound.Prepare(engineer);
+        using var talk = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var givingWay = GiveWayAsync(talk);
+        var done = false;
+        try
         {
-            if (sound.EngineerBusy()) return false;
-            var engineer = settings();
-            sound.Speaker.Configure(engineer.Speaker, engineer.Volume * Quieter, radio: false);
-            using var talk = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            var givingWay = GiveWayAsync(talk);
-            var done = false;
-            try
-            {
-                await foreach (var piece in sound.Voice.SpeakAsync(text, "", VoiceFor(engineer.Language), engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
-                await sound.Speaker.WhenSilentAsync(talk.Token).ConfigureAwait(false);
-                done = !talk.IsCancellationRequested;
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            finally
-            {
-                if (!done) sound.Speaker.Stop();
-                await talk.CancelAsync().ConfigureAwait(false);
-                await givingWay.ConfigureAwait(false);
-            }
-            return done;
+            await foreach (var piece in sound.Voice.SpeakAsync(text, "", VoiceFor(engineer.Language), engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
+            await sound.Speaker.WhenSilentAsync(talk.Token).ConfigureAwait(false);
+            done = !talk.IsCancellationRequested;
         }
-
-        private async Task GiveWayAsync(CancellationTokenSource talk)
+        catch (OperationCanceledException)
         {
-            while (!talk.IsCancellationRequested)
-            {
-                if (sound.EngineerBusy()) await talk.CancelAsync().ConfigureAwait(false);
-                else await Task.Delay(LookEvery, talk.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            }
         }
-
-        /// <summary>The last one for the language, because the engineer takes the first.</summary>
-        private string VoiceFor(string language) =>
-            (sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language)) ?? sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language[..2])))?.Name ?? "";
-
-        private static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase));
+        finally
+        {
+            if (!done) sound.Speaker.Stop();
+            await talk.CancelAsync().ConfigureAwait(false);
+            await givingWay.ConfigureAwait(false);
+        }
+        return done;
     }
 
-    /// <summary>The ears of the engineer, for one answer. Only the driver's own voice goes to the service, never the chat.</summary>
-    private sealed class Ears(ChatSound sound, Func<EngineerSettings> settings) : IChatEars
+    private async Task GiveWayAsync(CancellationTokenSource talk)
     {
-        public Task<IChatRecording> ListenAsync(CancellationToken stop)
+        while (!talk.IsCancellationRequested)
         {
-            var engineer = settings();
-            if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. Choose who listens on the engineer page.");
-            try
-            {
-                return Task.FromResult<IChatRecording>(new Recording(sound.Microphone, ears, model, engineer));
-            }
-            catch (Exception error) when (error is not ChatException)
-            {
-                Log.Error("microphone for the chat", error);
-                throw new ChatException("The microphone cannot be opened. Is it plugged in, and may apps use it (Windows Settings, Privacy, Microphone)?");
-            }
+            if (sound.EngineerBusy()) await talk.CancelAsync().ConfigureAwait(false);
+            else await Task.Delay(LookEvery, talk.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
-    /// <summary>Keeps the sound from the first moment on, also while the line to the service is still being opened: people start to talk at once.</summary>
-    private sealed class Recording : IChatRecording
+    /// <summary>The last one for the language, because the engineer takes the first.</summary>
+    private string VoiceFor(string language) =>
+        (sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language)) ?? sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language[..2])))?.Name ?? "";
+
+    private static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>The ears of the engineer, for one answer. Only the driver's own voice goes to the service, never the chat.</summary>
+internal sealed class ChatEars(ChatSound sound, Func<EngineerSettings> settings) : IChatEars
+{
+    public Task<IChatRecording> ListenAsync(CancellationToken stop)
     {
-        private readonly Channel<byte[]> _sound = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-        private readonly CancellationTokenSource _stop = new();
-        private readonly IDisposable _microphone;
-        private readonly Task<ISpeechToTextSession> _heard;
-
-        public Recording(IMicrophone microphone, ISpeechToText ears, string model, EngineerSettings engineer)
+        var engineer = settings();
+        if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. Choose who listens on the engineer page.");
+        try
         {
-            _microphone = microphone.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
-            _heard = HearAsync(ears, model, engineer.Language);
+            sound.Prepare(engineer);
+            return Task.FromResult<IChatRecording>(new ChatRecording(sound, ears, model, engineer));
         }
-
-        private async Task<ISpeechToTextSession> HearAsync(ISpeechToText ears, string model, string language)
+        catch (Exception error) when (error is not ChatException)
         {
-            var session = await ears.OpenAsync(model, language, [], _stop.Token).ConfigureAwait(false);
-            await foreach (var piece in _sound.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false)) session.Send(piece);
-            return session;
+            Log.Error("microphone for the chat", error);
+            throw new ChatException("The microphone cannot be opened. Is it plugged in, and may apps use it (Windows Settings, Privacy, Microphone)?");
         }
+    }
+}
 
-        public async Task<string> FinishAsync(CancellationToken stop)
+/// <summary>Keeps the sound from the first moment on, also while the line to the service is still being opened: people start to talk at once.</summary>
+internal sealed class ChatRecording : IChatRecording
+{
+    private readonly Channel<byte[]> _sound = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    private readonly CancellationTokenSource _stop = new();
+    private readonly ISpeaker _speaker;
+    private readonly IDisposable _microphone;
+    private readonly Task<ISpeechToTextSession> _heard;
+
+    /// <summary>The click tells a driver who cannot look that the microphone is open.</summary>
+    public ChatRecording(ChatSound sound, ISpeechToText ears, string model, EngineerSettings engineer)
+    {
+        _speaker = sound.Speaker;
+        _microphone = sound.Microphone.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
+        _speaker.Click(down: true);
+        _heard = HearAsync(ears, model, engineer.Language);
+    }
+
+    private async Task<ISpeechToTextSession> HearAsync(ISpeechToText ears, string model, string language)
+    {
+        var session = await ears.OpenAsync(model, language, [], _stop.Token).ConfigureAwait(false);
+        await foreach (var piece in _sound.Reader.ReadAllAsync().ConfigureAwait(false)) session.Send(piece);
+        return session;
+    }
+
+    public async Task<string> FinishAsync(CancellationToken stop)
+    {
+        _microphone.Dispose();
+        _speaker.Click(down: false);
+        _sound.Writer.TryComplete();
+        try
         {
-            _microphone.Dispose();
-            _sound.Writer.TryComplete();
-            try
+            var session = await _heard.WaitAsync(stop).ConfigureAwait(false);
+            return await session.FinishAsync(stop).ConfigureAwait(false);
+        }
+        catch (AiException error)
+        {
+            throw new ChatException(error.Error.Kind switch
             {
-                var session = await _heard.WaitAsync(stop).ConfigureAwait(false);
-                return await session.FinishAsync(stop).ConfigureAwait(false);
-            }
-            catch (AiException error)
-            {
-                throw new ChatException(error.Error.Kind switch
-                {
-                    AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
-                    AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
-                    _ => "The service that listens did not answer. Please try again.",
-                });
-            }
+                AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
+                AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
+                _ => "The service that listens did not answer. Please try again.",
+            });
         }
+    }
 
-        public async ValueTask DisposeAsync()
-        {
-            _microphone.Dispose();
-            _sound.Writer.TryComplete();
-            await _stop.CancelAsync().ConfigureAwait(false);
-            await ((Task)_heard).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            if (_heard.IsCompletedSuccessfully) await _heard.Result.DisposeAsync().ConfigureAwait(false);
-            _stop.Dispose();
-        }
+    public async ValueTask DisposeAsync()
+    {
+        _microphone.Dispose();
+        _sound.Writer.TryComplete();
+        await _stop.CancelAsync().ConfigureAwait(false);
+        await ((Task)_heard).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (_heard.IsCompletedSuccessfully) await _heard.Result.DisposeAsync().ConfigureAwait(false);
+        _stop.Dispose();
     }
 }

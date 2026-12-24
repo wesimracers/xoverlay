@@ -181,6 +181,27 @@ public sealed class ChatTwitchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_old_line_does_not_keep_us()
+    {
+        var old = Prepare();
+        var (_, run) = Start();
+        await _time.Until(() => _to.State.StartsWith("Good", StringComparison.Ordinal));
+        var next = _web.Live(Line);
+        next.Arrive(Welcome);
+        next.Arrive(Message("new", "on the new one"));
+        old.Arrive($$"""{"metadata":{"message_type":"session_reconnect"},"payload":{"session":{"reconnect_url":"{{Line}}?id=2"} } }""");
+        var number = 0;
+        await _time.Until(() =>
+        {
+            old.Arrive(Message($"old {number++}", "still on the old one"));
+            return _to.Messages.Any(message => message.Id == "new");
+        });
+        Assert.True(old.Disposed);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task A_strange_address_is_not_followed()
     {
         var line = Prepare();
@@ -211,6 +232,12 @@ public sealed class ChatTwitchTests : IDisposable
     }
 
     [Theory]
+    [InlineData("", "")]
+    [InlineData(" @Some_Driver ", "Some_Driver")]
+    [InlineData("https://www.twitch.tv/some_driver/videos?filter=all", "some_driver")]
+    public void A_channel_may_be_a_name_or_a_link(string text, string name) => Assert.Equal(name, TwitchChat.NameIn(text));
+
+    [Theory]
     [InlineData(200, """{"data":[{"message_id":"9","is_sent":true,"drop_reason":null}]}""", SendOutcome.Sent, "")]
     [InlineData(200, """{"data":[{"message_id":"","is_sent":false,"drop_reason":{"code":"slow_mode","message":"x"}}]}""", SendOutcome.Refused, "slow mode, wait a little")]
     [InlineData(200, """{"data":[{"message_id":"","is_sent":false,"drop_reason":{"code":"something_new","message":"x"}}]}""", SendOutcome.Refused, "Twitch or a moderator did not want it")]
@@ -236,10 +263,10 @@ public sealed class ChatTwitchTests : IDisposable
         foreach (var (minutes, checks) in new[] { (59, 1), (2, 2), (4, 2), (2, 3), (50, 3) })
         {
             _time.Set(_time.GetUtcNow().AddMinutes(minutes));
-            line.Arrive(Message($"at {_time.Seconds}", "alive"));
-            var arrived = _to.Messages.Count;
-            await _time.Until(() => _to.Messages.Count > arrived, step: 0);
-            await Task.Delay(2);
+            // The check comes between two messages, so after the second it is done.
+            line.Arrive(Message($"{_time.Seconds} a", "alive"));
+            line.Arrive(Message($"{_time.Seconds} b", "alive"));
+            await _time.Until(() => _to.Messages.LastOrDefault()?.Id == $"{_time.Seconds} b", step: 0);
             Assert.Equal(checks, _web.Calls.Count(call => call.Address == Validate));
         }
         Assert.False(line.Disposed);

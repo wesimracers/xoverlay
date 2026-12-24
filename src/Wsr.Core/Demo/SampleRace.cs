@@ -17,7 +17,8 @@ public static class SampleRace
         return new OverlayContext(race) { Heart = new HeartRate(142, race.Now), Chat = Chat };
     }
 
-    private static readonly ChatPanel Chat = new(
+    /// <summary>A few invented messages and an answer that waits for the second press.</summary>
+    public static readonly ChatPanel Chat = new(
     [
         new("Twitch", "", "pitwall_pete", "that was close in the first corner, well saved", false, false),
         new("YouTube", "", "Anna", "\u20AC5.00 Good luck for the last hour!", false, true),

@@ -45,10 +45,11 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     /// <summary>How often to look for a stream that has not begun: often at first, then seldom.</summary>
     private const int EagerLooks = 15;
     private readonly YouTubePlace _place = YouTubePlace.From(where);
+    /// <summary>Only the key is left, which can read but not write.</summary>
+    private volatile bool _loginEnded;
     private string _channelId = "", _video = "", _me = "", _myName = "", _chat = "";
     private int _looks;
     private bool _plain;
-
 
     /// <summary>An answer begins with the name: YouTube knows no replies.</summary>
     public int LongestFor(ChatTarget target) => 200 - Prefix(target).Length;
@@ -65,7 +66,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     {
         try
         {
-            if (login is not null && _me.Length == 0) await AskWhoIAmAsync(stop).ConfigureAwait(false);
+            if (SignedIn is not null && _me.Length == 0) await AskWhoIAmAsync(stop).ConfigureAwait(false);
             var title = await FindAsync(stop).ConfigureAwait(false);
             await ReadAsync(title, stop).ConfigureAwait(false);
         }
@@ -94,8 +95,15 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
 
     private async Task AskWhoIAmAsync(CancellationToken stop)
     {
-        var mine = (await GetAsync("channels?part=id,snippet&mine=true", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault();
-        (_me, _myName) = (mine.Text("id"), mine.Get("snippet").Text("customUrl"));
+        try
+        {
+            var mine = (await GetAsync("channels?part=id,snippet&mine=true", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault();
+            (_me, _myName) = (mine.Text("id"), mine.Get("snippet").Text("customUrl"));
+        }
+        catch (ChatException) when (_loginEnded)
+        {
+            // A key does not know who asks.
+        }
     }
 
     /// <summary>Waits until there is a chat and returns the title of the stream.</summary>
@@ -153,7 +161,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     private async Task ReadAsync(string title, CancellationToken stop)
     {
         title = ChatText.Plain(title, 40);
-        to.Rooms(login is null ? [] : [new ChatRoom(_chat, "YouTube")]);
+        to.Rooms(SignedIn is null ? [] : [new ChatRoom(_chat, "YouTube")]);
         var page = "";
         var broken = 0;
         while (true)
@@ -164,7 +172,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             budget.Spend(YouTubeBudget.PerOpening);
             try
             {
-                page = await OpenAsync(page, () => to.Tell(Health.Good, cycle < 20 ? $"Reads the chat of \"{title}\"." : $"Reads the chat of \"{title}\" every {cycle:F0} seconds, so that YouTube's free limit lasts to the end."), stop).ConfigureAwait(false);
+                page = await OpenAsync(page, () => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{(cycle < 20 ? "." : $" every {cycle:F0} seconds, so that YouTube's free limit lasts to the end.")}{(_loginEnded ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
                 broken = 0;
             }
             catch (IOException) when (++broken < 8)
@@ -240,7 +248,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         };
         return new ChatMessage(ChatPlatform.YouTube, item.Text("id"), _chat)
         {
-            AuthorId = author, Author = who.Text("displayName").TrimStart('@'), Text = text, Spoken = text, Paid = paid, Earlier = earlier, Mine = author == _me,
+            AuthorId = author, Author = who.Text("displayName").TrimStart('@'), Text = text, Spoken = text, Paid = paid, Earlier = earlier, Mine = _me.Length > 0 && author == _me,
             Kind = kind switch { "superChatEvent" or "superStickerEvent" or "giftEvent" => ChatKind.Paid, "textMessageEvent" => ChatKind.Text, _ => ChatKind.Member },
             Role = (who.Flag("isChatOwner") ? ChatRole.Owner : 0) | (who.Flag("isChatModerator") ? ChatRole.Moderator : 0) | (who.Flag("isChatSponsor") ? ChatRole.Member : 0),
             ToMe = _myName.Length > 1 && text.Contains(_myName, StringComparison.OrdinalIgnoreCase),
@@ -279,7 +287,25 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
 
     // ---- calls ----
 
-    private Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => login?.SendAsync(call, stop) ?? web.SendAsync(call with { Headers = [new WebHeader("X-goog-api-key", key)] }, stop);
+    private Login? SignedIn => _loginEnded ? null : login;
+
+    private async Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop)
+    {
+        if (SignedIn is { } signedIn)
+        {
+            try
+            {
+                return await signedIn.SendAsync(call, stop).ConfigureAwait(false);
+            }
+            catch (ChatException) when (key.Length > 0 && where.Length > 0)
+            {
+                // Reading goes on with the key: better than no chat tonight.
+                _loginEnded = true;
+                to.Rooms([]);
+            }
+        }
+        return await web.SendAsync(call with { Headers = [new WebHeader("X-goog-api-key", key)] }, stop).ConfigureAwait(false);
+    }
 
     private async Task<JsonElement> GetAsync(string path, int units, CancellationToken stop)
     {

@@ -27,7 +27,6 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
     private string _session = "", _resumeAt = "", _me = "";
     private long _sequence = -1, _seenAt;
 
-
     /// <summary>Address that brings the bot into a server, empty until it has signed in once.</summary>
     public string Invitation { get; private set; } = "";
 

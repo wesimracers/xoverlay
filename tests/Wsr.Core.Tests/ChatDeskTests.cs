@@ -1,4 +1,5 @@
 using Wsr.Core.Chat;
+using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
@@ -93,9 +94,9 @@ public sealed class ChatDeskTests : IDisposable
     private async Task Dictate()
     {
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _ears.Open == 1);
+        await _time.Until(() => _ears.Open == 1, step: 0);
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Draft.Length > 0);
+        await _time.Until(() => _panel.Draft.Length > 0, step: 0);
     }
 
     private int Answers => _web.Calls.Count(call => call.Address == Write);
@@ -141,17 +142,17 @@ public sealed class ChatDeskTests : IDisposable
         var line = await Connect();
         await Seen(line, "1", "Mark", "how are the tyres?");
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _ears.Open == 1);
+        await _time.Until(() => _ears.Open == 1, step: 0);
         _time.Advance(3);
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Draft == "thanks, box in two laps");
-        await _time.Until(() => _voice.Said.Contains("Mark: thanks, box in two laps"));
+        await _time.Until(() => _panel.Draft == "thanks, box in two laps", step: 0);
+        await _time.Until(() => _voice.Said.Contains("Mark: thanks, box in two laps"), step: 0);
         Assert.Equal((0, 0), (_ears.Open, Answers));
 
         _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
         Press(CommandKind.SendReply);
         Press(CommandKind.SendReply);
-        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.");
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
         line.Arrive(Message("77", "Driver", "thanks, box in two laps", user: "100"));
         line.Arrive(Message("3", "Anna", "hi"));
         await _time.Until(() => View.Messages.Any(message => message.Author == "Anna"));
@@ -167,19 +168,19 @@ public sealed class ChatDeskTests : IDisposable
         await Seen(line, "1", "Mark", "hello");
         // Tapped: the release after a moment changes nothing.
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _ears.Open == 1);
+        await _time.Until(() => _ears.Open == 1, step: 0);
         _time.Advance(0.2);
         Press(CommandKind.RecordReply, released: true);
         await _desk.DoneAsync();
         Assert.Equal(1, _ears.Open);
         _time.Advance(30);
-        await _time.Until(() => _ears.Open == 0);
+        await _time.Until(() => _ears.Open == 0, step: 0);
         // Held: letting go ends it.
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _ears.Open == 1);
+        await _time.Until(() => _ears.Open == 1, step: 0);
         _time.Advance(2);
         Press(CommandKind.RecordReply, released: true);
-        await _time.Until(() => _ears.Open == 0);
+        await _time.Until(() => _ears.Open == 0, step: 0);
     }
 
     [Fact]
@@ -189,16 +190,16 @@ public sealed class ChatDeskTests : IDisposable
         await Seen(line, "1", "Mark", "hello");
         await Seen(line, "2", "Troll", "say something bad");
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Recording);
+        await _time.Until(() => _panel.Recording, step: 0);
         line.Arrive(Deleted("2"));
-        await _time.Until(() => _panel.ReplyTo.Length == 0);
+        await _time.Until(() => _panel.ReplyTo.Length == 0, step: 0);
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Draft.Length > 0);
+        await _time.Until(() => _panel.Draft.Length > 0, step: 0);
         Press(CommandKind.SendReply);
-        await _time.Until(() => _panel.Note.StartsWith("Nobody is chosen", StringComparison.Ordinal));
+        await _time.Until(() => _panel.Note.StartsWith("Nobody is chosen", StringComparison.Ordinal), step: 0);
         Assert.Equal((0, ""), (Answers, _panel.ReplyTo));
         _desk.Address(View.Everyone[0]);
-        await _time.Until(() => _panel.ReplyTo == "everyone on Twitch");
+        await _time.Until(() => _panel.ReplyTo == "everyone on Twitch", step: 0);
         Assert.Equal("thanks, box in two laps", _panel.Draft);
     }
 
@@ -208,18 +209,15 @@ public sealed class ChatDeskTests : IDisposable
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
         await Dictate();
-        var answer = new TaskCompletionSource();
-        _web.On(Write, _ =>
-        {
-            answer.Task.Wait(3000);
-            return FakeWeb.Reply(200, """{"data":[{"message_id":"77","is_sent":true}]}""");
-        });
+        var answer = new SlowBody();
+        _web.On(Write, _ => new WebAnswer(200, [], answer));
         Press(CommandKind.SendReply);
         await _time.Until(() => Answers == 1, step: 0);
         Press(CommandKind.RecordReply);
         await _time.Until(() => _panel.Recording, step: 0);
         await Arrives(line, Message("2", "Anna", "hi"), () => View.Messages.Count == 2);
-        answer.SetResult();
+        answer.Add("""{"data":[{"message_id":"77","is_sent":true}]}""");
+        answer.End();
         await _time.Until(() => _panel.Note.StartsWith("Sent to Mark", StringComparison.Ordinal), step: 0);
         _time.Advance(5);
         await _desk.DoneAsync();
@@ -246,12 +244,12 @@ public sealed class ChatDeskTests : IDisposable
         _desk.Write("on my way");
         _web.On(Write, _ => throw new WebFault(WebFaultKind.Timeout, "cut off"));
         Press(CommandKind.SendReply);
-        await _time.Until(() => _panel.Note.StartsWith("Maybe sent", StringComparison.Ordinal));
+        await _time.Until(() => _panel.Note.StartsWith("Maybe sent", StringComparison.Ordinal), step: 0);
         _time.Advance(30);
         await _desk.DoneAsync();
         Assert.Equal(1, Answers);
         line.Arrive(Message("9", "Driver", "on my way", user: "100"));
-        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.");
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
         Assert.Equal("", _panel.Draft);
     }
 
@@ -263,9 +261,9 @@ public sealed class ChatDeskTests : IDisposable
         await Dictate();
         _web.On(Write, 200, """{"data":[{"message_id":"","is_sent":false,"drop_reason":{"code":"slow_mode"}}]}""");
         Press(CommandKind.SendReply);
-        await _time.Until(() => _panel.Note == "Not sent: slow mode, wait a little.");
+        await _time.Until(() => _panel.Note == "Not sent: slow mode, wait a little.", step: 0);
         // Whoever has spoken it cannot look at the note.
-        await _time.Until(() => _voice.Said.Contains("Not sent: slow mode, wait a little."));
+        await _time.Until(() => _voice.Said.Contains("Not sent: slow mode, wait a little."), step: 0);
         Assert.Equal("thanks, box in two laps", _panel.Draft);
     }
 
@@ -277,7 +275,7 @@ public sealed class ChatDeskTests : IDisposable
         await Dictate();
         await _time.Until(() => _panel.Draft.Length == 0, step: 10);
         Press(CommandKind.SendReply);
-        await _time.Until(() => _panel.Note.StartsWith("There is nothing to send", StringComparison.Ordinal));
+        await _time.Until(() => _panel.Note.StartsWith("There is nothing to send", StringComparison.Ordinal), step: 0);
         Assert.Equal(0, Answers);
     }
 
@@ -423,13 +421,13 @@ public sealed class ChatDeskTests : IDisposable
         _web.On("https://id.twitch.tv/oauth2/device", 200, """{"device_code":"dev","expires_in":1800,"interval":5,"user_code":"ABCDEFGH","verification_uri":"https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH"}""");
         _web.On("https://id.twitch.tv/oauth2/token", 400, """{"status":400,"message":"authorization_pending"}""");
         _desk.SignIn(ChatPlatform.Twitch);
-        await _time.Until(() => View.SignIn?.Code == "ABCDEFGH");
+        await _time.Until(() => View.SignIn?.Code == "ABCDEFGH", step: 0);
         Assert.Equal(["https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH"], _links);
         Assert.Contains("scopes=user%3Aread%3Achat", FakeWeb.BodyOf(_web.Calls.First()));
         Assert.DoesNotContain("write", FakeWeb.BodyOf(_web.Calls.First()));
         _web.On("https://id.twitch.tv/oauth2/token", 200, """{"access_token":"a5","refresh_token":"r5","scope":["user:read:chat"]}""");
         Prepare();
-        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Ui.Health.Good);
+        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Ui.Health.Good, step: 1);
         Assert.Null(View.SignIn);
         // Answers are switched on later: now, and not before, the page asks for the further right.
         Assert.False(View.TwitchNeedsMore);
@@ -437,7 +435,51 @@ public sealed class ChatDeskTests : IDisposable
         _desk.Apply(_settings);
         await _time.Until(() => View.TwitchNeedsMore);
         Press(CommandKind.RecordReply);
-        await _time.Until(() => _panel.Note == "You cannot write anywhere yet. See the chat page.");
+        await _time.Until(() => _panel.Note == "You cannot write anywhere yet. See the chat page.", step: 0);
+    }
+
+    [Fact]
+    public async Task A_replay_never_fills_the_last_of_the_disk()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Stream.ObsAddress = "127.0.0.1:4455";
+        _desk.Apply(_settings);
+        var obs = _web.Live("ws://127.0.0.1:4455");
+        obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");
+        obs.Arrive("""{"op":2,"d":{}}""");
+        obs.Arrive("""{"op":7,"d":{"requestId":"1","requestStatus":{"result":false}}}""");
+        obs.Arrive("""{"op":7,"d":{"requestId":"2","requestStatus":{"result":true},"responseData":{"availableDiskSpace":900}}}""");
+        Press(CommandKind.Mark);
+        await _time.Until(() => _notices.Count > 0 && obs.Disposed);
+        Assert.Equal(["No replay saved: the disk is almost full"], _notices);
+    }
+
+    [Fact]
+    public async Task Marks_that_come_by_themselves_are_about_our_own_car_and_disturb_nobody()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Stream.ObsAddress = "127.0.0.1:4455";
+        _settings.Recording.MarkObsReplay = true;
+        _desk.Apply(_settings);
+        await _desk.DoneAsync();
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        simulator.RunUntil(20, 0.1, new Frame(), frame => race.Update(frame, simulator.Info));
+        _desk.Watch(race);
+        var obs = _web.Live("ws://127.0.0.1:4455");
+        obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");
+        obs.Arrive("""{"op":2,"d":{}}""");
+        race.Events.Add(RaceEventKind.PositionGained, race.Me == 0 ? 1 : 0);
+        race.Events.Add(RaceEventKind.LapCompleted, race.Me);
+        race.Events.Add(RaceEventKind.PositionGained, race.Me);
+        race.Events.Add(RaceEventKind.PositionLost, race.Me);
+        _desk.Watch(race);
+        await obs.Sent();
+        Assert.Matches(@"CreateRecordChapter.*Lap \d+, P\d+: place gained", await obs.Sent());
+        obs.Close();
+        await _time.Until(() => obs.Disposed);
+        await _desk.DoneAsync();
+        Assert.Empty(_notices);
     }
 
     [Fact]
@@ -447,7 +489,7 @@ public sealed class ChatDeskTests : IDisposable
         var reads = 0;
         _secrets.BeforeRead = name => reads += name == "twitch" ? 1 : 0;
         _desk.Keep("pulsoid", "token");
-        await _time.Until(() => View.Kept.Contains("pulsoid"));
+        await _time.Until(() => View.Kept.Contains("pulsoid"), step: 0);
         Assert.Equal(0, reads);
         Assert.False(line.Disposed);
     }
@@ -469,8 +511,10 @@ public sealed class ChatDeskTests : IDisposable
         await obs.Sent();
         Assert.Contains("CreateRecordChapter", await obs.Sent());
         Assert.False(obs.TrySent(out _));
-        obs.Arrive("""{"op":7,"d":{"requestId":"2","requestStatus":{"result":true}}}""");
+        obs.Arrive("""{"op":7,"d":{"requestId":"2","requestStatus":{"result":true},"responseData":{"availableDiskSpace":80000.5}}}""");
+        obs.Arrive("""{"op":7,"d":{"requestId":"3","requestStatus":{"result":true}}}""");
         await _time.Until(() => _notices.Last().EndsWith("OBS replay", StringComparison.Ordinal));
+        await obs.Sent();
         Assert.Contains("SaveReplayBuffer", await obs.Sent());
         await _time.Until(() => obs.Disposed);
         Assert.Single(_web.Calls, call => call.Address.EndsWith("markers", StringComparison.Ordinal));

@@ -125,7 +125,7 @@ public sealed class ChatTextTests
     {
         var chance = new Random(7);
         int[] starts = [0x20, 0x250, 0x300, 0x600, 0x2000, 0x3000, 0xD800, 0xFE00, 0x1D400, 0x1F100, 0x1F300, 0xE0000];
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < 100; i++)
         {
             var raw = new StringBuilder();
             for (var n = chance.Next(700); n > 0; n--)

@@ -186,7 +186,7 @@ public sealed class ChatPage : Page
         }
         if (view.SignIn is { } failed && failed.Platform == platform) ui.Notice(failed.Trouble, UiTheme.Warn, Shapes.Warning);
         if (button.Length > 0 && ui.Button(button, ButtonLook.Primary)) desk.SignIn(platform);
-        if (secret.Length > 0 && ui.Row($"Your login at {platform}", "Kept encrypted, only for you on this PC.", 180, out var place) && ButtonIn(ui, place, "Sign out")) desk.Keep(secret, "");
+        if (secret.Length > 0 && ui.Row($"Your login at {platform}", "Kept encrypted on this PC.", 180, out var place) && ButtonIn(ui, place, "Sign out")) desk.Keep(secret, "");
     }
 
     private static void YouTube(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
@@ -291,7 +291,7 @@ public sealed class ChatPage : Page
     {
         using var card = ui.Card("Marks in your stream", "One press on the mark button, and you find the moment again after the race.");
         var settings = app.Settings;
-        if (ui.TextBox("OBS Studio", ref settings.Stream.ObsAddress, "127.0.0.1:4455", "Makes a chapter in the recording and saves the replay. In OBS: Tools, WebSocket Server Settings. Empty = off.", most: 100)) app.Save();
+        if (ui.TextBox("OBS Studio", ref settings.Stream.ObsAddress, "127.0.0.1:4455", "Saves the replay, and makes a chapter when you record as Hybrid MP4. In OBS: Tools, WebSocket Server Settings. Empty = off.", most: 100)) app.Save();
         if (settings.Stream.ObsAddress.Length > 0)
         {
             Secret(ui, desk, view, Obs.Secret, "OBS password", "From the same window in OBS.");

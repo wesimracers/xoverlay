@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Threading.Channels;
 using Wsr.Core.Chat;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
@@ -59,8 +61,11 @@ internal sealed class FakeTime : TimeProvider
         }
     }
 
-    /// <summary>Lets time pass in steps, and others work in between, until something is true.</summary>
-    public async Task Until(Func<bool> condition, double step = 0.5, int most = 1500)
+    /// <summary>
+    /// Lets others work until something is true, and time pass in small steps. With <paramref name="step"/> 0 the clock stands
+    /// still: right for everything that must happen at once, and exact on a busy machine.
+    /// </summary>
+    public async Task Until(Func<bool> condition, double step = 0.1, int most = 3000)
     {
         for (var i = 0; i < most; i++)
         {
@@ -186,4 +191,34 @@ internal sealed class FakeEars(string understood) : IChatEars
             return default;
         }
     }
+}
+
+/// <summary>An answer that arrives bit by bit.</summary>
+internal sealed class SlowBody : Stream
+{
+    private readonly Channel<byte[]> _parts = Channel.CreateUnbounded<byte[]>();
+
+    public void Add(string part) => Add(Encoding.UTF8.GetBytes(part));
+
+    public void Add(byte[] part) => _parts.Writer.TryWrite(part);
+
+    public void End() => _parts.Writer.Complete();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (!await _parts.Reader.WaitToReadAsync(cancellationToken) || !_parts.Reader.TryRead(out var part)) return 0;
+        part.CopyTo(buffer);
+        return part.Length;
+    }
+
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
