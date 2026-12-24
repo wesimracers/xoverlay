@@ -18,14 +18,13 @@ internal sealed record Wish(string Id, string Text, bool Answer)
 /// so both are found here. Only sound that was asked for is let through: anything else is the rest of an interrupted
 /// answer, or something the model made up.
 /// </summary>
-/// <param name="reading">Makes a clip: a breath between two sentences must not end it.</param>
 /// <param name="emit">Takes sound, words and the end of a speech.</param>
-internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
+internal sealed class LiveSpeech(Action<LiveVoiceEvent> emit)
 {
     /// <summary>Of full scale. Silence is zeros, speech is at least ten times louder than this.</summary>
     private const double Audible = 0.001;
     // In seconds.
-    private const double Pause = 0.7, LongestBreath = 2, NothingArrives = 1.5, OldSpeechOver = 0.2, WithoutWords = 2.5;
+    private const double Pause = 0.7, LongestBreath = 1.5, NothingArrives = 1.5, OldSpeechOver = 0.2, WithoutWords = 2.5;
 
     private readonly List<Wish> _wishes = [];
     private readonly List<byte[]> _pause = [];
@@ -36,10 +35,13 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
     /// <summary>Something that was asked for is being spoken right now.</summary>
     public bool Running { get; private set; }
 
+    /// <summary>This line also sends sound while the model says nothing. Then no sound at all means that the internet stands still.</summary>
+    public bool SendsSilence { get; private set; }
+
     /// <summary>Not everything that was asked for has been spoken.</summary>
     public bool Owes => _wishes.Count > 0;
 
-    /// <summary>Since when somebody is waiting: for the first word, or for the next one after a pause.</summary>
+    /// <summary>Since when somebody is waiting: for the first sound, or for the next one after a pause.</summary>
     public double WaitingSince { get; private set; }
 
     /// <summary>The words of this answer so far. Still complete while its end is reported.</summary>
@@ -47,6 +49,8 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
 
     /// <summary>The model is talking, wanted or not.</summary>
     public bool IsLoud(double now) => now - _lastLoud < Pause;
+
+    public void NewLine() => (SendsSilence, _quiet) = (false, 0);
 
     public void Ask(Wish wish, double now)
     {
@@ -66,10 +70,12 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         if (sound is null || Loudness(sound) < Audible)
         {
             _quiet += seconds;
+            SendsSilence |= _quiet >= 1;
             // The very beginning of a word can be this quiet, so the last piece before it is kept.
             if (!Running) _pause.Clear();
             if (Running || sound is not null) _pause.Add(sound ?? new byte[bytes & ~1]);
-            if (Running && _quiet >= Pause && (!reading || _quiet >= LongestBreath || HasLastWords)) End(now);
+            // A breath between two sentences does not end it, and the last word may still be on its way.
+            if (Running && _quiet >= Pause && (_quiet >= LongestBreath || HasEverything)) End();
             return true;
         }
         OpenWhenQuiet(now);
@@ -78,8 +84,7 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         {
             if (Running) _spoken += _quiet;
             Running = true;
-            if (_early.Length > 0) Tell(_early.ToString());
-            _early.Clear();
+            TellEarly();
             // Short pauses belong to the melody. The one at the end is left out, so that the sound card can rest.
             foreach (var quiet in _pause) emit(new LiveSound(quiet));
             emit(new LiveSound(sound));
@@ -105,7 +110,8 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
     /// <summary>What only time can tell.</summary>
     public void Watch(double now)
     {
-        if (Running && now - _lastSound >= NothingArrives) End(now);
+        // Words can also limp so far behind that they come after the end: then nothing is owed after all.
+        if (Running ? now - _lastSound >= NothingArrives : Owes && _spoken > 0 && _early.Length > 0 && now - _lastLoud >= LongestBreath && Owed().Count == 0) End();
         OpenWhenQuiet(now);
         // The gate stays open for a moment after the last word, in case that was only a long breath.
         if (_open && !Owes && !Running && now - _lastLoud >= WithoutWords) Forget();
@@ -127,7 +133,7 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
     /// </summary>
     public List<Wish> Owed()
     {
-        var heard = WordsOf(Text).ToList();
+        var heard = WordsOf($"{_said}{_early}").ToList();
         if (heard.Count == 0 && _spoken > 0) return [];
         var owed = _wishes.Where(wish => wish.Words.Count(heard.Remove) * 2 < wish.Words.Length).ToList();
         foreach (var wish in owed.ToArray())
@@ -142,9 +148,9 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
     public static string[] WordsOf(string text) =>
         [.. text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(word => string.Concat(word.Where(char.IsLetterOrDigit)).ToLowerInvariant()).Where(word => word.Length > 0)];
 
-    private bool HasLastWords => _wishes is [.., var last] && WordsOf(Text).TakeLast(3).Intersect(last.Words.TakeLast(2)).Any();
+    private bool HasEverything => !Owes || (WordsOf(Text).LastOrDefault() == _wishes[^1].Words.LastOrDefault() && Owed().Count == 0);
 
-    private void OpenWhenQuiet(double now) => _open |= Owes && (_quiet >= OldSpeechOver || !IsLoud(now));
+    private void OpenWhenQuiet(double now) => _open |= Owes && (_quiet >= OldSpeechOver || (!SendsSilence && !IsLoud(now)));
 
     private void Tell(string words)
     {
@@ -152,10 +158,17 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         emit(new LiveSaid(words));
     }
 
-    private void End(double now)
+    private void TellEarly()
     {
-        (Running, WaitingSince, _wordless) = (false, now, 0);
+        if (_early.Length > 0) Tell(_early.ToString());
+        _early.Clear();
+    }
+
+    private void End()
+    {
+        (Running, WaitingSince, _wordless) = (false, _lastLoud, 0);
         _pause.Clear();
+        TellEarly();
         if (Owed().Count == 0)
         {
             _wishes.Clear();

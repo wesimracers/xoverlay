@@ -103,6 +103,16 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         return (await Next<LiveQuestion>()).Id;
     }
 
+    /// <summary>Lets the time pass until the app calls the service again, but slowly: after a few seconds without a question it would not want to any more.</summary>
+    private async Task TriesAgain()
+    {
+        for (var steps = 0; steps < 20 && _service.NobodyCalls; steps++)
+        {
+            _clock.Advance(0.2);
+            for (var waits = 0; waits < 20 && _service.NobodyCalls; waits++) await Task.Delay(1);
+        }
+    }
+
     private async Task<T> Next<T>() where T : LiveVoiceEvent
     {
         T? found = null;
@@ -338,7 +348,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     {
         Start();
         await Connect();
-        await Speaks(0.3, loudness: 0);
+        await Speaks(1.2, loudness: 0);
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
         await Pass(1, talking: true);
         await _line.Hears("do not stop");
@@ -372,8 +382,8 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     {
         Start();
         await Connect();
+        await Speaks(1.2, loudness: 0);
         var id = await Asks("how is my fuel");
-        await Speaks(0.3, loudness: 0);
         await _talk.SayAsync("Fuel is fine until lap thirty.", id, default);
         await _line.Says("Fuel is fine");
         await Speaks(1);
@@ -461,11 +471,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         for (var tries = 0; tries < 2; tries++)
         {
             (await _service.Line()).Refuse(429, """{"error":{"type":"rate_limit_error","code":"slow_down"}}""");
-            await FakeLine.Soon(() =>
-            {
-                _clock.Advance(Step);
-                return !_service.NobodyCalls;
-            });
+            await TriesAgain();
         }
         await Connect(talking: true);
         await Pass(1, talking: true);
@@ -482,12 +488,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         for (var tries = 0; tries < 3; tries++)
         {
             (await _service.Line()).LetIn.SetException(new WebFault(WebFaultKind.NoConnection, "no net"));
-            if (tries < 2)
-                await FakeLine.Soon(() =>
-                {
-                    _clock.Advance(Step);
-                    return !_service.NobodyCalls;
-                });
+            if (tries < 2) await TriesAgain();
         }
         Assert.Equal(AiErrorKind.Network, (await Next<LiveFailed>()).Error.Kind);
         for (var i = 0; i < 1000; i++) _clock.Advance(Step);
@@ -645,20 +646,45 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.SayAsync("Box on lap thirty.", id, default);
         await _line.Says("Fuel is fine.");
         await Speaks(0.8);
-        await Speaks(0.4, loudness: 0);
+        await Speaks(1, loudness: 0);
         await _line.Says(" Box on lap");
         await Speaks(0.5);
-        // A long breath: one speech ends, but the text is not complete, so the gate stays open.
-        await Speaks(1, loudness: 0);
+        // So long that it looks like the end, but a word is still missing.
+        await Speaks(1.8, loudness: 0);
         await _line.Says(" thirty.");
         await Speaks(0.4);
         await Speaks(1, loudness: 0);
         var delivered = await Delivered();
         var ends = delivered.Select((happened, place) => (happened, place)).Where(one => one.happened is LiveSilent).Select(one => one.place).ToArray();
         Assert.Equal(2, ends.Length);
-        Assert.Equal(1.7, delivered[..ends[0]].OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
+        Assert.Equal(2.3, delivered[..ends[0]].OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
         Assert.Equal(0.4, delivered[ends[0]..].OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
         Assert.Equal("Fuel is fine. Box on lap thirty.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
+    }
+
+    [Fact]
+    public async Task Words_that_limp_behind_their_sound_do_not_make_it_repeat_itself()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await _talk.SayAsync("Fuel is fine until lap thirty.", id, default);
+        await Speaks(1.5);
+        await Speaks(1, loudness: 0);
+        await _line.Says("Fuel is fine until lap thirty.");
+        await Speaks(0.2, loudness: 0);
+        var delivered = await Delivered();
+        Assert.Equal("Fuel is fine until lap thirty.", Assert.IsType<LiveSaid>(delivered[^2]).Delta);
+        Assert.IsType<LiveSilent>(delivered[^1]);
+
+        await _talk.SayAsync("And the tyres are good.", id, default);
+        await _line.Says("And");
+        await Speaks(1.2);
+        await Speaks(1.8, loudness: 0);
+        await _line.Says(" the tyres are good.");
+        await Speaks(6, loudness: 0);
+        Assert.Empty(_line.Appended("instructions"));
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveFailed);
     }
 
     [Fact]
@@ -722,6 +748,9 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         var sound = new byte[ring.Head - from];
         Assert.True(sound.Length > 19 * 48_000);
         ring.Read(from, sound);
-        for (var i = 0; i < sound.Length; i++) Assert.Equal((byte)((from + i) % 251), sound[i]);
+        var wrong = 0;
+        for (var i = 0; i < sound.Length; i++)
+            if (sound[i] != (byte)((from + i) % 251)) wrong++;
+        Assert.Equal(0, wrong);
     }
 }

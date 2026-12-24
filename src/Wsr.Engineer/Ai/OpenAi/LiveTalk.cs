@@ -18,7 +18,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     /// <summary>The last words come a little after the sound: so long after the model has handed the question over, or when it has not.</summary>
     private const double LateWords = 0.25, LateWordsAlone = 0.8;
     private const double NothingHeard = 2.5, NoStart = 2.5;
-    /// <summary>So long after the last sign of life, words may still be on their way, or never come.</summary>
+    /// <summary>Without any sign of life: words may still be on their way, or never come.</summary>
     private const double Stuck = 0.5, Dead = 1.5;
     /// <summary>Facts from the race are old after this time, and so is the patience of the driver.</summary>
     private const double TooOld = 6, TooOldForReading = 12, TooLong = 15;
@@ -80,7 +80,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     public LiveTalk(GptLiveVoice voice, LiveVoiceRequest request, bool reading, TimeProvider clock)
     {
         (_voice, _request, _reading, _clock, _born, _ring) = (voice, request, reading, clock, clock.GetTimestamp(), voice.TakeRing());
-        _speech = new LiveSpeech(reading, Emit);
+        _speech = new LiveSpeech(Emit);
         // Builds the line at once, the driver is about to talk.
         _expected = 10;
         _beat = clock.CreateTimer(_ => Post(Beat), null, TimeSpan.Zero, TimeSpan.FromSeconds(LiveLine.Step));
@@ -184,7 +184,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
             Feed(line, now);
             WarnBeforeTheEnd(line);
             // The connection itself notices this only after minutes.
-            if (line.Stuck >= Dead && IsNeeded(now)) LoseLine(line, now);
+            if (StandsStill(line, Dead) && IsNeeded(now)) LoseLine(line, now);
         }
         WatchQuestion(now);
         WatchSpeech(now);
@@ -219,6 +219,9 @@ internal sealed class LiveTalk : ILiveVoiceSession
         _ = BuildLineAsync(GptLiveVoice.Start(_request, _reading, _turns));
     }
 
+    /// <summary>Only a line that also sends silence shows this.</summary>
+    private bool StandsStill(LiveLine line, double since) => _speech.SendsSilence && line.Quiet >= since;
+
     private bool IsNeeded(double now) => _down || _speech.Owes || _question is { Asked: false } || now < _expected;
 
     private async Task BuildLineAsync(ReadOnlyMemory<byte> start)
@@ -251,6 +254,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     private void LineBuilt(LiveLine line, double now)
     {
         (_line, _building, _failures, _warned, _lineSince, _fedUntil, _credit) = (line, false, 0, false, now, now, MostAtOnce);
+        _speech.NewLine();
         line.Listen(news => Post(at => Arrived(line, news, at)));
         _sent = _ring.Head;
         if (_question is { } question)
@@ -409,7 +413,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     {
         if (_question is not { Asked: false } question || _down) return;
         // The line has not heard all of it yet, or its words are on the way.
-        if (_line is not null && (_sent < _ring.Head || _line.Stuck >= Stuck)) question.Changed = now;
+        if (_line is not null && (_sent < _ring.Head || StandsStill(_line, Stuck))) question.Changed = now;
         var waited = now - question.Changed;
         if (now - question.Released >= TooLong) GiveUpQuestion(_noLine);
         else if (_line is not { } line)
