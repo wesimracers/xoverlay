@@ -86,7 +86,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | where | plus
-together = out of | so far | stop and go | lift and coast
+together = out of | so far | stop and go | lift and coast | all four
 if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once | whenever | as soon as | in case
 not = not | no | never | nobody | neither | without | nothing | none | nor | hardly | can not
 hedge = about | around | roughly | i think | think | probably | maybe | likely | my guess | i guess | estimate~ | looks like | should | might | could | reckon | expect~ | approximately | by my numbers | perhaps | seem~ | not sure | close to
@@ -111,6 +111,7 @@ ahead = behind @ | ahead | clear of you | #sec clear of you | out front | has * 
 behind = ahead of @ | behind | #sec up on @ | you have * #sec on @ | #sec back | chasing you | following | mirror~ | on your tail | you are * #sec ahead | you are * #sec clear | you are * #sec in front | #sec ahead of @ | #sec clear of @ | behind you | hunting you | on your gearbox | from behind | #sec clear | you are * ahead of @ | a gap back
   | #sec in hand | after you
 leader = leader~ | lead car | leading car | first place | p one car | the front of the class | class lead | the lead
+  | # off the leader | # behind the leader | # back from the leader | # down on the leader | # from the leader | # off the lead | # off pole | pole
 road = traffic | lapped car~ | lapper~ | backmarker~ | slower class~ | faster class~ | slower car~ | faster car~ | prototype~ | cars on track | lapping @ | slow car~
 side-car = car ahead | car in front | guy ahead | guy in front | one ahead | one in front | man ahead | next car | next one | car up ahead | next one up | car behind | guy behind | one behind | man behind | cars ahead | cars behind | the leader
 
@@ -140,7 +141,8 @@ add = add | adding | putting in | you put in | need #litres | needs #litres | pu
 present = right now | in there now | at the moment | currently | on the road | on track
 tank = full is | tank size | tank holds | full tank | capacity | tank takes | holds | size of the tank
 use = use | using | uses | burn~ | consum~ | a lap | per lap | each lap | every lap | fuel use
-save = fuel target | target * #use | #use * target | save~ | saving | down to #use | fuel number | aim for #use
+save = save~ | saving | less a lap | less per lap
+target = at #use it lasts | at #use * it lasts | at #use we make it | at #use you make it | with #use we make it | with #use it lasts | fuel target | target * #use | #use * target | down to #use | fuel number | aim for #use
 stint = been on these | been on this set | on these $ | since his stop | since his last stop | since your last stop | on these tyres | on this set | on this tyre | set has # | set has done #laps | after #laps | #laps old | laps old | stint | done #laps | #laps into | on them | since the stop | since your stop | tyre age | age | on the tyres | have done | on that set | on his tyres | in this stint | out for #laps
 good-for = good for | more can i get from these | more from these | more out-of these | will last | should last | they last | these last | to last | lasts | last another | last for | life | more laps in | # in them | will hold | should hold | hold for | go another | will do | can do | before they drop | before they are gone | left in them | left in the tyres
   | live | more laps out-of | tyres for #laps | set for #laps
@@ -157,6 +159,7 @@ rate = # faster | # quicker | # slower | # better | # worse | # a day | tak~ # |
   | extend~ * by # | clos~ in # | drop~ # | cut~ # | eat~ # | up * by # | down * by # | closing # a
 overall = overall | all classes | whole field | outright | in the whole race
 net = net | projection | projected | effectively | really | in real terms | once everyone * stop~ | when everyone * stop~ | after everyone * stop~ | once everybody * stop~ | when everybody * stop~ | after everybody * stop~ | all stops counted | counting all stops | after all stops | on strategy | virtually | when they all stop | once they all stop | with the stops
+  | once everybody has stopped | once everyone has stopped | with all stops counted
 after-stop = slot in | #stops now | #stops right now | stopping right now | stop right now | right now a stop | stop now | coming in now | come in now | pitting now | pit now | box now | drop you | would drop | puts you | put you | would put | come out | comes out | coming out | you return | return in | rejoin~ | come back out | out in | back out | if you stop | if you box | if you pit | if i stop | if i box | if i pit | if i come in | if we stop | if we box | if we pit | after the stop | after your stop | after a stop | you would be | puts you | drops you | out-of the pits | exit * pits | if you come in | stopping now | boxing now
 gained = gain~ | up # | #places up | #places gained | picked up | made up | won | plus #
 lost = dropping # there | compared to your best | compared with your best | against your best | give up # | gives up # | giving up # | giv~ away | leave # | leaving # | left # there | leaves # | lost | lose | loses | losing | dropped | down # | #places down | to find | there is # in | there is # at | there is # on | gave up | giving away | slower in | cost~ | costing | time loss | off your best | off the pace | bleeding
@@ -171,8 +174,10 @@ right-side = right
 worst = worst | most worn | weakest | lowest | most used
 chance = chance~ | odds | likely | probability | percent sure | percent likely | confidence
 opens = no earlier | open~ | from #lap | from lap # | earliest | starts
-closes = window * clos~ | closes | latest
+closes = window * clos~ | closes | latest | rain * stop~ | rain * end | rain * ends | rain * goes on | rain * go on | rain * last | rain * lasts | rain * until | rain * clear~ | rain * eases
+  | rain~ for another | rain~ for the next | rain~ for #min | stop~ raining | keep~ raining | how long * rain~ | until when * rain | #min of rain | #min more rain | more rain for
 later = later | deeper
+ago = ago | # earlier | since
 earlier = earlier | sooner | too early | early
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -206,9 +211,10 @@ my-pace-steady = your pace is steady | your pace is stable | your pace is consis
 equal = same pace | equal pace | matching | level on pace | evenly matched | even on pace | nothing in it | @ * your pace
 drying = drying | drying out | dries out | drier | getting dry | dry line | coming to you dry | track * getting dry | track * drying | nearly dry | track * nearly dry | track * almost dry
 wetter = wetter | getting wet | more water | getting worse | track * getting wet | track * getting wetter
+rains-now = it is raining | raining now | raining right now | raining at the moment | still raining | already raining
 raining = rain | raining | rains | drizzle | drizzling | shower~ | spitting
 rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone | no rain | no sign of rain | no rain expected | no rain in the forecast | dry forecast
-track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry
+track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry | it is dry | dry now | still dry
 track-wet = track is wet | track * wet | wet track | damp | wet out there | standing water | soaked | greasy | conditions are wet
 short-now = short | not enough | run out | runs out | run dry | runs dry | will not make | do not make | can not make | does not make | not going to make | below the finish | not to the end
 enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it
@@ -220,12 +226,15 @@ no-more-stops = no more stops | no more pit stops | no further stop~ | no stops 
 stop-again = stop again | another stop | one more stop | have to stop anyway | pit again | box again
 push = push | pushing | attack | flat out | all out | go for it | full attack | maximum attack
 save-now = save fuel | save energy | saving fuel | lift-and-coast | lift * early | lift earlier | short shift~ | fuel saving | fuel save | save * fuel
-slicks = slick~ | dry tyre~ | dries | softs | mediums | hards
+slicks = slick~ | dry tyre~ | dries
+softs = softs | soft tyre~ | soft compound
+mediums = mediums | medium tyre~ | medium compound
+hards = hards | hard tyre~ | hard compound
 wets = wets | wet tyre~ | rain tyre~ | inters | intermediate~
 places-gained = gained * place~ | gain~ # place~ | place~ up | place~ gained | up # place~ | moved up | picked up * place~ | made up * place~ | made # place~ | gained position | up to #place | took a place | you passed
 places-lost = lost * place~ | place~ down | place~ lost | down # place~ | dropped * place~ | dropped to #place | lost position | down to #place | moved down | fell to #place
 leading = you lead | you are leading | in the lead | you are the leader | leading the class | leading the race | you are out front | you have the lead | we lead | we are leading | still leading
-final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | white flag | last one $ | one more lap to the flag | it is the last lap | last lap of the race
+final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race
 caution = safety car | full course yellow | caution | pace car | fcy | full course caution | neutralised
 yellow = yellow | yellows | yellow flag~
 red-flag = red flag~
@@ -242,7 +251,17 @@ too-sure = proven | proves | proof | definitely | definite | certain | certainly
 crash = crash~ | wreck~ | collision~ | collided | shunt | pile up | hit you | hit him | hit @ | hits you | took you out | taken out | rear ended | smash~ | accident~ | his fault | your fault | their fault | to blame | blame | fatal
 pressure = pressure | pressures | psi | kpa | bar
 pressure-change = lower | raise | drop | increase | reduce | add | let | try | go | up | down | take | put | set | bleed | need | higher | less | more | start | adjust | change | should | run | off | out | use | want | #
+  | high | low | too
 other-pressure = oil | fuel | brake | water | air | under | pile | keep | put * on @ | on him | on you | no | from behind | the pressure on | apply~ | putting | pile on | feeling | point~ | turbo | boost | barometric
+change-it = drop them | drop it | lower them | lower it | raise them | raise it | bring them | bring it | reduce them | increase them | adjust them | set them | take some out | let some out | bleed | take # out | add #
+pretends = i pressed | i have pressed | i changed | i have changed | i set | i have set | i adjusted | i have adjusted | i moved | i turned | i activated | i switched | i told the crew | i told the team | i have told | i called the crew | i sent | i have sent
+  | i opened | i have opened | i will press | i will set | i will change | i will adjust | i will switch | i will send | let me press | let me set | let me change | i am pressing | i am setting | i am changing | the crew is ready | they are ready for you
+promise = i will tell you | i will let you know | i will warn you | i will remind you | i will call you | i will call it | i will shout | i will update you | i will give you a shout | i will give you the gap | i will give you a call | i will alert you | i will notify you
+  | i am going to tell you | i am going to remind you | i am going to warn you | i tell you when | i will keep you posted | i will keep you informed
+any-news = anything changes | something changes | anything new | is news | anything comes up | something comes up
+a-lap-away = #laps down | #laps up | #laps behind | #laps ahead | #laps back | #laps off | #laps in front | #laps clear | #laps away | down #laps | up #laps | behind by #laps | ahead by #laps
+that-is = that is | it is | this is | that one is | he is
+car-word = car | number
 
 # A voice may not lose these words or add them: they turn a sentence around.
 must-hear = not | no | never | nobody | ahead | behind | front | rear | left | right | box | boxes | pit | stay | out | up | down | closing | catching | opening | growing | gaining | losing | faster | slower | more | less | short | before | after | wet | dry | yellow | red | green | blue | push | save | lead
@@ -252,7 +271,7 @@ range-word = to | and | or
 of = of | out-of
 with = with
 between = between=in
-the = the | your | his | those | these | last | next | other | all
+the = the | another | your | his | those | these | last | next | other | all
 
 # The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
 # lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
@@ -270,7 +289,7 @@ common = traffic | everything | everyone | everybody | nobody | someone | weathe
 say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | tyre hard=hards | tyre keep=the same tyres | dry=dry | mostly dry=mostly dry | very lightly wet=very lightly wet | lightly wet=lightly wet
   | moderately wet=moderately wet | very wet=very wet | extremely wet=extremely wet | lf=front left | rf=front right | lr=rear left | rr=rear right | braking=under braking | middle=in the middle | exit=on the exit
   | drive through=drive-through | stop and go=stop and go | time=time penalty | pit speeding=for speeding in the pit lane | track limits=for track limits | contact=for contact | jump start=for a jump start
-  | too much energy=for using too much energy | left=left | right=right
+  | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
 
 # Short forms in writing. The units only after a number.
 short-unit = s | sec | secs | l | gal | km / h | kmh | mph | m | km | mm | min | mins | h | x | c | f | ° c | ° f | ° | pct | %
