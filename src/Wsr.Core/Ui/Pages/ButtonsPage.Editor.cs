@@ -354,7 +354,7 @@ public sealed partial class ButtonsPage
     private void DrawLayerChoice(ButtonAction action, InputId input)
     {
         if (_ui.Segments("Second jobs", ref action.Kind, [(ActionKind.ShiftHold, "While held"), (ActionKind.ShiftToggle, "On and off")])) Keep();
-        if (Enumerable.Range(1, ButtonSettings.MaxLayer).Any(IsBrought) && _ui.Segments("Layer", ref action.Layer, [(1, "1"), (2, "2"), (3, "3")], "Buttons with the same number bring the same second jobs.")) Keep();
+        if (Enumerable.Range(1, ButtonSettings.MaxLayer).Any(IsBrought) && _ui.Segments("Which ones", ref action.Layer, [(1, "1"), (2, "2"), (3, "3")], "Buttons with the same number bring the same second jobs.")) Keep();
         _ui.Paragraph(action.Kind == ActionKind.ShiftHold
             ? $"While you hold {ButtonWords.NameOf(input)}, other buttons do their second job. Those without one keep their normal job."
             : $"Press {ButtonWords.NameOf(input)} once and other buttons do their second job. Press it again and all is normal.", UiTheme.Soft);
@@ -376,7 +376,7 @@ public sealed partial class ButtonsPage
             _ => JobsOf(line).Exists(other => other.When == Trigger.DoublePress) ? "Comes a quarter of a second later, because pressing it twice does something else." : "",
         });
         var layers = _place.Always ? [] : Enumerable.Range(1, ButtonSettings.MaxLayer).Where(layer => line.Layer == layer || IsBrought(layer)).ToArray();
-        if (layers.Length > 0) changed |= _ui.Choice("Layer", ref line.Layer, [(0, "Always, this is its normal job"), .. layers.Select(layer => (layer, LayerName(layer)))]);
+        if (layers.Length > 0) changed |= _ui.Choice("With another button", ref line.Layer, [(0, "Always, this is its normal job"), .. layers.Select(layer => (layer, LayerName(layer)))]);
         if (line.Action.Kind == ActionKind.SendKeys && line.When != Trigger.Release && !input.IsNotch) changed |= _ui.Toggle("Only a short press", ref line.Action.Tap, "For switches and knobs that keep their button down. Off: the key stays down as long as the button.");
         if (input.Kind != InputKind.Controller) changed |= _ui.Toggle($"Keep {(input.Kind == InputKind.Key ? "the key" : "the click")} from other programs", ref line.Block,
             input.Kind == InputKind.Mouse ? "While this is on, Windows asks this app about every move of the mouse." : "Off: the key also does what it always did.");

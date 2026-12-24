@@ -65,25 +65,29 @@ public sealed class WebPagesTests
     public async Task Viewers_cannot_tell_how_much_fuel_the_driver_has(Sim game)
     {
         var script = DemoScript.Busy with { Sim = game, Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 5)], Player = 2 };
-        var letters = new List<string>[2];
-        for (var tank = 0; tank < 2; tank++)
+        // The clock of this PC is on one of the pictures: when its minute changes on the way, only the second look says something.
+        var (full, light) = (await LettersAsync(false), await LettersAsync(true));
+        if (!full.SequenceEqual(light)) (full, light) = (await LettersAsync(false), await LettersAsync(true));
+        Assert.Equal(full, light);
+
+        async Task<List<string>> LettersAsync(bool isLight)
         {
             var race = new RaceState(NoKnowledge.Instance);
             var simulator = new RaceSimulator(script);
             simulator.RunUntil(330, 1 / 5.0, new Frame(), frame =>
             {
-                if (tank == 1) SaveFuel(frame.Player);
+                if (isLight) SaveFuel(frame.Player);
                 race.Update(frame, simulator.Info);
             });
-            letters[tank] = [];
+            var letters = new List<string>();
             foreach (var overlay in AllOverlays.Create())
             {
                 if (overlay.Spec.Audience == Audience.DriverOnly) continue;
                 using var stage = new WebStage(new StreamSettings { HideStrategy = true, Page = Showing(overlay) }, new OverlayContext(race), overlay);
-                letters[tank].Add(await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}")));
+                letters.Add(await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}")));
             }
+            return letters;
         }
-        Assert.Equal(letters[0], letters[1]);
 
         static void SaveFuel(PlayerSample player)
         {
