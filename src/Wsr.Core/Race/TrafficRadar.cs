@@ -28,10 +28,8 @@ public struct TrafficItem
     public float Metres;
     /// <summary>Seconds until they are side by side, NaN when they will not meet within a minute.</summary>
     public float MeetsIn;
-    /// <summary>Place on the lap where they meet, NaN when unknown.</summary>
+    /// <summary>Place on the lap where they meet, NaN when unknown. To show or say it: <see cref="TrackModel.PlaceAt"/>.</summary>
     public float MeetsAt;
-    /// <summary>Corner number of that place, 0 when on a straight or unknown.</summary>
-    public int MeetsCorner;
     /// <summary>The place may be named: it is less than eight seconds away, and forecasts like this one have been right often enough. That of a car that stands is known.</summary>
     public bool PlaceSure;
     public HazardKind Hazard;
@@ -196,8 +194,7 @@ public sealed class TrafficRadar : RaceModule
         group.Mixed |= !Race.SameClass(group.Car, car);
     }
 
-    private void Forecast(ref TrafficItem item, float seconds, float place, bool sure) =>
-        (item.MeetsIn, item.MeetsAt, item.MeetsCorner, item.PlaceSure) = (seconds, place, Race.Track.CornerAt(place)?.Number ?? 0, sure);
+    private static void Forecast(ref TrafficItem item, float seconds, float place, bool sure) => (item.MeetsIn, item.MeetsAt, item.PlaceSure) = (seconds, place, sure);
 
     private void FindHazards(int me)
     {
@@ -336,10 +333,11 @@ public sealed class TrafficRadar : RaceModule
             // Who stands does not come. Who slows down for the player still does.
             var pace = Slower(car, Window);
             if (pace > Standing) continue;
-            var seconds = Race.Curves.Seconds(car, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
+            var place = Frame.Cars[car].LapFraction;
+            var way = mine.LapFraction - place;
+            var seconds = pace > SlowUntil ? Meetings.Usual(car, place, way - MathF.Floor(way)) * pace : Race.Curves.Seconds(car, place, mine.LapFraction).Value;
             // Nobody knows how fast it is: about as fast as the player.
-            if (float.IsNaN(seconds)) seconds = Race.Curves.Seconds(me, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
-            if (pace > SlowUntil) seconds *= pace;
+            if (float.IsNaN(seconds)) seconds = Race.Curves.Seconds(me, place, mine.LapFraction).Value;
             RejoinGap = float.MinNumber(RejoinGap, Math.Max(0, seconds - (float)(Frame.SessionTime - Frame.Cars[car].SeenAt)));
         }
     }

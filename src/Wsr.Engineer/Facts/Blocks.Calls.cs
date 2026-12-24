@@ -166,7 +166,7 @@ internal sealed partial class Blocks
         if (!HasMe || (since.Kind == RaceEventKind.None ? LastOf(RaceEventKind.PitEntered, race.Me) : since) is not { } from) return;
         var place = from.Kind == RaceEventKind.PitEntered || from.Car != race.Me ? float.NaN : from.Before;
         var (ahead, behind) = (NextInClass(race.Me, -1), NextInClass(race.Me, 1));
-        var number = BeforeOldest;
+        var number = race.Events.LastNumber - HowFarBack;
         while (race.Events.TryNext(ref number, out var next))
         {
             if (next.Clock < from.Clock) continue;
@@ -185,14 +185,13 @@ internal sealed partial class Blocks
         }
     }
 
-    /// <summary>The log keeps the newest 1024 events. Its numbers go on from session to session.</summary>
-    private long BeforeOldest => Math.Max(0, race.Events.LastNumber - 1024);
+    private const int HowFarBack = 1024;
 
     /// <summary>The newest event of a kind in this session.</summary>
     private RaceEvent? LastOf(RaceEventKind kind, int car)
     {
         RaceEvent? last = null;
-        var number = BeforeOldest;
+        var number = race.Events.LastNumber - HowFarBack;
         while (race.Events.TryNext(ref number, out var next))
         {
             if (next.Kind == RaceEventKind.SessionStarted) last = null;

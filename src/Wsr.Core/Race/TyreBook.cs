@@ -25,9 +25,10 @@ public sealed partial class TyreBook : RaceModule
     private TyreNote _note = new();
     private KnowledgeKey? _key;
     private KnowledgeKey _classKey;
-    private int _me = -1, _tyresFrom = -1, _laps, _readLap = -1, _track;
+    private int _me = -1, _tyresFrom = -1, _laps, _track;
     private char _mark;
-    private double _distance, _readAt = double.NaN;
+    /// <summary>Laps driven in this session, and the distance and clock at which temperature and wear were measured last.</summary>
+    private double _distance, _readFrom, _readAt;
     private bool _met, _agingTold;
 
     public TyreBook(RaceState race) : base(race) => Reset();
@@ -61,7 +62,7 @@ public sealed partial class TyreBook : RaceModule
     /// <summary>Laps on the player's current tyres, -1 when unknown.</summary>
     public int Laps => LapsOf(Race.Me);
     /// <summary>Laps since temperature and wear were last measured, 0 when live, -1 when we have not seen it yet.</summary>
-    public int LapsSinceReading => _readLap < 0 ? -1 : Live ? 0 : Math.Max(0, (int)Math.Floor(_distance) - _readLap);
+    public int LapsSinceReading => double.IsNaN(_readAt) ? -1 : Live ? 0 : Math.Max(0, (int)(_distance - _readFrom));
 
     public override void Reset()
     {
@@ -114,8 +115,8 @@ public sealed partial class TyreBook : RaceModule
 
     private void ForgetOwn(int me)
     {
-        (_me, _tyresFrom, _laps, _readLap, _track, _mark) = (me, -1, 0, -1, 0, TyreMark.Unknown);
-        (_distance, _readAt, _met, _agingTold) = (0, double.NaN, false, false);
+        (_me, _tyresFrom, _laps, _track, _mark) = (me, -1, 0, 0, TyreMark.Unknown);
+        (_distance, _readFrom, _readAt, _met, _agingTold) = (0, 0, double.NaN, false, false);
         foreach (var values in (ReadOnlySpan<float[]>)[_temps, _tread, _atLine, _rates]) Array.Fill(values, float.NaN);
         Array.Fill(_certain, (float.NaN, 0, 0, 0));
         Fade = LapsLeft = Reading.Unknown;
@@ -130,7 +131,7 @@ public sealed partial class TyreBook : RaceModule
 
     // ---- the player's tyres ----
 
-    /// <summary>Lap by lap at the rate of the track as it is now: tread that a wet track has cost does not come back when it dries.</summary>
+    /// <summary>Step by step at the rate of the track as it is now: tread that a wet track has cost does not come back when it dries.</summary>
     private void Drive(double distance)
     {
         for (var wheel = 0; wheel < Wheels; wheel++) _certain[wheel].Lost += (distance - _distance) * _rates[wheel];
@@ -161,7 +162,7 @@ public sealed partial class TyreBook : RaceModule
             _certain[wheel] = (tread, _distance, Race.Now, 0);
         }
         if (!news) return;
-        if (Live || _met) (_readAt, _readLap) = (Race.Now, (int)Math.Floor(_distance));
+        if (Live || _met) (_readAt, _readFrom) = (Race.Now, _distance);
         _met = true;
     }
 
@@ -175,7 +176,7 @@ public sealed partial class TyreBook : RaceModule
         var changed = double.IsNaN(pits.LeftAt) || Race.Pits.TyresChanged == PitService.None ? PitService.AllTyres : Race.Pits.TyresChanged;
         for (var wheel = 0; wheel < Wheels; wheel++)
             if (_tyresFrom < 0) _certain[wheel] = (float.NaN, 0, 0, 0);
-            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, Math.Max(_distance, _tyresFrom), Race.Now, 0);
+            else if ((changed & (PitService)(1 << wheel)) != 0) _certain[wheel] = (1, _distance, Race.Now, 0);
     }
 
     private void FollowLaps(ReadOnlySpan<LapRecord> laps)

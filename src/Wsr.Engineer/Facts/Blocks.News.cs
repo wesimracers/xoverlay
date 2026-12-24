@@ -29,7 +29,7 @@ internal sealed partial class Blocks
         // Places change to and fro while everybody stops, and a fastest lap is old as soon as there is a faster one.
         const double sameStory = 120;
         var told = new List<RaceEvent>(most);
-        for (var at = race.Events.LastNumber - 1; at >= BeforeOldest; at--)
+        for (var at = race.Events.LastNumber - 1; at >= Math.Max(0, race.Events.LastNumber - HowFarBack); at--)
         {
             var number = at;
             if (!race.Events.TryNext(ref number, out var next) || next.Kind == RaceEventKind.SessionStarted || race.Now - next.Clock > seconds) break;

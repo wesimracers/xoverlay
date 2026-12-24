@@ -238,7 +238,7 @@ internal sealed partial class Blocks
     private (float Before, int Changes) ChangesOf(InCarControl control)
     {
         var (before, changes) = (float.NaN, 0);
-        var number = BeforeOldest;
+        var number = race.Events.LastNumber - HowFarBack;
         while (race.Events.TryNext(ref number, out var next))
         {
             if (next.Kind == RaceEventKind.SessionStarted) (before, changes) = (float.NaN, 0);
