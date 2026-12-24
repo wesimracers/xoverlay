@@ -22,7 +22,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -32,7 +32,7 @@ internal static class WholeApp
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         app.Extras.InsertRange(0, [cars, Tested(cars)]);
-        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
+        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
     }
 
     // ---- buttons ----
@@ -171,12 +171,13 @@ internal static class WholeApp
         var memory = new RaceMemory(folder, RunAtOnce.Instance);
         List<Person> people = [new(1001, "Bernhard Keller", "", "10", "GT3", 1, [12, 40]), new(1002, "Eva Silva", "", "17", "GT3", 2, []), .. Enumerable.Range(3, 12).Select(place => new Person(1000 + place, $"Driver {place}", "", $"{place + 20}", "GT3", place, []))];
         foreach (var (days, track, car, place, kind, end) in ((int, string, string, int, SessionKind, SessionEnd)[])
-            [(9, "Road Atlanta", "Porsche 911 GT3 R (992)", 7, SessionKind.Race, SessionEnd.Retired), (3, "Circuit de Spa-Francorchamps", "Acura ARX-06 GTP", 4, SessionKind.Race, SessionEnd.Finished),
-             (2, "Watkins Glen International", "Acura ARX-06 GTP", 3, SessionKind.Qualifying, SessionEnd.Finished), (1, "Watkins Glen International", "Acura ARX-06 GTP", 2, SessionKind.Race, SessionEnd.Finished)])
+            [(9, "Road Atlanta", "Porsche 911 GT3 R (992)", 7, SessionKind.Race, SessionEnd.Retired), (3, "Circuit de Spa-Francorchamps", "Acura ARX-06 GTP", 2, SessionKind.Race, SessionEnd.Finished),
+             (2, "Watkins Glen International", "Acura ARX-06 GTP", 3, SessionKind.Qualifying, SessionEnd.Finished), (1, "Watkins Glen International", "Acura ARX-06 GTP", 4, SessionKind.Race, SessionEnd.Finished)])
             memory.History.Add(new SessionRecord
             {
                 Id = $"2612{24 - days:00}-203015", At = DateTimeOffset.Now.Date.AddDays(-days).AddHours(20.5), Minutes = 164, Sim = Sim.IRacing, Kind = kind, Track = track, TrackKey = track, Car = car, CarPath = car, Class = "GT3", End = end,
                 ClassPlace = place, CarsInClass = 14, StartedFrom = place + 2, Laps = 112, BestLap = 80.418f, Stops = 3, Incidents = 11, Driest = 1, Wettest = 1, HottestTrack = 31, People = people,
+                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null,
             });
         memory.Marks.Set(new DriverMark(Sim.IRacing, 1002, "Eva Silva", "brakes late", DateTimeOffset.Now));
         return memory;
