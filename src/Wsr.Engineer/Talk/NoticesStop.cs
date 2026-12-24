@@ -109,19 +109,7 @@ internal sealed class StopNotice() : Notice("stops")
         else if (Waits is not null) Drop();
     }
 
-    /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres. Those he has made already are only in the plans of before the race.</summary>
-    private static char LetterOf(RaceState race, StopOption plan)
-    {
-        var (letters, made) = (race.Strategy.Letters, StopsMade(race));
-        for (var i = 0; i < letters.Count; i++)
-        {
-            var (letter, agreed) = letters[i];
-            var same = agreed.Stops.Count == made + plan.Stops.Count;
-            for (var stop = 0; same && stop < plan.Stops.Count; stop++) same = TyreMark.KindOf(agreed.Stops[made + stop].Tyres) == TyreMark.KindOf(plan.Stops[stop].Tyres);
-            if (same) return letter;
-        }
-        return '\0';
-    }
+    private static char LetterOf(RaceState race, StopOption plan) => StrategyDesk.LetterOf(plan, race.Strategy.Letters, race.Pits[race.Me].Count);
 
     private static int StopsMade(RaceState race)
     {
@@ -159,8 +147,8 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     private const float WorthChanging = 2;
     private PitOrder? _order;
     private PitDeskState _state;
-    /// <summary>For which stop he has said it, and for which one the driver has said no. By the stops before it.</summary>
-    private int _toldFor, _refusedFor;
+    /// <summary>For which stop he has said it, for which one once more on the way to the box, and for which one the driver has said no. By the stops before it.</summary>
+    private int _toldFor, _remindedFor, _refusedFor;
 
     /// <summary>What was proposed when the game took it: by the time he hears of it other numbers may be right.</summary>
     public FactSheet? Taken { get; private set; }
@@ -171,7 +159,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// <summary>What becomes of his press he must hear.</summary>
     public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1;
 
-    public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
+    public override void Reset() => (_order, _state, _toldFor, _remindedFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1, -1);
 
     /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
     public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
@@ -187,6 +175,12 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
         }
         if (Waits is { Call: "pit.set" or "pit.failed" }) return;
+        // Neither fuel nor tyres on the way to the box: the last moment for one press.
+        if (pits.State == PitDeskState.Waiting && race.Pits.Mine.Step == StopStep.In && race.Pits.NothingOrdered && _remindedFor != race.Pits[race.Me].Stops.Length)
+        {
+            Want(race, "pit.ask", 10, urgency: 0);
+            return;
+        }
         if (!IsRacing(race) || race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
         {
             Drop();
@@ -240,7 +234,12 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             && (tyre < 0 || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
     }
 
-    protected override void Over(RaceState race, Remark remark) => _toldFor = remark.Call is "pit.ask" or "pit.tell" ? race.Pits[race.Me].Stops.Length : _toldFor;
+    protected override void Over(RaceState race, Remark remark)
+    {
+        if (remark.Call is not ("pit.ask" or "pit.tell")) return;
+        _toldFor = race.Pits[race.Me].Stops.Length;
+        if (remark.Urgency == 0) _remindedFor = _toldFor;
+    }
 }
 
 /// <summary>From the pit entry until the car drives again: every word at its second.</summary>
