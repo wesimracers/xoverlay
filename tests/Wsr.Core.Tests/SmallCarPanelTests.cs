@@ -26,9 +26,8 @@ public sealed class SmallCarPanelTests : IDisposable
     {
         var app = new StandInApp { Status = new AppStatus { Sim = Sim.IRacing, Game = "iRacing", Connected = true, CarPath = path, Car = name } };
         var cars = new CarLibrary(OwnFile);
-        app.Extras.InsertRange(0, [cars, WholeApp.Tested(cars, path, name), new ManualShelf(Manuals, cars, _web, () => true, (_, _) => Task.FromResult(_pdf))]);
-        var stage = new Stage(app, [new SetupPage()], height: 1800).Open("Setup");
-        return path.Length > 0 ? stage.Click("Car") : stage;
+        app.Extras.InsertRange(0, [cars, new ManualShelf(Manuals, cars, _web, () => true, (_, _) => Task.FromResult(_pdf))]);
+        return new Stage(app, [new CarPage()], height: 1600).Open("Car");
     }
 
     private static Stage Wait(Stage stage, string text)
@@ -121,7 +120,7 @@ public sealed class SmallCarPanelTests : IDisposable
     public void Before_the_first_car_only_the_file_and_the_manuals_are_there()
     {
         var stage = Open("", "");
-        Assert.True(stage.Shows("Get into a car once"));
+        Assert.True(stage.Shows("Get into a car, and what the app knows about it stands here."));
         Assert.True(stage.Shows("Open my car file"));
         Assert.True(stage.Shows("Look for new manuals once a week"));
         Assert.False(stage.Shows("Add a PDF"));     // for which car?

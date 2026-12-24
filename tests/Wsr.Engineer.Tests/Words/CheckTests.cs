@@ -215,6 +215,58 @@ public sealed class CheckTests
     public void What_the_engineer_must_not_say_is_refused_by_its_reason(string sentence, ProblemKind kind) =>
         Assert.Contains(new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Problems, problem => problem.Kind == kind);
 
+    /// <summary>Costa costs nothing, and a Mr Green waves no flag.</summary>
+    [Theory]
+    [InlineData("Costa")]
+    [InlineData("Green")]
+    [InlineData("Short")]
+    [InlineData("Lead")]
+    [InlineData("Rainer")]
+    [InlineData("Verde")]
+    [InlineData("Seco")]
+    [InlineData("Parada")]
+    [InlineData("Vuelta")]
+    [InlineData("Llueve")]
+    public void A_name_that_is_a_word_is_still_a_name(string name)
+    {
+        var facts = new FactSheet(new Units(true, true), true).Block("me").Word("car", "27").Add("place", 4, FactKind.Place)
+            .Block("behind").Word("car", "41").Name("name", $"J. {name}").Add("gap", 1.2f, FactKind.Seconds, 1).Word("gap_trend", "closing").Word("faster", "him")
+            .Block("fuel").Add("left", 11.5f, FactKind.Laps, 1);
+        foreach (var (language, sentence) in new[]
+        {
+            (Language.English, $"{name} is 1.2 behind and closing."), (Language.English, $"The one behind is {name}, he is quicker."), (Language.Brazil, $"{name} está 1,2 atrás e chegando."),
+            (Language.Portugal, $"O {name} está 1,2 atrás, a aproximar-se."), (Language.Spain, $"{name} está 1,2 por detrás y se acerca."), (Language.LatinAmerica, $"{name} está 1.2 atrás y se acerca."),
+        })
+        {
+            Assert.Equal("", new SentenceCheck(language, facts).Check(sentence).Complaint);
+            Assert.NotEqual("", new SentenceCheck(language, facts).Check(sentence.Replace("1,2", "7,2", StringComparison.Ordinal).Replace("1.2", "7.2", StringComparison.Ordinal).Replace("quicker", "slower", StringComparison.Ordinal)).Complaint);
+        }
+    }
+
+    /// <summary>When rain begins is not when it ends, "it rains" is not "it will", and a small chance is no rain.</summary>
+    [Theory]
+    [InlineData("rain=yes rain_ends_in_min=25",
+        "en The rain stops in 25 minutes.|en It rains for another 25 minutes.|en It's raining.|pt A chuva para em 25 minutos.|pt Ainda chove por 25 minutos.|es La lluvia para en 25 minutos.|es Seguirá lloviendo 25 minutos.",
+        "en Rain in 25 minutes.|en It starts to rain in 25 minutes.|en It's dry now.|pt A chuva chega em 25 minutos.|pt Chove em 25 minutos.|es La lluvia llega en 25 minutos.|es Llueve en 25 minutos.")]
+    [InlineData("rain=no rain_in_min=25 rain_chance_pct=0.6",
+        "en Rain in 25 minutes.|en Rain is coming in 25 minutes, the chance is 60 percent.|en It's not raining.|pt Chove em 25 minutos.|es Llueve en 25 minutos.",
+        "en It's raining.|en The rain stops in 25 minutes.|pt Está chovendo.|pt Está a chover.|pt A chuva para em 25 minutos.|es Está lloviendo.|es Deja de llover en 25 minutos.")]
+    [InlineData("rain=no rain_chance_pct=0.1 forecast_covers_min=25",
+        "en The chance of rain is 10 percent.|pt A chance de chuva é de 10 por cento.|es La probabilidad de lluvia es del 10 por ciento.",
+        "en Rain in 25 minutes.|en Rain is coming.|en It's raining.|pt Vai chover.|pt Chove em 25 minutos.|es Va a llover.")]
+    public void Of_rain_nobody_says_more_than_is_known(string known, string right, string wrong)
+    {
+        var facts = new FactSheet(new Units(true, true), true).Block("weather").Word("track", known.StartsWith("rain=yes", StringComparison.Ordinal) ? "lightly_wet" : "dry");
+        foreach (var fact in known.Split(' ').Select(fact => fact.Split('=')))
+            if (fact[0].EndsWith("_min", StringComparison.Ordinal)) facts.Add(fact[0][..^4], float.Parse(fact[1]) * 60, FactKind.Minutes);
+            else if (fact[0].EndsWith("_pct", StringComparison.Ordinal)) facts.Add(fact[0][..^4], float.Parse(fact[1]), FactKind.Share);
+            else facts.Word(fact[0], fact[1]);
+        foreach (var sentence in right.Split('|')) Assert.Equal("", Check(sentence).Complaint);
+        foreach (var sentence in wrong.Split('|')) Assert.True(Check(sentence).Complaint.Length > 0, sentence);
+
+        Checked Check(string sentence) => new SentenceCheck(Enum.GetValues<Language>().First(language => language.Code().StartsWith(sentence[..2], StringComparison.Ordinal)), facts).Check(sentence[3..]);
+    }
+
     [Fact]
     public void The_complaint_names_the_words_and_the_right_fact()
     {
