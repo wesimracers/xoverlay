@@ -8,8 +8,8 @@ public static class AllOverlays
         new RelativeOverlay(),
         new StrategyOverlay(),
         new MapOverlay(),
-        new RpmOverlay(),
         new EngineerOverlay(),
+        new RpmOverlay(),
         new ChatOverlay(),
         new HeartOverlay(),
     ];
