@@ -17,13 +17,18 @@ internal sealed unsafe class Tray(nint window, uint message) : IDisposable
 
     public nint AppIcon => _icons[(int)TrayLook.Connected];
 
-    public void Show() => Send(Add);
+    /// <summary>Right after Windows has started, the taskbar may not be ready to take it yet.</summary>
+    public bool Visible { get; private set; }
 
+    public void Show() => Visible = Send(Add) || Send(Modify);
+
+    /// <summary>Called about once per second.</summary>
     public void Update(TrayLook look, string tip)
     {
-        if (look == _look && tip == _tip) return;
+        if (look == _look && tip == _tip && Visible) return;
         (_look, _tip) = (look, tip);
-        Send(Modify);
+        if (Visible) Send(Modify);
+        else Show();
     }
 
     /// <summary>A Windows notification. Only for things the user must know while the window is closed, never during a session.</summary>
@@ -45,6 +50,8 @@ internal sealed unsafe class Tray(nint window, uint message) : IDisposable
         User32.GetCursorPos(out var at);
         User32.SetForegroundWindow(window);
         var chosen = User32.TrackPopupMenuEx(menu, returnCommand | noNotify, at.X, at.Y, window, 0);
+        // Without this the next menu would close at once.
+        User32.PostMessage(window, User32.WM_NULL, 0, 0);
         User32.DestroyMenu(menu);
         return chosen;
     }
@@ -56,7 +63,7 @@ internal sealed unsafe class Tray(nint window, uint message) : IDisposable
         return icon;
     }
 
-    private void Send(uint action) => Shell32.NotifyIcon(action, Make());
+    private bool Send(uint action) => Shell32.NotifyIcon(action, Make());
 
     private static void Copy(string text, char* target, int size)
     {

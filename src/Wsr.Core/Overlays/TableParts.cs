@@ -73,12 +73,17 @@ public static class TableParts
         list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
     }
 
-    /// <summary>A number with its trust: "~" in front of estimates, old and unknown ones in grey.</summary>
+    /// <summary>
+    /// A number with its trust: "~" in front of estimates, old and unknown ones in grey. When it is too long for its column it
+    /// is written smaller: without its end it could be taken for another one.
+    /// </summary>
     public static void Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)
     {
         Span<char> buffer = stackalloc char[24];
         if (trust == Trust.Estimated && text.Length < 23) text = Format.With(buffer, '~', text);
-        list.Text(cell, trust == Trust.Unknown ? Format.Missing : text, font ?? style.Value, style.Theme.ForTrust(trust, color), align);
+        font ??= style.Value;
+        if (font.Measure(text) > cell.Width) font = font.Size > style.ValueBold.Size && style.ValueBold.Measure(text) <= cell.Width ? style.ValueBold : style.Label;
+        list.Text(cell, trust == Trust.Unknown ? Format.Missing : text, font, style.Theme.ForTrust(trust, color), align);
     }
 
     /// <summary>First letters of a car maker for the CAR column, from the car's name.</summary>
