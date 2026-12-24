@@ -50,6 +50,9 @@ public sealed partial class Radio
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
+    /// <summary>One of the sentences that need no facts: "radio.no-game".</summary>
+    public void Tell(string call) => Post(() => Go(() => FixedAsync(call)));
+
     private async Task PrepareAsync(Call call)
     {
         _prepared?.Stop.CancelSoon();
@@ -172,6 +175,7 @@ public sealed partial class Radio
     {
         if (_setup.WindowsSpeaks) return ready is not null ? await ready : await _clips.SpareAsync(text, stop);
         if (_clips.Find(text) is { } kept) return kept;
+        if (ready is { IsCompletedSuccessfully: true, Result: { } early }) return early;
         var spare = _clips.SpareAsync(text, stop);
         var own = ready ?? (_setup.Parts.Mouth.Part!.Exact && !_clips.Rests ? _clips.MakeAsync(text, _gone.Token) : null);
         if (own is null) return await spare;

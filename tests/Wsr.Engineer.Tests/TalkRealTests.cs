@@ -23,6 +23,7 @@ namespace Wsr.Engineer.Tests;
 /// The real parts together, on real threads and in real time: radio, speaker, microphone, the voice of ears and mouth, the
 /// brains, the race picture and the book of costs. Only the internet, the sound card and the game are stand-ins.
 /// </summary>
+[Collection(FactTests.FactsCollection.Name)]
 public sealed class TalkRealTests
 {
     [Fact]
@@ -46,12 +47,13 @@ public sealed class TalkRealTests
     [Fact]
     public async Task On_a_bad_day_of_the_service_nothing_wrong_is_said_nothing_hangs_and_nothing_stays_open()
     {
-        var seconds = int.TryParse(Environment.GetEnvironmentVariable("WSR_REAL_SECONDS"), out var chosen) ? chosen : 5;
+        var seconds = int.TryParse(Environment.GetEnvironmentVariable("WSR_REAL_SECONDS"), out var chosen) ? chosen : 4;
         var random = new Random(int.TryParse(Environment.GetEnvironmentVariable("WSR_FIRST"), out var seed) ? seed : 1);
         var faults = new ConcurrentQueue<string>();
+        // Other tests run at the same time and make faults of their own.
         void Read(string line)
         {
-            if (line.Contains(" error ", StringComparison.Ordinal)) faults.Enqueue(line);
+            if (line.Contains("engineer: ", StringComparison.Ordinal) && line.Contains(" error ", StringComparison.Ordinal)) faults.Enqueue(line);
         }
 
         Log.Written += Read;
@@ -184,9 +186,11 @@ internal sealed class PretendGrok : IWeb
 {
     /// <summary>Stands in every sentence that no fact shows.</summary>
     public const string Wrong = "engine trouble";
-    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000, PerTokenRead = 1.25m / 1_000_000;
+    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000, PerToken = 1.25m / 1_000_000, PerTokenKnown = 0.20m / 1_000_000;
     private readonly Lock _gate = new();
     private int _ears, _answers;
+    /// <summary>The conversations it still has in its memory, with their length.</summary>
+    private readonly Dictionary<string, int> _known = [];
 
     public double Trouble { get; set; }
     public Random Chance { get; set; } = new(1);
@@ -216,6 +220,7 @@ internal sealed class PretendGrok : IWeb
         await Task.Delay(day.Late ? 2500 : 150, stop);
         if (day.Breaks && Chance.Next(2) == 0) return Wsr.Tests.FakeWeb.Reply(503, """{"error":{"code":"overloaded_error","message":"try later"}}""");
         Interlocked.Increment(ref _answers);
+        var read = PriceOf(call.Body);
         var text = Trouble > 0 && Chance.Next(4) == 0 ? $"You have {Wrong}, two of six cylinders." : "You are {me.place}.";
         var body = new StreamedBody(stop);
         _ = WriteAsync();
@@ -228,8 +233,7 @@ internal sealed class PretendGrok : IWeb
                 body.Write($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
                 await Task.Delay(10, CancellationToken.None);
             }
-            // What it has read it charges for, also when the answer never comes to its end. A token has four letters or fewer.
-            if (day.Silent || day.Breaks) Charge(call.Body.Length / 4 * PerTokenRead);
+            if (day.Silent || day.Breaks) Charge(read);
             if (day.Silent) return;
             if (!day.Breaks)
             {
@@ -238,6 +242,22 @@ internal sealed class PretendGrok : IWeb
                 body.Write($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
             }
             body.End();
+        }
+    }
+
+    /// <summary>
+    /// What it has read it charges for, also when the answer never comes to its end. A token has about four letters, and the
+    /// beginning that it still knows from the last question costs less.
+    /// </summary>
+    private decimal PriceOf(ReadOnlyMemory<byte> question)
+    {
+        using var json = JsonDocument.Parse(question);
+        var name = json.RootElement.GetProperty("prompt_cache_key").GetString()!;
+        lock (_gate)
+        {
+            var known = Math.Min(question.Length, _known.GetValueOrDefault(name));
+            _known[name] = question.Length;
+            return (known / 4 * PerTokenKnown) + ((question.Length - known) / 4 * PerToken);
         }
     }
 

@@ -15,7 +15,8 @@ internal sealed partial class Blocks
     private static readonly ConcurrentDictionary<string, string[]> Needs = new();
 
     private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call =>
-        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!')).Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
+        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!'))
+                .Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
             .Select(path => path[..path.IndexOf('.', StringComparison.Ordinal)]).Distinct()]);
 
     public void For(string call, in CallSubject subject)
@@ -80,6 +81,8 @@ internal sealed partial class Blocks
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
+        // "He is in the pits" holds for the whole visit.
+        if (call == "rival.pits" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box")) Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
     private void PenaltyFor(string call, in CallSubject subject)
@@ -285,10 +288,11 @@ internal sealed partial class Blocks
             Put("left", left, FactKind.Laps, 1);
         }
         Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane) return;
-        // Whoever cannot do another lap after this one comes in, whatever the plan says.
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        // Whoever cannot do another lap after this one comes in, whatever the plan says. The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
         var rest = 1 - Mine.LapFraction;
-        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest) return;
+        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 
@@ -495,20 +499,21 @@ internal sealed partial class Blocks
     private void Letter()
     {
         Sheet.Block("plan");
-        if (race.Strategy.Plan is not { } plan) return;
+        if (race.Strategy.Plan is not { } plan || !HasMe || race.Pits[race.Me].Count is not (>= 0 and var made)) return;
         foreach (var (letter, agreed) in race.Strategy.Letters)
         {
-            if (!ReferenceEquals(agreed, plan) && !IsSameIdea(agreed, plan)) continue;
+            if (!IsSameIdea(agreed.Stops, made, plan.Stops)) continue;
             Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
             return;
         }
     }
 
-    private static bool IsSameIdea(StopOption one, StopOption other)
+    /// <summary>The plans of before the race hold every stop, the one we follow only those still to come.</summary>
+    private static bool IsSameIdea(IReadOnlyList<PlannedStop> agreed, int made, IReadOnlyList<PlannedStop> left)
     {
-        if (one.Stops.Count != other.Stops.Count) return false;
-        for (var i = 0; i < one.Stops.Count; i++)
-            if (TyreMark.KindOf(one.Stops[i].Tyres) != TyreMark.KindOf(other.Stops[i].Tyres)) return false;
+        if (agreed.Count != made + left.Count) return false;
+        for (var i = 0; i < left.Count; i++)
+            if (TyreMark.KindOf(agreed[made + i].Tyres) != TyreMark.KindOf(left[i].Tyres)) return false;
         return true;
     }
 }

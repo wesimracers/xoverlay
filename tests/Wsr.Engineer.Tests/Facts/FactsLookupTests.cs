@@ -5,6 +5,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests.FactTests;
 
@@ -113,6 +114,66 @@ public sealed class FactsLookupTests
         Assert.Equal(why, sheet.Text("problem.why"));
         Assert.True(sheet.Text("problem.say")!.Length > 10);
         Assert.DoesNotContain(sheet.Facts, fact => !float.IsNaN(fact.Value));
+    }
+
+    /// <summary>Where the time against a rival went: what is told makes up the gap, and nobody can turn lost into won.</summary>
+    [Fact]
+    public void The_bill_against_a_rival_makes_up_the_gap_and_keeps_its_direction()
+    {
+        (Language Language, string Lost, string Won)[] sentences =
+        [
+            (Language.English, "You lost {0} to him there.", "You won {0} there."), (Language.English, "Most of it was lost there, {0}.", "You won {0} back there."),
+            (Language.Brazil, "Você perdeu {0} pra ele assim.", "Você ganhou {0} aí."), (Language.Portugal, "Perdeste {0} para ele assim.", "Ganhaste {0} aí."),
+            (Language.Spain, "Has perdido {0} con él por eso.", "Ahí has ganado {0}."), (Language.LatinAmerica, "Perdiste {0} con él por eso.", "Ahí ganaste {0}."),
+        ];
+        var (lost, won) = (0, 0);
+        foreach (var other in new[] { "leader", "ahead", "behind", "P2", "P8" })
+        {
+            var sheet = Ask("compare_cars", $$"""{"car_a":"me","car_b":"{{other}}","laps":10}""");
+            var bill = sheet.Facts.Where(fact => fact.Path.StartsWith("bill_", StringComparison.Ordinal)).ToList();
+            Assert.True(bill.Count > 1, $"no bill against {other}: {sheet.ToJson()}");
+            var parts = bill.Where(fact => fact is { Kind: FactKind.Seconds, Trust: Trust.Measured }).ToList();
+            var sum = parts.Sum(fact => fact.Path.Contains(".lost_", StringComparison.Ordinal) ? fact.Value : -fact.Value);
+            var isAhead = sheet.Facts.First(fact => fact.Path.EndsWith(".side", StringComparison.Ordinal)).Text == "ahead";
+            if (sheet.Facts.Where(fact => fact.Path.Contains($".gap_after_lap_{bill.First(fact => fact.Kind == FactKind.LapNumber).Value}_", StringComparison.Ordinal)).ToList() is [var after])
+                Assert.InRange(sum - (isAhead ? after.Value : -after.Value), -3, 3);
+            foreach (var part in parts)
+            {
+                var isLost = part.Path.Contains(".lost_", StringComparison.Ordinal);
+                (lost, won) = isLost ? (lost + 1, won) : (lost, won + 1);
+                foreach (var (language, forLost, forWon) in sentences)
+                {
+                    var (right, wrong) = isLost ? (forLost, forWon) : (forWon, forLost);
+                    var path = "{" + part.Path + "}";
+                    Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(right, path)).Complaint);
+                    Assert.True(!new SentenceCheck(language, sheet).Check(string.Format(wrong, path)).Ok, $"{part.Path} is said as: {wrong}");
+                }
+            }
+        }
+        Assert.True(lost > 2 && won > 2, $"{lost} lost, {won} won");
+    }
+
+    [Fact]
+    public void After_the_flag_he_can_still_ask_where_the_race_was_lost()
+    {
+        var play = new FactsRace(Script with { RaceSeconds = 1000 }).To(1300);
+        Assert.True(play.Race.Finish.Finished);
+        var sheet = Ask("compare_cars", """{"car_a":"me","car_b":"leader","laps":10}""", play);
+        Assert.Contains(sheet.Facts, fact => fact.Path.StartsWith("bill_", StringComparison.Ordinal) && fact.Kind == FactKind.Seconds);
+    }
+
+    /// <summary>In a replay the game sends no pedals and no steering. What the lap times of all cars show he hears all the same.</summary>
+    [Fact]
+    public void Without_measurements_of_his_driving_he_hears_where_his_class_is_quicker()
+    {
+        const string everywhere = """{"corner":0}""", inTurn3 = """{"corner":3}""";
+        var play = new FactsRace(Script with { Player = 7 }) { Twist = frame => frame.Player.Clear() }.To(200);
+        Assert.Equal("no_data_yet", Ask("get_driving", inTurn3, play).Text("problem.why"));
+        play.To(1200);
+        var most = Ask("get_driving", everywhere, play);
+        Assert.InRange(most.Value("slower_than_class_1.lost_s_per_lap"), 0.1f, 3);
+        Assert.False(most.Has("corner_1.where"));
+        Assert.Equal("not_measured", Ask("get_driving", inTurn3, play).Text("problem.why"));
     }
 
     [Fact]

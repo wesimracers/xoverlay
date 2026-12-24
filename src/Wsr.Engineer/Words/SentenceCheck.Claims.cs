@@ -23,16 +23,20 @@ public sealed partial class SentenceCheck
 
     /// <param name="before">Who the sentence is about so far.</param>
     /// <param name="saysWho">The driver asked who is quicker: "You, by three tenths."</param>
+    /// <param name="used">The numbers of the sentence so far, with their facts.</param>
     /// <param name="proofs">Takes the facts that show what is claimed.</param>
-    private void CheckClaims(Sentence read, int at, View view, Subject said, Actor before, bool saysWho, List<Fact> proofs, List<Problem> problems)
+    private void CheckClaims(Sentence read, int at, View view, Subject said, Actor before, bool saysWho, List<Use> used, List<Fact> proofs, List<Problem> problems)
     {
         var clause = read.Clauses[at].Items;
+        // "You have lost 33 seconds to him": what was lost is said, and has been checked as a number.
+        var isLostTime = used.Exists(use => use.Start >= clause[0].Start && use.End <= clause[^1].End && use.Entry.Fact.Kind == FactKind.Seconds && (use.Entry.Subject & Meaning.Move) != 0);
         var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
         var claims = ClaimsOf(clause);
         saysWho = saysWho && claims.Count == 0 && FirstActor(clause) != Actor.Nobody;
         if (saysWho) claims.Add(new Found<Claim>(Claim.FasterNow, 0, clause.Count, 1));
         foreach (var (word, from, to, _) in claims)
         {
+            if (isLostTime && word is Claim.Gaining or Claim.Losing) continue;
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
@@ -69,8 +73,8 @@ public sealed partial class SentenceCheck
     private List<Found<Claim>> ClaimsOf(List<Item> clause)
     {
         var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
-        return Longest(clause, _lexicon.Claims, null).FindAll(claim => claim.Meaning != Claim.None && !subjects.Exists(match => match.To - match.From > claim.To - claim.From && match.From <= claim.From && match.To >= claim.To
-            && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0));
+        return Longest(clause, _lexicon.Claims, null).FindAll(claim => claim.Meaning != Claim.None && !subjects.Exists(match => match.To - match.From > claim.To - claim.From
+            && match.From <= claim.From && match.To >= claim.To && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0));
     }
 
     private bool Proves(Claim claim, Subject cars) => _facts.Entries.Exists(entry => (entry.Proves & claim) != 0 && Concerns(entry, claim, cars));
@@ -95,8 +99,10 @@ public sealed partial class SentenceCheck
         };
     }
 
-    private static bool Concerns(FactEntry entry, Claim claim, Subject cars) =>
-        (claim & AboutOneCar) != 0 ? cars == 0 || (entry.Cars & cars) != 0 : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
+    /// <summary>With no car named, traffic does not speak for the rivals.</summary>
+    private bool Concerns(FactEntry entry, Claim claim, Subject cars) => (claim & AboutOneCar) != 0
+        ? (entry.Cars & cars) != 0 || (cars == 0 && !(_facts.HasRivals && (entry.Cars & Subject.Road) != 0))
+        : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
 
     /// <summary>Turns "faster" into who is faster, and "you are gaining" into what the gap does. None when it claims nothing of that kind.</summary>
     private Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view, List<Item> clause)
@@ -106,7 +112,7 @@ public sealed partial class SentenceCheck
         {
             case Claim.FasterNow or Claim.SlowerNow:
                 // Against his own laps, in one corner, or a tyre: that is checked by its number or its own word.
-                if ((view.Own & (Meaning.WhichLap & ~Subject.Pace | Subject.Track | Subject.Lost | Subject.Gained)) != 0 || (view.About.HasFlag(Subject.Tyres) && view.OwnCars == 0)) return Claim.None;
+                if ((view.Own & (Meaning.WhichLap & ~Subject.Pace | Subject.Track | Subject.Lost | Subject.Gained)) != 0 || (view.OwnCars == 0 && view.About.HasFlag(Subject.Tyres))) return Claim.None;
                 if (actor == Actor.Nobody) return cars == 0 ? Claim.None : claim == Claim.FasterNow ? Claim.HimFaster : Claim.MeFaster;
                 return actor == Actor.Me == (claim == Claim.FasterNow) ? Claim.MeFaster : Claim.HimFaster;
             case Claim.Gaining or Claim.Losing:
@@ -174,7 +180,8 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>"García", "car 94" or "that's García": only who, not what about him.</summary>
-    private bool IsOnlyCar(List<Item> clause) => CarsIn(clause) != 0 && clause.TrueForAll(item => item.Cars != 0 || _lexicon["the"].Contains(item.Word) || _lexicon["car-word"].Contains(item.Word) || _lexicon["that-is"].Any(words => words.Split(' ').Contains(item.Word)));
+    private bool IsOnlyCar(List<Item> clause) => CarsIn(clause) != 0 && clause.TrueForAll(item => item.Cars != 0 || _lexicon["the"].Contains(item.Word)
+        || _lexicon["car-word"].Contains(item.Word) || _lexicon["that-is"].Any(words => words.Split(' ').Contains(item.Word)));
 
     private static List<Clause> SentenceAround(Sentence read, int at)
     {
@@ -190,7 +197,8 @@ public sealed partial class SentenceCheck
             problems.Add(new Problem(ProblemKind.TooSure, text[clause[from].Start..clause[to - 1].End], "Nobody can be that sure. Leave it out."));
         if (Find(clause, "crash") is var (first, last)) problems.Add(new Problem(ProblemKind.Crash, text[clause[first].Start..clause[last - 1].End], "The engineer does not talk about crashes or who caused them."));
         if (_isOurs) return;
-        if (Find(clause, "pretends") is var (start, end)) problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
+        if (Find(clause, "pretends") is var (start, end))
+            problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
         // What the driver has asked for stands in the facts, so then it is true. Whatever is new he hears anyway.
         if (Find(clause, "promise") is var (begin, stop) && Find(clause, "any-news") is null && !_facts.Entries.Exists(entry => entry.Fact.Path.StartsWith("reminder_", StringComparison.Ordinal)))
             problems.Add(new Problem(ProblemKind.Pretends, text[clause[begin].Start..clause[stop - 1].End], "Nobody has noted that, so it will not happen. Do not promise it."));

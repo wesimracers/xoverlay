@@ -35,8 +35,8 @@ internal sealed class FactIndex
             else if (others.TryDequeue(out var other))
             {
                 known[owner] = other;
-                // "faster_behind" and "slower_ahead" are where they are; "stop.now_ahead" is where he would be.
-                if (!owner.Contains('.', StringComparison.Ordinal)) _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
+                // "slower_ahead" is where it is, "stop.now_ahead" where it would be after a stop.
+                _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
             }
         }
         var classes = new Dictionary<Subject, string?>();
@@ -57,8 +57,8 @@ internal sealed class FactIndex
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
                 case "side" when car != 0: _sides[car] = fact.Text == "ahead" ? Front : Rear; break;
                 case "class" when car != 0 || fact.Path == "me.class":
-                    _classes.Add((tokens, car));
                     classes[car] = fact.Text;
+                    if (car == 0 || fact.Text != myClass) _classes.Add((tokens, car)); // "P4 in GTP" is no car when that is his own class
                     break;
             }
         }
@@ -66,7 +66,8 @@ internal sealed class FactIndex
         foreach (var name in _names.Keys) foreach (var cars in _numbers.Values) if ((cars & _names[name]) != 0) _names[name] |= cars;
         // Two classes may use the same number.
         foreach (var cars in _numbers.Values)
-            foreach (var car in Each(cars)) _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
+            foreach (var car in Each(cars))
+                _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
         NameWorstTyre();
         HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));
@@ -112,6 +113,10 @@ internal sealed class FactIndex
     /// <summary>The cars with this number, or null when the sheet has none. The driver's own car gives <see cref="Subject.None"/>.</summary>
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
+    /// <summary>The cars a {path} names. "stop.now_ahead_car" is that car and not the one ahead now, unless both have the same number.</summary>
+    public Subject CarsCalled(FactEntry entry) => Ending(entry.Fact.Path).Key is not ("car" or "name" or "place") ? Subject.None
+        : Same((entry.Cars & Meaning.OtherCars) is not Subject.None and var other ? other : entry.Cars);
+
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
 
     /// <summary>The same cars under all the names they have in the sheet.</summary>
@@ -135,7 +140,7 @@ internal sealed class FactIndex
         return length > 0 ? (found, length) : null;
     }
 
-    /// <summary>What a kind says without words: litres are fuel, points are incidents, the number of the running lap is about now.</summary>
+    /// <summary>What a kind says without words: litres are fuel, a percentage that is added is energy, points are incidents, the number of the running lap is about now.</summary>
     private static Subject ImpliedBy(FactKind kind, Subject subject) => kind switch
     {
         FactKind.Litres or FactKind.LitresPerLap => subject | Subject.Fuel,

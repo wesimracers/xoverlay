@@ -209,7 +209,8 @@ internal sealed partial class Blocks
 
     private string? StatusOf(int car) => race.Status[car] switch
     {
-        CarStatus.Slow => "slow", CarStatus.OffTrack => "off_track", CarStatus.Stopped => "stopped_on_track", CarStatus.CutWarning => "cut_warning", CarStatus.MustRepair => "must_repair", CarStatus.Penalty => "has_a_penalty",
+        CarStatus.Slow => "slow", CarStatus.OffTrack => "off_track", CarStatus.Stopped => "stopped_on_track", CarStatus.CutWarning => "cut_warning",
+        CarStatus.MustRepair => "must_repair", CarStatus.Penalty => "has_a_penalty",
         CarStatus.Finished => "finished", CarStatus.Gone => "out_of_the_race", CarStatus.Disqualified => "disqualified", _ => null,
     };
 
