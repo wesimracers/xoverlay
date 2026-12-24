@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Wsr.App.Native;
 using Wsr.Core.Util;
 
@@ -15,17 +14,12 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread _thread;
     private volatile bool _stop;
-    /// <summary>All jobs together. While one runs, the moment when it began is taken off: then it is below zero.</summary>
-    private long _busy;
 
     public Worker()
     {
         _thread = new Thread(Work) { Name = "worker", IsBackground = true, Priority = ThreadPriority.Lowest };
         _thread.Start();
     }
-
-    /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
-    public TimeSpan Busy => Volatile.Read(ref _busy) is var busy and < 0 ? Stopwatch.GetElapsedTime(-busy) : Stopwatch.GetElapsedTime(0, busy);
 
     public void Run(Action job)
     {
@@ -45,7 +39,6 @@ internal sealed unsafe class Worker : IWorker, IDisposable
             _wake.WaitOne();
             while (_jobs.TryDequeue(out var job))
             {
-                Volatile.Write(ref _busy, _busy - Stopwatch.GetTimestamp());
                 try
                 {
                     job();
@@ -54,7 +47,6 @@ internal sealed unsafe class Worker : IWorker, IDisposable
                 {
                     Log.Error("background work", error);
                 }
-                Volatile.Write(ref _busy, _busy + Stopwatch.GetTimestamp());
             }
         }
         while (!_stop);
