@@ -26,7 +26,7 @@ internal sealed class Lexicon
     public PatternSet<Subject> Subjects { get; }
     public PatternSet<Claim> Claims { get; }
     private readonly ConcurrentDictionary<string, Pattern[]> _patterns = new();
-    private readonly Lazy<HashSet<string>> _words, _heardWords;
+    private readonly Lazy<HashSet<string>> _words, _heardWords, _garageWords;
 
     private Lexicon(string file)
     {
@@ -46,13 +46,14 @@ internal sealed class Lexicon
         Spelled = Pairs("spell");
         _words = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key != "hear.slips")));
         _heardWords = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key.StartsWith("hear.", StringComparison.Ordinal) && list.Key != "hear.slips")));
+        _garageWords = new Lazy<HashSet<string>>(() => [.. WordsOf(_lists.Where(list => list.Key.StartsWith("garage.", StringComparison.Ordinal))).Where(word => word.Length > 6)]);
         Subjects = new PatternSet<Subject>(Named<Subject>("no-subject"));
         Claims = new PatternSet<Claim>(Named<Claim>("no-claim"));
 
         // "<gaps> * down" is one item for each word of the list "gaps".
         IEnumerable<string> Each(string item) => item.Split('<', '>') is [var before, var list, var after] ? _lists[list].Select(word => before + word + after) : [item];
         static HashSet<string> WordsOf(IEnumerable<KeyValuePair<string, string[]>> lists) =>
-            [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1)];
+            [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1 && char.IsLetter(word[0]))];
         FrozenDictionary<string, string> Pairs(string list) => this[list].Select(item => item.Split('=')).ToFrozenDictionary(pair => pair[0], pair => pair[1]);
         // Each list whose name is one of these meanings, and one for what means nothing.
         IEnumerable<(T, string)> Named<T>(string nothing) where T : struct, Enum => this[nothing].Select(item => (default(T), item)).Concat(
@@ -64,6 +65,9 @@ internal sealed class Lexicon
 
     /// <summary>Every word the driver's short questions are made of.</summary>
     public IReadOnlyCollection<string> HeardWords => _heardWords.Value;
+
+    /// <summary>The longer words of what he says about his car: short ones are too easily mistaken.</summary>
+    public IReadOnlyCollection<string> GarageWords => _garageWords.Value;
 
     /// <summary>An ordinary word of this language, as far as our lists go.</summary>
     public bool Knows(string word) => _words.Value.Contains(word);

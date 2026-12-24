@@ -16,7 +16,7 @@ internal enum LineKind : byte
 }
 
 /// <summary>Groups in the order in which they are worth testing when nothing is known about the car.</summary>
-internal enum Area : byte { Wing, RideHeight, Bars, Differential, Springs, Dampers, Alignment, Brakes, Cockpit, Other, Pressure }
+public enum Area : byte { Wing, RideHeight, Bars, Differential, Springs, Dampers, Alignment, Brakes, Cockpit, Other, Pressure }
 
 /// <summary>Where on the car. The order of the wheels is that of <see cref="Model.Wheel"/>.</summary>
 internal enum Corner4 : byte { LeftFront, RightFront, LeftRear, RightRear, Whole }

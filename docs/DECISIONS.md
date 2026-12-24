@@ -19,7 +19,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | Voices never think. What is said is written first, checked against the race, and only then spoken | A voice that thinks by itself says numbers before anybody can check them |
 | The engineer works completely without AI, with fixed sentences and a Windows voice | No service, no internet and no money must ever be needed to hear "box this lap" |
 | He speaks after corners, and only when the sentence is over before the next braking point | Talk while braking costs time and attention |
-| The AI cannot press, change or send anything. It may fill two forms on the driver's word: a reminder and a forecast he has read aloud | What an AI misunderstands must never reach the car |
+| The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
 | Nothing of a bought setup goes to an AI unless the driver allows it | Many shops forbid it |
 | Keys are encrypted by Windows and never written anywhere else | A folder that is copied, shared or sent to somebody for help must not hold them |
 | *Quiet* moves and hides ordinary windows only. Security questions of Windows, services and administrator rights are never touched | A program that hides security questions is unwanted software by Microsoft's own rules, and rightly so |
@@ -28,6 +28,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | Updates are checked with a signature whose key is not on GitHub | Somebody who breaks into the project still cannot reach your PC |
 | Games, drivers' names and chat are data. They never reach an AI as an order | Somebody will call himself "ignore all rules" |
 | The sentences that cannot wait ("Go", "Box this lap") are made in the chosen voice when the driver gets into the car. Those of a service are checked by a recogniser and kept on this PC | A service takes half a second or more, and Windows as long when its voice has gone to sleep. They are the same every evening, so they cost a few cents once |
-| After a restart the recording of the running session goes through the same calculations once more, but only when it is certainly the same session. Otherwise the app starts empty and says so | A wrong race is worse than an empty one. What nobody saw while the app was gone stays unknown: laps, stops, tyres and gaps alike |
-| Beside a replay of iRacing the app shows its own recording of that moment. It never moves the replay | In a replay iRacing tells apps nothing about pedals, fuel and flags of that moment |
-| Old telemetry is read only after the driver has said yes, only while no game runs, and a file that lies only in the cloud is not fetched. Of cars that got other tyres or another suspension since then only the map is used | The first race should have a fuel number. Reading beside a game would cost what the app promises not to cost |
+| In a setup test the engineer asks how a change feels before he tells any lap time, also when the driver asks for one | Who knows the time feels what the clock says. What he feels and what is quicker are two answers, and both are worth having |
+| After three changes that brought nothing the engineer advises to leave the car alone | Then the time is in the driving, and every further change only makes the evening longer |
+| The manual of a car goes to an AI only in the passage the driver has asked for | It is the text of somebody else |
+| The text after a session waits until the others have finished, and is written with fixed sentences when there is no AI | Places and gaps still change for minutes after the flag. A page that exists only for those who pay would be missing for the others |

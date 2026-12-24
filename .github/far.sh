@@ -1,5 +1,7 @@
 set -o pipefail
 mkdir -p out
-cp tests/Wsr.Core.Tests/ChatDeskTests.cs /tmp/new.cs
-try() { cp $1 tests/Wsr.Core.Tests/ChatDeskTests.cs; dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u; for i in $(seq 1 12); do yes > /dev/null & done; for i in $(seq 1 12); do dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo -v m --filter 'FullyQualifiedName~Fifty_times_off_and_on|FullyQualifiedName~Silence_stops_the_voice' 2>&1 | grep '^  Failed\|Passed!\|Failed!' | cut -c1-160; done; kill $(jobs -p); wait; }
-echo OLD; try old-chat.txt; echo NEW; try /tmp/new.cs
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-400
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -v "^\s*at " | cut -c1-600
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" > out.txt 2>&1
+grep -v "^\s*at \|^\s*Passed \|xUnit.net\|^\s*$" out.txt | cut -c1-900
+grep -E "Passed .*\[([0-9.]+ s|[0-9]+ m [0-9]+ s)\]" out.txt | sed "s/.*Tests\.//" | sort -t"[" -k2 -rn | head -40
