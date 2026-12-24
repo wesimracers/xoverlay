@@ -74,17 +74,19 @@ public sealed class CarPits
 public sealed class PitBook : RaceModule
 {
     /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen.</summary>
-    private const double Flicker = 5, LeftForGood = 1, Blink = 10;
-    internal const double LongAway = 20;
+    private const double Flicker = 5, LeftForGood = 1, Blink = 10, LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
     private const float Standstill = 0.05f, FastestCar = 130;
+    /// <summary>Metres per second, where the game itself tells the speed: its place can stand still in the pit lane while the car drives.</summary>
+    private const float Creeping = 0.3f;
     private readonly CarPits[] _cars = new CarPits[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
-    /// <summary>The player's visit: tread of the tyres at the pit entry, what he asked for and which tyres the crew has begun to change (iRacing), when the car came to a stand, was ready and moved off, and whether he himself drove it in.</summary>
+    /// <summary>The player's visit: tread of the tyres at the pit entry, tyres the crew has begun to change (iRacing) and whether we saw all of that, when the car came to a stand, was ready and moved off.</summary>
     private readonly float[] _tread = new float[PlayerSample.Wheels];
     private PitService _wanted, _changed;
+    private bool _sawCrew;
     private double _stoodAt, _readyAt, _movedAt, _workFrom;
-    private bool _started, _watching, _droveIn;
+    private bool _started, _watching;
 
     public PitBook(RaceState race) : base(race)
     {
@@ -96,11 +98,6 @@ public sealed class PitBook : RaceModule
 
     /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
     public bool CrewAtWork { get; private set; }
-
-    /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel (iRacing, only while the driver sits in the car).</summary>
-    public PitService TyresChanged => WishesAreKnown ? _changed : PitService.None;
-
-    private bool WishesAreKnown => (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -179,12 +176,13 @@ public sealed class PitBook : RaceModule
         var between = gap is > 0 and < 2 ? now - (gap / 2) : now;
         var length = Race.Track.Length > 0 ? Race.Track.Length : 5000;
         var lane = sample.OnPitRoad || sample.Spot == TrackSpot.PitStall;
-        if (gap > LongAway && !(watch.Open && lane)) LoseTrack(pits, ref watch, sample);
         // Somebody who joins the race late has nothing behind him that we could have missed.
         if (double.IsNaN(gap) && _started && Race.Session.SawStart && sample.LapsCompleted <= 0) (pits.Complete, pits.StintFrom, pits.TyresFrom) = (true, 0, 0);
+        else if (!(gap <= LongAway) && !(watch.Open && lane)) LoseTrack(pits, ref watch, sample);
 
         var stood = watch.SeenAt - watch.StillFrom;
-        if (!(Apart(sample.LapFraction, watch.StillPlace) * length < Standstill))
+        var rolls = Frame.Sim != Sim.IRacing && sample.Speed > Creeping;
+        if (rolls || watch.Rolled || !(Apart(sample.LapFraction, watch.StillPlace) * length < Standstill))
         {
             if (watch.Open && stood >= 1)
             {
@@ -193,25 +191,25 @@ public sealed class PitBook : RaceModule
             }
             (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, between);
         }
+        watch.Rolled = rolls;
         pits.Still = (float)(now - watch.StillFrom);
         pits.InLane = lane;
         pits.Standing = lane && pits.Still >= 1;
         if (pits.Standing && car == Race.Me && double.IsNaN(_stoodAt)) _stoodAt = watch.StillFrom;
 
-        if (lane && !watch.Open)
+        if (lane && watch.Open) watch.Shown += Math.Min(gap, 1);
+        else if (lane)
         {
             // Too far, too fast or too long out of sight: nobody saw it drive in.
             var moved = Apart(sample.LapFraction, watch.Place) * length;
             Enter(car, ref watch, sample, between, drove: gap < Blink && moved < (FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3));
         }
-        if (watch.Open) Fill(car, pits, ref watch, sample);
+        Fill(car, pits, ref watch, sample);
         if (lane) watch.OutAt = double.NaN;
-        else if (watch.Open && double.IsNaN(watch.OutAt)) (watch.OutAt, watch.OutLaps) = (between, sample.LapsCompleted);
+        else if (watch.Open && double.IsNaN(watch.OutAt)) watch.OutAt = between;
         if (watch.Open) FollowVisit(car, pits, ref watch, sample);
 
-        (watch.SeenAt, watch.Place, watch.Energy) = (now, sample.LapFraction, sample.EnergyFraction);
-        // The driver may get out while the crew fills up: when he is back, everything since then has come in.
-        if (car == Race.Me && (!watch.Open || Frame.Player.FuelLitres >= 0)) watch.Fuel = Frame.Player.FuelLitres;
+        (watch.SeenAt, watch.Place) = (now, sample.LapFraction);
         if (sample.LapsCompleted >= 0) pits.StintLaps = pits.StintFrom < 0 ? -1 : Math.Max(0, sample.LapsCompleted - pits.StintFrom);
         pits.Count = sample.PitStops >= 0 ? sample.PitStops : pits.Complete ? watch.RealStops : -1;
     }
@@ -227,38 +225,43 @@ public sealed class PitBook : RaceModule
     private void Enter(int car, ref Watch watch, in CarSample sample, double at, bool drove)
     {
         var seen = !double.IsNaN(watch.SeenAt);
-        var open = Race.Session.IsRace ? Race.Session.Phase == SessionPhase.Racing : Race.Session.Phase < SessionPhase.Checkered;
+        // After his own finish everybody drives to the pits. Before it the stop counts, also when the winner is home already.
+        var open = Race.Session.IsRace ? Race.Session.Racing && !Race.Laps[car].Finished : Race.Session.Phase < SessionPhase.Checkered;
         (watch.Open, watch.Told, watch.Driven) = (true, false, drove && open);
-        (watch.EnteredAt, watch.Since, watch.OutAt) = (seen ? at : double.NaN, at, double.NaN);
+        (watch.EnteredAt, watch.Shown, watch.OutAt) = (seen ? at : double.NaN, 0, double.NaN);
         (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (sample.Lap, sample.Tyre, 0, false);
-        (watch.FuelBefore, watch.FuelIn, watch.EnergyIn, watch.Penalties) = (watch.Fuel, _cars[car].FuelIn, _cars[car].EnergyIn, sample.PenaltyCount);
+        (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);
         if (car != Race.Me) return;
-        (_wanted, _changed, _droveIn) = (PitService.None, PitService.None, WishesAreKnown);
+        (_changed, _sawCrew) = (PitService.None, (Frame.Known & KnownFacts.PitRequest) != 0);
         _stoodAt = _readyAt = _movedAt = double.NaN;
         for (var wheel = 0; wheel < _tread.Length; wheel++) _tread[wheel] = Tread(wheel);
     }
 
-    /// <summary>Fuel and energy that came in since the last look.</summary>
+    /// <summary>Fuel and energy that came in since they were last known: while drivers swap nobody can read them.</summary>
     private void Fill(int car, CarPits pits, ref Watch watch, in CarSample sample)
     {
-        if (sample.EnergyFraction > watch.Energy) pits.EnergyIn += (sample.EnergyFraction - watch.Energy) * 100;
-        if (car == Race.Me && Frame.Player.FuelLitres > watch.Fuel) pits.FuelIn += Frame.Player.FuelLitres - watch.Fuel;
-        watch.Neutralised |= Race.Session.Neutralised;
+        var fuel = car == Race.Me ? Frame.Player.FuelLitres : float.NaN;
+        if (watch.Open && fuel > watch.Fuel) pits.FuelIn += fuel - watch.Fuel;
+        if (watch.Open && sample.EnergyFraction > watch.Energy) pits.EnergyIn += (sample.EnergyFraction - watch.Energy) * 100;
+        if (!float.IsNaN(fuel)) watch.Fuel = fuel;
+        if (!float.IsNaN(sample.EnergyFraction)) watch.Energy = sample.EnergyFraction;
     }
 
     private void FollowVisit(int car, CarPits pits, ref Watch watch, in CarSample sample)
     {
         var now = sample.SeenAt;
         var until = double.IsNaN(watch.OutAt) ? now : watch.OutAt;
-        if (!watch.Told && (until - watch.Since >= Flicker || pits.Standing))
+        watch.Neutralised |= Race.Session.Neutralised;
+        if (!watch.Told && watch.Shown >= Flicker)
         {
             watch.Told = true;
             (pits.EnteredAt, pits.LeftAt) = (watch.EnteredAt, double.NaN);
             if (watch.Driven) Race.Events.Add(RaceEventKind.PitEntered, car);
         }
         if (watch.Told) pits.LaneSeconds = (float)(until - watch.EnteredAt);
-        if (now - watch.OutAt >= LeftForGood) Leave(car, pits, ref watch, sample);
+        // Who stands has not left, whatever the flag says.
+        if (now - watch.OutAt >= LeftForGood && pits.Still < 1) Leave(car, pits, ref watch, sample);
         (pits.Unsure, pits.Visiting) = (watch is { Open: true, Told: false }, watch is { Open: true, Told: true });
     }
 
@@ -270,8 +273,8 @@ public sealed class PitBook : RaceModule
         var (stood, fuel, energy) = ((float)watch.Stood, pits.FuelIn - watch.FuelIn, pits.EnergyIn - watch.EnergyIn);
         var tyres = stood >= 2 && NewTyres(car, watch, sample, stood, energy);
         var mine = car == Race.Me;
-        var stop = new PitStop(watch.Lap, watch.EnteredAt, pits.LaneSeconds, stood, watch.Tyre, sample.Tyre, watch.Neutralised, mine && !float.IsNaN(watch.FuelBefore + Frame.Player.FuelLitres) ? fuel : float.NaN,
-            float.IsNaN(watch.Energy) ? float.NaN : energy, tyres, mine ? (float)(_stoodAt - watch.EnteredAt) : float.NaN, mine ? (float)Math.Max(0, _movedAt - _readyAt) : float.NaN);
+        var stop = new PitStop(watch.Lap, watch.EnteredAt, pits.LaneSeconds, stood, watch.Tyre, sample.Tyre, watch.Neutralised, mine && !float.IsNaN(Frame.Player.FuelLitres) ? fuel : float.NaN,
+            energy, tyres, mine ? (float)(_stoodAt - watch.EnteredAt) : float.NaN, mine ? (float)Math.Max(0, _movedAt - _readyAt) : float.NaN);
         if (watch.Driven) pits.Add(stop);
         if (watch.Driven && !stop.DriveThrough)
         {
@@ -281,12 +284,15 @@ public sealed class PitBook : RaceModule
         // A drive-through leaves fuel and tyres as they were. After a tow or a stay in the garage nobody knows: new ones are likely.
         if (!watch.Driven || !stop.DriveThrough)
         {
-            pits.StintFrom = Math.Max(0, watch.OutLaps);
+            // The lap it came in on is over, unless the line lies behind the pit exit.
+            pits.StintFrom = Math.Clamp(sample.LapsCompleted, 0, Math.Max(0, watch.Lap));
             if (tyres || !watch.Driven) pits.TyresFrom = pits.StintFrom;
         }
         // After the flag everybody drives in and out: only who came in before it is still worth a word.
         if (!watch.Driven && Race.Session.Phase >= SessionPhase.Checkered) return;
         Race.Events.Add(RaceEventKind.PitExited, car, value: pits.LaneSeconds, before: stood);
+        var (before, after) = (TyreMark.KindOf(watch.Tyre), TyreMark.KindOf(sample.Tyre));
+        if (before != after && before != TyreKind.Unknown && after != TyreKind.Unknown) Race.Events.Add(RaceEventKind.TyreKindChanged, car, value: (float)after, before: (float)before);
     }
 
     /// <summary>
@@ -296,7 +302,7 @@ public sealed class PitBook : RaceModule
     private bool NewTyres(int car, in Watch watch, in CarSample sample, float stood, float energy)
     {
         if (sample.Tyre != watch.Tyre && sample.Tyre != TyreMark.Unknown && watch.Tyre != TyreMark.Unknown) return true;
-        if (car == Race.Me && WishesAreKnown && _droveIn) return _changed != PitService.None;
+        if (car == Race.Me && _sawCrew) return _changed != PitService.None;
         if (car == Race.Me && !float.IsNaN(Tread(0)) && !float.IsNaN(_tread[0]) && Frame.Sim != Sim.IRacing)
         {
             for (var wheel = 0; wheel < _tread.Length; wheel++)
@@ -305,19 +311,21 @@ public sealed class PitBook : RaceModule
         }
         if (sample.PenaltyCount < watch.Penalties) return false;
         if (Frame.Sim == Sim.IRacing) return stood >= 18;
-        return float.IsNaN(sample.EnergyFraction) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
+        return float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
     }
 
     /// <summary>
-    /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. An empty list = the
-    /// work is done. A driver who gets out meanwhile does not see the list: what is gone from it when he is back was done.
+    /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. The work is done
+    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is.
     /// </summary>
     private void WatchCrew(int me, PlayerSample player)
     {
+        var known = (Frame.Known & KnownFacts.PitRequest) != 0;
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
-        if (WishesAreKnown) _wanted = player.PitServiceActive ? _wanted | wishes : wishes;
-        if (WishesAreKnown && player.PitServiceActive) _changed = _wanted & ~wishes & PitService.AllTyres;
-        var working = _cars[me].InLane && (player.RepairSeconds > 0 || (player.PitServiceActive && (wishes != 0 || !WishesAreKnown)));
+        _sawCrew &= known;      // not while somebody else of the team sits in the car
+        if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
+        _wanted = wishes;
+        var working = player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {
@@ -347,14 +355,18 @@ public sealed class PitBook : RaceModule
         };
 
         public double SeenAt, StillFrom;
+        /// <summary>It was rolling when it was last measured.</summary>
+        public bool Rolled;
         public float Place, StillPlace, Fuel, Energy;
         public int RealStops;
         // ---- the visit ----
         /// <summary>A visit is going on; it is told when it is no flicker; it is driven when the car came in from the track by itself.</summary>
         public bool Open, Told, Driven, Neutralised;
-        public double EnteredAt, Since, OutAt, Stood;
-        public float FuelBefore, FuelIn, EnergyIn;
-        public int Lap, OutLaps, Penalties;
+        public double EnteredAt, OutAt, Stood;
+        /// <summary>Seconds for which we have really seen the car in the lane.</summary>
+        public double Shown;
+        public float FuelIn, EnergyIn;
+        public int Lap, Penalties;
         public char Tyre;
     }
 }
