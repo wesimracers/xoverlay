@@ -90,7 +90,8 @@ internal static class ComebackReport
         Console.WriteLine($"{laps} laps: {same} the same, {holes} in a hole. {stops} stops: {sameStops} known. Stints: {stints} the same, {unknown} unknown.");
         Console.WriteLine($"fuel per lap {whole.Fuel.PerLap:F3} is {again.Fuel.PerLap:F3}, laps of the race {whole.Finish.LapsTotal} are {again.Finish.LapsTotal}, green flag at {whole.Session.GreenAt:F1} is {again.Session.GreenAt:F1}");
         var (table, other_) = (Standings(whole), Standings(again));
-        Console.WriteLine(table == other_ ? "standings and gaps are the same" : $"standings: {table.Split('\n').Except(other_.Split('\n')).Count()} of {table.Split('\n').Length} lines differ");
+        var others = table.Split('\n').Zip(other_.Split('\n')).Where(pair => pair.First != pair.Second).ToList();
+        Console.WriteLine(table == other_ ? "standings and gaps are the same" : $"standings: {others.Count} of {table.Split('\n').Length} lines differ\n  {string.Join("\n  ", others.Take(6).Select(pair => $"{pair.First}   is   {pair.Second}"))}");
         Console.WriteLine(wrong.Count == 0 ? "nothing is wrong" : $"WRONG: {wrong.Count}\n  {string.Join("\n  ", wrong.Take(12))}");
     }
 
