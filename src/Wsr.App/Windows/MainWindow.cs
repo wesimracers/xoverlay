@@ -298,6 +298,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(default);
                 return 0;
             case User32.WM_MOUSEMOVE:
+                const uint leftButton = 1;
+                if ((w & leftButton) == 0) _ui.LetGo();
                 TrackLeaving();
                 Draw(new UiEvent(UiEventKind.Move, x, y));
                 return 0;
