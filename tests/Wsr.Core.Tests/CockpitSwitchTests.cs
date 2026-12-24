@@ -148,4 +148,16 @@ public sealed class CockpitSwitchTests
         second.Laps(2);
         Assert.Equal([InCarControl.TractionControl], second.Asked);
     }
+
+    [Fact]
+    public void A_big_update_of_the_game_or_a_strange_file_does_no_harm()
+    {
+        var shelf = new Shelf();
+        var key = new KnowledgeKey("cockpit", Sim.IRacing, "stage", "car");
+        shelf.Kept[key] = new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 500)], ["Nonsense"] = [1] }, []);
+        Assert.Equal(4, new Evening(shelf).Book.Usual(InCarControl.TractionControl, TyreKind.Dry).Value);
+        // The steps of the switch may mean something else now.
+        shelf.Kept[key] = shelf.Kept[key] with { GameBuild = "2019.12.01.01" };
+        Assert.Equal(Reading.Unknown, new Evening(shelf).Book.Usual(InCarControl.TractionControl, TyreKind.Dry));
+    }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -166,7 +167,7 @@ public sealed class CockpitAlertsTests
         Assert.NotEmpty(told);
         Assert.All(told, picture => Assert.StartsWith("CLOSING FAST", picture.Text));
         // In half seconds, and never "0.0 s".
-        Assert.All(told, picture => Assert.True(picture.Text == "CLOSING FAST" || float.Parse(picture.Text.Split(' ', '|')[^2]) >= 0.5f, picture.Text));
+        Assert.All(told, picture => Assert.True(float.Parse(picture.Text.Split(' ')[^2], CultureInfo.InvariantCulture) >= 0.5f, picture.Text));
         Assert.Equal("", After(2));
     }
 
