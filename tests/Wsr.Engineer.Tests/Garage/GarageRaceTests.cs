@@ -104,6 +104,19 @@ public sealed class GarageRaceTests : IDisposable
         Assert.StartsWith("P two", Heard, StringComparison.Ordinal);
     }
 
+    /// <summary>He is out of it, the others still drive: then the newest race on the shelf is one of another day.</summary>
+    [Fact]
+    public void In_the_middle_of_a_race_nobody_hears_about_the_one_before()
+    {
+        _memory.History.Add(new SessionRecord { Id = "261201-200000", At = DateTimeOffset.Now.AddDays(-20), Minutes = 60, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = "Elsewhere", End = SessionEnd.Finished, ClassPlace = 3, CarsInClass = 12, Laps = 30 });
+        Run(500);
+        _isOut = true;
+        _line.Heard.Clear();
+        Assert.False(Tell("How was my race?"));
+        Run(30);
+        Assert.DoesNotContain("Elsewhere", Heard, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Nobody_is_named_in_it_and_a_brain_gets_the_race_beside_the_picture_of_now()
     {

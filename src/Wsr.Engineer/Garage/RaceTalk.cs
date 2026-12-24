@@ -69,7 +69,8 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     public bool Take(GarageWords words, RaceState race, bool canThink)
     {
         var asks = words.Any(Says.Race);
-        if (!asks && (!IsAsking(race) || canThink)) return false;
+        // As long as it goes on nobody can tell how it was.
+        if ((!asks && (!IsAsking(race) || canThink)) || (race.Session.IsRace && !IsOver(race))) return false;
         _askedAt = double.NegativeInfinity;
         if (_story is { } known) Tell(known, isOld: false);
         else if (archive is null) _next.Enqueue(("debrief.none", Empty));
