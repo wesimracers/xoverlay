@@ -127,7 +127,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
             _choices = choices;
             var parts = _parts = _services.Make(engineer);
             var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Shelf);
-            var setup = new RadioSetup(parts, _windows, engineer, rules);
+            var setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
             if (_shift is { } running) running.Use(setup);
             else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
         }

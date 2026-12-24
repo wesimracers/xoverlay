@@ -18,8 +18,8 @@ public sealed partial class Director
     /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
     private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
     private const double NoteWithin = 60, HalfAnOrder = 15, LooksBack = 300;
-    /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
-    private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
+    /// <summary>The sentences that ask for the button, and the name for the same words once more.</summary>
+    private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again";
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
@@ -164,24 +164,13 @@ public sealed partial class Director
             return false;
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
-        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race.
-        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && subject.Event.Kind == RaceEventKind.None ? race.OnScreen : race;
-        try
+        if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
         {
-            if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
-            {
-                // "You missed nothing" would be wrong when the leader has stopped: then only that.
-                _answers.Enqueue(("missed.stops", subject));
-                if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
-            }
-            if (Sentence(shown, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
+            // "You missed nothing" would be wrong when the leader has stopped: then only that.
+            _answers.Enqueue(("missed.stops", subject));
+            if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
         }
-        catch (Exception error)
-        {
-            // He has asked, so he hears something.
-            Log.Error($"director, {name}", error);
-            if (name != Unknown) _answers.Enqueue((Unknown, new CallSubject(-1)));
-        }
+        if (Sentence(race, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
         return _answers.Count > 0;
     }
 
