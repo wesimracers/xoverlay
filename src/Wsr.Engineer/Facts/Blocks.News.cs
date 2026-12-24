@@ -99,6 +99,8 @@ internal sealed partial class Blocks
         if (!HasMe || !Frame.Player.Driving) return;
         if (race.Fuel is { Available: true, PerLap: not > 0 }) Sheet.Word("fuel_per_lap", "needs a clean lap first");
         if (float.IsNaN(race.Pace[race.Me].Now)) Sheet.Word("own_pace", "needs a few clean laps first");
+        if (Frame.Sim == Sim.IRacing && !Tread(0).IsKnown) Sheet.Word("tyre_tread", "this game tells it only when the tyres come off at a stop");
+        if (race.Driving.Health is { SinceLap: >= 0, Trust: Trust.Unknown }) Sheet.Word("loss_since_the_last_contact", "needs a few clean laps first");
         if (InRace && !race.Finish.Finished && race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
         if (InRace && Leader != race.Me && NextInClass(race.Me, -1) is >= 0 and var ahead && Between(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", "not measured since the last change of places or stop");
         if (InRace && NextInClass(race.Me, 1) is >= 0 and var behind && Between(behind, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_behind", "not measured since the last change of places or stop");
@@ -108,7 +110,7 @@ internal sealed partial class Blocks
     public void NotReported()
     {
         Sheet.Block("tyres").Unknown("pressure");
-        if (HasMe && !Tread(0).IsKnown) Sheet.Unknown("tread");
+        if (HasMe && Frame.Sim != Sim.IRacing && !Tread(0).IsKnown) Sheet.Unknown("tread");
         if ((Frame.Known & KnownFacts.BodyDamage) == 0) Sheet.Block("damage").Unknown("body");
         if (race.Weather.Forecast.Count == 0) Sheet.Block("weather").Unknown("forecast");
         Sheet.Block("rivals").Unknown("tread");
