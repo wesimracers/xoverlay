@@ -37,9 +37,9 @@ internal sealed class LapsStage
     }
 
     /// <summary>A race that has just been started: the cars reach the line six seconds after the green flag.</summary>
-    public static LapsStage Started(int cars, Sim sim = Sim.IRacing, IKnowledge? knowledge = null)
+    public static LapsStage Started(int cars, Sim sim = Sim.IRacing, IKnowledge? knowledge = null, SessionKind kind = SessionKind.Race)
     {
-        var stage = new LapsStage(cars, sim: sim, at: -0.3, knowledge: knowledge);
+        var stage = new LapsStage(cars, kind, sim, at: -0.3, knowledge: knowledge);
         stage.Run(12);
         stage.Phase = SessionPhase.Racing;
         return stage;

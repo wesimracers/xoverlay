@@ -20,7 +20,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -29,7 +29,7 @@ internal static class WholeApp
     {
         app.Settings.Buttons = Buttons();
         app.Extras.Insert(0, new CarLibrary(Path.Combine(folder, "my-cars.json")));
-        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(null), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
+        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
     }
 
     // ---- buttons ----

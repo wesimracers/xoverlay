@@ -30,6 +30,8 @@ public sealed class CockpitBook : RaceModule
     /// </summary>
     private double _since;
     private bool _news;
+    /// <summary>Where his habits in this car on this track are kept, null until both are known.</summary>
+    private KnowledgeKey? _key;
 
     public CockpitBook(RaceState race) : base(race) => Clear();
 
@@ -55,27 +57,28 @@ public sealed class CockpitBook : RaceModule
         Array.Fill(_turnedIn, -1);
         Array.Fill(_turnedAt, double.NegativeInfinity);
         Array.Fill(_asked, float.NaN);
-        (_since, _news, Forgotten) = (double.NaN, false, InCarControl.Count);
+        (_since, _news, _key, Forgotten) = (double.NaN, false, null, InCarControl.Count);
     }
 
-    private KnowledgeKey Key => new("cockpit", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
-
-    public override void Begin()
+    /// <summary>LMU knows the car only when the driver sits in it, perhaps after some laps of a teammate. What was kept is older than what has been seen by then.</summary>
+    private void Recall()
     {
-        if (Key is not { Track.Length: > 0, Car.Length: > 0 } key || Race.Knowledge.Load(key, CockpitJson.Default.CockpitDocument) is not { } document) return;
+        if (Info is not { Track.Key.Length: > 0, PlayerCar.Path.Length: > 0 }) return;
+        var key = new KnowledgeKey("cockpit", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
+        _key = key;
         // A big update may have given the steps of a switch another meaning.
-        if (GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild)) return;
+        if (Race.Knowledge.Load(key, CockpitJson.Default.CockpitDocument) is not { } document || GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild)) return;
         for (var i = 0; i < Watched.Length; i++)
         {
             var name = Watched[i].ToString();
-            _dry[i].AddRange((document.Dry.GetValueOrDefault(name) ?? []).TakeLast(Kept));
-            _wet[i].AddRange((document.Wet.GetValueOrDefault(name) ?? []).TakeLast(Kept));
+            _dry[i].InsertRange(0, (document.Dry.GetValueOrDefault(name) ?? []).TakeLast(Kept - _dry[i].Count));
+            _wet[i].InsertRange(0, (document.Wet.GetValueOrDefault(name) ?? []).TakeLast(Kept - _wet[i].Count));
         }
     }
 
     public override void Store()
     {
-        if (!_news || Key is not { Track.Length: > 0, Car.Length: > 0 } key) return;
+        if (!_news || _key is not { } key) return;
         Race.Knowledge.Save(key, new CockpitDocument(ByName(_dry), ByName(_wet)) { GameBuild = Info.GameBuild }, CockpitJson.Default.CockpitDocument);
 
         static Dictionary<string, List<float>> ByName(List<float>[] all) =>
@@ -84,6 +87,7 @@ public sealed class CockpitBook : RaceModule
 
     public override void Update()
     {
+        if (_key is null) Recall();
         while (Race.Events.TryNext(ref _seen, out var news))
         {
             var mine = news.Car >= 0 && news.Car == Race.Me;
