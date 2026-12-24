@@ -1,3 +1,8 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E 'error|warning|rror\(s\)|arning\(s\)' | sed 's/\[\/.*//' | sort -u | head -60; for t in Core Engineer; do echo "== $t"; dotnet test tests/Wsr.$t.Tests -c Release --nologo --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE '^  Passed |^\s*$|^A total|^Starting|^\[xUnit|^Test Run|NETCoreApp|^VSTest|^Results|MethodBaseInvoker|InvokeStub|RuntimeMethod|^  Skipped' | awk '/^  Failed /{n=0} /^Total tests|^     Passed|^     Failed|^ Total time/{print;next} {n++; if(n<=14) print substr($0,1,400)}'; done
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40
+dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=detailed" --filter "FullyQualifiedName~ZzBench" 2>&1 | grep "Look:\|numbers\|programs\|memory:"
+dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -v "^\s*at \|\[PASS\]\|^  Passed" | tail -40
+dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u | head
+out/app/wesimracers.exe --check out/check; cat out/check/check.txt | head -40
+rm -rf out/app
