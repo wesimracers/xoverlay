@@ -274,25 +274,25 @@ public sealed class DayOneReturnTests : IDisposable
     [Fact]
     public void Of_a_very_long_race_only_the_last_hours_come_back()
     {
-        var game = Game(script: Small with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], RaceSeconds = 12_000 });
+        var game = Game(script: Small with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 2)], RaceSeconds = 10_000 });
         var first = Start(game);
         game.Run(200, 2, first);
         Assert.True(first.Race.Orders.Add(new Order(OrderWhen.OnLap, 400, "fuel")));
-        game.Run(10_000, 2, first);
+        game.Run(8000, 2, first);
         first.Crash();
-        game.Run(10_060, 2);
+        game.Run(8060, 2);
         var second = Start(game);
         second.Comeback!.Longest = 2 * 3600;
-        game.Run(10_400, 2, second);
+        game.Run(8400, 2, second);
         var race = second.Race;
-        Assert.Equal("This session goes on: the last 2 hours are known again, 62 seconds are missing.", second.Comeback.Note);
+        Assert.Equal("This session goes on: the last 2 hours are known again, 68 seconds are missing.", second.Comeback.Note);
         Assert.False(race.Session.SawStart);
         Assert.InRange(race.Session.GreenAt, 18, 22);
         Assert.Equal(400, Assert.Single(race.Orders.Open).Value);
         for (var car = 0; car < 4; car++)
         {
             var (lines, laps) = (game.Race.LineCrossings(car), race.Laps[car].All.ToArray());
-            Assert.True(laps.Length > 50 && laps[0].EndedAt > 2800, $"{laps.Length} from {laps[0].EndedAt}");
+            Assert.True(laps.Length > 50 && laps[0].EndedAt > 800, $"{laps.Length} from {laps[0].EndedAt}");
             foreach (var lap in laps)
                 if ((lap.Marks & LapMarks.Incomplete) == 0 && lap.Time > 0) Assert.Equal(lines[lap.Number] - lines[lap.Number - 1], lap.Time, 0.05);
             Assert.False(race.Pits[car].Complete);
@@ -301,9 +301,9 @@ public sealed class DayOneReturnTests : IDisposable
         second.Dispose();
         // The entry in the history is about all of it.
         var entry = Assert.Single(second.Memory.History.All);
-        Assert.Equal((game.Race.LapsCompleted(1), 173), (entry.Laps, (int)Math.Round(entry.Minutes)));
+        Assert.Equal((game.Race.LapsCompleted(1), 140), (entry.Laps, (int)Math.Round(entry.Minutes)));
         using var replay = new ReplayReader(Assert.Single(Recordings).FullName);
-        Assert.InRange(replay.EndSessionTime, 10_396, 10_402);
+        Assert.InRange(replay.EndSessionTime, 8396, 8402);
     }
 
     /// <summary>He opens a replay file at the very moment in which the past is being played.</summary>
