@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sed -E 's/ \[.*//' | sort -u | head -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter 'FullyQualifiedName~Wsr' --logger 'console;verbosity=normal' 2>&1 | grep -vE '^\s+at (Xunit|System\.|Microsoft)|^\s*$|NETCoreApp|xUnit.net|VSTest'
+mkdir -p out; dotnet publish tools/Wsr.Lab -c Release -p:RunAnalyzers=false -o out/lab --nologo -v q 2>&1 | grep -E "error|warn" | head; dotnet out/lab/Wsr.Lab.dll exam > out/exam.txt 2>&1; echo "exit $?"; dotnet out/lab/Wsr.Lab.dll exam service=anthropic; dotnet out/lab/Wsr.Lab.dll picture scene=S2 show=picture > out/s2.txt; dotnet out/lab/Wsr.Lab.dll picture scene=busy show=picture,lookups > out/busy.txt; grep -c . out/busy.txt

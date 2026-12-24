@@ -326,8 +326,8 @@ q pt-PT  Ele apanha-me antes do fim?
 q es-ES  ¿Me pilla antes del final?
 q es-419 ¿Me alcanza antes del final?
 a en     He is {behind.gap_s} behind. I can't say yet who wins that.
-a pt     Ele está a {behind.gap_s}. Ainda está em aberto, não sei.
-a es     Está a {behind.gap_s}. Aún no lo sé, está abierto.
+a pt     Ele está a {behind.gap_s}. Ainda não dá para saber, não sei.
+a es     Está a {behind.gap_s}. Aún no lo sé.
 
 [B7] G2 | fuel.short_laps|fuel.left_laps
 q en     Can we do it without another stop?

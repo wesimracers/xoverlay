@@ -16,8 +16,8 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        // A stop changes everything around him: the word for the next stint comes when he is out and has heard where.
-        if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: 0, Stops: [_, ..] } || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        // A stop changes everything around him: the word for the next stint comes on the track.
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
