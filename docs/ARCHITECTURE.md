@@ -44,8 +44,11 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 
 - **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
-- **RaceState**: everything worked out from it. One instance, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
+- **RaceState**: everything worked out from it. One instance for the running session, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
+- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file. Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home. What nobody saw stays a hole: those laps are `Incomplete`.
+- **While iRacing shows a replay** (`ReplayRace`): a second race state is fed from our recording up to the moment in the picture. `RaceState.OnScreen` is the one the driver is looking at: overlays and answers take it. Whatever acts for him (pit orders, checks) takes the running one.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
+- **Old telemetry** (`Learning`): the files that the games wrote before this app came are cut into laps, and those laps are driven once more through a race state of its own. So the same code finds the same things as on the track: fuel, corners, map, the normal lap. What was learned live is never replaced; an older game version is only a hint; for a car that was rebuilt since (`CarFacts.RebuiltIn`) only the map counts.
 - Numbers of the game and texts of the game arrive at different moments. Facts of another session are never mixed with this one: `RaceInfo.SessionId` must match.
 - **Overlay**: turns the race state into a list of drawing commands, complete every time. Comparing it with the previous list gives the few rectangles to paint.
 
@@ -57,6 +60,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
+| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
@@ -90,7 +94,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
 Once a day, never while a game runs, it asks GitHub for `update.txt`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
-Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. Then everybody who uses the shared folder has a mark in it: the first one brings his data along, whoever leaves takes a copy home, the last one takes the folder with him. A new private file must be added to the list in `Folders`.
+Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC, which old telemetry was read); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. Then everybody who uses the shared folder has a mark in it: the first one brings his data along, whoever leaves takes a copy home, the last one takes the folder with him. A new private file must be added to the list in `Folders`.
 
 ## Before a race
 
@@ -124,8 +128,6 @@ A hitch of the game is noted together with what this app did in that second. A s
 
 - Code calculates and notices; the AI explains and chooses words.
 - Numbers reach the AI only through a `FactSheet`, which converts, rounds and remembers them. Every sentence is checked against it, with its subject, before it is spoken.
-- The path of a fact says what it is about, "behind.gap_s", and the check reads it (`Words/Meaning.cs`). A new word in a path gets its meaning there; without one the fact can only be said by its {path}.
-- The places and gaps he speaks of are those of the road (`Facts/RaceOrder.cs`): iRacing counts both only at the line, so after a stop its own are wrong for up to a lap.
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
 - Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.

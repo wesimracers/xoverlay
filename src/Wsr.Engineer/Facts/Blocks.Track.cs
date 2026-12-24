@@ -42,27 +42,20 @@ internal sealed partial class Blocks
         Put("faster_by", MathF.Abs(crossover.Gain), FactKind.SecondsPerLap, 1, Trust.Estimated);
     }
 
-    /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list. And how far the forecast looks when it does not say.</summary>
     private void Forecast()
     {
         const float likely = 0.5f, dry = 0.2f;
-        var (now, trust, age) = (Frame.SessionTime, race.Weather.ForecastTrust, (float)(race.Now - race.Weather.ForecastAt));
-        var coming = race.Weather.Forecast.Where(point => point.To > now).ToList();
-        if (coming.Count == 0) return;
-        var (from, most, covers) = (coming.FindIndex(point => point.Chance >= likely), coming.Max(point => point.Chance), coming[^1].To - now);
-        // Dry only when it speaks of the whole rest of the session.
-        if (trust != Trust.Old && most < dry && covers >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft))
+        var (points, now, trust) = (race.Weather.Forecast, Frame.SessionTime, race.Weather.ForecastTrust);
+        if (trust == Trust.Unknown) return;
+        if (!float.IsNaN(race.Weather.RainIn))
         {
-            Sheet.Word("forecast", "dry");
+            var age = (float)(race.Now - race.Weather.ForecastAt);
+            if (!race.Weather.Raining) Put("rain_in", race.Weather.RainIn, FactKind.Minutes, 0, trust, age);
+            Put("rain_chance", points.First(point => point.Chance >= likely && point.To > now).Chance, FactKind.Share, 0, trust, age);
             return;
         }
-        Put("rain_chance", from >= 0 ? coming[from].Chance : most, FactKind.Share, 0, trust, age);
-        if (from >= 0 && !race.Weather.Raining) Minutes("rain_in", coming[from].From);
-        else if (from != 0) Minutes("forecast_covers", coming[^1].To);
-        else if (coming.FindIndex(point => point.Chance < likely) is > 0 and var end) Minutes("rain_ends_in", coming[end].From);
-        else Minutes("rain_for_at_least", coming[^1].To);
-
-        void Minutes(string name, double until) => Put(name, (float)Math.Max(0, until - now), FactKind.Minutes, 0, trust, age);
+        // Only when it speaks of the whole rest of the session.
+        if (trust != Trust.Old && points.All(point => point.Chance < dry) && points[^1].To - now >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft)) Sheet.Word("forecast", "dry");
     }
 
     // ---- places ----
@@ -116,7 +109,7 @@ internal sealed partial class Blocks
             Trap();
             Sheet.Word("why", "many cars leave the track there");
         }
-        if (!IsOn || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
+        if (!InRace || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
         Cheap();
         if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
     }

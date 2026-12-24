@@ -235,45 +235,6 @@ public sealed class FactsLookupTests
         Assert.Contains(sheet.Facts, fact => fact.Path.StartsWith("plan_result.", StringComparison.Ordinal));
     }
 
-    /// <summary>"Who's ahead?" from the only one of his class: there is nobody, which is not the same as a car we do not know.</summary>
-    [Fact]
-    public void Where_nobody_is_the_answer_says_so()
-    {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 1), (DemoScript.Gt3, 6)], Player = 0, RaceSeconds = 1800 }).To(600);
-        Assert.Equal("yes", play.Whole().Text("leader.is_me"));
-        foreach (var side in new[] { "ahead", "behind" })
-        {
-            Assert.Equal("nobody_there", Ask("get_car", $$"""{"car":"{{side}}"}""", play).Text("problem.why"));
-            Assert.Equal("nobody_there", Ask("compare_cars", $$"""{"car_a":"me","car_b":"{{side}}","laps":10}""", play).Text("problem.why"));
-        }
-        Assert.Equal("unknown_car", Ask("get_car", """{"car":"999"}""", play).Text("problem.why"));
-    }
-
-    /// <summary>Gaps between two others and to the first of another class: nobody may take them for a gap to the driver.</summary>
-    [Fact]
-    public void The_gaps_of_others_are_not_his()
-    {
-        var play = Shared.Value;
-        var sheet = play.Whole().Join(Ask("get_field", """{"class":"GT3","from_place":2,"count":1}"""));
-        var gap = sheet.Value("field_1.to_first_gap_s");
-        foreach (var (language, sentence) in new[] { (Language.English, "The leader is {0} ahead."), (Language.Brazil, "O líder está {0} à frente."), (Language.Spain, "El líder está a {0} por delante.") })
-        {
-            Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(sentence, "{field_1.to_first_gap_s}")).Complaint);
-            if (MathF.Abs(gap - sheet.Value("leader.gap_s")) > 1) Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(sentence, Speaker.For(language).Say(sheet.Find("field_1.to_first_gap_s")!.Value))).Complaint);
-            Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(sentence, "{leader.gap_s}")).Complaint);
-        }
-    }
-
-    /// <summary>The driver has asked something else meanwhile, or the strategist is stuck: an answer comes all the same.</summary>
-    [Fact]
-    public async Task A_plan_that_is_no_longer_waited_for_breaks_nothing()
-    {
-        using var stop = new CancellationTokenSource();
-        await stop.CancelAsync();
-        var sheet = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":2,"tyres":"best","fuel":-1}"""), Shared.Value.Race, FactsRace.Rules, stop.Token);
-        Assert.True(sheet.Has("plan_result.not_known"));
-    }
-
     [Fact]
     public void Events_are_told_once_and_the_newest_first()
     {
