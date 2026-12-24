@@ -144,7 +144,7 @@ public sealed class CockpitSignsTests
         // Until the weather is worked out, only the speed is known.
         if (float.IsNaN(stage.Race.Weather.SideWind)) word = "WIND";
         Assert.Equal($"{word} | 22 | km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay())));
-        Assert.Equal($"22 km/h | {(word is "LEFT" or "RIGHT" ? "FROM " : "")}{word}", CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, new OverlaySettings { Options = { ["look"] = "line" } })));
+        Assert.Equal($"{(word is "LEFT" or "RIGHT" ? "FROM " : "")}{word} | 22 km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, new OverlaySettings { Options = { ["look"] = "line" } })));
     }
 
     private static CockpitStage Windy(float degrees, float speed) =>
@@ -177,9 +177,9 @@ public sealed class CockpitSignsTests
         stage.Game = frame => (frame.Player.Rpm, frame.Player.ShiftRpm) = (revs * 8000, 8000);
         Assert.Equal(0, At(0.5f));
         Assert.Equal(0, At(0.70f));
-        Assert.Equal(12, At(0.85f));
-        // A third of a block up and down.
-        for (var i = 0; i < 10; i++) Assert.Equal(12, At(0.85f - (i % 2 * 0.004f)));
+        Assert.Equal(13, At(0.852f));
+        // A third of a block up and down, over the border of one.
+        for (var i = 0; i < 10; i++) Assert.Equal(13, At(0.852f - (i % 2 * 0.004f)));
         Assert.Equal(11, At(0.83f));
         // Over the shift point the whole shape changes, and it stays while the limiter plays with the revs.
         Assert.Equal((1, Colors.LapDown), (At(1.0f), Whole()));

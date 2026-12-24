@@ -109,10 +109,14 @@ internal sealed class CockpitStage
     /// <summary>Everything that is written on it, from top left to bottom right.</summary>
     public static string TextsOf(DisplayList list)
     {
-        var texts = new List<(Box Box, string Text)>();
+        var texts = new List<(int Line, float Left, string Text)>();
         foreach (ref readonly var command in list.Commands)
-            if (command.Kind == DrawKind.Text) texts.Add((command.Box, list.TextOf(command).ToString()));
-        return string.Join(" | ", texts.OrderBy(text => text.Box.Y / 12).ThenBy(text => text.Box.X).Select(text => text.Text));
+        {
+            if (command.Kind != DrawKind.Text) continue;
+            var free = command.Box.Width - Fonts.ById(command.Resource).Measure(list.TextOf(command));
+            texts.Add((command.Box.Y / 12, command.Box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), list.TextOf(command).ToString()));
+        }
+        return string.Join(" | ", texts.OrderBy(text => text.Line).ThenBy(text => text.Left).Select(text => text.Text));
     }
 
     /// <summary>Texts that are longer than their place and end with dots.</summary>
