@@ -1,5 +1,14 @@
 namespace Wsr.Core.Settings;
 
+public enum OwnRuleKind : byte { CalmUntilLap, CarefulFromPoints, LeaveRoomAtTurn, StopNoLaterThanLap }
+
+/// <summary>A rule the driver made for himself before the race. The engineer reads it back when it is about to be broken, at most twice.</summary>
+public sealed class OwnRule
+{
+    public OwnRuleKind Kind;
+    public int Value;
+}
+
 /// <summary>The driver's own choices for the calculations. The race state gets a fresh copy after every change.</summary>
 public sealed class RaceSettings
 {
@@ -13,6 +22,10 @@ public sealed class RaceSettings
     public float MostFuelPerLap = 50;
     /// <summary>The closing alert: the gap ahead is below ClosingGap seconds and shrinks by ClosingRate seconds per second for ClosingTime seconds.</summary>
     public float ClosingRate = 0.8f, ClosingGap = 5, ClosingTime = 2;
+    /// <summary>Read rain forecast and pit-stop times from the page LMU serves on this PC, at most twice per session, only in the garage.</summary>
+    public bool LmuLocalPage;
+    /// <summary>At most four.</summary>
+    public List<OwnRule> OwnRules = [];
     /// <summary>Shift points the driver set, by car path.</summary>
     public Dictionary<string, int> RedlineByCar = [];
 }

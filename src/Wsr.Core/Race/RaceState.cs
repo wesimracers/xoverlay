@@ -38,6 +38,7 @@ public sealed class RaceState
             Pits = new(this),
             Laps = new(this),
             Curves = new(this),
+            Field = new(this),
             Pace = new(this),
             Finish = new(this),
             Standings = new(this),
@@ -50,9 +51,13 @@ public sealed class RaceState
             Weather = new(this),
             Delta = new(this),
             Driving = new(this),
+            Prices = new(this),
             Traffic = new(this),
             Incidents = new(this),
+            Cockpit = new(this),
             Strategy = new(this),
+            Orders = new(this),
+            Moment = new(this),
             Entrants = new(this),
         ];
         _failures = new int[_modules.Length];
@@ -78,6 +83,7 @@ public sealed class RaceState
     public LapBook Laps { get; }
     public PitBook Pits { get; }
     public PaceCurves Curves { get; }
+    public FieldScout Field { get; }
     public PaceBook Pace { get; }
     public RaceFinish Finish { get; }
     public StandingsBoard Standings { get; }
@@ -90,9 +96,13 @@ public sealed class RaceState
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }
+    public TrafficPrices Prices { get; }
     public TrafficRadar Traffic { get; }
     public IncidentBook Incidents { get; }
+    public CockpitBook Cockpit { get; }
     public StrategyDesk Strategy { get; }
+    public OrderBook Orders { get; }
+    public NowBoard Moment { get; }
     public EntrantBook Entrants { get; }
 
     /// <summary>The game delivers data. False while it is closed or silent: show nothing, but forget nothing, the same race may go on in a minute.</summary>

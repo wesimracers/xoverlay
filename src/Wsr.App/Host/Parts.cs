@@ -16,7 +16,9 @@ internal sealed record Parts(Worker Worker, RaceLoop Loop, OverlayHost Overlays,
         var host = new OverlayHost(overlays);
         var worker = new Worker();
         var loop = new RaceLoop(readers, NoKnowledge.Instance, worker, host);
-        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage()];
-        return new Parts(worker, loop, host, overlays, pages, []);
+        var quiet = new Guard.QuietRace(app.Post, folder);
+        app.Offer<Core.Guard.IQuietList>(quiet);
+        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage(), new Core.Ui.Pages.QuietPage()];
+        return new Parts(worker, loop, host, overlays, pages, [quiet]);
     }
 }
