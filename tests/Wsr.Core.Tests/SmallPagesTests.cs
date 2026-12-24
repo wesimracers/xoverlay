@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
@@ -45,8 +46,8 @@ public sealed class SmallPagesTests : IDisposable
         return data;
     }
 
-    /// <summary>What other people have written, and names of tracks: they are as long as they are, and the table has dots for that.</summary>
-    private static readonly string[] Foreign = ["Circuit de Spa-Francorchamps", "I'm in the car in ten minutes"];
+    /// <summary>What other people have written, and names of cars: they are as long as they are, and a table has dots for that.</summary>
+    private static readonly string[] Foreign = ["Porsche 911 GT3 R (992)", "I'm in the car in ten minutes"];
 
     [Theory]
     [MemberData(nameof(Windows))]
@@ -75,6 +76,18 @@ public sealed class SmallPagesTests : IDisposable
     {
         var stage = Open("Home", width: 860, height: 560, scale: scale);
         Assert.True(stage.Find("Help and updates")!.Value.Bottom <= stage.Find("iRacing")!.Value.Y, stage.Read());
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    public void The_list_of_all_sessions_fits_into_the_smallest_window(float scale)
+    {
+        var stage = Open("Races", width: 860, height: 560, scale: scale);
+        Assert.False(stage.Shows("Qualifying"));
+        Assert.True(stage.Shows("out on lap 113"));
+        Assert.True(stage.Click("All").Shows("Qualifying"));
+        Assert.Empty(stage.CutOff().Except(Foreign));
     }
 
     // ---- one way of doing things ----
@@ -171,6 +184,47 @@ public sealed class SmallPagesTests : IDisposable
         foreach (ref readonly var command in stage.List.Commands)
             if (command.Kind == DrawKind.Stroke && (command.Color == UiTheme.Strong || (isInput && command.Color == UiTheme.Accent)) && command.Box.Overlaps(node.Box) && command.Box.Intersect(command.Clip) == command.Box) return true;
         return false;
+    }
+
+    /// <summary>A cat on the keyboard and a child at the mouse, in the whole app: nothing breaks, and the Tab key always comes out where one can see it.</summary>
+    [Theory]
+    [InlineData(1, 1180, 820, 1f)]
+    [InlineData(2, 860, 560, 1f)]
+    [InlineData(3, 860, 560, 1.5f)]
+    public void Wild_keys_and_clicks_break_no_page(int seed, int width, int height, float scale)
+    {
+        var random = new Random(seed);
+        var stage = Listen(Open("Home", app =>
+        {
+            app.OtherUsers = [new("1", "Maria")];
+            app.Settings.Engineer.WarningAccepted = 1;
+            WholeApp.SwitchChatOn(app.Settings);
+            app.Extras.Insert(0, new StandInChat(WholeApp.ChatInUse()));
+        }, width, height, scale));
+        stage.File = Path.Combine(_folder, "chosen.exe");
+        UiKey[] often = [UiKey.Tab, UiKey.Tab, UiKey.Down, UiKey.Right, UiKey.Up, UiKey.Enter, UiKey.Space, UiKey.Escape, UiKey.PageDown, UiKey.Home, UiKey.End], all = Enum.GetValues<UiKey>();
+        var titles = WholeApp.Pages().Select(page => page.Title).Where(title => title.Length > 0).ToArray();
+        for (var i = 0; i < 500; i++)
+        {
+            var what = random.Next(12);
+            switch (what)
+            {
+                case < 5: stage.Key(often[random.Next(often.Length)], shift: random.Next(4) == 0); break;
+                case 5: stage.Key(all[random.Next(all.Length)], random.Next(4) == 0, random.Next(4) == 0, random.Next(4) == 0); break;
+                case 6: stage.Type(((char)random.Next(32, 126)).ToString()); break;
+                case 7: stage.Move(random.Next(stage.Width), random.Next(stage.Height)).Send(new UiEvent(UiEventKind.Wheel, stage.Width * 2 / 3, stage.Height / 2, Wheel: random.Next(-3, 4) * 120)); break;
+                case 8 when random.Next(3) == 0: stage.Open(titles[random.Next(titles.Length)]); break;
+                case 9 when random.Next(3) == 0: stage.Move(random.Next(stage.Width), random.Next(stage.Height)).Press().Move(random.Next(stage.Width), random.Next(stage.Height)).Release(); break;
+                case 10 when random.Next(6) == 0: stage.App.Undo(); stage.Send(default); break;
+                default: stage.Click(random.Next(stage.Width), random.Next(stage.Height)); break;
+            }
+            Assert.True(stage.Passes < 5, $"The page never comes to rest after event {i} ({what}).");
+            if (i % 20 > 0) continue;
+            stage.Key(UiKey.Tab);
+            Assert.True(stage.Ui.Nodes!.Find(node => node.Id == stage.Ui.Focused) is { } at && (at.Name == "Undo" || ShowsKeyboard(stage, at)), $"After event {i} ({what}) the Tab key leads nowhere:\n{stage.Read()}");
+        }
+        var kept = JsonSerializer.Serialize(stage.App.Settings, SettingsJson.Default.AppSettings);
+        Assert.Equal(kept, JsonSerializer.Serialize(stage.App.Settings.Copy(), SettingsJson.Default.AppSettings));
     }
 
     private static string Name(Stage stage) => stage.Ui.Nodes!.Find(node => node.Id == stage.Ui.Focused)?.Name ?? "";

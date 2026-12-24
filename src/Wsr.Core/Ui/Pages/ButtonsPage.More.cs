@@ -117,7 +117,7 @@ public sealed partial class ButtonsPage
             var row = _ui.Take(_ui.Px(40));
             DrawLamp(new Box(row.X + _ui.Px(12), row.Y, _ui.Px(10), row.Height), IsLit(controller.Entry.Id), 10);
             _ui.List.Text(Box.FromEdges(row.X + _ui.Px(34), row.Y, row.Right - _ui.Px(90), row.Bottom), controller.Entry.Name, _ui.Body, UiTheme.Text);
-            _ui.List.Text(row, "not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
+            _ui.List.Text(row, "Not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
         }
     }
 
@@ -140,8 +140,8 @@ public sealed partial class ButtonsPage
         var info = new Box(row.X + _ui.Px(278), row.Y, row.Width - _ui.Px(278), row.Height);
         if (connected)
         {
-            _ui.Pill(info, "connected", UiTheme.Good);
-            _ui.List.Text(info, used == 1 ? "has one job" : $"has {used} jobs", _ui.Small, UiTheme.Soft);
+            _ui.Pill(info, "Connected", UiTheme.Good);
+            _ui.List.Text(info, used == 1 ? "1 job" : $"{used} jobs", _ui.Small, UiTheme.Soft);
             return;
         }
         var button = asked ? "Cancel" : "Find it";

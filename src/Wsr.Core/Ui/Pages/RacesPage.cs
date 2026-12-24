@@ -90,14 +90,14 @@ public sealed class RacesPage : Page
         if (memory.Running is { } running) shown.Insert(0, running);
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
-        ReadOnlySpan<ListColumn> columns = [new("When", 2.1f), new("Track", 3.9f), new("Car", 3.1f), new(_races ? "" : "Session", _races ? 0.1f : 1.4f), new("Result", 1.8f, TextAlign.Right)];
+        // In the smallest window there is just enough room for "Circuit de Spa-Francorchamps" and "out on lap 112". Only a long car ends with dots there.
+        ReadOnlySpan<ListColumn> columns = [new("When", 102), new("Track", 203), new("Car", 149), new(_races ? "Result" : "Session", 108, TextAlign.Right)];
         using var scroll = ui.Scroll("sessions", ui.Take(ui.Px(32) + (shown.Count == 0 ? ui.Px(44) : Math.Min(shown.Count, RowsAtOnce) * ui.Px(32))));
         var clicked = ui.Table("sessions", columns, shown.Count, shown.FindIndex(session => IdOf(session) == _chosen), (row, column) => column switch
         {
             0 => (IdOf(shown[row]) == Now ? "Now" : shown[row].At.ToString(shown[row].At.Year == DateTime.Now.Year ? "d MMM, HH:mm" : "d MMM yyyy"), UiTheme.Text),
             1 => (shown[row].Track, UiTheme.Strong),
             2 => (shown[row].Car, UiTheme.Text),
-            3 => (_races ? "" : KindOf(shown[row].Kind), UiTheme.Soft),
             _ => (IdOf(shown[row]) == Now ? "" : ResultOf(shown[row]), UiTheme.Strong),
         }, _waiting ? "One moment." : _races ? "No race yet. After your first one it stands here, with everybody who was there." : "Nothing yet. After your first session it stands here.");
         if (clicked < 0) return;
@@ -350,12 +350,14 @@ public sealed class RacesPage : Page
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
     /// <summary>A race that we did not see to its end has no result: the driver may have left it, or only the app.</summary>
+    /// <summary>What came out of a race. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
-        { Kind: SessionKind.Race, End: SessionEnd.Disqualified } => "disqualified",
-        { Kind: SessionKind.Race, End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
-        { Kind: SessionKind.Race, End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
-        { Kind: SessionKind.Race, ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
+        { Kind: not SessionKind.Race } => KindOf(session.Kind),
+        { End: SessionEnd.Disqualified } => "disqualified",
+        { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
+        { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
+        { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
         _ => Many(session.Laps, "lap"),
     };
 

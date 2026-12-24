@@ -125,12 +125,12 @@ public sealed class SmallCarPanelTests : IDisposable
         Assert.Equal([OwnFile], stage.Links);
         Assert.Contains("Your own facts about cars", File.ReadAllText(OwnFile), StringComparison.Ordinal);
         Change("""{ "Porsche 911 GT3 R (992)": { "notes": ["Loses the rear when the tank is nearly empty."] } }""", 1);
-        Assert.True(stage.Send(default).Shows("Loses the rear when the tank is nearly empty."));
+        Wait(stage, "Loses the rear when the tank is nearly empty.");
         Change("""{ "Porsche 911 GT3 R (992)": { "notes": ["Now without the last bracket"] }""", 2);
-        Assert.True(stage.Send(default).Shows("my-cars.json has a mistake near line 1"));
+        Wait(stage, "my-cars.json has a mistake near line 1");
         Assert.False(stage.Shows("Now without the last bracket"));
-        Change("{ }", 3);
-        Assert.False(stage.Send(default).Shows("my-cars.json has a mistake"));
+        Change("""{ "Porsche 911 GT3 R (992)": { "notes": ["Now with it."] } }""", 3);
+        Assert.False(Wait(stage, "Now with it.").Shows("my-cars.json has a mistake"));
 
         void Change(string text, int minutes)
         {
@@ -144,7 +144,7 @@ public sealed class SmallCarPanelTests : IDisposable
     {
         var stage = Open();
         File.WriteAllText(OwnFile, """{ "Porsche 911 GT3 R (992)": { "notes": ["Good on old tyres."] } }""");
-        using (new FileStream(OwnFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.True(stage.Send(default).Shows("my-cars.json cannot be opened right now."));
+        using (new FileStream(OwnFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Wait(stage, "my-cars.json cannot be opened right now.");
         Wait(stage, "Good on old tyres.");
         Assert.False(stage.Shows("cannot be opened"));
     }
