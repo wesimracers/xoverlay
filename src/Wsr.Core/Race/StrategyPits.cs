@@ -297,14 +297,13 @@ internal sealed class StrategyPits(RaceState race)
     }
 
     /// <summary>
-    /// Before the driver has stopped himself, the full stops of his class tell whether tyres and fuel go together: under one rule a
-    /// GT3 stands 41 s, under the other 61 s.
+    /// Before the driver has stopped himself, the full stops of his class can show that tyres come on top of the fuel, whatever the series says: then
+    /// a GT3 stands 61 s instead of 41. The other way round they prove nothing: whoever stands as long as the fuel takes may have kept his tyres.
     /// </summary>
     private void CompareWithClass()
     {
-        if (race.Info.Driver(race.Me) is not { } driver || !_stands.TryGetValue(driver.ClassId, out var stands) || stands.Count < 4) return;
-        var (seen, work) = (Middle(stands), FullStop);
-        var (beside, after) = ((Crew with { TyresBesideFuel = true }).Stand(work) + StartAndLeave, (Crew with { TyresBesideFuel = false }).Stand(work) + StartAndLeave);
-        if (Math.Min(MathF.Abs(seen - beside), MathF.Abs(seen - after)) < 5) Crew = Crew with { TyresBesideFuel = MathF.Abs(seen - beside) < MathF.Abs(seen - after) };
+        if (!Crew.TyresBesideFuel || race.Info.Driver(race.Me) is not { } driver || !_stands.TryGetValue(driver.ClassId, out var stands) || stands.Count < 4) return;
+        var after = Crew with { TyresBesideFuel = false };
+        if (MathF.Abs(Middle(stands) - after.Stand(FullStop) - StartAndLeave) < 5) Crew = after;
     }
 }

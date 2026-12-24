@@ -49,6 +49,22 @@ public sealed class StrategyPitsTests
         Assert.Equal(seconds, Crew(stage).Stand(new StopWork(litres, 0)), 0.8f);
     }
 
+    /// <summary>In a recorded race with half a tank the others stood 20 seconds for fuel alone. New tyres then seemed to be free, and he was asked to take some that would have cost him 20 more.</summary>
+    [Theory]
+    [InlineData("", 90, 41, false)]
+    [InlineData("", 45, 21, false)]
+    [InlineData("IMSA", 90, 41, true)]
+    [InlineData("IMSA", 90, 61, false)]     // a host has other rules than the series
+    public void Only_long_stands_of_the_class_prove_how_the_crews_work(string tag, float tank, float stand, bool together)
+    {
+        var stage = Stage(Sim.IRacing, tag, "porsche992rgt3", tank);
+        stage.Info = stage.Info with { PlayerCar = stage.Info.PlayerCar with { WholeTankLitres = 90 } };
+        var pits = Crew(stage);
+        for (var i = 0; i < 6; i++) pits.TakeStop(1 + (i % 2), new PitStop(20 + i, 2000 + i, stand + 30, stand, 'D', 'D', false, float.NaN, float.NaN, false, float.NaN, float.NaN), wasFull: true);
+        pits.FindCrew();
+        Assert.Equal(together, pits.Crew.TyresBesideFuel);
+    }
+
     [Fact]
     public void In_LMU_the_tyres_come_on_top_of_the_energy() => Assert.Equal(34.8f, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90)).Crew.Stand(new StopWork(0, 0.57f, 4)), 0.1f);
 
