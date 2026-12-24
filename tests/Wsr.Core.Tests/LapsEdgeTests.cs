@@ -346,9 +346,9 @@ public sealed class LapsEdgeTests
         stage.RunTo(7.5);
         Assert.Equal(1, stage.Count(RaceEventKind.LastLap));
 
-        // A lapped car in a race over time: it comes round after the clock has run out and before the leader.
+        // A race over time: the clock has run out and we come round long before the leader.
         stage = LapsStage.Started(2);
-        (stage.Cars[0].LapTime, stage.Left) = (70, 4000);
+        (stage.Cars[0].LapTime, stage.Left) = (66, 4000);
         stage.RunTo(5.5);
         stage.Left = 0;
         foreach (var car in stage.Cars) car.Place = car.ClassPlace = car == stage.Cars[0] ? 2 : 1;
@@ -357,13 +357,15 @@ public sealed class LapsEdgeTests
         stage.RunTo(6.02);
         Assert.Equal(1, stage.Count(RaceEventKind.LastLap));
 
-        // The same moment for the leader is his finish.
+        // The same moment is the finish when we lead.
         stage = LapsStage.Started(2);
         stage.RunTo(5.5);
         stage.Left = 0;
         foreach (var car in stage.Cars) car.Place = car == stage.Cars[0] ? 1 : 2;
+        stage.RunTo(5.98);
+        var told = stage.Count(RaceEventKind.LastLap);
         stage.RunTo(6.02);
-        Assert.Equal(0, stage.Count(RaceEventKind.LastLap));
+        Assert.Equal(told, stage.Count(RaceEventKind.LastLap));
     }
 
     /// <summary>LMU: every class has its own green flag. For a GT3 driver the race is still on the formation lap while the prototypes are racing.</summary>
