@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; rm -rf out/*; dotnet publish tools/Wsr.Lab -c Release -p:RunAnalyzers=false -o out/lab --nologo -v q 2>&1 | grep -E "error|warn" | head
+dotnet build tests/Wsr.App.Tests -c Release 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head; dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" > run.txt 2>&1; grep -E "Passed:|Failed:|Total tests" run.txt; grep -A14 "\[FAIL\]" run.txt | head -60; grep "QuietRace\|Keys_are_heard" run.txt | grep -E "Passed|Failed"
