@@ -75,10 +75,8 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
         }
     }
 
-    /// <summary>Driving alone changes the last temperatures, pressures and the tread. All the rest stays as long as nobody touches the setup.</summary>
-    private static long PrintOf(SetupSheet? setup) => setup is null ? 0 : StableHash.Of(0, string.Join('\n', setup.Values
-        .Where(item => !item.Key.Contains("/Last", StringComparison.Ordinal) && !item.Key.EndsWith("/TreadRemaining", StringComparison.Ordinal))
-        .OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => $"{item.Key}={item.Value}")));
+    /// <summary>The number by which the setup lab knows it too.</summary>
+    private static long PrintOf(SetupSheet? setup) => setup is null ? 0 : SetupReader.PrintOf(setup);
 
     private static SessionKind KindOf(RaceInfo info, int session) => info.Session(session)?.Kind ?? SessionKind.Unknown;
 
