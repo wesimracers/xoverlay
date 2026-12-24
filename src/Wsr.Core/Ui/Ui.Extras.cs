@@ -119,6 +119,15 @@ public sealed partial class Ui
         return width;
     }
 
+    /// <summary>The same on a line of its own.</summary>
+    public bool Link(string text)
+    {
+        if (Filter.Length > 0) return false;
+        var line = Take(Px(36));
+        LinkAt(line.X, line.Y, line.Height, text, out var clicked);
+        return clicked;
+    }
+
     /// <summary>The usual choices, and the present value when somebody wrote another one into the file.</summary>
     public static IReadOnlyList<(T, string)> OrNow<T>((T Value, string)[] usual, T now, string format) where T : IFormattable =>
         usual.Any(choice => choice.Value.Equals(now)) ? usual : [(now, now.ToString(format, null)), .. usual];
