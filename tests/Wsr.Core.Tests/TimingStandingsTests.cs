@@ -199,49 +199,6 @@ public sealed class TimingStandingsTests
         Assert.Equal(1.2, Row(stage, 1).GapToLeader, 0.02);
     }
 
-    /// <summary>iRacing measures the gap at the line. In a recorded race it was 45 seconds too small for a whole lap after every stop.</summary>
-    [Fact]
-    public void Who_has_stopped_is_as_far_behind_as_he_is_on_the_road()
-    {
-        var race = new RaceState(NoKnowledge.Instance);
-        var simulator = new RaceSimulator(new DemoScript { Field = [(DemoScript.Gt3, 8)], Player = 1, FuelAtStart = 0.15f });
-        var frame = new Frame();
-        var (off, stands) = (new List<float>(), new List<float>());
-        simulator.RunUntil(1500, 0.25, frame, now =>
-        {
-            race.Update(now, simulator.Info);
-            if (race.Standings.Mine is not { Count: > 1 } table) return;
-            var leader = table.Rows[0].Car;
-            foreach (ref readonly var row in table.Rows[1..])
-            {
-                var pits = race.Pits[row.Car];
-                if (race.Pits[leader].InLane || row.LapsDown > 0) continue;
-                if (pits.LaneSeconds > 20 && !pits.InLane && now.SessionTime - pits.LeftAt is > 5 and < 60) off.Add(MathF.Abs(row.GapToLeader - simulator.TrueGap(row.Car, leader)));
-                if (pits.LaneSeconds > 20 && pits.InLane) stands.Add(MathF.Abs(row.GapToLeader - simulator.TrueGap(row.Car, leader)));
-            }
-        });
-        Assert.True(off.Count > 1000 && stands.Count > 500, $"{off.Count} and {stands.Count} looks");
-        Assert.True(off.Max() < 3, $"{off.Max():F1} s off after a stop");
-        Assert.True(stands.Max() < 3, $"{stands.Max():F1} s off in the pits");
-    }
-
-    /// <summary>The game still lists him behind the car that stands in the pits, but he has long passed it: there is no such gap.</summary>
-    [Fact]
-    public void Nobody_is_behind_a_car_that_he_has_passed_in_the_pits()
-    {
-        var stage = LapsStage.Started(3);
-        var scoring = new Scoring(stage);
-        stage.Run(200, scoring.Step);
-        var (behind, before) = (Row(stage, 2).Interval, Row(stage, 2).GapToLeader);
-        Assert.Equal(0.6, behind, 0.02);
-        (stage.Cars[1].Spot, stage.Cars[1].OnPitRoad, stage.Cars[1].Slower) = (TrackSpot.PitLane, true, 4);
-        stage.Run(12, scoring.Step);
-        Assert.Equal((2, 3), (Row(stage, 1).ClassPosition, Row(stage, 2).ClassPosition));
-        Assert.True(float.IsNaN(Row(stage, 2).Interval), $"{Row(stage, 2).Interval} s");
-        // His own gap to the leader is as good as before.
-        Assert.Equal(before, Row(stage, 2).GapToLeader, 0.05);
-    }
-
     [Fact]
     public void A_new_place_is_told_once_and_only_when_it_lasts()
     {

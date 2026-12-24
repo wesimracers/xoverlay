@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Wsr.Core.Util;
 
 /// <summary>
@@ -80,6 +82,10 @@ public static class Format
         buffer[length] = 'k';
         return buffer[..(length + 1)];
     }
+
+    /// <summary>$"P{place} in {laps} laps" without a string. Too long for the buffer: nothing. Decimal numbers go in through <see cref="Number"/>, which rounds as we do.</summary>
+    public static ReadOnlySpan<char> Line(Span<char> buffer, [InterpolatedStringHandlerArgument(nameof(buffer))] scoped ref MemoryExtensions.TryWriteInterpolatedStringHandler text) =>
+        buffer.TryWrite(ref text, out var length) ? buffer[..length] : default;
 
     /// <summary>Puts a character in front: '~' for estimates, 'L' for laps.</summary>
     public static ReadOnlySpan<char> With(Span<char> buffer, char first, scoped ReadOnlySpan<char> rest)
