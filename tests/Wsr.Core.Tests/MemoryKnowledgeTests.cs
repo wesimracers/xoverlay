@@ -89,19 +89,32 @@ public sealed class MemoryKnowledgeTests : IDisposable
         Assert.Equal(1, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
     }
 
+    /// <summary>Some parts ask as soon as they are made, long before the worker has read the folder.</summary>
     [Fact]
-    public void What_was_learned_before_the_files_were_read_replaces_nothing()
+    public void Knowledge_is_there_before_the_worker_has_read_the_files()
     {
         Write(Pace, "{ \"Laps\": [42], \"Spots\": [] }");
-        var store = new KnowledgeStore(_folder, _worker);       // the worker has not started yet: a slow disk right after Windows has started
-        Assert.Null(store.Load(Pace, LearnedJson.Default.Learned));
-        _worker.Finish();
-        store.Save(Pace, new Learned([7], []), LearnedJson.Default.Learned);
-        _worker.Finish();
+        var store = new KnowledgeStore(_folder, _worker);
         Assert.Equal(42, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
         store.Save(Pace, new Learned([43], []), LearnedJson.Default.Learned);
+        store.Save(Pace with { Track = "new" }, new Learned([1], []), LearnedJson.Default.Learned);
         _worker.Finish();
-        Assert.Equal(43, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+        Assert.Equal(43, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+        Assert.Equal((43, 1), (Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0], Open().Load(Pace with { Track = "new" }, LearnedJson.Default.Learned)!.Laps[0]));
+    }
+
+    [Fact]
+    public void What_is_erased_before_the_worker_has_read_the_files_is_gone_too()
+    {
+        Write(Pace, "{ \"Laps\": [42], \"Spots\": [] }");
+        var store = new KnowledgeStore(_folder, _worker);
+        store.Erase();
+        var remembered = store.Load(Pace, LearnedJson.Default.Learned);
+        _worker.Finish();
+        if (remembered is not null) store.Save(Pace, remembered, LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Null(store.Load(Pace, LearnedJson.Default.Learned));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_folder));
     }
 
     [Fact]
@@ -109,17 +122,17 @@ public sealed class MemoryKnowledgeTests : IDisposable
     {
         KnowledgeKey[] keys =
         [
-            Pace, Pace with { Car = "gt3" }, Pace with { Track = "iracing-18" }, new("incidents", Sim.IRacing, "iracing-435"), new("fuel", Sim.LeMansUltimate, "iracing-435", "gt3"), new("words", Sim.None),
+            Pace, Pace with { Car = "gt3" }, Pace with { Track = "iracing-18" }, new("incidents", Sim.IRacing, "iracing-435"), new("fuel", Sim.LeMansUltimate, "lmu-monza", "gt3"), new("words", Sim.None),
         ];
         var store = Open();
         foreach (var key in keys) store.Save(key, new Learned([1], []), LearnedJson.Default.Learned);
         _worker.Finish();
         bool[] Known(KnowledgeStore from) => [.. keys.Select(key => from.Load(key, LearnedJson.Default.Learned) is not null)];
 
-        store.Erase("iracing", "iracing-435", "acuraarx06gtp");
+        store.Erase("iracing-435", "acuraarx06gtp");
         _worker.Finish();
         Assert.Equal([false, true, true, true, true, true], Known(Open()));
-        store.Erase("iracing", track: "iracing-435");
+        store.Erase(track: "iracing-435");
         _worker.Finish();
         Assert.Equal([false, false, true, false, true, true], Known(Open()));
         store.Erase(car: "gt3");

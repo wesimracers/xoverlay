@@ -40,12 +40,12 @@ internal sealed record SessionNumbers
     public required IReadOnlyList<IncidentRecord> Incidents { get; init; }
     public required IReadOnlyList<HotSpot> HotSpots { get; init; }
 
-    /// <summary>Copies everything out of the race state: on the race thread, before the session is forgotten.</summary>
+    /// <summary>Copies everything out of the race state: on the race thread, before the session is forgotten. Then the frame belongs to the next one already, where another car index can be ours.</summary>
     public static SessionNumbers Of(RaceState race, int me, SessionRecord session) => new()
     {
         Session = session, Info = race.Info, Laps = race.Laps[me].All.ToArray(), Stops = race.Pits[me].Stops.ToArray(), Rivals = RivalsOf(race, me),
         Typical = race.Pace[me].Typical, Possible = race.Pace[me].Potential, Spread = race.Pace[me].Noise, ClassBest = race.Laps.ClassBest(race.Info.Driver(me)?.ClassId ?? -1), Ideal = race.Sectors.Ideal(me),
-        FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Driving.LossBySection(), BestLapDriving = race.Driving.BestLap, Corners = race.Driving.Corners, Slides = race.Driving.Slides,
+        FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Me == me ? race.Driving.LossBySection() : [], BestLapDriving = race.Driving.BestLap, Corners = race.Driving.Corners, Slides = race.Driving.Slides,
         Incidents = race.Incidents.Session, HotSpots = race.Incidents.HotSpots,
     };
 

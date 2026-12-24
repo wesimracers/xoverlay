@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Wsr.Core.Recording;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.History;
@@ -69,7 +70,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
     {
         _all = [.. _all.Where(known => known.Id != id)];
         if (_before.Earlier?.Id == id) _before.Earlier = null;
-        TryDelete(PathOf(id));
+        RecordingFolder.TryDelete(PathOf(id));
     });
 
     public void EraseAll() => worker.Run(() =>
@@ -77,7 +78,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
         _all = [];
         _opened = null;
         _before.Earlier = null;
-        foreach (var file in Files()) TryDelete(file);
+        foreach (var file in Files()) RecordingFolder.TryDelete(file);
     });
 
     // ---- worker ----
@@ -93,7 +94,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
     private void ReadFrom(string? last)
     {
         var files = Files();
-        foreach (var old in files.Skip(MostFiles)) TryDelete(old);
+        foreach (var old in files.Skip(MostFiles)) RecordingFolder.TryDelete(old);
         var next = files.Take(MostFiles).Where(file => last is null || string.CompareOrdinal(file, last) < 0).Take(AtOnce).ToList();
         var known = _all.Select(record => record.Id).ToHashSet();
         _all = [.. _all, .. next.Select(Read).OfType<SessionRecord>().Where(record => !known.Contains(record.Id)).Select(record => record with { People = [] })];
@@ -102,16 +103,4 @@ public sealed class HistoryStore(string folder, IWorker worker)
     }
 
     private static SessionRecord? Read(string path) => SafeFile.Read(path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.SessionRecord));
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Log.Error("erasing a session", error);
-        }
-    }
 }

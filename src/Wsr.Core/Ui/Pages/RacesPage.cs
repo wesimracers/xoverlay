@@ -53,7 +53,7 @@ public sealed class RacesPage : Page
     private const string Now = "now";
     private const int RowsAtOnce = 7, PeopleAtOnce = 10;
     private string _chosen = "", _sure = "", _number = "", _track = "", _car = "";
-    private bool _races = true, _everybody, _waiting;
+    private bool _races = true, _everybody, _allMarks, _waiting;
     private volatile Copy _copy;
 
     private enum Copy : byte { None, Running, Ready, Failed }
@@ -121,12 +121,8 @@ public sealed class RacesPage : Page
         ui.Paragraph(session.People.Count == 0 ? "Nobody else."
             : $"Switch somebody on to get a ! beside the name in your overlays, next time too. Only you see it.{(session.People[0].NearAt.Count > 0 ? " Who was close when you got incident points comes first." : "")}", UiTheme.Soft, ui.Small);
         ui.Space(4);
-        foreach (var person in _everybody ? session.People : session.People.Take(PeopleAtOnce)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
-        if (!_everybody && session.People.Count > PeopleAtOnce && ui.Button($"Show all {session.People.Count}", ButtonLook.Quiet, Shapes.ChevronDown))
-        {
-            _everybody = true;
-            ui.Changed();
-        }
+        foreach (var person in FirstOf(session.People, _everybody)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
+        ShowAll(ui, session.People.Count, ref _everybody);
         if (_chosen == Now) return;
         ui.Space(10);
         var line = ui.Take(ui.Px(36));
@@ -178,6 +174,15 @@ public sealed class RacesPage : Page
 
     // ---- people ----
 
+    private static IEnumerable<T> FirstOf<T>(IReadOnlyList<T> people, bool all) => all ? people : people.Take(PeopleAtOnce);
+
+    private static void ShowAll(Ui ui, int count, ref bool all)
+    {
+        if (all || count <= PeopleAtOnce || !ui.Button($"Show all {count}", ButtonLook.Quiet, Shapes.ChevronDown)) return;
+        all = true;
+        ui.Changed();
+    }
+
     /// <summary>One line: who, where he was, and the switch. A marked one has room for a note.</summary>
     private static void DrawPerson(Ui ui, DriverMarks marks, DriverMark mark, Person person)
     {
@@ -219,12 +224,13 @@ public sealed class RacesPage : Page
         if (ui.Filter.Length == 0)
         {
             if (marks.All.Count == 0) ui.Paragraph("Nobody. Open a session above and switch somebody on, or add an iRacing number here.", UiTheme.Soft);
-            foreach (var mark in marks.All) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
+            foreach (var mark in FirstOf(marks.All, _allMarks)) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
+            ShowAll(ui, marks.All.Count, ref _allMarks);
         }
         if (!ui.TextBox("Mark an iRacing number", ref _number, "for example 123456", "The customer number of a driver, as on the profile page.", most: 12) || _number.Length == 0) return;
         if (long.TryParse(_number, out var id) && id > 0)
         {
-            marks.Add([new DriverMark(Sim.IRacing, id, "", "", DateTimeOffset.Now)]);
+            if (marks.Of(Sim.IRacing, id, "") is null) marks.Set(new DriverMark(Sim.IRacing, id, "", "", DateTimeOffset.Now));
             _number = "";
         }
         else ui.Toast("That is not a number. An iRacing number has only digits.");
@@ -292,11 +298,8 @@ public sealed class RacesPage : Page
     private static Dictionary<string, string> NamesOf(IReadOnlyList<SessionRecord> sessions)
     {
         var names = new Dictionary<string, string>();
-        foreach (var session in sessions)
-        {
-            if (session.TrackKey.Length > 0) names.TryAdd(FileName.Unique(session.TrackKey), session.Track);
-            if (session.CarPath.Length > 0) names.TryAdd(FileName.Unique(session.CarPath), session.Car);
-        }
+        foreach (var session in sessions.DistinctBy(session => session.TrackKey)) names.TryAdd(FileName.Unique(session.TrackKey), session.Track);
+        foreach (var session in sessions.DistinctBy(session => session.CarPath)) names.TryAdd(FileName.Unique(session.CarPath), session.Car);
         return names;
     }
 
@@ -335,13 +338,14 @@ public sealed class RacesPage : Page
 
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
+    /// <summary>A race that we did not see to its end has no result: the driver may have left it, or only the app.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
-        { Kind: not SessionKind.Race } => $"{session.Laps} laps",
-        { End: SessionEnd.Disqualified } => "disqualified",
-        { End: not SessionEnd.Finished } => $"out on lap {session.Laps + 1}",
-        { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
-        _ => $"{session.Laps} laps",
+        { Kind: SessionKind.Race, End: SessionEnd.Disqualified } => "disqualified",
+        { Kind: SessionKind.Race, End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
+        { Kind: SessionKind.Race, End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
+        { Kind: SessionKind.Race, ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
+        _ => Many(session.Laps, "lap"),
     };
 
     private static string GroundOf(SessionRecord session) => session switch { { Wettest: 0 } => "", { Wettest: <= 2 } => "Dry", { Driest: >= 3 } => "Wet", _ => "Wet and dry" };

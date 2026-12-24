@@ -52,8 +52,6 @@ internal sealed class FrameBlock
     public double EndedAt => ClockAt(Frames - 1);
     /// <summary>Session time of the last frame, NaN when unknown.</summary>
     public double SessionTime => SessionTimeAt(Frames - 1);
-    /// <summary>The driver was in the car.</summary>
-    public bool Driven { get; private set; }
 
     // ---- writing ----
 
@@ -104,7 +102,6 @@ internal sealed class FrameBlock
             _carNumbers += Mine.CarColumns;
         }
         _measured[Frames++] = measured;
-        Driven |= frame.Player.Driving;
     }
 
     private void Begin(Frame frame)
@@ -113,7 +110,6 @@ internal sealed class FrameBlock
         _tick = frame.Tick;
         _session = double.IsNaN(frame.SessionTime) ? 0 : (long)Math.Round(frame.SessionTime * 1e6);
         _clock = (long)Math.Round(frame.Clock * 1e6);
-        Driven = false;
         Prepare(MostFrames);
     }
 

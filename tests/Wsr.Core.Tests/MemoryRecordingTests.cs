@@ -92,6 +92,34 @@ public sealed class MemoryRecordingTests : IDisposable
         Assert.InRange(frame.Cars[0].RaceDistance, 4.99999, 4.9999999);
     }
 
+    /// <summary>Everything a broken game could write, in every field: no number, endless, far too large, cars that come and go, clocks that jump.</summary>
+    [Fact]
+    public void Whatever_stands_in_a_frame_comes_back_as_the_race_state_got_it()
+    {
+        var random = new Random(1);
+        var (block, frame, stored) = (new FrameBlock(), new Frame(), new List<SortedDictionary<string, object>>());
+        var (clock, time) = (5000.0, 100.0);
+        for (var i = 0; i < 40; i++)
+        {
+            Scramble(frame, random);
+            (clock, time) = (clock + 0.05, random.Next(9) == 0 ? time + (random.NextDouble() * 600) - 300 : time + 0.05);
+            (frame.SessionId, frame.Clock, frame.Tick, frame.SessionTime) = (77, clock, i * 3, random.Next(9) == 0 ? double.NaN : time);
+            (frame.CarCount, frame.ReportCount) = (random.Next(3) == 0 ? random.Next(Frame.MaxCars + 1) : 20, random.Next(Frame.MaxReports + 1));
+            for (var car = random.Next(2); car < frame.CarCount; car += 2) frame.Cars[car].SeenAt = frame.SessionTime;
+            if (block.IsFullFor(frame)) break;
+            block.Write(frame);
+            stored.Add(Describe(frame));
+        }
+        Assert.InRange(stored.Count, 5, 40);
+        var back = Unpacked(block, session: 77);
+        foreach (var before in stored)
+        {
+            back.Read(frame);
+            Assert.Equal(before, Describe(frame));
+        }
+        Assert.True(back.IsRead);
+    }
+
     [Theory]
     [InlineData(Sim.IRacing)]
     [InlineData(Sim.LeMansUltimate)]
@@ -401,41 +429,72 @@ public sealed class MemoryRecordingTests : IDisposable
     }
 
     [Fact]
-    public void Every_session_gets_its_own_file_and_a_session_without_driving_none()
-    {
-        var live = new Live(_folder, Small);
-        live.Run(70, 0.1);
-        live.Frame.SessionId = 99;
-        live.Take(live.Simulator.Info with { SessionId = 99 });
-        Assert.EndsWith("_race.wsr", Path.GetFileName(OnlyFile()), StringComparison.Ordinal);
-        live.Frame.Player.Driving = false;
-        for (var i = 0; i < 800; i++)
-        {
-            live.Frame.Clock += 0.1;
-            live.Take(live.Simulator.Info with { SessionId = 99 });
-        }
-        Assert.Equal(2, Directory.GetFiles(_folder).Length);
-        live.End();
-        using var replay = new ReplayReader(OnlyFile());
-        Assert.InRange(Play(replay).Now, 69.9, 70.1);
-    }
-
-    [Fact]
-    public void The_second_recording_of_an_evening_knows_the_settings_too()
+    public void Every_session_gets_its_own_file_and_the_second_one_knows_the_settings_too()
     {
         var live = new Live(_folder, Small);
         live.Race.Settings = new() { FuelLaps = 9 };
-        live.Run(5, 0.1);
+        live.Run(70, 0.1);
         live.Frame.SessionId = 99;
-        live.Take(live.Simulator.Info with { SessionId = 99 });
-        for (var i = 0; i < 700; i++)
+        for (var i = 0; i < 300; i++)
         {
             live.Frame.Clock += 0.1;
             live.Take(live.Simulator.Info with { SessionId = 99 });
         }
         live.End();
-        using var replay = new ReplayReader(OnlyFile());
-        Assert.Equal(9, Play(replay).Settings.FuelLaps);
+        var files = RecordingFolder.All(_folder).OrderBy(file => file.LastWriteTimeUtc).ToList();
+        Assert.Equal(2, files.Count);
+        Assert.All(files, file => Assert.Matches("_race(-2)?\\.wsr$", file.Name));
+        foreach (var (file, session, end) in new[] { (files[0], 24, 70.0), (files[1], 99, 100.0) })
+        {
+            using var replay = new ReplayReader(file.FullName);
+            var race = Play(replay);
+            Assert.Equal((session, 9), (race.Frame.SessionId, race.Settings.FuelLaps));
+            Assert.Equal(end, race.Now, 0.11);
+        }
+    }
+
+    /// <summary>Sessions change at any moment, facts come late, the disk is slow, the clock jumps and the driver plays with the switch.</summary>
+    [Fact]
+    public void Every_file_of_a_wild_evening_holds_exactly_what_the_race_state_got()
+    {
+        var (random, jobs, clock, tick) = (new Random(4), new Later(), 1000.0, 0L);
+        var live = new Live(_folder, Small, worker: jobs);
+        var got = new Dictionary<long, (string Numbers, long Facts)>();
+        for (var session = 0; session < 12; session++)
+        {
+            var (simulator, late) = (new RaceSimulator(Small with { Seed = 100 + random.Next(4), Sim = (Sim)random.Next(1, 4) }), random.Next(3) * 4);
+            simulator.RunUntil(random.Next(2, 45), 0.25, live.Frame, _ =>
+            {
+                clock += random.Next(80) == 0 ? 40 : 0.25;
+                (live.Frame.Clock, live.Frame.Tick) = (clock, ++tick);
+                if (random.Next(80) == 0) live.Recorder.SetByHand(random.Next(2) == 0);
+                if (random.Next(80) == 0) live.Recorder.Save(Path.Combine(_folder, $"{tick}_moment_marked.wsr"), 30, nameless: false);
+                live.Take(simulator.Time < late && live.Race.Info.SessionId != live.Frame.SessionId ? RaceInfo.Empty : simulator.Info);
+                got[tick] = (NumbersOf(live.Frame), live.Race.Info.SessionId);
+                while (random.Next(6) == 0 && jobs.One())
+                {
+                }
+            });
+        }
+        live.End();
+        jobs.Finish();
+        var frames = 0;
+        foreach (var file in RecordingFolder.All(_folder))
+        {
+            using var replay = new ReplayReader(file.FullName);
+            var last = 0L;
+            Play(replay, race =>
+            {
+                Assert.True(race.Frame.Tick > last);
+                last = race.Frame.Tick;
+                Assert.Equal(got[last], (NumbersOf(race.Frame), race.Info.SessionId));
+                frames++;
+            });
+            Assert.Equal(0, replay.Damaged);
+        }
+        Assert.True(frames > 500, $"only {frames} frames");
+
+        static string NumbersOf(Frame frame) => $"{frame.SessionId} {frame.Clock:R} {frame.SessionTime:R} {frame.Player.Speed:R} {string.Join(' ', frame.Cars[..frame.CarCount].Select(car => $"{car.LapFraction:R} {car.SeenAt:R} {car.LapsCompleted} {car.LastLap:R}"))}";
     }
 
     [Fact]
@@ -501,9 +560,9 @@ public sealed class MemoryRecordingTests : IDisposable
         string[] Left() => [.. Directory.GetFiles(_folder).Select(file => Path.GetFileName(file)[14..15]).Order()];
         RecordingFolder.MakeRoom(_folder, 4000);
         Assert.Equal(["a", "b", "c", "d"], Left());
-        RecordingFolder.MakeRoom(_folder, 2500, inUse: Path.Combine(_folder, "261202-100000_b.wsr"));
+        RecordingFolder.MakeRoom(_folder, 2500, inUse: "261202-100000_b.wsr");
         Assert.Equal(["a", "b", "d"], Left());
-        RecordingFolder.MakeRoom(_folder, 500, inUse: Path.Combine(_folder, "261202-100000_b.wsr"));
+        RecordingFolder.MakeRoom(_folder, 500, inUse: "261202-100000_b.wsr");
         Assert.Equal(["b"], Left());
     }
 
@@ -519,8 +578,11 @@ public sealed class MemoryRecordingTests : IDisposable
         live.Run(130, 0.1);
         Assert.Contains("reached the limit", live.Recorder.Status.Problem, StringComparison.Ordinal);
         Assert.True(File.Exists(other));
-        live.End();
         Assert.Equal(2, RecordingFolder.All(_folder).Count());      // what was recorded until then is still there
+        live.Recorder.Set(on: true, mostBytes: 1 << 30);            // the driver has raised it, as he was told
+        live.Run(140, 0.1);
+        Assert.Equal((3, ""), (RecordingFolder.All(_folder).Count(), live.Recorder.Status.Problem));
+        live.End();
     }
 
     [Fact]
@@ -559,13 +621,13 @@ public sealed class MemoryRecordingTests : IDisposable
         return text.ToString();
     }
 
-    private static FrameBlock Unpacked(FrameBlock block)
+    private static FrameBlock Unpacked(FrameBlock block, long session = 5)
     {
         var numbers = new NumberBuffer();
         block.Put(numbers);
         var packed = numbers.Pack().ToArray();
         numbers.Unpack(new MemoryStream(packed));
-        var back = new FrameBlock { SessionId = block.SessionId };
+        var back = new FrameBlock { SessionId = session };
         back.Take(numbers);
         return back;
     }
@@ -606,6 +668,47 @@ public sealed class MemoryRecordingTests : IDisposable
                 case char: field.SetValue(target, 'S'); break;
             }
         }
+    }
+
+    /// <summary>Puts something strange into two of three fields, also inside arrays.</summary>
+    private static void Scramble(object target, Random random)
+    {
+        foreach (var field in target.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var value = field.GetValue(target)!;
+            if (value is Array all)
+            {
+                for (var i = 0; i < all.Length; i++) all.SetValue(Strange(all.GetValue(i)!, random), i);
+            }
+            else if (!field.IsInitOnly) field.SetValue(target, Strange(value, random));
+            else Scramble(value, random);
+        }
+    }
+
+    private static object Strange(object value, Random random)
+    {
+        if (value is CarSample or WeatherSample or MachineSample)
+        {
+            Scramble(value, random);
+            return value;
+        }
+        if (random.Next(3) == 0) return value;
+        float Number() => random.Next(8) switch { 0 => float.NaN, 1 => 0, 2 => -1, 3 => float.PositiveInfinity, 4 => float.NegativeInfinity, 5 => float.MaxValue, 6 => 1e-30f, _ => (random.NextSingle() * 1000) - 100 };
+        return value switch
+        {
+            float => Number(),
+            double => random.Next(4) switch { 0 => double.NaN, 1 => 0d, 2 => 1e300, _ => random.NextDouble() * 90000 },
+            int => random.Next(4) switch { 0 => -1, 1 => int.MinValue, 2 => int.MaxValue, _ => random.Next(1000) },
+            long => random.NextInt64(),
+            bool => random.Next(2) == 0,
+            byte => (byte)random.Next(256),
+            sbyte => (sbyte)random.Next(-128, 128),
+            char => (char)random.Next(65536),
+            Splits => new Splits(Number(), Number()),
+            GameReport => new GameReport((GameReportKind)random.Next(6), random.Next(-1, 128), random.Next(-1, 128), Number(), (IncidentCause)random.Next(5), (PenaltyKind)random.Next(5), (PenaltyReason)random.Next(7)),
+            Enum => Enum.ToObject(value.GetType(), random.Next(100)),
+            _ => throw new NotSupportedException(value.GetType().Name),
+        };
     }
 
     /// <summary>Name and value of everything in a frame.</summary>
@@ -655,7 +758,10 @@ public sealed class MemoryRecordingTests : IDisposable
             Recorder.Set(on: true, mostBytes: 1 << 30);
             Knowledge = Recorder.Listen(store ?? NoKnowledge.Instance);
             Race = new RaceState(Knowledge);
-            Race.Ending += _ => Recorder.End();
+            Race.Ending += race =>
+            {
+                if (race.Info.SessionId == race.Frame.SessionId) Recorder.End();
+            };
             Simulator = new RaceSimulator(script);
         }
 

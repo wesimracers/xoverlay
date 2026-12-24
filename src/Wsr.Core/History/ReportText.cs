@@ -2,6 +2,7 @@ using System.Text;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 
 namespace Wsr.Core.History;
 
@@ -40,7 +41,7 @@ internal static class ReportText
             if ((uint)car >= (uint)frame.CarCount || race.Info.Driver(car) is not { } driver) continue;
             ref readonly var sample = ref frame.Cars[car];
             var gap = race.Me < 0 || car == race.Me ? Reading.Unknown : race.Curves.Gap(car, race.Me);
-            lines.Add($"{(car == race.Me ? "my car" : "car")} {car}, number {driver.CarNumber}, {driver.ClassName}, {driver.CarName}: place {sample.Position} ({sample.ClassPosition} in class), laps {sample.LapsCompleted}, at {sample.LapFraction:F5} of the lap, {sample.Spot}, "
+            lines.Add($"{(car == race.Me ? "my car" : "car")} {car}, number {driver.CarNumber}, {driver.ClassName}, {CarOf(race.Info, driver.CarName)}: place {sample.Position} ({sample.ClassPosition} in class), laps {sample.LapsCompleted}, at {sample.LapFraction:F5} of the lap, {sample.Spot}, "
                 + $"last {sample.LastLap:F3}, best {sample.BestLap:F3}, game gap {sample.TimeBehindLeader:F3}, seconds to my car {gap.Value:F3} ({gap.Trust}), seen {frame.SessionTime - sample.SeenAt:F2} s ago, speed {sample.Speed:F1}, tyre {(sample.Tyre == '\0' ? '?' : sample.Tyre)}");
         }
         return lines;
@@ -53,7 +54,7 @@ internal static class ReportText
         text.AppendLine($"wesimracers {typeof(ReportText).Assembly.GetName().Version?.ToString(3)}, report of a problem");
         text.AppendLine($"Looked wrong: {(what.Length == 0 ? "not said" : WithoutNames(what, names))}");
         text.AppendLine($"Saved: {DateTime.Now:yyyy-MM-dd HH:mm}, system {Environment.OSVersion.Version}");
-        text.AppendLine($"Game: {info.Sim} {info.GameBuild}, {info.Track.Name} {info.Track.Layout}, {info.PlayerCar.Name}");
+        text.AppendLine($"Game: {info.Sim} {info.GameBuild}, {info.Track.Name} {info.Track.Layout}, {CarOf(info, info.PlayerCar.Name)}");
         text.AppendLine();
         text.AppendLine("What the overlays said");
         foreach (var overlay in shown.GroupBy(shown => shown.Overlay))
@@ -66,6 +67,8 @@ internal static class ReportText
         foreach (var fact in facts) text.AppendLine("  " + fact);
         return text.ToString();
     }
+
+    private static string CarOf(RaceInfo info, string name) => Nameless.IsTeam(info, name) ? Somebody : name;
 
     /// <summary>Texts whose middles are on the same height, from left to right.</summary>
     private static IEnumerable<List<ShownText>> Rows(IEnumerable<ShownText> overlay)
@@ -90,11 +93,11 @@ internal static class ReportText
     {
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var drivers = info.Drivers.OfType<DriverEntry>().ToList();
-        var harmless = drivers.SelectMany(driver => Words($"{driver.CarName} {driver.ClassName}")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var harmless = drivers.SelectMany(driver => Words(Nameless.IsTeam(info, driver.CarName) ? driver.ClassName : $"{driver.CarName} {driver.ClassName}")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var word in drivers.SelectMany(driver => Words(driver.Name).Concat(Words(driver.TeamName).Where(word => !harmless.Contains(word)))))
         {
-            // Two letters say nothing in our script, but can be a whole name in Chinese.
-            var least = word[0] < 0x250 ? 3 : 1;
+            // Two letters say nothing in our script unless they are the whole name, "Li Wu". In Chinese script one is enough.
+            var least = word[0] < 0x250 ? Math.Clamp(word.Length, 2, 3) : 1;
             for (var length = least; length <= word.Length; length++) known.Add(word[..length]);
         }
         return known;

@@ -19,13 +19,23 @@ public sealed class DriverMarks
     {
         (_path, _worker) = (Path.Combine(folder, "drivers.json"), worker);
         var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark));
-        if (read is null && File.Exists(_path))
+        if (read is null && File.Exists(_path)) _problem = $"Your marked drivers could not be read.{KeepUnreadable()}";
+        _all = read is null ? [] : [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))];
+    }
+
+    private string KeepUnreadable()
+    {
+        try
         {
             var kept = _path + ".unreadable";
             File.Copy(_path, kept, overwrite: true);
-            _problem = $"Your marked drivers could not be read. The old file is kept as {Path.GetFileName(kept)}.";
+            return $" The old file is kept as {Path.GetFileName(kept)}.";
         }
-        _all = read is null ? [] : [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))];
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("keeping marked drivers", error);
+            return "";
+        }
     }
 
     /// <summary>Shown on the page of the marks. Empty = all is well.</summary>
@@ -34,8 +44,8 @@ public sealed class DriverMarks
     /// <summary>Newest first.</summary>
     public IReadOnlyList<DriverMark> All => _all;
 
-    /// <summary>Marks somebody, or changes the note of a mark.</summary>
-    public void Set(DriverMark mark) => Store([mark, .. _all.Where(known => !IsSame(known, mark))]);
+    /// <summary>Marks somebody, or changes the note of a mark where it stands.</summary>
+    public void Set(DriverMark mark) => Store(_all.Any(known => IsSame(known, mark)) ? [.. _all.Select(known => IsSame(known, mark) ? mark : known)] : [mark, .. _all]);
 
     /// <summary>Several at once, for example from the old app. Who is marked already keeps his note.</summary>
     public void Add(IEnumerable<DriverMark> marks) => Store([.. _all, .. marks.Where(mark => !_all.Any(known => IsSame(known, mark))).DistinctBy(mark => $"{mark.Sim} {mark.DriverId} {(mark.DriverId > 0 ? "" : mark.Name)}")]);

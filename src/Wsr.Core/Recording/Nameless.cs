@@ -25,6 +25,7 @@ public static class Nameless
     {
         var people = new Numbering<(long, string)>();
         var teams = new Numbering<string>();
+        var cars = new Numbering<string>();
         var entries = new Numbering<long>();
         return parts.Select(Clean).OfType<Part>();
 
@@ -47,17 +48,26 @@ public static class Nameless
             }
         }
 
-        RaceInfo WithoutPeople(RaceInfo info) => info with
+        RaceInfo WithoutPeople(RaceInfo info)
         {
-            SessionId = SomeSession, EventKey = "", Setup = null, PlayerCar = info.PlayerCar with { SetupName = "" },
-            Drivers = [.. info.Drivers.Select(driver => driver is null ? null : driver with
+            return info with
             {
-                Name = $"Driver {people.Of((driver.DriverId, driver.Name))}", TeamName = $"Team {teams.Of(driver.TeamName)}",
-                DriverId = driver.DriverId == 0 ? 0 : people.Of((driver.DriverId, driver.Name)), EntryId = entries.Of(driver.EntryId),
-                Rating = driver.Rating < 0 ? driver.Rating : (driver.Rating + 50) / 100 * 100, Licence = driver.Licence.Split(' ')[0],
-            })],
-        };
+                SessionId = SomeSession, EventKey = "", Setup = null, PlayerCar = info.PlayerCar with { SetupName = "", Path = Car(info.PlayerCar.Path), Name = Car(info.PlayerCar.Name) },
+                Drivers = [.. info.Drivers.Select(driver => driver is null ? null : driver with
+                {
+                    Name = $"Driver {people.Of((driver.DriverId, driver.Name))}", TeamName = driver.TeamName.Length == 0 ? "" : $"Team {teams.Of(driver.TeamName)}",
+                    DriverId = driver.DriverId == 0 ? 0 : people.Of((driver.DriverId, driver.Name)), EntryId = entries.Of(driver.EntryId),
+                    CarPath = Car(driver.CarPath), CarName = Car(driver.CarName),
+                    Rating = driver.Rating < 0 ? driver.Rating : (driver.Rating + 50) / 100 * 100, Licence = driver.Licence.Split(' ')[0],
+                })],
+            };
+
+            string Car(string name) => IsTeam(info, name) ? $"Car {cars.Of(name)}" : name;
+        }
     }
+
+    /// <summary>rFactor 2 has no names of models: there a car is called like its team.</summary>
+    internal static bool IsTeam(RaceInfo info, string car) => car.Length > 0 && info.Drivers.Any(driver => driver?.TeamName == car);
 
     private static RaceInputs WithoutWords(RaceInputs inputs) => inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] };
 

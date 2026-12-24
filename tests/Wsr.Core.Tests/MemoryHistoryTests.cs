@@ -50,6 +50,36 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Empty(RecordingFolder.All(evening.Memory.Recordings));
     }
 
+    /// <summary>Practice, qualifying, race: only the frame of the next session tells that one is over.</summary>
+    [Fact]
+    public void When_the_next_session_begins_the_last_one_has_its_entry_and_its_recording()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(130);
+        evening.Next(Small with { Seed = 99 });
+        evening.Run(30);
+        var entry = Assert.Single(evening.Memory.History.All);
+        using (var replay = new ReplayReader(Path.Combine(evening.Memory.Recordings, Assert.Single(entry.Recordings)))) Assert.InRange(replay.EndSessionTime, 129.9, 130.1);
+        evening.Race.End();
+        Assert.Single(evening.Memory.History.All);      // half a minute of the second one is not worth an entry
+        Assert.Equal(entry.Recordings, RecordingFolder.All(evening.Memory.Recordings).Select(file => file.Name));
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public void A_practice_without_a_lap_leaves_an_entry_and_a_recording_only_when_the_driver_asked_for_it(bool asked, int entries)
+    {
+        using var evening = new Evening(_folder, Small);
+        var practice = evening.Simulator.Info with { Sessions = [new SessionItem(0, SessionKind.Practice, "PRACTICE", 3600, -1)] };
+        evening.Run(20, practice);
+        if (asked) evening.Memory.Record(on: true);
+        evening.Run(100, practice);
+        evening.Race.End();
+        Assert.Equal(entries, evening.Memory.History.All.Count);
+        Assert.Equal(evening.Memory.History.All.SelectMany(entry => entry.Recordings), RecordingFolder.All(evening.Memory.Recordings).Select(file => file.Name));
+    }
+
     [Fact]
     public void A_moment_marked_in_the_first_minute_is_not_thrown_away()
     {
@@ -85,9 +115,9 @@ public sealed class MemoryHistoryTests : IDisposable
         evening.Run(100);
         evening.Race.Events.Add(RaceEventKind.DriverMark, evening.Race.Me);
         evening.Run(101);
-        evening.Memory.Recorder.SetByHand(false);
+        evening.Memory.Record(false);
         evening.Run(110);
-        evening.Memory.Recorder.SetByHand(true);
+        evening.Memory.Record(true);
         evening.Run(130);
         evening.Race.End();
         var entry = evening.Memory.History.All[0];
@@ -110,6 +140,67 @@ public sealed class MemoryHistoryTests : IDisposable
         evening.Take(evening.Frame.Clock + 2);
         evening.Race.End();
         Assert.Equal(end, evening.Memory.History.All[0].End);
+    }
+
+    /// <summary>iRacing never says of a car that it has finished, only that it runs or is gone.</summary>
+    [Fact]
+    public void Who_lost_the_connection_came_back_and_finished_has_finished()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(130);
+        foreach (var outcome in (CarOutcome[])[CarOutcome.Retired, CarOutcome.Running])
+        {
+            evening.Frame.PlayerCar.Outcome = outcome;
+            evening.Take(evening.Frame.Clock + 2);
+        }
+        evening.Race.Keep();
+        Assert.Equal(SessionEnd.Left, evening.Memory.History.All[0].End);
+        evening.Race.Laps[4].Finished = true;
+        evening.Race.End();
+        Assert.Equal(SessionEnd.Finished, evening.Memory.History.All[0].End);
+    }
+
+    [Fact]
+    public void Who_joined_late_is_not_told_that_he_started_where_he_was_then()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Simulator.RunUntil(200, 0.5, evening.Frame, _ => { });
+        evening.Run(330);
+        evening.Race.End();
+        Assert.Equal((0, -1), (evening.Memory.History.All[0].StartedFrom, evening.Memory.History.All[0].Stops));
+    }
+
+    [Fact]
+    public void Who_took_the_place_of_somebody_who_left_does_not_give_him_his_result()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(60);
+        var drivers = evening.Simulator.Info.Drivers.ToArray();
+        var gone = drivers[2]!;
+        drivers[2] = gone with { EntryId = 77, Name = "Somebody new", DriverId = 5555, CarNumber = "777" };
+        evening.Run(130, evening.Simulator.Info with { Version = 2, Drivers = drivers });
+        evening.Race.End();
+        var people = Opened(evening.Memory, evening.Memory.History.All[0].Id).People;
+        Assert.Equal((evening.Frame.Cars[2].ClassPosition, 0), (people.Single(person => person.Number == "777").Place, people.Single(person => person.Number == gone.CarNumber).Place));
+    }
+
+    [Fact]
+    public void Nobody_of_the_first_race_is_shown_in_the_second_one()
+    {
+        using var evening = new Evening(_folder, Small);
+        IPastRaces page = evening.Memory;
+        evening.Run(130);
+        evening.Next(Small with { Seed = 99, Formation = 60 });
+        var facts = evening.Simulator.Info with { Drivers = [.. evening.Simulator.Info.Drivers.Select(driver => driver! with { Name = driver.Name + " junior", DriverId = driver.DriverId + 5000 })] };
+        foreach (var moment in (double[])[40, 70])      // on the formation lap and after the green flag
+        {
+            evening.Run(moment, facts);
+            Assert.Equal(7, page.Running!.People.Count);
+            Assert.All(page.Running.People, person => Assert.EndsWith("junior", person.Name, StringComparison.Ordinal));
+        }
+        evening.Next(Small with { Seed = 199, Formation = 60 });
+        evening.Run(130);                               // its green flag falls at the same second of the session clock
+        Assert.Equal(7, page.Running!.People.Count);
     }
 
     [Fact]
@@ -152,6 +243,40 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Equal(2, entry.Recordings.Count);
         Assert.All(entry.Recordings, name => Assert.True(File.Exists(Path.Combine(second.Memory.Recordings, name)), name));
         Assert.Single(Directory.GetFiles(Path.Combine(_folder, "history")));
+    }
+
+    [Fact]
+    public void What_both_parts_of_an_interrupted_race_saw_is_put_together()
+    {
+        var earlier = new SessionRecord { Id = "261224-200000", StartedFrom = 5, Driest = 3, Wettest = 6, CoolestTrack = 18, HottestTrack = 22, Rain = true, End = SessionEnd.Finished };
+        var later = new SessionRecord { Id = "261224-210000", StartedFrom = 2, Laps = 40, Driest = 1, Wettest = 2, HottestTrack = 25 };
+        var whole = later.After(earlier);
+        Assert.Equal(("261224-200000", 5, 40, SessionEnd.Finished), (whole.Id, whole.StartedFrom, whole.Laps, whole.End));
+        Assert.Equal((1, 6, 18f, 25f, true), (whole.Driest, whole.Wettest, whole.CoolestTrack, whole.HottestTrack, whole.Rain));
+        Assert.Equal((3, 6), (new SessionRecord().After(earlier).Driest, new SessionRecord().After(earlier).Wettest));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_erased_after_the_game_had_closed_does_not_come_back_with_the_end_of_the_app(bool all)
+    {
+        using var evening = new Evening(_folder, Small);
+        IPastRaces page = evening.Memory;
+        evening.Run(130);
+        evening.Race.GoSilent();
+        evening.Race.Keep();
+        if (all) page.EraseAll();
+        else page.Erase(Assert.Single(page.Sessions));
+        evening.Race.End();
+        Assert.Empty(page.Sessions);
+        Assert.Empty(Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories));
+        evening.Run(260);                           // he goes back into the race after all: the rest of it counts
+        evening.Race.End();
+        var entry = Assert.Single(evening.Memory.History.All);
+        using var replay = new ReplayReader(Path.Combine(evening.Memory.Recordings, Assert.Single(entry.Recordings)));
+        Assert.InRange(replay.NextSessionTime, 130, 130.5);
+        Assert.Equal((Games.ReadResult.Fresh, "demo-park"), (replay.Read(evening.Frame), replay.Info.Track.Key));
     }
 
     [Fact]
@@ -289,6 +414,26 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.True(float.IsNaN(new HistoryStore(_folder, RunAtOnce.Instance).All.Single().AirTemp));
     }
 
+    [Fact]
+    public void An_entry_of_an_older_version_gets_start_values_for_what_it_does_not_have()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "261224-200000.json"), "{ \"Id\": \"261224-200000\", \"Laps\": 7 }");
+        var entry = Assert.Single(new HistoryStore(_folder, RunAtOnce.Instance).All);
+        Assert.Equal((7, -1, "", 0, 0), (entry.Laps, entry.Stops, entry.Track, entry.Recordings.Count, entry.Marks.Count));
+        Assert.True(float.IsNaN(entry.BestLap));
+    }
+
+    [Fact]
+    public void Letters_of_other_languages_stay_readable_in_the_files()
+    {
+        new HistoryStore(_folder, RunAtOnce.Instance).Add(new SessionRecord { Id = "261224-200000", Track = "Nürburgring", People = [new(0, "山田 \"Žuki\"", "", "7", "GT3", 1, [])] });
+        var text = File.ReadAllText(Path.Combine(_folder, "261224-200000.json"));
+        Assert.Contains("\"Track\": \"Nürburgring\",\n", text, StringComparison.Ordinal);
+        Assert.Contains("    {\"DriverId\":0,\"Name\":\"山田 \\\"Žuki\\\"\",", text, StringComparison.Ordinal);
+        Assert.Equal("山田 \"Žuki\"", new HistoryStore(_folder, RunAtOnce.Instance) is var again && again.Open("261224-200000") is null ? again.Open("261224-200000")!.People[0].Name : "");
+    }
+
     // ---- marked drivers ----
 
     [Fact]
@@ -337,6 +482,19 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Contains(Directory.GetFiles(_folder), file => file.Contains("unreadable", StringComparison.Ordinal));
         marks.Set(new DriverMark(Sim.IRacing, 5, "Eva", "", DateTimeOffset.Now));
         Assert.Equal("", marks.Problem);
+        File.WriteAllText(Path.Combine(_folder, "drivers.json"), "[ {");
+        File.Delete(Path.Combine(_folder, "drivers.json.unreadable"));
+        Directory.CreateDirectory(Path.Combine(_folder, "drivers.json.unreadable"));        // not even a copy can be made: the app starts all the same
+        Assert.Equal("Your marked drivers could not be read.", new DriverMarks(_folder, RunAtOnce.Instance).Problem);
+    }
+
+    [Fact]
+    public void A_driver_with_a_new_note_stays_where_he_is_in_the_list()
+    {
+        var marks = new DriverMarks(_folder, RunAtOnce.Instance);
+        foreach (var id in (long[])[1, 2, 3]) marks.Set(new DriverMark(Sim.IRacing, id, "", "", DateTimeOffset.Now));
+        marks.Set(marks.Of(Sim.IRacing, 2, "")! with { Note = "brakes late" });
+        Assert.Equal([(3, ""), (2, "brakes late"), (1, "")], marks.All.Select(mark => (mark.DriverId, mark.Note)));
     }
 
     [Fact]
@@ -376,15 +534,45 @@ public sealed class MemoryHistoryTests : IDisposable
     [InlineData("Cadillac GTP", false)] // the car, although a team is called like it
     [InlineData("Boxers", true)]        // but another word of the team name
     [InlineData("山", true)]
+    [InlineData("Li Wu", true)]
+    [InlineData("H", false)]            // a tyre, although somebody has it between his names
     [InlineData("P12 IN", false)]
     [InlineData("1:42.318", false)]
     public void Names_are_recognised_however_an_overlay_cuts_them(string shown, bool isName)
     {
         var info = new RaceInfo
         {
-            Drivers = [new DriverEntry { Name = "Ana Costa", TeamName = "Cadillac Boxers", CarName = "Cadillac V-Series", ClassName = "GTP" }, new DriverEntry { Name = "山田太郎", TeamName = "" }],
+            Drivers = [new DriverEntry { Name = "Ana Costa", TeamName = "Cadillac Boxers", CarName = "Cadillac V-Series", ClassName = "GTP" }, new DriverEntry { Name = "山田太郎", TeamName = "" }, new DriverEntry { Name = "Li Wu" }, new DriverEntry { Name = "J. H. Smith" }],
         };
         Assert.Equal(isName ? "(name)" : shown, ReportText.WithoutNames(shown, ReportText.BeginningsOfNames(info)));
+    }
+
+    /// <summary>rFactor 2 has no names of models: its reader gives the name of the entry, which is the team.</summary>
+    [Fact]
+    public void A_car_that_is_called_like_its_team_does_not_give_the_team_away()
+    {
+        using var evening = new Evening(_folder, Small with { Sim = Sim.RFactor2 });
+        var facts = evening.Simulator.Info with
+        {
+            Drivers = [.. evening.Simulator.Info.Drivers.Select(driver => driver! with { TeamName = $"Smith Family {driver.CarIndex}", CarName = $"Smith Family {driver.CarIndex}", CarPath = $"Smith Family {driver.CarIndex}" })],
+            PlayerCar = evening.Simulator.Info.PlayerCar with { Path = "Smith Family 4", Name = "Smith Family 4" },
+        };
+        evening.Run(130, facts);
+        evening.Memory.Report(evening.Race, "relative:2", [new ShownText("relative", new Box(0, 0, 50, 10), "Smith Fam")], _ => { });
+        evening.Race.End();
+        evening.Memory.CopyForOthers(evening.Memory.History.All[0], _ => { });
+        Assert.DoesNotContain("Smith", File.ReadAllText(Assert.Single(Directory.GetFiles(evening.Memory.Reports, "*.txt", SearchOption.AllDirectories))), StringComparison.OrdinalIgnoreCase);
+        var copies = Directory.GetFiles(evening.Memory.Reports, "*.wsr", SearchOption.AllDirectories);
+        Assert.Equal(2, copies.Length);
+        foreach (var copy in copies)
+        {
+            Assert.DoesNotContain("smith", Path.GetFileName(copy), StringComparison.OrdinalIgnoreCase);
+            using var stream = File.OpenRead(copy);
+            foreach (var place in RecordingFile.Parts(stream).Where(place => place.Kind != PartKind.Frames)) Assert.DoesNotContain("Smith", Encoding.UTF8.GetString(RecordingFile.TextOf(RecordingFile.Read(stream, place))), StringComparison.OrdinalIgnoreCase);
+            using var replay = new ReplayReader(copy);
+            replay.Read(evening.Frame);
+            Assert.Equal((replay.Info.Driver(4)!.CarPath, 8), (replay.Info.PlayerCar.Path, replay.Info.Drivers.Select(driver => driver!.CarPath).Distinct().Count()));     // still eight different cars
+        }
     }
 
     // ---- numbers for summaries ----
@@ -469,10 +657,14 @@ public sealed class MemoryHistoryTests : IDisposable
 
         public RaceMemory Memory { get; }
         public RaceState Race { get; }
-        public RaceSimulator Simulator { get; }
+        public RaceSimulator Simulator { get; private set; }
         public Frame Frame { get; } = new();
+        private double _before;
 
-        public void Run(double until, RaceInfo? info = null) => Simulator.RunUntil(until, 0.25, Frame, _ => Take(Frame.Clock, info));
+        public void Run(double until, RaceInfo? info = null) => Simulator.RunUntil(until, 0.25, Frame, _ => Take(_before + Frame.Clock, info));
+
+        /// <summary>Another session of the same evening.</summary>
+        public void Next(DemoScript script) => (_before, Simulator) = (Frame.Clock, new RaceSimulator(script));
 
         public void Take(double clock, RaceInfo? info = null)
         {

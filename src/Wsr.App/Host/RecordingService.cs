@@ -61,7 +61,8 @@ internal sealed class RecordingService : IAppService
                 var on = command.Kind == CommandKind.StartRecording;
                 _loop.Post(() =>
                 {
-                    _memory.Recorder.SetByHand(on);
+                    if (_race is not { Live: true }) return;
+                    _memory.Record(on);
                     Tell(on ? "Recording" : "Recording stopped");
                 });
                 return true;

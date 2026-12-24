@@ -64,7 +64,7 @@ public sealed class MemoryPageTests : IDisposable
         window.Click("Erase for good");
         Assert.Equal(2, window.Memory.History.All.Count);
         Assert.False(window.Shows("3 of 12"));
-        Assert.True(window.Shows("out on lap 8"));      // the next one is open now
+        Assert.True(window.Shows("until lap 8"));       // the next one is open now
     }
 
     [Fact]
@@ -80,6 +80,22 @@ public sealed class MemoryPageTests : IDisposable
         window.Type("445566");
         Assert.Equal((Sim.IRacing, 445566, "", ""), window.Marked());
         Assert.True(window.Shows("Number 445566"));
+    }
+
+    [Fact]
+    public void A_long_list_of_marked_drivers_does_not_push_the_rest_of_the_page_away()
+    {
+        var memory = Memory();
+        memory.Marks.Add(Enumerable.Range(1, 40).Select(id => new DriverMark(Sim.IRacing, 7000 + id, "", "", DateTimeOffset.Now)));
+        var window = new Window(memory);
+        Assert.Equal((true, false), (window.Shows("Number 7010"), window.Shows("Number 7011")));
+        window.Click("Show all 40");
+        Assert.True(window.Shows("Number 7040"));
+        window.Click("for example 123456");
+        window.Type("7005");                        // is marked already
+        window.Click("for example 123456");
+        window.Type("8000");
+        Assert.Equal((41, 8000), (memory.Marks.All.Count, memory.Marks.All[0].DriverId));
     }
 
     [Fact]

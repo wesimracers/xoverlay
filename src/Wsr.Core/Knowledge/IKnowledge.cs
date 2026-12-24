@@ -26,7 +26,10 @@ public interface IKnowledge
     void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument;
 }
 
-/// <summary>Every stored document says when and with which game version it was made: a new build can make old numbers wrong.</summary>
+/// <summary>
+/// Every stored document says when and with which game version it was made: a new build can make old numbers wrong.
+/// What an older file does not have arrives as null or 0 in an init-only property, whatever its start value is.
+/// </summary>
 public abstract record KnowledgeDocument
 {
     public string GameBuild { get; init; } = "";

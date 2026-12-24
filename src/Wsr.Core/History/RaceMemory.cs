@@ -77,13 +77,13 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         get
         {
             var info = _present;
-            if (_race is not { } race || info.SessionId == 0 || !race.Live) return null;
-            var me = info.Driver(_me);
-            var people = SessionNotes.Present(info).Concat(race.Session.IsRace ? race.Entrants.All : []).DistinctBy(entrant => $"{entrant.DriverId} {entrant.Car} {entrant.Name}").Where(entrant => entrant.Car != _me);
+            if (_race is not { Live: true } race || info.SessionId == 0) return null;
+            var mine = info.Driver(_me)?.ClassName ?? "";
             return new SessionRecord
             {
-                At = DateTimeOffset.Now, Sim = info.Sim, Kind = race.Session.Kind, Track = SessionNotes.TrackName(info.Track), TrackKey = info.Track.Key, Car = info.PlayerCar.Name, CarPath = info.PlayerCar.Path, Class = me?.ClassName ?? "",
-                People = [.. people.Select(entrant => new Person(entrant.DriverId, entrant.Name, entrant.TeamName, entrant.CarNumber, entrant.ClassName, 0, [])).OrderByDescending(person => person.Class == me?.ClassName).ThenBy(person => person.Class, StringComparer.Ordinal).ThenBy(person => person.Name, StringComparer.OrdinalIgnoreCase)],
+                At = DateTimeOffset.Now, Sim = info.Sim, Kind = race.Session.Kind, Track = SessionNotes.TrackName(info.Track), TrackKey = info.Track.Key, Car = info.PlayerCar.Name, CarPath = info.PlayerCar.Path, Class = mine,
+                People = [.. SessionNotes.Here(race, info).Where(entrant => entrant.Car != _me).Select(entrant => new Person(entrant.DriverId, entrant.Name, entrant.TeamName, entrant.CarNumber, entrant.ClassName, 0, []))
+                    .OrderByDescending(person => person.Class == mine).ThenBy(person => person.Class, StringComparer.Ordinal).ThenBy(person => person.Name, StringComparer.OrdinalIgnoreCase)],
             };
         }
     }
@@ -91,25 +91,34 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     /// <summary>Forgets a session: its entry, its recordings with the marked moments, and the numbers and texts about it. Marked drivers stay marked.</summary>
     public void Erase(SessionRecord session)
     {
+        if (session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex)) ForgetPresent();
         History.Erase(session.Id);
         _worker.Run(() =>
         {
-            foreach (var name in FilesOf(session)) TryDelete(Path.Combine(Recorder.Folder, name));
+            foreach (var name in FilesOf(session)) RecordingFolder.TryDelete(Path.Combine(Recorder.Folder, name));
             // With the numbers go the texts that others have written about them: the same name with another ending.
             foreach (var numbers in session.Numbers)
                 if (Path.GetDirectoryName(Path.Combine(_folder, "summaries", numbers)) is { } place && Directory.Exists(place))
-                    foreach (var file in Directory.EnumerateFiles(place, Path.GetFileNameWithoutExtension(numbers) + ".*").ToList()) TryDelete(file);
+                    foreach (var file in Directory.EnumerateFiles(place, Path.GetFileNameWithoutExtension(numbers) + ".*").ToList()) RecordingFolder.TryDelete(file);
         });
         CountFiles();
     }
 
-    /// <summary>Forgets all sessions. The recording that is running stays.</summary>
+    /// <summary>The game has closed, but its last session is still in our hands: without this its entry would come back when the app ends.</summary>
+    private void ForgetPresent()
+    {
+        _notes.Forget();
+        Recorder.Drop(_present.SessionId);
+    }
+
+    /// <summary>Forgets all sessions. The one that is running stays.</summary>
     public void EraseAll()
     {
+        if (_race is not { Live: true }) ForgetPresent();
         History.EraseAll();
         _worker.Run(() =>
         {
-            RecordingFolder.MakeRoom(Recorder.Folder, 0, inUse: Path.Combine(Recorder.Folder, Recorder.Status.File));
+            RecordingFolder.MakeRoom(Recorder.Folder, 0, inUse: Recorder.Status.File);
             var summaries = Path.Combine(_folder, "summaries");
             if (Directory.Exists(summaries)) Directory.Delete(summaries, recursive: true);
         });
@@ -171,7 +180,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     {
         var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
-        Recorder.KeepLonger();
         Recorder.Save(Path.Combine(Recorder.Folder, clip), MarkSeconds, nameless: false);
     }
 
@@ -182,21 +190,31 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         Store(race);
     }
 
+    /// <summary>The session is over. When another one has begun, the recorder has seen it before us: it holds the first frame of the new one already.</summary>
     private void Finish(RaceState race)
     {
-        Recorder.End();
-        Store(race);
+        var session = race.Info.SessionId;
+        if (session == race.Frame.SessionId) Recorder.End();
+        if (_notes.Counts(race)) Store(race);
+        else Recorder.Drop(session);
+    }
+
+    /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>
+    public void Record(bool on)
+    {
+        Recorder.SetByHand(on);
+        if (on) _notes.Want();
     }
 
     /// <summary>Writes the entry of the running session. Every few minutes too: after a power cut most of the race is still there.</summary>
     private void Store(RaceState race)
     {
         if (!_notes.Counts(race)) return;
-        var record = _notes.Record(race);
-        var numbers = _numbers && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
+        var (record, session) = (_notes.Record(race), race.Info.SessionId);
+        var numbers = _numbers && _notes.Me >= 0 && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
         var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
         if (numbers is not null) record = record with { Numbers = [path] };
-        History.Add(record, entry => entry with { Recordings = [.. Recorder.Files] });
+        History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)] });
         CountFiles();
         if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(), keepOld: false));
     }
@@ -228,18 +246,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
                 done(null);
             }
         });
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Log.Error("erasing a session", error);
-        }
     }
 
     public void Dispose() => Recorder.Dispose();

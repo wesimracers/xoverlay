@@ -2,17 +2,17 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Wsr.Core.Model;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Knowledge;
 
 /// <summary>What is known about one car on one track. Names of folders, "all-tracks" and "all-cars" where a topic is not about a single one.</summary>
-public sealed record KnownPlace(string Game, string Track, string Car, int Files);
+public sealed record KnownPlace(string Track, string Car, int Files);
 
 /// <summary>
-/// The knowledge folder: game / track / car / topic.json, one line per fact. All files are read once at the start and stay
-/// in memory, so loading never touches the disk; saving happens on the worker. Any thread may call it.
+/// The knowledge folder: game / track / car / topic.json, one line per fact. All files are read once on the worker at the
+/// start and stay in memory; only what somebody asks for before that is read at once. Saving happens on the worker. Any
+/// thread may call it.
 /// A file that cannot be read or comes from a newer version stays exactly as it is, and nothing new is saved in its place.
 /// </summary>
 public sealed class KnowledgeStore : IKnowledge
@@ -33,7 +33,7 @@ public sealed class KnowledgeStore : IKnowledge
     private enum State : byte
     {
         Open,
-        /// <summary>Saving waits until somebody has loaded the document again: what is in the race state now is older than the erasing, or was learned without what lies on the disk.</summary>
+        /// <summary>Erased. Saving waits until somebody has loaded the document again: what is in the race state now is older than the erasing.</summary>
         Closed,
         /// <summary>Damaged or from a newer version.</summary>
         LeftAlone,
@@ -54,22 +54,21 @@ public sealed class KnowledgeStore : IKnowledge
     {
         get
         {
-            var files = new Dictionary<string, int>();
+            var files = new Dictionary<(string Track, string Car), int>();
             foreach (var (path, entry) in _entries)
-                if (entry.Exists) files[path[..path.LastIndexOf('/')]] = files.GetValueOrDefault(path[..path.LastIndexOf('/')]) + 1;
-            return [.. files.Select(place => (Parts: place.Key.Split('/'), place.Value)).Select(place => new KnownPlace(place.Parts[0], place.Parts[1], place.Parts[2], place.Value))];
+                if (entry.Exists && path.Split('/') is [_, var track, var car, _]) files[(track, car)] = files.GetValueOrDefault((track, car)) + 1;
+            return [.. files.Select(place => new KnownPlace(place.Key.Track, place.Key.Car, place.Value))];
         }
     }
 
     public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
     {
         var path = PathOf(key);
-        var entry = _entries.GetValueOrDefault(path, Nothing);
+        var entry = Find(path);
         if (entry.Fresh is not null) return entry.Fresh as T;
         if (entry.Json is null)
         {
-            // Too early: the files are still being read. What this session learns must not replace what lies there.
-            if (entry.State != State.LeftAlone) _entries[path] = _read ? Nothing : Nothing with { State = State.Closed };
+            if (entry.State != State.LeftAlone) _entries[path] = Nothing;
             return null;
         }
         var document = Read(entry.Json, type);
@@ -84,8 +83,8 @@ public sealed class KnowledgeStore : IKnowledge
             throw new ArgumentException($"The JSON context of {typeof(T).Name} needs NumberHandling = AllowNamedFloatingPointLiterals: unknown numbers are NaN.", nameof(type));
         var path = PathOf(key);
         // Saved without having been loaded: look at what is there first, it may be from a newer version.
-        if (_entries.TryGetValue(path, out var known) && known is { Json: not null, State: State.Open }) Load(key, type);
-        if (_entries.GetValueOrDefault(path, Nothing).State != State.Open) return;
+        if (Find(path) is { Json: not null, State: State.Open }) Load(key, type);
+        if (Find(path).State != State.Open) return;
         var fresh = new Entry(null, document with { SavedAt = DateTimeOffset.Now, Format = document.Understands }, State.Open);
         _entries[path] = fresh;
         _worker.Run(() => Write(path, fresh, type));
@@ -95,7 +94,7 @@ public sealed class KnowledgeStore : IKnowledge
     /// Forgets for good. Empty = any; the names are those of <see cref="Places"/>. A race state that still remembers cannot
     /// bring it back: what it wants to save is refused until it has loaded again, that is until the next session.
     /// </summary>
-    public void Erase(string game = "", string track = "", string car = "")
+    public void Erase(string track = "", string car = "")
     {
         foreach (var path in _entries.Keys)
             if (Fits(path)) _entries[path] = Nothing with { State = State.Closed };
@@ -111,14 +110,20 @@ public sealed class KnowledgeStore : IKnowledge
                 if (!Directory.EnumerateFileSystemEntries(folder).Any()) TryTo("erasing knowledge", () => Directory.Delete(folder));
         });
 
-        bool Fits(string path) => path.Split('/') is [var ofGame, var ofTrack, var ofCar, _] && (game.Length == 0 || game == ofGame) && (track.Length == 0 || track == ofTrack) && (car.Length == 0 || car == ofCar);
+        bool Fits(string path) => path.Split('/') is [_, var ofTrack, var ofCar, _] && (track.Length == 0 || track == ofTrack) && (car.Length == 0 || car == ofCar);
     }
 
-    /// <summary>The folder of a game. Those of tracks and cars are made with <see cref="FileName.Unique"/>.</summary>
-    public static string FolderOf(Sim game) => game.ToString().ToLowerInvariant();
-
     private static string PathOf(KnowledgeKey key) =>
-        $"{FolderOf(key.Sim)}/{(key.Track.Length == 0 ? AnyTrack : FileName.Unique(key.Track))}/{(key.Car.Length == 0 ? AnyCar : FileName.Unique(key.Car))}/{FileName.From(key.Topic)}{Ending}";
+        $"{key.Sim.ToString().ToLowerInvariant()}/{(key.Track.Length == 0 ? AnyTrack : FileName.Unique(key.Track))}/{(key.Car.Length == 0 ? AnyCar : FileName.Unique(key.Car))}/{FileName.From(key.Topic)}{Ending}";
+
+    private Entry Find(string path) => _entries.TryGetValue(path, out var known) ? known : _read ? Nothing : _entries.GetOrAdd(path, FromDisk);
+
+    private Entry FromDisk(string path)
+    {
+        var file = Path.Combine(_folder, path);
+        var json = SafeFile.Read(file, bytes => bytes.Length <= LargestFile && IsWhole(bytes) ? bytes : null);
+        return json is null && !File.Exists(file) ? Nothing : new Entry(json, null, json is null ? State.LeftAlone : State.Open);
+    }
 
     private static T? Read<T>(byte[] json, JsonTypeInfo<T> type) where T : KnowledgeDocument
     {
@@ -168,13 +173,7 @@ public sealed class KnowledgeStore : IKnowledge
                 File.Delete(file.FullName);
                 File.Delete(file.FullName + ".bak");
             }
-            foreach (var file in files.Take(MostFiles))
-            {
-                var json = file.Length > LargestFile ? null : SafeFile.Read(file.FullName, bytes => IsWhole(bytes) ? bytes : null);
-                // Somebody may have asked for it already and got nothing.
-                _entries.AddOrUpdate(PathIn(file.FullName), _ => new Entry(json, null, json is null ? State.LeftAlone : State.Open),
-                    (_, asked) => asked.State == State.Closed ? new Entry(json, null, json is null ? State.LeftAlone : State.Closed) : asked);
-            }
+            foreach (var file in files.Take(MostFiles)) Find(PathIn(file.FullName));
             if (LeftAlone > 0) Log.Warn($"knowledge: {LeftAlone} files could not be read, they are left alone");
         });
         _read = true;

@@ -1,6 +1,5 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Recording;
 
 namespace Wsr.Core.History;
 
@@ -12,35 +11,44 @@ internal sealed class SessionNotes
 {
     /// <summary>A car this close when points are given is noted as "was there".</summary>
     private const float Near = 1.5f;
+    /// <summary>Seconds in the car that make a session worth keeping.</summary>
+    private const double LeastDriven = 60;
     private const double MarkSeconds = 30;
     private readonly CarNote[] _cars = new CarNote[Frame.MaxCars];
     private readonly List<(int Car, int Lap)> _near = [];
     private readonly List<MarkedMoment> _marks = [];
-    private int _epoch = -1, _me, _started, _incidents;
+    private volatile int _epoch = -1;
+    private int _me, _started, _incidents;
     private double _began, _last, _nextLook;
     private long _seenEvent;
     private DateTimeOffset _at;
     private SessionEnd _end;
     private (float Low, float High, float Air) _temperature;
     private (byte Low, byte High) _wetness;
-    private bool _rain;
+    private bool _rain, _wanted;
 
-    /// <summary>What was last known of a car.</summary>
+    /// <summary>What was last known of an entry. Another one may take its car index when it has left.</summary>
     private struct CarNote
     {
+        public long Entry;
         public int Place, ClassPlace, Laps;
-        public float Best;
     }
 
     /// <summary>Seconds the driver himself was in the car.</summary>
-    public double Driven { get; private set; }
+    private double _driven;
     /// <summary>The driver's car, also when the frame belongs to the next session already.</summary>
     public int Me => _me;
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
-    /// <summary>Worth an entry: the driver raced, drove at least one lap or marked a moment.</summary>
-    public bool Counts(RaceState race) => _me >= 0 && (_marks.Count > 0 || (Driven >= Recorder.LeastDriven && (race.Session.IsRace || _cars[_me].Laps > 0)));
+    /// <summary>Worth an entry and its recording: the driver raced, drove at least one lap, marked a moment or asked for the recording.</summary>
+    public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
+
+    /// <summary>The driver has asked for a recording of this session.</summary>
+    public void Want() => _wanted = true;
+
+    /// <summary>The driver has erased the session. If it goes on, notes begin anew with the next frame. Any thread.</summary>
+    public void Forget() => _epoch = -1;
 
     public void Follow(RaceState race)
     {
@@ -48,7 +56,7 @@ internal sealed class SessionNotes
         if (race.Session.Settling || race.Info.SessionId != race.Frame.SessionId) return;
         var frame = race.Frame;
         if (race.Me >= 0) _me = race.Me;
-        if (frame.Player.Driving) Driven += Math.Clamp(race.Now - _last, 0, 1);
+        if (frame.Player.Driving) _driven += Math.Clamp(race.Now - _last, 0, 1);
         _last = race.Now;
         SessionIndex = frame.SessionIndex;
         if (frame.Player.Incidents >= 0) _incidents = frame.Player.Incidents;
@@ -56,36 +64,39 @@ internal sealed class SessionNotes
             if (happened.Kind == RaceEventKind.IncidentPoints && _me >= 0) NoteWhoWasNear(race, happened.Other);
         if (race.Now < _nextLook) return;
         _nextLook = race.Now + 1;
-        LookAtCars(frame);
+        LookAtCars(frame, race.Info);
         LookAtWeather(frame.Weather);
         if (_me < 0) return;
-        if (_started == 0 && race.Session.IsRace && race.Session.Racing) _started = race.Info.QualifyingClassPosition.GetValueOrDefault(_me, _cars[_me].ClassPlace);
-        _end = frame.Cars[_me].Outcome switch { CarOutcome.Finished => SessionEnd.Finished, CarOutcome.Retired => SessionEnd.Retired, CarOutcome.Disqualified => SessionEnd.Disqualified, _ => _end };
+        // Without a qualifying result only the first seconds show the grid.
+        if (_started == 0 && race.Session is { IsRace: true, Racing: true }) _started = race.Info.QualifyingClassPosition.GetValueOrDefault(_me, race.Session is { SawStart: true, TimeGone: < 5 } ? _cars[_me].ClassPlace : 0);
+        // Who has lost the connection is out for the game until he comes back.
+        _end = frame.Cars[_me].Outcome switch { CarOutcome.Finished => SessionEnd.Finished, CarOutcome.Retired => SessionEnd.Retired, CarOutcome.Disqualified => SessionEnd.Disqualified, CarOutcome.Running => SessionEnd.Left, _ => _end };
     }
 
     private void Begin(RaceState race)
     {
-        (_epoch, _me, _started, _incidents, SessionIndex, _end, _rain) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left, false);
-        (_began, _last, _nextLook, _at, Driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
+        (_epoch, _me, _started, _incidents, SessionIndex, _end) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left);
+        (_began, _last, _nextLook, _at, _driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
+        _rain = _wanted = false;
         Id = $"{_at:yyMMdd-HHmmss}";
         _temperature = (float.NaN, float.NaN, float.NaN);
         _wetness = default;
         _seenEvent = race.Events.LastNumber;
         _near.Clear();
         _marks.Clear();
-        Array.Fill(_cars, new CarNote { Best = float.NaN });
+        Array.Clear(_cars);
     }
 
-    private void LookAtCars(Frame frame)
+    private void LookAtCars(Frame frame, RaceInfo info)
     {
         for (var car = 0; car < frame.CarCount; car++)
         {
             ref readonly var sample = ref frame.Cars[car];
             ref var note = ref _cars[car];
+            if (info.Driver(car) is { } driver && driver.EntryId != note.Entry) note = new CarNote { Entry = driver.EntryId };
             if (sample.Position > 0) note.Place = sample.Position;
             if (sample.ClassPosition > 0) note.ClassPlace = sample.ClassPosition;
             if (sample.LapsCompleted > note.Laps) note.Laps = sample.LapsCompleted;
-            if (sample.BestLap > 0) note.Best = sample.BestLap;
         }
     }
 
@@ -136,8 +147,8 @@ internal sealed class SessionNotes
             Id = Id, At = _at, Minutes = (float)((_last - _began) / 60), Sim = info.Sim, EventKey = info.EventKey, SessionIndex = SessionIndex, Kind = race.Session.Kind,
             Track = TrackName(info.Track), TrackKey = info.Track.Key,
             Car = info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : mine?.CarName ?? "", CarPath = info.PlayerCar.Path, Class = mine?.ClassName ?? "",
-            End = _end == SessionEnd.Left && _me >= 0 && race.Laps[_me].Finished ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
-            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : float.IsNaN(race.Laps[_me].Best) ? me.Best : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
+            End = _me >= 0 && race.Laps[_me].Finished && _end != SessionEnd.Disqualified ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
+            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
             AirTemp = _temperature.Air, CoolestTrack = _temperature.Low, HottestTrack = _temperature.High, Driest = _wetness.Low, Wettest = _wetness.High, Rain = _rain,
             Marks = [.. _marks], People = People(race),
         };
@@ -146,18 +157,27 @@ internal sealed class SessionNotes
     /// <summary>In a race everybody who drove since the green flag, elsewhere those who are there at the end. Who was near when points were given stands first, then the own class.</summary>
     private List<Person> People(RaceState race)
     {
-        var all = race.Session.IsRace && !double.IsNaN(race.Session.GreenAt) && race.Entrants.All.Count > 0 ? race.Entrants.All : Present(race.Info);
+        var all = Drove(race) is { Count: > 0 } drove ? drove : Present(race.Info);
         var own = race.Info.Driver(_me)?.ClassName;
         return
         [
             .. all.Where(entrant => entrant.Car != _me)
-                .Select(entrant => new Person(entrant.DriverId, entrant.Name, entrant.TeamName, entrant.CarNumber, entrant.ClassName, _cars[entrant.Car].ClassPlace, [.. _near.Where(near => near.Car == entrant.Car).Select(near => near.Lap)]))
+                .Select(entrant => new Person(entrant.DriverId, entrant.Name, entrant.TeamName, entrant.CarNumber, entrant.ClassName, PlaceOf(entrant), [.. _near.Where(near => near.Car == entrant.Car).Select(near => near.Lap)]))
                 .OrderByDescending(person => person.NearAt.Count).ThenByDescending(person => person.Class == own).ThenBy(person => person.Class, StringComparer.Ordinal).ThenBy(person => person.Place == 0).ThenBy(person => person.Place),
         ];
+
+        // Whoever has left and lost his car index to somebody else must not get the place of that one.
+        int PlaceOf(Entrant entrant) => race.Info.Driver(entrant.Car)?.CarNumber == entrant.CarNumber ? _cars[entrant.Car].ClassPlace : 0;
     }
 
-    public static IReadOnlyList<Entrant> Present(RaceInfo info) =>
+    /// <summary>Everybody since the green flag of this race. Before it falls the race state still tells who drove in the race before.</summary>
+    private static IReadOnlyList<Entrant> Drove(RaceState race) => race.Session.IsRace && !double.IsNaN(race.Session.GreenAt) ? race.Entrants.All : [];
+
+    private static IReadOnlyList<Entrant> Present(RaceInfo info) =>
         [.. info.Drivers.OfType<DriverEntry>().Where(driver => !driver.IsPaceCar && !driver.IsSpectator).Select(driver => new Entrant(driver.DriverId, driver.Name, driver.TeamName, driver.CarNumber, driver.ClassName, driver.CarIndex))];
+
+    /// <summary>Who is there now, or was a moment ago.</summary>
+    public static IEnumerable<Entrant> Here(RaceState race, RaceInfo info) => Present(info).Concat(Drove(race)).DistinctBy(entrant => (entrant.DriverId, entrant.Car, entrant.Name));
 
     public static string TrackName(TrackInfo track) =>
         track.Layout.Length == 0 || track.Name.Contains(track.Layout, StringComparison.OrdinalIgnoreCase) ? track.Name : $"{track.Name} {track.Layout}";
