@@ -71,6 +71,14 @@ internal sealed class CockpitStage
         return this;
     }
 
+    /// <summary>What is wrong on the road ahead, the nearest first.</summary>
+    public CockpitStage Hazards(params TrafficItem[] items)
+    {
+        items.CopyTo(HazardsOf(Race.Traffic), 0);
+        HazardCountOf(Race.Traffic) = items.Length;
+        return this;
+    }
+
     public CockpitStage Plan(PaceGoal goal, params NextMark[] next)
     {
         Set(Race.Strategy, goal);
@@ -272,6 +280,12 @@ internal sealed class CockpitStage
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Topic")]
     private static extern void Set(NowBoard board, NowTopic topic);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hazards")]
+    private static extern ref TrafficItem[] HazardsOf(TrafficRadar radar);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_hazardCount")]
+    private static extern ref int HazardCountOf(TrafficRadar radar);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Mine")]
     private static extern void Set(PitBook book, OwnStop stop);
