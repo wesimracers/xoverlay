@@ -317,7 +317,8 @@ public sealed partial class Radio
         speech.End();
         if (_onAir == speech) _onAir = null;
         // Neither what he said nor about whom: this diary may be sent with a report.
-        if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {(double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s")}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
+        var began = double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s";
+        if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {began}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
         _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
         {
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],

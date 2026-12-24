@@ -38,7 +38,8 @@ internal static class AskReport
             QuickBrain = new() { Provider = service.Length > 0 ? service : "none", Model = quick }, DeepBrain = new() { Provider = service.Length > 0 ? service : "none", Model = deep },
         };
         var keys = new ExamReport.OneKey(service, key);
-        var parts = new AiServices(web, keys, purse, new OtherParts(_ => new OpenAiBrain(web, keys, purse), () => new OpenAiEars(web, keys, purse), () => new OpenAiMouth(web, keys, purse), () => new GptLiveVoice(web, keys, purse), () => null!)).Make(settings);
+        var openAi = new OtherParts(_ => new OpenAiBrain(web, keys, purse), () => new OpenAiEars(web, keys, purse), () => new OpenAiMouth(web, keys, purse), () => new GptLiveVoice(web, keys, purse), () => null!);
+        var parts = new AiServices(web, keys, purse, openAi).Make(settings);
         if (answers.Length > 0) parts = parts with { Quick = new(new Scripted(answers.Split("||", StringSplitOptions.TrimEntries)), "script", "") };
         if (parts.Quick.Part is { } one) parts = parts with { Quick = parts.Quick with { Part = new Watched(one, "quick", Print) } };
         if (parts.Deep.Part is { } other) parts = parts with { Deep = parts.Deep with { Part = new Watched(other, "deep", Print) } };
@@ -61,7 +62,8 @@ internal static class AskReport
             {
                 if (!thinker.CanThink) throw new AiException(new AiError(AiErrorKind.BadKey, "no_brain", "There is no brain here.", null, Retryable: false));
                 using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts), () => Print("passed on to the deep one"), (_, _) => Print("noted the forecast"), patience.Token));
+                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts), () => Print("passed on to the deep one"),
+                    (_, _) => Print("noted the forecast"), patience.Token));
                 Print($"{outcome}, {purse.Usd * 100:0.000} cents until now");
             }
             catch (AiException error)

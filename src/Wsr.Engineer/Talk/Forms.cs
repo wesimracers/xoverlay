@@ -17,8 +17,8 @@ internal static class Forms
     /// <summary>What each kind of reminder needs as its number.</summary>
     private static readonly (string Name, OrderWhen When, float Least, float Most, string Unit)[] Kinds =
     [
-        ("every_laps", OrderWhen.EveryLaps, 1, 50, "laps between two reminders"), ("on_lap", OrderWhen.OnLap, 1, 3000, "the number of the lap"), ("in_laps", OrderWhen.InLaps, 1, 200, "laps from now"),
-        ("in_minutes", OrderWhen.InMinutes, 1, OneDay, "minutes from now"), ("gap_under", OrderWhen.GapUnder, 0.1f, 120, "seconds"), ("gap_over", OrderWhen.GapOver, 0.1f, 120, "seconds"),
+        ("every_laps", OrderWhen.EveryLaps, 1, 50, "laps between two reminders"), ("on_lap", OrderWhen.OnLap, 1, 3000, "the number of the lap"),
+        ("in_laps", OrderWhen.InLaps, 1, 200, "laps from now"), ("in_minutes", OrderWhen.InMinutes, 1, OneDay, "minutes from now"), ("gap_under", OrderWhen.GapUnder, 0.1f, 120, "seconds"), ("gap_over", OrderWhen.GapOver, 0.1f, 120, "seconds"),
         ("fuel_under", OrderWhen.FuelUnder, 0.5f, 100, "laps of fuel"), ("at_turn", OrderWhen.AtTurn, 1, 40, "the number of the turn"), ("rain_starts", OrderWhen.RainStarts, 0, 0, ""),
         ("rival_pits", OrderWhen.RivalPits, 0, 0, ""), ("last_lap", OrderWhen.LastLap, 0, 0, ""), ("can_drink", OrderWhen.CanDrink, 0, 0, ""),
     ];
@@ -32,7 +32,8 @@ internal static class Forms
 
     public static ToolSpec Remind { get; } = Form(RemindName, "Only when the driver asks to be told something later or again and again. The PC watches for it and tells him.", json =>
     {
-        Choice(json, "when", $"What to wait for. The number belongs to it: {string.Join(", ", Kinds.Where(kind => kind.Unit.Length > 0).Select(kind => $"{kind.Name} = {kind.Unit}"))}.", Kinds.Select(kind => kind.Name));
+        var numbers = string.Join(", ", Kinds.Where(kind => kind.Unit.Length > 0).Select(kind => $"{kind.Name} = {kind.Unit}"));
+        Choice(json, "when", $"What to wait for. The number belongs to it: {numbers}.", Kinds.Select(kind => kind.Name));
         Value(json, "number", "number", "0 when the kind needs none.");
         Choice(json, "car", "The car a gap or a stop is about.", Sides.Select(side => side.Name));
         Choice(json, "tell", "What he wants to hear then, or nothing when the reminder itself is enough.", [.. Topics, "nothing"]);
@@ -40,7 +41,8 @@ internal static class Forms
         Value(json, "words", "string", "When he wants to be reminded of something of his own: in his words and his language, at most eight words. Otherwise empty.");
     }, "when", "number", "car", "tell", "for_laps", "words");
 
-    public static ToolSpec Forecast { get; } = Form(ForecastName, "Only when the driver reads a weather forecast to you. The strategist plans with it. No periods = he wants the noted forecast deleted.", json =>
+    public static ToolSpec Forecast { get; } = Form(ForecastName, "Only when the driver reads a weather forecast to you. The strategist plans with it. "
+        + "No periods = he wants the noted forecast deleted.", json =>
     {
         json.WriteStartObject("periods");
         json.WriteString("type", "array");

@@ -140,7 +140,8 @@ internal sealed class EngineerShift : IAsyncDisposable
         switch (command.Kind)
         {
             case CommandKind.Talk or CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt when !_mayTalk:
-                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock });
+                var note = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock };
+                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = note);
                 return true;
             case CommandKind.Talk:
                 if (command.Released) _radio.Up();
@@ -190,7 +191,9 @@ internal sealed class EngineerShift : IAsyncDisposable
             _isNamed = true;
             _newSession(race.Info.EventKey is { Length: > 0 } key ? key : $"{race.Info.Sim} {race.Info.SessionId}");
         }
-        (_radio.InCar, _radio.Busy) = (race is { Live: true, Frame.Player.Driving: true }, race.Track.Busy);
+        // He has asked, so he hears the answer in a fast bend too. Only braking, sliding and hard steering come first: two thirds of a lap are "busy".
+        var isHard = race.Track.Load >= 3 && _settings().Engineer.SpeakPlace != SpeakPlace.Anywhere;
+        (_radio.InCar, _radio.Busy) = (race is { Live: true, Frame.Player.Driving: true }, isHard);
         _pits.Watch(race);
         _director.Watch(race);
         (_with.Screen.Tap, _with.Screen.Pointed) = (_director.Tap, _director.Pointed);

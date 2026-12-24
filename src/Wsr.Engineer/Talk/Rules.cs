@@ -69,7 +69,10 @@ internal static class Rules
     }
 
     /// <summary>For a live voice, which only speaks what it is given.</summary>
-    public static string OfTheVoice(Character character) => $"You are the voice of a race engineer on the radio, {character switch { Character.Motivator => "warm and on the driver's side", Character.ToughCoach => "direct and demanding", _ => "calm, short and exact" }}.";
+    public static string OfTheVoice(Character character) => $"You are the voice of a race engineer on the radio, {character switch
+    {
+        Character.Motivator => "warm and on the driver's side", Character.ToughCoach => "direct and demanding", _ => "calm, short and exact",
+    }}.";
 
     private const string Thinking = """
 
