@@ -22,8 +22,9 @@ public interface IChatRecording : IAsyncDisposable
 public interface IChatVoice
 {
     /// <summary>Throws <see cref="ChatException"/> when this PC has no voice that works, with the reason.</summary>
+    /// <param name="begins">Called once, when the first sound leaves.</param>
     /// <returns>False when it may not talk now or was cut off.</returns>
-    Task<bool> SayAsync(string text, CancellationToken stop);
+    Task<bool> SayAsync(string text, Action begins, CancellationToken stop);
 }
 
 /// <summary>Everything the chat needs from the rest of the app. The three "show" actions are called from any thread.</summary>
