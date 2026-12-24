@@ -126,7 +126,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         Level = Available ? level : float.NaN;
         if (Available)
         {
-            Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : Level / Frame.Player.FuelFraction;
+            var share = Frame.Player.FuelFraction;
+            Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : share > 0 ? Level / share : float.NaN;
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
         }
