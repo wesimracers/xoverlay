@@ -73,7 +73,7 @@ The app reads out of the file names which car and track they are for, and asks m
     "weather": { "airF": 66, "sky": "Partly Cloudy", "humidity": 56, "wind": "S", "windMph": 7 }
   }
 ]
-car: iRacing's folder name or the full name. track: a code from the input or the full name. kind: qualifying, race or endurance. safe: easier to drive. weather: the one it was made for. sky: Clear, Mostly Clear, Partly Cloudy, Mostly Cloudy, Cloudy, Overcast, Heavy Overcast or Fog.
+file: with its sub folder when it has one, "pack/download1.sto". For a .zip, name, car and track count for everything in it. car: iRacing's folder name or the full name. track: a code from the input or the full name. kind: qualifying, race or endurance. safe: easier to drive. weather: the one it was made for. sky: Clear, Mostly Clear, Partly Cloudy, Mostly Cloudy, Cloudy, Overcast, Heavy Overcast or Fog.
 Every line that the program prints is shown to me while it runs. Exit code 0 means that all went well, also when there was nothing new. With any other code the last line is shown to me as the reason, so let it be a sentence that helps, such as "The shop did not accept the login."
 
 WHILE IT RUNS

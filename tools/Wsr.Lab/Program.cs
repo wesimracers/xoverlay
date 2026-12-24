@@ -1,4 +1,5 @@
 using Wsr.Lab;
+using Wsr.Tests;
 
 return args switch
 {
@@ -39,11 +40,19 @@ return args switch
         Option(more, "service", ""), Option(more, "key", ""), Option(more, "quick", ""), Option(more, "deep", ""), Option(more, "answers", "")).GetAwaiter().GetResult(),
     ["exam", .. var more] => ExamReport.RunAsync(Option(more, "service", ""), Option(more, "key", ""), Option(more, "model", ""), Option(more, "deep", ""), Option(more, "lang", ""), Option(more, "only", ""), int.Parse(Option(more, "times", "1")), Option(more, "show", "")).GetAwaiter().GetResult(),
     ["picture", .. var more] => PictureReport.Run(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "show", "picture,calls"), Option(more, "lang", "en"), Option(more, "names", "on") == "on"),
+    ["downloads", var folder] => Downloads(folder),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
 
 static string Option(string[] more, string name, string fallback) => more.FirstOrDefault(text => text.StartsWith(name + "=", StringComparison.Ordinal)) is { } found ? found[(name.Length + 1)..] : fallback;
+
+static int Downloads(string folder)
+{
+    ShopEvening.Prepare(folder);
+    foreach (var place in ShopEvening.Items.SelectMany(item => item.Places).Order(StringComparer.Ordinal)) Console.WriteLine(place);
+    return 0;
+}
 
 static int Usage()
 {
@@ -72,6 +81,7 @@ static int Usage()
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
+    Console.WriteLine("wsr-lab downloads <empty folder> (an invented Windows user with sixty new downloads, for wesimracers.exe --data <folder>; prints where they belong)");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
     Console.WriteLine("wsr-lab target <lap.blap> ...");

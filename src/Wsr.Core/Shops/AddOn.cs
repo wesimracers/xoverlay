@@ -168,15 +168,15 @@ public sealed record AddOn
         var parcels = new List<Parcel>();
         foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = deepest, AttributesToSkip = FileAttributes.ReparsePoint }).Take(most))
         {
+            var way = Path.GetRelativePath(work, file.FullName).Split('/', '\\');
+            var note = told.GetValueOrDefault(string.Join('/', way).ToLowerInvariant());
             if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 using var zip = file.OpenRead();
-                parcels.AddRange(DownloadBox.Unpack(zip, Path.GetFileNameWithoutExtension(file.Name), shop));
+                parcels.AddRange(DownloadBox.Unpack(zip, Path.GetFileNameWithoutExtension(note?.Name is { Length: > 0 } called ? called : file.Name), shop).Select(parcel => parcel with { Car = note?.Car ?? "", Track = note?.Track ?? "" }));
                 continue;
             }
             if (!Parcel.IsWanted(file.Name) || SetupPlaces.Read(file.FullName) is not { } content) continue;
-            var way = Path.GetRelativePath(work, file.FullName).Split('/', '\\');
-            var note = told.GetValueOrDefault(string.Join('/', way).ToLowerInvariant());
             var name = Parcel.CleanName(note?.Name is { Length: > 0 } better && Parcel.IsWanted(better) ? better : file.Name, fromBrowser: false);
             if (name.Length == 0 || !name.EndsWith(file.Extension, StringComparison.OrdinalIgnoreCase)) continue;
             // What lies in one of its folders belongs together.

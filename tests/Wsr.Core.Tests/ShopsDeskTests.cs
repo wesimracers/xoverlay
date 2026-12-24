@@ -210,6 +210,23 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
+    public void What_an_add_on_knows_about_a_zip_or_a_folder_counts_for_everything_in_it()
+    {
+        _stage.Program = (work, _, _, _) =>
+        {
+            File.WriteAllBytes(Path.Combine(work, "1.zip"), ShopStage.Zip(("Q.sto", ShopStage.Sto(1)), ("R.sto", ShopStage.Sto(2))));
+            File.WriteAllBytes(Path.Combine(work, "2.zip"), ShopStage.Zip(("E.sto", ShopStage.Sto(3))));
+            Directory.CreateDirectory(Path.Combine(work, "pack", "ghost"));
+            File.WriteAllBytes(Path.Combine(work, "pack", "S.sto"), ShopStage.Sto(4));
+            File.WriteAllBytes(Path.Combine(work, "pack", "lap.blap"), ShopStage.Lap("bmwm4gt3", @"suzuka\grandprix"));
+            File.WriteAllText(Path.Combine(work, "files.json"), """[ { "file": "1.zip", "car": "ferrari296gt3", "track": "Fuji" }, { "file": "2.zip", "name": "BMW M4 GT3 Spa.zip" } ]""");
+            return Task.FromResult(new AddOnEnd(0));
+        };
+        Ready().Pass(1).Desk.Fetch(Id);
+        Assert.Equal(["bmwm4gt3/SPA/E.sto", "bmwm4gt3/SUZ/S.sto", "bmwm4gt3/SUZ/lap.blap", "ferrari296gt3/FUJ/Q.sto", "ferrari296gt3/FUJ/R.sto"], _stage.InPlace);
+    }
+
+    [Fact]
     public void Nobody_but_the_driver_can_allow_an_add_on_and_one_changed_byte_takes_it_back()
     {
         _stage.Install(Id);

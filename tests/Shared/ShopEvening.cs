@@ -1,4 +1,6 @@
 using System.Text;
+using Wsr.Core.Settings;
+using Wsr.Core.Shops;
 
 namespace Wsr.Tests;
 
@@ -77,6 +79,21 @@ internal static class ShopEvening
         new("nothing.blap", ShopStage.Lap("ferrari296gt3", @"monza\full")[..40_000], Friend, []),
         new("VRS_296GT3_Monza_R2.sto.crdownload", Setup("unfinished"), ShopStage.Vrs, []),
     ];
+
+    /// <summary>An invented Windows user in a folder, with all of them in his downloads: start the app with --data and this folder, and it has something to sort.</summary>
+    /// <param name="folder">An empty one.</param>
+    public static void Prepare(string folder)
+    {
+        var stage = new ShopStage(folder);
+        foreach (var item in Items) stage.Download(item.Name, item.Content, item.Page);
+        Directory.Delete(stage.Own, recursive: true);
+        var settings = new SettingsStore(folder);
+        (settings.Master.General.FirstRunDone, settings.Master.Shops) = (true, new ShopSettings { SortDownloads = true, Mine = ["vrs", "go"] });
+        settings.Commit();
+        settings.Flush();
+        // Otherwise all of it is old.
+        new SorterBook { Seen = [] }.Save(folder);
+    }
 
     private static Item One(string name, string page, string folder = "") => new(name, Setup(name), page, folder.Length > 0 ? [$"{folder}/{name}"] : []);
 
