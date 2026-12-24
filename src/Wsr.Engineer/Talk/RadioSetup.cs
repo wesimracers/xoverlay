@@ -13,6 +13,9 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     /// <summary>Where the brains get their facts from. Tests bring their own.</summary>
     public Knowledge Knows { get; init; } = Knowledge.Everything;
 
+    /// <summary>Where the sentences that cannot wait are kept in the voices of the services. Null: they are made when they are needed.</summary>
+    public ClipStore? Store { get; init; }
+
     /// <summary>False when the driver's own limit is reached: then no line stays open for the next question.</summary>
     public Func<bool> MaySpend { get; init; } = static () => true;
 
