@@ -780,8 +780,9 @@ public sealed class DayOneComebackTests : IDisposable
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
         foreach (var table in whole.Standings.Classes)
             foreach (var row in table.Rows)
-                if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car} [{Table(whole, table.ClassId)}] [{Table(again, table.ClassId)}]", row.GapToLeader, known.GapToLeader, 5);
-        static string Table(RaceState race, int id) => race.Standings.Classes.ToArray().Where(one => one.ClassId == id).Select(one => $"leader {one.Leader}: " + string.Join(", ", one.Rows.ToArray().Select(row => $"P{row.ClassPosition} car {row.Car} gap {row.GapToLeader:F1} down {row.LapsDown} at {race.Frame.Cars[row.Car].RaceDistance:F3} lane {race.Pits[row.Car].InLane} visiting {race.Pits[row.Car].Visiting} left {race.Pits[row.Car].LeftAt:F0} count {race.Pits[row.Car].Count}"))).First();
+                if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car} [{Table(whole, table.ClassId, row.Car)}] [{Table(again, table.ClassId, row.Car)}]", row.GapToLeader, known.GapToLeader, 5);
+        static string Table(RaceState race, int id, int car) => race.Standings.Classes.ToArray().Where(one => one.ClassId == id).Select(one => one.Leader).Select(leader => (Leader: leader, From: race.Frame.Cars[car].LapFraction, To: race.Frame.Cars[leader].LapFraction)).Select(x => $"leader {x.Leader} at {race.Frame.Cars[x.Leader].RaceDistance:F3} he {race.Frame.Cars[car].RaceDistance:F3} needs {race.Curves.Seconds(car, x.From, x.To)} own lap {Sum(race.Curves.CellTimes(car)):F1} class {Sum(race.Curves.ClassCellTimes(id)):F1} average {(x.To - x.From) * race.Laps[car].Best:F1} left {race.Pits[car].LeftAt:F0} count {race.Pits[car].Count}").First();
+        static float Sum(ReadOnlySpan<float> cells) { var sum = 0f; foreach (var cell in cells) sum += cell; return sum; }
 
         void Near(string what, double was, double @is, double about) => Assert.True(!(Math.Abs(was - @is) > about), $"at {whole.Frame.SessionTime} {what}: {was:F1} became {@is:F1}");
     }
