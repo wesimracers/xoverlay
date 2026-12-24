@@ -19,7 +19,7 @@ internal static class NowReport
         var race = new RaceState(NoKnowledge.Instance);
         var context = new OverlayContext(race);
         var (now, alerts) = (new Watched(new NowOverlay()), new Watched(new AlertsOverlay()));
-        var (minutes, before, lost) = (0.0, double.NaN, StopLoss.Unknown);
+        var (minutes, before) = (0.0, double.NaN);
         foreach (var (frame, info) in sources is ["demo"] ? Demo(player < 0 ? OverlaySheet.Script(scene) : OverlaySheet.Script(scene) with { Player = player }, until) : sources.SelectMany(path => new OldRecording(path).Read()))
         {
             race.Update(frame, info);
@@ -33,8 +33,6 @@ internal static class NowReport
             }
             now.Look(context, race.Moment.Topic.Kind.ToString());
             alerts.Look(context, "alert");
-            if (race.Pits.Lost != lost && !float.IsNaN(race.Pits.Lost.Total)) Console.WriteLine($"{TimeSpan.FromSeconds(race.Now):h\\:mm\\:ss}          this stop has cost {race.Pits.Lost.Total:F1} s too much: {race.Pits.Lost.Approach:F1} on the way in, {race.Pits.Lost.Wait:F1} waiting, {race.Pits.Lost.Exit:F1} on the way out");
-            lost = race.Pits.Lost;
         }
         now.End(race);
         alerts.End(race);

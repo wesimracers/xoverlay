@@ -152,8 +152,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var stop = Race.Pits.Mine;
-        // In practice nobody hurries him out of his box.
-        if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && Race.Session.Kind is not (SessionKind.Race or SessionKind.Qualifying))) return false;
+        if (stop.Step == StopStep.None) return false;
         var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Ceiling(stop.WorkLeft) };
         topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = Trust.Estimated };
         return true;
