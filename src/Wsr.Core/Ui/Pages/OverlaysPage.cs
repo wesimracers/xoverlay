@@ -12,13 +12,14 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed class OverlaysPage : Page
 {
-    private static readonly (SessionKind Kind, string Title)[] Sessions =
-        [(SessionKind.Testing, "Testing"), (SessionKind.Practice, "Practice"), (SessionKind.Qualifying, "Qualifying"), (SessionKind.Race, "Race")];
+    private static readonly (SessionKind Kind, string Title, string InWords)[] Sessions =
+    [
+        (SessionKind.Testing, "Testing", "in testing"), (SessionKind.Practice, "Practice", "in practice"), (SessionKind.Qualifying, "Qualifying", "in qualifying"), (SessionKind.WarmUp, "Warm-up", "in the warm-up"),
+        (SessionKind.Race, "Race", "in the race"),
+    ];
 
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
-    /// <summary>A heading is being typed: all its letters together are one step back.</summary>
-    private bool _typing;
     private Drag? _drag;
 
     public override string Title => "Overlays";
@@ -129,8 +130,15 @@ public sealed class OverlaysPage : Page
         }
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
-        ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? "Own layout for a game or car" : "Add a layout", out var add);
-        if (!add) return;
+        ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
+        if (add) AddLayout(app);
+    }
+
+    private const string OwnLayout = "Own layout for a game or car";
+
+    private void AddLayout(IAppModel app)
+    {
+        var layouts = app.Settings.Layouts;
         var number = 1;
         while (layouts.Exists(known => known.Name == $"Layout {number}")) number++;
         layouts.Add(new LayoutSettings { Name = $"Layout {number}" });
@@ -168,11 +176,7 @@ public sealed class OverlaysPage : Page
             {
                 var text = own ? "Same as in the normal layout" : "Reset";
                 var width = ui.ButtonWidth(text, -1);
-                if (ui.ButtonAt(new Box(head.Right - width, head.Y - ui.Px(4), width, ui.Px(32)), text, ButtonLook.Quiet))
-                {
-                    it.Reset();
-                    ui.Toast($"{it.Spec.Title} is as {(own ? "in the normal layout" : "designed")} again", "Undo", app.Undo);
-                }
+                if (ui.ButtonAt(new Box(head.Right - width, head.Y - ui.Px(4), width, ui.Px(32)), text, ButtonLook.Quiet)) Reset(ui, app, it);
             }
             ui.Paragraph(it.Spec.Purpose, UiTheme.Soft);
             ui.Space(10);
@@ -186,22 +190,37 @@ public sealed class OverlaysPage : Page
         }
     }
 
+    private static void Reset(Ui ui, IAppModel app, Edited it)
+    {
+        ui.Toast($"{it.Spec.Title} is as {(it.Own ? "in the normal layout" : "designed")} again", "Undo", app.Undo);
+        it.Reset();
+    }
+
     private void DrawPicture(Ui ui, IAppModel app, Overlay overlay, Edited it, int most)
     {
         var margin = ui.Px(20);
         // A column that only one game has is shown with a race in that game.
         var only = it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Only ?? Sim.None;
-        var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : app.Status.Game == "Le Mans Ultimate" ? Sim.LeMansUltimate : Sim.IRacing);
+        var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : app.Status.Sim != Sim.None ? app.Status.Sim : Sim.IRacing);
         var look = app.Settings.Look;
-        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, app.Service<IDesktop>().Screens[0].ValuePixels(look), ui.Width - (2 * margin), most - (2 * margin));
+        var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, PixelsOn(app, it.Now), ui.Width - (2 * margin), most - (2 * margin));
         var stage = ui.Take(Math.Clamp((picture?.List.Height ?? 0) + (2 * margin), ui.Px(120), Math.Max(ui.Px(120), most)));
         Preview.Scenery(ui.List, stage);
-        if (picture is null || picture.Empty) Preview.Say(ui, stage, picture is null ? Preview.Preparing : "Nothing to see right now. It comes when something happens.");
-        var line = it.Spec.Columns.Count > 0 ? ui.Take(ui.Px(44)) : ui.Take(ui.Px(12));
-        if (picture is null) return;
+        var line = ui.Take(ui.Px(it.Spec.Columns.Count > 0 ? 44 : 12));
+        var missing = race is null ? Preview.Preparing : !overlay.HasData(race) ? "This game does not report what it needs, so it stays away." : picture!.Empty ? "Nothing to see right now. It comes when something happens." : "";
+        if (picture is null || missing.Length > 0)
+        {
+            Preview.Say(ui, stage, missing);
+            return;
+        }
         var place = new Box(_drag is { Widens: true } drag ? drag.Left : stage.X + ((stage.Width - picture.List.Width) / 2), stage.Y + ((stage.Height - picture.List.Height) / 2), picture.List.Width, picture.List.Height);
         ui.List.Include(picture.List, place.X, place.Y);
-        if (picture.Scale < 0.97f) ui.List.Text(stage.Inset(ui.Px(8), 0) with { Y = stage.Bottom - ui.Px(20), Height = ui.Px(20) }, $"{picture.Scale * 100:F0} % of its real size", ui.Small, UiTheme.Strong, TextAlign.Right);
+        if (picture.Scale < 0.97f)
+        {
+            var tag = Box.FromEdges(stage.Right - ui.Px(132), stage.Bottom - ui.Px(20), stage.Right, stage.Bottom);
+            ui.List.Fill(tag, UiTheme.Window.WithAlpha(0.8f));
+            ui.List.Text(tag, $"{picture.Scale * 100:F0} % of its real size", ui.Small, UiTheme.Text, TextAlign.Center);
+        }
         if (it.Spec.Columns.Count == 0) return;
         DrawChosenColumn(ui, it, line, DrawHandles(ui, it, picture.Style, place));
         if (ui.Happened.Kind == UiEventKind.Down && stage.Contains(ui.Pointer.X, ui.Pointer.Y) && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _column = "";
@@ -223,6 +242,7 @@ public sealed class OverlaysPage : Page
     {
         var columns = style.Columns;
         var touch = ui.Interact(ui.Id("picture"), place);
+        ui.Describe(ui.Id("picture"), UiRole.Table, "Columns, arrow keys choose one, with Alt they move it", place, it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Title ?? "");
         var x = ui.Pointer.X - place.X;
         int edge = -1, under = -1;
         for (var i = 0; touch.Hover && i < columns.Length; i++)
@@ -298,14 +318,9 @@ public sealed class OverlaysPage : Page
         ui.List.Text(Next(ui.Px(38)), chosen.Digits.ToString("0.#"), ui.Body, UiTheme.Text, TextAlign.Center);
         if (ui.IconAt(Next(size), "Narrower", Shapes.Minus)) it.ChangeColumn(_column, column => column.Digits = Math.Max(1, chosen.Digits - 0.5f));
         Label("Width");
-        var header = chosen.Header;
+        var header = it.Now.Columns.Find(column => column.Id == _column)?.Header ?? "";
         Next(ui.Px(12));
-        if (ui.TextBoxAt(Next(ui.Px(80)), "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true))
-        {
-            it.ChangeColumn(_column, column => column.Header = header, sameStep: _typing);
-            _typing = true;
-        }
-        _typing &= ui.Typing;
+        if (ui.TextBoxAt(Next(ui.Px(80)), "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true)) it.ChangeColumn(_column, column => column.Header = header, ui.SameStep);
         Label("Heading");
         ui.List.Text(Box.FromEdges(line.X, line.Y, x - ui.Px(8), line.Bottom), chosen.Spec.Title, ui.Body, UiTheme.Strong);
 
@@ -362,7 +377,7 @@ public sealed class OverlaysPage : Page
         if (spec.FreeSize.Width > 0)
         {
             var look = app.Settings.Look;
-            var size = app.Service<IDesktop>().Screens[0].ValuePixels(look) * look.TextSize * now.TextSize / 15;
+            var size = PixelsOn(app, now) * look.TextSize * now.TextSize / 15;
             int startWidth = (int)(spec.FreeSize.Width * size), startHeight = (int)(spec.FreeSize.Height * size);
             var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
             if (ui.Slider("Width", ref width, startWidth / 3, startWidth * 3, "px")) it.Change(changed => changed.Width = width, ui.SameStep);
@@ -375,7 +390,14 @@ public sealed class OverlaysPage : Page
         if (spec.Rate <= 1 || !ui.More()) return;
         var rate = now.Rate >= spec.Rate ? 0 : now.Rate;
         List<(int, string)> rates = [(0, $"As designed ({Times(spec.Rate)})"), .. new[] { 15, 10, 5, 2, 1 }.Where(slower => slower < spec.Rate).Select(slower => (slower, Times(slower)))];
-        if (ui.Choice("New numbers", ref rate, rates, "Less often is calmer and costs the game less.")) it.Change(changed => changed.Rate = rate);
+        if (ui.Choice("Refresh", ref rate, rates, "Less often is calmer and costs the game less.")) it.Change(changed => changed.Rate = rate);
+    }
+
+    /// <summary>See <see cref="Screen.ValuePixels"/>: on the monitor where the overlay stands.</summary>
+    private static float PixelsOn(IAppModel app, OverlaySettings settings)
+    {
+        var screens = app.Service<IDesktop>().Screens;
+        return Placement.Home(settings, screens, screens[0]).ValuePixels(app.Settings.Look);
     }
 
     private static string Times(int perSecond) => perSecond switch { 1 => "once a second", 2 => "twice a second", _ => $"{perSecond} times a second" };
@@ -448,7 +470,7 @@ public sealed class OverlaysPage : Page
     {
         var settings = app.Settings;
         var when = layout.When;
-        var changed = false;
+        var (changed, before) = (false, layout.Name);
         using (ui.Card("Layout", "A variation of the normal layout. Choose an overlay on the left and change it, or move it on the screen: only that one is different here."))
         {
             var name = layout.Name;
@@ -485,6 +507,8 @@ public sealed class OverlaysPage : Page
             changed = true;
         }
         if (changed) app.Save();
+        // The screen knows the layout by its old name. What is moved from now on would land in the normal one.
+        if (app.Status.Arranging && !settings.Layouts.Exists(known => known.Name == before)) app.Do(new AppCommand(CommandKind.EditLayout));
     }
 
     /// <summary>Wheel buttons name the layout they switch to, so they follow.</summary>
@@ -499,12 +523,12 @@ public sealed class OverlaysPage : Page
     private static bool DrawSessions(Ui ui, List<SessionKind> chosen)
     {
         var changed = false;
-        var across = ui.Width >= ui.Px(440) ? 4 : 2;
+        var across = ui.Width >= ui.Px(560) ? 5 : 3;
         var height = ui.Px(32);
-        var grid = ui.Take(Sessions.Length / across * height);
+        var grid = ui.Take((Sessions.Length + across - 1) / across * height);
         for (var i = 0; i < Sessions.Length; i++)
         {
-            var (kind, title) = Sessions[i];
+            var (kind, title, _) = Sessions[i];
             var on = chosen.Contains(kind);
             if (!ui.TickAt(new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(4), height), title, ref on)) continue;
             if (on) chosen.Add(kind);
@@ -519,16 +543,23 @@ public sealed class OverlaysPage : Page
     {
         if (when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 }) return "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons).";
         var game = when.Game switch { Sim.IRacing => "in iRacing", Sim.LeMansUltimate => "in Le Mans Ultimate", Sim.RFactor2 => "in rFactor 2", _ => "in every game" };
-        var sessions = when.Sessions.Count == 0 ? "in every session" : "in " + string.Join(" and ", Sessions.Where(known => when.Sessions.Contains(known.Kind)).Select(known => known.Title.ToLowerInvariant()));
-        return $"It comes by itself {game}, {sessions}{when.Cars.Count switch { 0 => "", 1 => ", in one car", _ => $", in {when.Cars.Count} cars" }}.";
+        var sessions = when.Sessions.Count == 0 ? "in every session" : Format.List([.. Sessions.Where(known => when.Sessions.Contains(known.Kind)).Select(known => known.InWords)]);
+        return $"It comes by itself {game}, {sessions}{when.Cars.Count switch { 0 => "", 1 => ", but only in one car", _ => $", but only in {when.Cars.Count} cars" }}.";
     }
 
     // ---- search ----
 
-    private static void DrawForSearch(Ui ui, IAppModel app)
+    private void DrawForSearch(Ui ui, IAppModel app)
     {
         using (ui.Card())
-            if (ui.Button("Move overlays on screen", ButtonLook.Normal)) app.Do(new AppCommand(CommandKind.EditLayout));
+        {
+            if (ui.Button(MoveText(app.Status))) app.Do(new AppCommand(CommandKind.EditLayout));
+            if (ui.Button(OwnLayout))
+            {
+                AddLayout(app);
+                ui.GoTo = Title;
+            }
+        }
         foreach (var overlay in app.Overlays)
         {
             var it = new Edited(app, null, overlay.Spec);
@@ -543,6 +574,7 @@ public sealed class OverlaysPage : Page
                     if (ui.Toggle(NameOf(column.Spec), ref shown, "Column")) it.ChangeColumn(column.Spec.Id, chosen => chosen.On = shown);
                 }
                 DrawSettings(ui, app, it);
+                if (it.Changed && ui.Button("Reset")) Reset(ui, app, it);
             }
         }
     }

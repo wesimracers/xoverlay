@@ -20,7 +20,10 @@ public sealed class LookPage : Page
 {
     public const string DistanceHelp = "From your eyes: an outstretched arm is about 65 cm. The size of all numbers follows.";
 
+    private static readonly int[] Inches = [22, 24, 25, 27, 28, 32, 34, 38, 40, 42, 43, 45, 48, 49, 55, 57, 65, 75, 85];
+
     private readonly ColourCheck _check = new();
+    private List<(string, string)>? _fonts;
 
     public override string Title => "Look";
     public override int Icon => Shapes.Drop;
@@ -88,11 +91,11 @@ public sealed class LookPage : Page
                 look.TextSize = percent / 100f;
                 changed = true;
             }
-            changed |= ui.Choice("Font", ref look.Font, FontNames(app));
+            changed |= ui.Choice("Font", ref look.Font, _fonts ??= FontNames(app));
         }
         using (ui.Card("Colours"))
         {
-            changed |= ui.Segments("Gains and losses", ref look.Colors, [(ColorSet.Standard, "Green and red"), (ColorSet.ColorBlind, "Blue and orange")], "One man in twelve cannot tell red from green well.");
+            changed |= ui.Segments("Gains and losses", ref look.Colors, [(ColorSet.Standard, "Green and red"), (ColorSet.ColorBlind, "Blue and orange")], "One man in twelve is colour-blind and cannot tell red from green well.");
             changed |= _check.Draw(ui, look);
             changed |= ui.Segments("Class colours", ref look.Plates, [(PlateStyle.RealPlates, "Real cars"), (PlateStyle.SameAsGame, "As in the game")], "Like the number plates on the real cars, or the colours of the game.");
         }
@@ -116,7 +119,8 @@ public sealed class LookPage : Page
     {
         var changed = false;
         var known = !float.IsNaN(app.Service<IDesktop>().Screens[0].Pitch);
-        changed |= ui.Slider("Size of the monitor", ref look.ScreenInches, 0, 100, 1, "inch", known ? "0 = as Windows says. Give the size of one monitor when several are joined." : "Windows does not know this monitor. Measure it from corner to corner.");
+        changed |= ui.Choice("Size of the monitor", ref look.ScreenInches, Ui.OrNow([(0, known ? "As Windows says" : "Not known"), .. Inches.Select(inch => ((float)inch, $"{inch} inch"))], look.ScreenInches, "0.# inch"),
+            known ? "Give the size of one monitor when several are joined to one." : "Windows does not know this monitor. Measure it from corner to corner.");
         var rows = (int)MathF.Round((look.RowSpacing > 0 ? look.RowSpacing : 1.42f) * 100);
         if (ui.Slider("Height of rows", ref rows, 110, 220, "%", "Compared with the letters. 142 % is read fastest."))
         {

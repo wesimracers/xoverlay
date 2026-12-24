@@ -119,6 +119,10 @@ public sealed partial class Ui
         return width;
     }
 
+    /// <summary>The usual choices, and the present value when somebody wrote another one into the file.</summary>
+    public static IReadOnlyList<(T, string)> OrNow<T>((T Value, string)[] usual, T now, string format) where T : IFormattable =>
+        usual.Any(choice => choice.Value.Equals(now)) ? usual : [(now, now.ToString(format, null)), .. usual];
+
     private static readonly int[] Palette =
     [
         0xF2F4F7, 0xB8C0CC, 0x8C96A5, 0x5C6572, 0x2B323C, 0x101317, 0xFFD60A, 0xFFC53D, 0xFF9F45, 0xFF7A00, 0xFF6A55, 0xD81E3C,
@@ -155,9 +159,9 @@ public sealed partial class Ui
     {
         const int across = 6;
         var cell = Px(36);
-        var height = (Palette.Length / across * cell) + Px(8);
+        int width = (across * cell) + Px(8), height = (Palette.Length / across * cell) + Px(8);
         var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : owner.Y - height - Px(4);
-        _popupBox = new Box(owner.X, y, (across * cell) + Px(8), height);
+        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
         List.Fill(_popupBox, UiTheme.Hover, Px(6));
         List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
         for (var i = 0; i < Palette.Length; i++)

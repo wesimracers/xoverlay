@@ -9,20 +9,43 @@ public sealed partial class Ui
 {
     private const int RowControl = 300;
 
+    /// <summary>For the search: how Americans write it.</summary>
+    private static readonly (string Theirs, string Ours)[] Spellings = [("color", "colour"), ("tire", "tyre"), ("licens", "licenc"), ("liter", "litre")];
+
+    /// <summary>For the search: beginnings of words that people know from other programs.</summary>
+    private static readonly (string Theirs, string Ours)[] OtherNames =
+    [
+        ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
+        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+    ];
+
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
-    public bool Matches(string title, string help = "")
+    /// <param name="also">Seen elsewhere, for example the choices of a list.</param>
+    public bool Matches(string title, string help = "", string also = "")
     {
         if (Filter.Length == 0) return true;
-        foreach (var word in Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            if (!title.Contains(word, StringComparison.OrdinalIgnoreCase) && !help.Contains(word, StringComparison.OrdinalIgnoreCase) && !_cardTitle.Contains(word, StringComparison.OrdinalIgnoreCase)) return false;
+        var text = $"{title} {help} {_cardTitle} {also}".Replace("-", "", StringComparison.Ordinal);
+        foreach (var word in Filter.Replace("-", "", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var found = Says(word);
+            foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
+            // Already while it is being typed.
+            foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
+            if (!found) return false;
+        }
         return true;
+
+        bool Says(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
     }
 
+    private string Titles<T>(IReadOnlyList<(T Value, string Title)> choices) => Filter.Length == 0 ? "" : string.Join(' ', choices.Select(choice => choice.Title));
+
     /// <summary>A row with a name and one line of help on the left and room for a control on the right.</summary>
-    public bool Row(string title, string help, int controlWidth, out Box control)
+    /// <param name="also">See <see cref="Matches"/>.</param>
+    public bool Row(string title, string help, int controlWidth, out Box control, string also = "")
     {
         control = default;
-        if (!Matches(title, help)) return false;
+        if (!Matches(title, help, also)) return false;
         var wide = Math.Min(Px(controlWidth), Width / 2);
         var textWidth = Width - wide - Px(16);
         var lines = help.Length == 0 ? 0 : CountLines(help, Small, textWidth);
@@ -121,7 +144,7 @@ public sealed partial class Ui
     /// <summary>A drop-down list.</summary>
     public bool Choice<T>(string title, ref T value, IReadOnlyList<(T Value, string Title)> choices, string help = "")
     {
-        if (!Row(title, help, RowControl, out var place)) return false;
+        if (!Row(title, help, RowControl, out var place, Titles(choices))) return false;
         var box = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         return ChoiceAt(box, title, ref value, choices);
     }
@@ -202,7 +225,7 @@ public sealed partial class Ui
     /// <summary>Two to four choices side by side, all visible.</summary>
     public bool Segments<T>(string title, ref T value, IReadOnlyList<(T Value, string Title)> choices, string help = "")
     {
-        if (!Row(title, help, Math.Max(RowControl, choices.Count * 100), out var place)) return false;
+        if (!Row(title, help, Math.Max(RowControl, choices.Count * 100), out var place, Titles(choices))) return false;
         var box = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         List.Fill(box, UiTheme.Input, Px(6));
         List.Stroke(box, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));

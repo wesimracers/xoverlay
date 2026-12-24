@@ -148,7 +148,7 @@ public sealed class Preview
     /// <summary>A sentence in the middle of the scenery.</summary>
     public static void Say(Ui ui, Box stage, string text)
     {
-        var width = (int)ui.Body.Measure(text) + ui.Px(32);
+        var width = Math.Min(stage.Width, (int)ui.Body.Measure(text) + ui.Px(32));
         var box = new Box(stage.X + ((stage.Width - width) / 2), stage.Y + ((stage.Height - ui.Px(36)) / 2), width, ui.Px(36));
         ui.List.Fill(box, UiTheme.Window.WithAlpha(0.8f), ui.Px(6));
         ui.List.Text(box, text, ui.Body, UiTheme.Text, TextAlign.Center);

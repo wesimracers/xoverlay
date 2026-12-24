@@ -74,7 +74,7 @@ public sealed partial class Ui
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
         if (happened.Kind is UiEventKind.Key or UiEventKind.Down) _keyboard = happened.Kind == UiEventKind.Key;
-        if (happened.Kind == UiEventKind.Down) _dragReported = false;
+        if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick or UiEventKind.Key) (_dragReported, Doubled) = (false, happened.Kind == UiEventKind.DoubleClick);
         SameStep = false;
         if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick && _popup != 0 && !_popupBox.Contains(_mouseX, _mouseY))
         {
@@ -116,6 +116,8 @@ public sealed partial class Ui
         if (_event.Kind == UiEventKind.Key && _event.Key == UiKey.Tab) MoveFocus(_event.Shift ? -1 : 1);
         if (_event.Kind == UiEventKind.Down && !_focusMoved) _focus = 0;
         if (_event.Kind is UiEventKind.Up) _active = 0;
+        // The box went away while somebody was writing in it, for example with the column it belongs to.
+        if (_editPlace.IsEmpty) _editId = 0;
         _asked = default;
         if (_popupAsked != 0)
         {
@@ -134,8 +136,11 @@ public sealed partial class Ui
 
     private bool _dragReported;
 
-    /// <summary>True when the running drag has already reported a change: join this one with the last undo step.</summary>
+    /// <summary>True when the running drag, or the text that is being typed, has already reported a change: join this one with the last undo step.</summary>
     public bool SameStep { get; private set; }
+
+    /// <summary>This press followed another one at the same place at once. It was meant for what stood there before: do nothing with it that cannot be taken back.</summary>
+    public bool Doubled { get; private set; }
 
     public void WakeIn(double seconds) => WakeAt = Math.Min(WakeAt, Host.Clock + seconds);
 

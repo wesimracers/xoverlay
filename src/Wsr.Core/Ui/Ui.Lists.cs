@@ -15,7 +15,6 @@ public sealed partial class Ui
     /// </summary>
     public bool Reorder<T>(string name, List<T> items, int rowHeight, Action<Box, int> draw)
     {
-        if (Filter.Length > 0) return false;
         var id = Id(name);
         var height = Px(rowHeight);
         var top = _region.Box.Y + _region.Y;

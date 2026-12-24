@@ -29,7 +29,8 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
-        var size = Math.Max(11, (int)MathF.Round(valuePixels * look.TextSize * settings.TextSize));
+        // A wrong number in the file must not make windows larger than the screen.
+        var size = Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * settings.TextSize), 11, 120);
         Size = (settings.Width > 0 ? settings.Width : (int)(spec.FreeSize.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(spec.FreeSize.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);
         ValueBold = fonts.Get(look.Font, 600, size);

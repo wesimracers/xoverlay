@@ -2,13 +2,14 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
 /// <summary>What the first start needs from the rest of the app to bring old settings along.</summary>
 public interface IOldApps
 {
-    /// <summary>Folders in which Overlay Manager and InputForge keep their files, and those from which they run now.</summary>
+    /// <summary>Folders in which Overlay Manager and InputForge may keep their files, the likeliest first.</summary>
     IReadOnlyList<string> Folders { get; }
 
     /// <summary>InputForge's config.json as our button settings, with plain sentences about what is different from now on. Null = it could not be read.</summary>
@@ -26,7 +27,7 @@ public sealed class FirstRunPage : Page
 {
     private enum Step : byte { People, Import, Overlays, Engineer }
 
-    private static readonly string[] Fewest = ["relative", "fuel", "alerts"], ForLongRaces = ["weather", "tyres", "sectors", "traffic", "pit", "strategy"];
+    private static readonly string[] Fewest = ["relative", "fuel", "alerts"], ForLongRaces = ["weather", "tyres", "sectors", "now", "strategy"];
 
     /// <summary>Three good starts: the least, what is on by design, and that with everything a long race needs.</summary>
     private static readonly (string Title, Func<OverlaySpec, bool> Has)[] Sets =
@@ -35,7 +36,7 @@ public sealed class FirstRunPage : Page
     private readonly KeyBox _keyBox = new();
     private List<Step> _steps = [];
     private OldFiles? _overlayManager;
-    private byte[]? _inputForge;
+    private (byte[] File, DateTime Changed)? _inputForge;
     private ImportReport? _report;
     private int _at;
     /// <summary>Those who share already and let him in, or else everybody on this PC.</summary>
@@ -84,17 +85,25 @@ public sealed class FirstRunPage : Page
         _steps.Add(Step.Engineer);
     }
 
-    private void Look(string folder)
+    /// <summary>Returns false when nothing is there.</summary>
+    /// <param name="instead">The driver has shown this folder: it counts more than what was found before.</param>
+    private bool Look(string folder, bool instead = false)
     {
-        _overlayManager ??= OldFiles.Read(folder);
-        var file = Path.Combine(folder, "config.json");
+        var (manager, forge) = (OldFiles.Read(folder), ReadInputForge(folder));
+        (_overlayManager, _inputForge) = instead ? (manager ?? _overlayManager, forge ?? _inputForge) : (_overlayManager ?? manager, _inputForge ?? forge);
+        return manager is not null || forge is not null;
+    }
+
+    private static (byte[] File, DateTime Changed)? ReadInputForge(string folder)
+    {
         try
         {
-            if (_inputForge is null && File.Exists(file)) _inputForge = File.ReadAllBytes(file);
+            var file = Path.Combine(folder, "config.json");
+            return File.Exists(file) ? (File.ReadAllBytes(file), File.GetLastWriteTime(file)) : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // Then there is nothing to bring along.
+            return null;
         }
     }
 
@@ -122,21 +131,22 @@ public sealed class FirstRunPage : Page
         var y = foot.Y + ui.Px(16);
         var height = ui.Px(40);
         var width = ui.ButtonWidth(next, -1) + ui.Px(16);
-        if (ui.ButtonAt(new Box(foot.Right - width, y, width, height), next, ButtonLook.Primary))
+        if (Pressed(new Box(foot.Right - width, y, width, height), next, ButtonLook.Primary))
         {
             if (importing) Import(ui, app);
-            else if (last) Finish(app);
-            else
+            else if (!last)
             {
                 Answer(ui, app);
                 _at++;
             }
+            else if (_talks && _keyBox.Waits) ui.Toast("One question is open: whose key is this?");
+            else Finish(app);
         }
         var other = importing ? "No, start fresh" : last ? "" : "Skip the rest";
         if (other.Length > 0)
         {
             var otherWidth = ui.ButtonWidth(other, -1);
-            if (ui.ButtonAt(new Box(foot.Right - width - otherWidth - ui.Px(8), y, otherWidth, height), other, ButtonLook.Quiet))
+            if (Pressed(new Box(foot.Right - width - otherWidth - ui.Px(8), y, otherWidth, height), other, ButtonLook.Quiet))
             {
                 if (importing) _at++;
                 else
@@ -148,22 +158,24 @@ public sealed class FirstRunPage : Page
         }
         if (_at > 0)
         {
-            if (ui.ButtonAt(new Box(foot.X, y, ui.ButtonWidth("Back", -1), height), "Back", ButtonLook.Quiet)) _at--;
+            if (Pressed(new Box(foot.X, y, ui.ButtonWidth("Back", -1), height), "Back", ButtonLook.Quiet)) _at--;
         }
         else if (!_steps.Contains(Step.Import))
         {
             ui.LinkAt(foot.X, y, height, "I used Overlay Manager or InputForge", out var clicked);
             if (clicked) Choose(ui);
         }
+
+        // The second half of a double click would answer the next question, which nobody has read yet.
+        bool Pressed(Box box, string text, ButtonLook look) => ui.ButtonAt(box, text, look) && !ui.Doubled;
     }
 
     /// <summary>The old apps can lie anywhere: then the driver shows the folder.</summary>
     private void Choose(Ui ui)
     {
         if (ui.Host.PickFolder("The folder with overlay.json or config.json") is not { } folder) return;
-        Look(folder);
-        if (_overlayManager is null && _inputForge is null) ui.Toast("There is no overlay.json and no config.json in this folder.");
-        else _steps.Insert(_at, Step.Import);
+        if (!Look(folder, instead: true)) ui.Toast("There is no overlay.json and no config.json in this folder.");
+        else if (!_steps.Contains(Step.Import)) _steps.Insert(_at, Step.Import);
     }
 
     /// <summary>Sharing is done when the driver goes on, not while he still thinks about it. All other answers count at once.</summary>
@@ -205,9 +217,12 @@ public sealed class FirstRunPage : Page
     {
         if (_report is not { } report)
         {
-            ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed.");
-            if (_overlayManager is not null) Found(ui, "Overlay Manager", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
-            if (_inputForge is not null) Found(ui, "InputForge", "Your button mappings, profiles and layers.", Shapes.Keys);
+            ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
+            if (_overlayManager is { } manager) Found(ui, $"Overlay Manager, last changed on {manager.Changed:d MMMM yyyy}", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
+            if (_inputForge is { } forge) Found(ui, $"InputForge, last changed on {forge.Changed:d MMMM yyyy}", "Your button mappings, profiles and layers.", Shapes.Keys);
+            var link = ui.Take(ui.Px(36));
+            ui.LinkAt(link.X, link.Y, link.Height, "Mine are in another folder", out var clicked);
+            if (clicked) Choose(ui);
             return;
         }
         ui.PageTitle(report.Taken.Count > 0 ? "Your old setup is here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");
@@ -248,7 +263,7 @@ public sealed class FirstRunPage : Page
         if (report.Marks.Count > 0) old.Keep(report.Marks);
         if (_inputForge is not null)
         {
-            var (buttons, notes) = old.ReadInputForge(_inputForge);
+            var (buttons, notes) = old.ReadInputForge(_inputForge.Value.File);
             if (buttons is null) left.Add("The settings of InputForge could not be read.");
             else
             {
@@ -259,7 +274,11 @@ public sealed class FirstRunPage : Page
         }
         _report = report with { Taken = taken, Left = left };
         app.Save();
-        ui.Changed();
+        ui.Toast("Taken over", "Undo", () =>
+        {
+            app.Undo();
+            _report = null;
+        });
     }
 
     // ---- overlays ----
@@ -301,7 +320,8 @@ public sealed class FirstRunPage : Page
     /// <summary>The driver's monitor, small, with the real overlays at their places. What the pointer is on says its name; a click takes it away.</summary>
     private void DrawScreen(Ui ui, IAppModel app, Box room)
     {
-        var screen = app.Service<IDesktop>().Screens[0];
+        var screens = app.Service<IDesktop>().Screens;
+        var screen = screens[0];
         var scale = Math.Min((float)room.Width / screen.Area.Width, (float)room.Height / screen.Area.Height);
         var picture = new Box(0, 0, (int)(screen.Area.Width * scale), (int)(screen.Area.Height * scale));
         picture = picture.Offset(room.X + ((room.Width - picture.Width) / 2), room.Y + ((room.Height - picture.Height) / 2));
@@ -315,12 +335,18 @@ public sealed class FirstRunPage : Page
         var clip = ui.List.Clip;
         ui.List.Clip = clip.Intersect(picture);
         var (name, spot) = ("", default(Box));
+        List<string> elsewhere = [];
         foreach (var overlay in app.Overlays)
         {
             var settings = app.Settings.Overlay(overlay.Spec);
             // One that is off appears while the pointer is on its tick box: that is what the driver would get.
             var pointed = _pointed == overlay.Spec.Id;
             if (!settings.On && !pointed) continue;
+            if (Placement.Home(settings, screens, screen) != screen)
+            {
+                elsewhere.Add(overlay.Spec.Title);
+                continue;
+            }
             var drawn = Preview.Compose(ui, race, overlay, settings, app.Settings.Look, screen.ValuePixels(app.Settings.Look));
             var place = Placement.Resolve(settings, screen.Area, drawn.List.Width, drawn.List.Height).Offset(-screen.Area.X, -screen.Area.Y);
             var box = new Box(picture.X + (int)(place.X * scale), picture.Y + (int)(place.Y * scale), (int)(place.Width * scale), (int)(place.Height * scale));
@@ -335,6 +361,7 @@ public sealed class FirstRunPage : Page
             app.Save();
             ui.Changed();
         }
+        if (elsewhere.Count > 0) Preview.Say(ui, picture with { Y = picture.Bottom - ui.Px(48), Height = ui.Px(48) }, elsewhere.Count > 4 ? $"{elsewhere.Count} more are on another monitor" : $"On another monitor: {Format.List(elsewhere)}");
         if (name.Length > 0) DrawName(ui, picture, spot, name);
         ui.List.Clip = clip;
     }
@@ -362,9 +389,14 @@ public sealed class FirstRunPage : Page
         ui.Space();
         ui.Paragraph(EngineerPage.WarningText);
         ui.Space(16);
-        var secrets = app.Service<Util.ISecretStore>();
-        var has = AiService.All.FirstOrDefault(service => secrets.Has(service.Id));
-        using (ui.Card(has is null ? "Give it a brain" : $"It thinks with {has.Name}", has is null ? "This can wait: without a key it reads out facts with a Windows voice, free and without internet." : "The key is saved. More about it on the page Engineer."))
-            if (has is null) _keyBox.Draw(ui, app);
+        var secrets = app.Service<ISecretStore>();
+        if (AiService.All.FirstOrDefault(service => secrets.Has(service.Id)) is not { } brain)
+        {
+            using (ui.Card("Give it a brain", "This can wait: without a key it reads out facts with a Windows voice, free and without internet.")) _keyBox.Draw(ui, app);
+            return;
+        }
+        var note = app.Service<IEngineerDesk>().KeyNote(brain.Id);
+        using (ui.Card($"Key of {brain.Name}", note.Length > 0 ? note : "Saved. You can change it on the page Engineer."))
+            if (EngineerPage.DrawNames(ui, app.Settings.Engineer)) app.Save();
     }
 }

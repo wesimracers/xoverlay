@@ -11,6 +11,7 @@ public sealed partial class Ui
     /// <summary>Text of a box that lost the keyboard to another box; handed over when that box is drawn next.</summary>
     private (int Id, string Text) _leftBehind;
     private Box _editPlace;
+    private bool _editReported;
 
     /// <summary>A box for keys or passwords was drawn, so the window should be missing from recordings and screenshots.</summary>
     public bool ShowsSecret { get; private set; }
@@ -150,7 +151,7 @@ public sealed partial class Ui
         if (_editId != id)
         {
             if (_editId != 0) (_leftBehind, Again) = ((_editId, _edit), true);
-            (_editId, _edit, _editBefore, _caret, _mark, _editShift) = (id, value, value, value.Length, 0, 0);
+            (_editId, _edit, _editBefore, _caret, _mark, _editShift, _editReported) = (id, value, value, value.Length, 0, 0, false);
             if (touch.Started) _mark = _caret;
         }
         _editPlace = box;
@@ -169,6 +170,7 @@ public sealed partial class Ui
         }
         if ((!done && !live) || _edit == value) return false;
         value = _edit;
+        (SameStep, _editReported) = (_editReported, true);
         return Changed();
     }
 
