@@ -115,6 +115,16 @@ public sealed class SmallCarPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_file_that_the_editor_holds_at_that_moment_is_tried_again()
+    {
+        var stage = Open();
+        File.WriteAllText(OwnFile, """{ "Porsche 911 GT3 R (992)": { "notes": ["Good on old tyres."] } }""");
+        using (new FileStream(OwnFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.True(stage.Send(default).Shows("my-cars.json cannot be opened right now."));
+        Wait(stage, "Good on old tyres.");
+        Assert.False(stage.Shows("cannot be opened"));
+    }
+
+    [Fact]
     public void A_PDF_is_added_for_the_car_he_drives_and_opens_with_a_click()
     {
         var stage = Open();

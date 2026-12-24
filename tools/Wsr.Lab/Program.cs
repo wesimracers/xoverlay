@@ -11,7 +11,6 @@ return args switch
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
     ["chat", var output] => ChatSheet.Run(output),
-    ["chat", var folder] => ChatSheet.Run(folder),
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
     ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
@@ -40,7 +39,6 @@ static int Usage()
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab chat <output.png>");
-    Console.WriteLine("wsr-lab chat <output folder>");
     Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
     Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");

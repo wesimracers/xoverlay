@@ -27,7 +27,7 @@ public sealed class HomePage : Page
             }
         }
         var on = app.Overlays.Count(overlay => app.Settings.Overlay(overlay.Spec).On);
-        Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on." : "All are off.", "Overlays"), .. status.Parts]);
+        Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
         ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
     }
 
@@ -56,8 +56,12 @@ public sealed class HomePage : Page
         }
     }
 
+    /// <summary>Every part writes its state itself, some with a full stop and some without. A single sentence on a tile has none.</summary>
+    private static string OnTile(string text) => text.EndsWith('.') && !text.Contains(". ", StringComparison.Ordinal) ? text[..^1] : text;
+
     private static void Tiles(Ui ui, IReadOnlyList<PartStatus> parts)
     {
+        using var stop = ui.OneStop("parts");
         var across = ui.Width >= ui.Px(720) ? 3 : 2;
         var gap = ui.Px(12);
         var inner = ((ui.Width + gap) / across) - gap - ui.Px(46);

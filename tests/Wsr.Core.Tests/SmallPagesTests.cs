@@ -77,6 +77,30 @@ public sealed class SmallPagesTests : IDisposable
         Assert.True(stage.Find("Help and updates")!.Value.Bottom <= stage.Find("iRacing")!.Value.Y, stage.Read());
     }
 
+    // ---- one way of doing things ----
+
+    [Fact]
+    public void A_layout_and_a_button_profile_come_by_themselves_in_the_same_way()
+    {
+        const string words = "in iRacing, in practice and in the race, but only in the Acura ARX-06";
+        var stage = Open("Overlays", app =>
+        {
+            var when = new UseWhen { Game = Sim.IRacing, Sessions = [SessionKind.Race, SessionKind.Practice], Cars = ["acuraarx06gtp"] };
+            app.Settings.Layouts.Add(new LayoutSettings { Name = "Night", When = when });
+            app.Settings.Buttons.Profiles[0].When = when;
+        });
+        stage.Click("Normal layout").Click("Night");
+        stage.Click(stage.Find("Night")!.Value.Right + 50, stage.Find("Night")!.Value.Y + 10);      // the wheel beside it
+        Assert.True(stage.Shows($"It comes by itself {words}."), stage.Read());
+        stage.Click("Remove this layout").Click("Undo");
+        Assert.Equal("Night", Assert.Single(stage.App.Settings.Layouts).Name);
+
+        stage.Open("Buttons");
+        Assert.True(stage.Shows($"Switches on by itself {words}."), stage.Read());
+        stage.Click("Settings of this profile").Click("Acura ARX-06 GTP");
+        Assert.Empty(stage.App.Settings.Buttons.Profiles[0].When.Cars);
+    }
+
     // ---- the keyboard ----
 
     public static TheoryData<string> Places() => ["First start", "Home", "Races", "Car", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
@@ -191,6 +215,19 @@ public sealed class SmallPagesTests : IDisposable
     }
 
     [Fact]
+    public void A_new_question_of_the_first_start_begins_with_its_answers()
+    {
+        var stage = Listen(Open("Home", app =>
+        {
+            app.Settings.General.FirstRunDone = false;
+            app.OtherUsers = [new("1", "Maria")];
+        }));
+        To(stage, "Next").Key(UiKey.Enter);
+        Assert.True(stage.Shows("Pick your overlays"));
+        Assert.Contains(Name(stage.Key(UiKey.Tab)), (string[])["Essentials", "Sprint race", "Endurance"]);
+    }
+
+    [Fact]
     public void After_something_was_removed_the_Tab_key_goes_on_at_the_same_place()
     {
         var stage = Listen(Open("Quiet", app => app.Settings.Shield.AllowedApps.AddRange([new() { Name = "Second", Process = "Second" }, new() { Name = "Third", Process = "Third" }])));
@@ -209,7 +246,7 @@ public sealed class SmallPagesTests : IDisposable
             WholeApp.SwitchChatOn(app.Settings);
             app.Extras.Insert(0, new StandInChat(WholeApp.ChatInUse()));
         });
-        stage.ScrollTo("@driver", 700, 500).Click("@driver").Type("s").Key(UiKey.Enter);
+        stage.ScrollTo("@driver", 700, 500).Click("@driver").Key(UiKey.End).Type("s").Key(UiKey.Enter);
         Assert.Equal(("@drivers", ""), (stage.App.Settings.Chat.YouTubeChannel, stage.App.Settings.Chat.TwitchChannel));
     }
 

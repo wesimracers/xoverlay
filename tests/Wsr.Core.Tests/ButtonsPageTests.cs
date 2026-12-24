@@ -331,7 +331,7 @@ public sealed class ButtonsPageTests
         _stage.Click("Le Mans Ultimate");
         _stage.Click("Race");
         Assert.Equal((2, Sim.LeMansUltimate, SessionKind.Race), (Buttons.Profiles.Count, Buttons.Profiles[1].When.Game, Buttons.Profiles[1].When.Sessions.Single()));
-        Assert.True(Drawn().Shows("Switches on by itself in Le Mans Ultimate, only for race."));
+        Assert.True(Drawn().Shows("Switches on by itself in Le Mans Ultimate, in the race."));
         _stage.Click("Default  (in use)");
         _stage.Click("Default", right: 200);                // behind the name in its box
         _stage.Type("s");

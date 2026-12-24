@@ -13,12 +13,6 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed class OverlaysPage : Page
 {
-    private static readonly (SessionKind Kind, string Title, string InWords)[] Sessions =
-    [
-        (SessionKind.Testing, "Testing", "in testing"), (SessionKind.Practice, "Practice", "in practice"), (SessionKind.Qualifying, "Qualifying", "in qualifying"), (SessionKind.WarmUp, "Warm-up", "in the warm-up"),
-        (SessionKind.Race, "Race", "in the race"),
-    ];
-
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
     private Drag? _drag;
@@ -482,29 +476,14 @@ public sealed class OverlaysPage : Page
                 changed = true;
             }
         }
-        using (ui.Card("When it comes by itself", InWords(when)))
-        {
-            changed |= ui.Choice("Game", ref when.Game, [(Sim.None, "Any game"), (Sim.IRacing, "iRacing"), (Sim.LeMansUltimate, "Le Mans Ultimate"), (Sim.RFactor2, "rFactor 2")]);
-            ui.Row("Only in these sessions", "None ticked: in all of them.", 0, out _);
-            changed |= DrawSessions(ui, when.Sessions);
-            foreach (var car in when.Cars.ToArray())
-            {
-                if (!ui.RowRemove(app.Service<CarLibrary>().Find(car)?.Name ?? car, "Only in this car.")) continue;
-                changed |= when.Cars.Remove(car);
-            }
-            var mine = app.Status.CarPath;
-            if (mine.Length == 0) ui.Paragraph("Only for one car? Get into it, then add it here.", UiTheme.Soft, ui.Small);
-            else if (!when.Cars.Contains(mine) && ui.Button($"Only in the {app.Status.Car}"))
-            {
-                when.Cars.Add(mine);
-                changed = true;
-            }
-        }
-        if (ui.Button("Delete this layout", ButtonLook.Quiet, Shapes.Trash))
+        string NameOf(string car) => app.Service<CarLibrary>().Find(car)?.Name ?? car;
+        var rule = when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 } ? "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons)." : $"It comes by itself {WhenRows.InWords(when, NameOf)}.";
+        using (ui.Card("When it comes by itself", rule)) changed |= WhenRows.Draw(ui, when, "Any game", [(app.Status.CarPath, app.Status.Car)], NameOf);
+        if (ui.Button("Remove this layout"))
         {
             settings.Layouts.Remove(layout);
             if (settings.FixedLayout == layout.Name) settings.FixedLayout = "";
-            ui.Toast($"{layout.Name} is deleted", "Undo", app.Undo);
+            ui.Toast($"{layout.Name} removed", "Undo", app.Undo);
             changed = true;
         }
         if (changed) app.Save();
@@ -519,33 +498,6 @@ public sealed class OverlaysPage : Page
             if (AppCommand.Parse(mapping.Action.Command) is { Kind: CommandKind.SwitchLayout } command && command.Argument == layout.Name) mapping.Action.Command = (command with { Argument = name }).ToString();
         if (settings.FixedLayout == layout.Name) settings.FixedLayout = name;
         layout.Name = name;
-    }
-
-    private static bool DrawSessions(Ui ui, List<SessionKind> chosen)
-    {
-        var changed = false;
-        var across = ui.Width >= ui.Px(560) ? 5 : 3;
-        var height = ui.Px(32);
-        var grid = ui.Take((Sessions.Length + across - 1) / across * height);
-        for (var i = 0; i < Sessions.Length; i++)
-        {
-            var (kind, title, _) = Sessions[i];
-            var on = chosen.Contains(kind);
-            if (!ui.TickAt(new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(4), height), title, ref on)) continue;
-            if (on) chosen.Add(kind);
-            else chosen.Remove(kind);
-            changed = true;
-        }
-        ui.Space(6);
-        return changed;
-    }
-
-    private static string InWords(UseWhen when)
-    {
-        if (when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 }) return "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons).";
-        var game = when.Game switch { Sim.IRacing => "in iRacing", Sim.LeMansUltimate => "in Le Mans Ultimate", Sim.RFactor2 => "in rFactor 2", _ => "in every game" };
-        var sessions = when.Sessions.Count == 0 ? "in every session" : Format.List([.. Sessions.Where(known => when.Sessions.Contains(known.Kind)).Select(known => known.InWords)]);
-        return $"It comes by itself {game}, {sessions}{when.Cars.Count switch { 0 => "", 1 => ", but only in one car", _ => $", but only in {when.Cars.Count} cars" }}.";
     }
 
     // ---- search ----

@@ -58,6 +58,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         if (ui.GoTo.Length == 0) return;
         Open(ui.GoTo);
         ui.GoTo = "";
+        ui.StartOver();
         ui.Changed();
     }
 
