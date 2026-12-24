@@ -73,7 +73,7 @@ internal sealed partial class Blocks
         if (race.Pits[car].Stops is not [.., var stop]) return;
         var (before, after) = (TyreMark.KindOf(stop.TyreBefore), TyreMark.KindOf(stop.TyreAfter));
         if (before != after && after != TyreKind.Unknown) Sheet.Word("changed_to", TyreWord(after)!);
-        else if (stop.NewTyres) Sheet.Word("new_tyres", "yes");
+        else if (stop.NewTyres) Sheet.Word("new_tyres", car == race.Me ? "yes" : "probably");
     }
 
     /// <summary>What the PC watches for because the driver asked.</summary>
@@ -82,15 +82,10 @@ internal sealed partial class Blocks
         for (var i = 0; i < race.Orders.Open.Count; i++)
         {
             var order = race.Orders.Open[i];
-            Sheet.Block($"reminder_{i + 1}").Word("when", order.When switch
-            {
-                OrderWhen.EveryLaps => "every_laps", OrderWhen.OnLap => "on_lap", OrderWhen.InLaps => "in_laps", OrderWhen.InMinutes => "in_minutes",
-                OrderWhen.GapUnder => "gap_under", OrderWhen.GapOver => "gap_over",
-                OrderWhen.FuelUnder => "fuel_under_laps", OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", OrderWhen.AtTurn => "at_turn", _ => "can_drink",
-            });
+            var (lap, minutes) = (race.Orders.LapOf(order), race.Orders.MinutesTo(order));
+            // "In three laps" was asked for some laps ago.
+            Order(lap > 0 ? order with { When = OrderWhen.OnLap, Value = lap } : minutes >= 0 ? order with { Value = minutes } : order, $"reminder_{i + 1}");
             Word("about", order.Topic);
-            Word("side", order.Side == Side.Unsaid ? null : order.Side.ToString().ToLowerInvariant());
-            if (order.Value > 0) Sheet.Setting("value", order.Value.ToString("0.#"));
         }
     }
 
@@ -103,10 +98,11 @@ internal sealed partial class Blocks
         if (float.IsNaN(race.Pace[race.Me].Now)) Sheet.Word("own_pace", "needs a few clean laps first");
         if (Frame.Sim == Sim.IRacing && !Tread(0).IsKnown) Sheet.Word("tyre_tread", "this game tells it only when the tyres come off at a stop");
         if (race.Driving.Health is { SinceLap: >= 0, Trust: Trust.Unknown }) Sheet.Word("loss_since_the_last_contact", "needs a few clean laps first");
-        if (InRace && !race.Finish.Finished && race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
-        const string changed = "not measured since the last change of places or stop";
-        if (InRace && Leader != race.Me && NextInClass(race.Me, -1) is >= 0 and var ahead && Between(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", changed);
-        if (InRace && NextInClass(race.Me, 1) is >= 0 and var behind && Between(behind, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_behind", changed);
+        if (!IsOn) return;
+        if (race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
+        const string moving = "says nothing while one of the two is in the pit lane";
+        if (Next(-1) is >= 0 and var ahead && _order.Gap(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", moving);
+        if (Next(1) is >= 0 and var behind && _order.Gap(race.Me, behind) is (float.NaN, 0, _)) Sheet.Word("gap_behind", moving);
     }
 
     /// <summary>What this game never tells, so that nobody makes it up.</summary>

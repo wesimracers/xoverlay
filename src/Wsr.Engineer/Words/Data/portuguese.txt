@@ -142,7 +142,7 @@ best = melhor | melhores | mais rapida | recorde | melhor volta | volta mais rap
 pace = ritmo | tem virado | vem virando | tem feito | media | andando | virando | rodando | girando | cadencia | volta normal | vem fazendo | esta fazendo | melhor ritmo | ritmo melhor
 ideal = ideal | teorica | volta perfeita
 
-left = tem #laps no tanque | tem #laps no deposito | tem #laps de combustivel | tem #laps de gasolina | resta~ | acabar a gasolina | acabar o combustivel | acabar a gasosa | ainda tenho | ainda tens | daqui para frente | daqui para a frente | daqui em diante | daqui ate o fim | daqui ate ao fim | mais #points | =tomar mais # | =levar mais # | pod~ * levar | pod~ * tomar | ainda paramos | ainda vamos parar | vezes ainda | quantas mais | quantas * faltam | antes de * secar | antes de * seco | ate secar | mais #laps | mais #min | mais #litres | sobra~ | sobrando
+left = tem #laps no tanque | tem #laps no deposito | tem #laps de combustivel | tem #laps de gasolina | resta~ | acabar a gasolina | acabar o combustivel | acabar a gasosa | ainda tenho | ainda tens | daqui para frente | daqui para a frente | daqui em diante | daqui ate o fim | daqui ate ao fim | mais #points | =tomar mais # | =levar mais # | pod~ * levar | pod~ * tomar | ainda paramos | ainda vamos parar | vezes ainda | quantas mais | quantas * faltam | antes de * secar | antes de * seco | ate secar | mais #laps | mais #min | mais #litres | sobra~ * no tanque | sobra~ * no deposito | sobra~ #min
   | no tanque | no deposito | combustivel para | da para | dura | ainda tem # | ainda tens # | ainda temos # | ainda ha # | mais #stops | #stops a mais | plano é #stops | antes da * puni~ | antes da * penal~ | ate a * puni~ | ate a * penal~ | para a * puni~ | para a * penal~ | a bordo | disponivel | pela frente
 # "Faltam": laps to go, or what is missing when fuel is the topic.
 lacking = faltam | falta | falt~ #laps
@@ -191,8 +191,11 @@ right-side = direit~
 worst = pior | mais gasto | mais usado | mais desgastado
 chance = chance~ | probabilidade | provavel | hipotese~ | certeza de | confianca
 opens = no minimo | o mais cedo | mais cedo na | janela abre | janela * abre | janela abriu | janela * abriu | janela aberta | janela * aberta | que abre na | abre na volta # | abre na #lap | a partir da | a partir de | comeca
-closes = fecha~ | o mais tardar | no maximo
-later = mais tarde | depois | mais fundo | tarde
+closes = fecha~ | o mais tardar | no maximo | chuva para em #min | chuva * parar~ | chuva * acab~ | chuva * termin~ | chuva * dura~ | chuva * passa~ | chuva * vai ate | chuva * continua~ | chuva * segue
+  | para~ de chover | deixa~ de chover | ainda chove~ | chove~ por | chove~ durante | chove~ mais | chove~ ate | chover por | chover durante | chover mais | chover ate | continua~ chovendo | continua~ a chover
+  | segue chovendo | ate quando * chover | ate quando * chuva | quanto tempo * chover | quanto tempo * chuva | #min de chuva
+later = mais tarde | depois | mais fundo | tarde | ate la | em #laps | dentro de #laps | daqui a #laps
+ago = ha | faz | desde
 earlier = mais cedo | antes | cedo demais | cedo
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -222,6 +225,7 @@ my-pace-steady = ritmo constante | ritmo * constante | ritmo estavel | ritmo * e
 equal = mesmo ritmo | ritmo igual | empatado~ | ritmos iguais | iguais no ritmo | igual no ritmo | @ * ao teu ritmo | @ * no teu ritmo | @ * ao seu ritmo | @ * no seu ritmo
 drying = secando | vai secando | vem secando | seca aos poucos | seca um pouco | mais seca | trilho seco | trajetoria seca | vai secar | secou | mais seco | pista * mais seca | pista * ficando seca | ficando seca
 wetter = mais molhada | molhando | mais agua | piorando | encharcando | pista * mais molhada | pista * ficando molhada | mais umida | mais humida
+rains-now = esta chovendo | ta chovendo | chovendo agora | chove agora | esta a chover | ainda chove | ainda esta chovendo | ainda esta a chover | continua chovendo | continua a chover | segue chovendo
 raining = chuva | chuva chegando | chuva vindo | chuva a caminho | chovendo | comecou chovendo | chove | chovera | garoa | garoando | chuvisco | chuviscando | vai chover | pancada~ | chover | chuva chega | chuva chega em # | chega a chuva | chuva vem | vem chuva | chuva em #min
 rain-over = parou de chover | chuva parou | chuva passou | chuva acabou | chuva foi embora | sem chuva | nao ha chuva | nao ha previsao de chuva | sem previsao de chuva | nao vem chuva | nao se espera chuva | nada de chuva | nao tem chuva | nao tem previsao de chuva | nao esta chovendo
 track-dry = pista seca | pista esta seca | pista * seca | tudo seco | asfalto seco | esta seco | seco $
@@ -247,7 +251,7 @@ wets = pneus de chuva | pneu de chuva | intermediario~ | intermedio~ | biscoito
 places-gained = =ganhar * posicao | =ganhar * posicoes | =ganhar #places | =subir * posicao | =subir * posicoes | =subir #places | =recuperar * posic~ | posicao ganha | posicoes ganhas | uma posicao a mais | passou @ | =subir para #place | sobe para #place | sobe #places
 places-lost = =perder * posicao | =perder * posicoes | =perder #places | posicao perdida | posicoes perdidas | caiu * posicao | caiu * posicoes | caiu #places | caiu para #place | cai para #place | caiste #places | caiste para #place | caimos #places | caimos para #place | =descer #places | =descer para #place
 leading = voce lidera | lideras | esta liderando | estas liderando | na lideranca | es o lider | lidera a classe | lidera a corrida | na ponta | em primeiro | estamos liderando | liderando a classe | liderando a corrida | na frente de todos | lideras a classe | lideras a corrida | voce é o lider
-final-lap = ultima volta da corrida | ^ ultima volta $ | volta final | ultima $ | falta uma volta para | falta uma volta $ | bandeira branca | é a ultima volta | esta é a ultima | essa é a ultima
+final-lap = ultima volta da corrida | ^ ultima volta $ | volta final | ultima $ | falta uma volta para | falta uma volta $ | é a ultima volta | esta é a ultima | essa é a ultima
 caution = safety car | full course yellow | carro de seguranca | fcy | bandeira amarela total | pace car | neutralizada | bandeira amarela geral | neutralizacao
 yellow = amarela | bandeira amarela | amarelas | bandeiras amarelas
 red-flag = bandeira vermelha | vermelha

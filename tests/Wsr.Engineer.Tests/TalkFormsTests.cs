@@ -65,9 +65,22 @@ public sealed class TalkFormsTests
         Assert.Empty(Forms.ForecastFrom("""{"periods":[]}""", 1000, out _)!);
     }
 
+    /// <summary>A number that was taken for nothing would be rain from now on.</summary>
+    [Fact]
+    public void Numbers_come_in_every_form()
+    {
+        var points = Forms.ForecastFrom("""{"periods":[{"from_min":"20","to_min":40.0,"chance_pct":"60%","rain":"light"},{"from_min":55.0,"to_min":0,"chance_pct":30.4,"rain":"light"}]}""", 0, out _)!;
+        Assert.Equal([(1200, 2400, 0.6f), (3300, 5100, 0.304f)], points.Select(point => (point.From, point.To, point.Chance)));
+        Assert.Equal(5, Forms.OrderFrom("""{"when":"in_laps","number":"5","tell":"fuel"}""", out _)!.Value);
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("")]
+    [InlineData("""{"periods":[{"to_min":20,"chance_pct":50,"rain":"light"}]}""")]
+    [InlineData("""{"periods":[{"from_min":"soon","to_min":0,"chance_pct":50,"rain":"light"}]}""")]
+    [InlineData("""{"periods":[{"from_min":5,"to_min":0,"rain":"light"}]}""")]
+    [InlineData("""{"periods":[5]}""")]
     [InlineData("""{"periods":"rain at eight"}""")]
     [InlineData("""{"periods":[{"from_min":-5,"to_min":0,"chance_pct":50,"rain":"light"}]}""")]
     [InlineData("""{"periods":[{"from_min":5,"to_min":0,"chance_pct":500,"rain":"light"}]}""")]

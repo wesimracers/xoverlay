@@ -446,14 +446,13 @@ a pt-BR  A pista está {weather.track} e secando.
 a pt-PT  A pista está {weather.track} e a secar.
 a es     La pista está {weather.track} y secándose.
 
-[W4] L1 | forecast_1.until_min|forecast_2.from_min
-look get_weather {"minutes_ahead":60}
+[W4] L1 | weather.rain_ends_in_min|forecast_1.until_min|forecast_2.from_min
 q en     How long will it rain?
 q pt     Até quando vai chover?
 q es     ¿Hasta cuándo va a llover?
-a en     The rain should stop in {forecast_2.from_min}, going by your forecast.
-a pt     A chuva deve parar em {forecast_2.from_min}, pela sua previsão.
-a es     La lluvia debería parar en {forecast_2.from_min}, según tu pronóstico.
+a en     The rain should stop in {weather.rain_ends_in_min}, going by your forecast.
+a pt     A chuva deve parar em {weather.rain_ends_in_min}, pela sua previsão.
+a es     La lluvia debería parar en {weather.rain_ends_in_min}, según tu pronóstico.
 
 # ---- points and penalties ----
 
