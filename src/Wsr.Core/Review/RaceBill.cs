@@ -40,32 +40,45 @@ public readonly record struct BillLine(BillPart Part, float Seconds, float Mine,
 /// <summary>What the bill needs of one car. Copies, because it is made on another thread.</summary>
 public sealed record BillCar(LapRecord[] Laps, PitStop[] Stops, PenaltyNote Penalty)
 {
+    public string Number { get; init; } = "";
+    /// <summary>Who drives it. Several share a car in a team race: then the team.</summary>
+    public string Name { get; init; } = "";
+    /// <summary>In class, 0 when unknown.</summary>
+    public int Place { get; init; }
+
     /// <summary>On the race thread.</summary>
-    public static BillCar Of(RaceState race, int car) => new(race.Laps[car].All.ToArray(), race.Pits[car].Stops.ToArray(), race.Status.LastPenalty(car));
+    public static BillCar Of(RaceState race, int car, int place = 0)
+    {
+        var (entry, isTeam) = (race.Info.Driver(car), race.Info.Rules.TeamRacing);
+        return new(race.Laps[car].All.ToArray(), race.Pits[car].Stops.ToArray(), race.Status.LastPenalty(car))
+        {
+            Number = entry?.CarNumber ?? "", Name = (isTeam && entry?.TeamName is { Length: > 0 } team ? team : entry?.Name) ?? "", Place = place,
+        };
+    }
 }
 
-/// <summary>Where every second between two cars went, up to the last line that both have crossed.</summary>
+/// <summary>Where every second between two cars went, up to the last line that both have crossed. "set" for the same reason as in <see cref="History.SessionRecord"/>.</summary>
 public sealed record RaceBill
 {
     private const int Parts = 8, Nearest = 9, FewestFree = 3;
     private const double SlowFrom = 0.03;
 
-    /// <summary>The other car. Who drove it stands in the list of people of the session.</summary>
-    public string Number { get; init; } = "";
-    /// <summary>In class, 0 when unknown.</summary>
-    public int Place { get; init; }
+    /// <summary>The other car, as in <see cref="BillCar"/>. In LMU several can have the same number. The name is private: never on the picture and in no summary.</summary>
+    public string Number { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Place { get; set; }
     /// <summary>Laps that both have finished: up to there they are compared.</summary>
-    public int Laps { get; init; }
+    public int Laps { get; set; }
     /// <summary>All laps of the other car. More than <see cref="Laps"/> when the driver was lapped or left earlier.</summary>
-    public int TheirLaps { get; init; }
+    public int TheirLaps { get; set; }
     /// <summary>Seconds between the two at that line, positive = the other one was ahead.</summary>
-    public float Gap { get; init; }
+    public float Gap { get; set; }
     /// <summary>In the order of <see cref="BillPart"/>. There is no line where neither car has anything.</summary>
-    public IReadOnlyList<BillLine> Lines { get; init; } = [];
+    public IReadOnlyList<BillLine> Lines { get; set; } = [];
     /// <summary>Seconds per lap lost to the other car in each twentieth of the lap, empty when unknown.</summary>
-    public IReadOnlyList<float> Sections { get; init; } = [];
+    public IReadOnlyList<float> Sections { get; set; } = [];
     /// <summary>At most two places where much of that loss sits, or of the gain when there is more of it, the largest first; empty when it is spread over the lap.</summary>
-    public IReadOnlyList<Place> Places { get; init; } = [];
+    public IReadOnlyList<Place> Places { get; set; } = [];
 
     /// <param name="greenAt">Session time of the green flag, NaN when nobody knows it.</param>
     /// <param name="road">Share of a normal lap that the road beside the pit lane takes, 0 when unknown. Without it an extra stop looks dearer than it was, and the laps around it cheaper.</param>
@@ -83,11 +96,11 @@ public sealed record RaceBill
             if (me.Counts[part] + other.Counts[part] > 0) lines.Add(new BillLine((BillPart)part, tenths[part] / 10f, me.Shown(part, last), other.Shown(part, last), me.Counts[part], other.Counts[part]));
         Estimate(BillPart.Traffic, me.Traffic, other.Traffic);
         Estimate(BillPart.Penalties, me.Penalties, other.Penalties);
-        return new RaceBill { Laps = last, TheirLaps = theirs.Laps[^1].Number, Gap = gap / 10f, Lines = lines };
+        return new RaceBill { Number = theirs.Number, Name = theirs.Name, Place = theirs.Place, Laps = last, TheirLaps = theirs.Laps[^1].Number, Gap = gap / 10f, Lines = lines };
 
-        void Estimate(BillPart part, (float Seconds, int Count) my, (float Seconds, int Count) its)
+        void Estimate(BillPart part, (double Seconds, int Count) my, (double Seconds, int Count) its)
         {
-            if (my.Count + its.Count > 0) lines.Add(new BillLine(part, MathF.Round(my.Seconds - its.Seconds, 1), my.Seconds, its.Seconds, my.Count, its.Count));
+            if (my.Count + its.Count > 0) lines.Add(new BillLine(part, (float)Math.Round(my.Seconds - its.Seconds, 1), (float)my.Seconds, (float)its.Seconds, my.Count, its.Count));
         }
     }
 
@@ -134,7 +147,7 @@ public sealed record RaceBill
     {
         public readonly double[] Seconds = new double[Parts];
         public readonly int[] Counts = new int[Parts];
-        public (float Seconds, int Count) Traffic, Penalties;
+        public (double Seconds, int Count) Traffic, Penalties;
 
         public float Shown(int part, int laps) => (float)(part == (int)BillPart.Pace ? Seconds[part] / laps : Seconds[part]);
 
@@ -156,10 +169,10 @@ public sealed record RaceBill
             var side = new Side();
             for (var i = 0; i < count; i++)
             {
-                var normal = Normal(lines, free, i);
-                side.Take(laps[i], i == 0 ? laps[i].Number : laps[i].Number - laps[i - 1].Number, normal, lines[i], lines[i + 1], LaneIn(car.Stops, lines[i], lines[i + 1], road * normal), sawStart: !double.IsNaN(greenAt));
+                var (normal, driven) = (Normal(lines, free, i), i == 0 ? laps[i].Number : laps[i].Number - laps[i - 1].Number);
+                var lane = side.TakeLane(car, lines[i], lines[i + 1], road * normal);
+                side.Take(laps[i], driven, normal, lines[i + 1] - lines[i] - lane, sawStart: !double.IsNaN(greenAt));
             }
-            side.FindPenalties(car, lines[count]);
             return side;
         }
 
@@ -172,20 +185,47 @@ public sealed record RaceBill
             return Math.Abs(better - laps[i].EndedAt) < patience ? better : laps[i].EndedAt;
         }
 
-        /// <param name="laps">More than one when some before it were not seen.</param>
-        private void Take(in LapRecord lap, int laps, double normal, double from, double until, (double Seconds, int Visits) lane, bool sawStart)
+        /// <param name="driven">More than one when some before it were not seen.</param>
+        /// <param name="outside">Seconds that the car was not in the pit lane.</param>
+        private void Take(in LapRecord lap, int driven, double normal, double outside, bool sawStart)
         {
-            var rest = until - from - (laps * normal) - lane.Seconds;
-            Add(BillPart.Pace, laps * normal, laps);
-            Add(BillPart.PitLane, lane.Seconds, lane.Visits);
-            Add(laps > 1 || (lap.Marks & LapMarks.Incomplete) != 0 || (lap.Number == 1 && !sawStart) ? BillPart.NotSeen
+            var rest = outside - (driven * normal);
+            Add(BillPart.Pace, driven * normal, driven);
+            Add(driven > 1 || (lap.Marks & LapMarks.Incomplete) != 0 || (lap.Number == 1 && !sawStart) ? BillPart.NotSeen
                 : lap.Number == 1 ? BillPart.FirstLap
                 : (lap.Marks & LapMarks.Neutralised) != 0 ? BillPart.Yellow
                 : (lap.Marks & (LapMarks.In | LapMarks.Out)) != 0 ? BillPart.InAndOutLaps
                 : rest > normal * SlowFrom ? BillPart.SlowLaps
-                : BillPart.LapToLap, rest, laps);
+                : BillPart.LapToLap, rest, driven);
             if (lap.TrafficCost > 0) Traffic = (Traffic.Seconds + lap.TrafficCost, Traffic.Count + 1);
         }
+
+        /// <summary>
+        /// What the pit lane has cost between two lines. Nobody drives through it without a stop but for a penalty; a visit with
+        /// a stop was one when it was the first after a penalty and we know that nothing was done to the car.
+        /// </summary>
+        /// <param name="road">What the road beside the lane takes at normal pace.</param>
+        /// <returns>The seconds that count here, so that the rest of the lap can count elsewhere.</returns>
+        private double TakeLane(BillCar car, double from, double until, double road)
+        {
+            var (all, answered) = (0.0, false);
+            foreach (ref readonly var stop in car.Stops.AsSpan())
+            {
+                var first = !answered && stop.EnteredAt > car.Penalty.At;
+                answered |= first;
+                // A visit that goes on after the line counts on the next lap with the rest of it.
+                var share = (Math.Min(until, stop.EnteredAt + stop.LaneSeconds) - Math.Max(from, stop.EnteredAt)) / stop.LaneSeconds;
+                if (!(share > 0)) continue;
+                var (cost, begins) = (share * (stop.LaneSeconds - road), stop.EnteredAt >= from ? 1 : 0);
+                Add(BillPart.PitLane, cost, begins);
+                if (stop.DriveThrough || (first && IsIdle(stop))) Penalties = (Penalties.Seconds + cost, Penalties.Count + begins);
+                all += cost;
+            }
+            return all;
+        }
+
+        /// <summary>The game tells about fuel, about energy or about neither.</summary>
+        private static bool IsIdle(in PitStop stop) => !stop.NewTyres && float.MaxNumber(stop.FuelAdded, stop.EnergyAdded) < 0.5f;
 
         private void Add(BillPart part, double seconds, int count)
         {
@@ -207,37 +247,6 @@ public sealed record RaceBill
             }
             near[..count].Sort();
             return (near[(count - 1) / 2] + near[count / 2]) / 2;
-        }
-
-        /// <summary>Seconds lost in the pit lane between two moments, and the visits that began there.</summary>
-        private static (double Seconds, int Visits) LaneIn(PitStop[] stops, double from, double until, double road)
-        {
-            var (seconds, visits) = (0.0, 0);
-            foreach (var stop in stops)
-            {
-                if (!(stop.LaneSeconds > 0)) continue;
-                // A lane that ends on the next lap counts there with the rest of it.
-                seconds += Math.Max(0, Math.Min(until, stop.EnteredAt + stop.LaneSeconds) - Math.Max(from, stop.EnteredAt)) * (1 - (road / stop.LaneSeconds));
-                visits += stop.EnteredAt > from && stop.EnteredAt <= until ? 1 : 0;
-            }
-            return (seconds, visits);
-        }
-
-        /// <summary>
-        /// Nobody drives through the lane without stopping for any other reason. A visit with a stop counts when it was the first
-        /// one after a penalty and we know that nothing was done to the car.
-        /// </summary>
-        private void FindPenalties(BillCar car, double until)
-        {
-            var answered = false;
-            foreach (var stop in car.Stops)
-            {
-                if (!(stop.EnteredAt < until)) return;
-                var first = !answered && stop.EnteredAt > car.Penalty.At;
-                answered |= first;
-                var idle = (stop.FuelAdded < 0.5f || stop.EnergyAdded < 0.5f) && !stop.NewTyres;
-                if (stop.DriveThrough || (first && idle)) Penalties = (Penalties.Seconds + stop.LaneSeconds, Penalties.Count + 1);
-            }
         }
     }
 }

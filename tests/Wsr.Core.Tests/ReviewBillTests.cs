@@ -1,4 +1,5 @@
 using Wsr.Core.Demo;
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -15,6 +16,7 @@ public sealed class ReviewBillTests
     [InlineData("dry")]
     [InlineData("lmu")]
     [InlineData("drying")]
+    [InlineData("late")]
     public void Every_bill_adds_up_to_the_tenth_and_to_the_real_gap_at_the_line(string kind)
     {
         var script = kind switch
@@ -26,6 +28,8 @@ public sealed class ReviewBillTests
         var simulator = new RaceSimulator(script with { RaceSeconds = 900, FuelAtStart = 0.25f });
         var race = new RaceState(NoKnowledge.Instance);
         var frame = new Frame();
+        // Somebody who comes late has not seen the first laps and the first stops.
+        simulator.RunUntil(kind == "late" ? 430 : 0, 0.25, frame, _ => { });
         simulator.RunUntil(1130, 0.25, frame, _ => race.Update(frame, simulator.Info));
         var cars = Enumerable.Range(0, simulator.CarCount).Select(car => BillCar.Of(race, car)).ToArray();
         var pairs = 0;
@@ -41,7 +45,8 @@ public sealed class ReviewBillTests
                 Assert.InRange(bill.Gap - truth, -0.09, 0.09);
             }
         }
-        Assert.Equal(cars.Length * (cars.Length - 1), pairs);
+        // In the few laps that somebody has seen who came late, some have none that is free.
+        Assert.InRange(pairs, cars.Length * (cars.Length - 1) / (kind == "late" ? 2 : 1), cars.Length * (cars.Length - 1));
         Assert.Contains(cars, car => car.Stops.Length > 0);
     }
 
@@ -171,6 +176,7 @@ public sealed class ReviewBillTests
         Assert.All(bill.Lines, line => Assert.InRange(line.Seconds - (line.Part == BillPart.Pace ? 20 * (line.Mine - line.Theirs) : line.Mine - line.Theirs), -0.101, 0.101));
     }
 
+    /// <summary>In the lane 27 and 37 s, of which the road beside it would have taken nine.</summary>
     [Fact]
     public void A_drive_through_is_told_as_a_penalty_and_a_stop_is_not()
     {
@@ -179,10 +185,10 @@ public sealed class ReviewBillTests
         mine.Stop(lap: 10, lane: 60, stand: 33, fuel: 60);
         mine.Stop(lap: 20, lane: 37, stand: 10);
         mine.Stop(lap: 25, lane: 41, stand: 14);
-        var bill = Between(mine, new Drive(30));
+        var bill = RaceBill.Between(mine.Car(), new Drive(30).Car(), Green, road: 0.1f)!;
         var penalties = bill.Lines.Single(line => line.Part == BillPart.Penalties);
-        Assert.Equal((2, 64f, true), (penalties.MyCount, penalties.Seconds, penalties.IsEstimate));
-        Assert.Equal(27 + 60 + 37 + 41, In(bill, BillPart.PitLane));
+        Assert.Equal((2, 64f - 18, true), (penalties.MyCount, penalties.Seconds, penalties.IsEstimate));
+        Assert.Equal(27 + 60 + 37 + 41 - 36, In(bill, BillPart.PitLane));
         Assert.Equal(Tenths(bill.Gap), Sum(bill));
     }
 
@@ -196,15 +202,23 @@ public sealed class ReviewBillTests
     }
 
     [Fact]
+    public void A_stop_only_for_energy_is_no_penalty()
+    {
+        var mine = new Drive(30) { Penalty = new PenaltyNote(PenaltyKind.Unknown, PenaltyReason.TrackLimits, Green + 500, true) };
+        mine.Stop(lap: 10, lane: 40, stand: 25, fuel: 0.1f, energy: 60);
+        Assert.DoesNotContain(Between(mine, new Drive(30)).Lines, line => line.Part == BillPart.Penalties);
+    }
+
+    [Fact]
     public void The_sentences_say_what_decided_it_and_what_worked_against_that()
     {
         var mine = new Drive(97) { Lap = 96.2, More = { [30] = 9, [60] = 9 } };
         var winner = new Drive(97) { Lap = 94.6, More = { [20] = 12, [21] = 12, [40] = 12, [80] = 12 } };
         var bill = Between(mine, winner) with { Place = 1, Number = "31" };
-        Assert.Equal("125.2 s behind the winner", BillWords.Result(bill, 4));
+        Assert.Equal("125.2 s behind the winner", BillWords.Result(Race(place: 4), bill));
         Assert.Equal("Pace cost the most: 1.6 s on every normal lap.", BillWords.Reason(bill));
         var fast = Between(winner, mine) with { Place = 2 };
-        Assert.Equal("You won by 125.2 s", BillWords.Result(fast, 1));
+        Assert.Equal("You won by 125.2 s", BillWords.Result(Race(place: 1), fast));
         Assert.Equal("Pace brought the most: 1.6 s on every normal lap.", BillWords.Reason(fast));
 
         mine = new Drive(40) { Lap = 90.3 };
@@ -212,7 +226,7 @@ public sealed class ReviewBillTests
         winner = new Drive(40);
         foreach (var lap in (int[])[10, 30]) winner.Stop(lap, lane: 30, inLap: 2, outLap: 2);
         bill = Between(mine, winner) with { Place = 3 };
-        Assert.Equal("22.0 s ahead of P3", BillWords.Result(bill, 2));
+        Assert.Equal("22.0 s ahead of P3", BillWords.Result(Race(place: 2), bill));
         Assert.Equal("The pit lane brought the most: 30.0 s, 1 visit against 2. Pace took 12.0 s.", BillWords.Reason(bill));
     }
 
@@ -230,7 +244,30 @@ public sealed class ReviewBillTests
     public void Two_equal_cars_are_level()
     {
         var bill = Between(new Drive(10), new Drive(10)) with { Number = "7" };
-        Assert.Equal(("Level with car 7 at the line", "Nothing between the two of you."), (BillWords.Result(bill, 0), BillWords.Reason(bill)));
+        Assert.Equal(("Level with car 7 at the line", "Nothing between the two of you."), (BillWords.Result(Race(place: 0), bill), BillWords.Reason(bill)));
+    }
+
+    [Fact]
+    public void A_race_is_won_by_the_gap_to_the_second_and_only_at_the_flag()
+    {
+        var bill = Between(new Drive(30), new Drive(30) { Lap = 91.5 }) with { Place = 2 };
+        Assert.Equal(["You won by 45.0 s.", "Pace brought the most: 1.5 s on every normal lap."], BillWords.Headline(Race(place: 1), bill));
+        Assert.Equal("45.0 s ahead of P3", BillWords.Result(Race(place: 1), bill with { Place = 3 }));
+        Assert.Equal(["Your race ended on lap 31.", "At that time: 45.0 s ahead of P2.", "Pace brought the most: 1.5 s on every normal lap."], BillWords.Headline(Race(place: 1) with { End = SessionEnd.Retired, Laps = 30 }, bill));
+        // Nobody has won yet when he leaves.
+        Assert.Equal("45.0 s behind the leader", BillWords.Result(Race(place: 5) with { End = SessionEnd.Left }, bill with { Gap = 45, Place = 1 }));
+    }
+
+    [Fact]
+    public void Where_on_the_lap_is_told_only_when_it_explains_the_pace_of_the_whole_race()
+    {
+        var bill = Between(new Drive(20) { Lap = 91 }, new Drive(20)) with { Places = [new Place(PlaceKind.Turn, 5, "", 0.4f), new Place(PlaceKind.Share, 0, "", 0.78f)] };
+        Assert.Equal("", BillWords.OnTheLap(bill));
+        Assert.Equal("Much of the pace you lost is in turn 5 and at 78 % of the lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f] }));
+        Assert.Equal("The pace you lost is spread over the whole lap.", BillWords.OnTheLap(bill with { Sections = [0.9f, 0.2f], Places = [] }));
+        foreach (var other in (float[][])[[-0.8f, 0.1f], [0.2f, 0.1f], [2, 0.4f]]) Assert.Equal("", BillWords.OnTheLap(bill with { Sections = other }));
+        bill = Between(new Drive(20) { Lap = 90.01 }, new Drive(20)) with { Sections = [0.3f, -0.32f] };
+        Assert.Equal("On a normal lap there was next to nothing between the two of you.", BillWords.OnTheLap(bill));
     }
 
     [Fact]
@@ -267,6 +304,35 @@ public sealed class ReviewBillTests
         Assert.InRange(whole.Sections.Take(8).Sum() - last.Sections.Take(8).Sum(), -0.2f, 0.2f);
     }
 
+    /// <summary>From the tenth minute on the driver is much slower in one place. The other one has gone home by then.</summary>
+    [Fact]
+    public void Who_has_left_is_compared_only_with_the_laps_that_he_has_driven()
+    {
+        var lost = Followed(DemoScript.Dry with { Field = [(DemoScript.Gtp, 2)], Player = 1, RaceSeconds = 2000, Formation = 20, Noise = 0, Plants = [new Plant(PlantKind.SlowPlace, 700, 9999, Car: 1, Place: 0.4f, Length: 0.1f, Strength: 0.4f)] },
+            until: 1700, change: (frame, time) => frame.Cars[0] = time > 690 ? CarSample.Unknown : frame.Cars[0]).Against(0);
+        Assert.Equal(20, lost.Length);
+        Assert.All(lost, one => Assert.InRange(one, -0.1f, 0.1f));
+    }
+
+    [Fact]
+    public void In_practice_nobody_is_followed() =>
+        Assert.Empty(Followed(DemoScript.Dry with { Field = [(DemoScript.Gtp, 2)], Player = 1, Formation = 5 }, until: 700, info => info with { Sessions = [new SessionItem(0, SessionKind.Practice, "PRACTICE", 3600, -1)] }).Against(0));
+
+    private static SectionNotes Followed(DemoScript script, double until, Func<RaceInfo, RaceInfo>? facts = null, Action<Frame, double>? change = null)
+    {
+        var (simulator, race, frame, notes) = (new RaceSimulator(script), new RaceState(NoKnowledge.Instance), new Frame(), new SectionNotes());
+        var info = facts?.Invoke(simulator.Info) ?? simulator.Info;
+        simulator.RunUntil(until, 0.25, frame, _ =>
+        {
+            change?.Invoke(frame, simulator.Time);
+            race.Update(frame, info);
+            notes.Follow(race);
+        });
+        return notes;
+    }
+
+    private static SessionRecord Race(int place) => new() { End = SessionEnd.Finished, ClassPlace = place };
+
     private static RaceBill Between(Drive mine, Drive theirs)
     {
         var bill = RaceBill.Between(mine.Car(), theirs.Car(), Green)!;
@@ -295,11 +361,11 @@ public sealed class ReviewBillTests
         public PenaltyNote Penalty { get; init; } = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false);
 
         /// <summary>In at the end of this lap, half of the lane before the line and half of it after.</summary>
-        public void Stop(int lap, double lane, double inLap = 0, double outLap = 0, float stand = 20, float fuel = 0)
+        public void Stop(int lap, double lane, double inLap = 0, double outLap = 0, float stand = 20, float fuel = 0, float energy = float.NaN)
         {
             (More[lap], More[lap + 1]) = (inLap + (lane / 2), outLap + (lane / 2));
             (Marks[lap], Marks[lap + 1]) = (LapMarks.In, LapMarks.Out);
-            _stops.Add(new PitStop(lap, EndOf(lap) - (lane / 2), (float)lane, stand, 'D', 'D', false, fuel, float.NaN, false, float.NaN, float.NaN));
+            _stops.Add(new PitStop(lap, EndOf(lap) - (lane / 2), (float)lane, stand, 'D', 'D', false, fuel, energy, false, float.NaN, float.NaN));
         }
 
         private double EndOf(int lap) => Green + (lap * Lap) + More.Where(more => more.Key <= lap).Sum(more => more.Value);
