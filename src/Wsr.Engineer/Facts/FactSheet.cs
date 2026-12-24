@@ -44,6 +44,15 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     public IReadOnlyList<Fact> Facts => _facts;
 
+    /// <summary>Something in it may not leave this PC. Only our own sentences are made from it, only Windows reads them out, and no brain gets to know them.</summary>
+    public bool StaysHere { get; private set; }
+
+    public FactSheet KeepHere()
+    {
+        StaysHere = true;
+        return this;
+    }
+
     /// <summary>Everything after it is about this: "ahead", "fuel".</summary>
     public FactSheet Block(string name)
     {
@@ -119,12 +128,15 @@ public sealed class FactSheet(Units units, bool sendNames)
             _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
         }
         _facts.InsertRange(0, newer._facts);
+        StaysHere |= newer.StaysHere;
         return this;
     }
 
-    /// <summary>Not on the race thread.</summary>
+    /// <summary>For a brain. Not on the race thread.</summary>
     public string ToJson()
     {
+        // Nobody should ask for it then. Whoever does learns nothing.
+        if (StaysHere) return "{}";
         var bytes = new ArrayBufferWriter<byte>(4096);
         using var json = new Utf8JsonWriter(bytes, Plain);
         json.WriteStartObject();

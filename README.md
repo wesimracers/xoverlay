@@ -12,6 +12,8 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **A race engineer.** Hold a button and ask, or let him speak first: after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. He works without any AI and without internet. With your own key for ChatGPT, Claude, Gemini or Grok he understands free speech and thinks along. English, Portuguese and Spanish.
 
+**Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
+
 **A setup engineer.** Say what bothers you and how much time you have. You get a plan of test runs, the feeling counts first and then the times, and nothing is called better that is not proven.
 
 **Buttons.** Every button of a wheel, a button box, the keyboard or the mouse can press keys, start programs or control the app. Profiles switch by game and car.
@@ -35,7 +37,7 @@ Measured on a Windows PC with four cores, beside pretend games with 60 cars. *Ho
 
 1. Download `wesimracers.exe` from [Releases](https://github.com/wesimracers/xoverlay/releases) and open it.
 2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*.
-3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
+3. Answer four short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
 
 iRacing needs nothing. In Le Mans Ultimate switch on *Settings, Gameplay, Enable Plugins*. rFactor 2 needs its well-known shared memory plugin. Drive in a window without a border.
 

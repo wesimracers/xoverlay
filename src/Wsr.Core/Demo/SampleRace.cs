@@ -16,6 +16,8 @@ public static class SampleRace
         var frame = new Frame();
         // For the laps long ago half-second steps are fine: the race is ready three times sooner.
         simulator.RunUntil(seconds - 240, 0.5, frame, _ => race.Update(frame, simulator.Info));
+        // A new session begins without a target, so it can only be chosen now.
+        race.Target.Choose(simulator.Track.LapOf(simulator.ClassOf(simulator.Player)));
         simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));
         return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now), Chat = Chat };
     }
