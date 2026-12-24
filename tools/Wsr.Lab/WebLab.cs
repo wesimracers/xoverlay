@@ -33,9 +33,8 @@ internal static class WebLab
         Console.WriteLine($"http://127.0.0.1:{port}/garage-cover");
         foreach (var overlay in Overlays()) Console.WriteLine($"http://127.0.0.1:{port}/overlay/{overlay.Spec.Id}");
         var address = (HomeNetwork.Address() ?? IPAddress.Parse("127.0.0.2")).ToString();
-        using var home = new LocalServer(IPAddress.Parse(address), port, request => pages.AnswerHome(request, address, Code, Code));
+        using var home = new LocalServer(IPAddress.Parse(address), port, request => pages.AnswerHome(request, address, Code));
         Console.WriteLine($"http://{address}:{port}/wall/{Code}");
-        Console.WriteLine($"http://{address}:{port}/door/{Code}");
         Console.WriteLine("drive, garage, stand (the race stands still), freeze (the game says nothing), close (no game), test (cover for 10 s), example, quit");
         Task.Run(() =>
         {
