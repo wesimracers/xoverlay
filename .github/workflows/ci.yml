@@ -69,10 +69,10 @@ jobs:
         shell: pwsh
         run: |
           $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
-          if (-not (Test-Path $scanner)) { Write-Output '::warning::There is no virus scanner on this machine.'; exit 0 }
-          $said = & $scanner -Scan -ScanType 3 -File "$pwd/out/app/wesimracers.exe" -DisableRemediation | Out-String
+          # With any other slashes in the path it answers "was skipped", and nobody has looked at the program.
+          $said = & $scanner -Scan -ScanType 3 -File "$pwd\out\app\wesimracers.exe" -DisableRemediation | Out-String
           Write-Output $said
-          if ($said -match 'found [1-9]\d* threat') { throw 'The virus scanner does not like the program. Do not release it.' }
+          if ($said -notmatch 'found no threats') { throw 'The virus scanner did not call the program clean. Do not release it.' }
           exit 0
       - name: Benchmark on a real desktop
         if: ${{ !cancelled() }}

@@ -191,7 +191,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var info = _race.Info;
-        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, _reader?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
         _framesSeen = 0;

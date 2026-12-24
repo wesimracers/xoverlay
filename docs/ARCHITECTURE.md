@@ -88,8 +88,8 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 ## The program file
 
 One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
-Once a day, never while a game runs, it asks GitHub for `update.json`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
-Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. A new private file must be added to the list in `Folders`.
+Once a day, never while a game runs, it asks GitHub for `update.txt`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
+Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. Then everybody who uses the shared folder has a mark in it: the first one brings his data along, whoever leaves takes a copy home, the last one takes the folder with him. A new private file must be added to the list in `Folders`.
 
 ## Before a race
 
