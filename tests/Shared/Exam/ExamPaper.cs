@@ -16,6 +16,8 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
     /// <summary>It is asked right after this one.</summary>
     public string After { get; private set; } = "";
     public int MostWords { get; private set; } = 25;
+    /// <summary>The fixed call of the engineer that a brain may say in its own words. Empty when the driver has asked.</summary>
+    public string Call { get; private set; } = "";
     public ToolCall? LookUp { get; private set; }
     /// <summary>The order the driver gives, as a brain has to write it down. Then there is nothing to say.</summary>
     public ToolCall? Form { get; private set; }
@@ -51,6 +53,7 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
         switch (key)
         {
             case "after": After = rest; break;
+            case "call": Call = rest; break;
             case "most": MostWords = int.Parse(rest, CultureInfo.InvariantCulture); break;
             case "look": LookUp = new ToolCall("look", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
             case "form": Form = new ToolCall("form", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
