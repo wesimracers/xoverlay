@@ -1,4 +1,5 @@
 using System.Reflection;
+using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Talk;
@@ -80,7 +81,26 @@ internal sealed class StageDesk : IPitDesk
 /// <summary>Puts conclusions into the race state that a test wants to be there. The race state itself lets nobody do that.</summary>
 internal static class Planted
 {
-    public static void Set<T>(RaceModule module, string name, T value) => module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!.SetValue(module, value);
+    /// <summary>
+    /// Thirty-five minutes with one of everything: contacts, two places where many go off, a slippery stretch, a stop with a slow way to
+    /// the box and a late launch, a penalty, a rival with a repair flag.
+    /// </summary>
+    public static readonly DemoScript Trouble = DemoScript.Busy with
+    {
+        Field = [(DemoScript.Gtp, 14), (DemoScript.Lmp2, 8), (DemoScript.Gt3, 12)], Player = 6, Seed = 41, RaceSeconds = 2100, FuelAtStart = 0.5f,
+        Incidents = [new(330, 4, IncidentCause.CarContact), new(1000, 4, IncidentCause.LossOfControl)],
+        Plants =
+        [
+            new(PlantKind.OffTrack, 60, 2400, Place: 0.33f, Strength: 0.05f), new(PlantKind.OffTrack, 60, 2400, Place: 0.88f, Strength: 0.05f), new(PlantKind.SlowPlace, 1370, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f),
+            new(PlantKind.LateLaunch, 0, 2400, Car: 6, Strength: 8), new(PlantKind.SlowApproach, 0, 2400, Car: 6, Strength: 5), new(PlantKind.Penalty, 1800, 1860, Car: 6, Place: (float)PenaltyReason.PitSpeeding),
+            new(PlantKind.RepairFlag, 900, 1200, Car: 7, Strength: 20),
+        ],
+    };
+
+    public static void Set<T>(object module, string name, T value) => module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!.SetValue(module, value);
+
+    /// <summary>The part of a module that keeps a conclusion for it.</summary>
+    public static object Inside(object module, string field) => module.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(module)!;
 
     /// <summary>A plan like the one a simulated driver follows: he comes in on the last lap his fuel allows.</summary>
     public static void Strategy(RaceState race)
