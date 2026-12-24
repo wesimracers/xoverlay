@@ -28,6 +28,9 @@ public interface IPastRaces
     /// <summary>Copies it without names into the folder of the problem reports, and tells on another thread whether it worked.</summary>
     void CopyForOthers(SessionRecord session, Action<bool> done);
 
+    /// <summary>Saves a picture there and throws it away. The name is without an ending.</summary>
+    void SavePicture(string name, Surface picture, Action<bool> done);
+
     void Erase(SessionRecord session);
 
     void EraseAll();
