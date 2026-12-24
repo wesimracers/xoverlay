@@ -16,7 +16,7 @@ namespace Wsr.Lab;
 /// </summary>
 internal static class EngineerReport
 {
-    /// <summary>Races to choose from. "trouble" has one of everything that can go wrong.</summary>
+    /// <summary>Races to choose from. "trouble" has one of everything that can go wrong; a test holds what he says in it.</summary>
     private static readonly Dictionary<string, DemoScript> Scenes = new()
     {
         ["iracing"] = DemoScript.Dry with { Incidents = [new(700, 1, IncidentCause.OffTrack)] },
@@ -25,16 +25,7 @@ internal static class EngineerReport
         ["gt3"] = DemoScript.Busy with { Player = 45, Seed = 31 },
         ["drying"] = DemoScript.Drying with { Field = DemoScript.Busy.Field },
         ["rain"] = DemoScript.RainBegins with { Field = DemoScript.Busy.Field },
-        ["trouble"] = DemoScript.Busy with
-        {
-            Player = 9, Seed = 41, Incidents = [new(500, 4, IncidentCause.CarContact), new(900, 4, IncidentCause.LossOfControl), new(1500, 4, IncidentCause.CarContact), new(2300, 2, IncidentCause.OffTrack)],
-            Plants =
-            [
-                new(PlantKind.SlowPlace, 1300, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f), new(PlantKind.OffTrack, 100, 3600, Place: 0.33f, Strength: 0.03f), new(PlantKind.OffTrack, 100, 3600, Place: 0.88f, Strength: 0.03f),
-                new(PlantKind.LateLaunch, 0, 3600, Car: 9, Strength: 8), new(PlantKind.SlowApproach, 0, 3600, Car: 9, Strength: 5), new(PlantKind.Penalty, 2900, 2960, Car: 9, Place: (float)PenaltyReason.PitSpeeding),
-                new(PlantKind.RepairFlag, 2000, 2300, Car: 10, Strength: 20),
-            ],
-        },
+        ["trouble"] = Planted.Trouble,
     };
 
     public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why)
@@ -48,12 +39,12 @@ internal static class EngineerReport
         Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
-            var script = Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
+            var script = scene == "trouble" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
             // The simulator knows only races. For the others the sign on the door is changed, which is all the engineer goes by.
             var kind = Enum.Parse<SessionKind>(session, true);
             var (info, seen) = (simulator.Info, simulator.Info);
-            simulator.RunUntil(script.Formation + script.RaceSeconds + 150, 1 / 20.0, frame, _ =>
+            simulator.RunUntil(script.Formation + script.RaceSeconds + 150, scene == "trouble" ? 0.1 : 0.05, frame, _ =>
             {
                 if (kind != SessionKind.Race && (seen != simulator.Info || info == simulator.Info)) (seen, info) = (simulator.Info, simulator.Info with { Sessions = [simulator.Info.Sessions[0] with { Kind = kind }] });
                 show.Step(race, frame, kind == SessionKind.Race ? simulator.Info : info);
@@ -80,7 +71,6 @@ internal static class EngineerReport
         private int _laps;
         private string _from = "";
         private byte _load;
-        private RaceState? _race;
 
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
@@ -91,7 +81,6 @@ internal static class EngineerReport
 
         public void After(RaceState race)
         {
-            _race = race;
             line.Step(race.Now);
             var silent = line.State != LineState.Speaking;
             director.Watch(race);
@@ -155,7 +144,6 @@ internal static class EngineerReport
             Console.WriteLine($"{said.Count} calls of his own in {_raced / 60:0} minutes of racing, {_laps} laps: {said.Count / Math.Max(1.0, _laps):0.00} per lap, {said.Count * 3600 / Math.Max(1, _raced):0} per hour; {director.Calls.All.Count(remark => remark.Fate == Fate.HeldBack)} held back");
             Console.WriteLine("by kind: " + string.Join(", ", said.GroupBy(remark => remark.Kind).OrderByDescending(kind => kind.Count()).Select(kind => $"{kind.Key} {kind.Count()}")));
             Console.WriteLine($"forecasts: {judged.Count} checked, {judged.Count(remark => remark.Right == true)} right" + string.Concat(judged.Where(remark => remark.Right == false).Select(remark => $"; wrong: {remark.Call} on lap {remark.Lap}, {remark.Off}")));
-            _ = _race;
         }
     }
 }

@@ -197,7 +197,7 @@ public sealed partial class Director
     /// <summary>One kind that goes wrong again and again is quiet for the rest of the session. The others go on.</summary>
     private static void Fail(Notice notice, Exception error)
     {
-        Log.Error($"engineer, {notice.Kind}", error);
+        Log.Error($"director, {notice.Kind}", error);
         notice.Faults++;
         notice.Drop("something went wrong in the app");
     }
