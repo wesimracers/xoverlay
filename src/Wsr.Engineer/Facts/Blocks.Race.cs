@@ -80,7 +80,7 @@ internal sealed partial class Blocks
             Yes("is_last", session.IsRace && NextInClass(me, 1) < 0);
         }
         Yes("finished", race.Finish.Finished);
-        Word("driving", Frame.Player.Driving ? null : Frame.Player.InReplay ? "no, a replay is running" : Frame.Player.InGarage ? "no, in the garage" : "no, somebody else drives or he is not in the car");
+        Word("driving", race.IsPast ? "no, he is looking at a replay, and all of this is about the moment it shows" : Frame.Player.Driving ? null : Frame.Player.InReplay ? "no, a replay is running" : Frame.Player.InGarage ? "no, in the garage" : "no, somebody else drives or he is not in the car");
         Word("pits", PitsOf(me));
         if (Frame.Player.Driving && !race.Pits[me].InLane && Mine.InWorld) At("where", Mine.LapFraction);
         Word("flag", OwnFlag());

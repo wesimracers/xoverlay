@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger "console;verbosity=detailed" --filter "FullyQualifiedName~DirectorSoakPrint" 2>&1 | grep -E "^ ==|^    |error|Passed|Failed|Expected|Actual" | grep -vE "^\s+at " | cut -c1-900
+dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30; for i in 1 2 3 4; do echo "round $i"; dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep "  Failed W\|^Total tests\|^     Passed: \|^     Failed: \|^Actual" | cut -c1-200; done
