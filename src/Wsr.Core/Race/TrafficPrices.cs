@@ -32,6 +32,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     private const int FewestPasses = 10, MostPasses = 200;
     /// <summary>Until something is known: seconds per pass, about right for every class in real and recorded races.</summary>
     private const float CommonPrice = 0.2f;
+    /// <summary>A car that loses this share of its usual time in every part is slow for another reason than traffic.</summary>
+    private const float SlowAnyway = 0.04f;
 
     private readonly Runner?[] _runners = new Runner?[Frame.MaxCars];
     private readonly Dictionary<(int Mine, int Other, bool Wet), Table> _tables = [];
@@ -54,7 +56,10 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !IsWet).At(place) : price);
     }
 
-    /// <summary>Lap fraction of the middle of the cheapest place, NaN until enough passes are known: three quarters of the lap. Its neighbours count too, so that luck at one place does not decide.</summary>
+    /// <summary>
+    /// Lap fraction of the middle of the cheapest place, NaN until the prices of three quarters of the lap are known. Its
+    /// neighbours count too, so that luck at one place does not decide.
+    /// </summary>
     public float Cheapest(int myClass, int otherClass)
     {
         Span<float> prices = stackalloc float[Places];
@@ -92,8 +97,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
 
     public override void Begin()
     {
-        if (Info.Track.Key.Length == 0 || Race.Knowledge.Load(Key, PriceJson.Default.PriceDocument) is not { } document || GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild)) return;
-        (_learned, Known) = (document.Rows, document.Passes);
+        if (Info.Track.Key.Length == 0 || Race.Knowledge.Load(Key, PriceJson.Default.PriceDocument) is not { } document) return;
+        if (!GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild)) (_learned, Known) = (document.Rows, document.Passes);
     }
 
     public override void Store()
@@ -122,7 +127,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         for (var car = 0; car < Frame.CarCount; car++)
         {
             var (part, since, clean) = Race.Field.PartOf(car);
-            if (clean && part == pass.Part && since < pass.From) TakePass(pass, driver, car, back: 0);
+            if (clean && part == pass.Part && since < pass.From && Frame.Cars[car].InWorld) TakePass(pass, driver, car, back: 0);
         }
         // Both can leave the part between two measurements.
         foreach (ref readonly var other in finished)
@@ -142,7 +147,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     private static bool IsFaster(DriverEntry one, DriverEntry other) =>
         one.ClassId != other.ClassId && (one.ClassSpeed != other.ClassSpeed ? one.ClassSpeed > other.ClassSpeed : one.ReferenceLap < other.ReferenceLap);
 
-    private Table TableOf(int mine, int other, bool wet) => _tables.TryGetValue((mine, other, wet), out var known) ? known : _tables[(mine, other, wet)] = Recall(NameOf(mine), NameOf(other), wet);
+    private Table TableOf(int mine, int other, bool wet) =>
+        _tables.TryGetValue((mine, other, wet), out var known) ? known : _tables[(mine, other, wet)] = Recall(NameOf(mine), NameOf(other), wet);
 
     private Table Recall(string mine, string other, bool wet)
     {
@@ -198,7 +204,10 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         /// <summary>The best guess: of this place, else of the whole lap, else of any class anywhere.</summary>
         public float Guess(int place) => At(place) is var here && !float.IsNaN(here) ? here : Total < FewestPasses ? CommonPrice : _total / Total;
 
-        /// <summary>How much of a shared loss belongs to a pass here. It starts from the common price and follows the place slowly, so that a rare class is not taken for a cheap one.</summary>
+        /// <summary>
+        /// How much of a shared loss belongs to a pass here. It starts from the common price and follows the place slowly, so that
+        /// a rare class is not taken for a cheap one.
+        /// </summary>
         public float Weight(int place) => Math.Max(0.02f, (_sum[place] + (5 * CommonPrice)) / (_passes[place] + 5));
 
         public PriceRow ToRow() => new(mine, other, wet, [.. _passes], [.. _passes.Select((passes, place) => passes == 0 ? 0 : MathF.Round(_sum[place] / passes, 3))]);
@@ -215,6 +224,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         /// <summary>Long enough for a pass, the parts around it, and later passes that share them.</summary>
         private const int Steps = 16;
         private readonly float[] _lost = new float[Steps];
+        /// <summary>The same as a share of the usual time.</summary>
+        private readonly float[] _slower = new float[Steps];
         /// <summary>The weights of all passes that share the loss of a part.</summary>
         private readonly float[] _shared = new float[Steps];
         private readonly Meeting[] _open = new Meeting[Steps];
@@ -235,6 +246,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         private void Break()
         {
             Array.Fill(_lost, float.NaN);
+            Array.Fill(_slower, float.NaN);
             Array.Clear(_shared);
             _openCount = 0;
         }
@@ -247,7 +259,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
                 Break();
                 if (pass.Part <= _part || !(pass.From - _until < 60)) NewLap();
             }
-            _lost[_step % Steps] = pass.Clean ? Math.Clamp((float)(pass.Until - pass.From) - (pass.Usual * (1 + fieldSlower)), -1, 3) : float.NaN;
+            var lost = pass.Clean ? (float)(pass.Until - pass.From) - (pass.Usual * (1 + fieldSlower)) : float.NaN;
+            (_lost[_step % Steps], _slower[_step % Steps]) = (Math.Clamp(lost, -1, 3), lost / pass.Usual);
             _step++;
             _shared[(_step + PartsAfter) % Steps] = 0;
             (_part, _until) = (pass.Part, pass.Until);
@@ -276,11 +289,23 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
                 if (_step <= meeting.Step + PartsAfter + PartsBefore) continue;
                 _open[i] = _open[--_openCount];
                 var lost = 0f;
-                for (var part = meeting.Step - meeting.Before; part <= meeting.Step + PartsAfter; part++) lost += _lost[(part + Steps) % Steps] * meeting.Weight / _shared[(part + Steps) % Steps];
-                if (float.IsNaN(lost)) continue;
+                for (var part = meeting.Step - meeting.Before; part <= meeting.Step + PartsAfter; part++)
+                    lost += _lost[(part + Steps) % Steps] * meeting.Weight / _shared[(part + Steps) % Steps];
+                if (float.IsNaN(lost) || IsSlow(_step - Steps, meeting.Step - meeting.Before) || IsSlow(meeting.Step + PartsAfter + 1, _step)) continue;
                 meeting.Table.Add(meeting.Place, lost);
                 if (meeting.Lap == _lap) ThisLap += lost - meeting.Guess;
             }
+        }
+
+        /// <summary>
+        /// Even the best part before or after a pass was much slower than usual: a cool-down lap, damage or an empty tank, but
+        /// not the traffic.
+        /// </summary>
+        private bool IsSlow(int from, int until)
+        {
+            var best = float.MaxValue;
+            for (var part = from; part < until; part++) best = float.MinNumber(best, _slower[(part + Steps) % Steps]);
+            return best is > SlowAnyway and < float.MaxValue;
         }
     }
 }

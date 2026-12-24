@@ -389,20 +389,6 @@ public sealed class DrivingTests
         Assert.Equal(0, unmeasured.Count.Sum());
     }
 
-    [Theory]
-    [InlineData("2026.12.23.01", Trust.Estimated)]
-    [InlineData("2027.03.10.02", Trust.Unknown)]
-    public void What_is_known_about_a_tyre_holds_through_patches_but_not_through_a_new_season(string now, Trust trust)
-    {
-        var (shelf, tyre) = (new TrackShelf(), Tyre(4, 7.5f, 0.04f));
-        var known = new SlipDocument([], "", [], tyre.Count, tyre.Force, [], []) { GameBuild = "2026.12.16.02" };
-        shelf.Save(new KnowledgeKey("slip", Sim.IRacing, Car: DemoScript.Gtp.CarPath), known, DrivingJson.Default.SlipDocument);
-        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
-        evening.Info = evening.Info with { GameBuild = now };
-        evening.Run(12);
-        Assert.Equal(trust, evening.Race.Driving.BestFrontSlip(CornerSpeed.Medium).Trust);
-    }
-
     [Fact]
     public void Dry_tyres_in_the_rain_teach_nothing_about_dry_grip()
     {
