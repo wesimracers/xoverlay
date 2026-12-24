@@ -17,7 +17,7 @@ namespace Wsr.Core.Knowledge;
 internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim, float mostFuel, string now)
 {
     private const string Track = "track", BestLap = "best-lap";
-    private static readonly string[] OfTheCar = ["lap-dry", "lap-wet", BestLap];
+    private static readonly string[] OfTheCar = ["lap-dry", "lap-wet", "pace", BestLap];
     /// <summary>Of a long race the newest laps say enough.</summary>
     private const int MostLaps = 24, FewestLaps = 2;
     /// <summary>Seconds: between two pictures, before and behind each lap, and out of sight before the first one, until the race state trusts what it sees.</summary>

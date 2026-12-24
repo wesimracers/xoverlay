@@ -155,7 +155,7 @@
       ]
     },
     "gt3": {
-      "class": "GT3", "abs": true, "tractionControl": true,
+      "class": "GT3", "abs": true, "tractionControl": true, "rebuilt": "2025.06",
       "settings": {
         "rear-wing {}-ride-height {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
         "{}-bump-gap": { "min": 5, "checked": true },

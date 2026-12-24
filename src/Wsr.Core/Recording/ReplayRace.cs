@@ -151,7 +151,7 @@ public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? 
     /// <param name="inHand">Session time at which that one begins.</param>
     private ReplayReader? Find(ReplayMoment moment, double inHand)
     {
-        foreach (var file in RecordingFolder.All(recorder.Folder).Where(file => !RecordingFolder.IsClip(file.Name)).OrderByDescending(file => file.Name, StringComparer.Ordinal))
+        foreach (var file in RecordingFolder.Newest(recorder.Folder))
         {
             ReplayReader? replay = null;
             try

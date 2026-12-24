@@ -63,7 +63,7 @@ public sealed class DayOneHostTests : IDisposable
         loop.Watch(memory.After);
         loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } }));
         loop.Start();
-        Wait(() => loop.Status.Note.StartsWith("Back after a restart: ", StringComparison.Ordinal) && overlay.Last is { IsPast: false, Time: > 300, Laps: >= 2 }, "the race is back");
+        Wait(() => loop.Status.Note.StartsWith("This session goes on: ", StringComparison.Ordinal) && overlay.Last is { IsPast: false, Time: > 300, Laps: >= 2 }, "the race is back");
         Assert.True(loop.Status.WorstStepMs < 1000, $"One step took {loop.Status.WorstStepMs} ms.");
         Assert.InRange(((IRaceAccess)loop).Clock - overlay.Last!.Clock, -0.1, 2);
         Assert.InRange(overlay.Last.Clock - Clock, 5290, 5400);

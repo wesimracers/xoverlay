@@ -7,22 +7,23 @@ internal enum Kinship : byte { Other, Unsure, Same }
 
 /// <summary>How far a session was at one moment, and who was there: enough to find it again after a restart.</summary>
 /// <param name="Time">Clock of the session.</param>
-internal sealed record SessionMoment(RaceInfo Info, int Index, double Time, DateTimeOffset At, CarSample[] Cars)
+/// <param name="Me">The driver's car, -1 when unknown.</param>
+internal sealed record SessionMoment(RaceInfo Info, int Index, double Time, DateTimeOffset At, int Me, CarSample[] Cars)
 {
     /// <summary>Seconds. The clock of the game may hop back by so much, and it began at the same time of day give or take this.</summary>
     private const double Hiccup = 5, SameStart = 30;
 
     private SessionKind Kind => Info.Session(Index)?.Kind ?? SessionKind.Unknown;
 
-    public static SessionMoment Of(Frame frame, RaceInfo info, DateTimeOffset at) => new(info, frame.SessionIndex, frame.SessionTime, at, [.. frame.Cars.AsSpan(0, frame.CarCount)]);
+    public static SessionMoment Of(Frame frame, RaceInfo info, DateTimeOffset at) => new(info, frame.SessionIndex, frame.SessionTime, at, frame.PlayerIndex, [.. frame.Cars.AsSpan(0, frame.CarCount)]);
 
     /// <summary>The first look: facts of another track or event cannot be about the same session, whatever comes later.</summary>
     public static bool CanBe(RaceInfo one, RaceInfo other) => one.Sim == other.Sim && one.Track.Key == other.Track.Key && one.EventKey == other.EventKey;
 
     /// <summary>
-    /// Is this the same session, some time later? iRacing gives every session a name. The others do not: there it takes the same
-    /// people, and a clock that began at the same time of day. Offline it falls behind while the game is paused; then the best
-    /// laps tell, because no two sessions have the same ones.
+    /// Is this the same session, some time later, and he in the same car? iRacing gives every session a name and every car a
+    /// number. The others do not: there it takes the same people, and a clock that began at the same time of day. Offline it falls
+    /// behind while the game is paused; then the best laps tell, because no two sessions have the same ones.
     /// </summary>
     public Kinship With(SessionMoment earlier)
     {
@@ -30,9 +31,9 @@ internal sealed record SessionMoment(RaceInfo Info, int Index, double Time, Date
         if (!CanBe(then, now) || earlier.Index != Index || earlier.Kind != Kind || !(Time > earlier.Time - Hiccup)) return Kinship.Other;
         // Unknown while somebody else of the team drives.
         if (then.PlayerCar.Path != now.PlayerCar.Path && then.PlayerCar.Path.Length > 0 && now.PlayerCar.Path.Length > 0) return Kinship.Other;
-        if (now.EventKey.Length > 0) return Kinship.Same;
+        if (now.EventKey.Length > 0) return Me >= 0 && earlier.Me >= 0 && Me != earlier.Me ? Kinship.Other : Kinship.Same;
         var (there, stayed, timed, equal) = (earlier.Cars.Count(IsThere), 0, 0, 0);
-        foreach (var (car, place) in PlacesIn(then).Index())
+        foreach (var (car, place) in Places(now, then).Index())
         {
             if (place < 0 || car >= Cars.Length || place >= earlier.Cars.Length || !IsThere(Cars[car]) || !IsThere(earlier.Cars[place])) continue;
             stayed++;
@@ -49,9 +50,9 @@ internal sealed record SessionMoment(RaceInfo Info, int Index, double Time, Date
     private static bool IsThere(CarSample car) => car.InWorld || car.Position > 0 || car.LapsCompleted >= 0;
 
     /// <summary>For every car index of now the one the same entry had in the earlier facts, -1 when it was not there: LMU and rFactor 2 have no numbers of their own that outlive a restart of this app.</summary>
-    public int[] PlacesIn(RaceInfo earlier)
+    public static int[] Places(RaceInfo now, RaceInfo earlier)
     {
-        var places = new int[Info.Drivers.Count];
+        var places = new int[now.Drivers.Count];
         Array.Fill(places, -1);
         Pair(static driver => driver.EntryId);
         // In a team somebody else may sit in the car by now.
@@ -61,7 +62,7 @@ internal sealed record SessionMoment(RaceInfo Info, int Index, double Time, Date
         void Pair<T>(Func<DriverEntry, T> name) where T : notnull
         {
             var left = Named(earlier.Drivers, index => !places.Contains(index), name);
-            foreach (var (key, cars) in Named(Info.Drivers, index => places[index] < 0, name))
+            foreach (var (key, cars) in Named(now.Drivers, index => places[index] < 0, name))
                 if (cars.Count == 1 && left.GetValueOrDefault(key) is [var place]) places[cars[0]] = place;
         }
 
