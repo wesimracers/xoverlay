@@ -222,7 +222,7 @@ public sealed partial class ButtonsPage : Page
         var lines = Shown.Mappings.Where(line => line.On && line.Action.Layer == layer);
         string Names(ActionKind kind) => string.Join(" or ", lines.Where(line => line.Action.Kind == kind).Select(NameOf).Distinct());
         var (held, switched) = (Names(ActionKind.ShiftHold), Names(ActionKind.ShiftToggle));
-        return held.Length > 0 ? $"While {held} is held" : switched.Length > 0 ? $"After {switched}, until it is pressed again" : $"Second jobs that no button brings yet (layer {layer})";
+        return held.Length > 0 ? $"While {held} is held" : switched.Length > 0 ? $"After {switched}, until it is pressed again" : $"Second jobs that no button brings yet (number {layer})";
     }
 
     private void DrawLine(List<Mapping> lines, int index, bool always, bool inLayer)
@@ -242,7 +242,8 @@ public sealed partial class ButtonsPage : Page
         if (inLayer) _ui.List.Fill(new Box(row.X + _ui.Px(16), row.Y, _ui.Px(2), row.Height), UiTheme.Accent.WithAlpha(0.45f));
 
         var (x, second, third, end) = (row.X + _ui.Px(inLayer ? 34 : 12), row.X + (row.Width * 34 / 100), row.X + (row.Width * 58 / 100), open.Right - _ui.Px(8));
-        var remark = problem is not null && line.On ? problem : IsChatOff && AppCommand.Parse(line.Action.Command).IsForChat ? "The chat is off." : line.Note;
+        var missing = MissingFor(AppCommand.Parse(line.Action.Command));
+        var remark = problem is not null && line.On ? problem : missing.Length > 0 ? missing : line.Note;
         DrawLamp(new Box(x, row.Y, _ui.Px(10), row.Height), lit, 10);
         var name = Box.FromEdges(x + _ui.Px(22), row.Y, second, row.Bottom);
         if (InputId.TryParse(line.Input, out var input)) DrawName(name, input, line.On ? UiTheme.Strong : UiTheme.Off);
@@ -264,7 +265,9 @@ public sealed partial class ButtonsPage : Page
         OpenLine(always, index);
     }
 
-    private bool IsChatOff => _app.Settings.Chat is { Twitch: false, YouTube: false, Discord: false };
+    /// <summary>The button works, but what it is for does not yet.</summary>
+    private string MissingFor(AppCommand job) => job.IsForChat && _app.Settings.Chat is { Twitch: false, YouTube: false, Discord: false } ? "The chat is off."
+        : job.Kind != CommandKind.Talk ? "" : !_app.Settings.Engineer.On ? "The engineer is off." : _app.Service<IEngineerDesk>().Crew.Ears.Length == 0 ? "He needs a key to hear you." : "";
 
     /// <summary>Without this hint a button would seem dead: the profile goes first.</summary>
     private string? ReplacedBy(Mapping line, bool always) => always && ButtonCheck.IsReplaced(line, Shown, Settings) ? $"Another job under \"{ListTitle}\" goes first." : null;

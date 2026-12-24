@@ -26,6 +26,8 @@ public sealed class OverlaysPage : Page
 
     public static string MoveText(AppStatus status) => status.Arranging ? "Done moving" : "Move overlays on screen";
 
+    public static string MoveHelp(AppStatus status) => $"Drag every overlay to where you want it{(status.ArrangedFor.Length > 0 ? $" in {status.ArrangedFor}" : "")}. They snap to edges and to each other; hold Alt to stop that.";
+
     /// <summary>One overlay as it is in one layout, null = the normal one, and in one game.</summary>
     private sealed class Edited(IAppModel app, LayoutSettings? layout, Sim game, OverlaySpec spec)
     {
@@ -99,7 +101,7 @@ public sealed class OverlaysPage : Page
         var width = ui.ButtonWidth(text, -1);
         if (ui.ButtonAt(new Box(head.Right - width, head.Y + ui.Px(3), width, ui.Px(34)), text, ButtonLook.Primary))
             app.Do(new AppCommand(CommandKind.EditLayout, layout?.Name ?? AppCommand.PlacesOf(game)));
-        if (app.Status.Arranging) ui.Notice("Drag every overlay to where you want it. They snap to edges and to each other; hold Alt to stop that.", UiTheme.Accent, Shapes.Info);
+        if (app.Status.Arranging) ui.Notice(MoveHelp(app.Status), UiTheme.Accent, Shapes.Info);
         if (app.Overlays.Count == 0) return;
 
         var room = ui.Rest;

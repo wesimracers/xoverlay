@@ -78,7 +78,7 @@ internal sealed class DataHome : IDataHome
     {
         _logins.Leave();
         Wish(shares: false);
-        if (DataPlace.Load(_app.Folders.Own).IsIn) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
+        if (_app.Folders.Data == Shared) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
         // He has changed his mind before he ever used it.
         Folders.Leave(Shared, Me);
         return "";

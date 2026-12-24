@@ -128,7 +128,7 @@ public sealed class AfterRacePage : Page
     {
         var early = BillWords.EndedEarly(race);
         if (race.CarsInClass < 2) return [early.Length > 0 ? early : "You were alone in your class."];
-        return [early.Length > 0 ? early : "I have seen too little of this race.", "It takes a few whole laps to say where the time went."];
+        return [early.Length > 0 ? early : "The app has seen too little of this race.", "It takes a few whole laps to say where the time went."];
     }
 
     private static string[] Facts(SessionRecord race)
