@@ -83,7 +83,8 @@ internal sealed class Parts : IDisposable
         var updates = new UpdateService(app, Loop, doctor, _web);
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
-        var oldDrives = new Learning(memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
+        // Whoever shares his data with others in the house still has old files of his own.
+        var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
         Services = [recording, buttons, chat, pages, telemetry, lmu, new SetupService(lab), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
