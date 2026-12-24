@@ -79,7 +79,7 @@ public sealed class LapsSpoiledTests
             victim.Laps = laps;
             if (racing && now > victim.Until + 6 && far && Happens(100)) (victim.What, victim.Until) = (_dice.Next(3), now + (_dice.Next(3) == 0 ? 1 : 4.4));
             if (racing && car.OnPitRoad && now > victim.Until && Happens(20)) (victim.What, victim.Until) = (3, now + Up(0.8));
-            // The clock of the race stands still for three pictures at most: what the car has done comes a moment later.
+            // Just behind the line the counter goes back and forth between the old and the new number.
             if (now < victim.WaversUntil && (int)(now * 3) % 2 == 0) (car.LapsCompleted, car.Lap) = (laps - 1, laps);
             if (now > victim.Until) return;
             if (victim.What == 0) car = CarSample.Unknown with { LastLap = car.LastLap, LapsCompleted = laps };

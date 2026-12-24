@@ -236,7 +236,6 @@ public sealed class LapsPitTests
         stage.Phase = SessionPhase.Checkered;
         stage.RunTo(6.02);
         Assert.False(stage.Laps(1).Finished);
-        stage.Phase = SessionPhase.Checkered;
         stage.Run(1);
         // He still has half a lap to go and must take fuel for it.
         stage.Stop(1, 10);
