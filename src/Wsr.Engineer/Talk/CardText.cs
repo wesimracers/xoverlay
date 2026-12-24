@@ -37,10 +37,13 @@ internal static class CardText
         var signs = language is Language.English or Language.LatinAmerica ? NumberFormatInfo.InvariantInfo : Comma;
         var written = new List<(int From, int To, string? Text)>();
         foreach (var number in new NumberFinder(lexicon, tokens).Find()) written.Add((number.From, number.To, Written(spoken, tokens[number.From..number.To], number, words, signs)));
-        // "GT three" is a name and no number for the finder.
+        // "GT three" and "plan two" are names and no numbers for the finder.
         for (var at = 0; at + 1 < tokens.Count; at++)
-            if (words.Models.Contains(tokens[at].Text) && words.Small.TryGetValue(tokens[at + 1].Text, out var model))
-                written.Add((at, at + 2, $"{spoken[tokens[at].Start..tokens[at].End]}{model}"));
+        {
+            if (!words.Models.Contains(tokens[at].Text) || !words.Small.TryGetValue(tokens[at + 1].Text, out var model)) continue;
+            var name = spoken[tokens[at].Start..tokens[at].End];
+            written.Add((at, at + 2, name.All(char.IsUpper) ? $"{name}{model}" : $"{name} {model}"));
+        }
         var (text, from) = (new StringBuilder(spoken.Length), 0);
         foreach (var part in written.Where(part => part.Text is not null).OrderBy(part => part.From))
         {
