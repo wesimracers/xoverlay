@@ -217,7 +217,7 @@ public sealed class AfterRacePage : Page
     {
         using var card = ui.Card("Where on the lap");
         var each = bill.Sections.Sum();
-        ui.Paragraph($"On a usual lap you {(each >= 0 ? "lost" : "won")} {MathF.Abs(each):F1} s. {BillWords.OnTheLap(bill)}");
+        ui.Paragraph(MathF.Abs(each) < 0.05f ? "On a usual lap the two of you were level." : $"On a usual lap you {(each > 0 ? "lost" : "won")} {MathF.Abs(each):F1} s. {BillWords.OnTheLap(bill)}");
         ui.Space(8);
         // It takes a tenth of a second to fill the height: a few hundredths must not look like a disaster.
         const float tenth = 0.1f;

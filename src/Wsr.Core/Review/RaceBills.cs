@@ -49,16 +49,17 @@ public static class RaceBills
 
     /// <summary>
     /// Where the loss sits, when it sits somewhere: at most two corners with their straights that together hold 40% of it, each
-    /// at least twice as much as its share of the lap. Without corners the twentieths of the lap stand for themselves.
+    /// at least twice as much as its share of the lap. Without corners the twentieths of the lap stand for themselves. The same
+    /// for a gain when the driver was the faster one.
     /// </summary>
     internal static IReadOnlyList<Place> PlacesIn(TrackModel track, IReadOnlyList<float> sections)
     {
         const float much = 0.4f, dense = 2, least = 0.1f;
         var corners = new Dictionary<int, (float Lost, int Sections, float Worst, float At)>();
-        var all = 0f;
+        var (all, sign) = (0f, sections.Sum() < 0 ? -1 : 1);
         for (var i = 0; i < sections.Count; i++)
         {
-            var (at, lost) = ((i + 0.5f) / sections.Count, float.MaxNumber(0, sections[i]));
+            var (at, lost) = ((i + 0.5f) / sections.Count, float.MaxNumber(0, sign * sections[i]));
             var corner = track.CornerBefore(at)?.Number ?? -1 - i;
             var known = corners.GetValueOrDefault(corner);
             corners[corner] = (known.Lost + lost, known.Sections + 1, Math.Max(known.Worst, lost), lost > known.Worst ? at : known.At);

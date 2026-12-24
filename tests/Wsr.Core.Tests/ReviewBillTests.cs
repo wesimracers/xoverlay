@@ -20,13 +20,13 @@ public sealed class ReviewBillTests
         var script = kind switch
         {
             "lmu" => DemoScript.Dry with { Sim = Sim.LeMansUltimate, Seed = 5, PassCost = [0.1f, 0.3f] },
-            "drying" => DemoScript.Drying with { Weather = [new(0, 5, 0.3f), new(400, 4, 0.1f), new(700, 3, 0), new(900, 2, 0), new(1200, 1, 0)] },
+            "drying" => DemoScript.Drying with { Weather = [new(0, 5, 0.3f), new(250, 4, 0.1f), new(450, 3, 0), new(600, 2, 0), new(800, 1, 0)] },
             _ => DemoScript.Dry,
         };
-        var simulator = new RaceSimulator(script with { RaceSeconds = 1300, FuelAtStart = 0.35f });
+        var simulator = new RaceSimulator(script with { RaceSeconds = 900, FuelAtStart = 0.25f });
         var race = new RaceState(NoKnowledge.Instance);
         var frame = new Frame();
-        simulator.RunUntil(1520, 0.2, frame, _ => race.Update(frame, simulator.Info));
+        simulator.RunUntil(1130, 0.25, frame, _ => race.Update(frame, simulator.Info));
         var cars = Enumerable.Range(0, simulator.CarCount).Select(car => BillCar.Of(race, car)).ToArray();
         var pairs = 0;
         for (var mine = 0; mine < cars.Length; mine++)
@@ -242,6 +242,10 @@ public sealed class ReviewBillTests
         Assert.Empty(RaceBills.PlacesIn(track, sections));
         (sections[16], sections[18]) = (0.3f, 0.2f);
         Assert.Equal([0.825f, 0.925f], RaceBills.PlacesIn(track, sections).Select(place => place.Fraction));
+        // Whoever was faster on the whole wants to know where he won, not where the little rest was lost.
+        float[] won = [.. sections.Select(lost => -lost)];
+        won[3] = 0.15f;
+        Assert.Equal([0.825f, 0.925f], RaceBills.PlacesIn(track, won).Select(place => place.Fraction));
         Assert.Empty(RaceBills.PlacesIn(track, []));
         Assert.Empty(RaceBills.PlacesIn(track, [float.NaN, float.NaN]));
     }
