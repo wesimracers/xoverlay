@@ -225,6 +225,37 @@ public sealed class TimingStandingsTests
         Assert.True(stands.Max() < 3, $"{stands.Max():F1} s off in the pits");
     }
 
+    /// <summary>The game tells only at the next line what a spin has cost. In a recorded race somebody stood in the table for 47 seconds with his old gap of 9.6, and was 38 behind.</summary>
+    [Fact]
+    public void Who_has_spun_is_as_far_behind_as_he_is_on_the_road()
+    {
+        var stage = LapsStage.Started(3);
+        stage.Cars[1].Distance = stage.Cars[0].Distance - (6 / 60.0);
+        stage.Cars[2].Distance = stage.Cars[0].Distance - (30 / 60.0);
+        var scoring = new Scoring(stage);
+        while (stage.Cars[1].Distance < 4.4) stage.Run(0.1, scoring.Step);
+        Assert.Equal(6, Row(stage, 1).GapToLeader, 0.02);
+
+        stage.Cars[1].Stands = true;
+        stage.Run(3, scoring.Step);
+        stage.Run(9, Check);
+        stage.Cars[1].Stands = false;
+        // Over the line, and through the seconds in which the game still shows the time of the lap before.
+        stage.Run(50, Check);
+        Assert.Equal(18, Row(stage, 1).GapToLeader, 0.02);
+        Assert.Equal(12, Row(stage, 2).Interval, 0.02);
+
+        void Check()
+        {
+            scoring.Step();
+            var (gap, truth) = (Row(stage, 1).GapToLeader, (stage.Cars[0].Distance - stage.Cars[1].Distance) * 60);
+            Assert.True(Math.Abs(gap - truth) < 0.4, $"{gap:F1} instead of {truth:F1}");
+            // The one behind him has done nothing wrong: he keeps his gap and comes closer.
+            Assert.Equal(30, Row(stage, 2).GapToLeader, 0.05);
+            Assert.True(Math.Abs(Row(stage, 2).Interval - (30 - truth)) < 0.4, $"{Row(stage, 2).Interval:F1} instead of {30 - truth:F1}");
+        }
+    }
+
     /// <summary>The game still lists him behind the car that stands in the pits, but he has long passed it: there is no such gap.</summary>
     [Fact]
     public void Nobody_is_behind_a_car_that_he_has_passed_in_the_pits()
@@ -243,8 +274,10 @@ public sealed class TimingStandingsTests
     }
 
     /// <summary>The game lists him first for up to another lap. Everybody else already races against the one who leads by now, and no gap jumps when that one takes over.</summary>
-    [Fact]
-    public void When_the_leader_stops_all_gaps_are_counted_from_the_one_who_is_in_front_now()
+    [Theory]
+    [InlineData(TrackSpot.PitStall, 0.4)]
+    [InlineData(TrackSpot.OffTrack, 2.4)]
+    public void When_the_leader_stops_all_gaps_are_counted_from_the_one_who_is_in_front_now(TrackSpot spot, double jump)
     {
         var stage = LapsStage.Started(4);
         stage.Cars[1].Distance = stage.Cars[0].Distance - (6 / 60.0);
@@ -255,14 +288,14 @@ public sealed class TimingStandingsTests
         var table = stage.Race.Standings.Mine!;
         Assert.Equal(0, table.Leader);
         Assert.Equal([9, 20], Gaps(2, 3), Near(0.05f));
-        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Stands) = (TrackSpot.PitStall, true, true);
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Stands) = (spot, spot == TrackSpot.PitStall, true);
         var (last, largest) = (20f, 0f);
         stage.Run(15, () =>
         {
             scoring.Step();
             (largest, last) = (Math.Max(largest, Math.Abs(Gaps(3)[0] - last)), Gaps(3)[0]);
         });
-        Assert.True(largest < 0.4, $"The gap jumped by {largest:F1} s.");
+        Assert.True(largest < jump, $"The gap jumped by {largest:F1} s.");
         Assert.Equal([0, 1, 2, 3], Order(table));
         Assert.Equal(1, table.Leader);
         Assert.Equal([3, 14, 9], Gaps(2, 3, 0), Near(0.15f));

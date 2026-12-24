@@ -33,7 +33,7 @@ public sealed class ClassTable
     public int StrengthOfField { get; internal set; } = -1;
     /// <summary>In the order of the game.</summary>
     public ReadOnlySpan<StandingRow> Rows => Buffer.AsSpan(0, Count);
-    /// <summary>The car all gaps are counted from, -1 without one: the first one, or who has really taken over while that one was in the pits. iRacing changes places only at the line, up to a lap later.</summary>
+    /// <summary>The car all gaps are counted from, -1 without one: the first one, or who has really taken over since that one has stopped or spun. iRacing changes places only at the line, up to a lap later.</summary>
     public int Leader { get; internal set; } = -1;
 
     /// <summary>Higher = faster; the reference lap decides when the game gives no speeds.</summary>
@@ -47,14 +47,17 @@ public sealed class ClassTable
 /// The order in every class. Gap and interval keep the method of the old app, which is correct: the game's own time behind
 /// the leader where it exists. iRacing measures that time at the line, for a certain lap, and only times of the same lap may be
 /// compared: with a time of the leader's next lap a GT3 car would be off by what a GT3 lap takes longer than a GTP lap.
-/// Whoever has been in the pits since then is no longer where that time says: until his next time at the line the pace curves
-/// tell how far he is behind. LMU and rFactor 2 only guess the time: there everything comes from the pace curves, five times a second.
+/// Whoever has been in the pits, has spun or crawls since then is no longer where that time says: until his next time at the line
+/// the pace curves tell how far he is behind. LMU and rFactor 2 only guess the time: there everything comes from the pace curves,
+/// five times a second.
 /// </summary>
 public sealed class StandingsBoard : RaceModule
 {
     /// <summary>Seconds between two looks, between the line and the game's new time, and until a new place or lap difference counts.</summary>
     private const double Every = 0.14, LatestTime = 5, SteadyPlace = 2, SteadyLaps = 1;
     private const float SideBySide = 1;
+    /// <summary>Seconds behind his own pace since the line. A mistake or traffic costs less.</summary>
+    private const float Late = 2;
     /// <summary>Laps for which the times at the line are remembered.</summary>
     private const int KeptLaps = 8;
     private readonly List<ClassTable> _classes = new(8);
@@ -205,7 +208,7 @@ public sealed class StandingsBoard : RaceModule
     private int LeaderOf(ReadOnlySpan<StandingRow> rows)
     {
         var leader = rows[0].Car;
-        if (!HasStopped(leader, _cars[leader].Newest)) return leader;
+        if (!HasLost(leader, _cars[leader].Newest)) return leader;
         foreach (ref readonly var row in rows)
             if (_cars[row.Car].Distance > _cars[leader].Distance) leader = row.Car;
         return leader;
@@ -259,6 +262,7 @@ public sealed class StandingsBoard : RaceModule
             (entry.Lap, entry.LapAt, entry.LineAt, entry.OldTime) = (sample.LapsCompleted, Race.Now, Frame.SessionTime, time);
         }
         entry.Newest = Math.Min(entry.Newest, entry.Lap);
+        if (sample.InWorld && !finished && Frame.SessionTime - entry.LineAt - Race.Curves.Seconds(car, 0, sample.LapFraction).Value > Late) entry.LateAt = Frame.SessionTime;
         if (time is not (>= 0 and < float.PositiveInfinity) || entry.Lap < 1 || (time == entry.OldTime && Race.Now - entry.LapAt < LatestTime)) return;
         for (var lap = Math.Max(entry.Newest + 1, entry.Lap - KeptLaps + 1); lap < entry.Lap; lap++) AtLine(car, lap) = (float.NaN, double.NaN);
         AtLine(car, entry.Lap) = (time, entry.LineAt);
@@ -267,8 +271,8 @@ public sealed class StandingsBoard : RaceModule
 
     private ref (float Behind, double At) AtLine(int car, int lap) => ref _atLine[(car * KeptLaps) + (lap % KeptLaps)];
 
-    /// <summary>It is in the pits or has been there since it was at the line on this lap.</summary>
-    private bool HasStopped(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && pits.LeftAt > AtLine(car, lap).At));
+    /// <summary>It is in the pits, or has been there or lost time on the road since it was at the line on this lap.</summary>
+    private bool HasLost(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && double.MaxNumber(pits.LeftAt, _cars[car].LateAt) > AtLine(car, lap).At));
 
     /// <summary>Seconds a car is behind another one of its class in the race, whole laps included. NaN when unknown, and when it is in front by now.</summary>
     private float Behind(int car, int ahead)
@@ -276,7 +280,7 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var mine = ref _cars[car];
         ref readonly var theirs = ref _cars[ahead];
         var lap = Math.Min(mine.Newest, theirs.Newest);
-        if (lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasStopped(car, lap) && !HasStopped(ahead, lap))
+        if (lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasLost(car, lap) && !HasLost(ahead, lap))
         {
             var gap = AtLine(car, lap).Behind - AtLine(ahead, lap).Behind;
             if (gap > 0.05f) return gap;
@@ -304,7 +308,7 @@ public sealed class StandingsBoard : RaceModule
 
     private struct Entry
     {
-        public static readonly Entry New = new() { Distance = double.NaN, LapFraction = float.NaN, SeenAt = double.NaN, OldTime = float.NaN, Lap = -1, Newest = -1 };
+        public static readonly Entry New = new() { Distance = double.NaN, LapFraction = float.NaN, SeenAt = double.NaN, OldTime = float.NaN, LateAt = double.NaN, Lap = -1, Newest = -1 };
 
         /// <summary>Laps raced as a decimal number; the last one known when the car is away, the final one after the flag.</summary>
         public double Distance;
@@ -319,7 +323,8 @@ public sealed class StandingsBoard : RaceModule
         public int Lap;
         public double LapAt, LineAt;
         public float OldTime;
-        /// <summary>The newest lap whose time is known.</summary>
+        /// <summary>The newest lap whose time is known, and when it was last seen behind its own pace (session time).</summary>
         public int Newest;
+        public double LateAt;
     }
 }
