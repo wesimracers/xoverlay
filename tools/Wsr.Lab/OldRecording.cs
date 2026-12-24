@@ -124,11 +124,11 @@ internal sealed class OldRecording(string path)
             car.Lap = IntAt(s, "CarIdxLap", i);
             car.LapsCompleted = IntAt(s, "CarIdxLapCompleted", i);
             car.SimTimeAtPosition = Positive(FloatAt(s, "CarIdxEstTime", i));
-            car.TimeBehindLeader = FloatAt(s, "CarIdxF2Time", i);
             car.LastLap = Positive(FloatAt(s, "CarIdxLastLapTime", i));
             car.BestLap = Positive(FloatAt(s, "CarIdxBestLapTime", i));
             car.Position = Math.Max(0, IntAt(s, "CarIdxPosition", i));
             car.ClassPosition = Math.Max(0, IntAt(s, "CarIdxClassPosition", i));
+            car.TimeBehindLeader = car.Position == 1 ? 0 : Positive(FloatAt(s, "CarIdxF2Time", i));
             car.TyreIndex = IntAt(s, "CarIdxTireCompound", i);
             car.Tyre = car.TyreIndex switch { 0 => 'D', 1 => 'W', _ => TyreMark.Unknown };
             var own = (uint)s.GetProperty("CarIdxSessionFlags")[i].GetInt64();

@@ -3,6 +3,7 @@ using Wsr.Core.Guard;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -10,7 +11,7 @@ using Wsr.Core.Util;
 namespace Wsr.Tests;
 
 /// <summary>The app for pages without Windows, game or internet. A test fills in what the page shall see.</summary>
-internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList, IOldTelemetry
+internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList
 {
     private readonly SettingsStore _store = new(Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"));
 
@@ -22,8 +23,9 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Save(bool sameStep = false) => _store.Commit(sameStep);
     public void Undo() => _store.Undo();
     public void Do(AppCommand command) => Commands.Add(command);
+    private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars];
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];
@@ -47,10 +49,6 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public List<DriverMark> Marks { get; } = [];
     public void Keep(IReadOnlyList<DriverMark> marks) => Marks.AddRange(marks);
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => (new ButtonSettings { ActiveProfile = "Racing", Profiles = [new() { Name = "Racing", Mappings = [new(), new()] }] }, ["The mouse wheel needs a new assignment."]);
-
-    public (int Files, string Games) Found { get; set; } = (0, "");
-    string IOldTelemetry.State => ReadSoFar;
-    public string ReadSoFar { get; set; } = "";
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
     public IReadOnlyList<(string Id, string Title)> Voices { get; set; } = [];
@@ -120,8 +118,14 @@ internal sealed class Stage : IUiHost
     public List<string> Links { get; } = [];
     public string ReadClipboard() => Clipboard;
     public void WriteClipboard(string text) => Clipboard = text;
+    /// <summary>Size of the picture that was copied last.</summary>
+    public (int Width, int Height) Picture { get; private set; }
+    public void WriteClipboard(Surface picture) => Picture = (picture.Width, picture.Height);
     public void OpenLink(string address) => Links.Add(address);
-    public string? PickFile(string title, string filter) => null;
+    public void OpenFile(string path) => Links.Add(path);
+    /// <summary>The file a person would choose.</summary>
+    public string? File { get; set; }
+    public string? PickFile(string title, string filter) => File;
     /// <summary>The folder a person would choose.</summary>
     public string? Folder { get; set; }
     public string? PickFolder(string title) => Folder;
