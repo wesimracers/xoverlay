@@ -59,7 +59,6 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
 | Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
-| Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
 
@@ -95,12 +94,6 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 ## Before a race
 
 `DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
-The page "Before the race" shows that line large. Below it stands what the app still has to learn about the car on this track (`Knowledge/Readiness`): it asks only for laps that a module really learns from, or a line would never be ticked.
-
-## After a race
-
-`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
-A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms and files from 50 ms are told as our own fault.
 
 ## Overlays
 
@@ -119,7 +112,3 @@ A hitch of the game is noted together with what this app did in that second. A s
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
 - Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.
-- Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.
-- What goes wrong with a service ends in one short honest sentence, the reason on the card, and the answer that this PC knows itself.
-- Switched off, nothing of it exists. Everything that lives is in `Host/EngineerShift.cs`, which comes and goes with the switch.
-- To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took.
