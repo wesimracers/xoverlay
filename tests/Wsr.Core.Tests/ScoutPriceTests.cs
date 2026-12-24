@@ -73,6 +73,31 @@ public sealed class ScoutPriceTests
         }
     }
 
+    /// <summary>
+    /// In LMU and rFactor 2 we see the own car as it is now, and the others as they were up to 0.2 s ago. Here the two change
+    /// places every five seconds and are never more than 0.15 s apart: no pass is missed, and none is seen that was not there.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void An_own_car_that_is_measured_more_often_than_the_other_one_meets_it_as_often_as_it_really_does(int own)
+    {
+        var script = Race with { Field = [(DemoScript.Gtp, 1), (DemoScript.Gt3, 1)], Player = own, Sim = Sim.LeMansUltimate };
+        var (at, laps) = (double.NegativeInfinity, 0.0);
+        var (race, _) = Play(script, 161, 0.06, spoil: frame =>
+        {
+            // One lap in 100 s, one part in 2.5 s, and every change of places in the middle of a part.
+            var now = frame.SessionTime;
+            if (now - at > 0.17) (at, laps) = (now, (now + (0.15 * Math.Sin((now - 3.75) * Math.Tau / 10))) / 100);
+            Put(own, now, now / 100);
+            Put(1 - own, at, laps);
+
+            void Put(int car, double seenAt, double driven) =>
+                frame.Cars[car] = frame.Cars[car] with { SeenAt = seenAt, LapFraction = (float)(driven % 1), LapsCompleted = (int)driven, Spot = TrackSpot.OnTrack, OnPitRoad = false };
+        });
+        Assert.Equal(10, race.Prices.Known);
+    }
+
     /// <summary>The lap book takes the cost of a lap when the car crosses the line.</summary>
     [Fact]
     public void What_the_laps_in_the_lap_book_have_lost_adds_up_to_the_truth()

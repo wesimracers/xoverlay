@@ -25,14 +25,17 @@ public sealed class WindOverlay : Overlay
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
-        if (!IsLine(style)) return (Math.Max(Radius(style) * 2, (int)(style.Label.Measure("RIGHT") + style.ValueBold.Measure("100") + style.Label.Measure("km/h"))) + (6 * style.Unit), (Radius(style) * 2) + style.RowHeight + (2 * style.Unit));
         // An even height, so that the two round halves of the background meet without a seam.
-        return ((int)(style.Value.Measure("FROM RIGHT") + style.ValueBold.Measure("  100 km/h")) + style.RowHeight + (5 * style.Unit), (style.RowHeight + style.Unit + 1) / 2 * 2);
+        if (IsLine(style)) return ((int)(style.Value.Measure("FROM RIGHT") + style.ValueBold.Measure("  100 km/h")) + style.RowHeight + (5 * style.Unit), (style.RowHeight + style.Unit + 1) / 2 * 2);
+        var words = Wide(style.Label, "RIGHT") + Wide(style.ValueBold, "100") + Wide(style.Label, "km/h");
+        return (Math.Max(Radius(style) * 2, words) + (6 * style.Unit), (Radius(style) * 2) + style.RowHeight + (2 * style.Unit));
     }
 
     public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Weather.WindSpeed);
 
     private static int Radius(OverlayStyle style) => (int)(style.Value.Size * 2.4f);
+
+    private static int Wide(SizedFont font, ReadOnlySpan<char> text) => (int)MathF.Ceiling(font.Measure(text));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
@@ -68,7 +71,7 @@ public sealed class WindOverlay : Overlay
         }
         // The arrow already shows the side: "LEFT" is enough.
         var side = word.AsSpan(word.StartsWith("FROM ", StringComparison.Ordinal) ? 5 : 0);
-        int first = (int)MathF.Ceiling(style.Label.Measure(side)), second = (int)MathF.Ceiling(style.ValueBold.Measure(speed)), third = (int)MathF.Ceiling(style.Label.Measure(style.Units.SpeedUnit));
+        int first = Wide(style.Label, side), second = Wide(style.ValueBold, speed), third = Wide(style.Label, style.Units.SpeedUnit);
         var row = new Box((list.Width - first - second - third - (2 * style.Unit)) / 2, (2 * radius) + (2 * style.Unit), list.Width, style.RowHeight - style.Unit);
         // Small letters stand on the same ground as the number.
         var drop = (style.ValueBold.CapHeight - style.Label.CapHeight) / 2;
