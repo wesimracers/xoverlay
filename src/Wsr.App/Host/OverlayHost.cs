@@ -32,6 +32,7 @@ internal sealed class OverlayHost : IDisposable
     private List<Screen> _screens = [];
     private long _lastStep;
     private (long Info, SessionKind Session) _laidOut;
+    /// <summary>The driver's car and the session were known when the windows were laid out.</summary>
     private OverlayContext? _sample;
     private int _first;
     private double _nextCost, _drove = double.NegativeInfinity;
@@ -122,6 +123,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>
     /// The game, the session, the car, the classes and whether the driver sits in it decide which layout is used and how large
     /// overlays are. A window that changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// Who starts the app in the middle of a race gets the right sizes at once: until then they are those of no game at all.
     /// </summary>
     private void FollowSession(double clock)
     {
