@@ -1,5 +1,7 @@
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
@@ -39,11 +41,11 @@ public static class Checks
         : null;
 
     /// <summary>Overlays whose monitor is off or gone. They still appear, but in front of the driver.</summary>
-    public static Finding? Monitors(AppSettings settings, IReadOnlyList<Overlay> overlays, IReadOnlyList<Screen> screens)
+    public static Finding? Monitors(AppSettings settings, IReadOnlyList<Overlay> overlays, IReadOnlyList<Screen> screens, Sim game = Sim.None)
     {
         if (screens.Count == 0) return null;
         var layout = settings.Layouts.Find(layout => layout.Name == settings.FixedLayout);
-        var lost = overlays.Where(overlay => settings.Overlay(overlay.Spec, layout) is { On: true, Monitor.Length: > 0 } own && screens.All(screen => screen.Id != own.Monitor)).Select(overlay => overlay.Spec.Title).ToList();
+        var lost = overlays.Where(overlay => settings.Overlay(overlay.Spec, layout, game) is { On: true, Monitor.Length: > 0 } own && screens.All(screen => screen.Id != own.Monitor)).Select(overlay => overlay.Spec.Title).ToList();
         if (lost.Count == 0) return null;
         var one = lost.Count == 1;
         return new(true, "A monitor is not connected", $"{Format.List(lost)} {(one ? "belongs to it and shows" : "belong to it and show")} up on the game's monitor instead. Switch it on, or move {(one ? "the overlay" : "them")}.", "Overlays");
@@ -111,6 +113,21 @@ public static class Checks
         : new(stops, "Other pit rules than last time", BothAtOnce(now)
             ? "Here the tyres are changed while the tank fills. In your last race with this car they came after the fuel."
             : "Here the tank is filled first, then come the tyres. In your last race with this car both happened at once.");
+
+    /// <summary>
+    /// The wrong setup is on the car for a race, as far as its name says for certain what it is made for. The finding never says
+    /// the name: it may be a bought setup, and findings are also spoken and written into reports.
+    /// </summary>
+    /// <param name="setup">What the name of its file says.</param>
+    public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather)
+    {
+        const string whileYouCan = "Load another one while you can still get into the garage.";
+        const int dry = 1, lightlyWet = 4;
+        return setup.Kind == SetupKind.Qualifying ? new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}")
+            : setup.Wet && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}")
+            : setup.Dry && weather.Wetness >= lightlyWet ? new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}")
+            : null;
+    }
 
     private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";
 
