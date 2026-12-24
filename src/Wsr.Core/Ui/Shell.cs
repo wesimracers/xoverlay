@@ -48,7 +48,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         using (ui.Column(new Box(0, 0, side, height))) DrawSide(ui, app);
 
         var left = side + ui.Px(24);
-        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16))))
+        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16)), widest: ui.Px(1120)))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
             else DrawPage(ui, app, Current);

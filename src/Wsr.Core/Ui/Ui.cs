@@ -263,13 +263,15 @@ public sealed partial class Ui
     private Box _reveal;
 
     /// <summary>A part of the page with its own scroll position. Everything until dispose scrolls.</summary>
-    public Scoped Scroll(string name, Box view)
+    /// <param name="widest">In a wider view the content stands in the middle: the eye loses a line that runs across a large monitor. 0 = no limit.</param>
+    public Scoped Scroll(string name, Box view, int widest = 0)
     {
         var id = Id(name);
         _scroll.TryGetValue(id, out var offset);
         _regions.Push(_region);
-        var bar = Px(12);
-        _region = new Region { Box = new Box(view.X, view.Y - (int)offset, view.Width - bar, int.MaxValue / 4) };
+        var room = view.Width - Px(12);
+        var width = widest > 0 ? Math.Min(room, widest) : room;
+        _region = new Region { Box = new Box(view.X + ((room - width) / 2), view.Y - (int)offset, width, int.MaxValue / 4) };
         var clip = List.Clip;
         List.Clip = clip.Intersect(view);
         return new Scoped(this, _scope, ScopeKind.Scroll) { View = view, Clip = clip, ScrollId = id };
