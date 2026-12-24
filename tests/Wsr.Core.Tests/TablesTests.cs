@@ -41,6 +41,22 @@ public sealed class TablesTests
         Columns = [.. overlay.Spec.Columns.Select(column => new ColumnSettings { Id = column.Id })], Options = overlay.Spec.Options.OfType<SwitchOption>().ToDictionary(option => option.Id, _ => "on"),
     };
 
+    /// <summary>Real makers have wide letters: BMW was "B..." in the first pictures of a real race.</summary>
+    private static readonly string[] Cars = ["BMW M4 GT3 EVO", "McLaren 720S", "Mercedes-AMG GT3", "WWW", "MMMMM"];
+    private static readonly OverlayContext Wide = TablesStage.Play(TablesStage.Script, 130, change: info => info with { Drivers = [.. info.Drivers.Select((driver, i) => driver! with { Name = "O", CarName = Cars[i % Cars.Length], CarNumber = i % 2 == 0 ? "888" : "0008", Rating = 12345, Country = "WW" })] });
+
+    [Theory]
+    [InlineData("", 15)]
+    [InlineData("", 19)]
+    [InlineData("Wide", 26)]
+    public void Every_maker_country_and_number_can_be_read_to_its_end(string font, int pixels)
+    {
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
+        foreach (var overlay in TablesStage.Tables)
+            foreach (var text in TablesStage.Draw(overlay, Wide, AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts).Texts)
+                Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id}: \"{text.Text}\" is cut off.");
+    }
+
     [Theory]
     [InlineData(Sim.IRacing, "", 15)]
     [InlineData(Sim.IRacing, "Wide", 19)]

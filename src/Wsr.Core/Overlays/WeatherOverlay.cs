@@ -20,11 +20,11 @@ public sealed class WeatherOverlay : Overlay
         Columns =
         [
             new("air", "AIR", "Air temperature", 3.8f, Align: TextAlign.Left),
-            new("track", "TRACK", "Track temperature, with an arrow when it changes", 5, Align: TextAlign.Left),
-            new("wet", "ROAD", "Dry, damp or wet, where it goes, and whether wet tyres are allowed", 5.6f, Align: TextAlign.Center),
+            new("track", "TRACK", "Track temperature (an arrow: it changes)", 5, Align: TextAlign.Left),
+            new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.6f, Align: TextAlign.Center),
             new("condition", "STATE", "The game's own word for it", 11, OnByDefault: false, Align: TextAlign.Left),
             new("rain", "RAIN", "How hard it rains", 4.6f, Align: TextAlign.Left),
-            new("rubber", "RUBBER", "Rubber on the track; when it dries or gets wet, the faster tyres", 9.4f, Align: TextAlign.Left),
+            new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 9.4f, Align: TextAlign.Left),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };

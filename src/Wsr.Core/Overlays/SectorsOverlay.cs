@@ -79,7 +79,8 @@ public sealed class SectorsOverlay : Overlay
             if (race.Info.Drivers[car] is not { IsPaceCar: false, IsSpectator: false } driver || driver.ClassId != classId) continue;
             if (race.Status[car] is CarStatus.Gone or CarStatus.Disqualified || (race.Tyres.Kind(car) == TyreKind.Wet) != wet) continue;
             var time = LastLap(race, car);
-            if (!(time > 0) || !TableParts.LastCounts(race, car) || race.Sectors.Shown.IsEmpty || float.IsNaN(race.Sectors.Last(car, race.Sectors.Shown[0]))) continue;
+            // Without the sectors of a track the lap times still say who is quick.
+            if (!(time > 0) || !TableParts.LastCounts(race, car) || (race.Sectors.Shown is [var sector, ..] && float.IsNaN(race.Sectors.Last(car, sector)))) continue;
             var at = count;
             while (at > 0 && LastLap(race, best[at - 1]) > time) at--;
             if (at == best.Length) continue;

@@ -31,8 +31,8 @@ public sealed class StandingsOverlay : Overlay
             CarColumns.Position with { Digits = 3.4f }, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating with { OnByDefault = false }, CarColumns.Gained, CarColumns.Best,
             CarColumns.Average, CarColumns.Last with { Digits = 7.4f }, CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop,
             new("pit-time", "PIT", "Seconds in the pit lane at the last stop", 4.4f, OnByDefault: false),
-            new("stop", "STOP", "Laps until he has to stop, saving, or damaged", 4.4f, Align: TextAlign.Center, Audience: Audience.NotRivals),
-            new("gap", "GAP", "Gap to the leader of the class. For the leader: his lap", 6.2f),
+            new("stop", "STOP", "When he must stop (or that he saves, or is damaged)", 4.4f, Align: TextAlign.Center, Audience: Audience.NotRivals),
+            new("gap", "GAP", "Gap to the class leader (for the leader: his lap)", 6.2f),
             new("interval", "INT", "Gap to the car one place ahead", 5.4f),
         ],
         Options =

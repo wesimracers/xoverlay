@@ -17,12 +17,12 @@ public sealed class FuelOverlay : Overlay
         Id = "fuel", Title = "Fuel", Purpose = "Do you make it to the finish, and what do you put in?", Rate = 1, OnByDefault = true, Audience = Audience.NotRivals,
         Columns =
         [
-            new("resource", "", "Fuel or energy, with an arrow at what ends first", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
-            new("left", "LAPS", "Laps you can still drive", 6.4f),
+            new("resource", "", "Fuel or energy (an arrow: this one ends first)", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
+            new("left", "LAPS LEFT", "Laps you can still drive", 6.4f),
             new("to-go", "TO GO", "Laps to the finish", 5.6f),
             new("add", "ADD", "What to add at the next stop", 6),
             new("last", "LAST", "Used on the last lap", 5.2f),
-            new("average", "AVG", "Used per lap, the number every plan is made with", 5.2f),
+            new("average", "AVG", "Used per lap (every plan is made with it)", 5.2f),
             new("level", "TANK", "What is in the tank", 6, OnByDefault: false),
             new("used", "USED", "Used in this session", 6, OnByDefault: false),
         ],

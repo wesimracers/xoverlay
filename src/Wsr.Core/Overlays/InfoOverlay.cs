@@ -20,11 +20,11 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         Id = "info", Title = "Info", Purpose = "How long is it still, and how close is a penalty?", Rate = 2, OnByDefault = true,
         Columns =
         [
-            new("laps", "LAPS", "Your lap and how many you will have done at the finish", 8, Align: TextAlign.Left),
-            new("time", "TIME", "Time left, or time gone in practice and in races over laps", 7.2f, Align: TextAlign.Left),
+            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 8, Align: TextAlign.Left),
+            new("time", "TIME", "Time left (gone: in practice and in races over laps)", 7.2f, Align: TextAlign.Left),
             new("game-clock", "SIM", "Time of day in the game", 4.8f, Align: TextAlign.Left),
             new("clock", "PC", "Time of day here", 4.8f, Align: TextAlign.Left),
-            new("incidents", "INC", "Incident points, in LMU track limits, and when the next penalty comes", 9.4f, Align: TextAlign.Left, Not: Sim.RFactor2),
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits)", 9.4f, Align: TextAlign.Left, Not: Sim.RFactor2),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };

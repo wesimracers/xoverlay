@@ -22,6 +22,8 @@ internal static class TableSheet
         "Bartholomew Featherstonehaugh-Cholmondeley III", "Ønskebørn Ærlig-Ødegård", "José García-Žukov", "山田 太郎", "Жуков Александр Сергеевич", "O", "محمد العربي", "김민준 🏁", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp;", "Nguyễn Thị Minh Khai",
     ];
 
+    private static readonly string[] Cars = ["BMW M4 GT3 EVO", "McLaren 720S", "Mercedes-AMG GT3", "", "Porsche 911 GT3 R", "Lamborghini", "Ford Mustang", "Ø 7"];
+
     private sealed record Scene(string Name, Func<OverlayContext> Make, LookSettings? Look = null, bool Bright = false, bool Dark = false, Action<OverlaySettings>? Change = null, string Only = "");
 
     public static int Run(string folder, float scale, string only)
@@ -55,6 +57,24 @@ internal static class TableSheet
             .. Enumerable.Range(1, 6).Select(classes => new Scene($"classes-{classes}", () => Play(new DemoScript { Field = Fields[..classes], Player = 6 }, 700), Only: "standings,relative")),
         ];
         Parallel.ForEach(scenes.Where(scene => only.Length == 0 || only.Split(',').Contains(scene.Name)), scene => Draw(scene, Path.Combine(folder, scene.Name + ".png"), scale));
+        return 0;
+    }
+
+    /// <summary>The same pictures from a recorded race, at some session times. For our own machines only: such a race is full of other people's names.</summary>
+    /// <param name="race">Files of one race, joined with "+".</param>
+    public static int Replay(string folder, string race, string moments, float scale)
+    {
+        Directory.CreateDirectory(folder);
+        var state = new RaceState(NoKnowledge.Instance);
+        var context = new OverlayContext(state);
+        var waiting = new Queue<double>(moments.Split(',').Select(double.Parse));
+        foreach (var (frame, info) in race.Split('+').SelectMany(path => new OldRecording(path).Read()))
+        {
+            state.Update(frame, info);
+            if (!(frame.SessionTime >= waiting.Peek()) || !state.Session.IsRace) continue;
+            Draw(new Scene($"race-{waiting.Dequeue():F0}", () => context), Path.Combine(folder, $"race-{frame.SessionTime:F0}.png"), scale);
+            if (waiting.Count == 0) break;
+        }
         return 0;
     }
 
@@ -145,7 +165,7 @@ internal static class TableSheet
     }
 
     private static RaceInfo Rename(RaceInfo info) =>
-        info with { Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = Strange[i % Strange.Length], CarNumber = i % 5 == 0 ? "888" : driver.CarNumber, CarName = i % 7 == 0 ? "" : driver.CarName, Rating = i % 9 == 0 ? 12345 : driver.Rating })] };
+        info with { Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = Strange[i % Strange.Length], CarNumber = i % 5 == 0 ? "888" : driver.CarNumber, CarName = Cars[i % Cars.Length], Rating = i % 9 == 0 ? 12345 : driver.Rating })] };
 
     private static void All(OverlaySettings settings)
     {

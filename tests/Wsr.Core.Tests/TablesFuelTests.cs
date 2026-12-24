@@ -38,7 +38,7 @@ public sealed class TablesFuelTests
         var picture = Draw(Tank(11.4f, 24));
         Assert.Equal("11.4 24.0 24 L 2.91 2.87", picture.Lines[1]);
         Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);
-        Assert.Equal("LAPS TO GO ADD LAST AVG", picture.Lines[0]);
+        Assert.Equal("LAPS LEFT TO GO ADD LAST AVG", picture.Lines[0]);
     }
 
     [Theory]
@@ -84,7 +84,7 @@ public sealed class TablesFuelTests
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 40);
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 41);
         TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.ToAddIsFullTank), true);
-        Assert.Equal("LAPS TO GO +1 FILL UP LAST AVG", Draw(context).Lines[0]);
+        Assert.Equal("LAPS LEFT TO GO +1 FILL UP LAST AVG", Draw(context).Lines[0]);
     }
 
     [Fact]

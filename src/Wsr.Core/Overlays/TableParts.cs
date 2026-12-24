@@ -56,7 +56,7 @@ public static class TableParts
     public static void Plate(DisplayList list, OverlayStyle style, Box cell, ReadOnlySpan<char> text, Rgba plate, Rgba ink, SizedFont? font = null)
     {
         list.Fill(Inner(style, cell), plate, style.Unit * 0.6f);
-        list.Text(cell, text, font ?? style.ValueBold, ink, TextAlign.Center);
+        list.Text(cell, text, Fitting(style, text, cell.Width - 2, font ?? style.ValueBold), ink, TextAlign.Center);
     }
 
     /// <summary>A word in capitals on a filled plate: a state that is different from normal.</summary>
@@ -213,7 +213,7 @@ internal static class CarColumns
         Position = new("pos", "POS", "Position in class", 2.4f),
         Number = new("number", "#", "Car number on its class colour", 4.2f, Align: TextAlign.Center),
         Name = new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left),
-        Car = new("car", "CAR", "Car maker", 3.6f, Align: TextAlign.Center),
+        Car = new("car", "CAR", "Car maker", 4.2f, Align: TextAlign.Center),
         Flag = new("flag", "FLAG", "Country", 3, OnByDefault: false, Align: TextAlign.Center, Only: Sim.IRacing),
         Rating = new("rating", "iR", "Licence and iRating", 5.8f, Only: Sim.IRacing),
         Gained = new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
@@ -259,8 +259,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
                 break;
             case "number": TableParts.Plate(list, style, cell, driver.CarNumber, Plate, Ink); break;
             case "name": list.Text(cell, driver.Name, style.Value, _quiet); break;
-            case "car": list.Text(cell, TableParts.Maker(buffer, driver.CarName), style.Value, _quiet, TextAlign.Center); break;
-            case "flag": list.Text(cell, driver.Country, style.Value, _quiet, TextAlign.Center); break;
+            case "car": TableParts.Value(list, style, cell, TableParts.Maker(buffer, driver.CarName), Trust.Measured, _quiet, align: TextAlign.Center); break;
+            case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
             case "best": TableParts.Time(list, style, cell, _race.Laps[car].Best, 1, _quiet); break;
