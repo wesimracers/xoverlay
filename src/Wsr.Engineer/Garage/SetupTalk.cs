@@ -54,6 +54,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     // The running test.
     private TestForAi? _test;
     private Told _told;
+    /// <summary>The change that is on trial, also while the first setup is driven again, and what he has said last about the complaint.</summary>
+    private string _onTrial = "";
+    private (string Setup, bool IsCured) _toldCure = ("", false);
     private int _lost;
     private double _phaseSince;
     private bool _toldTrust;
@@ -199,9 +202,11 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             _told = Told.Nothing;
             return;
         }
+        if (now is { Run: > 1, IsWayBack: false }) _onTrial = now.Setup;
         _hasAgreed = before?.Phase == TestPhase.Choose;
         var isOtherRun = before is null || before.Run != now.Run || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);
         if (isOtherRun) (_told, _lost) = (Told.Nothing, 0);
+        if (now.Run == 1) _toldCure = ("", false);
         // Once more the same run: he had turned the wrong thing back.
         else if (now.Phase == TestPhase.Load && before!.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
         if (!isOtherRun && before!.Phase == now.Phase) return;
@@ -293,14 +298,18 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         // After one run against one there is never much to say: then only what comes next.
         if (found.Verdict == Verdict.TooEarly && !test.IsWayBack && !test.StopChanging)
         {
+            if (test.IsAgain) next.Word("again", "yes");
             Say(("test.choose", next.Word("verdict", "early")));
             return;
         }
         if (Agrees(test, found) is { } agrees) lines.Add(("test.clock", Sheet().Word("agrees", agrees ? "yes" : "no")));
         if (found.Verdict != Verdict.TooEarly || test.IsWayBack) lines.Add(("test.result", Sheet().Found(found, WorthDriving).Word("complete", test.IsWayBack ? "yes" : "no")));
         var isCured = test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
-        if (isCured || test.Felt?.Verdict is Verdict.LikelyWorse or Verdict.ProvenWorse) lines.Add(("test.cure", Sheet().Word("cure", isCured ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
+        // Said once for each change, unless it turns out the other way.
+        var cure = (_onTrial, isCured);
+        if (cure != _toldCure && (isCured || test.Felt?.Verdict is Verdict.LikelyWorse or Verdict.ProvenWorse)) lines.Add(("test.cure", Sheet().Word("cure", isCured ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
         if (isCured) next.Block("test").Word("cured", "yes");
+        _toldCure = cure;
         lines.Add(test.StopChanging ? ("test.stop-changing", Sheet()) : ("test.choose", next));
         Say([.. lines]);
     }

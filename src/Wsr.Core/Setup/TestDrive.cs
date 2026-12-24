@@ -161,7 +161,11 @@ internal sealed class TestDrive
     /// <summary>Another setup is on the car, or the same one again.</summary>
     public void SetupChanged()
     {
-        if (_phase == TestPhase.Load && IsLoaded()) To(TestPhase.Drive);
+        if (_phase == TestPhase.Load && IsLoaded())
+        {
+            (_lapNote, _isOtherSetup) = ("", false);
+            To(TestPhase.Drive);
+        }
         else if (_phase == TestPhase.Drive && _laps == 0 && !_saysLoaded && !IsLoaded()) To(TestPhase.Load);
         // He has turned something that is not on the list. Where the whole setup has to be right it comes on it.
         if (_phase == TestPhase.Load && MustBeWhole) _toDo = [.. _toDo, .. Wanted(_bench.OnCar(Now).Sheet).Where(change => _toDo.All(known => known.Path != change.Path))];

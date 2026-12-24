@@ -246,8 +246,10 @@ public sealed class GarageEveningTests
 
     // ---- anything can happen ----
 
-    /// <summary>More of them for a long check: WSR_EVENINGS=500.</summary>
-    private static readonly int Evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 12;
+    /// <summary>More of them for a long check: WSR_EVENINGS=500. WSR_EVENING=37 begins with that one.</summary>
+    private static readonly int Evenings = Number("WSR_EVENINGS", 12), First = Number("WSR_EVENING", 0);
+
+    private static int Number(string variable, int usual) => int.TryParse(Environment.GetEnvironmentVariable(variable), out var number) ? number : usual;
 
     [Fact]
     public void Whatever_a_driver_does_the_evening_goes_on_and_nothing_is_said_twice_in_a_row()
@@ -260,7 +262,7 @@ public sealed class GarageEveningTests
         Log.Written += Read;
         try
         {
-            for (var seed = 0; seed < Evenings; seed++)
+            for (var seed = First; seed < First + Evenings; seed++)
             {
                 var random = new Random(seed);
                 T One<T>(params T[] all) => all[random.Next(all.Length)];

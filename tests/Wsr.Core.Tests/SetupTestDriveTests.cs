@@ -326,6 +326,8 @@ public sealed class SetupTestDriveTests
         Run(test, 3);
         Assert.Equal((TestPhase.Load, 0, "another setup is on the car", true), (test.View().Phase, test.View().Laps, test.View().LapNote, test.View().IsOtherSetup));
         _bench.Load(test, _first.Sheet);
+        // Now it is right, and nothing is left of the complaint.
+        Assert.Equal((TestPhase.Drive, "", false), (test.View().Phase, test.View().LapNote, test.View().IsOtherSetup));
         Run(test, 3);
         Assert.Equal((TestPhase.Ask, 3), (test.View().Phase, test.View().Laps));
         Press(test, CommandKind.SameAsBefore);

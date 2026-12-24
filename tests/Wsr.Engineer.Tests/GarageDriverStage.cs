@@ -213,15 +213,11 @@ internal sealed class GarageDriver(GarageStage stage)
             stage.GoOut();
             return;
         }
-        DoTheList();
-        if (trouble == "more")
-        {
-            Note("(He also stiffens the rear bar.)");
-            stage.Change(("Chassis/Rear/ArbBlades", "4"));
-        }
+        DoTheList(trouble == "more");
     }
 
-    private void DoTheList()
+    /// <param name="andMore">He turns something nobody has asked for.</param>
+    private void DoTheList(bool andMore = false)
     {
         _before = stage.Values;
         var isBack = false;
@@ -241,8 +237,13 @@ internal sealed class GarageDriver(GarageStage stage)
         if (isBack) stage.Load(_first);
         else stage.Change([.. changes]);
         stage.Live(3);
+        if (andMore)
+        {
+            Note("(He also stiffens the rear bar.)");
+            stage.Change(("Chassis/Rear/ArbBlades", "4"));
+        }
         // LMU shows it only when he drives, so he does.
-        if (stage.Desk.Card.Steps.Count > 0 && stage.Race.Info.Sim == Core.Model.Sim.LeMansUltimate) Drive();
+        if (stage.Race.Info.Sim == Core.Model.Sim.LeMansUltimate) Drive();
     }
 
     /// <summary>Against the run before, whichever that was. It is his body that says it, and sometimes it is wrong.</summary>

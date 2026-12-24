@@ -432,6 +432,12 @@ es    any  La versión nueva parece peor, quizás {test.worse_by_s_per_lap}. Es 
 
 # What he would do next. "Yes" is enough.
 [test.choose] 1
+? test.next=compare test.verdict=early test.again=yes
+en    any  Not enough laps yet. Now the first setup again?
+pt-BR any  Ainda são poucas voltas. Agora o primeiro acerto de novo?
+pt-PT any  Ainda são poucas voltas. Agora outra vez a primeira afinação?
+es-ES any  Aún son pocas vueltas. ¿Ahora otra vez el primer reglaje?
+es-419 any  Aún son pocas vueltas. ¿Ahora otra vez la primera puesta a punto?
 ? test.next=compare test.verdict=early
 en    any  That alone says nothing. Now the first setup again, to compare? | One run alone says nothing yet. Now the first setup again, to compare?
 en    any  And now back to the first setup, so we can compare?
