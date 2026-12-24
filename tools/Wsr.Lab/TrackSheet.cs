@@ -62,13 +62,11 @@ internal static class TrackSheet
             }
             return;
         }
-        var tape = new TelemetryTape(file);
-        var facts = tape.Info(session);
-        foreach (var frame in tape.Read(session, race.Now + 10))
+        TelemetryTape.Play(file, session, race.Now + 10, (frame, info) =>
         {
-            race.Update(frame, facts);
+            race.Update(frame, info);
             watch(frame);
-        }
+        });
     }
 
     private static void Print(RaceState race)
