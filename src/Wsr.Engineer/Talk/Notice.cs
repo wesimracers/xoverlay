@@ -75,7 +75,8 @@ internal abstract class Notice(string kind)
     /// <param name="latest">For what cannot wait: seconds until it must begin, whatever the driver does.</param>
     /// <param name="forecast">It says something that will be right or wrong.</param>
     /// <param name="urgency">When it is another one here than in Words/Data: an answer that nobody has asked for.</param>
-    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null, int urgency = -1)
+    /// <param name="tries">It has a moment on every lap: only what was said is noted, not every lap on which it did not fit.</param>
+    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null, int urgency = -1, bool tries = false)
     {
         var subject = about ?? new CallSubject(-1);
         if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number) return;
@@ -86,8 +87,11 @@ internal abstract class Notice(string kind)
             Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = lap, Place = race.Track.PlaceAt(place), Subject = subject, Urgency = urgency < 0 ? Phrases.Find(call).Urgency : urgency,
             Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast,
         };
-        Log.Add(this, Waits);
+        _isNoted = !tries;
+        if (_isNoted) Log.Add(this, Waits);
     }
+
+    private bool _isNoted;
 
     /// <summary>The reason is gone. What is being said just now goes on.</summary>
     public void Drop(string why = "not true any more")
@@ -100,6 +104,7 @@ internal abstract class Notice(string kind)
     public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
+        if (!_isNoted && fate is Fate.Said or Fate.CutOff) Log.Add(this, remark);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         Over(race, remark);
     }

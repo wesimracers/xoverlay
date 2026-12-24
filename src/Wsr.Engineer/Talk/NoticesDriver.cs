@@ -191,7 +191,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > 1)
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
         {
             Drop();
             _order = null;

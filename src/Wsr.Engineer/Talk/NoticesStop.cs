@@ -17,7 +17,9 @@ internal sealed class StopNotice() : Notice("stops")
     private const int MostLaps = 2;
     private const int WorthTelling = 3, ChangesPerStint = 2;
 
-    private int _told = -1, _times, _laps, _window = -1, _changes;
+    private int _told = -1, _times, _laps, _changes;
+    /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
+    private (int First, int Last) _window = (-1, -1);
     private double _toldAt;
     private string _toldAs = "";
     /// <summary>What he believes about the next stop: the lap, and how many stops are left. -1 = he has heard nothing yet.</summary>
@@ -32,7 +34,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The driver has said "copy".</summary>
     public void Answer() => Waiting = false;
 
-    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, Waiting) = (-1, 0, 0, -1, 0, (-1, -1), '\0', false);
+    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', false);
 
     public override void Look(RaceState race)
     {
@@ -40,7 +42,7 @@ internal sealed class StopNotice() : Notice("stops")
         {
             Drop();
             Waiting = false;
-            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps, _window, _changes, _plan) = (-1, 0, -1, 0, (-1, -1));
+            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps, _window, _changes, _plan) = (-1, 0, (-1, -1), 0, (-1, -1));
             return;
         }
         ref readonly var car = ref race.Frame.PlayerCar;
@@ -82,7 +84,7 @@ internal sealed class StopNotice() : Notice("stops")
         var now = (Lap: next, Left: plan.Stops.Count);
         // The plan they have agreed on before the race counts as told. Without one there is nothing that could be new.
         if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
-        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling);
+        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling) && (now.Lap < _window.First || now.Lap > _window.Last + 1);
         if (!isNew) _planSince = race.Now;
         if (LetterOf(race, plan) is var letter && letter != _letter)
         {
@@ -90,8 +92,8 @@ internal sealed class StopNotice() : Notice("stops")
             if (_letter == '\0') _letter = letter;
             else if (letter != '\0') Want(race, "plan.letter", 120, urgency: 2);
         }
-        else if (next == lap + 1 && _window < 0) Want(race, "box.next", 60);
-        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window < 0) Want(race, "window.any", 150);
+        else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
+        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", 150);
         else if (isNew && race.Now - _planSince > 20 && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
     }
@@ -117,7 +119,8 @@ internal sealed class StopNotice() : Notice("stops")
         switch (remark.Call)
         {
             case "plan.letter": break;
-            case "window.any" or "box.next": _window = LapOf(race); break;
+            case "window.any": _window = race.Strategy.Window; break;
+            case "box.next": _window = (LapOf(race) + 1, LapOf(race) + 1); break;
             case "plan.changed": _changes++; break;
             case "box.changed": break;
             default:
@@ -156,7 +159,7 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
             if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
             (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
         }
-        if (stop.Step == StopStep.In && _counted > 0 && stop.ToBrake <= _counted - 1 + Lead)
+        if (stop.Step == StopStep.In && _counted > 0 && stop.ToBrake <= _counted - 1 + Lead && !DrivesThrough(race))
         {
             _counted = Math.Min(_counted - 1, Math.Max(0, (int)MathF.Ceiling(stop.ToBrake - Lead)));
             Want(race, "stop.count", 0.5, new(-1, Event: new RaceEvent { Number = _counted + 1, Value = _counted + 1 }), latest: 0);
@@ -169,6 +172,9 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
         };
         if (call.Length > 0) Want(race, call, 2, latest: 0);
     }
+
+    /// <summary>He serves a penalty without standing. Whether iRacing's black flag asks for a stop nobody tells us: most do not.</summary>
+    private static bool DrivesThrough(RaceState race) => race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.StopAndGo;
 
     private static bool PaysOff(RaceState race) => race.Frame.Player.OptionalRepairSeconds < race.Driving.Health.SecondsPerLap * race.Finish.LapsToGo;
 

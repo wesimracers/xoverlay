@@ -120,12 +120,12 @@ internal sealed class TrapNotice() : Notice("traps")
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
         if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;
-        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)));
+        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), tries: true);
         else if (early)
             foreach (ref readonly var trap in race.Field.Traps)
             {
                 if (!IsNew(trap.Fraction) || !HasName(race.Track.PlaceAt(trap.Fraction)) || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
-                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)));
+                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), tries: true);
                 return;
             }
     }
@@ -230,7 +230,7 @@ internal sealed class TyreNotice() : Notice("tyres")
 internal sealed class WeatherNotice() : Notice("weather")
 {
     /// <summary>One shower is one piece of news: it brings rain, a wet track and wet tyres within minutes.</summary>
-    private const double OneStory = 240, SoonIs = 900;
+    private const double OneStory = 240, SoonIs = 900, AfterTheStart = 300;
     private const float Likely = 0.5f, Play = 300;
     private double _toldAt, _forecast;
     private TrackTrend _trend;
@@ -261,8 +261,12 @@ internal sealed class WeatherNotice() : Notice("weather")
             if (race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1) Want(race, trend == TrackTrend.Drying ? "track.drying" : "track.wetter", 120);
         }
         else if (!_forecast.Equals(race.Weather.ForecastAt) && RainIn(race) is > 0 and < (float)SoonIs and var seconds) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
-        else if (CanListen && !_asked && race.Frame.Sim == Sim.IRacing && race.Session.IsRace && race.Weather.Forecast.Count == 0 && race.Frame.Weather is { Wetness: >= 2 } or { Rain: > 0 }) Want(race, "rain.read-forecast", 300);
+        else if (CanListen && !_asked && MayRain(race)) Want(race, "rain.read-forecast", 300);
     }
+
+    /// <summary>iRacing keeps its forecast to itself. The driver can read it aloud on the grid, or when the first laps are over.</summary>
+    private static bool MayRain(RaceState race) => race.Frame.Sim == Sim.IRacing && race.Session.IsRace && race.Weather.Forecast.Count == 0
+        && (race.Session.Phase < SessionPhase.Formation || race.Session.TimeGone > AfterTheStart) && race.Frame.Weather is { Wetness: >= 2 } or { Rain: > 0 };
 
     /// <summary>Seconds until the forecast says rain, NaN when it does not.</summary>
     private static float RainIn(RaceState race)

@@ -107,7 +107,8 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
         // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in.
         var left = Scarcer(race).LapsLeft;
-        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)) return;
+        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
+            || race.Strategy.Window is { First: > 0 and var first } && first <= LapOf(race)) return;
         Want(race, Name(race, "fuel.low", "energy.low"), 90);
     }
 
@@ -126,7 +127,9 @@ internal sealed class FuelNotice() : Notice("fuel")
         var lap = LapOf(race);
         // The use of every lap varies a little, and over many laps to go that adds up.
         var doubt = 2 * plan.Noise / plan.PerLap * MathF.Sqrt(Math.Max(1, race.Finish.LapsToGo));
-        if (plan.Margin < -float.MaxNumber(Missing, doubt))
+        // The margin is for the longest race that is still possible. He hears of it only when the likely one is too long as well.
+        var likely = plan.Margin + (race.Finish.LapsTotalSafe - race.Finish.LapsTotal);
+        if (likely < -float.MaxNumber(Missing, doubt))
         {
             if (_shortOn < 0 || (lap - _shortOn >= AgainAfter && -plan.Margin > _short + Worse)) Want(race, Name(race, "fuel.short", "energy.short"), 150);
         }
