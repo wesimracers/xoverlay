@@ -22,9 +22,9 @@ public enum StopStep : byte
 }
 
 /// <summary>The driver's own stop at this moment. NaN = not known, or not the time for it.</summary>
-/// <param name="ToBox">Metres to the box.</param>
+/// <param name="ToBox">Metres to the box. Unknown when he stands in it.</param>
 /// <param name="ToBrake">Seconds until he has to brake for it, below 0 when he should be on the brakes. A count of three ends at 0.</param>
-/// <param name="WorkLeft">Seconds until the crew is done, an estimate. Unknown where the game does not tell what was ordered.</param>
+/// <param name="WorkLeft">Seconds until the crew is done, an estimate. Unknown where the game does not tell what was ordered, and when they need longer than we thought.</param>
 /// <param name="ToExit">Metres to the end of the lane.</param>
 /// <param name="Enough">Go although the crew still fills: it is the last stop, the tank is good for the flag and the tyres are on.</param>
 public readonly record struct OwnStop(StopStep Step, float ToBox, float ToBrake, float WorkLeft, float ToExit, bool Enough)
@@ -61,8 +61,8 @@ public sealed partial class PitBook
     private readonly (float Share, float Metres)[] _way = new (float, float)[128];
     private readonly (float Place, float Metres)[] _drive = new (float, float)[128];
     private int _wayPoints, _drivePoints;
-    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore, _fuelBegan;
-    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom, _fuelFrom;
+    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore, _fuelBegan, _litres;
+    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom, _fuelFrom, _fuelAt;
     /// <summary>Litres per second, seen at his own stops today. NaN before.</summary>
     private float _fillRate;
     private bool _drove, _worked, _spoiled;
@@ -75,6 +75,9 @@ public sealed partial class PitBook
 
     /// <summary><see cref="OwnStop.ToBox"/> is measured on a way he has driven before. Else it is taken from the track beside the lane.</summary>
     internal bool KnowsTheWay => _wayPoints > 0;
+
+    /// <summary>iRacing tells what is ordered, and it is neither fuel nor tyres.</summary>
+    public bool NothingOrdered => (Frame.Known & KnownFacts.PitRequest) != 0 && (Frame.Player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.AutoFuel)) == 0;
 
     private void ForgetMine()
     {
@@ -107,7 +110,7 @@ public sealed partial class PitBook
         Mine = OwnStop.None with
         {
             Step = step, Enough = step == StopStep.Go && CrewAtWork,
-            ToBox = step == StopStep.In ? Math.Max(0, _toBox) : float.NaN,
+            ToBox = step == StopStep.In && !(player.InPitStall && player.Speed < Stands) ? Math.Max(0, _toBox) : float.NaN,
             ToBrake = step == StopStep.In && player.Speed > 3 ? (_toBox / player.Speed) - (player.Speed / (2 * _braking)) : float.NaN,
             WorkLeft = step switch { StopStep.Work => WorkLeft(player), StopStep.Optional => player.OptionalRepairSeconds, _ => float.NaN },
             ToExit = step == StopStep.Out && Race.Track.PitExit - sample.LapFraction is var share ? (share - MathF.Floor(share)) * Race.Track.Length : float.NaN,
@@ -118,15 +121,15 @@ public sealed partial class PitBook
     {
         (_laneFrom, _drove, _driver) = (Frame.SessionTime, speed > 3, Info.Driver(me));
         (_metres, _cruise, _brakedAt, _drivePoints) = (0, 0, 0, 0);
-        _toBox = _metresIn = _tankBefore = float.NaN;
-        _tyresFrom = _lastPairFrom = _fuelFrom = double.NaN;
+        _toBox = _metresIn = _tankBefore = _litres = float.NaN;
+        _tyresFrom = _lastPairFrom = _fuelFrom = _fuelAt = double.NaN;
         _worked = _spoiled = false;
     }
 
     /// <summary>The crew begins: here is the box, and this was the way to it.</summary>
     private void Arrive(PlayerSample player, in CarSample sample)
     {
-        (_worked, _metresIn, _tankBefore) = (true, _metres, player.FuelLitres);
+        (_worked, _metresIn, _tankBefore, _litres) = (true, _metres, player.FuelLitres, player.FuelLitres);
         if (!_drove) return;
         if (_cruise * _cruise / (2 * (_metres - _brakedAt)) is var braking && float.IsFinite(braking)) _braking = Math.Clamp(braking, SoftestBraking, HardestBraking);
         if (sample.HeldAtLine) return;
@@ -170,9 +173,11 @@ public sealed partial class PitBook
         var begun = BitOperations.PopCount((uint)_changed);
         if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
         if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
-        if ((player.PitRequest & PitService.Fuel) == 0 || !(player.FuelLitres > _tankBefore)) return;
-        if (double.IsNaN(_fuelFrom)) (_fuelFrom, _fuelBegan) = (Frame.SessionTime, player.FuelLitres);
-        else if (Frame.SessionTime - _fuelFrom is > 1 and var seconds) _fillRate = (player.FuelLitres - _fuelBegan) / (float)seconds;
+        // Only while it runs in: a pause says nothing about how fast it does.
+        if (!(player.FuelLitres > _litres)) return;
+        (_litres, _fuelAt) = (player.FuelLitres, Frame.SessionTime);
+        if (double.IsNaN(_fuelFrom)) (_fuelFrom, _fuelBegan) = (_fuelAt, _litres);
+        else if (_fuelAt - _fuelFrom is > 1 and var seconds) _fillRate = (_litres - _fuelBegan) / (float)seconds;
     }
 
     private StopStep StepNow(PlayerSample player)
@@ -194,14 +199,16 @@ public sealed partial class PitBook
 
     /// <summary>
     /// iRacing: what was ordered, less what is done. Its rules for the series say whether fuel and tyres go together, and how long
-    /// an empty tank takes, whatever its size: 40 seconds in most cars, until he has seen it himself.
+    /// an empty tank takes, whatever its size: 40 seconds in most cars, until he has seen it himself. When the time is over and the
+    /// crew still works, nobody knows.
     /// </summary>
     private float WorkLeft(PlayerSample player)
     {
         var repair = float.MaxNumber(0, player.RepairSeconds);
         if ((Frame.Known & KnownFacts.PitRequest) == 0) return repair > 0 ? repair : float.NaN;
         var fuel = 0f;
-        if ((player.PitRequest & PitService.Fuel) != 0)
+        // For a second nothing has run in any more: the tank is as full as it gets.
+        if ((player.PitRequest & PitService.Fuel) != 0 && !(Frame.SessionTime - _fuelAt > 1))
         {
             var tank = Info.PlayerCar.TankLitres;
             var full = float.MinNumber(tank, _tankBefore + player.PitFuelRequest);
@@ -211,7 +218,7 @@ public sealed partial class PitBook
         var tyres = (wheels + 1) / 2 * PairSeconds;
         if (!double.IsNaN(_tyresFrom)) tyres = Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
         var together = Info.Rules.SeriesTag is "IMSA" or "NEC" or "DTM";
-        return repair + (together ? Math.Max(fuel, tyres) : fuel + tyres);
+        return repair + (together ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
 
     /// <summary>Seconds for two tyres in iRacing. A car that needs longer shows it when the crew goes to the second pair.</summary>

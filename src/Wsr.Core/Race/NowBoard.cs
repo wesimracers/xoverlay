@@ -31,7 +31,7 @@ public enum NowKind : byte
     Changed,
     /// <summary>Value = seconds per lap the other kind of tyre would bring, Before = (float)<see cref="TyreKind"/> of it, Count = cars on it.</summary>
     OtherTyres,
-    /// <summary>Any lap from Before to Value is as good as the other.</summary>
+    /// <summary>Any lap from Before to Value is as good as the other. Told for some seconds when it opens.</summary>
     StopWindow,
 }
 
@@ -60,6 +60,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
     /// </summary>
     private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180;
+    /// <summary>Seconds. What stays true for many laps is told when it begins. It counts as told when it has stood there so long in one piece: a faster car that cuts in makes it begin again.</summary>
+    private const double ToldAfter = 20;
     /// <summary>
     /// Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an
     /// accident, and slower cars nearer than InSight he sees himself.
@@ -67,14 +69,17 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float FasterFrom = 12, SlowerFrom = 8, InSight = 3, SlipperyFrom = 20, BoxFrom = 40, LastCall = 6;
     /// <summary>What is on the panel stays until the number is this much past its limit, or it would come and go.</summary>
     private const float Play = 2;
-    private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f, WorthChanging = 0.3f;
+    private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f;
+    /// <summary>Seconds a lap. From here other tyres are news, and again when they pay so much more: he may have good reasons to stay out until his stop.</summary>
+    private const float WorthChanging = 0.3f, PayMore = 1;
     /// <summary>Until when each car was told as a duel.</summary>
     private readonly double[] _toldUntil = new double[Frame.MaxCars];
     private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen;
     private long _seen;
     private int _duel = -1, _quickerSince = -1;
     private Place _quicker;
-    private float _standFor = float.NaN;
+    private float _standFor = float.NaN, _gainTold = float.NaN;
+    private bool _windowTold;
     private (int Place, int Leader, double At) _beforeStop, _beforeYellow, _before;
 
     public NowTopic Topic { get; private set; } = NowTopic.None;
@@ -85,7 +90,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         Topic = NowTopic.None;
         (Since, _next, _changedAt, _changeUntil, _duelSince, _duelSeen) = (0, 0, 0, 0, 0, 0);
-        (_seen, _duel, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, default, float.NaN);
+        (_seen, _duel, _quickerSince, _quicker, _standFor, _gainTold, _windowTold) = (Race.Events.LastNumber, -1, -1, default, float.NaN, float.NaN, false);
         _beforeStop = _beforeYellow = _before = default;
         Array.Fill(_toldUntil, double.NegativeInfinity);
     }
@@ -381,18 +386,26 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         topic = NowTopic.None;
         var tyres = Race.Weather.Crossover;
         // For some laps after a change nobody believes the game what the car is on; whoever has just taken these tyres knows better.
-        if (tyres.Better == TyreKind.Unknown || tyres.Better == Race.Tyres.Kind(me) || tyres.Better == TyreMark.KindOf(Frame.PlayerCar.Tyre)) return false;
-        if (!(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging))) return false;
+        var hasThem = tyres.Better == Race.Tyres.Kind(me) || tyres.Better == TyreMark.KindOf(Frame.PlayerCar.Tyre);
+        if (hasThem) _gainTold = float.NaN;
+        if (hasThem || tyres.Better == TyreKind.Unknown) return false;
+        if (IsTold(NowKind.OtherTyres)) _gainTold = tyres.Gain;
+        if (!(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging)) || tyres.Gain < _gainTold + PayMore) return false;
         topic = topic with { Kind = NowKind.OtherTyres, Count = tyres.Cars, Value = MathF.Round(tyres.Gain, 1), Before = (float)tyres.Better, Trust = tyres.Trust };
         return true;
     }
 
+    private bool IsTold(NowKind kind) => Topic.Kind == kind && Race.Now - Since >= ToldAfter;
+
     private bool IsWindow(out NowTopic topic)
     {
-        var (first, last) = Race.Strategy.Window;
-        topic = NowTopic.None with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
-        if (first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last) return true;
         topic = NowTopic.None;
-        return false;
+        var (first, last) = Race.Strategy.Window;
+        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last;
+        // Until it closes it stands in the quiet line.
+        _windowTold = isOpen && (_windowTold || IsTold(NowKind.StopWindow));
+        if (!isOpen || _windowTold) return false;
+        topic = topic with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
+        return true;
     }
 }

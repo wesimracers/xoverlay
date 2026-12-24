@@ -23,7 +23,7 @@ public sealed class RadarOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "radar", Title = "Side bars", Purpose = "Is somebody beside you?", Rate = 30, FreeSize = (190, 86), SeeThrough = true, HoldsWhenBusy = false,
+        Id = "radar", Title = "Side bars", Purpose = "Is somebody beside you, or coming up fast behind you?", Rate = 30, FreeSize = (190, 86), SeeThrough = true, HoldsWhenBusy = false,
     };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
