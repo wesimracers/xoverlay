@@ -1,3 +1,7 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games; echo "script ended with $?"; out/app/wesimracers.exe --check out/check; echo "check ended with $?"; rm -rf out/app; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | tail -8; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --filter "FullyQualifiedName~Target|FullyQualifiedName~CueCaller|FullyQualifiedName~SmallPages|FullyQualifiedName~WebPages" 2>&1 | tail -8
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-400
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -v "^\s*at " | cut -c1-600
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" > out.txt 2>&1
+grep -v "^\s*at \|^\s*Passed \|xUnit.net\|^\s*$" out.txt | cut -c1-900
+grep -E "Passed .*\[([0-9.]+ s|[0-9]+ m [0-9]+ s)\]" out.txt | sed "s/.*Tests\.//" | sort -t"[" -k2 -rn | head -40

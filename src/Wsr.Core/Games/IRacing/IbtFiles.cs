@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
@@ -8,7 +7,7 @@ namespace Wsr.Core.Games.IRacing;
 /// <summary>The folder where iRacing keeps its telemetry files. Everything runs on the worker, one file after another, so that other work gets in between.</summary>
 public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : ITelemetryFiles
 {
-    public static string UsualPlace => Path.Combine(IRacingFolder.Place, "telemetry");
+    public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "telemetry");
 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
@@ -25,16 +24,14 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
 
     public async Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop)
     {
-        var heads = new List<(TelemetryHead Head, long Driver)>();
+        var heads = new List<TelemetryHead>();
         foreach (var path in await worker.RunAsync(() => Newest(int.MaxValue), stop).ConfigureAwait(false))
             if (await worker.RunAsync(() => ShortHeadOf(path), stop).ConfigureAwait(false) is { } head) heads.Add(head);
-        // What a friend or a coach has sent often lies here, too, and is nothing to learn from. He himself is the one with the most files.
-        var himself = heads.CountBy(head => head.Driver).OrderByDescending(driver => driver.Value).Select(driver => driver.Key).FirstOrDefault();
-        return [.. heads.Where(head => head.Driver == himself).Select(head => head.Head)];
+        return heads;
     }
 
-    private (TelemetryHead Head, long Driver)? ShortHeadOf(string path) => HeadOf(path) is not { } head ? null
-        : (new TelemetryHead(Sim.IRacing, head.StartedAt, DateTimeOffset.UnixEpoch.AddSeconds(head.ClockStart), NameOf(head.Info.Track), head.Info.PlayerCar.Path, KnowsCar: true, path, new FileInfo(path).Length), head.Driver);
+    private TelemetryHead? ShortHeadOf(string path) => HeadOf(path) is not { } head ? null
+        : new TelemetryHead(Sim.IRacing, head.StartedAt, DateTimeOffset.UnixEpoch.AddSeconds(head.ClockStart), NameOf(head.Info.Track), head.Info.PlayerCar.Path, KnowsCar: true, path, new FileInfo(path).Length);
 
     private string[] Newest(int files)
     {
@@ -77,26 +74,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
             file.Read(LapCutter.Channels, cutter.Take, stop);
             cutter.Finish();
             var info = file.Info;
-            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps) { Class = info.Driver(file.Player)?.ClassName ?? "", Setup = info.Setup, Best = cutter.Best }, cutter.Laps);
-        }
-        catch (IOException error)
-        {
-            Log.Error("telemetry file", error);
-            return null;
-        }
-    }
-
-    /// <summary>The fastest clean lap of a file, whose it is and where it was driven. Null when there is none. On the worker: a long drive takes some seconds.</summary>
-    internal static (RaceInfo Info, long DriverId, TargetLap Lap)? BestLapOf(string path, ICarLibrary cars)
-    {
-        using var file = IbtFile.Open(path, cars);
-        if (file is null) return null;
-        try
-        {
-            var cutter = new LapCutter(file, 1);
-            file.Read(LapCutter.Channels, cutter.Take);
-            cutter.Finish();
-            return cutter.Best is { } best ? (file.Info, file.Info.Driver(file.Player)?.DriverId ?? 0, best) : null;
+            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps) { Class = info.Driver(file.Player)?.ClassName ?? "", Setup = info.Setup }, cutter.Laps);
         }
         catch (IOException error)
         {
@@ -113,7 +91,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     private Head? HeadOf(string path)
     {
         using var file = IbtFile.Open(path, cars);
-        return file is null ? null : new Head(path, file.StartedAt, file.StartedAt.ToUnixTimeSeconds() - file.ClockAtStart, file.Info, file.Session, file.Info.Driver(file.Player)?.DriverId ?? 0);
+        return file is null ? null : new Head(path, file.StartedAt, file.StartedAt.ToUnixTimeSeconds() - file.ClockAtStart, file.Info, file.Session);
     }
 
     private static RecordedSession SessionOf(List<Head> files)
@@ -130,8 +108,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
 
     /// <summary>What a file tells before its rows begin.</summary>
     /// <param name="ClockStart">When the clock of the session stood at zero. Files of one session agree about it to a second.</param>
-    /// <param name="Driver">His number at iRacing: only compared, never kept.</param>
-    private sealed record Head(string Path, DateTimeOffset StartedAt, double ClockStart, RaceInfo Info, int Session, long Driver)
+    private sealed record Head(string Path, DateTimeOffset StartedAt, double ClockStart, RaceInfo Info, int Session)
     {
         public bool IsSameSession(Head other) => Session == other.Session && Info.Track.Key == other.Info.Track.Key && Info.PlayerCar.Path == other.Info.PlayerCar.Path && Math.Abs(ClockStart - other.ClockStart) < 120;
     }

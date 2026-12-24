@@ -13,8 +13,6 @@ public sealed class OverlayContext(RaceState race)
     public HeartRate Heart { get; set; } = HeartRate.None;
     /// <summary>Others are watching, and some may be rivals: what comes out of fuel, stops and plans stays away also where it would only change a colour.</summary>
     public bool HidesPlans { get; set; }
-    /// <summary>Others are watching: what the driver has bought for himself, a lap of a coach, is not for them.</summary>
-    public bool ForViewers { get; set; }
     /// <summary>For the preview and while the driver arranges: an overlay that is mostly empty (alerts, traffic) shows an example.</summary>
     public bool Example { get; set; }
     /// <summary>The driver is out of the car: an overlay may be larger and tell more. Changes only together with the size, see <see cref="Overlay.Measure"/>.</summary>
@@ -72,6 +70,13 @@ public sealed record CardStep(string Text, string From, string To, bool? Done);
 public sealed record EngineerCard(string Text, string Speaker, bool Listening, bool Thinking, string Proposal, IReadOnlyList<CardStep> Steps, IReadOnlyList<string> Proof, double Clock)
 {
     public static readonly EngineerCard Empty = new("", "", false, false, "", [], [], double.NegativeInfinity);
+
+    /// <summary>Of the list, or of the passage to read. Empty = the list is something to do.</summary>
+    public string Title { get; init; } = "";
+    /// <summary>What the buttons for tests mean while he waits for an answer, by their names on the page Buttons.</summary>
+    public IReadOnlyList<(string Button, string Meaning)> Keys { get; init; } = [];
+    /// <summary>A passage to read in the garage, for example from the manual of the car.</summary>
+    public string Passage { get; init; } = "";
 }
 
 /// <summary>
