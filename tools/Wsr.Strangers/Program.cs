@@ -25,7 +25,6 @@ internal static unsafe partial class Program
         var window = game
             ? CreateWindowEx(0, "Static", "game", Popup | Visible, 0, 0, GetSystemMetrics(0), GetSystemMetrics(1), 0, 0, 0, 0)
             : CreateWindowEx(0, "Static", "Please read this now", Ordinary | Visible, 200, 200, 500, 300, 0, 0, 0, 0);
-        if (game) ClickedByTheDriver();
         SetForegroundWindow(window);
         var start = game && args.Length > 2 ? Environment.TickCount64 + 1500 : long.MaxValue;
         while (Environment.TickCount64 < end)
@@ -41,17 +40,6 @@ internal static unsafe partial class Program
         }
         return 0;
     }
-
-    /// <summary>A game comes to the front because somebody has clicked on it. Windows believes that only of a program that has just got a key.</summary>
-    private static void ClickedByTheDriver()
-    {
-        const byte alt = 0x12;
-        KeyEvent(alt, 0, 0, 0);
-        KeyEvent(alt, 0, 2, 0);
-    }
-
-    [LibraryImport("user32", EntryPoint = "keybd_event")]
-    private static partial void KeyEvent(byte key, byte scan, uint flags, nuint extra);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Message { public nint Window; public uint Id; public nuint W; public nint L; public uint Time; public int X, Y; public uint Private; }

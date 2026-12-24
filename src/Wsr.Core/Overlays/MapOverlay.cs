@@ -311,7 +311,7 @@ public sealed class MapOverlay : Overlay
                 var isTrouble = race.Info.Driver(car)!.IsPaceCar || race.Status.IsInTrouble(car);
                 if (layer != (rivals.Contains(car) ? Layer.WithPlace : isTrouble || pointed ? Layer.Trouble : mine ? Layer.MyClass : Layer.OtherClasses)) continue;
                 var plate = PlateOf(race, style, car);
-                if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, places[car], pointed);
+                if (layer == Layer.WithPlace) WithPlace(race.Frame.Cars[car].ClassPosition, plate, style, list, places[car], pointed);
                 else if (isTrouble) Trouble(style, list, places[car], pointed);
                 else if (lanes == default) Dot(plate, style, list, places[car], (int)MathF.Round(style.Value.Size * (mine ? 0.66f : 0.5f)), pointed);
                 else Tick(plate, style, list, places[car], mine ? lanes.Own : lanes.Other, pointed);
@@ -325,12 +325,12 @@ public sealed class MapOverlay : Overlay
     private static int Rivals(ReadOnlySpan<(float X, float Y)> places, RaceState race, int size, Span<int> rivals)
     {
         if (race.Me < 0) return 0;
-        var (mine, count) = (race.Standings.PlaceOf(race.Me), 0);
+        var (mine, count) = (race.Frame.PlayerCar.ClassPosition, 0);
         foreach (var place in (ReadOnlySpan<int>)[mine - 1, mine + 1, 1])
         {
             for (var car = 0; car < places.Length && place > 0; car++)
             {
-                if (car == race.Me || race.Standings.PlaceOf(car) != place || !race.SameClass(car, race.Me)) continue;
+                if (car == race.Me || race.Frame.Cars[car].ClassPosition != place || !race.SameClass(car, race.Me)) continue;
                 var free = !float.IsNaN(places[car].X) && !race.Status.IsInTrouble(car) && !Touch(places[car], places[race.Me], size);
                 for (var i = 0; i < count; i++) free &= !Touch(places[car], places[rivals[i]], size);
                 if (free) rivals[count++] = car;

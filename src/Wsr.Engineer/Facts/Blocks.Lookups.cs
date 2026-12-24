@@ -369,7 +369,7 @@ internal sealed partial class Blocks
         if (RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) is not { } bill || !(MathF.Abs(bill.Gap) >= worthIt)) return;
         if (bill.Gap < 0)
         {
-            if (race.Standings.PlaceOf(race.Me) == 1) Put("won_by", -bill.Gap, FactKind.Seconds, 0);
+            if (race.Frame.PlayerCar.ClassPosition == 1) Put("won_by", -bill.Gap, FactKind.Seconds, 0);
             return;
         }
         var (unseen, most) = (bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen), bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds));
