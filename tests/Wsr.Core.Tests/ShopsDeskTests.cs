@@ -49,6 +49,16 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
+    public void What_has_piled_up_over_the_years_is_sorted_in_portions()
+    {
+        const int files = 24;
+        for (var i = 0; i < files; i++) _stage.Download($"VRS_296GT3_Monza_R1 v{i}.sto", [.. ShopStage.Sto(i), .. new byte[3_900_000]]);
+        _stage.Pass(7);
+        Assert.InRange(_stage.InPlace.Count, 1, files - 1);
+        Assert.Equal(files, _stage.Pass(10).InPlace.Count);
+    }
+
+    [Fact]
     public void Nothing_happens_while_he_drives_and_everything_right_after()
     {
         _stage.Drives = _stage.GameRuns = true;

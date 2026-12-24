@@ -49,13 +49,12 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     public ShopView View => Desk.View;
     public bool Drives { get; set; }
     public bool GameRuns { get; set; }
-    public IWorker Worker { get; init; } = RunAtOnce.Instance;
 
     /// <summary>The app is started once more: only what was written to the disk is known.</summary>
     public ShopDesk Start()
     {
         Directory.CreateDirectory(Own);
-        var desk = new ShopDesk(Own, Setups, () => Lmu, Downloads, Worker, this, this, this) { Driven = () => ["Road America", "Autodromo Nazionale Monza"] };
+        var desk = new ShopDesk(Own, Setups, () => Lmu, Downloads, RunAtOnce.Instance, this, this, this) { Driven = () => ["Road America", "Autodromo Nazionale Monza"] };
         desk.Told += (title, text) => Told.Add($"{title}: {text}");
         desk.Apply(Settings);
         return Desk = desk;

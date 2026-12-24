@@ -14,15 +14,16 @@ internal sealed record Download(string File, string State, IReadOnlyList<Parcel>
 /// </summary>
 internal sealed class DownloadBox(string folder, SorterBook book, TimeProvider time)
 {
-    private const int MostEntries = 400, LargestSum = 60 << 20;
+    private const int MostEntries = 400, LargestSum = 60 << 20, MostAtOnce = 60 << 20;
     private const string Mark = ":Zone.Identifier";
     /// <summary>A file that still cannot be read then is not looked at again before something happens in the folder.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
     /// <summary>What was new at the last look, and how it was then.</summary>
     private Dictionary<string, string> _before = [];
 
+    /// <param name="inPortions">Whoever sorts what has piled up over the years gets a part of it, and the rest with the next look.</param>
     /// <returns>What is new and finished, and whether something is still on its way: then look again in a moment.</returns>
-    public (IReadOnlyList<Download> New, bool More) Look()
+    public (IReadOnlyList<Download> New, bool More) Look(bool inPortions)
     {
         var there = new Dictionary<string, string>();
         if (Directory.Exists(folder))
@@ -32,11 +33,15 @@ internal sealed class DownloadBox(string folder, SorterBook book, TimeProvider t
         book.Seen ??= there;
         foreach (var gone in book.Seen.Keys.Where(name => !there.ContainsKey(name)).ToArray()) book.Seen.Remove(gone);
         var fresh = there.Where(file => book.Seen.GetValueOrDefault(file.Key) != file.Value).ToDictionary();
-        var (found, more) = (new List<Download>(), false);
+        var (found, more, sum) = (new List<Download>(), false, 0L);
         foreach (var (name, state) in fresh)
         {
-            if (_before.GetValueOrDefault(name) != state) more = true;
-            else if (!state.StartsWith("0 ", StringComparison.Ordinal) && Open(name) is { } parcels) found.Add(new Download(name, state, parcels));
+            if (_before.GetValueOrDefault(name) != state || (inPortions && sum > MostAtOnce)) more = true;
+            else if (!state.StartsWith("0 ", StringComparison.Ordinal) && Open(name) is { } parcels)
+            {
+                found.Add(new Download(name, state, parcels));
+                sum += parcels.Sum(parcel => (long)parcel.Content.Length);
+            }
             else more |= time.GetUtcNow() - File.GetLastWriteTimeUtc(Path.Combine(folder, name)) < Patience;
         }
         _before = fresh;

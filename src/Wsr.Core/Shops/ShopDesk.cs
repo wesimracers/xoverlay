@@ -147,7 +147,7 @@ public sealed partial class ShopDesk : IDisposable
     {
         try
         {
-            var (found, more) = _downloads.Look();
+            var (found, more) = _downloads.Look(inPortions: _settings.SortDownloads == true);
             if (more) DownloadsChanged();
             if (_settings.SortDownloads is null)
             {
