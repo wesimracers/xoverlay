@@ -12,6 +12,7 @@ return args switch
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
     ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", ""), Option(more, "picture", "")),
     ["chat", var folder] => ChatSheet.Run(folder),
+    ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
     ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
     ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)]),
@@ -41,6 +42,7 @@ static int Usage()
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all] [picture=<output.png>]");
     Console.WriteLine("wsr-lab chat <output folder>");
+    Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
     Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
     Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72]");
