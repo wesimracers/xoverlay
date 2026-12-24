@@ -17,16 +17,18 @@ public sealed record KnownPlace(string Track, string Car, int Files);
 /// </summary>
 public sealed class KnowledgeStore : IKnowledge
 {
-    private const int MostFiles = 2000, LargestFile = 1 << 20;
+    private const int LargestFile = 1 << 20;
     private const string AnyTrack = "all-tracks", AnyCar = "all-cars", Ending = ".json";
     private readonly string _folder;
     private readonly IWorker _worker;
+    private readonly int _mostFiles;
     private readonly ConcurrentDictionary<string, Entry> _entries = new();
     private volatile bool _read, _learning = true;
 
-    public KnowledgeStore(string folder, IWorker worker)
+    /// <param name="mostFiles">When there are more, those that have not been written for the longest time are deleted at the start.</param>
+    public KnowledgeStore(string folder, IWorker worker, int mostFiles = 2000)
     {
-        (_folder, _worker) = (folder, worker);
+        (_folder, _worker, _mostFiles) = (folder, worker, mostFiles);
         worker.Run(ReadAll);
     }
 
@@ -175,12 +177,12 @@ public sealed class KnowledgeStore : IKnowledge
         if (Directory.Exists(_folder))
         {
             var files = new DirectoryInfo(_folder).EnumerateFiles("*" + Ending, SearchOption.AllDirectories).Where(file => PathIn(file.FullName).Split('/').Length == 4).OrderByDescending(file => file.LastWriteTimeUtc).ToList();
-            foreach (var file in files.Skip(MostFiles))
+            foreach (var file in files.Skip(_mostFiles))
             {
                 File.Delete(file.FullName);
                 File.Delete(file.FullName + ".bak");
             }
-            foreach (var file in files.Take(MostFiles)) Find(PathIn(file.FullName));
+            foreach (var file in files.Take(_mostFiles)) Find(PathIn(file.FullName));
             if (LeftAlone > 0) Log.Warn($"knowledge: {LeftAlone} files could not be read, they are left alone");
         }
         // Not after an error: then every document is looked for on the disk when somebody asks for it, so that nothing is taken for missing and overwritten.

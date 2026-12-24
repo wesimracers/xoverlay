@@ -117,19 +117,21 @@ public sealed class MemoryKnowledgeTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_folder));
     }
 
-    [Fact]
-    public void A_folder_that_cannot_be_read_to_the_end_costs_nothing_that_was_learned()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Too_many_files_cost_the_oldest_one_and_never_what_could_not_be_read(bool error)
     {
-        if (OperatingSystem.IsWindows()) return;                // a link needs special rights there
-        Write(Pace, "{ \"Laps\": [42], \"Spots\": [] }");
-        Write(Pace with { Car = "gt3" }, "{ \"Laps\": [1.5], \"Spots\": [], \"Format\": 9 }");
-        Directory.CreateSymbolicLink(Path.Combine(_folder, "circle"), _folder);
-        var store = Open();
-        Assert.Equal(42, store.Load(Pace, LearnedJson.Default.Learned)?.Laps[0]);
-        store.Save(Pace with { Car = "gt3" }, new Learned([7], []), LearnedJson.Default.Learned);
+        for (var i = 0; i < 4; i++) File.SetLastWriteTimeUtc(Write(Pace with { Track = $"iracing-{i}" }, $"{{ \"Laps\": [{i}], \"Spots\": [], \"Format\": {(i == 1 ? 9 : 1)} }}"), DateTime.UtcNow.AddDays(-i));
+        if (error) Directory.CreateDirectory(Path.Combine(_folder, "iracing", "iracing-3", Pace.Car, "pace.json.bak"));     // cannot be deleted like a file: the reading ends there
+        var store = new KnowledgeStore(_folder, _worker, mostFiles: 3);
         _worker.Finish();
-        Assert.Contains("\"Format\": 9", File.ReadAllText(Path.Combine(_folder, "iracing", Pace.Track, "gt3", "pace.json")), StringComparison.Ordinal);
-        Directory.Delete(Path.Combine(_folder, "circle"));
+        Assert.Equal((0, 2, null), (Laps(0), Laps(2), Laps(3)));
+        store.Save(Pace with { Track = "iracing-1" }, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Contains("\"Format\": 9", File.ReadAllText(Path.Combine(_folder, "iracing", "iracing-1", Pace.Car, "pace.json")), StringComparison.Ordinal);
+
+        float? Laps(int track) => store.Load(Pace with { Track = $"iracing-{track}" }, LearnedJson.Default.Learned)?.Laps[0];
     }
 
     [Fact]
