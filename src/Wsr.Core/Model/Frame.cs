@@ -160,6 +160,7 @@ public struct CarSample
     public int ClassPosition;
     /// <summary>The compound as the game tells it, see <see cref="Model.TyreMark"/>. iRacing's can be wrong for a while: <see cref="Race.TyreBook"/> judges it.</summary>
     public char Tyre;
+    /// <summary>iRacing tells of a car that it runs, has left or is disqualified, never that it has finished.</summary>
     public CarOutcome Outcome;
     /// <summary>Stops so far as the game counts them (LMU, rFactor 2), else -1.</summary>
     public int PitStops;
@@ -248,7 +249,7 @@ public sealed class PlayerSample
     /// <summary>Hot pressure now, kPa. NaN in iRacing: it only publishes the cold value from the garage.</summary>
     public readonly float[] TyrePressure = new float[Wheels];
     public readonly float[] TyreDistance = new float[Wheels];
-    /// <summary>What each wheel runs on, when the game says so.</summary>
+    /// <summary>What each wheel runs on, when the game says so. iRacing knows it for one place under the car: all four are the same there.</summary>
     public readonly GroundKind[] Ground = new GroundKind[Wheels];
     /// <summary>Spring or pushrod force in newtons (LMU, rFactor 2).</summary>
     public readonly float[] SuspensionForce = new float[Wheels];
@@ -286,6 +287,7 @@ public sealed class PlayerSample
     public float WaterTemp, OilTemp;
     /// <summary>Full sets of dry tyres left, -1 = no limit or unknown.</summary>
     public int TyreSetsLeft;
+    /// <summary>-1 = no limit or unknown.</summary>
     public int FastRepairsLeft;
 
     public PlayerSample() => Clear();

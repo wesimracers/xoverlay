@@ -20,7 +20,7 @@ public sealed class IRacingReaderTests
     [Fact]
     public void What_the_game_writes_is_what_arrives()
     {
-        var evening = new IRacingEvening().StartAt(200);
+        var evening = new IRacingEvening(DemoScript.Busy).StartAt(200);
         for (var i = 0; i < 100; i++)
         {
             Assert.Equal(ReadResult.Fresh, evening.Step());
@@ -44,7 +44,7 @@ public sealed class IRacingReaderTests
     [Fact]
     public void Overlays_look_the_same_as_with_the_simulated_race_itself()
     {
-        var evening = new IRacingEvening();
+        var evening = new IRacingEvening(DemoScript.Busy);
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
@@ -137,10 +137,10 @@ public sealed class IRacingReaderTests
             for (var car = 0; car < game.Cars; car++) game.Set("CarIdxPosition", -1, car);
         };
         evening.Wait(3);
-        (evening.Truth.Cars[0].Position, evening.Truth.Cars[1].Position) = (31, 30);
+        (evening.Truth.Cars[0].Position, evening.Truth.Cars[1].Position) = (14, 13);
         evening.Game.WriteText(evening.Text());
         evening.Wait(4);
-        Assert.Equal((31, 30), (evening.Frame.Cars[0].Position, evening.Frame.Cars[1].Position));
+        Assert.Equal((14, 13), (evening.Frame.Cars[0].Position, evening.Frame.Cars[1].Position));
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class IRacingReaderTests
     public void Names_of_controls_follow_the_car_library()
     {
         var car = new CarFacts { Paths = ["demogtp"], Class = "GTP", Wheelbase = 3.15f, ControlNames = new Dictionary<string, InCarControl> { ["dcABS"] = InCarControl.BrakeBiasMigration } };
-        var evening = new IRacingEvening(cars: new NoCars(car)) { Also = game => game.Set("dcABS", 3) };
+        var evening = new IRacingEvening(cars: new SomeCars(car)) { Also = game => game.Set("dcABS", 3) };
         evening.Wait(10);
         var player = evening.Frame.Player;
         Assert.Equal((3f, 52.5f), (player.Control(InCarControl.BrakeBiasMigration), player.Control(InCarControl.BrakeBias)));

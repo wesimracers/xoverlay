@@ -13,9 +13,12 @@ namespace Wsr.Core.Tests;
 /// <summary>A simulated race, written into iRacing's memory row by row, read by our reader and followed by the race state: the whole way of the numbers without Windows and without a game.</summary>
 internal sealed class IRacingEvening
 {
+    /// <summary>Few cars: enough for most tests, and quick.</summary>
+    private static readonly DemoScript Usual = new() { Field = [(DemoScript.Gtp, 6), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)] };
+
     public IRacingEvening(DemoScript? script = null, FakeIRacing? game = null, ICarLibrary? cars = null)
     {
-        Simulator = new RaceSimulator(script ?? DemoScript.Busy);
+        Simulator = new RaceSimulator(script ?? Usual);
         Game = game ?? new FakeIRacing();
         Reader = new IRacingReader(Game, cars ?? NoCars.Instance, RunAtOnce.Instance);
         Info = Simulator.Info;
@@ -83,10 +86,8 @@ internal sealed class IRacingEvening
     }
 }
 
-/// <summary>A library without a single car, or with the ones a test needs.</summary>
-internal sealed class NoCars(params CarFacts[] cars) : ICarLibrary
+/// <summary>A library with the cars a test needs.</summary>
+internal sealed class SomeCars(params CarFacts[] cars) : ICarLibrary
 {
-    public static readonly NoCars Instance = new();
-
     public CarFacts? Find(string carPath) => cars.FirstOrDefault(car => car.Paths.Contains(carPath));
 }

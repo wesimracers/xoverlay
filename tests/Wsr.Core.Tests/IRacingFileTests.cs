@@ -3,6 +3,7 @@ using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Tests;
 
