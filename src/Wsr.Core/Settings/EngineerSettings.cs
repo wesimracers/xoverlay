@@ -71,6 +71,8 @@ public sealed class EngineerSettings
     public float Volume = 0.9f;
     /// <summary>Empty = the Windows default.</summary>
     public string Speaker = "";
+    /// <summary>Milliseconds from Windows to the ear, by the id of a speaker, where the driver has set them: wireless headphones are late, and what belongs to a moment is sent so much earlier. Not here = as usual for its kind.</summary>
+    public Dictionary<string, int> SpeakerDelays = [];
     public string Microphone = "";
     /// <summary>LMU's own race director already reads out flags and penalties: leave those to it.</summary>
     public bool LeaveFlagsToGame = true;

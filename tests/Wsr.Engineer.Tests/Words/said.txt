@@ -55,6 +55,7 @@ en | Did that help? | helped, question
 en | How was my race? | race, question
 en | What does the manual say about the third spring? | manual, question
 en | Let's try third gear in turn five | try, turn 5, gear 3
+en | What about third gear in turn five? | turn 5, gear 3, question
 en | Can I brake ten metres later in turn one? | Braking, turn 1, 10 m, later, question
 pt-BR | Uns quarenta e cinco minutos. | 45 min
 pt-BR | Uma hora e meia | 90 min

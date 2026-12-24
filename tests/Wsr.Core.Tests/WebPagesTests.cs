@@ -12,6 +12,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Core.Web;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -83,7 +84,13 @@ public sealed class WebPagesTests
                 letters[tank].Add(await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}")));
             }
         }
-        Assert.Equal(letters[0], letters[1]);
+        for (var i = 0; i < letters[0].Count; i++)
+        {
+            var (one, other) = (letters[0][i], letters[1][i]);
+            if (one == other) continue;
+            var at = Enumerable.Range(0, Math.Min(one.Length, other.Length)).First(k => one[k] != other[k]);
+            Assert.Fail($"WHERE {i} at {at}: {one[..Math.Min(80, one.Length)]} ... {one[Math.Max(0, at - 260)..Math.Min(one.Length, at + 60)]} ||||| {other[Math.Max(0, at - 260)..Math.Min(other.Length, at + 60)]}");
+        }
 
         static void SaveFuel(PlayerSample player)
         {
@@ -93,6 +100,40 @@ public sealed class WebPagesTests
             player.FuelUseKgPerHour = 40;
             (player.PitRequest, player.PitFuelRequest, player.PitTyreRequest) = (PitService.Fuel | PitService.AllTyres, 61, 1);
         }
+    }
+
+    [Fact]
+    public async Task A_lap_that_he_has_bought_is_on_his_phone_and_not_on_the_stream()
+    {
+        var race = new TargetStage(perSecond: 20);
+        var lap = TargetStage.Lap(TargetStage.AtTheLimit());
+        race.Race.Target.Choose(new TargetLap(lap.Length, lap.Seconds.ToArray(), lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = lap.Speed, Bought = true });
+        race.Drive(lap);
+        var overlay = new InputsOverlay();
+        using var stage = new WebStage(new StreamSettings { Page = Showing(overlay), Phone = Showing(overlay) }, new OverlayContext(race.Race)) { Still = true };
+        var (viewers, phone) = (PictureIn(await stage.LetterFor(stage.Open("/overlay/inputs"))), PictureIn(await stage.LetterFor(stage.Open("/wall/k7qm2"))));
+        Assert.NotEqual(phone, viewers);
+        race.Race.Target.Choose(null);
+        Assert.Equal(Picture(new InputsOverlay(), Showing(overlay).Overlays["inputs"], new OverlayContext(race.Race)), viewers);
+    }
+
+    /// <summary>The time that he is behind it at every place of the road is the whole lap once more.</summary>
+    [Fact]
+    public async Task How_far_he_is_behind_a_lap_that_he_has_bought_is_not_on_the_stream_either()
+    {
+        var race = new TargetStage(perSecond: 20);
+        var slow = TargetStage.Lap(TargetStage.AtTheLimit(1.05f), 1.05f);
+        for (var lap = 0; lap < 2; lap++) race.Drive(slow);
+        var best = TargetStage.Lap(TargetStage.AtTheLimit());
+        race.Race.Target.Choose(new TargetLap(best.Length, best.Seconds.ToArray(), best.Throttle.ToArray(), best.Brake.ToArray(), best.Gear.ToArray()) { Speed = best.Speed, Bought = true });
+        race.Drive(slow);
+        var overlay = new DeltaOverlay();
+        var output = Showing(overlay);
+        output.Overlays["delta"].Options = new() { ["against"] = "target", ["lap"] = "on" };
+        using var stage = new WebStage(new StreamSettings { Page = output, Phone = output }, new OverlayContext(race.Race)) { Still = true };
+        var (viewers, phone) = (PictureIn(await stage.LetterFor(stage.Open("/overlay/delta"))), PictureIn(await stage.LetterFor(stage.Open("/wall/k7qm2"))));
+        Assert.NotEqual(phone, viewers);
+        Assert.Equal(Picture(new DeltaOverlay(), new OverlaySettings { On = true, Options = new() { ["against"] = "session", ["lap"] = "on" } }, new OverlayContext(race.Race)), viewers);
     }
 
     [Fact]

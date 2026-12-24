@@ -25,7 +25,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private const float EnergyReserve = 1;
     /// <summary>Fuel for a lap behind the pace car as a share of a racing lap, measured: 0.4 to 0.63. Energy is not counted before the green flag.</summary>
     private const float FormationLap = 0.6f;
-    private const float MostSaving = 0.15f;
+    /// <summary>For some laps a driver can get along with so much less.</summary>
+    internal const float MostSaving = 0.15f;
     /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>
     private const float SomethingElse = 0.1f;
     /// <summary>In one half of the lap more flows than in the other. Without some play the rounded number would jump up and down.</summary>
@@ -61,6 +62,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public float Used { get; private set; } = float.NaN;
     /// <summary>Laps the current level lasts after taking off the reserve.</summary>
     public float LapsLeft { get; private set; } = float.NaN;
+    /// <summary>Laps that a driver who saves all he can gets out of it, to the last drop. As long as this is enough nobody has to come in.</summary>
+    public float LapsAtMost => Level / (PerLap * (1 - MostSaving));
     /// <summary>Laps too many (+) or too few (-) at the finish without another stop.</summary>
     public float Margin { get; private set; } = float.NaN;
     /// <summary>
@@ -68,6 +71,9 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// fits. On track that means a tank driven empty first, in the pit lane the room there is now. 0 when enough.
     /// </summary>
     public float ToAdd { get; private set; } = float.NaN;
+    /// <summary>The same without looking at the size of the tank, below 0 when there is more than enough; and what stays in the tank at the end. For the strategist.</summary>
+    internal float Need { get; private set; } = float.NaN;
+    internal float Reserve { get; private set; }
     /// <summary>The finish needs more than the tank can take, so another stop is unavoidable.</summary>
     public bool ToAddIsFullTank { get; private set; }
     /// <summary>Use per lap that would avoid the stop. NaN when already enough, or when it would take more than 15% saving.</summary>
@@ -85,7 +91,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         (_earlier, _key) = (new UseNote(), null);
         (_settings, _me, _seen, _stops, _level, _thirsty, _total) = (null, -1, 0, -1, float.NaN, float.NaN, default);
         _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
-        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
+        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = Need = float.NaN;
         LapsKnown = 0;
     }
 
@@ -200,6 +206,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         SaveTarget = target < PerLap && target > PerLap * (1 - MostSaving) ? target : float.NaN;
 
         var need = (toGo * _thirsty) + reserve - Level;
+        (Need, Reserve) = (need, reserve);
         var room = Capacity - (Race.Pits[_me].InLane ? Level : Math.Min(Level, reserve));
         ToAddIsFullTank = need > room - (ToAddIsFullTank ? Play : 0);
         if (need > room) need = room;

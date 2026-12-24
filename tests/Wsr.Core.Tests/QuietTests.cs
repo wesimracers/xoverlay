@@ -20,6 +20,11 @@ public sealed class QuietTests
     [InlineData("CredentialUIBroker")]
     [InlineData("SecHealthUI")]
     [InlineData("LogonUI")]
+    // The firewall asks through the first one, in older versions of Windows through the second one.
+    [InlineData("PickerHost")]
+    [InlineData("rundll32")]
+    [InlineData("CHXSmartScreen")]
+    [InlineData("bdeunlock")]
     [InlineData("Taskmgr")]
     [InlineData("EasyAntiCheat_EOS")]
     public void Security_questions_and_emergency_tools_are_never_touched(string program)

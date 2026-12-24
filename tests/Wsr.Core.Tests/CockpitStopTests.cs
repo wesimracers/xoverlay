@@ -159,6 +159,15 @@ public sealed class CockpitStopTests
     [InlineData("DTM", 16)]     // tyres in seven seconds
     public void What_is_left_to_do_follows_the_rules_of_the_series(string series, double seconds) => Assert.Equal(seconds, WorkBegun(new Crew(series)).WorkLeft, 0.1);
 
+    /// <summary>40 litres take 16 of the 40 seconds for a whole tank, also where only half of it is allowed.</summary>
+    [Fact]
+    public void Where_half_a_tank_is_allowed_the_countdown_is_no_longer_than_elsewhere()
+    {
+        var crew = new Crew("") { Wishes = PitService.Fuel, Fuel = 5 };
+        crew.Stage.Info = crew.Stage.Info with { PlayerCar = new PlayerCarInfo { TankLitres = 50, WholeTankLitres = 100 } };
+        Assert.Equal(16, WorkBegun(crew).WorkLeft, 0.1);
+    }
+
     /// <summary>He has come in and the crew has just begun.</summary>
     private static OwnStop WorkBegun(Crew crew)
     {

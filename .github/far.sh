@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; export WSR_NIGHTS=500 WSR_NIGHT=$((CASE+10))000; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~RaceNight"
+for i in 1 2 3; do dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --logger "console;verbosity=normal" --filter "FullyQualifiedName~Viewers_cannot_tell" 2>&1 | grep -E "WHERE|Passed |Failed " | cut -c1-1500; done
