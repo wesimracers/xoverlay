@@ -105,4 +105,7 @@ public static class Format
         value.TryFormat(buffer, out var length, digits switch { 1 => "0", 2 => "00", _ => "000" });
         return length;
     }
+
+    /// <summary>"A", "A and B", "A, B and C". The only one here that allocates: for pages.</summary>
+    public static string List(IReadOnlyList<string> words) => words.Count < 2 ? string.Concat(words) : $"{string.Join(", ", words.Take(words.Count - 1))} and {words[^1]}";
 }
