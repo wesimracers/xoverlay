@@ -7,10 +7,6 @@ public sealed class OwnRule
 {
     public OwnRuleKind Kind;
     public int Value;
-    /// <summary>Key of the only track where it holds, empty = everywhere: turn 1 is another corner on every track.</summary>
-    public string Track = "";
-
-    public bool HoldsAt(string track) => Track.Length == 0 || Track == track;
 }
 
 /// <summary>The driver's own choices for the calculations. The race state gets a fresh copy after every change.</summary>

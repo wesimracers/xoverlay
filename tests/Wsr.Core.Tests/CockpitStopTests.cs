@@ -111,8 +111,8 @@ public sealed class CockpitStopTests
                 Seen.Add(Stage.Race.Pits.Mine);
                 var car = Stage.Cars[0];
                 player.Speed = car.Stands ? 0 : (float)(LapsStage.Length / car.LapTime / car.Slower) * (car.OnPitRoad ? Lane : 1);
-                (player.PitRequest, player.PitFuelRequest, player.PitServiceActive, player.InPitStall, player.StallStatus) = (Wishes, 40, car.Stands && Status < PitStallStatus.Complete, car.Stands, Status);
-                (player.FuelLitres, player.OptionalRepairSeconds) = (Fuel, Optional);
+                (player.PitRequest, player.PitFuelRequest, player.FuelLitres, player.OptionalRepairSeconds) = (Wishes, 40, Fuel, Optional);
+                (player.PitServiceActive, player.InPitStall, player.StallStatus) = (car.Stands && Status < PitStallStatus.Complete, car.Stands, Status);
             };
         }
 
@@ -176,6 +176,22 @@ public sealed class CockpitStopTests
         Assert.Equal(OwnStop.None, crew.Now);
         // He stood for the repair, that is no lost time.
         Assert.True(float.IsNaN(crew.Stage.Race.Pits.Lost.Total));
+    }
+
+    /// <summary>iRacing puts a towed car into its box at once.</summary>
+    [Fact]
+    public void After_a_tow_he_is_sent_away_when_the_crew_is_done()
+    {
+        var crew = new Crew();
+        crew.Stage.RunTo(1.5);
+        (crew.Stage.Cars[0].Distance, crew.Stage.Cars[0].OnPitRoad) = (1.02, true);
+        crew.Stand(5);
+        Assert.Equal(StopStep.Work, crew.Now.Step);
+        (crew.Wishes, crew.Status) = (PitService.None, PitStallStatus.Complete);
+        crew.Stand(1);
+        Assert.Equal(StopStep.Go, crew.Now.Step);
+        crew.DriveOut();
+        Assert.Equal(StopLoss.Unknown, crew.Stage.Race.Pits.Lost);
     }
 
     [Fact]
@@ -267,8 +283,9 @@ public sealed class CockpitStopTests
         crew.Stage.Cockpit = player => (player.Speed, player.InPitStall) = (30, false);
         crew.Stage.RunTo(1.5);
         crew.DriveIn();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Garbage.AssertNone(() => Garbage.Of(() =>
+        {
+            for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
+        }));
     }
 }

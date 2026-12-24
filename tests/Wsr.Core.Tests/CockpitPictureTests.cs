@@ -37,13 +37,24 @@ public sealed class CockpitPictureTests
     }
 
     [Fact]
+    public void Nothing_is_written_over_anything_else()
+    {
+        foreach (var (title, overlay, stage, settings) in All())
+            foreach (var size in (float[])[11, 15, 22.5f, 30])
+                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}");
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var width in (string[])["70", "150"])
+                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide");
+    }
+
+    [Fact]
     public void Everything_stays_inside_of_its_window()
     {
         foreach (var (title, overlay, stage, settings) in All())
         {
             var list = stage.Draw(overlay, 15, settings);
-            foreach (var command in list.Commands.ToArray())
-                Assert.True(command.Kind == DrawKind.Text || new Box(0, 0, list.Width, list.Height).Union(command.Box) == new Box(0, 0, list.Width, list.Height), $"{title}: {command.Kind} {command.Box}");
+            var window = new Box(0, 0, list.Width, list.Height);
+            foreach (var command in list.Commands.ToArray()) Assert.True(window.Union(CockpitStage.InkOf(list, command)) == window, $"{title}: {command.Kind} {command.Box}");
         }
     }
 
@@ -148,13 +159,34 @@ public sealed class CockpitPictureTests
     public void Any_name_and_any_class_fits(Sim sim)
     {
         string[] names = ["", "W", "\u5C71\u7530 \u592A\u90CE", "Maximilian-Alexander von und zu Hohenstein-Wittelsbach III", "\u0410\u043B\u0435\u043A\u0441\u0435\u0439 \U0001F3CE", "|||"];
-        var stage = new CockpitStage(sim, 90, info => info with { Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = names[i % names.Length], ClassName = i % 2 == 0 ? "" : names[^(1 + (i % 5))] })] });
+        var stage = new CockpitStage(sim, 90, info => info with
+        {
+            Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = names[i % names.Length], ClassName = i % 2 == 0 ? "" : names[^(1 + (i % 5))] })],
+        });
+        var topic = NowTopic.None with { Kind = NowKind.FasterBehind, Count = 12, Seconds = 11, Place = new Place(PlaceKind.StraightAfterTurn, 19, "", 0.6f), Value = 1 };
         for (var car = 0; car < stage.Info.Drivers.Count; car++)
         {
-            var list = stage.Topic(NowTopic.None with { Kind = NowKind.FasterBehind, Car = car, Count = 12, Seconds = 11, Place = new Place(PlaceKind.StraightAfterTurn, 19, "", 0.6f), Value = 1 }).Draw(new NowOverlay());
-            Assert.Empty(CockpitStage.CutOff(list));
+            Assert.Empty(CockpitStage.CutOff(stage.Topic(topic with { Car = car }).Draw(new NowOverlay())));
             stage.Game = frame => frame.Flags = TrackFlags.Blue;
             Assert.Empty(CockpitStage.CutOff(stage.Run(0.4).Draw(new AlertsOverlay())));
+        }
+    }
+
+    /// <summary>White letters over a white sky are no letters: whatever is written has something dark or coloured of ours behind it.</summary>
+    [Fact]
+    public void A_see_through_overlay_can_be_read_over_a_bright_sky()
+    {
+        foreach (var (title, overlay, stage, settings) in All())
+        {
+            var list = stage.Draw(overlay, 15, new OverlaySettings { SeeThrough = true, Options = settings?.Options ?? [] });
+            Assert.Equal(0, list.Background.A);
+            var grounds = new List<Box>();
+            foreach (var command in list.Commands.ToArray())
+            {
+                if (command.Kind == DrawKind.Fill) grounds.Add(command.Box);
+                var ink = CockpitStage.InkOf(list, command);
+                if (command.Kind == DrawKind.Text) Assert.True(grounds.Exists(ground => ground.Intersect(ink) == ink), $"{title}: {list.TextOf(command)}");
+            }
         }
     }
 
