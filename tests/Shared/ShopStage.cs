@@ -27,7 +27,8 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     /// <param name="folder">An empty one, else one that goes away in the end.</param>
     public ShopStage(string? folder = null)
     {
-        Root = folder ?? Directory.CreateTempSubdirectory("wsr-shops").FullName;
+        // Windows users have names like this one.
+        Root = folder ?? Directory.CreateTempSubdirectory("wsr shops José ").FullName;
         foreach (var car in Used) Directory.CreateDirectory(Path.Combine(Setups, car, "MON"));
         foreach (var car in Empty) Directory.CreateDirectory(Path.Combine(Setups, car));
         foreach (var track in (string[])["Monza", "Lemans", "Circuit Of The Americas", "Silverstone", "Silverstone_International", "Silverstone_National", "Silverstonewec", "Daytonarc", "Showroom"]) Directory.CreateDirectory(Path.Combine(Lmu, track));

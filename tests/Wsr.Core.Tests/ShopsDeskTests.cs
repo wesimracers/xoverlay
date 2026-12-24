@@ -76,8 +76,11 @@ public sealed class ShopsDeskTests : IDisposable
         _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass(30);
         Assert.Empty(_stage.InPlace);
         Assert.Empty(_stage.Told);
-        // Switched on again it also takes what has come meanwhile.
-        Assert.Single(_stage.Set(sort: true).Pass().InPlace);
+        // Switched on again: what has come meanwhile may be the downloads of a year. It is old, until he asks for it.
+        Assert.Empty(_stage.Set(sort: true).Pass(30).InPlace);
+        Assert.Single(_stage.Download("VRS_296GT3_Spa_R1.sto", ShopStage.Sto(2)).Pass().InPlace);
+        _stage.Desk.SortOldOnes();
+        Assert.Equal(2, _stage.Pass().InPlace.Count);
     }
 
     [Fact]
@@ -218,7 +221,7 @@ public sealed class ShopsDeskTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_stage.Setups, "tomorrowgt3evo"));
         _stage.Set(sort: false);
         Meet("tomorrowgt3evo", "Future GT3");
-        _stage.Set(sort: true).Download(file, ShopStage.Sto(1)).Pass(300);
+        _stage.Set(sort: true).Pass(5).Download(file, ShopStage.Sto(1)).Pass(300);
         Assert.Empty(_stage.InPlace);                  // while everything was off nobody has looked at the session
         _stage.Desk.Leave(_stage.View.Waiting[0].Id);
 

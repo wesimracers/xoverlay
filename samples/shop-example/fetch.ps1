@@ -1,4 +1,4 @@
-# A complete small add-on for wesimracers, to see how one works. It fetches from no shop: it takes the
+﻿# A complete small add-on for wesimracers, to see how one works. It fetches from no shop: it takes the
 # setups of the last two weeks out of a folder on this PC. The description is in docs/SHOPS.md.
 
 # Write your folder here before you allow this add-on in the app.

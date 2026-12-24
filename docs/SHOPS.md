@@ -58,7 +58,7 @@ cars: the cars I have setups of, with the folder names of iRacing. tracks: where
 login: missing when shop.json does not ask for it or when I have not entered it.
 
 WHAT IT GIVES BACK
-Files in "folder" that end with .sto, .blap or .olap (iRacing), .svm (Le Mans Ultimate), or .zip with such files inside. One file has at most 4 MB. Everything else is ignored.
+Files in "folder" that end with .sto, .blap or .olap (iRacing), .svm (Le Mans Ultimate), or .zip with such files inside. One file has at most 4 MB, and all together at most 2,000 files and 120 MB. Everything else is ignored.
 The app reads out of the file names which car and track they are for, and asks me when it is not sure. If the program knows more, it also writes "files.json" into the same folder. Only "file" is needed in an entry:
 [
   {
@@ -88,6 +88,7 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $job = [Console]::In.ReadToEnd() | ConvertFrom-Json
 Give every Invoke-WebRequest the switch -UseBasicParsing. Without it Windows asks a question that nobody can answer.
+Write only plain ASCII letters into a .ps1 file, or save it as "UTF-8 with BOM": Windows PowerShell reads an "é" wrongly otherwise. Folders of mine come from $env:USERPROFILE and the like.
 
 WHAT I WANT FROM YOU
 All files of the folder, complete, and what you are not sure about. I will try it with: wesimracers.exe --try-shop "C:\path\to\the\folder"

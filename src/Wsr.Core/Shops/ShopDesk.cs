@@ -90,12 +90,14 @@ public sealed partial class ShopDesk : IDisposable
     /// <summary>The driver says whether he wants his downloads sorted.</summary>
     internal void Sort(SortWish wish)
     {
+        var wasOff = _wish == SortWish.No;
         _wish = wish;
-        // What has arrived while it was not wanted.
         _lookAt = Clock;
         Do(() =>
         {
             (_book.Wish, _book.Offered, _offered) = (wish, 0, 0);
+            // What has come while it was not wanted is old, like everything on the first day.
+            if (wasOff) _book.Seen = null;
             Save();
         });
     }
