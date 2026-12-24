@@ -21,6 +21,9 @@ internal interface IAppService : IDisposable
 
     ServiceState State { get; }
 
+    /// <summary>Title of its page in the settings, for a click on its state on Home.</summary>
+    string Page => Name;
+
     /// <summary>New settings, on the window thread. Starts, stops or adapts; must return quickly.</summary>
     void Apply(AppSettings settings);
 

@@ -73,6 +73,8 @@ internal sealed class FakeSocket : ILiveSocket
     public int CloseCode { get; private set; }
     public string CloseReason { get; private set; } = "";
     public bool Disposed { get; private set; }
+    /// <summary>Hung up without a goodbye.</summary>
+    public bool Dropped { get; private set; }
 
     public void Arrive(string text) => _arriving.Writer.TryWrite(new LiveMessage(LiveMessageKind.Text, Encoding.UTF8.GetBytes(text)));
 
@@ -106,5 +108,11 @@ internal sealed class FakeSocket : ILiveSocket
         Disposed = true;
         _arriving.Writer.TryWrite(new LiveMessage(LiveMessageKind.Closed, default));
         return default;
+    }
+
+    public ValueTask DropAsync()
+    {
+        Dropped = true;
+        return DisposeAsync();
     }
 }
