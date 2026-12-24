@@ -60,15 +60,23 @@ public sealed class StrategyPlannerTests
     }
 
     [Fact]
-    public void In_a_race_of_a_whole_day_it_plans_as_far_as_anybody_can_see()
+    public void In_a_race_of_a_whole_day_one_good_stint_follows_the_other_up_to_the_flag()
     {
         var problem = new StintProblem { Laps = 800, Range = 20, Full = 32, Age = 5, Lane = 30, FillLap = 1.3f, FourTyres = 20, Fade = 0.06f, Weight = 0.07f, Warming = 0.6f };
         var planner = new StrategyPlanner();
         planner.Solve(problem, 0);
         var stops = new Stop[64];
         var count = planner.Best(0, -1, problem.Laps, stops);
-        Assert.InRange(count, 9, 12);
-        Assert.All(stops[..(count - 1)], stop => Assert.InRange(stop.Range, 25, 32));
-        Assert.True(float.IsFinite(problem.CostOf(stops.AsSpan(0, count), 300)));
+        // The best stint is a little shorter than the tank allows.
+        var (laps, _) = problem.BestStint();
+        Assert.InRange(laps, 24, 30);
+        Assert.InRange(count, 780 / 32, 780 / 24);
+        for (var i = 1; i < count; i++) Assert.InRange(stops[i].After - stops[i - 1].After, laps - 2, laps + 2);
+        Assert.InRange(stops[count - 1].After + stops[count - 1].Range, 800, 802);
+        // Three laps too early cost a share of a stop, not a whole one: how it fits at the end nobody knows today.
+        var (cost, early) = (problem.CostOf(stops.AsSpan(0, count), 800), stops[0].After - 3);
+        count = planner.Best(0, early, problem.Laps, stops);
+        Assert.Equal(early, stops[0].After);
+        Assert.InRange(problem.CostOf(stops.AsSpan(0, count), 800) - cost, 1, 20);
     }
 }

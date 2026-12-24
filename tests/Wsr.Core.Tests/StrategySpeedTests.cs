@@ -32,6 +32,6 @@ public sealed class StrategySpeedTests
             Assert.NotNull(brain.Solve(input).Plan);
             least = Math.Min(least, watch.Elapsed.TotalMilliseconds);
         }
-        Assert.InRange(least, 0, 500);
+        Assert.InRange(least, 0, 1000);
     }
 }

@@ -41,7 +41,7 @@ internal sealed class StrategyPits(RaceState race)
     /// </summary>
     private const float StartAndLeave = 1.3f, UsualDrive = 30, BrakeAndLaunch = 2, UsualWayIn = 2.2f, UsualWayOut = 4.1f, UsualRoad = 7;
     /// <summary>A stop that took longer had another reason than fuel and tyres.</summary>
-    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, LastTyre = 6;
+    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, LastTyre = 6, TellsApart = 5;
     private const int Kept = 200, KnownFrom = 2;
 
     private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
@@ -254,8 +254,9 @@ internal sealed class StrategyPits(RaceState race)
         if (isSeen && stop.NewTyres && wheels is 0 or > 2 && race.Info.PitTimes is null && work - fuel is var idle and > -2)
         {
             var (beside, after) = (MathF.Abs(idle - Math.Max(0, now.FourTyres - fuel)), MathF.Abs(idle - now.FourTyres));
-            now = now with { Together = beside < after };
-            if (Math.Min(beside, after) > 2 && idle is > 3 and < 60) now = now with { FourTyres = now.Together ? fuel + idle : idle };
+            // With hardly any fuel both ways take as long.
+            if (Math.Min(fuel, now.FourTyres) > TellsApart) now = now with { Together = beside < after };
+            if ((now.Together ? beside : after) > 2 && idle is > 3 and < 60) now = now with { FourTyres = now.Together ? fuel + idle : idle };
         }
         else if (!measured && !isSeen) return;
         // What is left over is his own: stopping on the marks, waking up when the crew is done. Half of it comes from what was known before.

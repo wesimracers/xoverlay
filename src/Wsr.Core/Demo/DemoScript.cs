@@ -34,6 +34,8 @@ public sealed record DemoScript
     /// <summary>Lap-to-lap spread of the drivers as a share of the lap time.</summary>
     public float Noise { get; init; } = 0.004f;
     public float FuelAtStart { get; init; } = 1f;
+    /// <summary>Every car starts with up to this share less, so that not all of them stop on the same lap. 0 = all alike, as in most real races.</summary>
+    public float FuelSpread { get; init; } = 0.28f;
     /// <summary>Whose rules iRacing says are used for stops.</summary>
     public string SeriesTag { get; init; } = "IMSA";
     /// <summary>The crews change tyres while the fuel flows, as in iRacing's IMSA series. False = afterwards.</summary>

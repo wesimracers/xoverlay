@@ -83,7 +83,7 @@ internal sealed partial class StrategyBrain
     private (int First, int Last) WindowOf(Idea plan, List<Idea> normal)
     {
         if (plan.First < 0) return (0, 0);
-        var costs = (plan.Save > 0 ? _saved : normal).Where(idea => idea.Likely.Length == plan.Likely.Length).ToDictionary(idea => idea.First, idea => idea.Bare);
+        var costs = (plan.Save > 0 ? _saved : normal).Where(idea => HasAsMany(idea, plan.Likely.Length)).ToDictionary(idea => idea.First, idea => idea.Bare);
         if (costs.Count == 0) return (_in.Lap + plan.First, _in.Lap + plan.First);
         var (first, least) = costs.MinBy(pair => pair.Value);
         var last = first;
@@ -171,11 +171,12 @@ internal sealed partial class StrategyBrain
 
     /// <summary>
     /// Before the race: A the best, B the best with another number of stops, C with other tyres. In the race the letter stays with its
-    /// idea: as many stops as agreed, those made already with the laps on which they were made.
+    /// idea: as many stops as agreed, those made already with the laps on which they were made. Nobody agrees on thirty stops.
     /// </summary>
     private List<(char, StopOption)> LettersOf(List<Idea> normal, Idea plan, StopOption chosen, List<StopOption> options)
     {
         var letters = new List<(char, StopOption)>();
+        if (!_worlds[0].Planner.Counted) return letters;
         if (_in.IsAhead)
         {
             letters.Add(('A', chosen));

@@ -42,6 +42,12 @@ internal sealed record StintProblem
     public float Waiting { get; init; }
     public float WaitingMost { get; init; }
 
+    /// <summary>
+    /// Laps that are worked out one by one. In a race of a day nobody knows today how it fits at its end, so behind them there are no whole
+    /// stops to win or lose: one best stint follows the other.
+    /// </summary>
+    public const int Horizon = 300;
+
     /// <summary>A tyre past its life costs a second at once and then more with every lap.</summary>
     private const float WornOut = 1, WornMore = 0.15f, WornMost = 4;
 
@@ -61,11 +67,39 @@ internal sealed record StintProblem
         return Lane + (Together ? Math.Max(fuel, change) : fuel + change);
     }
 
+    /// <summary>The stint that costs least per lap when one follows the other, and what a lap of it costs on average, its stop included.</summary>
+    public (int Laps, float PerLap) BestStint()
+    {
+        var (best, least, tyres) = (1, float.PositiveInfinity, 0f);
+        for (var laps = 1; laps <= Full; laps++)
+        {
+            tyres += AgeCost(laps - 1, true);
+            var perLap = (StopCost(laps, true) + tyres + (Weight * laps * laps / 2)) / laps;
+            if (perLap < least) (best, least) = (laps, perLap);
+        }
+        return (best, least);
+    }
+
+    /// <summary>
+    /// What tank and tyres are still good for at the horizon, with so many laps to come behind it: he drives on as long as a lap costs less than
+    /// one of a new stint does on average. Gives the laps until the next stop, and the seconds won.
+    /// </summary>
+    public (int Laps, float Cost) AtTheHorizon(int range, int age, int rest, float perLap)
+    {
+        var (laps, least, cost) = (0, 0f, 0f);
+        for (var lap = 0; lap < Math.Min(range, rest); lap++)
+        {
+            cost += AgeCost(age + lap, true) + (Weight * (range - lap - 0.5f)) - perLap;
+            if (cost < least) (laps, least) = (lap + 1, cost);
+        }
+        return (laps, least);
+    }
+
     /// <summary>Seconds of the whole plan; infinite when the tank runs dry on the way.</summary>
     public float CostOf(ReadOnlySpan<Stop> stops, int laps)
     {
-        var (cost, range, age, isNew, kind, next) = (0f, Range, Age, false, 0, 0);
-        for (var lap = 0; lap < laps; lap++)
+        var (cost, range, age, isNew, kind, next, seen) = (0f, Range, Age, false, 0, 0, Math.Min(laps, Horizon));
+        for (var lap = 0; lap < seen; lap++)
         {
             while (next < stops.Length && stops[next].After == lap)
             {
@@ -78,6 +112,7 @@ internal sealed record StintProblem
             cost += AgeCost(age, isNew) + LoadCost(lap, range, kind);
             (range, age) = (range - 1, age + 1);
         }
+        if (laps > seen) cost += AtTheHorizon(range, age, laps - seen, BestStint().PerLap).Cost;
         return stops.Length > 0 && Waiting > 0 ? cost - (WaitingMost * (1 - MathF.Exp(-stops[0].After * Waiting / WaitingMost))) : cost;
     }
 }
@@ -91,8 +126,6 @@ internal sealed class StrategyPlanner
 {
     /// <summary>Plans with a fixed number of stops are worked out up to this many; in longer races only the best one.</summary>
     public const int MostCounted = 5;
-    /// <summary>Laps looked ahead. Beyond them, every lap still in the tank is worth its share of a stop.</summary>
-    private const int Horizon = 300;
     private const int OldestTyre = 90;
     private const ushort StopNow = 1 << 15;
     /// <summary>Seconds from every state to the flag: when the next lap is driven without a stop, one lap later, and when the better of both is done.</summary>
@@ -103,6 +136,7 @@ internal sealed class StrategyPlanner
     private ushort[] _what = [];
     private StintProblem _problem = new();
     private int _laps, _shorter, _full, _ages, _kinds, _counts, _size;
+    private (int Laps, float PerLap) _stint;
 
     /// <summary>Every number of stops has its own best way.</summary>
     public bool Counted { get; private set; }
@@ -111,11 +145,11 @@ internal sealed class StrategyPlanner
     /// <param name="shorter">The race may also be up to so many laps shorter: <see cref="Best"/> can be asked for that too. What a kind of tyre costs lap by lap is then as many laps off.</param>
     public void Solve(StintProblem problem, int counts, int shorter = 0)
     {
-        (_problem, _shorter, _laps) = (problem, shorter, Math.Min(problem.Laps, Horizon));
+        (_problem, _shorter, _laps) = (problem, shorter, Math.Min(problem.Laps, StintProblem.Horizon));
         _full = Math.Max(1, Math.Max(problem.Full, problem.Range));
         _ages = Math.Min(problem.Age + _laps, OldestTyre) + 1;
         _kinds = problem.OnOther is null ? 1 : 2;
-        (Counted, _counts) = (counts > 0, Math.Max(1, counts + 1));
+        (Counted, _counts, _stint) = (counts > 0, Math.Max(1, counts + 1), problem.BestStint());
         _size = _counts * _kinds * (_full + 1) * _ages;
         if (_now.Length < _size) (_drive, _next, _now) = (new float[_size], new float[_size], new float[_size]);
         if (_what.Length < _size * _laps) _what = new ushort[_size * _laps];
@@ -133,11 +167,11 @@ internal sealed class StrategyPlanner
 
     private void AtTheEnd()
     {
-        var rest = _problem.Laps - _laps;
-        var share = rest > 0 ? _problem.StopCost(_problem.Full, true) / Math.Max(1, _problem.Full) : 0;
-        for (var count = 0; count < _counts; count++)
-            for (var kind = 0; kind < _kinds; kind++)
-                for (var range = 0; range <= _full; range++) _now.AsSpan(At(count, kind, range), _ages).Fill(count > 0 ? float.PositiveInfinity : -share * Math.Min(range, rest));
+        // A stop that was not needed makes another plan.
+        _now.AsSpan(At(1, 0, 0), At(_counts, 0, 0) - At(1, 0, 0)).Fill(float.PositiveInfinity);
+        for (var kind = 0; kind < _kinds; kind++)
+            for (var range = 0; range <= _full; range++)
+                for (var age = 0; age < _ages; age++) _now[At(0, kind, range) + age] = _problem.AtTheHorizon(range, age, _problem.Laps - _laps, _stint.PerLap).Cost;
     }
 
     /// <summary>
@@ -246,6 +280,7 @@ internal sealed class StrategyPlanner
     /// <param name="exact">What to do at the first stop, null = the best.</param>
     public int Best(int count, int first, int laps, Span<Stop> stops, (int Range, int Tyres)? exact = null)
     {
+        var all = laps;
         laps = Math.Min(laps, _laps);
         var (kind, range, age, written) = (0, Math.Min(_problem.Range, _full), Math.Min(_problem.Age, _ages - 1), 0);
         if (!Counted) count = 0;
@@ -264,6 +299,11 @@ internal sealed class StrategyPlanner
             }
             if (range == 0) return -1;
             (range, age) = (range - 1, Math.Min(age + 1, _ages - 1));
+        }
+        for (var lap = laps + _problem.AtTheHorizon(range, age, all - laps, _stint.PerLap).Laps; lap < all; lap += _stint.Laps)
+        {
+            if (written == stops.Length) return -1;
+            stops[written++] = new Stop(lap, Math.Min(_stint.Laps, all - lap), 0);
         }
         return (first >= 0 && written == 0) || (Counted && count > 0) ? -1 : written;
     }

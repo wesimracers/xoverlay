@@ -48,12 +48,12 @@ public sealed class StrategyPitsTests
         Assert.Same(told, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90, told: told)).Crew);
     }
 
-    /// <summary>The player stops for 40 litres in 20 seconds and four tyres in 24. iRacing takes tyres off the list of wishes when the crew begins with them, and the fuel when it is in.</summary>
+    /// <summary>The player stops for 40 litres in 20 seconds, or for as many as are said, and four tyres in 24. iRacing takes tyres off the list of wishes when the crew begins with them, and the fuel when it is in.</summary>
     /// <param name="together">The crew works on the tyres while the fuel runs in.</param>
     /// <param name="late">Seconds he stands longer than the work takes.</param>
-    private static void Stop(LapsStage stage, bool together, double late = 2)
+    private static void Stop(LapsStage stage, bool together, double late = 2, double filling = 20)
     {
-        const double filling = 20, tyres = 24;
+        const double tyres = 24;
         var (work, began) = (together ? tyres : filling + tyres, double.NaN);
         stage.Known = KnownFacts.PitRequest;
         stage.Cockpit = player =>
@@ -86,6 +86,21 @@ public sealed class StrategyPitsTests
         Assert.Equal(together ? 26 : 46, pits.Stand(new StopWork(40, 0, 4)), 2.5f);
         // Another series has other rules.
         Assert.Equal(20, Crew(Stage(Sim.IRacing, "NEC", "porsche963gtp", 90, notes)).Crew.FourTyres);
+    }
+
+    [Theory]
+    [InlineData("IMSA", 0)]
+    [InlineData("IMSA", 2)]     // four litres
+    [InlineData("", 2)]
+    public void A_stop_with_hardly_any_fuel_does_not_tell_whether_both_go_together(string tag, double filling)
+    {
+        var notes = new Notebook();
+        var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
+        stage.RunTo(2.5);
+        Stop(stage, together: tag.Length > 0, filling: filling);
+        var pits = Crew(Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes));
+        Assert.Equal(tag.Length > 0, pits.Crew.TyresBesideFuel);
+        Assert.Equal(24, pits.Crew.FourTyres, 2.5f);
     }
 
     [Fact]

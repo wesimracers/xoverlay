@@ -39,7 +39,8 @@ internal sealed class StrategyFilm
     {
         _obeys = obeys;
         if (script is null) return;
-        // As in the real game: four tyres take 20 s, and the crew needs a moment to begin and to end.
+        // As in the real games: everybody starts with a full tank. In iRacing four tyres take 20 s, and the crew needs a moment to begin and to end.
+        script = script with { FuelSpread = 0 };
         if (script.Sim == Sim.IRacing) script = script with { TyreSeconds = 20, SeriesTag = script.TyresBesideFuel ? "IMSA" : "", Plants = [.. script.Plants, new Plant(PlantKind.LateLaunch, 0, float.MaxValue, Strength: 1.3f)] };
         _script = script;
         (Player, RaceSeconds, CarCount) = (script.Player, script.RaceSeconds, script.Field.Sum(group => group.Cars));
@@ -54,6 +55,7 @@ internal sealed class StrategyFilm
             "two" => DemoScript.Dry with { RaceSeconds = 6000 },
             "together" => DemoScript.Dry with { RaceSeconds = 6000, TyresBesideFuel = true },
             "long" => DemoScript.Dry with { RaceSeconds = 9600 },
+            "day" => DemoScript.Dry with { RaceSeconds = 86400 },
             "busy" => DemoScript.Busy,
             "traffic" => DemoScript.Busy with { RaceSeconds = 5400, PassCost = [0.4f, 0.1f, 0.3f, 0, 0.2f] },
             "drying" => DemoScript.Drying,

@@ -34,6 +34,8 @@ internal sealed partial class StrategyBrain
 
     private readonly List<StrategyPlanner> _planners = [];
     private readonly Draw[] _draws = new Draw[Draws];
+    /// <summary>Room for the stops of a race of a day with stints of ten minutes.</summary>
+    private readonly Stop[] _buffer = new Stop[150];
     private StrategyInput _in = new();
     private World[] _worlds = [];
     private readonly Dictionary<int, RejoinForecast[]> _exits = [];
@@ -263,17 +265,16 @@ internal sealed partial class StrategyBrain
     /// <summary>One plan in every world. Null when it cannot be done in the likeliest.</summary>
     private Idea? Make(World[] worlds, int count, int first, float save, (int, int)? exact = null)
     {
-        var buffer = new Stop[64];
         var stops = new Stop[worlds.Length][];
         var cost = 0f;
         for (var i = 0; i < worlds.Length; i++)
         {
             var (planner, problem, laps, chance) = worlds[i];
-            var found = first >= laps ? 0 : planner.Best(count, first, laps, buffer, exact);
+            var found = first >= laps ? 0 : planner.Best(count, first, laps, _buffer, exact);
             if (found < 0 && i == 0) return null;
             // A lap more can cost a stop more.
-            if (found < 0) found = planner.Best(count + 1, first, laps, buffer, exact);
-            stops[i] = buffer[..Math.Max(0, found)];
+            if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
+            stops[i] = _buffer[..Math.Max(0, found)];
             cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
         }
         var bare = cost;
@@ -291,6 +292,9 @@ internal sealed partial class StrategyBrain
 
     /// <summary>The same idea: as many stops, on the same kinds of tyres. On which lap is a detail.</summary>
     private static bool IsSame(Idea one, Idea other) => one.Likely.Length == other.Likely.Length && KindsOn(one).SequenceEqual(KindsOn(other));
+
+    /// <summary>In a race of a day the number of stops is no idea of its own: it follows from the stints.</summary>
+    private bool HasAsMany(Idea idea, int stops) => idea.Likely.Length == stops || (!_worlds[0].Planner.Counted && idea.Likely.Length > 0 && stops > 0);
 
     private static int[] KindsOn(Idea idea)
     {
@@ -351,7 +355,7 @@ internal sealed partial class StrategyBrain
         if (_in.Standing is not { } standing) return best;
         // A lap that is just out of reach for the tank: the same idea on the next possible one is no other plan. When he has stayed out on it, the best of the laps that are left counts.
         var first = standing.Length == 0 ? -1 : standing[0].Lap - _in.Lap;
-        var same = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => idea.Likely.Length == standing.Length);
+        var same = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => HasAsMany(idea, standing.Length));
         var old = standing.Length > 0 && first < 0 ? Cheapest(same) : same.MinBy(idea => Math.Abs(idea.First - first));
         if (old is null || !(old.Cost < 1e6f)) return best;
         if (old.Cost - best.Cost > WorthChanging && Better(Sample(best), Sample(old)) >= SureEnough) return best;

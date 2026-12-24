@@ -29,14 +29,13 @@ internal sealed partial class StrategyBrain
         if (_exits.TryGetValue(count, out var known)) return known;
         var (_, problem, laps, _) = _worlds[0];
         if (_in.Cars.Length == 0 || laps < 1) return _exits[count] = [];
-        var buffer = new Stop[64];
         var exits = new RejoinForecast[Math.Min(LapsAhead, Math.Min(problem.Range + 1, laps))];
         for (var first = 0; first < exits.Length; first++)
         {
-            var found = _worlds[0].Planner.Best(count, first, laps, buffer);
-            if (found < 0) found = _worlds[0].Planner.Best(count + 1, first, laps, buffer);
+            var found = _worlds[0].Planner.Best(count, first, laps, _buffer);
+            if (found < 0) found = _worlds[0].Planner.Best(count + 1, first, laps, _buffer);
             // Nothing to fill any more: whoever comes in all the same gets a drop.
-            var stop = found > 0 ? buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
+            var stop = found > 0 ? _buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
             // The same work as in the plan.
             if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(planned) };
             exits[first] = ExitAfter(first, problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0));

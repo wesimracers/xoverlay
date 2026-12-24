@@ -167,6 +167,26 @@ public sealed class StrategyRaceTests
         });
     }
 
+    /// <summary>All start with a full tank. He comes in some laps before the others: that costs places on the road. With everybody's stops counted it costs only what it is worth.</summary>
+    [Theory]
+    [InlineData(4800, 0)]     // one stop is enough for all of them
+    [InlineData(6000, 4)]     // now he needs two, and the others still get along with one
+    public void A_stop_costs_places_on_the_road_but_none_with_everybodys_stops_counted_unless_he_needs_one_more(float seconds, int lost)
+    {
+        var (before, after) = ((Place: 0, Net: 0), (Place: 0, Net: 0));
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { RaceSeconds = seconds, FuelSpread = 0 }));
+        simulator.Order(4, 22, 48, TyreKind.Dry);
+        simulator.RunUntil(2700, 1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            var now = (frame.PlayerCar.ClassPosition, race.Strategy.NetPosition);
+            if (frame.PlayerCar.Lap == 21) before = now;
+            if (frame.PlayerCar.Lap == 24) after = now;
+        });
+        Assert.True(after.Place >= before.Place + 3, $"{before} {after}");
+        Assert.True(lost == 0 ? Math.Abs(after.Net - before.Net) <= 1 : after.Net >= before.Net + lost, $"{before} {after}");
+    }
+
     [Fact]
     public void The_energy_of_everybody_tells_when_he_must_stop()
     {

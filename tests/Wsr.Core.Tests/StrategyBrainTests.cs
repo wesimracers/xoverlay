@@ -40,6 +40,21 @@ public sealed class StrategyBrainTests
         Assert.Contains(answer.Plan, answer.Options);
     }
 
+    [Theory]
+    [InlineData(360)]
+    [InlineData(860)]
+    public void In_a_race_of_a_day_the_first_stop_comes_when_the_tank_is_nearly_empty(int laps)
+    {
+        var answer = _brain.Solve(At(3, laps, 27));
+        Assert.InRange(answer.Plan!.Stops[0].Lap, 26, 29);
+        Assert.InRange(answer.Plan.Stops.Count, (laps - 30) / 30, (laps - 30) / 25);
+        Assert.InRange(answer.Plan.Stops[^1].Lap, laps - 31, laps);
+        Assert.All(answer.Options, option => Assert.True(float.IsFinite(option.Cost)));
+        Assert.InRange(answer.Window.First, 22, answer.Plan.Stops[0].Lap);
+        // Before the start nobody agrees on a plan with thirty stops.
+        Assert.Empty(_brain.Solve(At(1, laps, 29) with { IsAhead = true }).Letters);
+    }
+
     [Fact]
     public void The_same_input_gives_the_same_answer_also_when_it_was_stored()
     {

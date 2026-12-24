@@ -10,7 +10,7 @@ namespace Wsr.Lab;
 /// </summary>
 internal sealed class StrategyReport
 {
-    private static readonly double[] Quarters = [0.25, 0.5, 0.75, 0.9];
+    private static readonly double[] Quarters = [0.3, 0.5, 0.75, 0.9];
     /// <summary>Forecasts for gaps look so many laps ahead.</summary>
     private static readonly int[] Ahead = [5, 10];
 

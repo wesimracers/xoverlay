@@ -527,7 +527,7 @@ public sealed partial class RaceSimulator
                 var car = new Car
                 {
                     Index = cars.Count, Class = type, Speed = _track.SpeedOf(type), Pace = 1 + (i * 0.0016f) + (0.0015f * _random.NextSingle()), Thirst = 0.96f + (0.08f * _random.NextSingle()),
-                    Distance = -0.004 * (cars.Count + 1), Fuel = type.Tank * _script.FuelAtStart * (0.72f + (0.28f * _random.NextSingle())), Wet = _script.Weather[0].Wetness >= 4, Patience = 2 + _random.Next(5),
+                    Distance = -0.004 * (cars.Count + 1), Fuel = type.Tank * _script.FuelAtStart * (1 - _script.FuelSpread + (_script.FuelSpread * _random.NextSingle())), Wet = _script.Weather[0].Wetness >= 4, Patience = 2 + _random.Next(5),
                     ShownTread = 1, ShownTemp = 70, Fastest = _track.SpeedOf(type).Max(), LapSeconds = _track.LapTimeOf(type),
                 };
                 cars.Add(car);
