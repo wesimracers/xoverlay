@@ -52,19 +52,6 @@ internal static class ViewSheet
         yield return Draw("Garage, long answer", said with { Text = answer, Clock = now - 90 }, garage: true);
         yield return Draw("Garage, a list", said with { Text = "Two clicks more wing. Then four clean laps.", Steps = steps, Clock = now - 400 }, garage: true);
         yield return Draw("Garage, everything", said with { Text = answer, Proposal = "62 L and four new tyres", Steps = [.. steps, .. steps, .. steps], Proof = ["gap ahead 6.4 s", "tyres tread 82% (3 min old)"] }, garage: true);
-        const string passage = "Heave perch offset sets the preload of the heave spring. More of it raises the front of the car. The heave spring carries the car against the aerodynamic load on both wheels at once: a stiffer one keeps the platform "
-            + "steady at high speed and costs grip over bumps. After every change check the ride height again.";
-        (string, string) better = ("Feels better", "Before"), worse = ("Feels worse", "After"), unsure = ("Next test step", "I cannot tell");
-        yield return Draw("Garage, a question", said with { Text = "Does it push before or after you touch the throttle?", Keys = [better, worse, unsure] }, garage: true);
-        yield return Draw("Garage, how long", said with { Text = "Testing today? How long do you have?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
-        yield return Draw("Garage, what he would try", said with
-        {
-            Text = "In forty-five minutes we can try three changes quickly, or prove one of them. Quick tests?", Proposal = "Quick test, 45 minutes", Title = "WORTH TRYING", Proof = ["the manual's order: rear wing, ride heights"],
-            Keys = [("Feels better", "Quick tests"), ("Feels worse", "One, properly")],
-            Steps = [new("Rear wing", "6", "8", null), new("Front roll bar", "3 (P2)", "2 (P1)", null), new("Third spring, front", "150 N/mm", "130 N/mm", null), new("Brake bias", "54.5%", "54.0%", null), new("Differential preload", "60 Nm", "45 Nm", null)],
-        }, garage: true);
-        yield return Draw("Garage, better or worse", said with { Text = "And? Better, the same or worse than before?", Keys = [("Feels better", "Better"), ("Feels the same", "The same"), ("Feels worse", "Worse"), unsure] }, garage: true);
-        yield return Draw("Garage, from the manual", said with { Text = "That's on page twelve of the manual. The text is on your screen.", Title = "MANUAL, PAGE 12", Passage = passage }, garage: true);
         context.Example = true;
         yield return Draw("Example", EngineerCard.Empty);
 

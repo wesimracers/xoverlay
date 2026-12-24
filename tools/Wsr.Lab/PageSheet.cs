@@ -115,8 +115,6 @@ internal static class PageSheet
         ("after-out", at => After(at, ReviewStage.Out())),
         ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
         ("after-first", at => After(at)),
-        ("after-asked", at => Asked(Open(at, "After the race")).ScrollTo("And my second stop, was it slow?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 1)),
-        ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -217,15 +215,6 @@ internal static class PageSheet
         foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
         app.Extras.Insert(0, memory);
     });
-
-    /// <summary>The engineer has written about the race, has answered one question and thinks about the next.</summary>
-    private static Stage Asked(Stage stage)
-    {
-        stage.App.Missing = "";
-        stage.App.Answers.Add(new("Where did I lose the most against car 10?", "Pace cost you 78 seconds against him, most of it in turn 10. In the pit lane you won 12 back."));
-        stage.App.Answers.Add(new("And my second stop, was it slow?", ""));
-        return stage.Send(default);
-    }
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {
