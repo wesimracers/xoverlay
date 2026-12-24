@@ -42,6 +42,12 @@ public sealed class ChatSettings
     public string YouTubeChannel = "";
     /// <summary>Channel ids. Empty = every channel the bot can read.</summary>
     public List<string> DiscordChannels = [];
+    /// <summary>Answer from the app. Off = it only reads, and asks Twitch only for the right to read.</summary>
+    public bool Replies = true;
+    /// <summary>The mark button also sets a marker in the Twitch recording. Needs a right of its own.</summary>
+    public bool TwitchMarks;
+    /// <summary>Words to hide besides the built-in insults. A star at the end stands for any ending.</summary>
+    public List<string> HiddenWords = [];
     public bool ReadAloud;
     /// <summary>Let the AI suggest or shorten replies. Sends chat text to the AI service.</summary>
     public bool AiHelp;

@@ -98,4 +98,7 @@ public interface ILiveSocket : IAsyncDisposable
     /// <summary>Why the other side closed; 0 and empty when it did not say.</summary>
     int CloseCode { get; }
     string CloseReason { get; }
+
+    /// <summary>Hangs up without a goodbye. Some services take a goodbye as the end of the session and then repeat nothing of what was missed.</summary>
+    ValueTask DropAsync() => DisposeAsync();
 }
