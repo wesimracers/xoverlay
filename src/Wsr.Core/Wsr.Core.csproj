@@ -7,5 +7,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
     <EmbeddedResource Include="Assets/*.ttf;Web/*.html" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Update/update-keys.txt" LogicalName="update-keys.txt" />
   </ItemGroup>
 </Project>
