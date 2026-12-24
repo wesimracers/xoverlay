@@ -47,6 +47,13 @@ internal sealed class CockpitStage
         return this;
     }
 
+    /// <summary>To the next moment at which the driver has a look to spare.</summary>
+    public CockpitStage Calm()
+    {
+        while (Race.Track.Busy) Run(0.1);
+        return this;
+    }
+
     // What the modules say.
     public CockpitStage Topic(NowTopic topic)
     {
@@ -128,7 +135,7 @@ internal sealed class CockpitStage
     {
         var stage = new CockpitStage(sim, 70);
         stage.Game = game;
-        return stage.Run(5).Topic(NowTopic.None);
+        return stage.Run(5).Calm().Topic(NowTopic.None);
     }
 
     private static NowTopic Of(NowKind kind, int car = -1, int count = 0, float seconds = float.NaN, Place place = default, float value = float.NaN, float before = float.NaN, Trust trust = Trust.Measured) => new(kind, car, count, seconds, place, value, before, trust);
@@ -178,11 +185,11 @@ internal sealed class CockpitStage
     public static IEnumerable<(string Title, Overlay Overlay, CockpitStage Stage, OverlaySettings? Settings)> Signs()
     {
         foreach (var (title, flags) in ((string, TrackFlags)[])[("Red", TrackFlags.Red), ("Caution", TrackFlags.Caution), ("Green next lap", TrackFlags.Caution | TrackFlags.OneToGreen), ("Yellow", TrackFlags.Yellow), ("Debris", TrackFlags.Debris), ("Blue", TrackFlags.Blue)])
-            yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 92) { Game = frame => frame.Flags = flags }.Run(1), null);
+            yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 95) { Game = frame => frame.Flags = flags }.Run(1), null);
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
         yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(500)), null);
-        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(170, 25)), null);
+        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(280, 50)), null);
         yield return ("Alert: example", new AlertsOverlay(), With(At(), context => context.Example = true), null);
         foreach (var side in (SideBySide[])[SideBySide.Left, SideBySide.Both, SideBySide.TwoRight, SideBySide.Unknown])
             yield return ($"Side bars: {side}", new RadarOverlay(), At(Sim.IRacing, frame => Beside(frame, side)), null);

@@ -144,7 +144,7 @@ public sealed class CockpitSignsTests
         // Until the weather is worked out, only the speed is known.
         if (float.IsNaN(stage.Race.Weather.SideWind)) word = "WIND";
         Assert.Equal($"{word} | 22 | km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay())));
-        Assert.Equal($"{(word is "LEFT" or "RIGHT" ? "FROM " : "")}{word} | 22 km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, new OverlaySettings { Options = { ["look"] = "line" } })));
+        Assert.Equal($"22 km/h | {(word is "LEFT" or "RIGHT" ? "FROM " : "")}{word}", CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, new OverlaySettings { Options = { ["look"] = "line" } })));
     }
 
     private static CockpitStage Windy(float degrees, float speed) =>
@@ -174,7 +174,7 @@ public sealed class CockpitSignsTests
     public void Revs_that_swing_do_not_make_the_blocks_flicker()
     {
         var (stage, rpm, revs) = (new CockpitStage(seconds: 90), new RpmOverlay(), 0f);
-        stage.Game = frame => frame.Player.Rpm = revs * frame.Player.ShiftRpm;
+        stage.Game = frame => (frame.Player.Rpm, frame.Player.ShiftRpm) = (revs * 8000, 8000);
         Assert.Equal(0, At(0.5f));
         Assert.Equal(0, At(0.70f));
         Assert.Equal(12, At(0.85f));

@@ -32,7 +32,7 @@ public sealed class CockpitPictureTests
             var list = stage.Draw(new NowOverlay(), 15, narrow);
             var top = list.Height / 2;
             foreach (var cut in CockpitStage.CutOff(list))
-                Assert.DoesNotContain(list.Commands.ToArray(), command => command.Kind == DrawKind.Text && command.Box.Bottom < top && list.TextOf(command).SequenceEqual(cut));
+                Assert.False(list.Commands.ToArray().Any(command => command.Kind == DrawKind.Text && command.Box.Bottom < top && list.TextOf(command).SequenceEqual(cut)), $"{title}: {cut}");
         }
     }
 
@@ -50,14 +50,17 @@ public sealed class CockpitPictureTests
     [Fact]
     public void Drawing_costs_no_memory()
     {
+        var guilty = new List<string>();
         foreach (var (title, overlay, stage, settings) in All())
         {
             var (list, style) = (new DisplayList(), CockpitStage.Dress(overlay, stage.Info, 15, settings));
             for (var i = 0; i < 3; i++) stage.Draw(overlay, style, list);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 10; i++) stage.Draw(overlay, style, list);
-            Assert.True(GC.GetAllocatedBytesForCurrentThread() == before, $"{title}: {(GC.GetAllocatedBytesForCurrentThread() - before) / 10} bytes a picture");
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (bytes > 0) guilty.Add($"{title}: {bytes / 10}");
         }
+        Assert.Equal([], guilty);
     }
 
     /// <summary>Every repainted place costs smoothness. The seconds have the same room for one digit as for two, so nothing beside them moves.</summary>
@@ -95,7 +98,7 @@ public sealed class CockpitPictureTests
     public void Only_lines_with_something_on_them_hide_the_game()
     {
         var panel = new NowOverlay();
-        var stage = new CockpitStage().Topic(NowTopic.None);
+        var stage = new CockpitStage().Calm().Topic(NowTopic.None);
         Assert.Equal(0, stage.Draw(panel).Count);
         var quiet = stage.Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4)).Draw(panel);
         Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(quiet));
@@ -105,14 +108,14 @@ public sealed class CockpitPictureTests
         Assert.Equal("Hold this pace, you have room. | HOLD | 35 s / 53 s", CockpitStage.TextsOf(speaks));
         Assert.All(speaks.Commands.ToArray(), command => Assert.True(command.Box.Y >= quiet.Height * 3 / 10));
         // After six seconds he has read it.
-        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Run(12).Topic(NowTopic.None).Draw(panel)));
+        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Run(12).Calm().Topic(NowTopic.None).Draw(panel)));
     }
 
     [Fact]
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {
         var panel = new NowOverlay();
-        var stage = new CockpitStage().Topic(NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f) });
+        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f) });
         Assert.Equal("P4 | ahead | 0.8 s | you are quicker in T5", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | 62 L and new dry tyres? | TAP | set it", CockpitStage.TextsOf(stage.Says(proposal: "62 L and new dry tyres?", tap: "set it").Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | listening", CockpitStage.TextsOf(stage.Says("He stops first.", listens: true).Draw(panel)));

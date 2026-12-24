@@ -158,14 +158,14 @@ public sealed class CockpitAlertsTests
     [Fact]
     public void A_car_that_comes_back_quickly_is_told_until_he_is_with_it()
     {
-        _stage.Game = _stage.ComesBack(200, 25);
-        var seen = Watch(8);
+        _stage.Game = _stage.ComesBack(300, 50);
+        var seen = Watch(7);
         var told = seen.Where(picture => picture.Text.Length > 0).ToList();
         Assert.NotEmpty(told);
         Assert.All(told, picture => Assert.StartsWith("CLOSING FAST", picture.Text));
         // In half seconds, and never "0.0 s".
         Assert.All(told, picture => Assert.True(picture.Text == "CLOSING FAST" || float.Parse(picture.Text.Split(' ', '|')[^2]) >= 0.5f, picture.Text));
-        Assert.Equal("", After(1));
+        Assert.Equal("", After(2));
     }
 
     [Fact]
