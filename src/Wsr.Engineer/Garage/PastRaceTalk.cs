@@ -14,8 +14,8 @@ namespace Wsr.Engineer.Garage;
 
 /// <summary>
 /// Questions about a race of another day, typed and answered on a page. Its recording is played through a race state of its own, which takes
-/// some seconds: then every look-up that works in a race works here too, for any lap, stop and rival. Without a recording the numbers that
-/// were kept have to do. One question at a time.
+/// some seconds, for a race of three hours half a minute: then every look-up that works in a race works here too, for any lap, stop and
+/// rival. Without a recording the numbers that were kept have to do. One question at a time.
 /// </summary>
 public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = null) : IDisposable
 {
@@ -89,12 +89,14 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     private async Task<string> AnswerAsync(Task before, SessionRecord session, string question, RadioSetup setup)
     {
         await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ForceYielding);
-        // Never disposed while somebody may still end it. It has a clock of its own that stops by itself.
-        var stop = new CancellationTokenSource(Patience, _clock);
+        // Never disposed while somebody may still end it.
+        var stop = new CancellationTokenSource(Timeout.InfiniteTimeSpan, _clock);
         _stop = stop;
         try
         {
             if (_open is not { } race || race.Session.Id != session.Id) _open = race = await Task.Run(() => Open(session, setup.Rules, stop.Token), stop.Token).ConfigureAwait(false);
+            // To read a race of many hours again takes its time. Whoever is asked then has to answer soon.
+            stop.CancelAfter(Patience);
             var language = Languages.Parse(setup.Settings.Language);
             var known = race;
             var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All] : [PartOfIt],
