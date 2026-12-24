@@ -26,7 +26,6 @@ public sealed class InputsOverlay : Overlay
         var (theme, pedals) = (style.Theme, context.Race.Pedals);
         var plot = new Box(0, 0, Math.Min(list.Width, MostColumns), list.Height).Inset(style.Unit);
         if (plot.IsEmpty) return;
-        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), theme.Glass);
         list.Fill(plot with { Y = plot.Y + (plot.Height / 2), Height = 1 }, theme.Line);
         Span<byte> throttle = stackalloc byte[plot.Width], brake = stackalloc byte[plot.Width];
         Span<bool> abs = stackalloc bool[plot.Width];
