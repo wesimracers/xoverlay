@@ -165,4 +165,19 @@ public sealed class ChatTextTests
                 Assert.False(Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse || rune.Value is '\uFFFD' or (>= 0x300 and <= 0x36F), $"U+{rune.Value:X}");
         }
     }
+
+    [Theory]
+    [InlineData("\u200B\u200B")]
+    [InlineData("\u0301\u0301\u0301")]
+    [InlineData("  \u3164 ")]
+    public void A_text_that_nobody_can_see_makes_no_empty_line(string text)
+    {
+        var feed = new ChatFeed(Text);
+        Assert.False(feed.Add(new ChatMessage(ChatPlatform.Twitch, "1", "c") { Author = "Mark", Text = text, Spoken = text }));
+        Assert.Empty(feed.Messages);
+        Assert.True(feed.Add(new ChatMessage(ChatPlatform.YouTube, "2", "c") { Author = "Mark", Text = text, Paid = "5 EUR", Kind = ChatKind.Paid }));
+        feed.Add(new ChatMessage(ChatPlatform.Discord, "3", "c") { Author = "Jo", Text = "hello" });
+        feed.Change(ChatPlatform.Discord, "3", text);
+        Assert.Equal(["2"], feed.Messages.Select(message => message.Id));
+    }
 }
