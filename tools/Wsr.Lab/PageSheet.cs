@@ -96,9 +96,10 @@ internal static class PageSheet
         ("before-trouble", at => Before(at, ReviewStage.Practice(), app => app.Extras.Insert(0, new StandInDesk { CheckUp = Trouble }))),
         ("before-nothing", at => Before(at, null, app => app.Status = Calm)),
         ("after", at => After(at, ReviewStage.Race())),
-        ("after-more", at => After(at, ReviewStage.Race()).Click("How it is counted").ScrollTo("All of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("All of them").Click("Every one of them").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -2400))),
+        ("after-more", at => After(at, ReviewStage.Race()).ScrollTo("How it is counted", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("How it is counted").ScrollTo("Every one of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Every one of them")
+            .ScrollTo("All of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("All of them").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -2400))),
         ("after-won", at => After(at, ReviewStage.Won(), ReviewStage.Race() with { Id = "261223-203015", Track = "Circuit de Spa-Francorchamps", At = DateTimeOffset.Now.AddDays(-1) })),
-        ("after-out", at => After(at, ReviewStage.Race() with { End = SessionEnd.Retired, Laps = 45, ClassPlace = 12, Smoothness = null, Calls = [] })),
+        ("after-out", at => After(at, ReviewStage.Out())),
         ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
         ("after-first", at => After(at)),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),

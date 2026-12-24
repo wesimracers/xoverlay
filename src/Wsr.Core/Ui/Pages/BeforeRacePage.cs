@@ -109,7 +109,7 @@ public sealed class BeforeRacePage : Page
         static string WhatToDo(List<Need> open, float lapSeconds)
         {
             var minutes = $"about {MathF.Ceiling(Readiness.MinutesFor(open, lapSeconds)):F0} minutes.";
-            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Small(HowTo(open[0]))} All of it takes {minutes}";
+            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Small(HowTo(open[0]))} In all {minutes}";
         }
     }
 
