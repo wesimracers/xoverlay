@@ -61,8 +61,10 @@ public sealed partial class PitBook
     private readonly (float Share, float Metres)[] _way = new (float, float)[128];
     private readonly (float Place, float Metres)[] _drive = new (float, float)[128];
     private int _wayPoints, _drivePoints;
-    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore;
-    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom;
+    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore, _fuelBegan;
+    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom, _fuelFrom;
+    /// <summary>Litres per second, seen at his own stops today. NaN before.</summary>
+    private float _fillRate;
     private bool _drove, _worked, _spoiled;
     private DriverEntry? _driver;
 
@@ -71,10 +73,13 @@ public sealed partial class PitBook
     /// <summary>The driver's latest stop against the best quarter of his class today. Unknown after one with a repair, a penalty or a change of drivers.</summary>
     public StopLoss Lost { get; private set; } = StopLoss.Unknown;
 
+    /// <summary><see cref="OwnStop.ToBox"/> is measured on a way he has driven before. Else it is taken from the track beside the lane.</summary>
+    internal bool KnowsTheWay => _wayPoints > 0;
+
     private void ForgetMine()
     {
         (Mine, Lost) = (OwnStop.None, StopLoss.Unknown);
-        (_box, _braking, _wayPoints) = (float.NaN, UsualBraking, 0);
+        (_box, _braking, _fillRate, _wayPoints) = (float.NaN, UsualBraking, float.NaN, 0);
         _frameAt = _laneFrom = double.NaN;
     }
 
@@ -114,7 +119,7 @@ public sealed partial class PitBook
         (_laneFrom, _drove, _driver) = (Frame.SessionTime, speed > 3, Info.Driver(me));
         (_metres, _cruise, _brakedAt, _drivePoints) = (0, 0, 0, 0);
         _toBox = _metresIn = _tankBefore = float.NaN;
-        _tyresFrom = _lastPairFrom = double.NaN;
+        _tyresFrom = _lastPairFrom = _fuelFrom = double.NaN;
         _worked = _spoiled = false;
     }
 
@@ -165,6 +170,9 @@ public sealed partial class PitBook
         var begun = BitOperations.PopCount((uint)_changed);
         if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
         if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
+        if ((player.PitRequest & PitService.Fuel) == 0 || !(player.FuelLitres > _tankBefore)) return;
+        if (double.IsNaN(_fuelFrom)) (_fuelFrom, _fuelBegan) = (Frame.SessionTime, player.FuelLitres);
+        else if (Frame.SessionTime - _fuelFrom is > 1 and var seconds) _fillRate = (player.FuelLitres - _fuelBegan) / (float)seconds;
     }
 
     private StopStep StepNow(PlayerSample player)
@@ -184,7 +192,10 @@ public sealed partial class PitBook
         Race.Session.IsRace && (Frame.Known & KnownFacts.PitRequest) != 0 && player.FuelLitres > _tankBefore + 1 && !(player.RepairSeconds > 0) && Race.Fuel.ToAdd == 0
             && (!Race.Energy.Available || Race.Energy.ToAdd == 0) && (player.PitRequest & PitService.AllTyres) == 0 && !(Frame.SessionTime - _lastPairFrom < PairSeconds + 1);
 
-    /// <summary>iRacing: what was ordered, less what is done. Its rules for the series say whether fuel and tyres go together.</summary>
+    /// <summary>
+    /// iRacing: what was ordered, less what is done. Its rules for the series say whether fuel and tyres go together, and how long
+    /// an empty tank takes, whatever its size: 40 seconds in most cars, until he has seen it himself.
+    /// </summary>
     private float WorkLeft(PlayerSample player)
     {
         var repair = float.MaxNumber(0, player.RepairSeconds);
@@ -194,7 +205,7 @@ public sealed partial class PitBook
         {
             var tank = Info.PlayerCar.TankLitres;
             var full = float.MinNumber(tank, _tankBefore + player.PitFuelRequest);
-            fuel = Math.Max(0, full - player.FuelLitres) / (tank / TankSeconds);
+            fuel = Math.Max(0, full - player.FuelLitres) / (_fillRate > 0 ? _fillRate : tank / (Info.Rules.SeriesTag == "NEC" ? 120 : 40));
         }
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;
@@ -203,12 +214,16 @@ public sealed partial class PitBook
         return repair + (together ? Math.Max(fuel, tyres) : fuel + tyres);
     }
 
-    /// <summary>Seconds iRacing takes to fill an empty tank in the classes of endurance races, whatever its size.</summary>
-    private const float TankSeconds = 40;
-
-    /// <summary>Seconds for two tyres in iRacing.</summary>
-    private float PairSeconds =>
-        _driver?.CarPath is { } path && (path.Contains("gt4", StringComparison.OrdinalIgnoreCase) || path.Contains("tcr", StringComparison.OrdinalIgnoreCase)) ? 17.5f : 10;
+    /// <summary>Seconds for two tyres in iRacing. A car that needs longer shows it when the crew goes to the second pair.</summary>
+    private float PairSeconds
+    {
+        get
+        {
+            var path = _driver?.CarPath ?? "";
+            var usual = Info.Rules.SeriesTag == "DTM" ? 3.5f : path.Contains("gt4", StringComparison.OrdinalIgnoreCase) ? 17.5f : path.Contains("tcr", StringComparison.OrdinalIgnoreCase) ? 20 : 10;
+            return float.MaxNumber(usual, (float)(_lastPairFrom - _tyresFrom));
+        }
+    }
 
     /// <summary>
     /// What this stop has cost more than a clean one. A clean one is what a quarter of the class has done today, or the way at the
