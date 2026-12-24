@@ -12,6 +12,8 @@ using Wsr.Engineer.Talk;
 namespace Wsr.App.Host;
 
 /// <summary>What the loop is doing, for the settings screen.</summary>
+/// <param name="Sim">The game that runs, also while it gives no data because the driver is in its menu.</param>
+/// <param name="Connected">It gives data.</param>
 /// <param name="Note">Something worth knowing about the running session, no problem. Usually empty.</param>
 internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "", string Note = "")
 {
@@ -184,7 +186,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 if (Runs(_reader)) return;
                 goto case ReadResult.NoGame;
             case ReadResult.NoGame:
-                Log.Info($"{_reader.Sim} has closed");
+                Log.Info(Runs(_reader) ? $"{_reader.Sim} has no session now" : $"{_reader.Sim} has closed");
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
@@ -227,7 +229,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
-        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
             inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");

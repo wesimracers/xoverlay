@@ -180,7 +180,7 @@
         "rear-slow-bump": { "name": "Rear bump", "balance": "???", "effect": "Slow and fast bump together. Too stiff costs traction out of corners, above all on bumpy tracks." },
         "front-slow-rebound": { "name": "Front rebound", "effect": "Slow and fast rebound together. Stiffer holds the nose down when you accelerate, too stiff lets the front tyres skip." },
         "rear-slow-rebound": { "name": "Rear rebound", "effect": "Slow and fast rebound together. Stiffer is calmer on the brakes, too stiff lets the rear tyres skip." },
-        "brake-pads": { "choices": ["Sprint", "Endurance"], "checked": true, "effect": "The two bite differently as they heat up. Neither wears faster." },
+        "brake-pads": { "choices": ["Sprint", "Endurance"], "higher": "unknown", "checked": true, "effect": "The two bite differently as they heat up. Neither wears faster." },
         "abs traction-control": { "step": 1 }
       },
       "cockpit": ["brake-bias", "abs", "traction-control"],

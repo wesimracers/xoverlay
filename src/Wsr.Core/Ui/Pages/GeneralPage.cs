@@ -82,8 +82,7 @@ public sealed class GeneralPage : Page
             if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
             if (ui.More())
             {
-                if (ui.Row("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", 110, out var place)
-                    && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Ask again"))
+                if (ui.RowButton("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", "Ask again"))
                 {
                     settings.General.FirstRunDone = false;
                     changed = true;

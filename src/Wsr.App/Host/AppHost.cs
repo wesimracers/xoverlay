@@ -229,7 +229,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
-        _tray.Update(look, trouble.Length > 0 ? $"wesimracers: {trouble}" : loop.Connected ? $"wesimracers: {Status.Game}" : "wesimracers: waiting for a game");
+        _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");
     }
 
     private void OpenMenu()
