@@ -357,6 +357,27 @@ internal sealed partial class Blocks
             Put($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
     }
 
+    /// <summary>
+    /// The race in two numbers: the time to the winner of the class (or to the second, for the winner), and where most of it was lost.
+    /// Nothing when too many laps are missing to say so, or when it was lost where a driver can do nothing about it.
+    /// </summary>
+    private void BillAfterTheFlag(int car)
+    {
+        const float much = 0.25f, worthIt = 1;
+        Sheet.Block("bill");
+        if (car < 0 || !HasMe || race.Info.Driver(race.Me) is not { } me) return;
+        if (RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) is not { } bill || !(MathF.Abs(bill.Gap) >= worthIt)) return;
+        if (bill.Gap < 0)
+        {
+            if (race.Frame.PlayerCar.ClassPosition == 1) Put("won_by", -bill.Gap, FactKind.Seconds, 0);
+            return;
+        }
+        var (unseen, most) = (bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen), bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds));
+        if (Math.Max(unseen.MyCount, unseen.TheirCount) > bill.Laps * much || !(most.Seconds >= worthIt) || most.Part is BillPart.LapToLap or BillPart.Yellow or BillPart.NotSeen) return;
+        Put("behind", bill.Gap, FactKind.Seconds, 0);
+        Put($"lost_{WordFor(most.Part)}", most.Seconds, FactKind.Seconds, 0);
+    }
+
     private static string WordFor(BillPart part) => part switch
     {
         BillPart.Pace => "by_pace", BillPart.SlowLaps => "by_slow_laps", BillPart.LapToLap => "on_the_other_laps", BillPart.PitLane => "in_pit_lane", BillPart.InAndOutLaps => "on_in_and_out_laps",

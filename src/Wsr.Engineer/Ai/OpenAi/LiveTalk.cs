@@ -552,16 +552,11 @@ internal sealed class LiveTalk : ILiveVoiceSession
         Emit(new LiveFailed(error));
     }
 
-    /// <summary>
-    /// GPT-Live has no "stop", but it obeys when told. Until it does, its sound is thrown away. What it was already given to say could still
-    /// come, and then in the middle of the next answer: only a new line knows nothing of it.
-    /// </summary>
+    /// <summary>GPT-Live has no "stop", but it obeys when told. Until it does, its sound is thrown away.</summary>
     private void Hush(string order, double now)
     {
-        var owes = _speech.Owes;
-        if (!owes && _speech.IsLoud(now)) _line?.Append("instructions", NextId(), null, order);
+        if (_speech.Owes || _speech.IsLoud(now)) _line?.Append("instructions", NextId(), null, order);
         Remember(driver: false, _speech.Text.Length > 0 ? $"{_speech.Text} (interrupted)" : "");
         _speech.Forget();
-        if (owes && _line is { } line) LoseLine(line, now);
     }
 }

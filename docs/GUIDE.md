@@ -1,0 +1,191 @@
+# Guide
+
+You do not have to read this. Start the app, answer four short questions and drive. Come back when you want to know more.
+
+- [Start](#start)
+- [Reading the numbers](#reading-the-numbers)
+- [Overlays](#overlays)
+- [The engineer](#the-engineer)
+- [Setups](#setups)
+- [Buttons](#buttons)
+- [Before and after a race](#before-and-after-a-race)
+- [Quiet while racing](#quiet-while-racing)
+- [Stream, phone and door](#stream-phone-and-door)
+- [Chat and heart rate](#chat-and-heart-rate)
+- [Sharing a PC](#sharing-a-pc)
+- [When something is wrong](#when-something-is-wrong)
+
+## Start
+
+Download `wesimracers.exe` and start it. It asks whether to install itself for your Windows account; no administrator rights are needed. You can also keep it in a folder, for example on a stick.
+
+| Game | What it needs |
+|---|---|
+| iRacing | Nothing |
+| Le Mans Ultimate | Settings, Gameplay, *Enable Plugins*. Then start LMU again |
+| rFactor 2 | The free plugin `rFactor2SharedMemoryMapPlugin64.dll` in `Bin64\Plugins`. The app says so when it is missing |
+
+Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
+
+**You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
+
+The app lives beside the clock. Click its sign to open the window.
+
+## Reading the numbers
+
+**Grey is normal, colour means something.** A quiet screen is a good screen.
+
+| You see | It means |
+|---|---|
+| `--` | Not known. The app never shows a guess as a fact |
+| `~2.7` | An estimate |
+| Blue `+3.1` | He is a lap behind you |
+| Red `−2.3` | He is a lap ahead of you: let him go |
+| The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
+| `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
+| `!` beside a name | You marked this driver |
+
+**Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
+
+**Standings** counts at the line, as iRacing does. When a car stops or spins, its gap goes on live until it crosses the line again. iRacing's own list still shows the old gap then.
+
+Green and red look the same to you? *Look* has a five-second check and a second set of colours.
+
+## Overlays
+
+*Move overlays on screen* shows all of them with example numbers: drag them, pull a corner to change the size. A click on a name shows what can be changed. Tables have columns you can switch on, move and rename.
+
+| Overlay | It answers |
+|---|---|
+| Relative | Who is near you on the road: fight or let go? |
+| Standings | Where are you in your class, and who decides your race? |
+| Fuel | Do you make it to the finish, and what do you put in? |
+| Info | How long is it still, and how close is a penalty? |
+| Weather | What does the track do, and is it time for other tyres? |
+| Sectors | Where on the lap do you lose time? |
+| Tyres | Are your tyres hot, cold or worn? |
+| Strategy | When do you stop, and where do you come back? |
+| Map | Where is everybody, and where is it wet or slippery? |
+| Engineer | What did he say, and what does he propose? |
+| Now | The one thing that matters in this minute |
+| Alerts | One warning at a time, the most important first |
+| Side bars | Is somebody beside you, or coming up fast behind you? |
+| RPM | When to shift, from the corner of your eye |
+| Delta | Faster or slower than your best lap? |
+| Inputs | Throttle and brake of the last seconds |
+| Wind | Where does the wind push the car? |
+| Chat, Heart rate | What viewers write, and your pulse |
+
+**Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
+
+**Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
+
+**Another layout for another car or game:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
+
+**Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
+
+## The engineer
+
+Give a wheel button the job *Talk to the engineer*. Hold it and speak, let go, hear the answer. A short tap answers his last question with yes.
+
+**Without any key** he works too, with a Windows voice and without internet. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more, and calls what you must know.
+
+**With a key** he understands free speech and thinks along. Paste it on the page *Engineer*; the app sees whose it is.
+
+| Service | Thinks | Listens | Speaks |
+|---|---|---|---|
+| ChatGPT | yes, also with your ChatGPT plan instead of a key | yes | yes |
+| Claude | yes | – | – |
+| Gemini | yes | yes | yes |
+| Grok | yes | yes | yes |
+
+You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
+
+**He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own. "Not this again" switches one kind of call off.
+
+**Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
+
+Good things to try:
+
+- "What if I stop now?" · "Can I skip a stop?" · "When do I catch him?"
+- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds."
+- "Careful from ten incident points." He holds you to your own rules.
+- "What did I miss?" after a stop, "What was that?" after a moment.
+- *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
+
+**In the pits (iRacing):** he proposes fuel and tyres, you press *Yes, do that*, the app sets it, and he says "set" only when the game shows it.
+
+He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
+
+**iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. He never drives, presses buttons or changes the car. Nobody has an official answer, so the choice is yours, and the app asks you once before he speaks. Car numbers instead of names are the careful choice: the switch is on the same page.
+
+## Setups
+
+Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
+
+**A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
+
+**He never calls something better that is not proven.** Too little, too different or too much traffic is told as it is. Laps from another evening count too.
+
+**One corner:** two gears or two braking points in one corner, tested against each other in eight laps.
+
+**Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
+
+**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
+
+He gives no advice on tyre pressures.
+
+## Buttons
+
+Press a button on the page *Buttons* and give it a job: keys for the game, something in this app, a program, a text, the mouse, another profile. Short, long and double presses can do different things.
+
+- **Second jobs:** hold one button, and others get a second job, like Shift on a keyboard.
+- **Profiles** switch by game, by car or by hand.
+- **Worn buttons** that report twice are heard once. Quick turns of a knob are all counted.
+
+A game sees your button too, so take a free one. Nothing is ever sent to a game while you type in another window.
+
+## Before and after a race
+
+**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes two or three plans with letters. The letters stay for the whole race; only the laps move. You can also make rules with yourself, with a cool head.
+
+**After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
+
+**Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
+
+**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: stops, fuel use, plan, incident points.
+
+## Quiet while racing
+
+Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
+
+Questions of Windows about security, passwords and administrator rights are never touched. The list tells you which program asked, so that you can prevent it next time.
+
+## Stream, phone and door
+
+Everything comes from your own PC, nothing goes to the internet.
+
+- **Overlays for OBS:** own pictures with own columns, transparent. *Keep my strategy secret* removes fuel, stops and plans, because rivals may be watching.
+- **Garage cover:** hides your setup from viewers while the garage is open, and whenever the app is not sure.
+- **Pit wall:** several overlays on a phone or tablet. Scan the code. It can only look.
+- **Door sign:** an old phone on your door shows *Racing, free at about 21:48*, or *Short break in 9 min* before a stop.
+
+## Chat and heart rate
+
+Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI.
+
+The pulse comes from the app Pulsoid.
+
+## Sharing a PC
+
+Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+
+## When something is wrong
+
+- **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
+- **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
+- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or press *Save the last minute*. Then the moment can be looked at.
+- **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
+
+Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.
