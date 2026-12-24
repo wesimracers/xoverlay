@@ -60,7 +60,7 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     {
         var (buttons, chatOff) = (settings.Buttons, settings.Chat is { Twitch: false, YouTube: false, Discord: false });
         // The active profile changes with a button press while driving. That alone must not let go of what is held.
-        var content = JsonSerializer.SerializeToUtf8Bytes(new ButtonSettings { On = buttons.On, Profiles = buttons.Profiles, Devices = buttons.Devices, Always = buttons.Always, TapMilliseconds = buttons.TapMilliseconds }, SettingsJson.Default.ButtonSettings);
+        var content = JsonSerializer.SerializeToUtf8Bytes(new ButtonSettings { On = buttons.On, Profiles = buttons.Profiles, Devices = buttons.Devices, Always = buttons.Always, TapMilliseconds = buttons.TapMilliseconds, LongPressMilliseconds = buttons.LongPressMilliseconds }, SettingsJson.Default.ButtonSettings);
         var before = _settings.ActiveProfile;
         _settings = buttons;
         if (content.AsSpan().SequenceEqual(_applied) && chatOff == _chatOff)

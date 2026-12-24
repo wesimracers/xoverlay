@@ -302,7 +302,7 @@ public sealed partial class ButtonsPage : Page
     private void DrawJob(Box box, Mapping line, Rgba color)
     {
         var x = box.X;
-        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.Release => "let go", _ => "" };
+        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.DoublePress => "pressed twice", Trigger.Release => "let go", _ => "" };
         var icon = _ui.Px(18);
         _ui.List.Shape(new Box(x, box.Y + ((box.Height - icon) / 2), icon, icon), IconOf(line.Action), color == UiTheme.Off ? UiTheme.Off : UiTheme.Soft);
         x += icon + _ui.Px(10);
