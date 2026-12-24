@@ -169,7 +169,7 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
-    /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race: nobody can know then.</summary>
+    /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race and while the track changes: nobody can know then.</summary>
     public IReadOnlyList<float> PlaceChances { get; private set; } = [];
     /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
     public float LitreWorth { get; private set; } = float.NaN;

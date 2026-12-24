@@ -120,7 +120,7 @@ internal sealed partial class StrategyBrain
         var rivals = _in.Cars.Where(car => !float.IsNaN(car.NetGap)).ToArray();
         var places = new float[ideas.Count];
         var laps = Math.Max(1, _worlds[0].Laps + 1 - _in.Share);
-        chances = _in.Gone >= 0.25f ? new float[rivals.Length + 1] : [];
+        chances = _in.Gone >= 0.25f && !_in.IsChanging ? new float[rivals.Length + 1] : [];
         // Two cars together spread like their gap does.
         var spread = StrategyGap.Spread(StrategyClass.Of(_in.ClassName), laps) * 1.2f * _in.Pace / 100 / MathF.Sqrt(2);
         var (holds, accident) = (laps * 0.9f / (1 + (laps / 60)), 1 - MathF.Exp(-Trouble * laps));
