@@ -6,8 +6,8 @@ permissions: {}
 jobs:
   far:
     runs-on: windows-latest
-    timeout-minutes: 41
-    strategy: { fail-fast: false, matrix: { case: ["iracing-1","lmu-2"] } }
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { case: ["iracing-11","lmu-12","rf2-13","iracing-14"] } }
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
