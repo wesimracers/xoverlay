@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "ViewsPlace" 2>&1 | grep -vE "^\[xUnit|^\s+at (Xunit|System|Microsoft)|^$|^ *Stack Trace|Error Message:" | grep -vE "^  Passed " | cut -c1-1800 | head -260
+mkdir -p out; rm -rf out/*; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --nologo -v q --logger "console;verbosity=normal" > out/log.txt 2>&1; grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 out/log.txt | cut -c1-600 | head -40
