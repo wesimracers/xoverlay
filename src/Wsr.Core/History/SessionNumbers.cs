@@ -2,7 +2,6 @@ using System.Text.Json;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Util;
 
@@ -104,7 +103,7 @@ internal sealed record SessionNumbers
             var lane = 0f;
             foreach (var stop in race.Pits[car].Stops) lane += stop.LaneSeconds;
             var known = race.Pits[car].Count;
-            rivals.Add(new RivalNumbers(driver.CarNumber, Nameless.IsTeam(race.Info, driver.CarName) ? "" : driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, known, known < 0 ? float.NaN : lane));
+            rivals.Add(new RivalNumbers(driver.CarNumber, driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, known, known < 0 ? float.NaN : lane));
         }
         return rivals;
     }
@@ -137,7 +136,7 @@ internal sealed record SessionNumbers
         json.WriteString("gameVersion", Info.GameBuild);
         json.WriteString("kind", Session.Kind.ToString());
         json.WriteString("track", Session.Track);
-        json.WriteString("car", Nameless.IsTeam(Info, Session.Car) ? Session.Class : Session.Car);
+        json.WriteString("car", Session.Car);
         json.WriteString("class", Session.Class);
         if (Setup.Length > 0) json.WriteString("setup", Setup);
         json.WriteBoolean("fixedSetup", Info.Rules.FixedSetup);
@@ -223,7 +222,7 @@ internal sealed record SessionNumbers
         List(json, "classRivals", Rivals, rival =>
         {
             json.WriteString("number", rival.Number);
-            if (rival.Car.Length > 0) json.WriteString("car", rival.Car);
+            json.WriteString("car", rival.Car);
             json.WriteNumber("place", rival.Place);
             json.WriteNumber("laps", rival.Laps);
             Known(json, "bestSeconds", rival.BestLap);
