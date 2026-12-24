@@ -15,9 +15,9 @@ internal static class ManualReport
     /// <summary>What the headings of a setting contain. The first part of an id that fits counts.</summary>
     private static readonly (string Id, string[] Headings)[] Places =
     [
-        ("-bar", ["ARB", "ANTI-ROLL"]), ("traction-control", ["TRACTION", "TC "]), ("abs", ["ABS", "ANTI-LOCK"]), ("stability-control", ["DSC", "ABS", "TRACTION", "ESC"]),
-        ("bump-gap", ["BUMP RUBBER"]), ("bump", ["COMP", "BUMP"]), ("rebound", ["REBOUND", "RBD"]), ("throttle-shape", ["THROTTLE", "RED ROTARY"]), ("engine-map", ["ENGINE MAP", "FDS"]),
-        ("power-steering", ["POWER STEERING", "EPAS"]), ("brake-bias", ["BRAKE PRESSURE BIAS", "BRAKE BIAS"]), ("master-cylinder", ["MASTER CYL"]),
+        ("-bar", ["ARB", "ANTI-ROLL"]), ("traction-control", ["TRACTION", "TC "]), ("abs", ["ABS", "ANTI-LOCK"]), ("stability-control", ["DSC", "ABS", "TRACTION", "ESC"]), ("bump-gap", ["BUMP RUBBER"]),
+        ("bump", ["COMP", "BUMP"]), ("rebound", ["REBOUND", "RBD"]), ("throttle-shape", ["THROTTLE", "RED ROTARY"]), ("engine-map", ["ENGINE MAP", "FDS"]), ("power-steering", ["POWER STEERING", "EPAS"]),
+        ("brake-bias", ["BRAKE PRESSURE BIAS", "BRAKE BIAS"]), ("master-cylinder", ["MASTER CYL"]),
     ];
     private static readonly string[] Words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
@@ -47,8 +47,7 @@ internal static class ManualReport
         var (missing, found) = (new StringBuilder(), 0);
         if (car.Checked) Look("size", manual, ("wheelbase", car.Wheelbase * 1000, "mm"), ("weight", car.WeightKg, "kg"));
         if (car.RideHeight is { Checked: true } height) Look("ride height", manual, ("front", height.Front, "mm"), ("rear", height.Rear, "mm"));
-        if (car.Wing is { Checked: true } wing)
-            Look("wing", manual, ("front up", wing.FrontPerStepUp, "mm"), ("rear up", wing.RearPerStepUp, "mm"), ("front down", wing.FrontPerStepDown, "mm"), ("rear down", wing.RearPerStepDown, "mm"));
+        if (car.Wing is { Checked: true } wing) Look("wing", manual, ("front up", wing.FrontPerStepUp, "mm"), ("rear up", wing.RearPerStepUp, "mm"), ("front down", wing.FrontPerStepDown, "mm"), ("rear down", wing.RearPerStepDown, "mm"));
         var sections = ManualText.Sections(manual);
         foreach (var setting in car.Settings.Where(setting => setting.Checked))
         {

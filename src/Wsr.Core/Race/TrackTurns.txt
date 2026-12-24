@@ -1,4 +1,0 @@
-# The turns of known tracks in driving order, typed from public maps of the circuits.
-# iRacing's track ids | names of the track in LMU and rFactor 2 | turns: number (- where the circuit gives none), side, ~ when it is flat out or easily missed, name where it is certain
-# The invented track of the demo.
-park | Demo Park | 1R, 2L, 3R, 4R, 5L, 6R, 7R, 8L, 9R, 10R, 11R
