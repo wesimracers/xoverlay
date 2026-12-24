@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-for e in 1407 1617 1605; do EVENINGS=$e-$e dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'BAD\|error' | cut -c1-1300 | head -60; done
+dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games; echo "script ended with $?"; rm -rf out/app; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | tail -15
