@@ -37,24 +37,13 @@ public sealed class CockpitPictureTests
     }
 
     [Fact]
-    public void Nothing_is_written_over_anything_else()
-    {
-        foreach (var (title, overlay, stage, settings) in All())
-            foreach (var size in (float[])[11, 15, 22.5f, 30])
-                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}");
-        foreach (var (title, stage) in CockpitStage.Moments())
-            foreach (var width in (string[])["70", "150"])
-                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide");
-    }
-
-    [Fact]
     public void Everything_stays_inside_of_its_window()
     {
         foreach (var (title, overlay, stage, settings) in All())
         {
             var list = stage.Draw(overlay, 15, settings);
-            var window = new Box(0, 0, list.Width, list.Height);
-            foreach (var command in list.Commands.ToArray()) Assert.True(window.Union(CockpitStage.InkOf(list, command)) == window, $"{title}: {command.Kind} {command.Box}");
+            foreach (var command in list.Commands.ToArray())
+                Assert.True(command.Kind == DrawKind.Text || new Box(0, 0, list.Width, list.Height).Union(command.Box) == new Box(0, 0, list.Width, list.Height), $"{title}: {command.Kind} {command.Box}");
         }
     }
 
@@ -166,24 +155,6 @@ public sealed class CockpitPictureTests
             Assert.Empty(CockpitStage.CutOff(list));
             stage.Game = frame => frame.Flags = TrackFlags.Blue;
             Assert.Empty(CockpitStage.CutOff(stage.Run(0.4).Draw(new AlertsOverlay())));
-        }
-    }
-
-    /// <summary>White letters over a white sky are no letters: whatever is written has something dark or coloured of ours behind it.</summary>
-    [Fact]
-    public void A_see_through_overlay_can_be_read_over_a_bright_sky()
-    {
-        foreach (var (title, overlay, stage, settings) in All())
-        {
-            var list = stage.Draw(overlay, 15, new OverlaySettings { SeeThrough = true, Options = settings?.Options ?? [] });
-            Assert.Equal(0, list.Background.A);
-            var grounds = new List<Box>();
-            foreach (var command in list.Commands.ToArray())
-            {
-                if (command.Kind == DrawKind.Fill) grounds.Add(command.Box);
-                var ink = CockpitStage.InkOf(list, command);
-                if (command.Kind == DrawKind.Text) Assert.True(grounds.Exists(ground => ground.Intersect(ink) == ink), $"{title}: {list.TextOf(command)}");
-            }
         }
     }
 

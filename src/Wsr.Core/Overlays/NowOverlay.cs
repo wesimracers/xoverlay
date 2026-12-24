@@ -63,14 +63,9 @@ public sealed class NowOverlay : Overlay
             Ground(bottom);
             Quiet(race, style, list, bottom);
         }
-        // On the way to the box only the metres count.
-        if (isWay)
-        {
-            WayToTheBox(race, style, list, middle, topic);
-            return;
-        }
         var room = Tap(style, list, middle);
-        if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
+        if (isWay) WayToTheBox(race, style, list, middle, topic);
+        else if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
         else if (_voice != Voice.Silent) Engineer(style, list, room);
         else list.Text(room, detail, style.Value, style.Theme.Text);
 
@@ -422,7 +417,6 @@ public sealed class NowOverlay : Overlay
         var car = -1;
         for (var i = 0; i < race.Info.Drivers.Count; i++)
             if (race.Info.Driver(i) is { IsPaceCar: false } driver && driver.ClassId != mine?.ClassId && (car < 0 || driver.ClassSpeed > race.Info.Driver(car)!.ClassSpeed)) car = i;
-        var isFaster = !(race.Info.Driver(car)?.ClassSpeed < mine?.ClassSpeed);
-        return NowTopic.None with { Kind = isFaster ? NowKind.FasterBehind : NowKind.SlowerAhead, Car = car, Count = 2, Seconds = 8, Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated };
+        return NowTopic.None with { Kind = NowKind.FasterBehind, Car = car, Count = 2, Seconds = 8, Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated };
     }
 }

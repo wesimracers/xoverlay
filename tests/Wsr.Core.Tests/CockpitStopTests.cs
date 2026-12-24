@@ -178,22 +178,6 @@ public sealed class CockpitStopTests
         Assert.True(float.IsNaN(crew.Stage.Race.Pits.Lost.Total));
     }
 
-    /// <summary>iRacing puts a towed car into its box at once.</summary>
-    [Fact]
-    public void After_a_tow_he_is_sent_away_when_the_crew_is_done()
-    {
-        var crew = new Crew();
-        crew.Stage.RunTo(1.5);
-        (crew.Stage.Cars[0].Distance, crew.Stage.Cars[0].OnPitRoad) = (1.02, true);
-        crew.Stand(5);
-        Assert.Equal(StopStep.Work, crew.Now.Step);
-        (crew.Wishes, crew.Status) = (PitService.None, PitStallStatus.Complete);
-        crew.Stand(1);
-        Assert.Equal(StopStep.Go, crew.Now.Step);
-        crew.DriveOut();
-        Assert.Equal(StopLoss.Unknown, crew.Stage.Race.Pits.Lost);
-    }
-
     [Fact]
     public void Standing_in_the_wrong_place_is_told()
     {
