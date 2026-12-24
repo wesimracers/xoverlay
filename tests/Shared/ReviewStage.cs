@@ -67,7 +67,6 @@ internal static class ReviewStage
             new(3, "Three GTPs, nine seconds.", "", true), new(24, "Any lap from twenty-four to twenty-nine.", "", true), new(28, "Box this lap. Clean air.", "", null), new(41, "Fuel is good for six more laps.", "", false, "1.2 laps off", 1.2f),
             new(52, "P three stops within four laps.", "", true), new(60, "Slippery, turns six to eight.", "something newer took its place", null), new(77, "Hold. Thirty seconds each way, there is nothing to win here and a lot to lose.", "", null),
         ],
-        Marks = [new(1930.2, 24, new Place(PlaceKind.Turn, 10, "", 0.775f), [], "one_moment_marked.wsr"), new(6126, 77, new Place(PlaceKind.Unknown, 0, "", 0.4f), [], "two_moment_marked.wsr")],
         Smoothness = new SmoothnessReport(161, [new Hitch(14, 84, 120, float.NaN, OwnWork.AsAlways, 0.9f, 94), new Hitch(31, 79, 120, float.NaN, OwnWork.AsAlways, 1.1f, 94, "Windows Update")]),
     };
 

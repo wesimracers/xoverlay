@@ -18,13 +18,15 @@ internal sealed record Clip(string Text, byte[] Sound, int Rate, bool Spare)
 /// </summary>
 internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider clock)
 {
-    private const int MostKept = 24, KnowsThePace = 3;
+    private const int MostKept = 24, KnowsThePace = 3, MostStockings = 3;
     /// <summary>In seconds. Whoever is slower than this is of no use to anybody any more.</summary>
     private const double Slow = 15, SlowWhenChecked = 30, RestAfterFault = 60;
+    /// <summary>What cannot wait, and stays as long as this voice speaks.</summary>
+    private readonly Dictionary<string, Clip> _stock = [];
     private readonly Dictionary<string, Clip> _kept = [];
     private readonly Queue<string> _order = new();
     private readonly Language _language = Languages.Parse(setup.Settings.Language);
-    private int _measured;
+    private int _measured, _stockings;
     private long _failed;
 
     /// <summary>Why the chosen voice does not work now. Null when it does, or when nobody has tried.</summary>
@@ -36,10 +38,32 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
     public void Failed(AiError why) => (Fault, _failed) = (why, clock.GetTimestamp());
 
     /// <summary>A sentence that was made before: "copy" comes often, and "box this lap" must not wait.</summary>
-    public Clip? Find(string text) => _kept.GetValueOrDefault(text);
+    public Clip? Find(string text) => _stock.GetValueOrDefault(text) ?? _kept.GetValueOrDefault(text);
+
+    /// <summary>What cannot wait is not there yet. The voice of Windows is quick enough without that.</summary>
+    public bool WantsStock { get => field && !Rests; set; } = setup is { Store: not null, Speaks: true, WindowsSpeaks: false };
+
+    /// <summary>Takes these sentences from an earlier evening, or makes them now for all later ones. A voice that breaks down is asked again later, but not for ever.</summary>
+    public async Task StockAsync(IEnumerable<string> texts, CancellationToken stop)
+    {
+        WantsStock = false;
+        foreach (var text in texts.Where(text => !_stock.ContainsKey(text)).ToList())
+        {
+            var key = $"{setup.Parts.Mouth.Part!.Provider} {setup.Parts.Mouth.Model} {setup.Parts.VoiceName} {setup.Settings.Language} {text}";
+            var clip = await setup.Store!.ReadAsync(key, text, stop);
+            if (clip is null && (clip = await MakeAsync(text, stop, isForGood: true)) is not null) setup.Store.Keep(key, clip);
+            if (clip is not null) _stock[text] = clip;
+            else if (Rests)
+            {
+                WantsStock = ++_stockings < MostStockings;
+                return;
+            }
+        }
+    }
 
     /// <summary>In the chosen voice, and checked when that voice may change words. Null when it did not work, or when he only writes.</summary>
-    public async Task<Clip?> MakeAsync(string text, CancellationToken stop)
+    /// <param name="isForGood">Whatever is kept for many evenings is checked in any case, when somebody can.</param>
+    public async Task<Clip?> MakeAsync(string text, CancellationToken stop, bool isForGood = false)
     {
         if (Find(text) is { } kept) return kept;
         if (setup.Parts.Mouth is not { Part: { } mouth, Model: var model } || (!mouth.Exact && setup.Parts.Ears.Part is null)) return null;
@@ -50,7 +74,7 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
                 using var limit = new Patience(mouth.Exact ? Slow : SlowWhenChecked, clock, stop);
                 var clip = new Clip(text, await ReadAsync(mouth, text, model, setup.Parts.VoiceName, limit.Token), mouth.SampleRate, Spare: false);
                 Fault = null;
-                if (await IsRightAsync(clip, mouth.Exact, limit.Token)) return Keep(clip);
+                if (await IsRightAsync(clip, mouth.Exact && !(isForGood && setup.Parts.Ears.Part is not null), limit.Token)) return isForGood ? clip : Keep(clip);
                 Log.Info($"engineer: the voice of {mouth.Provider} did not say a sentence as it is written");
                 if (again) return null;
             }
