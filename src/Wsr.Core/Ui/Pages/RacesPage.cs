@@ -293,7 +293,7 @@ public sealed class RacesPage : Page
             _chosen = "";
             ui.Toast("Erased");
         }
-        if (ui.Filter.Length == 0)
+        if (ui.Filter.Length == 0 && memory.Sessions.Count > 0)
         {
             ui.Space(6);
             ui.Divider();
@@ -308,9 +308,11 @@ public sealed class RacesPage : Page
         var names = NamesOf(memory.Sessions);
         if (ui.Filter.Length == 0)
         {
-            var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => names.ContainsKey(track)), places.Select(place => place.Car).Distinct().Count(car => names.ContainsKey(car)));
+            // Old telemetry also tells about tracks and cars that no session here has a name for.
+            var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
+            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Many(tracks, "track")}", (0, _) => $" about {Many(cars, "car")}", _ => $" about {Many(tracks, "track")} and {Many(cars, "car")}" };
             ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")} about {Many(tracks, "track")} and {Many(cars, "car")}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
@@ -335,8 +337,13 @@ public sealed class RacesPage : Page
         return names;
     }
 
-    private bool AskRow(Ui ui, string title, string help) =>
-        ui.Row(title, help, 260, out var place) && AskFirst(ui, place with { Y = place.Y + ((place.Height - ui.Px(34)) / 2) }, title, "Erase", "");
+    private bool AskRow(Ui ui, string title, string help)
+    {
+        if (!ui.Row(title, help, 260, out var place)) return false;
+        // At the right end like all buttons of a row. A second click in the same place then hits "Keep".
+        var width = _sure == title ? ui.ButtonWidth("Erase for good", -1) + ui.Px(8) + ui.ButtonWidth("Keep", -1) : ui.ButtonWidth("Erase", -1);
+        return AskFirst(ui, new Box(Math.Max(place.X, place.Right - width), place.Y + ((place.Height - ui.Px(34)) / 2), width, place.Height), title, "Erase", "");
+    }
 
     /// <summary>A button that asks once more before something is lost. True when the driver is sure.</summary>
     private bool AskFirst(Ui ui, Box line, string what, string text, string warning)

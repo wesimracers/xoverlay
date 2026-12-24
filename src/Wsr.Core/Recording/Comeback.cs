@@ -59,9 +59,6 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The past is being played: call <see cref="Go"/> again at once.</summary>
     public bool IsFeeding => _stage == Stage.Feeding;
 
-    /// <summary>It is looking for the first part of the session, or playing it: until then nobody sees anything of the race.</summary>
-    public bool IsBusy => _stage != Stage.Decided;
-
     /// <summary>It stands still for a moment, until something is worked out in the background.</summary>
     public bool IsWaiting { get; private set; }
 
