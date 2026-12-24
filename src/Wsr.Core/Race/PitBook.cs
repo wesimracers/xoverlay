@@ -147,7 +147,7 @@ public sealed partial class PitBook : RaceModule
         {
             if (Info.Driver(car) is not { IsPaceCar: false }) continue;
             ref readonly var sample = ref Frame.Cars[car];
-            if (!sample.InWorld) Miss(_cars[car], ref _watches[car], sample.PitStops);
+            if (!sample.InWorld) Miss(_cars[car], ref _watches[car], sample);
             else if (sample.SeenAt != _watches[car].SeenAt) Follow(car, _cars[car], ref _watches[car], sample);
         }
         if (Race.Me >= 0) FollowMine(Race.Me, Frame.Player);
@@ -167,13 +167,14 @@ public sealed partial class PitBook : RaceModule
         }
     }
 
-    /// <param name="stops">As the game counts them, -1 when it does not.</param>
-    private void Miss(CarPits pits, ref Watch watch, int stops)
+    private void Miss(CarPits pits, ref Watch watch, in CarSample sample)
     {
         // Who has gone while nobody looked may have stopped before. The game counts on also when it does not show the car.
+        var stops = sample.PitStops;
         var isUnsure = _started && (stops < 0 ? Race.Session.Away > LongAway : stops != pits.Count && (!watch.Open || Race.Session.Away > LongAway));
         if (isUnsure) LoseTrack(pits, ref watch);
         if (isUnsure || stops >= 0) pits.Count = stops;
+        if (pits.StintFrom >= 0) pits.StintLaps = Math.Max(pits.StintLaps, sample.LapsCompleted - pits.StintFrom);
         if (!(Frame.SessionTime - watch.SeenAt > Blink)) return;
         pits.InLane = pits.Standing = pits.Unsure = false;
         pits.Still = 0;
@@ -257,7 +258,7 @@ public sealed partial class PitBook : RaceModule
     {
         if (watch.Open) pits.LaneSeconds = float.NaN;
         pits.Complete = pits.Visiting = watch.Open = false;
-        pits.StintFrom = pits.TyresFrom = -1;
+        pits.StintFrom = pits.TyresFrom = pits.StintLaps = -1;
     }
 
     private void Enter(int car, ref Watch watch, in CarSample sample, double at, bool drove)

@@ -167,8 +167,23 @@ public sealed class DayOneHoleTests
         Miss(stage, 60);
         stage.Cars[Rival].Away = true;
         stage.Run(3);
-        Assert.Equal((-1, false), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete));
-        Assert.Equal((0, true), (stage.Pits(2).Count, stage.Pits(2).Complete));
+        Assert.Equal((-1, false, -1), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
+        Assert.Equal((0, true, 4), (stage.Pits(2).Count, stage.Pits(2).Complete, stage.Pits(2).StintLaps));
+    }
+
+    /// <summary>He has left the server after his last lap. The game's list of results still counts that lap, some seconds later.</summary>
+    [Fact]
+    public void Who_has_gone_home_has_driven_his_last_lap_too()
+    {
+        var stage = Race(Sim.IRacing);
+        (stage.Cars[Rival].Away, stage.Cars[Rival].Reported) = (true, true);
+        stage.Run(2);
+        Assert.Equal(3, stage.Pits(Rival).StintLaps);
+        stage.RunTo(4.1, Rival);
+        Assert.Equal((0, 4), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
+        stage.Cars[Rival].Laps = 3;
+        stage.Run(2);
+        Assert.Equal(4, stage.Pits(Rival).StintLaps);
     }
 
     /// <summary>A long repair: the app was away for five minutes, and the car has not moved.</summary>
