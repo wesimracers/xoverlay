@@ -171,8 +171,7 @@ public sealed partial class PitBook
         var stands = player.Speed < Stands;
         if (CrewAtWork) return HasEnough(player) ? StopStep.Go : StopStep.Work;
         if (stands && player.StallStatus is >= PitStallStatus.TooFarLeft and <= PitStallStatus.BadAngle) return StopStep.Misplaced;
-        // Who was towed to his box, or starts the race from it, is sent away only when the crew has done something.
-        if (stands && (_worked ? _drove || Race.Session.Racing : _drove && player.StallStatus == PitStallStatus.Complete)) return player.OptionalRepairSeconds > 0 ? StopStep.Optional : StopStep.Go;
+        if (stands && _drove && (_worked || player.StallStatus == PitStallStatus.Complete)) return player.OptionalRepairSeconds > 0 ? StopStep.Optional : StopStep.Go;
         if (_worked || !_drove || _toBox < -Past) return stands ? StopStep.None : StopStep.Out;
         return StopStep.In;
     }
@@ -214,7 +213,7 @@ public sealed partial class PitBook
     private StopLoss LossOf(in PitStop stop)
     {
         var limit = Info.Track.PitSpeedLimit > 0 ? Info.Track.PitSpeedLimit : _cruise;
-        if (_spoiled || !_drove || float.IsNaN(stop.WaitSeconds) || !(limit > 0)) return StopLoss.Unknown;
+        if (_spoiled || float.IsNaN(stop.WaitSeconds) || !(limit > 0)) return StopLoss.Unknown;
         var clean = float.MinNumber((_metres / limit) + StopCosts, BestDriven(Info.Driver(Race.Me)?.ClassId ?? -1).Value);
         var driving = Math.Max(0, stop.LaneSeconds - stop.StandSeconds - clean);
         var approach = Math.Clamp(stop.ApproachSeconds - (_metresIn / limit) - BrakingCosts, 0, driving);
