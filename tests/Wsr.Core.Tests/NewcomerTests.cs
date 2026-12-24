@@ -49,10 +49,25 @@ public sealed partial class NewcomerTests : IDisposable
     [Fact]
     public void Whoever_moves_the_overlays_from_Home_reads_how_and_in_which_game()
     {
-        var stage = Open("Home", app => app.Status = new AppStatus { Arranging = true, ArrangedFor = "iRacing", Problem = "The disk is full." });
-        Assert.True(stage.Shows("Move your overlays"));
-        Assert.Contains("Drag every overlay to where you want it in iRacing.", stage.Read().Replace('\n', ' '), StringComparison.Ordinal);
-        Assert.Contains("Drag every overlay to where you want it. They snap", Open("Overlays", app => app.Status = new AppStatus { Arranging = true }).Read().Replace('\n', ' '), StringComparison.Ordinal);
+        Assert.Contains("Drag every overlay to where you want it in iRacing. They snap", Moving("Home", "iRacing", any: true), StringComparison.Ordinal);
+        Assert.Contains("Drag every overlay to where you want it. They snap", Moving("Overlays", "", any: true), StringComparison.Ordinal);
+        Assert.Contains("All overlays are off. Switch on first what you want to see.", Moving("Home", "iRacing", any: false), StringComparison.Ordinal);
+        Assert.Contains("All overlays are off. Switch on first what you want to see.", Moving("Overlays", "", any: false), StringComparison.Ordinal);
+
+        string Moving(string page, string game, bool any) => Open(page, app =>
+        {
+            app.Status = new AppStatus { Arranging = true, ArrangedFor = game, Problem = "The disk is full." };
+            app.Settings.EditOverlay(app.Overlays[0].Spec).On = any;
+        }).Read().Replace('\n', ' ');
+    }
+
+    /// <summary>Nothing happened, and nobody said why.</summary>
+    [Fact]
+    public void Whoever_wants_to_move_overlays_while_the_car_drives_is_told_to_stop()
+    {
+        var stage = Open("Home", app => app.Status = new AppStatus { Connected = true, Moving = true }).Click("Move overlays on screen");
+        Assert.True(stage.Shows("Stop the car first. Overlays cannot be moved while you drive"));
+        Assert.Empty(stage.App.Commands);
     }
 
     [Fact]
@@ -157,8 +172,8 @@ public sealed partial class NewcomerTests : IDisposable
         var root = Root();
         var code = string.Concat(Directory.EnumerateFiles(Path.Combine(root, "src", "Wsr.Core"), "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).Select(File.ReadAllText));
         var names = Quoted().Matches(NoName().Replace(File.ReadAllText(Path.Combine(root, text)), "\0")).Select(match => match.Groups[1].Value).Distinct().Except(NotOurs).ToList();
-        Assert.NotEmpty(names);
-        Assert.Empty(names.Where(name => !code.Contains($"\"{name}\"", StringComparison.Ordinal)));
+        var gone = names.FindAll(name => !code.Contains($"\"{name}\"", StringComparison.Ordinal));
+        Assert.True(names.Count > 0 && gone.Count == 0, $"Not in the program: {string.Join(", ", gone)}");
     }
 
     private static string Root([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", ".."));
