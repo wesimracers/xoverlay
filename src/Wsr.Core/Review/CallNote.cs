@@ -14,7 +14,7 @@ public sealed record CallNote(int Lap, string Words, string HeldBack, bool? Righ
         var said = calls.Where(call => call.HeldBack.Length == 0).ToList();
         var (known, right, held) = (said.Count(call => call.Right is not null), said.Count(call => call.Right == true), calls.Count - said.Count);
         var text = said.Count switch { 0 => "He said nothing on his own.", 1 => "One call.", _ => $"{said.Count} calls." };
-        if (known > 0) text += $" {(known == said.Count ? "All" : $"{known}")} could be checked, {right} {(right == 1 ? "was" : "were")} right.";
+        if (known > 0) text += said.Count == 1 ? $" It was {(right == 1 ? "right" : "wrong")}." : $" {(known == said.Count ? "All" : $"{known}")} could be checked, {right} {(right == 1 ? "was" : "were")} right.";
         if (said.Where(call => call is { Right: false, Off.Length: > 0 }).MaxBy(call => call.Miss) is { } worst) text += $" The worst, on lap {worst.Lap}, was {worst.Off}.";
         return held == 0 ? text : $"{text} {held} {(held == 1 ? "was" : "were")} held back.";
     }

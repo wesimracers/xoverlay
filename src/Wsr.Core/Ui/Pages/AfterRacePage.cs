@@ -160,8 +160,9 @@ public sealed class AfterRacePage : Page
         switch (ui.Buttons(("Copy as a picture", ButtonLook.Normal), ("Save the picture", ButtonLook.Normal)))
         {
             case 0:
-                using (var picture = ReviewPicture.Draw(race, bill, ui.Fonts)) ui.Host.WriteClipboard(picture);
+                // First, because the window says it when another program holds the clipboard.
                 ui.Toast("Copied. No names of others are on it.");
+                using (var picture = ReviewPicture.Draw(race, bill, ui.Fonts)) ui.Host.WriteClipboard(picture);
                 break;
             case 1 when _saving != Saving.Running:
                 _saving = Saving.Running;

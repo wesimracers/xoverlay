@@ -85,10 +85,12 @@ public sealed class HitchWatch
         }
     }
 
-    /// <summary>What Windows says about the newest hitch.</summary>
+    /// <summary>What Windows says about the newest hitch, a second or two later. More may have come while it was asked: they get the same answer.</summary>
     public void Note(int memory, string program)
     {
-        if (_hitches.Count > 0) _hitches[^1] = (_hitches[^1].Hitch with { Memory = memory, Program = program }, _hitches[^1].At);
+        const double sameMoment = 3;
+        for (var i = _hitches.Count - 1; i >= 0 && _hitches[i].Hitch.Memory == 0 && _hitches[^1].At - _hitches[i].At < sameMoment; i--)
+            _hitches[i] = (_hitches[i].Hitch with { Memory = memory, Program = program }, _hitches[i].At);
     }
 
     private void Rest() => (_clock, _rateCount, _looks, _skew, _back) = (double.NaN, 0, 0, float.NaN, 0);
