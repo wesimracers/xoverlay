@@ -31,7 +31,7 @@ internal sealed class OverlayHost : IDisposable
     private AppSettings _settings = new();
     private List<Screen> _screens = [];
     private long _lastStep;
-    private (long Info, SessionKind Session) _laidOut;
+    private (long Info, SessionKind Session, Sim Game) _laidOut;
     /// <summary>The windows were laid out for driving, and the driver's car and the session were known.</summary>
     private bool _fits;
     private OverlayContext? _sample;
@@ -69,6 +69,8 @@ internal sealed class OverlayHost : IDisposable
 
     /// <summary>The layout in use, null = the normal one.</summary>
     public LayoutSettings? Layout { get; private set; }
+    /// <summary>The game whose places are used: the one that runs or ran last, or the one the driver arranges.</summary>
+    public Sim Game { get; private set; }
 
     /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
     public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
@@ -103,15 +105,16 @@ internal sealed class OverlayHost : IDisposable
         var settings = _settings;
         var race = Context.Race;
         race.Settings = settings.Race;
-        (_laidOut, _fits) = ((race.Info.Version, race.Session.Kind), !Context.Garage && race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
+        (_laidOut, _fits) = ((race.Info.Version, race.Session.Kind, race.Info.Sim), !Context.Garage && race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
         var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
         Layout = layout;
+        Game = AppCommand.GameIn(_arranged) is not Sim.None and var chosen ? chosen : race.Info.Sim;
         var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
-            item.Settings = settings.Overlay(item.Overlay.Spec, layout);
+            item.Settings = settings.Overlay(item.Overlay.Spec, layout, Game);
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Size = item.Overlay.Measure(Context, item.Style);
@@ -135,7 +138,8 @@ internal sealed class OverlayHost : IDisposable
         // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
         if (player.Driving || player.Speed >= 1) _drove = clock;
         var garage = clock - _drove > OutOfTheCar;
-        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage && !(garage && HasGrown(clock))) || (_fits && player.Driving && !(player.Speed < 1))) return;
+        var fits = _fits && _laidOut.Game == race.Info.Sim;
+        if ((_laidOut == (race.Info.Version, race.Session.Kind, race.Info.Sim) && garage == Context.Garage && !(garage && HasGrown(clock))) || (fits && player.Driving && !(player.Speed < 1))) return;
         if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
         Context.Garage = garage;
         LayOut();
