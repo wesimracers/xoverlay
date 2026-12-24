@@ -68,6 +68,8 @@ internal sealed class TalkStage
     public bool HasDeep { get; set; } = true;
     public bool HasVoice { get; set; } = true;
     public bool Writes { get; set; }
+    /// <summary>What may leave this PC.</summary>
+    public (bool Names, bool BoughtSetups) Allowed { get; set; } = (true, false);
     public ClipStore? Store { get; set; }
     /// <summary>False: the driver's own limit is reached.</summary>
     public bool MaySpend { get; set; } = true;
@@ -98,7 +100,7 @@ internal sealed class TalkStage
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasQuick ? Quick : null, "quick-model", HasQuick ? "" : "No key yet."), new(HasDeep ? Deep : null, "deep-model", ""),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore");
-            return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false))
+            return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups))
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,

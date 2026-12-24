@@ -10,6 +10,8 @@ public sealed class DataPlace
 {
     /// <summary>From the next start on he uses settings, laps and races together with others.</summary>
     public bool Shares;
+    /// <summary>He uses them already. His mark in the shared folder proves nothing: every Windows user can put a folder there with a mark for somebody else in it.</summary>
+    public bool IsIn;
     /// <summary>The version that he wanted to run without installing it. Empty = he was never asked or said yes.</summary>
     public string RunsLoose = "";
 
@@ -44,34 +46,40 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
     public static Folders Open(string own, string shared, string user, Version version)
     {
         var place = DataPlace.Load(own);
-        var mark = MarkOf(shared, user);
-        var isIn = File.Exists(mark);
-        if (!place.Shares && !isIn) return new(own, own);
+        if (!place.Shares && !place.IsIn) return new(own, own);
+        var wasIn = place.IsIn;
         try
         {
             if (!MayWrite(shared, out var closed))
             {
                 if (!closed) return new(own, own, "The shared folder cannot be opened at the moment, so you use your own settings and laps until the next start.");
-                place.Shares = false;
-                place.Save(own);
+                Now(shares: false, isIn: false);
                 return new(own, own, "The setup that you shared with others is gone or closed to you. You use your own settings and laps from now on.");
             }
             if (!place.Shares)
             {
                 BringHome(shared, own);
+                Now(shares: false, isIn: false);
                 Leave(shared, user);
                 return new(own, own);
             }
             // The first one brings along what he has, the others use what is there. The mark comes last: once it is there, everything is.
             if (UsersOf(shared).Count == 0) Copy(own, shared);
-            SafeFile.Patiently(() => File.WriteAllText(mark, version.ToString()));
+            SafeFile.Patiently(() => File.WriteAllText(MarkOf(shared, user), version.ToString()));
+            if (!wasIn) Now(shares: true, isIn: true);
             var newest = UsersOf(shared).Max(one => Version.TryParse(SafeFile.Read(MarkOf(shared, one), Encoding.ASCII.GetString), out var known) ? known : null);
             return new(own, shared, Ahead: newest > version ? newest : null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Error("moving the data", error);
-            return new(own, isIn ? shared : own, "Your settings and laps could not be copied. Is there room on the drive? wesimracers tries again at the next start.");
+            return new(own, wasIn ? shared : own, "Your settings and laps could not be copied. Is there room on the drive? wesimracers tries again at the next start.");
+        }
+
+        void Now(bool shares, bool isIn)
+        {
+            (place.Shares, place.IsIn) = (shares, isIn);
+            place.Save(own);
         }
     }
 

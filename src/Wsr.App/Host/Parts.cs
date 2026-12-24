@@ -45,7 +45,7 @@ internal sealed class Parts : IDisposable
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
-        var secrets = new SharedLogins(ownSecrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"]);
+        var secrets = DataHome.Logins(ownSecrets);
         ISoundSystem sound = noSound ? new NoSound() : new CoreAudio();
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
