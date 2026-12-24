@@ -109,7 +109,7 @@ public sealed class BeforeRacePage : Page
         static string WhatToDo(List<Need> open, float lapSeconds)
         {
             var minutes = $"about {MathF.Ceiling(Readiness.MinutesFor(open, lapSeconds)):F0} minutes.";
-            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Small(HowTo(open[0]))} All of it takes {minutes}";
+            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Small(HowTo(open[0]))} In all {minutes}";
         }
     }
 
@@ -151,7 +151,7 @@ public sealed class BeforeRacePage : Page
 
     private static string StateOf(Need need)
     {
-        var when = need.Known.Learned is { } at ? $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}" : "";
+        var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
             Trust.Measured => $"measured{when}",
