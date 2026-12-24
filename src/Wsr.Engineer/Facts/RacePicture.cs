@@ -9,11 +9,7 @@ namespace Wsr.Engineer.Facts;
 /// <param name="Names">Off: car numbers only.</param>
 /// <param name="BoughtSetups">On: also what comes from bought setups. There is no middle.</param>
 /// <param name="Shelf">Knows which setup is a bought one. Without it every setup that is not a fixed one counts as bought.</param>
-public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, ISetupShelf? Shelf = null)
-{
-    /// <summary>Something that was allowed until now is not any more.</summary>
-    public bool Forbids(PictureRules before) => (before.Names && !Names) || (before.BoughtSetups && !BoughtSetups);
-}
+public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, ISetupShelf? Shelf = null);
 
 /// <summary>What one call is about, when the race alone does not say it.</summary>
 /// <param name="Event">What has just happened, when it began with that.</param>

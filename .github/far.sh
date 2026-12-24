@@ -1,14 +1,13 @@
 set -o pipefail
 mkdir -p out
-cat > prep.ps1 <<'P'
-Set-NetFirewallProfile -All -Enabled True -NotifyOnListen True
-$src = 'using System.Net; using System.Net.Sockets; using System.Threading; public class P { public static void Main() { var l = new TcpListener(IPAddress.Any, 45679); l.Start(); Thread.Sleep(60000); } }'
-Add-Type -TypeDefinition $src -OutputAssembly "$PWD\out\racetool.exe" -OutputType ConsoleApplication
-P
-powershell -NoProfile -ExecutionPolicy Bypass -File prep.ps1
-sed -i 's|"PickerHost", "rundll32",||' src/Wsr.Core/Guard/QuietRules.cs; grep -c PickerHost src/Wsr.Core/Guard/QuietRules.cs
-dotnet build tests/Wsr.App.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
-export RACETOOL="$(cygpath -w $PWD/out/racetool.exe)" REPORT="$(cygpath -w $PWD/out/report.txt)"
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryTests" 2>&1 | tail -15
-cat out/report.txt
-rm -f out/racetool.exe
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u
+for p in Wsr.Pretender Wsr.Strangers Wsr.BadEvening; do dotnet build tools/$p -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; done
+printf 'create vdisk file="D:\\small.vhdx" maximum=4096 type=expandable\nattach vdisk\ncreate partition primary\nformat fs=ntfs quick label=small\nassign letter=R\n' > vd.txt
+ls "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/" 2>/dev/null | head -5
+diskpart //s vd.txt | tail -3
+IFS=- read sim seed <<< "$CASE"
+bin=bin/Release/net10.0-windows/win-x64
+tools/Wsr.BadEvening/$bin/Wsr.BadEvening.exe app=out/app/wesimracers.exe game=tools/Wsr.Pretender/$bin stranger=tools/Wsr.Strangers/$bin/Wsr.Strangers.exe data=R:/data out=out/evening sim=$sim seed=$seed minutes=6 only=close-app calm=25..40 first=yes; code=$?
+mkdir -p out/data; cp -r R:/data/logs R:/data/settings.json R:/data/crash.json out/data/ 2>/dev/null; find R:/data -type f | head -100 > out/data/files.txt
+rm -rf out/app
+exit $code
