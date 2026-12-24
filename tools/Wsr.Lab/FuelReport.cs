@@ -124,9 +124,16 @@ internal static class FuelReport
     {
         private readonly List<string> _lines = [];
         private (bool Active, TyreKind Better, Trust Trust, TrackTrend Track) _last;
+        private double _next;
 
         public void Look(RaceState race)
         {
+            if (race.Now >= _next)
+            {
+                _next = race.Now + 300;
+                var damp = Enumerable.Range(0, FieldScout.Parts).Where(race.Weather.IsDamp).Select(part => $"{part * 100 / FieldScout.Parts}%").ToList();
+                if (damp.Count > 0) _lines.Add($"  {race.Frame.SessionTime,6:F0} s: dry tyres lose most at {string.Join(", ", damp)} of the lap");
+            }
             var (crossover, track) = (race.Weather.Crossover, race.Weather.Track);
             var now = (crossover.Active, crossover.Better, crossover.Trust, track);
             if (now == _last) return;

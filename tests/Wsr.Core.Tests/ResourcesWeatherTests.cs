@@ -42,12 +42,14 @@ public sealed class ResourcesWeatherTests
     }
 
     [Theory]
-    [InlineData(31)]
-    [InlineData(32)]
-    [InlineData(33)]
-    public void Two_early_birds_on_dry_tyres_show_the_moment_and_never_too_early(int seed)
+    [InlineData(31, Sim.IRacing)]
+    [InlineData(32, Sim.IRacing)]
+    [InlineData(33, Sim.IRacing)]
+    [InlineData(31, Sim.LeMansUltimate)]      // it has no reference laps, and nobody has driven a dry one yet
+    [InlineData(32, Sim.RFactor2)]
+    public void Two_early_birds_on_dry_tyres_show_the_moment_and_never_too_early(int seed, Sim sim)
     {
-        var words = Play(Drying with { Seed = seed, Plants = [Changes(3, 260, TyreKind.Dry), Changes(7, 300, TyreKind.Dry)] }, 640);
+        var words = Play(Drying with { Seed = seed, Sim = sim, Plants = [Changes(3, 260, TyreKind.Dry), Changes(7, 300, TyreKind.Dry)] }, 640);
         var call = words.First(word => word.Crossover.Better == TyreKind.Dry);
         Assert.InRange(call.At, 420, 490);      // within two laps
         Assert.Equal(TyreKind.Wet, call.Own);
@@ -101,6 +103,20 @@ public sealed class ResourcesWeatherTests
         var call = words.First(word => word.Crossover.Better == TyreKind.Wet);
         Assert.InRange(call.At, 520, 590);
         Assert.Equal((0, 0, Trust.Estimated), (call.Crossover.Cars, call.Crossover.Laps, call.Crossover.Trust));
+    }
+
+    [Fact]
+    public void Wets_that_race_control_does_not_allow_yet_are_no_advice()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(Rain);
+        simulator.RunUntil(600, 0.1, new Frame(), frame =>
+        {
+            frame.Known |= KnownFacts.WetDeclared;
+            frame.Weather.DeclaredWet = false;
+            race.Update(frame, simulator.Info);
+            Assert.NotEqual(TyreKind.Wet, race.Weather.Crossover.Better);
+        });
     }
 
     [Fact]

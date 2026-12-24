@@ -44,6 +44,7 @@ public enum RaceEventKind : byte
     IncidentPoints, NearMiss, OffTrack, DriverMark, BlueFlag, ClosingFast, SetupChanged,
     /// <summary>Other = (int)<see cref="InCarControl"/>, Value and Before = its setting. Once when the driver has stopped turning.</summary>
     ControlChanged,
+    /// <summary>Less than two laps left and the flag is farther away. Other = (int)<see cref="ResourceKind"/>, Value = laps.</summary>
     TankLow,
     ServiceStarted,
     /// <summary>The crew is done: the driver can go. Value = seconds it worked.</summary>
@@ -53,7 +54,11 @@ public enum RaceEventKind : byte
     WetnessChanged,
     RainStarted, RainStopped, DeclaredWet, DeclaredDry,
     // Conclusions
-    StrategyChanged, CrossoverNear, TyresAging,
+    StrategyChanged,
+    /// <summary>The other kind of tyre is faster now. Value = <see cref="TyreKind"/>, Before = seconds per lap.</summary>
+    CrossoverNear,
+    /// <summary>Once per set. Value = laps until the worst tyre costs real time.</summary>
+    TyresAging,
     /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
     LapAnalysed,
     /// <summary>One of the driver's orders is due. Value = its place in the list when it fired.</summary>
