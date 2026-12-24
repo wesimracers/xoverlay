@@ -1,0 +1,210 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Games.IRacing;
+
+/// <summary>
+/// Cuts the rows of a file into laps. What it notes about a lap follows the rules of <see cref="LapBook"/>, so that old laps and
+/// laps driven live can be compared. Time comes from the number of the row: the clock in the file can stand still or jump.
+/// </summary>
+internal sealed class LapCutter(IbtFile file, int stint)
+{
+    public static readonly string[] Channels =
+    [
+        "LapDistPct", "Lap", "LapLastLapTime", "SessionTime", "OnPitRoad", "PlayerCarInPitStall", "PlayerTrackSurface", "SessionFlags", "PlayerCarMyIncidentCount", "FuelLevel", "PlayerTireCompound", "LFodometer",
+        "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
+    ];
+
+    private const int Place = 0, LapNumber = 1, LastTime = 2, Clock = 3, PitRoad = 4, Stall = 5, Surface = 6, Flags = 7, Points = 8, Fuel = 9, Tyre = 10, Odometer = 11, Wetness = 12, TrackTemp = 13, Speed = 14,
+        Throttle = 15, Brake = 16, Steering = 17, LatAccel = 18, Gear = 19, East = 20, North = 21, FirstHeight = 22;
+
+    /// <summary>In laps. A car that moves further from one row to the next was towed or reset; a piece shorter than the other is not worth a line.</summary>
+    private const double LongestStep = 0.02, ShortestPiece = 0.1;
+    /// <summary>In seconds.</summary>
+    private const double ShortestLap = 10, WaitForTime = 5, OffTrack = 1.5;
+    private const double Driving = 10, Refill = 0.2, MetresPerDegree = 6_378_137 * Math.PI / 180;
+    private const float Slow = 1.07f;
+    /// <summary>Yellow for the whole track, or red.</summary>
+    private const uint Neutralised = 0xC010;
+
+    private readonly double _length = file.Info.Track.LengthMetres;
+    private readonly bool _isRace = file.Info.Session(file.Session)?.Kind == SessionKind.Race, _hasSplitter = file.Has("CFSRrideHeight");
+    private readonly IReadOnlyList<char> _marks = file.Info.PlayerCar.TyreMarks;
+    private readonly double[] _before = NoValues(), _between = NoValues();
+    private Lap? _lap;
+    private long _row;
+    private double _shownTime, _lineAt = double.NegativeInfinity, _east = double.NaN, _north = double.NaN;
+    private int _number, _stint = stint, _stintLap, _tyreLaps;
+    private bool _stopped, _nextIsNew;
+
+    public List<RecordedLap> Laps { get; } = [];
+    public List<RunLap> RunLaps { get; } = [];
+
+    private static double[] NoValues()
+    {
+        var values = new double[Channels.Length];
+        Array.Fill(values, double.NaN);
+        return values;
+    }
+
+    /// <summary>What is collected while a lap is driven.</summary>
+    private sealed class Lap(double begin, bool fromLine, double fuel, double wetness)
+    {
+        public readonly double Begin = begin, Fuel = fuel, Wetness = wetness;
+        public readonly bool FromLine = fromLine;
+        public readonly HeightMeter Heights = new();
+        public readonly List<TracePoint> Trace = [];
+        public double Way, FuelAdded;
+        public int OffRows;
+        public LapMarks Marks;
+    }
+
+    public void Take(long row, ReadOnlySpan<double> now)
+    {
+        if (!(now[Place] is >= 0 and <= 1)) return;
+        var way = now[Place] - _before[Place];
+        var crossed = way < -0.5;
+        if (crossed) way++;
+        else if (way > 0.5) way--;
+        if (_lap is null || !(Math.Abs(way) <= LongestStep))
+        {
+            Close(_row, atLine: false);
+            (_lap, way) = (new Lap(row, fromLine: false, now[Fuel], now[Wetness]), 0);
+        }
+        else if (crossed)
+        {
+            var line = row - (now[Place] / way);
+            Close(line, atLine: true);
+            if (_nextIsNew) BeginStint();
+            (_stopped, _nextIsNew, _lineAt, _shownTime) = (false, false, row, now[LastTime]);
+            _lap = new Lap(line, fromLine: true, now[Fuel], now[Wetness]);
+        }
+        if (now[LapNumber] > 0) _number = (int)now[LapNumber];
+        TakeOfficialTime(row, now[LastTime]);
+        Note(_lap, now, way);
+        if (_lap.FromLine && way > 0) Trace(_lap, row, now, way);
+        now.CopyTo(_before);
+        _row = row;
+    }
+
+    public void Finish()
+    {
+        Close(_row, atLine: false);
+        for (var i = 0; i < RunLaps.Count; i++)
+            if (IsSlow(RunLaps[i].Lap)) RunLaps[i] = RunLaps[i] with { Lap = RunLaps[i].Lap with { Marks = RunLaps[i].Lap.Marks | LapMarks.Slow } };
+    }
+
+    /// <summary>Compared with the middle one of the laps in the same conditions that nothing else explains.</summary>
+    private bool IsSlow(LapRecord lap)
+    {
+        var usual = RunLaps.Select(other => other.Lap).Where(other => (other.Marks & ~LapMarks.Slow) == 0 && other.Wetness == lap.Wetness && other.Tyre == lap.Tyre).Select(other => other.Time).Order().ToArray();
+        return usual.Length >= 3 && lap.Time > usual[usual.Length / 2] * Slow;
+    }
+
+    private void BeginStint() => (_stint, _stintLap) = (_stint + 1, 0);
+
+    private void Note(Lap lap, ReadOnlySpan<double> now, double way)
+    {
+        lap.Way += way;
+        if (now[Fuel] > _before[Fuel]) lap.FuelAdded += now[Fuel] - _before[Fuel];
+        if (now[Points] > _before[Points]) lap.Marks |= LapMarks.Incident;
+        if (((uint)now[Flags] & Neutralised) != 0) lap.Marks |= LapMarks.Neutralised;
+        lap.OffRows = now[Surface] == (int)TrackSpot.OffTrack ? lap.OffRows + 1 : 0;
+        if (lap.OffRows > OffTrack * file.RowsPerSecond) lap.Marks |= LapMarks.OffTrack;
+        var (inPits, secondHalf) = (now[PitRoad] > 0, now[Place] >= 0.5);
+        if (inPits) lap.Marks |= secondHalf ? LapMarks.In : LapMarks.Out;
+        // Where the drive begins the car stands in its box too: that is no stop.
+        if (!_stopped && now[Stall] > 0 && now[Speed] < 1 && (Laps.Count > 0 || lap.Way >= ShortestPiece))
+        {
+            // Behind the line the crew works for the lap that has just begun, before it for the next one.
+            _stopped = true;
+            if (secondHalf) _nextIsNew = true;
+            else BeginStint();
+        }
+        if (!inPits && now[Speed] > Driving && !(now[Surface] < (int)TrackSpot.OnTrack)) lap.Heights.Take(now.Slice(FirstHeight, HeightMeter.Sensors));
+    }
+
+    /// <summary>One point every ten metres, worked out between the two rows around it.</summary>
+    private void Trace(Lap lap, long row, ReadOnlySpan<double> now, double way)
+    {
+        for (double place; (place = lap.Trace.Count * RunLap.Step / _length) <= now[Place];)
+        {
+            var share = 1 - ((now[Place] - place) / way);
+            for (var i = 0; i < _between.Length; i++) _between[i] = _before[i] + (share * (now[i] - _before[i]));
+            if (double.IsNaN(_east)) (_east, _north) = (_between[East], _between[North]);
+            lap.Trace.Add(new TracePoint((float)((row - 1 + share - lap.Begin) / file.RowsPerSecond), (float)_between[Speed], (float)_between[Throttle], (float)_between[Brake], (float)_between[Steering],
+                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _east) * MetresPerDegree * Math.Cos(double.DegreesToRadians(_north))),
+                (float)((_between[North] - _north) * MetresPerDegree)));
+        }
+    }
+
+    private void Close(double at, bool atLine)
+    {
+        if (_lap is not { } lap || lap.Way < ShortestPiece) return;
+        var seconds = (at - lap.Begin) / file.RowsPerSecond;
+        var complete = lap.FromLine && atLine && seconds > ShortestLap;
+        var time = complete ? (float)seconds : float.NaN;
+        _stintLap++;
+        // The first lap tells whether the tyres are new or how far they have gone already. From there on laps are counted.
+        if (_stintLap > 1) _tyreLaps += _tyreLaps > 0 ? 1 : 0;
+        else _tyreLaps = _before[Odometer] >= 0 && _length > 0 ? Math.Max(1, (int)Math.Round(_before[Odometer] / _length)) : -1;
+        Laps.Add(new RecordedLap(_stint, _number, time, (lap.Marks & LapMarks.Out) != 0, (lap.Marks & LapMarks.In) != 0, complete, lap.Heights.Ranges(), _hasSplitter ? lap.Heights.SplitterDips : -1));
+        var marks = lap.Marks;
+        if (!complete) marks |= LapMarks.Incomplete;
+        if (_isRace && _number <= 1) marks |= LapMarks.First;
+        if (lap.FuelAdded > Refill) marks |= LapMarks.Refuelled;
+        if (lap.Wetness > 0 && _before[Wetness] > 0 && lap.Wetness != _before[Wetness]) marks |= LapMarks.TrackChanged;
+        if (_stintLap == 2 && _tyreLaps == 2) marks |= LapMarks.FreshTyres;
+        var tyre = _before[Tyre] >= 0 && _before[Tyre] < _marks.Count ? _marks[(int)_before[Tyre]] : TyreMark.Unknown;
+        var record = new LapRecord(_number, time, marks, _before[Clock] + ((at - _row) / file.RowsPerSecond), tyre, _before[Wetness] > 0 ? (byte)_before[Wetness] : (byte)0, (short)_stintLap, (short)_tyreLaps,
+            (float)(lap.Fuel - _before[Fuel] + lap.FuelAdded), (float)_before[Fuel], float.NaN, (float)_before[TrackTemp], 0);
+        RunLaps.Add(new RunLap(record, complete ? lap.Trace : []));
+    }
+
+    /// <summary>The game publishes the time of a lap one or two seconds after the line. Ours is right to a thousandth, its own is the one everybody knows.</summary>
+    private void TakeOfficialTime(long row, double shown)
+    {
+        if (shown == _shownTime || row - _lineAt > WaitForTime * file.RowsPerSecond || Laps is not [.., { Complete: true } lap]) return;
+        _shownTime = shown;
+        if (!(Math.Abs(shown - lap.Time) < 0.5)) return;
+        Laps[^1] = lap with { Time = (float)shown };
+        RunLaps[^1] = RunLaps[^1] with { Lap = RunLaps[^1].Lap with { Time = (float)shown } };
+    }
+}
+
+/// <summary>Ride heights of one lap. A height counts when two rows in a row reach it: a single spike on a kerb says nothing about the car.</summary>
+internal sealed class HeightMeter
+{
+    public const int Sensors = 5;
+    private const int Splitter = Sensors - 1;
+    /// <summary>Metres the splitter must rise before the next touch counts as another one.</summary>
+    private const double OffTheGround = 0.001;
+    private readonly (double Low, double High, double Sum, double Before)[] _sensors = new (double, double, double, double)[Sensors];
+    private int _rows;
+    private bool _isDown;
+
+    public HeightMeter() => Array.Fill(_sensors, (double.PositiveInfinity, double.NegativeInfinity, 0, double.NaN));
+
+    public int SplitterDips { get; private set; }
+
+    public void Take(ReadOnlySpan<double> heights)
+    {
+        _rows++;
+        for (var i = 0; i < Sensors; i++)
+        {
+            ref var sensor = ref _sensors[i];
+            if (!double.IsNaN(sensor.Before))
+            {
+                sensor.Low = Math.Min(sensor.Low, Math.Max(sensor.Before, heights[i]));
+                sensor.High = Math.Max(sensor.High, Math.Min(sensor.Before, heights[i]));
+            }
+            sensor.Sum += heights[i];
+            sensor.Before = heights[i];
+        }
+        if (heights[Splitter] < 0 && !_isDown) (_isDown, SplitterDips) = (true, SplitterDips + 1);
+        else if (heights[Splitter] > OffTheGround) _isDown = false;
+    }
+
+    public HeightRange[] Ranges() =>
+        [.. _sensors.Select(sensor => sensor.Low <= sensor.High ? new HeightRange((float)sensor.Low, (float)sensor.High, (float)(sensor.Sum / _rows)) : new HeightRange(float.NaN, float.NaN, float.NaN))];
+}

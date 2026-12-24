@@ -219,6 +219,8 @@ public sealed class PlayerSample
     public float Steering, SteeringLock;
     public sbyte Gear;
     public float Rpm;
+    /// <summary>Revs at which the lights of the game say "shift" in this gear, NaN when it does not tell: then <see cref="PlayerCarInfo.ShiftRpm"/>.</summary>
+    public float ShiftRpm;
     public float Speed;
     /// <summary>Speed along the car and sideways (positive to the left). Together they give the slip angle without guessing.</summary>
     public float ForwardSpeed, SideSpeed;
@@ -296,7 +298,7 @@ public sealed class PlayerSample
         AbsActive = TractionControlActive = PitLimiter = HasFastData = InPitStall = PitServiceActive = false;
         RepairNeeded = OptionalRepairNeeded = LapInvalid = false;
         Gear = 0;
-        Throttle = Brake = ClutchPedal = Handbrake = Steering = SteeringLock = Rpm = Speed = float.NaN;
+        Throttle = Brake = ClutchPedal = Handbrake = Steering = SteeringLock = Rpm = ShiftRpm = Speed = float.NaN;
         ForwardSpeed = SideSpeed = SteeringTorque = OptimalTyreTemp = float.NaN;
         YawRate = LatAccel = LongAccel = VertAccel = Pitch = Roll = Heading = CurrentLapTime = DeltaToBest = float.NaN;
         FuelLitres = FuelFraction = FuelUseKgPerHour = EnergyFraction = BatteryFraction = float.NaN;
