@@ -207,8 +207,8 @@ public sealed class TalkEveningTests
             _isDown = false;
             Note("button up");
             _stage.Up();
-            // Who only reads sees all the time that he thinks. Who hears him gets a word soon.
-            if (_stage.Now - _downs[^1] > 0.26) _asked.Add((_question, _stage.Now, _stage.Writes ? 110 : 25));
+            // Who only reads sees all the time that he thinks. Who hears him gets a word soon, whatever the services do.
+            if (_stage.Now - _downs[^1] > 0.26) _asked.Add((_question, _stage.Now, _stage.Writes ? 130 : 9));
         }
 
         private void Say(int urgency)

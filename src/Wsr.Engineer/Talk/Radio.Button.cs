@@ -41,15 +41,19 @@ public sealed partial class Radio
         public void End() => _over.TrySetResult();
     }
 
-    private sealed class Question(Link line)
+    /// <param name="since">When the driver has let go of the button.</param>
+    private sealed class Question(Link line, double since)
     {
         public Link Line => line;
+        public double Since => since;
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
+        /// <summary>He has said something to it, if only that he cannot answer.</summary>
+        public bool IsAnswered { get; set; }
     }
 
     /// <summary>The talk button goes down. Whatever he is saying ends at once.</summary>
@@ -96,6 +100,7 @@ public sealed partial class Radio
         if (_press != press || _setup.Line is not { } voice) return;
         var line = press.Line = _link is { IsClosed: false } open ? open : OpenLine(voice, words.IsCompletedSuccessfully ? words.Result : []);
         Go(() => _thinker.WarmUpAsync(_story, _gone.Token));
+        _moment ??= MakeMoment();
         line.Do(session => session.BeginListenAsync(TimeSpan.Zero, default));
         foreach (var sound in press.Early) Send(line, sound);
         press.Early.Clear();
@@ -146,8 +151,9 @@ public sealed partial class Radio
                 await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
                 return;
             }
-            var question = _question = new Question(press.Line);
+            var question = _question = new Question(press.Line, Now);
             Settle();
+            Go(() => CalmAsync(question.Since));
             // The line may have broken for good while he was talking.
             if (!press.Line.IsClosed) await Wait(LongestWaitForWords);
             if (_question == question) NotHeard(question, (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
@@ -168,7 +174,9 @@ public sealed partial class Radio
         if (_question is not { } question) return;
         _question = null;
         question.Stop.CancelSoon();
-        if (question.Speech is { Begun: false } waiting) waiting.End();
+        if (question.Speech is not { Begun: false } waiting) return;
+        waiting.Line?.Hush(waiting, _speaker.Heard);
+        waiting.End();
     }
 
     // ---- the line ----
@@ -217,9 +225,9 @@ public sealed partial class Radio
             case LiveHeard heard when question is { Speech: null or { Sentences.Count: 0 } } && heard.Text.Length > question.Text.Length + 2:
                 // He has said more than was understood at first, and nothing was answered yet.
                 GiveUp();
-                Answer(new Question(line) { Id = question.Id, Text = heard.Text });
+                Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line) { Id = asked.Id, Text = asked.Text }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);

@@ -8,7 +8,7 @@ namespace Wsr.Engineer.Talk;
 /// <summary>Everything that is said. Calls are clips, made early where that is possible; answers go over the line that has heard the question.</summary>
 public sealed partial class Radio
 {
-    private const string Engineer = "Engineer", Driver = "You";
+    private const string Engineer = "Engineer", Driver = "You", Moment = "radio.checking";
     // In seconds.
     /// <summary>An answer waits at most so long for the end of a corner.</summary>
     private const double LongestHold = 3;
@@ -72,6 +72,7 @@ public sealed partial class Radio
             var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
             if (urgency == 1) _promised = null;
             if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
+            if (urgency == 1) await AfterMomentAsync();
             if (_press is { } press)
             {
                 if (urgency > 0)
@@ -147,15 +148,22 @@ public sealed partial class Radio
         }
         else if (speech.Line is { IsClosed: false } line)
         {
-            line.Asked = Now;
             speech.Given.Add(text);
-            line.Say(speech, text, speech.Question);
-            if (speech.Owed == 1) Go(() => WatchAsync(line, speech));
+            Go(() => OverLineAsync(line, speech, text, isFirst: speech.Owed == 1));
         }
         else speech.Making = DeliverAsync(speech, speech.Making, ClipAsync(text, ready, patience, speech.Stop), text);
         if (speech.IsBeginning) return;
         speech.IsBeginning = true;
         Go(() => BeginAsync(speech));
+    }
+
+    private async Task OverLineAsync(Link line, Speech speech, string text, bool isFirst)
+    {
+        while (line.Owner is { IsOver: false } other && other != speech) await other.Over;
+        if (speech.IsOver || speech.Line != line) return;
+        line.Asked = Now;
+        line.Say(speech, text, speech.Question);
+        if (isFirst) await WatchAsync(line, speech);
     }
 
     /// <summary>The chosen voice when it is quick enough, else Windows. Late is better than never when Windows has no voice either.</summary>
@@ -198,6 +206,7 @@ public sealed partial class Radio
         var since = Now;
         while (!speech.IsOver)
         {
+            await AfterMomentAsync();
             if (_onAir is { } other) await other.Over;
             else if (_busy && _inCar && Now - since < LongestHold) await Wait(0.05);
             else
@@ -208,6 +217,14 @@ public sealed partial class Radio
                 return;
             }
         }
+    }
+
+    /// <summary>"One moment" may come to its end, it is that short. But nobody waits for it when no voice has begun with it.</summary>
+    private async Task AfterMomentAsync()
+    {
+        if (_onAir is not { Call.Name: Moment } moment) return;
+        if (moment.HasSound) await moment.Over;
+        else CutOff(moment);
     }
 
     /// <summary>The line says that nothing is left to be spoken.</summary>
@@ -234,7 +251,7 @@ public sealed partial class Radio
     private void ByOthers(Speech speech, AiError why)
     {
         if (speech.IsOver || speech.Line is not { } line) return;
-        if (!line.IsClosed) line.Hush(_speaker.Heard);
+        line.Hush(speech, _speaker.Heard);
         _clips.Failed(why);
         foreach (var text in speech.BreakOff()) Give(speech, text);
         TryToEnd(speech);
@@ -275,7 +292,7 @@ public sealed partial class Radio
     private void CutOff(Speech speech)
     {
         var heard = _speaker.Stop();
-        speech.Line?.Hush(heard);
+        speech.Line?.Hush(speech, heard);
         if (Finish(speech, heard) is not null and var words && speech.Call is null) _story.CutOff(words);
     }
 
@@ -284,7 +301,7 @@ public sealed partial class Radio
     {
         var isWhole = speech.IsHeard;
         var heard = isWhole ? speech.Text : speech.HeardUntil(end);
-        if (speech.Line?.Speech == speech) speech.Line.Release();
+        speech.Line?.Release(speech);
         speech.End();
         if (_onAir == speech) _onAir = null;
         _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
@@ -293,9 +310,12 @@ public sealed partial class Radio
             // With other words around it the time says nothing about the sentence.
             Seconds = _setup.Speaks && heard.Length > 0 && speech is { IsCorrected: false, HasIntroduced: false, Call.Note: null } ? speech.SecondsUntil(end) : float.NaN,
         };
-        _story.Said(heard, speech.IsKnown);
-        // The voice shall not say again what the driver has heard from somebody else.
-        if (speech.Line is null && heard.Length > 0 && _link is { IsClosed: false } open) open.Do(session => session.AddSaidAsync(heard, default));
+        if (speech.Call?.Name != Moment)
+        {
+            _story.Said(heard, speech.IsKnown);
+            // The voice shall not say again what the driver has heard from somebody else.
+            if (speech.Line is null && heard.Length > 0 && _link is { IsClosed: false } open) open.Do(session => session.AddSaidAsync(heard, default));
+        }
         Settle();
         return isWhole ? null : heard;
     }

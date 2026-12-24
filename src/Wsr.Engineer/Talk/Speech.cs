@@ -73,6 +73,9 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
 
     public string Text => string.Join(' ', Sentences);
 
+    /// <summary>A voice has begun to say it.</summary>
+    public bool HasSound => _length > 0;
+
     /// <summary>All of it was given out and heard.</summary>
     public bool IsHeard => Begun && Complete && Owed == 0 && !IsLost && _early.Count == 0 && SecondsUntil(speaker.Heard) >= _length - 0.1;
 

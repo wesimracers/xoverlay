@@ -302,7 +302,7 @@ public sealed class TalkVoiceTests
         Assert.Single(stage.Windows.Made);
         // The live voice is told, or it would say the same again.
         Assert.Equal([stage.Speaker.Said[^1]], stage.Voice.Sessions[0].Told);
-        Assert.Empty(stage.Mouth.Made);
+        Assert.Empty(stage.Mouth.Made.Intersect(stage.Speaker.Said));
     }
 
     [Fact]

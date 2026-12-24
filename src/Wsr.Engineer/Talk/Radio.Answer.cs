@@ -9,8 +9,8 @@ namespace Wsr.Engineer.Talk;
 public sealed partial class Radio
 {
     // In seconds.
-    /// <summary>The driver waits: after this time he hears that somebody is at work.</summary>
-    private const double OneMoment = 2.5;
+    /// <summary>The driver waits: so long after his question he hears that somebody is at work.</summary>
+    private const double OneMoment = 3;
     /// <summary>From the question to the end of the answer.</summary>
     private const double QuickAnswer = 12, LongAnswer = 45, LongAnswerStanding = 90;
     private const double RaceAnswers = 2;
@@ -21,6 +21,8 @@ public sealed partial class Radio
     /// <summary>The director has taken this question and answers in a moment, over the same line.</summary>
     private (Question Question, double Until)? _promised;
     private volatile TakenDown? _forecast;
+    /// <summary>"One moment": made while the driver still talks, so that it is there when it is needed.</summary>
+    private (Line Line, Task<Clip?>? Clip)? _moment;
 
     /// <summary>What stood there before the driver read a forecast aloud, and until when he can take his own back.</summary>
     private sealed record TakenDown(IReadOnlyList<RainPoint> Before, double Until);
@@ -41,9 +43,7 @@ public sealed partial class Radio
             if (question.Speech is { Sentences.Count: > 0 } begun) await CompleteAsync(begun);
             else
             {
-                // "One moment" has become pointless.
-                if (question.Speech is { } speech && speech == _onAir) CutOff(speech);
-                else question.Speech?.End();
+                question.Speech?.End();
                 await ApologiseAsync(question, error.Error);
             }
         }
@@ -61,11 +61,6 @@ public sealed partial class Radio
     {
         using var patience = new Patience(QuickAnswer, _clock, question.Stop.Token);
         var speech = question.Speech = new Speech(_speaker, _time) { Line = question.Line, Question = question.Id };
-        Go(async () =>
-        {
-            await Wait(OneMoment);
-            if (_question == question && speech is { IsOver: false, Sentences.Count: 0 } && _setup.Speaks) Give(speech, _phrases.Say("radio.checking", NoFacts)!.Text);
-        });
         Outcome outcome;
         try
         {
@@ -82,11 +77,29 @@ public sealed partial class Radio
         void Tell(Checked sentence)
         {
             if (speech.IsOver) return;
+            question.IsAnswered = true;
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
             Show(speech.Text, Engineer);
             Give(speech, sentence.Text);
         }
+    }
+
+    /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said.</summary>
+    private async Task CalmAsync(double since)
+    {
+        await Wait(OneMoment);
+        while (_onAir is { } other) await other.Over;
+        if (_question is not { IsAnswered: false } question || question.Since != since || !_setup.Speaks) return;
+        var (line, clip) = _moment ?? MakeMoment();
+        _moment = null;
+        await FixedAsync(line, ready: clip);
+    }
+
+    private (Line Line, Task<Clip?>? Clip) MakeMoment()
+    {
+        var line = _phrases.Say(Moment, NoFacts)!;
+        return (line, _setup is { Speaks: true, WindowsSpeaks: false } && !_clips.Rests ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }
 
     /// <summary>Waits until everything that was given is heard.</summary>
@@ -101,6 +114,7 @@ public sealed partial class Radio
     /// <summary>No brain has answered: he says so, and what he knows himself.</summary>
     private async Task ApologiseAsync(Question question, AiError why)
     {
+        question.IsAnswered = true;
         if (why.Kind == AiErrorKind.Refused)
         {
             _story.TakeBack();

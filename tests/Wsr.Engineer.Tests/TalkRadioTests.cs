@@ -44,7 +44,7 @@ public sealed class TalkRadioTests
         stage.UntilSilent();
 
         Assert.Equal(["Fuel for eleven and ...", "You are P four."], stage.Speaker.Said);
-        Assert.All(stage.Speaker.Words, word => Assert.True(word.Text == 0 ? word.At <= pressed : word.At > pressed + 1));
+        Assert.All(stage.Speaker.Words, word => Assert.True(stage.Texts[word.Text] == Fuel ? word.At <= pressed : word.At > pressed + 1));
         // The brain knows how far he came. The fourth word had only just begun.
         Assert.Contains(stage.Quick.Requests[^1].History, item => item is RaceFacts { Json: """{"you_were_interrupted_he_heard_only":"Fuel for eleven"}""" });
     }
@@ -363,7 +363,7 @@ public sealed class TalkRadioTests
         Assert.Equal("Fuel for eleven and a half laps, so that is fine.", stage.Speaker.Said[^2]);
         Assert.Equal("Radio change. This is the backup voice.", stage.Speaker.Said[^1]);
         Assert.Equal(["Fuel for eleven and a half laps, so that is fine.", "Radio change. This is the backup voice."], stage.Windows.Made);
-        Assert.Empty(stage.Mouth.Made);
+        Assert.DoesNotContain(stage.Mouth.Made, text => text.Contains("Fuel", StringComparison.Ordinal));
     }
 
     [Fact]

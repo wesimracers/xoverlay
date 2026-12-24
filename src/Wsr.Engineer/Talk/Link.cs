@@ -17,6 +17,9 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
     /// <summary>Whose sound arrives now. Null: whatever comes is of no use to anybody.</summary>
     public Speech? Speech { get; private set; }
 
+    /// <summary>Who has the line. One at a time: what two of them say on it at once, nobody could tell apart.</summary>
+    public Speech? Owner { get; private set; }
+
     public bool IsClosed { get; private set; }
     private CancellationTokenSource Stop { get; } = new();
 
@@ -66,7 +69,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
     public void Close()
     {
         if (IsClosed) return;
-        (IsClosed, Speech) = (true, null);
+        (IsClosed, Owner, Speech) = (true, null, null);
         _open.TrySetCanceled();
         Stop.CancelSoon();
     }
@@ -74,21 +77,30 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
     public void Do(Func<ILiveVoiceSession, ValueTask> command) => _last = DoAsync(_last, command);
 
     /// <summary>From now on its sound belongs to this speech.</summary>
-    public void Say(Speech speech, string text, string? question) => Do(async session =>
+    public void Say(Speech speech, string text, string? question)
     {
-        // Something of the speech before may be on its last step to us. It goes first, and nobody takes it.
-        if (Speech != speech) await Task.Yield();
-        if (speech.IsOver || IsClosed) return;
-        Speech = speech;
-        await session.SayAsync(text, question, Stop.Token);
-    });
+        Owner = speech;
+        Do(async session =>
+        {
+            // Something of the speech before may be on its last step to us. It goes first, and nobody takes it.
+            if (Speech != speech) await Task.Yield();
+            if (speech.IsOver || IsClosed) return;
+            Speech = speech;
+            await session.SayAsync(text, question, Stop.Token);
+        });
+    }
 
     /// <summary>It has said everything.</summary>
-    public void Release() => Speech = null;
-
-    public void Hush(TimeSpan heard)
+    public void Release(Speech speech)
     {
-        Speech = null;
+        if (Owner == speech) (Owner, Speech) = (null, null);
+    }
+
+    /// <summary>Nobody wants the rest of it.</summary>
+    public void Hush(Speech speech, TimeSpan heard)
+    {
+        if (Owner != speech) return;
+        Release(speech);
         Do(session => session.StopSpeakingAsync(heard, Stop.Token));
     }
 
