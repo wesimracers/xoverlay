@@ -1,0 +1,182 @@
+using Wsr.Core.Model;
+using Wsr.Core.Net;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ai.OpenAi;
+using Wsr.Engineer.Audio;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Talk;
+
+namespace Wsr.App.Host;
+
+/// <summary>
+/// The talking engineer as one part of the app: who thinks, listens and speaks with the driver's choices and keys, what that
+/// costs, and what the settings page wants to know. Everything that lives is in <see cref="EngineerShift"/>, and that is there
+/// only while he is switched on.
+/// </summary>
+internal sealed class EngineerService : IAppService, IEngineerDesk
+{
+    private readonly EngineerSurroundings _with;
+    private readonly ILocalVoice _windows;
+    private readonly Speaker _speaker;
+    private readonly Microphone _microphone;
+    private readonly EngineerLogins _logins;
+    private readonly CostBook _costs;
+    private readonly AiServices _services;
+    private volatile AppSettings _settings = new();
+    private volatile EngineerShift? _shift;
+    private volatile EngineerParts? _parts;
+    /// <summary>What the parts were chosen for.</summary>
+    private string _choices = "";
+    private bool _knowsWindowsVoices;
+
+    /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
+    public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, IWeb web, EngineerLogins logins, string folder)
+    {
+        (_with, _windows, _logins) = (with, windows, logins);
+        (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
+        var costs = _costs = new CostBook(folder, () => _settings.Engineer);
+        _services = new AiServices(web, logins, costs, new OtherParts(id => new OpenAiBrain(web, logins, costs, plan: id != "openai"), () => new OpenAiEars(web, logins, costs),
+            () => new OpenAiMouth(web, logins, costs), () => new GptLiveVoice(web, logins, costs), () => windows));
+    }
+
+    public string Name => "Engineer";
+
+    public ServiceState State
+    {
+        get
+        {
+            if (_shift is not { } shift || _parts is not { } parts) return ServiceState.Off;
+            var engineer = _settings.Engineer;
+            if (!shift.MayTalk) return Attention("Silent until you have read the note on its page.");
+            if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
+            if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
+            if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
+            // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
+            foreach (var (choice, missing) in new[] { (engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing) })
+                if (choice.Provider.Length > 0 && missing.Length > 0) return Attention(missing);
+            var speaks = parts.Mouth.Part switch { null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}" };
+            var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
+            return new ServiceState(ServiceHealth.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
+            {
+                { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}",
+                { } => $"{speaks}. {parts.Ears.Missing}",
+                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. With a key it also answers your questions.",
+                _ => $"{speaks}, only fixed sentences",
+            });
+
+            static ServiceState Attention(string text) => new(ServiceHealth.Attention, text);
+        }
+    }
+
+    // ---- for the chat, any thread ----
+
+    /// <summary>He talks, listens, thinks or is about to.</summary>
+    public bool IsBusy => _shift is { State: not LineState.Silent };
+
+    public IMicrophone Microphone => _microphone;
+
+    /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
+    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
+
+    // ---- the page after the race, on the race thread ----
+
+    public IReadOnlyList<Core.Review.CallNote> Calls => _shift?.Calls ?? [];
+
+    // ---- window thread ----
+
+    public void Apply(AppSettings settings)
+    {
+        _settings = settings;
+        var engineer = settings.Engineer;
+        if (!engineer.On)
+        {
+            _ = End();
+            return;
+        }
+        _speaker.Configure(engineer.Speaker, engineer.Volume, engineer.RadioSound);
+        Arrange(settings);
+    }
+
+    /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>
+    public void Check()
+    {
+        if (_shift is not { } shift) return;
+        Arrange(_settings);
+        shift.Tick();
+    }
+
+    private void Arrange(AppSettings settings)
+    {
+        var engineer = settings.Engineer;
+        _knowsWindowsVoices = _knowsWindowsVoices || _windows.Voices.Count > 0;
+        // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
+        var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model, engineer.QuickBrain.Provider, engineer.QuickBrain.Model,
+            engineer.DeepBrain.Provider, engineer.DeepBrain.Model, engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
+            settings.SetupLab.BoughtSetupsAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+        if (_shift is null || choices != _choices)
+        {
+            _choices = choices;
+            var parts = _parts = _services.Make(engineer);
+            var setup = new RadioSetup(parts, _windows, engineer, new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Shelf));
+            if (_shift is { } running) running.Use(setup);
+            else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
+        }
+        _shift.MayTalk = engineer.WarningAccepted >= EngineerPage.WarningVersion;
+    }
+
+    private Task End()
+    {
+        if (_shift is not { } shift) return Task.CompletedTask;
+        (_shift, _parts, _choices) = (null, null, "");
+        return shift.DisposeAsync().AsTask();
+    }
+
+    public bool Handle(AppCommand command) => _shift?.Handle(command) ?? false;
+
+    /// <summary>A service that is still connected is told that it is over, because it counts the minutes. But nobody waits long for that.</summary>
+    public void Dispose()
+    {
+        End().Wait(TimeSpan.FromSeconds(2));
+        _costs.Dispose();
+        _logins.Dispose();
+    }
+
+    // ---- the settings page ----
+
+    public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
+        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Voice.Part is not (null or CascadeVoice) ? parts.Voice.Part.Provider : parts.Ears.Part?.Provider), NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
+
+    public IReadOnlyList<(string Id, string Title)> Voices
+    {
+        get
+        {
+            var language = _settings.Engineer.Language;
+            return _parts?.Mouth.Part is { } mouth ? [.. mouth.Voices.Where(voice => AiServices.Speaks(voice, language)).Select(voice => (voice.Name, voice.Title))] : [];
+        }
+    }
+
+    public IReadOnlyList<(string Id, string Title)> Microphones =>
+        [.. _microphone.Devices.Select(device => (device.Id, device.Bluetooth ? $"{device.Name} (Bluetooth: the game sounds like a telephone while you talk)" : device.Name))];
+
+    public IReadOnlyList<(string Id, string Title)> Speakers => [.. _speaker.Devices.Select(device => (device.Id, device.Name))];
+
+    public (decimal Session, decimal Month) Spent => (_costs.Session.Usd, _costs.Month.Usd);
+
+    public void TryKey(string service)
+    {
+        if (_services.Brain(service) is { } brain) _ = _logins.TryAsync(service, brain);
+    }
+
+    public string KeyNote(string service) => _logins.NoteOf(service);
+
+    public void SayHello() => _shift?.SayHello();
+
+    /// <summary>As the settings page calls them.</summary>
+    private static string NameOf(string? provider) => provider switch
+    {
+        "openai" => "ChatGPT", "openai-plan" => "ChatGPT plan", "anthropic" => "Claude", "google" => "Gemini", "xai" => "Grok", "windows" => "Windows voice", _ => "",
+    };
+}

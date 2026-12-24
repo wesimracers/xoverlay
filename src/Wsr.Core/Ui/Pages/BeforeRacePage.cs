@@ -111,7 +111,7 @@ public sealed class BeforeRacePage : Page
         {
             RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car, then you see here what I still have to learn about it on this track."),
             RaceStage.Practice when open.Count > 0 => (Shapes.Flag, UiTheme.Accent, open.Count == 1 ? "One thing would help me." : $"{Numbers[open.Count]} things would help me.", WhatToDo(open, now.LapSeconds)),
-            RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "I know what this car needs on this track, and how fast you are."),
+            RaceStage.Practice => (Shapes.Check, UiTheme.Good, "Ready for the race.", plan.Length > 0 ? plan : "I know this car on this track: what a lap needs, what a stop costs and how fast you are."),
             RaceStage.BeforeStart => (Shapes.Check, UiTheme.Good, "Ready.", plan.Length > 0 ? plan : open.Count > 0 ? "I do not know this car on this track well yet. I learn while you drive." : "Have a good race."),
             RaceStage.Racing => (Shapes.Flag, UiTheme.Accent, "The race is on.", plan.Length > 0 ? plan : "Everything here can wait until afterwards."),
             _ => (Shapes.Flag, UiTheme.Accent, "The race is over.", "What I have learned here today stays for the next time."),
@@ -165,7 +165,7 @@ public sealed class BeforeRacePage : Page
         var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
-            Trust.Measured => $"measured{(need.Known.Laps > 0 ? $" on {need.Known.Laps} laps" : "")}{when}",
+            Trust.Measured => $"measured{when}",
             Trust.Unknown => "missing",
             _ => when.Length == 0 && need.Known.Laps > 0 ? $"{need.Known.Laps} of {need.Wanted} laps" : $"estimated{when}",
         };
@@ -178,14 +178,13 @@ public sealed class BeforeRacePage : Page
 
     private static string HowTo(Need need)
     {
-        var (more, one) = (need.ToDrive < need.Wanted ? " more" : "", need.ToDrive == 1);
-        var laps = $"{Numbers[need.ToDrive].ToLowerInvariant()}{more}";
+        var laps = Numbers[need.Wanted].ToLowerInvariant();
         return need.Kind switch
         {
             NeedKind.PitLane => "Drive through the pit lane once.",
-            NeedKind.Fuel => $"Drive {laps} {(one ? "lap, it need" : "laps, they need")} not be fast.",
-            NeedKind.Pace => $"Drive {laps} clean {(one ? "lap" : "laps")} like in the race.",
-            NeedKind.Map => $"Drive {laps} clean {(one ? "lap" : "laps")}.",
+            NeedKind.Fuel => $"Drive {laps} laps, they need not be fast.",
+            NeedKind.Pace => $"Drive {laps} clean laps like in the race.",
+            NeedKind.Map => $"Drive {laps} clean laps.",
             _ => "Stop at your box once and leave it again.",
         };
     }

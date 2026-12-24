@@ -7,7 +7,7 @@ namespace Wsr.Core.Review;
 /// <param name="Miss">The same as a multiple of what would still have been right: it finds the worst one.</param>
 public sealed record CallNote(int Lap, string Words, string HeldBack, bool? Right, string Off = "", float Miss = 0)
 {
-    /// <summary>'31 calls. 22 could be checked, 19 were right. The worst was on lap 41: "Fuel for six more laps." It was 1.2 laps off. 12 were held back.' Empty when he had nothing to say.</summary>
+    /// <summary>"31 calls. 22 could be checked, 19 were right. The worst, on lap 41, was 1.2 laps off. 12 were held back." Empty when he had nothing to say.</summary>
     public static string Sum(IReadOnlyList<CallNote> calls)
     {
         if (calls.Count == 0) return "";
@@ -15,7 +15,7 @@ public sealed record CallNote(int Lap, string Words, string HeldBack, bool? Righ
         var (known, right, held) = (said.Count(call => call.Right is not null), said.Count(call => call.Right == true), calls.Count - said.Count);
         var text = said.Count switch { 0 => "He said nothing on his own.", 1 => "One call.", _ => $"{said.Count} calls." };
         if (known > 0) text += said.Count == 1 ? $" It was {(right == 1 ? "right" : "wrong")}." : $" {(known == said.Count ? "All" : $"{known}")} could be checked, {right} {(right == 1 ? "was" : "were")} right.";
-        if (said.Where(call => call is { Right: false, Off.Length: > 0 }).MaxBy(call => call.Miss) is { } worst) text += $" The worst was on lap {worst.Lap}: \"{worst.Words}\" It was {worst.Off}.";
+        if (said.Where(call => call is { Right: false, Off.Length: > 0 }).MaxBy(call => call.Miss) is { } worst) text += $" The worst, on lap {worst.Lap}, was {worst.Off}.";
         return held == 0 ? text : $"{text} {held} {(held == 1 ? "was" : "were")} held back.";
     }
 }

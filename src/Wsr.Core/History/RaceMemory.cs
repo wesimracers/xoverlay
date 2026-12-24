@@ -210,14 +210,11 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         Store(race);
     }
 
-    /// <summary>
-    /// The first entry after the driver's own flag waits until the game has published his last lap. Who gets out of the car then
-    /// is no player any more for some games, but his race stays over.
-    /// </summary>
+    /// <summary>The first entry after the driver's own flag waits until the game has published his last lap.</summary>
     private void FollowFlag(RaceState race)
     {
         const double lastLapComesAfter = 5;
-        var home = race.Session.IsRace && _notes.Me >= 0 && race.Laps[_notes.Me].Finished;
+        var home = race.Session.IsRace && race.Me >= 0 && race.Laps[race.Me].Finished;
         if (home != double.IsNaN(_homeSince)) return;
         (_homeSince, _hasResult) = (home ? race.Now : double.NaN, false);
         if (home) _nextEntry = race.Now + lastLapComesAfter;
