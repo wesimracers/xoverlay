@@ -1,0 +1,79 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Race;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Overlays;
+
+/// <summary>Faster to the left, slower to the right, the number in the middle. Steps of five hundredths: smaller ones only flicker.</summary>
+public sealed class DeltaOverlay : Overlay
+{
+    private const float Step = 0.05f;
+    private static readonly string[] Days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    public override OverlaySpec Spec { get; } = new()
+    {
+        Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24),
+        Options =
+        [
+            new ChoiceOption("against", "Compare with", "", "session", [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class")]),
+            new NumberOption("range", "Full bar at", "", 1, 0.25f, 5, 0.25f, "s"),
+            new SwitchOption("lap", "The lap time it will be", "If you drive the rest like the lap you compare with.", false),
+            new SwitchOption("last-race", "You against your last race here", "In races of the same length: how far ahead of it you are at the same lap.", false),
+        ],
+    };
+
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
+        (style.Size.Width, style.Size.Height + (style.Switch("lap") ? style.RowHeight : 0) + (style.Switch("last-race") ? style.RowHeight : 0));
+
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    {
+        var race = context.Race;
+        var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, _ => DeltaAgainst.SessionBest };
+        var bar = new Box(0, 0, list.Width, style.Size.Height);
+        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
+        Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step);
+        var line = new Box(2 * style.Unit, bar.Bottom, list.Width - (4 * style.Unit), style.RowHeight);
+        if (style.Switch("lap"))
+        {
+            Span<char> buffer = stackalloc char[12];
+            list.Text(line, "LAP", style.Label, style.Theme.Label);
+            list.Text(line, Format.LapTime(buffer, race.Delta.PredictedLap, 1), style.Value, race.Delta.PredictedLap > 0 ? style.Theme.Key : style.Theme.Off, TextAlign.Right);
+            line = line.Offset(0, line.Height);
+        }
+        if (style.Switch("last-race")) LastRace(race, style, list, line);
+    }
+
+    private static void Bar(OverlayStyle style, DisplayList list, Box bar, float delta)
+    {
+        var theme = style.Theme;
+        var font = style.Hero.CapHeight + (2 * style.Unit) <= bar.Height ? style.Hero : style.Key.CapHeight + style.Unit <= bar.Height ? style.Key : style.ValueBold;
+        var middle = (int)MathF.Ceiling(font.Measure("+00.00")) + (2 * style.Unit);
+        middle = Math.Min(middle + ((bar.Width - middle) % 2), bar.Width);
+        var side = (bar.Width - middle) / 2;
+        var room = bar.Inset(0, style.Unit);
+        var (left, right) = (room with { X = style.Unit, Width = side - style.Unit }, room with { X = bar.Width - side, Width = side - style.Unit });
+        list.Fill(left, theme.PanelAlt);
+        list.Fill(right, theme.PanelAlt);
+        var color = theme.ForDelta(delta, Step / 2);
+        var length = float.IsNaN(delta) ? 0 : (int)MathF.Round(Math.Min(1, MathF.Abs(delta) / style.Number("range")) * left.Width);
+        if (length > 0) list.Fill(delta < 0 ? Box.FromEdges(left.Right - length, left.Y, left.Right, left.Bottom) : right with { Width = length }, color);
+        Span<char> buffer = stackalloc char[12];
+        list.Text(new Box(side, bar.Y, middle, bar.Height), Format.Signed(buffer, delta, 2), font, float.IsNaN(delta) ? theme.Off : color, TextAlign.Center);
+    }
+
+    /// <summary>"14 s ahead of Tuesday" says more than a date.</summary>
+    private static void LastRace(RaceState race, OverlayStyle style, DisplayList list, Box line)
+    {
+        var (theme, ahead) = (style.Theme, race.Delta.AgainstLastRace);
+        if (!ahead.IsKnown || race.Delta.LastRaceAt is not { } at)
+        {
+            list.Text(line, "LAST RACE", style.Label, theme.Label);
+            list.Text(line, Format.Missing, style.Value, theme.Off, TextAlign.Right);
+            return;
+        }
+        Span<char> buffer = stackalloc char[48], number = stackalloc char[12];
+        var seconds = MathF.Round(ahead.Value);
+        var day = (DateTime.Today - at.LocalDateTime.Date).Days switch { 1 => "yesterday", > 1 and < 7 => Days[(int)at.LocalDateTime.DayOfWeek], _ => "your last race" };
+        list.Text(line, Format.Line(buffer, $"{Format.Number(number, MathF.Abs(seconds))} s {(seconds < 0 ? "behind" : "ahead of")} {day}"), style.Value, theme.ForDelta(-seconds, 0.5f));
+    }
+}
