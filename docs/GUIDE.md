@@ -1,6 +1,6 @@
 # Guide
 
-You do not have to read this. Start the app, answer four short questions and drive. Come back when you want to know more.
+You do not have to read this. Start the app, answer a few short questions and drive. Come back when you want to know more.
 
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
@@ -28,6 +28,8 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
 **You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
+
+**You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
 The app lives beside the clock. Click its sign to open the window.
 
@@ -155,7 +157,9 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
-**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: stops, fuel use, plan, incident points.
+**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
+
+**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 
 ## Quiet while racing
 
