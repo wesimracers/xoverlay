@@ -11,6 +11,27 @@ namespace Wsr.Core.Tests;
 /// <summary>Whole races from the grid to the pits after the flag, in every game.</summary>
 public sealed class ViewsRaceTests
 {
+    /// <summary>The settings page offers a third of the usual size, a file can hold anything, and every monitor has other text sizes.</summary>
+    [Fact]
+    public void Any_size_can_be_drawn()
+    {
+        var stage = new ViewsStage(150);
+        stage.Context.Card = new EngineerCard("Stop any time from lap 24 to 29.", "Klaus", false, false, "62 L and four new tyres", [new("Rear wing", "6", "8", null)], ["gap 6.4 s"], stage.Race.Now);
+        foreach (var (width, height) in new[] { (1, 1), (8, 4), (30, 200), (80, 56), (146, 20), (4000, 30), (3000, 2000) })
+            foreach (var pixels in new[] { 11, 15, 60 })
+                foreach (var garage in new[] { false, true })
+                {
+                    stage.Context.Garage = garage;
+                    foreach (var (overlay, shape) in new (Overlay, string)[] { (new MapOverlay(), "map"), (new MapOverlay(), "strip"), (new EngineerOverlay(), "") })
+                    {
+                        var style = stage.Style(overlay, pixels, settings: new OverlaySettings { Width = width, Height = height, Options = { ["shape"] = shape } });
+                        var list = stage.Draw(overlay, style);
+                        using var surface = new Surface(list.Width, list.Height);
+                        Painter.PaintAll(surface, list, stage.Fonts);
+                    }
+                }
+    }
+
     [Theory]
     [InlineData(Sim.IRacing, 17, 0)]
     [InlineData(Sim.LeMansUltimate, 17, 0)]
