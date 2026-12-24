@@ -36,6 +36,9 @@ internal static class BillReport
         Console.WriteLine($"  {"Together",-16} {BillChart.Signed(bill.Gap),9}");
         foreach (var line in bill.Lines.Where(line => line.IsEstimate)) Console.WriteLine($"~ {BillWords.Estimate(bill, line)}");
         Console.WriteLine(BillWords.Reach(bill, race.Laps[mine.CarIndex].All[^1].Number));
+        // The notes are about the player only.
+        if (RaceBills.Of(race, mine.CarIndex, _ => 0, mine.CarIndex == _player ? Notes : null)().FirstOrDefault(one => one.Number == rival.CarNumber) is { Sections.Count: > 0 } whole)
+            Console.WriteLine($"On a usual lap {whole.Sections.Sum():F2} s. {BillWords.OnTheLap(whole)}\n  {string.Join(' ', whole.Sections.Select(lost => $"{lost:F2}"))}");
         if (picture.Length > 0)
         {
             using var drawn = ReviewPicture.Draw(new SessionRecord { At = DateTimeOffset.Now, Track = race.Info.Track.Name, Car = mine.CarName, Class = mine.ClassName }, bill, new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
@@ -44,6 +47,7 @@ internal static class BillReport
         return 0;
     }
 
+    private static readonly SectionNotes Notes = new();
     private static int _player = -1;
 
     private static RaceState Play(string[] paths)
@@ -60,7 +64,7 @@ internal static class BillReport
         {
             using var replay = new ReplayReader(recording);
             var again = new RaceState(replay.Knowledge);
-            replay.Feed(again, frame, each: race => _player = race.Me >= 0 ? race.Me : _player);
+            replay.Feed(again, frame, each: Follow);
             return again;
         }
         var old = new RaceState(NoKnowledge.Instance);
@@ -81,7 +85,13 @@ internal static class BillReport
     private static void Take(RaceState race, Frame frame, RaceInfo info)
     {
         race.Update(frame, info);
+        Follow(race);
+    }
+
+    private static void Follow(RaceState race)
+    {
         if (race.Me >= 0) _player = race.Me;
+        Notes.Follow(race);
     }
 
     private static int CheckAll(RaceState race, List<DriverEntry> cars)

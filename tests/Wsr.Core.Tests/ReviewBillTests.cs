@@ -246,6 +246,23 @@ public sealed class ReviewBillTests
         Assert.Empty(RaceBills.PlacesIn(track, [float.NaN, float.NaN]));
     }
 
+    /// <summary>One car takes some seconds more in one piece of the lap, but only in the first half of the race: its last laps are as good as those of the other.</summary>
+    [Fact]
+    public void Where_on_the_lap_is_about_the_whole_race_and_not_about_the_last_laps()
+    {
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 2)], Player = 1, RaceSeconds = 1500, Formation = 20, Noise = 0, Plants = [new Plant(PlantKind.SlowPlace, 0, 750, Car: 1, Place: 0.4f, Length: 0.1f, Strength: 0.2f)] });
+        var (race, frame, notes) = (new RaceState(NoKnowledge.Instance), new Frame(), new SectionNotes());
+        simulator.RunUntil(1400, 0.25, frame, _ =>
+        {
+            race.Update(frame, simulator.Info);
+            notes.Follow(race);
+        });
+        var whole = RaceBills.Of(race, 1, _ => 0, notes)()[0];
+        var last = RaceBills.Of(race, 1, _ => 0)()[0];
+        Assert.InRange(whole.Sections[8] + whole.Sections[9] - last.Sections[8] - last.Sections[9], 0.6f, 2);
+        Assert.InRange(whole.Sections.Take(8).Sum() - last.Sections.Take(8).Sum(), -0.2f, 0.2f);
+    }
+
     private static RaceBill Between(Drive mine, Drive theirs)
     {
         var bill = RaceBill.Between(mine.Car(), theirs.Car(), Green)!;
