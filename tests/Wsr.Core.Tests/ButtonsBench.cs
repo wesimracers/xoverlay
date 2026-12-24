@@ -18,14 +18,15 @@ internal sealed class ButtonsBench
         Settings = settings;
         Contacts = new ContactFilter((input, down) =>
         {
-            if (down) Engine.Press(input, _now);
-            else Engine.Release(input, _now);
+            if (down) Engine!.Press(input, _now);
+            else Engine!.Release(input, _now);
         });
+        Engine = new ButtonEngine(Contacts.IsKnob);
         Use(settings.Profiles[0]);
     }
 
     public ButtonSettings Settings { get; }
-    public ButtonEngine Engine { get; } = new();
+    public ButtonEngine Engine { get; }
     /// <summary>Before the engine, as in the app. Only <see cref="Close"/> and <see cref="Open"/> go through it.</summary>
     public ContactFilter Contacts { get; }
     /// <summary>Keys that are down now, by name.</summary>

@@ -44,7 +44,8 @@ public sealed class ButtonEngine
 
     private static (InputId, Lines, double) NoPress => (default, default, double.PositiveInfinity);
 
-    public ButtonEngine() => _player = new KeyPlayer(Outputs);
+    /// <param name="isKnob">See <see cref="ContactFilter.IsKnob"/>.</param>
+    public ButtonEngine(Func<InputId, bool> isKnob) => _player = new KeyPlayer(Outputs, isKnob);
 
     /// <summary>Take everything out after every call.</summary>
     public Queue<Output> Outputs { get; } = new();
@@ -145,7 +146,6 @@ public sealed class ButtonEngine
             if ((wasShort ? held.Lines.Press : held.Lines.Release) is { } job) Tap(job, now);
             return;
         }
-        if (held.Line is { } done) _player.Saw(done, now - held.At);
         Stop(held, now, force: false);
         if (!double.IsInfinity(held.LongAt))
         {

@@ -54,8 +54,8 @@ internal sealed unsafe class InputLoop : IDisposable
     private readonly Thread _thread;
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly nint _wake = InputApi.CreateEvent(0, manual: 0, set: 0, 0), _timer;
-    private readonly ButtonEngine _engine = new();
     private readonly ContactFilter _contacts;
+    private readonly ButtonEngine _engine;
     private readonly ProfileChooser _chooser = new();
     private readonly KeySender _sender = new();
     private readonly HookWitness _witness = new();
@@ -88,6 +88,7 @@ internal sealed unsafe class InputLoop : IDisposable
     {
         const uint highResolution = 2, allRights = 0x1F0003;
         (_host, _front, _contacts) = (host, new FrontWatch(games), new ContactFilter(Act));
+        _engine = new ButtonEngine(_contacts.IsKnob);
         _posts.Enqueue(() =>
         {
             Take(settings, onlyProfile: false);
@@ -317,7 +318,7 @@ internal sealed unsafe class InputLoop : IDisposable
     private void ButtonMoved(Controller controller, int code, InputChange change)
     {
         var input = new InputId(InputKind.Controller, code, controller.Id);
-        if (change is InputChange.WasDown or InputChange.Unclear) _contacts.WasDown(input);
+        if (change is InputChange.WasDown or InputChange.Unclear) _contacts.WasDown(input, change == InputChange.Unclear ? _now : double.NegativeInfinity);
         if (change == InputChange.WasDown) _engine.WasDown(input, _now);
         else if (change == InputChange.Unclear) _engine.MayBeDown(input, _now);
         else Move(input, change == InputChange.Down);

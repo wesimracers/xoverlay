@@ -34,6 +34,8 @@ public sealed class SmallDoorTests
     [InlineData(SessionKind.Testing, double.NaN, double.NaN, "Come in")]
     [InlineData(SessionKind.WarmUp, 60, double.NaN, "Come in")]
     [InlineData(SessionKind.Unknown, 700, double.NaN, "QUIET")]
+    [InlineData(SessionKind.Race, 24 * 3600, double.NaN, "RACING / Free at about 20:05 tomorrow")]
+    [InlineData(SessionKind.Race, 8 * 3600, double.NaN, "RACING / Free at about 04:05")]
     public void The_sign_says_whether_and_when_somebody_may_come_in(SessionKind kind, double left, double toStop, string words) =>
         Assert.Equal(words, Words(new DoorSign(), new DoorFacts(true, kind, false, left, toStop)));
 
@@ -120,16 +122,25 @@ public sealed class SmallDoorTests
     }
 
     [Fact]
-    public async Task An_invented_race_shows_what_the_sign_would_say()
+    public async Task An_invented_race_for_the_stream_never_stands_on_the_door()
     {
-        using var stage = new WebStage(new StreamSettings { Door = true }) { DoorCode = "w3rt9" };
-        Assert.Contains("\"Free\"", await Letter(stage), StringComparison.Ordinal);
+        using var stage = new WebStage(new StreamSettings { Door = true, Phone = { On = true, Overlays = { ["relative"] = new() { On = true } } } }) { DoorCode = "w3rt9" };
+        var wall = stage.Open("/wall/k7qm2");
         stage.Pages.ShowExample();
-        for (var tries = 0; !(await Letter(stage)).Contains("RACING", StringComparison.Ordinal); tries++)
-        {
-            Assert.True(tries < 1000, "The example did not come.");
-            await Task.Delay(10);
-        }
+        for (var tries = 0; !(await stage.LetterFor(wall)).Contains("\"now\"", StringComparison.Ordinal); tries++) Assert.True(tries < 1000, "The invented race did not come.");
+        Assert.Contains("\"Free\"", await Letter(stage), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void In_a_race_over_laps_the_clock_of_the_session_says_nothing_about_its_end()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var frame = new Frame { SessionId = 1, SessionIndex = 0, Phase = SessionPhase.Racing, TimeRemaining = 7200, LapLimit = 12, CarCount = 1, PlayerIndex = 0 };
+        frame.Player.Driving = true;
+        race.Update(frame, RaceInfo.Empty with { SessionId = 1, Sessions = [new SessionItem(0, SessionKind.Race, "Race", 7200, 12)] });
+        Assert.Equal((SessionKind.Race, double.NaN), (DoorFacts.Of(race).Kind, DoorFacts.Of(race).Left));
+        frame.LapLimit = 0;
+        Assert.Equal(7200, DoorFacts.Of(race).Left);
     }
 
     [Fact]

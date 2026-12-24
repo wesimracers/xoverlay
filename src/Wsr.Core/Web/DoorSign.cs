@@ -12,9 +12,11 @@ internal readonly record struct DoorFacts(bool Driving, SessionKind Kind, bool F
     public static DoorFacts Of(RaceState race)
     {
         var (session, finish, player) = (race.Session, race.Finish, race.Frame.Player);
-        // While there is no forecast the clock of the session is close enough.
-        var left = session.IsRace && session.Phase < SessionPhase.Racing ? session.TimeLimit : session.TimeLeft;
-        if (session.IsRace && finish.SecondsToGo >= 0) left = finish.SecondsToGo;
+        // While there is no forecast the clock is close enough, unless the last lap may come first.
+        var left = !session.IsRace ? session.TimeLeft
+            : finish.SecondsToGo >= 0 ? finish.SecondsToGo
+            : race.Frame.LapLimit > 0 ? double.NaN
+            : session.Phase < SessionPhase.Racing ? session.TimeLimit : session.TimeLeft;
         return new DoorFacts(race.Live && race.Me >= 0 && player is { Driving: true, InReplay: false }, session.Kind, finish.Finished, left, ToStopOf(race), race.Epoch);
     }
 
@@ -73,7 +75,8 @@ internal sealed class DoorSign
         }
         if (facts.Finished && now >= _freeAt) return Free;
         List<string> words = ["RACING"];
-        if (_freeAt > now) words.Add($"Free at about {_freeAt:HH:mm}");
+        // At the start of a race of 24 hours the clock alone would say "in five minutes".
+        if (_freeAt > now) words.Add($"Free at about {_freeAt:HH:mm}{(_freeAt.Date > now.Date && _freeAt > now.AddHours(12) ? " tomorrow" : "")}");
         if (facts.ToStop >= 0 && !facts.Finished) words.Add(facts.ToStop == 0 ? "Short break now" : $"Short break in {Minutes(facts.ToStop)}");
         return words;
     }

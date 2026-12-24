@@ -133,6 +133,8 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
         _hereProblem = KeepOpen(ref _here, ref _herePlace, stream.GarageCover || stream.Page.On ? "127.0.0.1" : "", stream.Port, pages.AnswerHere);
 
         var address = ForPhones(stream) ? homeAddress()?.ToString() ?? "" : "";
+        // The sign on the door may keep the server, but nobody goes on looking at a pit wall that was switched off.
+        if (!stream.Phone.On && _phoneAddress.Length > 0) Close(ref _home);
         if (stream.Phone.On && _wallCode.Length == 0) _wallCode = FindCode(WallName);
         if (stream.Door && _doorCode.Length == 0) _doorCode = FindCode(DoorName);
         _homeProblem = KeepOpen(ref _home, ref _homePlace, address, stream.Port, request => pages.AnswerHome(request, address, _wanted.Stream.Phone.On ? _wallCode : "", _wanted.Stream.Door ? _doorCode : ""));

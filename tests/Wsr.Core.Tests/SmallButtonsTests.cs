@@ -28,6 +28,8 @@ public sealed class SmallButtonsTests
     [InlineData("the finger leaves", "200 12 3")]
     [InlineData("in the middle of it", "90 25 110")]
     [InlineData("all the time", "1 2 1 3 80 5 40 28 60 1 2")]
+    [InlineData("a quick tap", "55 3 2")]
+    [InlineData("a very quick tap", "40 2 1 4 3")]
     public void A_worn_button_acts_once(string when, string contact)
     {
         double[] times = [.. contact.Split(' ').Select(double.Parse)];
@@ -50,12 +52,96 @@ public sealed class SmallButtonsTests
         Assert.Equal(12, bench.Finish(One).Split(',').Length);
     }
 
-    [Fact]
-    public void Steps_that_arrive_together_because_the_PC_was_busy_all_count()
+    [Theory]
+    [InlineData(8, 8)]
+    [InlineData(8, 32)]
+    [InlineData(20, 20)]
+    [InlineData(30, 10)]
+    [InlineData(50, 5)]
+    public void When_the_PC_holds_its_breath_a_knob_loses_two_steps_at_most(double pulse, double pause)
+    {
+        for (var start = 0; start < 200; start += 7)
+        {
+            var bench = new ButtonsBench(Map(One, ActionKind.App, "toggle-overlay:relative"));
+            Seen(bench, 1, 0, Train(4));        // it has been turned before
+            Assert.InRange(Seen(bench, 1, 0, Train(12), start, pauseLasts: 40).Split(',').Length, 10, 12);
+        }
+
+        double[] Train(int steps) => [.. Enumerable.Range(0, (steps * 2) - 1).Select(i => i % 2 == 0 ? pulse : pause)];
+    }
+
+    /// <summary>
+    /// A wheel tells its state a thousand times a second and is looked at every few milliseconds, so what a contact does in
+    /// between arrives at one moment. Whenever we look: a finger on a worn button is one press.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Whenever_we_look_a_finger_on_a_worn_button_is_one_press(int look)
+    {
+        var random = new Random(look);
+        for (var tries = 0; tries < 400; tries++)
+        {
+            var times = new List<double>();
+            // The contact opens and closes for up to four milliseconds each when the finger comes and when it goes.
+            for (var i = random.Next(3); i > 0; i--) times.AddRange([random.Next(1, 4), random.Next(1, 4)]);
+            times.Add(random.Next(45, 400));
+            for (var i = random.Next(3); i > 0; i--) times.AddRange([random.Next(1, 5), random.Next(1, 5)]);
+            var log = Seen(new ButtonsBench(Map(One, ActionKind.App, "toggle-overlay:relative")), look, random.Next(look), [.. times]);
+            Assert.True(log.Split(',').Length == 1, $"{string.Join(' ', times)}: {log}");
+        }
+    }
+
+    /// <summary>The same contact, but only looked at now and then: what has changed since comes all at once.</summary>
+    /// <param name="pauseAt">From here on nobody looks for <paramref name="pauseLasts"/> milliseconds.</param>
+    private static string Seen(ButtonsBench bench, int look, int first, double[] times, int pauseAt = -1, int pauseLasts = 0)
+    {
+        var (changes, at) = (new Queue<(double At, bool Closed)>(), 0.0);
+        for (var i = 0; i < times.Length; at += times[i++]) changes.Enqueue((at, i % 2 == 0));
+        changes.Enqueue((at, times.Length % 2 == 0));
+        bench.Wait(first);
+        for (var now = first; changes.Count > 0; now += look)
+        {
+            while (now - pauseAt is var since && !(since >= 0 && since < pauseLasts) && changes.TryPeek(out var change) && change.At <= now)
+            {
+                if (change.Closed) bench.Close(One);
+                else bench.Open(One);
+                changes.Dequeue();
+            }
+            bench.Wait(look);
+        }
+        return bench.Finish(One);
+    }
+
+    [Theory]
+    [InlineData(30, 1)]
+    [InlineData(40, 5)]
+    [InlineData(50, 1)]         // many home-made boxes: 50 ms on, off, and at once the next one
+    [InlineData(60, 3)]
+    [InlineData(100, 5)]
+    public void A_knob_whose_pulses_follow_each_other_closely_loses_none(double pulse, double pause)
     {
         var bench = new ButtonsBench(Map(One, ActionKind.App, "toggle-overlay:relative"));
-        Contact(bench, new double[10]);
-        Assert.Equal(5, bench.Finish(One).Split(',').Length);
+        Contact(bench, [.. Enumerable.Range(0, 16).Select(i => i % 2 == 0 ? pulse : pause)]);
+        Assert.Equal(8, bench.Finish(One).Split(',').Length);
+    }
+
+    [Fact]
+    public void The_first_turn_after_the_start_counts_every_step()
+    {
+        // A box that tells only changes: its first report is either a switch that was on, or this very press.
+        var bench = new ButtonsBench(Map(One, ActionKind.App, "toggle-overlay:relative"));
+        bench.Do(engine =>
+        {
+            bench.Contacts.WasDown(Id(One), 100);
+            engine.MayBeDown(Id(One), 100);
+        });
+        bench.Wait(20);
+        bench.Open(One);
+        bench.Wait(12);
+        Contact(bench, 20, 12, 20, 12);
+        Assert.Equal(3, bench.Finish(One).Split(',').Length);
     }
 
     [Fact]
@@ -83,7 +169,7 @@ public sealed class SmallButtonsTests
         var bench = new ButtonsBench(Send(One, "L", tap: true), Send(One, "K", when: Trigger.Release));
         bench.Do(engine =>
         {
-            bench.Contacts.WasDown(Id(One));
+            bench.Contacts.WasDown(Id(One), double.NegativeInfinity);
             engine.WasDown(Id(One), 100);
         });
         bench.Open(One);
@@ -201,9 +287,9 @@ public sealed class SmallButtonsTests
     {
         foreach (var step in steps)
         {
-            bench.Press(step);
+            bench.Close(step);
             bench.Wait(8);
-            bench.Release(step);
+            bench.Open(step);
             bench.Wait(8);
         }
         bench.Wait(2000);
@@ -231,24 +317,62 @@ public sealed class SmallButtonsTests
         Assert.Equal(expected, string.Join(' ', log.Split(", ").Select(entry => entry[(entry.IndexOf(' ', StringComparison.Ordinal) + 1)..])));
     }
 
+    /// <summary>Real ones give 30 to 60 ms. No finger presses a button again after such a short time, so that tells what they are.</summary>
+    [Theory]
+    [InlineData(30, 10)]
+    [InlineData(50, 5)]
+    [InlineData(60, 5)]
+    public void A_knob_with_long_pulses_can_be_turned_back_too(double pulse, double pause)
+    {
+        var bench = new ButtonsBench(Send(One, "F13"), Send(Two, "F14"));
+        Turn(One, 4);
+        Turn(Two, 4);
+        bench.Wait(2000);
+        _ = bench.Log;
+        Turn(One, 8);
+        Turn(Two, 2);
+        bench.Wait(2000);
+        var log = bench.Log;
+        var (up, down) = (log.Split("+F13").Length - 1, log.Split("+F14").Length - 1);
+        Assert.True(up - down == 6 && up + down < 10, log);
+
+        void Turn(string way, int steps)
+        {
+            for (; steps > 0; steps--)
+            {
+                bench.Close(way);
+                bench.Wait(pulse);
+                bench.Open(way);
+                bench.Wait(pause);
+            }
+        }
+    }
+
     [Fact]
     public void A_mouse_wheel_turned_back_takes_its_steps_back_too() =>
         Assert.Equal("0 +F5, 60 -F5", Turn(new ButtonsBench(Send("Mouse:WheelUp", "F5"), Send("Mouse:WheelDown", "F6")), "Mouse:WheelUp", "Mouse:WheelUp", "Mouse:WheelDown"));
 
-    [Fact]
-    public void A_button_beside_the_knob_never_loses_its_press()
+    [Theory]
+    [InlineData(45)]
+    [InlineData(90)]
+    [InlineData(400)]
+    public void A_button_beside_the_knob_never_loses_its_press(double finger)
     {
         var bench = new ButtonsBench(Send(One, "F13"), Send(Two, "F14"));
-        bench.Click(Two, 120);
-        Turn(bench, One);
-        for (var i = 0; i < 4; i++)
+        Contact(Two, finger, 200, finger, 200);
+        _ = bench.Log;
+        Contact(One, 8, 8, 8, 8, 8, 8, 8, 8);
+        Contact(Two, finger, 2000);
+        Assert.Contains("+F14", bench.Log, StringComparison.Ordinal);
+
+        void Contact(string button, params double[] times)
         {
-            bench.Press(One);
-            bench.Wait(8);
-            bench.Release(One);
-            bench.Wait(8);
+            for (var i = 0; i < times.Length; bench.Wait(times[i++]))
+            {
+                if (i % 2 == 0) bench.Close(button);
+                else bench.Open(button);
+            }
         }
-        Assert.Contains("+F14", bench.Click(Two, 90), StringComparison.Ordinal);
     }
 
     [Fact]

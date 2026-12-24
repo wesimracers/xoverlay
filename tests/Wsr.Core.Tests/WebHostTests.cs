@@ -115,6 +115,19 @@ public sealed class WebHostTests : IDisposable
         Assert.Equal(200, await Ask(door));
     }
 
+    [Fact]
+    public async Task A_pit_wall_that_is_switched_off_lets_its_phones_go_while_the_sign_on_the_door_stays()
+    {
+        Switch(phone: true, door: true);
+        await Until(() => _host.DoorAddress.Length > 0);
+        await using var phone = await _web.ConnectAsync($"{_host.PhoneAddress.Replace("http", "ws", StringComparison.Ordinal)}/live", [new("Origin", $"http://127.0.0.2:{_port}")], default);
+        await Until(() => _host.Open == 1);
+        Switch(door: true);
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (await phone.ReceiveAsync(patience.Token) is { Kind: not LiveMessageKind.Closed }) { }
+        await Until(async () => await Ask(_host.DoorAddress) == 200);
+    }
+
     // ---- helpers ----
 
     private const int Nobody = -1;

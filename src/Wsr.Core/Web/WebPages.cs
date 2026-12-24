@@ -30,8 +30,8 @@ public sealed class WebPages
     private static readonly LocalAnswer OldPage = LocalAnswer.Text("""{"show":true,"show_label":true,"label":"Refresh this source in OBS","bg":"#0E1116","fg":"#F2F4F7"}""", "application/json; charset=utf-8");
 
     private static readonly LocalAnswer Closed = LocalAnswer.Text("""
-        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>wesimracers</title>
-        <body style="background:#0E1116;color:#C6CDD8;font:18px sans-serif;text-align:center;padding:20vh 8vw">This address is not valid any more. Scan the code in wesimracers again.</body></html>
+        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="30"><title>wesimracers</title>
+        <body style="background:#0E1116;color:#C6CDD8;font:18px sans-serif;text-align:center;padding:20vh 8vw">This page is switched off, or it has a new address. If it stays away, scan the code in wesimracers again.</body></html>
         """, status: 404);
 
     private readonly OverlayContext _driver;
@@ -99,7 +99,7 @@ public sealed class WebPages
         StepNow();
     });
 
-    /// <summary>Fills all pages with an invented race for ten minutes or until a game runs.</summary>
+    /// <summary>Fills the pages with overlays with an invented race for ten minutes or until a game runs. The sign on the door only tells the truth.</summary>
     public void ShowExample() => Task.Run(() =>
     {
         var example = SampleRace.Make();
@@ -152,7 +152,7 @@ public sealed class WebPages
     private async Task TellDoorAsync(Stream stream, CancellationToken stop)
     {
         var saying = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _post(() => saying.SetResult(_door.Say(DoorFacts.Of((_example ?? _driver).Race), DateTime.Now, _clock())));
+        _post(() => saying.SetResult(_door.Say(DoorFacts.Of(_driver.Race), DateTime.Now, _clock())));
         try
         {
             var words = await saying.Task.WaitAsync(TimeSpan.FromSeconds(5), stop).ConfigureAwait(false);

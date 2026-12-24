@@ -31,7 +31,7 @@ public interface IStreamPages
     /// <summary>Covers for ten seconds.</summary>
     void TestCover();
 
-    /// <summary>Fills all pages with an invented race for ten minutes or until a game runs.</summary>
+    /// <summary>Fills the pages with overlays with an invented race for ten minutes or until a game runs.</summary>
     void ShowExample();
 }
 
