@@ -27,11 +27,11 @@ public sealed class StrategyPitsTests
         return pits;
     }
 
-    /// <summary>The first three were measured in recorded races and on the pages of the game.</summary>
+    /// <summary>As seen in races and on the pages of the game: a tank in 40 seconds, four tyres in 20, one after the other unless the series says otherwise.</summary>
     [Theory]
-    [InlineData("IMSA", "cadillacvseriesrgtp", 89, 86.5f, 40.2f)]
-    [InlineData("", "cadillacvseriesrgtp", 89, 86.5f, 60.2f)]
-    [InlineData("SOMETHING NEW", "cadillacvseriesrgtp", 89, 86.5f, 60.2f)]
+    [InlineData("IMSA", "porsche963gtp", 90, 87.5f, 40.2f)]
+    [InlineData("", "porsche963gtp", 90, 87.5f, 60.2f)]
+    [InlineData("SOMETHING NEW", "porsche963gtp", 90, 87.5f, 60.2f)]
     [InlineData("NEC", "porsche992rgt3", 100, 100, 121.3f)]
     [InlineData("DTM", "porsche992rgt3", 100, 50, 21.3f)]
     [InlineData("", "bmwm4gt4", 100, 0, 36.3f)]
@@ -77,28 +77,28 @@ public sealed class StrategyPitsTests
     public void What_the_own_crew_has_shown_beats_the_rules_of_the_series_and_is_remembered(string tag, bool together)
     {
         var notes = new Notebook();
-        var stage = Stage(Sim.IRacing, tag, "cadillacvseriesrgtp", 89, notes);
+        var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
         stage.RunTo(2.5);
         Stop(stage, together);
         // On the next evening the first look knows it, to a second or two.
-        var pits = Crew(Stage(Sim.IRacing, tag, "cadillacvseriesrgtp", 89, notes));
+        var pits = Crew(Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes));
         Assert.Equal(together, pits.Crew.TyresBesideFuel);
         Assert.Equal(together ? 26 : 46, pits.Stand(new StopWork(40, 0, 4)), 2.5f);
         // Another series has other rules.
-        Assert.Equal(20, Crew(Stage(Sim.IRacing, "NEC", "cadillacvseriesrgtp", 89, notes)).Crew.FourTyres);
+        Assert.Equal(20, Crew(Stage(Sim.IRacing, "NEC", "porsche963gtp", 90, notes)).Crew.FourTyres);
     }
 
     [Fact]
     public void The_seconds_that_he_loses_in_the_box_himself_belong_to_his_stop()
     {
         var notes = new Notebook();
-        var stage = Stage(Sim.IRacing, "IMSA", "cadillacvseriesrgtp", 89, notes);
+        var stage = Stage(Sim.IRacing, "IMSA", "porsche963gtp", 90, notes);
         for (var lap = 2; lap < 14; lap += 3)
         {
             stage.RunTo(lap + 0.5);
             Stop(stage, together: true, late: 6);
         }
-        var pits = Crew(Stage(Sim.IRacing, "IMSA", "cadillacvseriesrgtp", 89, notes));
+        var pits = Crew(Stage(Sim.IRacing, "IMSA", "porsche963gtp", 90, notes));
         Assert.Equal(30, pits.Stand(new StopWork(40, 0, 4)), 1.5f);
     }
 

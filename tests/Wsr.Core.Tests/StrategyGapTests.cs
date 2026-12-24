@@ -15,8 +15,8 @@ public sealed class StrategyGapTests
     [Fact]
     public void A_much_faster_car_is_there_when_the_gap_is_used_up_and_not_before()
     {
-        // In a recorded race: 12 seconds, 3.4 seconds a lap. He was there after four laps.
-        var forecast = Of(12.2f, 3.4f);
+        // Twelve seconds, three and a half less with every lap.
+        var forecast = Of(12, 3.5f);
         Assert.InRange(forecast.Laps, 4, 5);
         Assert.InRange(forecast.Earliest, 3, forecast.Laps);
         Assert.InRange(forecast.Latest, forecast.Laps, 7);
@@ -36,7 +36,7 @@ public sealed class StrategyGapTests
     }
 
     [Fact]
-    public void Contact_after_the_next_stop_is_none() => Assert.True(float.IsNaN(Of(12.2f, 3.4f, until: 3).Laps));
+    public void Contact_after_the_next_stop_is_none() => Assert.True(float.IsNaN(Of(12, 3.5f, until: 3).Laps));
 
     [Fact]
     public void The_farther_ahead_and_the_more_the_track_changes_the_wider_the_range()

@@ -12,13 +12,13 @@ namespace Wsr.Lab;
 /// </summary>
 internal sealed class StrategyFilm
 {
-    /// <summary>The recorded cars have a tank of 89 litres that is good for about 30 laps, and get 2.2 litres a second.</summary>
-    private const float Tank = 89, FillRate = 2.2f, FewestLaps = 29.5f, MostLaps = 33;
-    private const double Step = 0.5;
+    private const double Step = 0.5, SecondsToFill = 40;
 
     private readonly List<(Frame Facts, CarSample[] Cars, RaceInfo Info)> _frames = [];
     private readonly bool _obeys;
     private readonly DemoScript? _script;
+    /// <summary>Of the recorded cars: litres in a tank, and laps that most of them drive with a full one.</summary>
+    private float _tank = 100, _laps = 30;
 
     /// <summary>What was learned in the races before, in memory.</summary>
     public IKnowledge Knowledge { get; } = new Notes();
@@ -122,13 +122,15 @@ internal sealed class StrategyFilm
         RaceSeconds = race[^1].Facts.SessionTime - race[0].Facts.SessionTime;
         var length = race[0].Facts.TimeRemaining > 0 ? Math.Round(race[0].Facts.TimeRemaining / 60) * 60 : double.NaN;
         _frames.RemoveAll(frame => frame.Facts.SessionId != race[0].Facts.SessionId);
+        if (_frames.Max(frame => frame.Info.PlayerCar.TankLitres) is > 0 and var tank) _tank = tank;
         for (var i = 0; i < _frames.Count; i++)
         {
             var (facts, cars, info) = _frames[i];
-            // The old app did not write down these three.
+            // The old app did not write down all of this.
             var sessions = info.Sessions.Select(session => session with { TimeLimit = length }).ToArray();
-            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = Tank }, Rules = info.Rules with { SeriesTag = "IMSA" } });
+            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank }, Rules = info.Rules with { SeriesTag = "IMSA" } });
         }
+        if (Enumerable.Range(0, CarCount).Select(LongestStint).Where(laps => laps > 5).Order().ToArray() is { Length: > 0 } stints) _laps = stints[stints.Length / 2];
     }
 
     private void Keep(Frame frame, RaceInfo info)
@@ -166,9 +168,9 @@ internal sealed class StrategyFilm
 
     private void PlayFrames(RaceState race, int me, Action<Frame> each)
     {
-        // The tank lasts one lap more than his longest stint.
-        var use = (Tank - 1) / Math.Clamp(LongestStint(me) + 1, FewestLaps, MostLaps);
-        var (frame, level, last) = (new Frame(), Tank, 0.0);
+        // The tank lasts one lap more than his longest stint, unless he had to stop early every time.
+        var use = (_tank - 1) / Math.Clamp(LongestStint(me) + 1, _laps, _laps * 1.1f);
+        var (frame, level, last) = (new Frame(), _tank, 0.0);
         foreach (var (facts, cars, info) in _frames)
         {
             frame.Clear();
@@ -183,10 +185,10 @@ internal sealed class StrategyFilm
                     var driven = car.RaceDistance - last;
                     if (driven is > 0 and < 0.5) level = Math.Max(0.5f, level - (use * (float)driven));
                     if (driven > 0) last = car.RaceDistance;
-                    if (car.Spot == TrackSpot.PitStall) level = Math.Min(Tank, level + (FillRate * (float)Step));
+                    if (car.Spot == TrackSpot.PitStall) level = Math.Min(_tank, level + (_tank * (float)(Step / SecondsToFill)));
                 }
                 frame.Player.Clear();
-                (frame.Player.Driving, frame.Player.FuelLitres, frame.Player.FuelFraction) = (true, level, level / Tank);
+                (frame.Player.Driving, frame.Player.FuelLitres, frame.Player.FuelFraction) = (true, level, level / _tank);
             }
             race.Update(frame, me == Player ? info : info with { PlayerCar = info.PlayerCar with { Path = info.Driver(me)?.CarPath ?? "" } });
             each(frame);
