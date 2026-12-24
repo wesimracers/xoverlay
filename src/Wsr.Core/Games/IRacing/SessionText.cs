@@ -63,12 +63,13 @@ internal sealed class SessionText(ICarLibrary cars)
         return new SessionFacts(_info, _event, _session, _player, _isReplay, results, _incidents, _facts);
     }
 
+    /// <summary>A part that is there and says something else than last time. One that was cut off counts only as long as nothing better is known.</summary>
     private bool Changed(ReadOnlySpan<byte> text, string name, out ReadOnlySpan<byte> part, out bool whole)
     {
         Span<byte> bytes = stackalloc byte[name.Length];
         for (var i = 0; i < name.Length; i++) bytes[i] = (byte)name[i];
         part = TextParts.Find(text, bytes, out whole);
-        if (part.IsEmpty) return false;
+        if (part.IsEmpty || (!whole && _seen.ContainsKey(name))) return false;
         var hash = new HashCode();
         hash.AddBytes(part);
         ref var seen = ref CollectionsMarshal.GetValueRefOrAddDefault(_seen, name, out var known);
@@ -193,8 +194,11 @@ internal sealed class SessionText(ICarLibrary cars)
             if (surface.Length > 0) rubber[number] = surface;
             if (number == wanted) ReadResults(entries.Current, results);
         }
-        KeepAll(ref _sessions, sessions);
-        KeepAll(ref _rubber, rubber);
+        if (whole || _sessions.Count == 0)
+        {
+            KeepAll(ref _sessions, sessions);
+            KeepAll(ref _rubber, rubber);
+        }
         return results;
     }
 

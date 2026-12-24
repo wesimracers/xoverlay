@@ -7,13 +7,17 @@ namespace Wsr.Core.Games.IRacing;
 /// <summary>The folder where iRacing keeps its telemetry files. Everything runs on the worker, one file after another, so that other work gets in between.</summary>
 public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : ITelemetryFiles
 {
+    /// <summary>Files that lie only in the cloud (OneDrive): opening one would download hundreds of megabytes.</summary>
+    private const FileAttributes OnlyInCloud = FileAttributes.Offline | (FileAttributes)0x440000;
+
     public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "telemetry");
 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
     {
         var newest = await OnWorker(() => Directory.Exists(folder)
-            ? new DirectoryInfo(folder).EnumerateFiles("*.ibt").OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName).ToArray() : [], stop).ConfigureAwait(false);
+            ? new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(file => (file.Attributes & OnlyInCloud) == 0).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName).ToArray()
+            : [], stop).ConfigureAwait(false);
         var sessions = new List<List<Head>>();
         foreach (var path in newest)
         {

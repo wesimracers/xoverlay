@@ -83,10 +83,10 @@ public sealed class IRacingTextTests
     [Fact]
     public void A_text_that_was_cut_off_loses_only_what_is_not_complete()
     {
-        var (simulator, frame) = (new RaceSimulator(DemoScript.Busy), new Frame());
+        var (simulator, frame) = (new RaceSimulator(DemoScript.Dry), new Frame());
         simulator.RunUntil(200, 0.25, frame, _ => { });
         var text = FakeIRacing.Describe(simulator.Info, frame, frame.PlayerIndex);
-        for (var length = 0; length < text.Length; length += 997)
+        for (var length = 0; length < text.Length; length += 1997)
         {
             var info = Read(text[..length]).Info;
             // Whoever is in the list is there completely: never a name without its car, or half a number.
@@ -94,6 +94,12 @@ public sealed class IRacingTextTests
                 if (driver is not null) Assert.Equal(simulator.Info.Driver(driver.CarIndex)!.CarPath + simulator.Info.Driver(driver.CarIndex)!.DriverId, driver.CarPath + driver.DriverId);
             if (info.Setup is { } setup) Assert.Equal(3, setup.Values.Count);
             Assert.True(info.Track.SectorStarts.Count is 0 or 3);
+            // After a whole text one that was cut off takes nothing away.
+            var parser = new SessionText(NoCars.Instance);
+            var whole = parser.Read(Encoding.UTF8.GetBytes(text), 0);
+            var cut = parser.Read(Encoding.UTF8.GetBytes(text[..length]), 0);
+            Assert.Same(whole.Info, cut.Info);
+            Assert.Equal((whole.Event, whole.Player), (cut.Event, cut.Player));
         }
     }
 

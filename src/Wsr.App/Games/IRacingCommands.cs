@@ -65,7 +65,7 @@ internal sealed class IRacingTelemetry(IRacingReader reader, IWorker worker, Act
     private readonly OwnFiles _own = new(IbtFiles.UsualPlace, Path.Combine(folder, "telemetry-files.txt"));
     private RecordWhen _when = RecordWhen.Never;
     private DateTime _askedAt;
-    private bool _isNoted;
+    private bool _isNoted, _isExplained;
     private volatile string? _whyNot;
 
     public string Name => "iRacing telemetry files";
@@ -104,7 +104,8 @@ internal sealed class IRacingTelemetry(IRacingReader reader, IWorker worker, Act
             worker.Run(() => _own.Note(since));
         }
         _isNoted = writing;
-        if (_switch.WasRefused && _whyNot is null) worker.Run(() => _whyNot = AppIni.WhyNoFiles(AppIni.UsualPlace));
+        if (_switch.WasRefused && !_isExplained) worker.Run(() => _whyNot = AppIni.WhyNoFiles(AppIni.UsualPlace));
+        _isExplained = _switch.WasRefused;
     }
 
     public bool Handle(AppCommand command)
@@ -117,7 +118,9 @@ internal sealed class IRacingTelemetry(IRacingReader reader, IWorker worker, Act
         return true;
     }
 
+    /// <summary>Without us nobody would stop it: the race after the practice would be written too.</summary>
     public void Dispose()
     {
+        if (_switch.IsOurs) GameMail.Send(GameMessage.ForFile(on: false));
     }
 }
