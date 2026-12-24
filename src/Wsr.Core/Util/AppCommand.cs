@@ -1,0 +1,65 @@
+namespace Wsr.Core.Util;
+
+/// <summary>Everything a button, the tray or the settings screen can ask the app to do.</summary>
+public enum CommandKind : byte
+{
+    None,
+    // Overlays
+    /// <summary>Shows or hides one for now, also when it is off in the settings. Never stored, forgotten when the session or the layout changes. Argument: overlay id.</summary>
+    ToggleOverlay, ToggleAllOverlays,
+    /// <summary>Starts or ends moving the overlays on the screen. Argument: name of the layout, <see cref="AppCommand.NormalLayout"/>, or empty for the one in use.</summary>
+    EditLayout,
+    /// <summary>Argument: name of the layout, "&lt;next&gt;", or empty for the automatic choice.</summary>
+    SwitchLayout,
+    // Engineer
+    /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
+    Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
+    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, what-was-that, what-did-i-miss.</summary>
+    QuickAsk,
+    /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
+    Confirm, Dismiss,
+    // Setup testing
+    NextTestStep, BetterThanBefore, SameAsBefore, WorseThanBefore,
+    // Chat. RecordReply: each press starts or stops, at most 30 seconds.
+    RecordReply, SendReply, ReadChat,
+    /// <summary>Stops reading aloud at once and for ten minutes.</summary>
+    SilenceChat,
+    // Protection
+    ProtectionOff, ProtectionOn,
+    // App
+    OpenSettings, ToggleButtons,
+    /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
+    SaveEvidence, StartRecording, StopRecording, Quit,
+    /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>
+    StartAgain,
+}
+
+/// <param name="Released">The button of a held command was let go.</param>
+public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
+{
+    public const string NormalLayout = "<normal>";
+
+    /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
+    public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
+
+    /// <summary>Text form for files, "toggle-overlay:relative". Unknown text gives <see cref="CommandKind.None"/>.</summary>
+    public static AppCommand Parse(string text)
+    {
+        var split = text.IndexOf(':', StringComparison.Ordinal);
+        var name = (split < 0 ? text : text[..split]).Replace("-", "", StringComparison.Ordinal);
+        return Enum.TryParse<CommandKind>(name, ignoreCase: true, out var kind) && !char.IsDigit(name.FirstOrDefault())
+            ? new AppCommand(kind, split < 0 ? "" : text[(split + 1)..])
+            : default;
+    }
+
+    public override string ToString()
+    {
+        var name = new System.Text.StringBuilder();
+        foreach (var letter in Kind.ToString())
+        {
+            if (char.IsUpper(letter) && name.Length > 0) name.Append('-');
+            name.Append(char.ToLowerInvariant(letter));
+        }
+        return Argument.Length == 0 ? name.ToString() : $"{name}:{Argument}";
+    }
+}

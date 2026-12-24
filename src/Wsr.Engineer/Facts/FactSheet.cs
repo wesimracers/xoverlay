@@ -1,0 +1,160 @@
+using System.Buffers;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Engineer.Facts;
+
+/// <summary>What a value is. The kind also says in which unit of the race model it comes in; only the sheet converts.</summary>
+public enum FactKind : byte
+{
+    Seconds, SecondsPerLap, LapTime, Laps, LapNumber, Place, Places, Litres, LitresPerLap, Celsius, Metres, Millimetres, Points, Count, Corner, Sector, Gear, Percent,
+    /// <summary>In: 0..1. Out: percent.</summary>
+    Share,
+    /// <summary>In: m/s. Out: km/h or mph.</summary>
+    Speed,
+    /// <summary>In: radians. Out: degrees.</summary>
+    Angle,
+    /// <summary>In: seconds. Out: minutes.</summary>
+    Minutes,
+    /// <summary>Text only: a word of ours, a name from outside, a value from the garage screen, something the game does not tell.</summary>
+    Word, Name, Setting, NotReported,
+}
+
+/// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
+/// <param name="Value">Exactly as told: converted and rounded. NaN for text.</param>
+public readonly record struct Fact(string Path, FactKind Kind, float Value, string Text, Trust Trust);
+
+/// <summary>
+/// The numbers the AI gets, and at the same time the list against which every spoken number is checked. Values come in as
+/// the race model has them; the sheet converts, rounds and puts the unit into the name, so nobody can mix them up.
+/// </summary>
+public sealed class FactSheet(Units units, bool sendNames)
+{
+    private readonly List<Fact> _facts = [];
+    private string _block = "";
+
+    public IReadOnlyList<Fact> Facts => _facts;
+
+    /// <summary>Everything after it is about this: "ahead", "fuel".</summary>
+    public FactSheet Block(string name)
+    {
+        _block = name + ".";
+        return this;
+    }
+
+    /// <summary>Never a negative number: say the direction as a word beside it ("closing", "slower").</summary>
+    public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured)
+    {
+        if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
+        value = kind switch
+        {
+            FactKind.Share => value * 100,
+            FactKind.Speed => units.Speed(value),
+            FactKind.Litres or FactKind.LitresPerLap => units.Volume(value),
+            FactKind.Celsius => units.Temperature(value),
+            FactKind.Angle => value * (180 / MathF.PI),
+            FactKind.Minutes => value / 60,
+            _ => value,
+        };
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust);
+    }
+
+    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust);
+
+    /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>
+    public FactSheet Word(string key, string word) => Keep(key, FactKind.Word, float.NaN, word);
+
+    public FactSheet Setting(string key, string value) => Keep(key, FactKind.Setting, float.NaN, value);
+
+    /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
+    public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
+
+    /// <summary>Any other text from outside, for example a chat message.</summary>
+    public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
+
+    /// <summary>Not on the race thread.</summary>
+    public string ToJson()
+    {
+        var bytes = new ArrayBufferWriter<byte>(4096);
+        using var json = new Utf8JsonWriter(bytes);
+        json.WriteStartObject();
+        var open = "";
+        foreach (var fact in _facts)
+        {
+            if (fact.Kind == FactKind.NotReported) continue;
+            var dot = fact.Path.IndexOf('.', StringComparison.Ordinal);
+            var block = dot < 0 ? "" : fact.Path[..dot];
+            if (block != open)
+            {
+                if (open.Length > 0) json.WriteEndObject();
+                if (block.Length > 0) json.WriteStartObject(block);
+                open = block;
+            }
+            var key = fact.Path.AsSpan(dot + 1);
+            if (fact.Kind == FactKind.LapTime) json.WriteString(key, LapTime(fact.Value));
+            else if (float.IsNaN(fact.Value)) json.WriteString(key, fact.Text);
+            else json.WriteNumber(key, (decimal)fact.Value);
+        }
+        if (open.Length > 0) json.WriteEndObject();
+        List(json, "estimated", _facts.Where(fact => fact.Trust == Trust.Estimated));
+        List(json, "old", _facts.Where(fact => fact.Trust == Trust.Old));
+        List(json, "not_reported", _facts.Where(fact => fact.Kind == FactKind.NotReported));
+        json.WriteEndObject();
+        json.Flush();
+        return Encoding.UTF8.GetString(bytes.WrittenSpan);
+    }
+
+    private string UnitOf(FactKind kind) => kind switch
+    {
+        FactKind.Seconds => "_s",
+        FactKind.SecondsPerLap => "_s_per_lap",
+        FactKind.Minutes => "_min",
+        FactKind.Litres => units.Metric ? "_l" : "_gal",
+        FactKind.LitresPerLap => units.Metric ? "_l_per_lap" : "_gal_per_lap",
+        FactKind.Celsius => units.Celsius ? "_c" : "_f",
+        FactKind.Metres => "_m",
+        FactKind.Millimetres => "_mm",
+        FactKind.Percent or FactKind.Share => "_pct",
+        FactKind.Speed => units.Metric ? "_kmh" : "_mph",
+        FactKind.Angle => "_deg",
+        FactKind.Laps => "_laps",
+        _ => "",
+    };
+
+    /// <summary>Nothing that could look like markup, start a new line or turn the writing direction; never half a letter.</summary>
+    private static string Clean(string text, int most)
+    {
+        var clean = new StringBuilder(Math.Min(text.Length, most));
+        foreach (var letter in text.EnumerateRunes())
+        {
+            if (clean.Length + letter.Utf16SequenceLength > most) break;
+            if (Rune.GetUnicodeCategory(letter) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                || (letter.IsBmp && (char)letter.Value is '"' or '<' or '>' or '{' or '}' or '[' or ']' or '`' or '\\')) continue;
+            clean.Append(letter.ToString());
+        }
+        return clean.ToString();
+    }
+
+    private static void List(Utf8JsonWriter json, string name, IEnumerable<Fact> facts)
+    {
+        json.WriteStartArray(name);
+        foreach (var fact in facts) json.WriteStringValue(fact.Path);
+        json.WriteEndArray();
+    }
+
+    private FactSheet Keep(string key, FactKind kind, float value, string text, Trust trust = Trust.Measured)
+    {
+        _facts.Add(new Fact(_block + key, kind, value, text, trust));
+        return this;
+    }
+
+    /// <summary>Rounds first and splits then, or 59.96 becomes "0:60.0".</summary>
+    private static string LapTime(float seconds)
+    {
+        var tenths = (int)MathF.Round(seconds * 10);
+        return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}";
+    }
+}

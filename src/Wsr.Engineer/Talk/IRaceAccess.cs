@@ -1,0 +1,32 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>The engineer's window into the race. The race state itself belongs to the race thread.</summary>
+public interface IRaceAccess
+{
+    /// <summary>
+    /// Runs on the race thread after every frame; null stops it. Quick, no waiting, no allocation: notice events, choose the
+    /// moment to speak, stop speech when the driver gets busy, and hand everything else to your own thread.
+    /// </summary>
+    void Follow(Action<RaceState>? everyFrame);
+
+    /// <summary>Our steady clock now. Minus <see cref="RaceState.Now"/> it is the age of the data: the race state stands still when the game stops sending.</summary>
+    double Clock { get; }
+
+    Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop);
+}
+
+public enum PitOrderResult : byte { Done, NotAccepted, NotSupported, NotNow }
+
+/// <summary>What to set for the next stop. Null = leave as it is.</summary>
+/// <param name="Services">Everything that shall be on, the rest goes off. The same flags the game reports back in <see cref="PlayerSample.PitRequest"/>.</param>
+public sealed record PitOrder(float? FuelLitres, PitService? Services, int? TyreIndex);
+
+public interface IPitCommands
+{
+    bool Supported { get; }
+
+    Task<PitOrderResult> SendAsync(PitOrder order, CancellationToken stop);
+}

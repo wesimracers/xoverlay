@@ -1,0 +1,105 @@
+namespace Wsr.Core.Demo;
+
+/// <param name="Start">Lap fraction where the bend begins.</param>
+/// <param name="Length">Metres.</param>
+/// <param name="Radius">Metres; positive turns left, negative right.</param>
+public readonly record struct Bend(float Start, float Length, float Radius);
+
+/// <summary>What a class of cars can do. Simple physics: grip that grows with speed, engine power, brakes.</summary>
+/// <param name="Grip">Sideways acceleration without downforce, m/s2.</param>
+/// <param name="Downforce">Extra sideways acceleration per (m/s) squared.</param>
+/// <param name="Power">Watts per kilogram.</param>
+public sealed record DemoClass(string Name, string CarName, string CarPath, int Id, int Color, float TopSpeed, float Grip, float Downforce, float Power, float Brakes, float FuelPerLap, float Tank);
+
+/// <summary>
+/// An invented track with believable corners. For every class it works out the fastest speed at every place, so cars
+/// brake, turn and accelerate where real ones would.
+/// </summary>
+public sealed class DemoTrack
+{
+    /// <summary>Points along the lap.</summary>
+    public const int Points = 2000;
+    private readonly Dictionary<int, float[]> _speed = [];
+    private readonly Dictionary<int, float> _lapTime = [];
+
+    public DemoTrack(string name, float length, params Bend[] bends)
+    {
+        Name = name;
+        Length = length;
+        Curve = new float[Points];
+        foreach (var bend in bends)
+        {
+            var first = (int)(bend.Start * Points);
+            var count = Math.Max(2, (int)(bend.Length / length * Points));
+            var ease = Math.Max(1, count / 4);
+            for (var i = 0; i < count; i++)
+            {
+                var strength = Math.Min(1f, Math.Min(i + 1, count - i) / (float)ease);
+                Curve[(first + i) % Points] += strength / bend.Radius;
+            }
+        }
+        Bends = bends;
+    }
+
+    /// <summary>About 5.4 km with eleven corners of every kind: hairpin, chicane, fast sweepers, a long straight.</summary>
+    public static DemoTrack Default { get; } = new("Demo Park", 5423,
+        new Bend(0.070f, 95, -48), new Bend(0.155f, 160, 210), new Bend(0.200f, 150, -190), new Bend(0.335f, 105, -88), new Bend(0.430f, 120, 62), new Bend(0.475f, 90, 30),
+        new Bend(0.560f, 130, -105), new Bend(0.640f, 60, 45), new Bend(0.665f, 60, -45), new Bend(0.760f, 170, -260), new Bend(0.885f, 110, 70));
+
+    public string Name { get; }
+    public float Length { get; }
+    /// <summary>Curvature in 1/m at every point, positive to the left.</summary>
+    public float[] Curve { get; }
+    public IReadOnlyList<Bend> Bends { get; }
+
+    /// <summary>Speed in m/s at every point for a class on a dry track.</summary>
+    public float[] SpeedOf(DemoClass car)
+    {
+        lock (_speed)
+        {
+            if (_speed.TryGetValue(car.Id, out var known)) return known;
+            var step = Length / Points;
+            var speed = new float[Points];
+            for (var i = 0; i < Points; i++)
+            {
+                var curve = MathF.Abs(Curve[i]);
+                // v * v * curve = grip + downforce * v * v, solved for v. In fast bends the downforce alone can be enough.
+                var needed = curve - car.Downforce;
+                speed[i] = needed <= 0 ? car.TopSpeed : Math.Min(car.TopSpeed, MathF.Sqrt(car.Grip / needed));
+            }
+            for (var round = 0; round < 2; round++)
+            {
+                for (var i = Points - 1; i >= 0; i--)
+                {
+                    var next = speed[(i + 1) % Points];
+                    speed[i] = Math.Min(speed[i], MathF.Sqrt((next * next) + (2 * car.Brakes * step)));
+                }
+                for (var i = 0; i < Points; i++)
+                {
+                    var before = speed[(i + Points - 1) % Points];
+                    var pull = Math.Max(0.4f, Math.Min(car.Grip * 0.55f, car.Power / Math.Max(10, before)) * (1 - (before * before / (car.TopSpeed * car.TopSpeed))));
+                    speed[i] = Math.Min(speed[i], MathF.Sqrt((before * before) + (2 * pull * step)));
+                }
+            }
+            return _speed[car.Id] = speed;
+        }
+    }
+
+    public float LapTimeOf(DemoClass car)
+    {
+        lock (_speed)
+        {
+            if (_lapTime.TryGetValue(car.Id, out var known)) return known;
+            var sum = 0f;
+            foreach (var speed in SpeedOf(car)) sum += Length / Points / speed;
+            return _lapTime[car.Id] = sum;
+        }
+    }
+
+    public float At(float[] values, float fraction)
+    {
+        var place = (fraction - MathF.Floor(fraction)) * Points;
+        var index = (int)place % Points;
+        return values[index] + ((values[(index + 1) % Points] - values[index]) * (place - MathF.Floor(place)));
+    }
+}

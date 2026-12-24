@@ -1,0 +1,280 @@
+using System.Collections.Concurrent;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Race;
+
+/// <summary>
+/// Everything the app knows about the running session, worked out once per frame and shared by overlays, the engineer and
+/// the recorder. Belongs to the race thread; other threads ask for copies through the loop.
+/// </summary>
+public sealed class RaceState
+{
+    /// <summary>After a reset the numbers of the game jump around for a moment. Nothing is learned or shown during this time.</summary>
+    public const double SettleSeconds = 6;
+
+    private readonly RaceModule[] _modules;
+    private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
+    private readonly long[] _entries = new long[Frame.MaxCars];
+    private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
+    private readonly IWorker _worker;
+    private const int MostFailures = 20;
+    private readonly int[] _failures;
+    private long _sessionId;
+    private int _begun = -1;
+
+    public RaceState(IKnowledge knowledge, IWorker? worker = null)
+    {
+        _worker = worker ?? RunAtOnce.Instance;
+        Knowledge = knowledge;
+        _modules =
+        [
+            Session = new(this),
+            Events = new(this),
+            Pedals = new(this),
+            Track = new(this),
+            Pits = new(this),
+            Laps = new(this),
+            Curves = new(this),
+            Field = new(this),
+            Pace = new(this),
+            Finish = new(this),
+            Standings = new(this),
+            Relative = new(this),
+            Sectors = new(this),
+            Status = new(this),
+            Tyres = new(this),
+            Fuel = new(this, ResourceKind.Fuel),
+            Energy = new(this, ResourceKind.Energy),
+            Weather = new(this),
+            Delta = new(this),
+            Driving = new(this),
+            Prices = new(this),
+            Traffic = new(this),
+            Incidents = new(this),
+            Cockpit = new(this),
+            Strategy = new(this),
+            Orders = new(this),
+            Moment = new(this),
+            Entrants = new(this),
+        ];
+        _failures = new int[_modules.Length];
+        Array.Fill(_now, (float.NaN, double.NaN));
+    }
+
+    public IKnowledge Knowledge { get; }
+    /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
+    public RaceSettings Settings { get; set; } = new();
+    public Frame Frame { get; private set; } = new();
+    public RaceInfo Info { get; private set; } = RaceInfo.Empty;
+    /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>
+    public int Epoch { get; private set; }
+    /// <summary>Our own steady clock in seconds.</summary>
+    public double Now => Frame.Clock;
+    /// <summary>The car of the driver we work for, or -1.</summary>
+    public int Me => Frame.HasPlayer ? Frame.PlayerIndex : -1;
+
+    public SessionTracker Session { get; }
+    public RaceEventLog Events { get; }
+    public PedalTrace Pedals { get; }
+    public TrackModel Track { get; }
+    public LapBook Laps { get; }
+    public PitBook Pits { get; }
+    public PaceCurves Curves { get; }
+    public FieldScout Field { get; }
+    public PaceBook Pace { get; }
+    public RaceFinish Finish { get; }
+    public StandingsBoard Standings { get; }
+    public RelativeBoard Relative { get; }
+    public SectorBoard Sectors { get; }
+    public CarStatusBoard Status { get; }
+    public TyreBook Tyres { get; }
+    public ResourcePlan Fuel { get; }
+    public ResourcePlan Energy { get; }
+    public WeatherTrend Weather { get; }
+    public DeltaBoard Delta { get; }
+    public DrivingAnalysis Driving { get; }
+    public TrafficPrices Prices { get; }
+    public TrafficRadar Traffic { get; }
+    public IncidentBook Incidents { get; }
+    public CockpitBook Cockpit { get; }
+    public StrategyDesk Strategy { get; }
+    public OrderBook Orders { get; }
+    public NowBoard Moment { get; }
+    public EntrantBook Entrants { get; }
+
+    /// <summary>The game delivers data. False while it is closed or silent: show nothing, but forget nothing, the same race may go on in a minute.</summary>
+    public bool Live { get; private set; }
+
+    /// <summary>The loop calls it when the game is gone or has said nothing for a while.</summary>
+    public void GoSilent() => Live = false;
+
+    /// <summary>Takes in a new frame. It belongs to the loop and is overwritten by the next reading.</summary>
+    public void Update(Frame frame, RaceInfo info)
+    {
+        var reset = frame.SessionId != _sessionId;
+        _sessionId = frame.SessionId;
+        Live = frame.SessionId != 0;
+        Frame = frame;
+        if (reset) Reset();
+        if (info.SessionId != frame.SessionId) return;
+        if (!ReferenceEquals(info, Info)) TakeInfo(info);
+        for (var car = 0; car < Frame.MaxCars; car++)
+        {
+            ref readonly var sample = ref frame.Cars[car];
+            _before[car] = _now[car];
+            // A car that blinks for a second, a place that is no real one, and a new place without a new time (iRacing's clock
+            // stalls for a step) are passed over, or the line gets lost.
+            if (sample.InWorld && !sample.HeldAtLine && sample.SeenAt != _now[car].At) _now[car] = (sample.LapFraction, sample.SeenAt);
+        }
+        Session.Update();
+        if (Session.Settling) return;
+        if (_begun != Epoch)
+        {
+            _begun = Epoch;
+            Each(static module => module.Begin());
+        }
+        while (_finished.TryDequeue(out var done))
+            if (done.Epoch == Epoch) Guard("result", done.Take);
+        for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
+    }
+
+    /// <summary>
+    /// A module that fails again and again must not leave its last numbers standing as if they were live: they become unknown,
+    /// and it rests until the next session.
+    /// </summary>
+    private void UpdateOne(int i)
+    {
+        if (_failures[i] >= MostFailures) return;
+        try
+        {
+            _modules[i].Update();
+            _failures[i] = 0;
+        }
+        catch (Exception error)
+        {
+            Log.Error(_modules[i].GetType().Name, error);
+            if (++_failures[i] == MostFailures) Guard("reset", _modules[i].Reset);
+        }
+    }
+
+    /// <summary>What was learned goes to the knowledge store. The loop calls it when the game closes: nobody knows whether another session follows.</summary>
+    public void Keep()
+    {
+        if (_begun == Epoch) Each(static module => module.Store());
+    }
+
+    /// <summary>The app ends, and with it the last session of the evening.</summary>
+    public void End()
+    {
+        Keep();
+        if (Epoch > 0 && Ending is { } ending) Guard("end of session", () => ending(this));
+    }
+
+    /// <summary>One broken module goes quiet and is written to the log; the others carry on.</summary>
+    private void Each(Action<RaceModule> step)
+    {
+        foreach (var module in _modules)
+        {
+            try
+            {
+                step(module);
+            }
+            catch (Exception error)
+            {
+                Log.Error(module.GetType().Name, error);
+            }
+        }
+    }
+
+    private static void Guard(string name, Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception error)
+        {
+            Log.Error(name, error);
+        }
+    }
+
+    /// <summary>
+    /// Works something out on the background thread. <paramref name="work"/> gets only copies, never this state or a frame.
+    /// <paramref name="take"/> runs here on the race thread before the next frame; when the work failed, <paramref name="failed"/>
+    /// runs instead, so that a module which waits for its answer can ask again. Neither runs when the session changed meanwhile.
+    /// </summary>
+    public void InBackground<T>(Func<T> work, Action<T> take, Action? failed = null)
+    {
+        var epoch = Epoch;
+        _worker.Run(() =>
+        {
+            try
+            {
+                var result = work();
+                _finished.Enqueue((epoch, () => take(result)));
+            }
+            catch (Exception error)
+            {
+                Log.Error("background work", error);
+                if (failed is not null) _finished.Enqueue((epoch, failed));
+            }
+        });
+    }
+
+    private void TakeInfo(RaceInfo info)
+    {
+        var isNewForecast = info.Forecast.Count > 0 && !ReferenceEquals(info.Forecast, Info.Forecast);
+        Info = info;
+        if (isNewForecast) Guard("forecast", () => Weather.Take(info.Forecast));
+        for (var car = 0; car < Frame.MaxCars; car++)
+        {
+            // A car that drops out keeps its history: it may come back. Only another entry in its place ends it.
+            if (info.Driver(car) is not { } driver || driver.EntryId == _entries[car]) continue;
+            _entries[car] = driver.EntryId;
+            _now[car] = (float.NaN, double.NaN);
+            var gone = car;
+            Each(module => module.Forget(gone));
+        }
+    }
+
+    /// <summary>
+    /// Did this car pass this place of the lap since it was last seen, and when (session time)? Everything that is timed
+    /// uses this, so that laps, sectors, curves and stops fit together. False when it was not seen for two seconds or was moved.
+    /// </summary>
+    public bool Passed(int car, float place, out double at)
+    {
+        at = double.NaN;
+        var ((from, since), (to, until)) = (_before[car], _now[car]);
+        if (float.IsNaN(from) || float.IsNaN(to)) return false;
+        var way = to - from;
+        if (way < -0.5f) way += 1;
+        var part = place - from;
+        if (part <= 0) part += 1;
+        if (way is <= 0 or > 0.1f || part > way || until - since is not (> 0 and < 2)) return false;
+        at = since + ((until - since) * part / way);
+        return true;
+    }
+
+    /// <summary>Same car class, both known.</summary>
+    public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
+
+    /// <summary>
+    /// Raised on the race thread just before a session is forgotten: the last moment to copy what the summary, the debrief
+    /// and learning need. Modules and <see cref="Info"/> still belong to the finished session, the frame no longer does.
+    /// </summary>
+    public event Action<RaceState>? Ending;
+
+    public void Reset()
+    {
+        End();
+        Epoch++;
+        Array.Clear(_failures);
+        Info = RaceInfo.Empty;
+        Array.Clear(_entries);
+        Array.Fill(_now, (float.NaN, double.NaN));
+        Each(static module => module.Reset());
+    }
+}

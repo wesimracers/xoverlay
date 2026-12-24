@@ -1,0 +1,296 @@
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Race;
+
+/// <summary>
+/// How long each car needs from any place on the lap to any other, learned from its own laps. This is what makes gaps
+/// between different classes correct: a gap is the time the car BEHIND needs to reach the place where the car ahead is now.
+/// Order of trust: the car's own curve, its class's curve, the game's reference curve scaled to a real lap, distance times
+/// lap time.
+/// </summary>
+public sealed class PaceCurves(RaceState race) : RaceModule(race)
+{
+    /// <summary>The lap is cut into this many equal pieces.</summary>
+    public const int Cells = 200;
+
+    private const int KeepLaps = 3, KeepClassLaps = 5;
+    /// <summary>Slower laps (first lap, traffic, accident) are left out as soon as there is a better one.</summary>
+    private const float SlowLap = 1.07f;
+    private readonly Runner?[] _runners = new Runner?[Frame.MaxCars];
+    private readonly Dictionary<int, CurveSet> _classes = [];
+    private readonly Dictionary<string, Reference> _references = [];
+
+    /// <summary>Seconds this car needs from one place to another, driving forwards (a lap fraction may wrap over the line).</summary>
+    public Reading Seconds(int car, float from, float to)
+    {
+        var distance = to - from;
+        distance -= MathF.Floor(distance);
+        return Along(car, from, distance);
+    }
+
+    /// <summary>Seconds until the car behind reaches the place of the car ahead.</summary>
+    public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
+
+    /// <summary>
+    /// Time per cell in seconds for one car (index = cell), empty when nothing is known yet. The sum is one lap.
+    /// Valid until the next frame.
+    /// </summary>
+    public ReadOnlySpan<float> CellTimes(int car) => _runners[car] is { Own.Ready: true } runner ? runner.Own.CellTimes : default;
+
+    /// <summary>Median time per cell of a class in this session, empty when unknown.</summary>
+    public ReadOnlySpan<float> ClassCellTimes(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.CellTimes : default;
+
+    /// <summary>Time per cell of the fastest clean lap of a class in this session (one lap, not a median), empty when unknown.</summary>
+    public ReadOnlySpan<float> BestLapCells(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.BestCells : default;
+
+    public override void Reset()
+    {
+        foreach (var runner in _runners) runner?.Reset();
+        _classes.Clear();
+        _references.Clear();
+    }
+
+    public override void Forget(int car) => _runners[car]?.Reset();
+
+    public override void Update()
+    {
+        var learn = Race.Session.Phase == SessionPhase.Racing && !Race.Session.Neutralised;
+        for (var car = 0; car < Frame.CarCount; car++)
+        {
+            ref readonly var sample = ref Frame.Cars[car];
+            if (!sample.InWorld)
+            {
+                _runners[car]?.Interrupt();
+                continue;
+            }
+            if (Info.Driver(car) is not { IsPaceCar: false } driver) continue;
+            NoteReference(driver, sample);
+            var runner = _runners[car] ??= new Runner();
+            if (!learn) runner.Interrupt();
+            else if (runner.Follow(sample.LapFraction, Frame.SessionTime, sample.OnPitRoad || sample.Spot is TrackSpot.PitLane or TrackSpot.PitStall))
+            {
+                runner.Own.Add(runner.Finished, KeepLaps);
+                if (!_classes.TryGetValue(driver.ClassId, out var shared)) _classes[driver.ClassId] = shared = new CurveSet();
+                shared.Add(runner.Finished, KeepClassLaps);
+            }
+        }
+    }
+
+    private Reading Along(int car, float from, float distance)
+    {
+        if (float.IsNaN(distance) || Info.Driver(car) is not { } driver) return Reading.Unknown;
+        if (_runners[car] is { Own.Ready: true } runner)
+        {
+            var seconds = runner.Own.Between(from, distance) * runner.Slower;
+            return runner.Slower == 1 ? Reading.Measured(seconds) : Reading.Estimated(seconds);
+        }
+        if (_classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready) return Reading.Estimated(shared.Between(from, distance));
+        // The first lap contains the start and says nothing about pace.
+        var last = Frame.Cars[car].LastLap;
+        var lap = Frame.Cars[car].LapsCompleted >= 2 && last > driver.ReferenceLap * 0.8f && last < driver.ReferenceLap * 1.3f ? last : driver.ReferenceLap;
+        if (_references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share)) return Reading.Estimated(share * lap);
+        return Reading.Estimated(distance * lap);
+    }
+
+    /// <summary>
+    /// The game publishes for every car how long its model normally needs from the line to where the car is now. Collected
+    /// from all cars of a model, this draws the whole curve within the first minutes, before anybody has finished a lap.
+    /// </summary>
+    private void NoteReference(DriverEntry driver, in CarSample sample)
+    {
+        if (!(sample.SimTimeAtPosition > 0) || !(driver.ReferenceLap > 0)) return;
+        if (!_references.TryGetValue(driver.CarPath, out var reference)) _references[driver.CarPath] = reference = new Reference();
+        reference.Note(sample.LapFraction, sample.SimTimeAtPosition / driver.ReferenceLap);
+    }
+
+    /// <summary>Follows one car and notes the moment it passes each cell border.</summary>
+    private sealed class Runner
+    {
+        private float _fraction;
+        private double _time;
+        private int _filled = -1;
+        private bool _following, _clean;
+        private double[] _running = new double[Cells + 1];
+        private readonly double[] _passed = new double[Cells];
+        private int _unbroken;
+
+        /// <summary>Times of the finished lap at every border, index 0 = the line, <see cref="Cells"/> = the line again.</summary>
+        public double[] Finished { get; private set; } = new double[Cells + 1];
+        public CurveSet Own { get; } = new();
+        /// <summary>
+        /// Present pace against the learned curve over the last quarter lap: above 1 = slower. It stays 1 until the difference
+        /// is larger than traffic or a mistake makes it: rain shows here long before three new laps are done.
+        /// </summary>
+        public float Slower { get; private set; } = 1;
+
+        private void Compare(int border)
+        {
+            const int part = 12;
+            if (!Own.Ready || _unbroken <= part * 4) return;
+            float sum = 0, low = float.MaxValue, high = 0;
+            for (var i = 0; i < 4; i++)
+            {
+                int end = (border - (i * part) + Cells) % Cells, start = (end - part + Cells) % Cells;
+                var ratio = (float)(_passed[end] - _passed[start]) / Math.Max(0.05f, Own.Between(start / (float)Cells, part / (float)Cells));
+                (sum, low, high) = (sum + ratio, Math.Min(low, ratio), Math.Max(high, ratio));
+            }
+            var middle = (sum - low - high) / 2;
+            Slower = middle is > 0.92f and < 1.08f ? 1 : Math.Clamp(middle, 0.8f, 2);
+        }
+
+        public void Interrupt() => (_following, _filled, _unbroken) = (false, -1, 0);
+
+        public void Reset()
+        {
+            Interrupt();
+            Own.Clear();
+            Slower = 1;
+        }
+
+        /// <summary>True when a whole clean lap has just been completed; it is in <see cref="Finished"/>.</summary>
+        public bool Follow(float fraction, double time, bool pits)
+        {
+            if (!_following)
+            {
+                (_following, _fraction, _time, _filled) = (true, fraction, time, -1);
+                return false;
+            }
+            var elapsed = time - _time;
+            if (elapsed == 0) return false;
+            var moved = fraction - _fraction;
+            moved -= MathF.Round(moved);
+            if (elapsed is < 0 or > 2 || moved is < -0.002f or > 0.05f)
+            {
+                // The clock went back, data is missing, or the car was moved: never join both sides.
+                (_fraction, _time, _filled, _unbroken) = (fraction, time, -1, 0);
+                return false;
+            }
+            if (moved <= 0) return false;
+            if (pits) _clean = false;
+            // Borders are counted from the stored positions themselves, so none is skipped or counted twice by rounding.
+            var start = _fraction * (double)Cells;
+            var first = (int)Math.Floor(start) + 1;
+            var last = (int)Math.Floor(fraction * (double)Cells) + (fraction < _fraction ? Cells : 0);
+            var done = false;
+            for (var border = first; border <= last; border++)
+            {
+                var passed = _time + (elapsed * (border - start) / (moved * (double)Cells));
+                _passed[border % Cells] = passed;
+                _unbroken = pits ? 0 : _unbroken + 1;
+                if (border % Cells == 0)
+                {
+                    if (_filled == Cells - 1 && _clean)
+                    {
+                        _running[Cells] = passed;
+                        (_running, Finished) = (Finished, _running);
+                        done = true;
+                    }
+                    _running[0] = passed;
+                    (_filled, _clean) = (0, !pits);
+                }
+                else if (_filled >= 0 && _filled == (border % Cells) - 1)
+                {
+                    _running[++_filled] = passed;
+                }
+                else _filled = -1;
+            }
+            (_fraction, _time) = (fraction, time);
+            if (last >= first) Compare(last % Cells);
+            return done;
+        }
+    }
+
+    /// <summary>The last few laps as curves and their median.</summary>
+    private sealed class CurveSet
+    {
+        private readonly float[][] _laps = new float[KeepClassLaps][];
+        private readonly float[] _curve = new float[Cells + 1], _cells = new float[Cells];
+        private readonly float[] _best = new float[Cells];
+        private float _bestLap = float.MaxValue;
+        private int _count, _next;
+
+        public bool Ready => _count > 0;
+        public ReadOnlySpan<float> CellTimes => _cells;
+        public ReadOnlySpan<float> BestCells => _best;
+
+        public void Clear() => (_count, _next, _bestLap) = (0, 0, float.MaxValue);
+
+        public void Add(double[] crossings, int keep)
+        {
+            var lap = _laps[_next] ??= new float[Cells + 1];
+            for (var i = 0; i <= Cells; i++) lap[i] = (float)(crossings[i] - crossings[0]);
+            if (lap[Cells] < _bestLap)
+            {
+                _bestLap = lap[Cells];
+                for (var i = 0; i < Cells; i++) _best[i] = lap[i + 1] - lap[i];
+            }
+            _next = (_next + 1) % keep;
+            _count = Math.Min(_count + 1, keep);
+            TakeMedian();
+        }
+
+        private void TakeMedian()
+        {
+            var best = float.MaxValue;
+            for (var i = 0; i < _count; i++) best = Math.Min(best, _laps[i][Cells]);
+            Span<float> values = stackalloc float[KeepClassLaps];
+            for (var border = 0; border <= Cells; border++)
+            {
+                var used = 0;
+                for (var i = 0; i < _count; i++)
+                    if (_laps[i][Cells] <= best * SlowLap) values[used++] = _laps[i][border];
+                values[..used].Sort();
+                _curve[border] = values[used / 2];
+            }
+            for (var i = 0; i < Cells; i++) _cells[i] = Math.Max(0, _curve[i + 1] - _curve[i]);
+        }
+
+        public float Between(float from, float distance) => At(from + distance) - At(from);
+
+        private float At(float place)
+        {
+            var laps = MathF.Floor(place);
+            var cell = (place - laps) * Cells;
+            var low = Math.Min((int)cell, Cells - 1);
+            return (laps * _curve[Cells]) + _curve[low] + ((_curve[low + 1] - _curve[low]) * (cell - low));
+        }
+    }
+
+    /// <summary>The game's reference curve of one car model as shares of its lap.</summary>
+    private sealed class Reference
+    {
+        private readonly float[] _share = new float[Cells];
+        private int _known;
+
+        public Reference() => Array.Fill(_share, float.NaN);
+
+        public void Note(float fraction, float share)
+        {
+            var cell = (int)(fraction * Cells);
+            if ((uint)cell >= Cells || share is < 0 or > 1.2f) return;
+            if (float.IsNaN(_share[cell])) _known++;
+            // Moved to the border of the cell with the average speed: exact enough for a first estimate.
+            _share[cell] = share - (fraction - (cell / (float)Cells));
+        }
+
+        public bool TryShare(float from, float distance, out float share)
+        {
+            share = 0;
+            if (_known < Cells * 9 / 10) return false;
+            var a = At(from);
+            var end = from + distance;
+            var b = At(end - MathF.Floor(end)) + MathF.Floor(end);
+            share = b - a;
+            return !float.IsNaN(share) && share >= 0;
+        }
+
+        private float At(float fraction)
+        {
+            var place = fraction * Cells;
+            var cell = Math.Min((int)place, Cells - 1);
+            var low = _share[cell];
+            var high = cell + 1 < Cells ? _share[cell + 1] : 1;
+            return low + ((high - low) * (place - cell));
+        }
+    }
+}
