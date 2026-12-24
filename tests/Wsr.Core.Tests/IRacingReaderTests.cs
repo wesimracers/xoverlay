@@ -54,8 +54,8 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -176,7 +176,8 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         var player = evening.Frame.Player;
         Assert.False(player.Driving);
-        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.CarcassTemp[0]));
+        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.ShockDeflection[0]));
+        Assert.True(player.CarcassTemp[0] > 20 && player.TyreWear[0] > 0.5f);       // measured last, and still there
         Assert.True(evening.Frame.Cars[2].InWorld);
         // The first row back in the car still says nonsense: a stop is not made of it.
         Assert.Equal(ReadResult.Fresh, evening.Step());
