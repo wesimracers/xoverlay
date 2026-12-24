@@ -53,6 +53,7 @@ public sealed record TrackInfo
     public int TurnCount { get; init; }
 }
 
+/// <param name="TimeLimit">Seconds, in races from the green flag on, without the formation lap. NaN when there is none.</param>
 public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit);
 
 public sealed record DriverEntry
