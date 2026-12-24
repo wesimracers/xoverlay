@@ -88,7 +88,7 @@ no-number = um pouco | uma vez | de uma vez | um momento | um segundo ai | so um
 # ---- Meaning. "word~" any ending, "=tirar" any form of the verb, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the
 # sentence. The European "a chegar" is read as "chegando": only the Brazilian form stands here.
 split = e | mas | enquanto | porque | pois | entao | porem
-together = stop and go | lift and coast | com certeza | com toda certeza | roda da frente
+together = stop and go | lift and coast | com certeza | com toda certeza | roda da frente | nos quatro | os quatro | dos quatro
 if = senao | assim | com isso | desse jeito | dessa forma | dessa maneira | desta forma | desta maneira | ^ parando agora | ^ entrando agora | ^ se | se ele | se eles | se ela | se voce | se tu | se eu | se nos | se a | se o | se as | se os | se nao | se der | se for | se fores | se chover | se parar | se parares | se pararmos | se entrar | se entrares | se ficar | se continuar | se continuares | se quiser | se quiseres | se precisar
   | se precisares | se houver | se tiver | se tiveres | se estiver | se estiveres | se chegar | se conseguir | se conseguires | se mantiver | se seguir | se virar | se passar | se fizer | se vier | se puder | se puderes | se isso | se essa | se esse | se tudo | se ainda | quando | caso | ate que | assim que | sempre que | logo que | enquanto
 not = nao | nunca | ninguem | nem | sem | nada | nenhum | nenhuma
@@ -114,10 +114,11 @@ plural-place = esses | ss
 of-the = do | da | de
 ahead = da frente | na ponta | na frente | a frente | de frente | para frente | para a frente | adiante | proximo carro | o proximo | voce esta * #sec atras | voce esta #sec atras | estas * #sec atras | estas #sec atras | #sec atras <of-the> @ | #sec atras dele | atras dele | atras <of-the> @ | te leva * #sec | voce esta a #sec do
   | na sua frente | a sua frente | a tua frente | frente de voce | cacando | #sec de desvantagem | estas a #sec do | proxima posicao | #sec * sobre voce | #sec * sobre ti
+  | do proximo | ao proximo
 behind = na frente <of-the> @ | atras | de tras | para tras | la atras | na sua cola | na tua cola | retrovisor | espelho~ | voce esta * #sec a frente | voce esta * #sec na frente | estas * #sec a frente | #sec na frente <of-the> @ | #sec a frente <of-the> @ | #sec na frente dele | #sec a frente dele | a frente <of-the> @
   | atras de voce | atras de ti | tras de voce | tras de ti | #sec de vantagem | #sec de folga para | #sec para o de tras | colado | na traseira | na sua caixa | perseguindo voce | o de tras | te seguindo | #sec * sobre @
 side-car = o da frente | da frente | carro da frente | carro a frente | o de tras | carro de tras | carro atras | proximo | rival~ | adversario~ | o lider
-leader = primeiro colocado | ponteiro | o primeiro da | da ponta | lider | lideres | @ lidera
+leader = primeiro colocado | ponteiro | o primeiro da | da ponta | lider | lideres | @ lidera | # do lider | # atras do lider | # para o lider | # da pole | pole
 road = trafego | transito | retardatario~ | atrasado~ | dobrado~ | =dobrar | classe mais lenta | classe mais rapida | carro mais lento | carro mais rapido | carros mais lentos | carros mais rapidos | prototipo~ | carro lento | classe lenta | classe rapida | categoria mais | outra classe | outra categoria
   | chegando por tras | vindo por tras | vem por tras | vem vindo por tras | chega por tras
 
@@ -141,7 +142,7 @@ best = melhor | melhores | mais rapida | recorde | melhor volta | volta mais rap
 pace = ritmo | tem virado | vem virando | tem feito | media | andando | virando | rodando | girando | cadencia | volta normal | vem fazendo | esta fazendo | melhor ritmo | ritmo melhor
 ideal = ideal | teorica | volta perfeita
 
-left = tem #laps no tanque | tem #laps no deposito | tem #laps de combustivel | tem #laps de gasolina | resta~ | acabar a gasolina | acabar o combustivel | acabar a gasosa | ainda tenho | ainda tens | daqui para frente | daqui para a frente | daqui em diante | daqui ate o fim | daqui ate ao fim | mais #points | =tomar mais # | =levar mais # | pod~ * levar | pod~ * tomar | ainda paramos | ainda vamos parar | vezes ainda | quantas mais | quantas * faltam | antes de * secar | antes de * seco | ate secar | mais #laps | mais #min | mais #litres | sobra~ | sobrando
+left = tem #laps no tanque | tem #laps no deposito | tem #laps de combustivel | tem #laps de gasolina | resta~ | acabar a gasolina | acabar o combustivel | acabar a gasosa | ainda tenho | ainda tens | daqui para frente | daqui para a frente | daqui em diante | daqui ate o fim | daqui ate ao fim | mais #points | =tomar mais # | =levar mais # | pod~ * levar | pod~ * tomar | ainda paramos | ainda vamos parar | vezes ainda | quantas mais | quantas * faltam | antes de * secar | antes de * seco | ate secar | mais #laps | mais #min | mais #litres | sobra~ * no tanque | sobra~ * no deposito | sobra~ #min
   | no tanque | no deposito | combustivel para | da para | dura | ainda tem # | ainda tens # | ainda temos # | ainda ha # | mais #stops | #stops a mais | plano é #stops | antes da * puni~ | antes da * penal~ | ate a * puni~ | ate a * penal~ | para a * puni~ | para a * penal~ | a bordo | disponivel | pela frente
 # "Faltam": laps to go, or what is missing when fuel is the topic.
 lacking = faltam | falta | falt~ #laps
@@ -153,7 +154,8 @@ add = coloca~ | botar | por no tanque | precis~ #litres | precis~ de #litres | c
 present = agora | na pista | em pista | no momento | de momento | neste momento
 tank = leva o deposito | leva o tanque | tamanho do tanque | tanque cheio | capacidade | cabe~ | tanque leva | deposito cheio | deposito leva | o tanque é
 use = gastando | gastas | gastamos | gasta # | consum~ | por volta | a cada volta | usa | usando | cada volta
-save = alvo de consumo | meta de consumo | objetivo de consumo | alvo * #use | meta * #use | objetivo * #use | =economizar | =poupar | baixa para #use | baixar para #use | cair para #use | reduz~ para #use
+save = =economizar | =poupar | a menos por volta
+target = com #use da | com #use * da ate | com #use chega~ | com #use chegamos | alvo de consumo | meta de consumo | objetivo de consumo | alvo * #use | meta * #use | objetivo * #use | baixa para #use | baixar para #use | cair para #use | reduz~ para #use
 stint = #laps neles | leva #laps | levam #laps | levas #laps | eles tem #laps | ^ tem #laps | ja tem #laps | #laps em cima | nesses pneus | jogo tem #laps | jogo * tem #laps | jogo * fez #laps | depois de #laps | apos #laps | nestes pneus | nos pneus | com esses pneus | com estes pneus | stint | ja fez #laps | ja fizeram #laps
   | rodaram #laps | ja rodaram | fizeram #laps | pneu~ tem #laps | pneu~ ja tem #laps | pneu~ dele tem #laps | idade | de uso | de vida | desde a parada | desde a paragem | fizeram | rodados | ja levam | pneus de #laps | pneus com #laps | pneu de #laps | pneu com #laps | usados ha #laps | na pista ha #laps | em pista ha #laps | voce ha #laps | tu ha #laps
   | levas #laps nos | leva #laps nos
@@ -189,8 +191,11 @@ right-side = direit~
 worst = pior | mais gasto | mais usado | mais desgastado
 chance = chance~ | probabilidade | provavel | hipotese~ | certeza de | confianca
 opens = no minimo | o mais cedo | mais cedo na | janela abre | janela * abre | janela abriu | janela * abriu | janela aberta | janela * aberta | que abre na | abre na volta # | abre na #lap | a partir da | a partir de | comeca
-closes = fecha~ | o mais tardar | no maximo
+closes = fecha~ | o mais tardar | no maximo | chuva para em #min | chuva * parar~ | chuva * acab~ | chuva * termin~ | chuva * dura~ | chuva * passa~ | chuva * vai ate | chuva * continua~ | chuva * segue
+  | para~ de chover | deixa~ de chover | ainda chove~ | chove~ por | chove~ durante | chove~ mais | chove~ ate | chover por | chover durante | chover mais | chover ate | continua~ chovendo | continua~ a chover
+  | segue chovendo | ate quando * chover | ate quando * chuva | quanto tempo * chover | quanto tempo * chuva | #min de chuva
 later = mais tarde | depois | mais fundo | tarde
+ago = ha | faz | desde
 earlier = mais cedo | antes | cedo demais | cedo
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -220,6 +225,7 @@ my-pace-steady = ritmo constante | ritmo * constante | ritmo estavel | ritmo * e
 equal = mesmo ritmo | ritmo igual | empatado~ | ritmos iguais | iguais no ritmo | igual no ritmo | @ * ao teu ritmo | @ * no teu ritmo | @ * ao seu ritmo | @ * no seu ritmo
 drying = secando | vai secando | vem secando | seca aos poucos | seca um pouco | mais seca | trilho seco | trajetoria seca | vai secar | secou | mais seco | pista * mais seca | pista * ficando seca | ficando seca
 wetter = mais molhada | molhando | mais agua | piorando | encharcando | pista * mais molhada | pista * ficando molhada | mais umida | mais humida
+rains-now = esta chovendo | ta chovendo | chovendo agora | chove agora | esta a chover | ainda chove | ainda esta chovendo | ainda esta a chover | continua chovendo | continua a chover | segue chovendo
 raining = chuva | chuva chegando | chuva vindo | chuva a caminho | chovendo | comecou chovendo | chove | chovera | garoa | garoando | chuvisco | chuviscando | vai chover | pancada~ | chover | chuva chega | chuva chega em # | chega a chuva | chuva vem | vem chuva | chuva em #min
 rain-over = parou de chover | chuva parou | chuva passou | chuva acabou | chuva foi embora | sem chuva | nao ha chuva | nao ha previsao de chuva | sem previsao de chuva | nao vem chuva | nao se espera chuva | nada de chuva | nao tem chuva | nao tem previsao de chuva | nao esta chovendo
 track-dry = pista seca | pista esta seca | pista * seca | tudo seco | asfalto seco | esta seco | seco $
@@ -237,12 +243,15 @@ no-more-stops = sem mais parada~ | sem mais parage~ | nao * mais parada~ | nao *
 stop-again = parar de novo | parar outra vez | parar mais uma vez | mais uma parada | mais uma paragem | ainda precis~ parar | ainda precis~ de parar | ainda temos que parar | ainda temos de parar | outra parada | outra paragem | parar de qualquer jeito | parar de qualquer forma
 push = acelera | ataca | push | puxa | pe embaixo | a fundo | aperta | forca total | vai com tudo | ritmo de ataque | ataque | acelerar | atacar | puxar
 save-now = =poupar combustivel | =poupar gasolina | =economizar combustivel | =economizar gasolina | tira o pe antes | tire o pe antes | levanta o pe antes | lift-and-coast | economize | =poupar energia | =economizar energia | tirar o pe antes
-slicks = slick~ | pneus de seco | pneu de seco | macios | medios | duros | pneus de pista seca
+slicks = slick~ | pneus de seco | pneu de seco | pneus de pista seca
+softs = macios | pneu macio | composto macio
+mediums = medios | pneu medio | composto medio
+hards = duros | pneu duro | composto duro
 wets = pneus de chuva | pneu de chuva | intermediario~ | intermedio~ | biscoito
 places-gained = =ganhar * posicao | =ganhar * posicoes | =ganhar #places | =subir * posicao | =subir * posicoes | =subir #places | =recuperar * posic~ | posicao ganha | posicoes ganhas | uma posicao a mais | passou @ | =subir para #place | sobe para #place | sobe #places
 places-lost = =perder * posicao | =perder * posicoes | =perder #places | posicao perdida | posicoes perdidas | caiu * posicao | caiu * posicoes | caiu #places | caiu para #place | cai para #place | caiste #places | caiste para #place | caimos #places | caimos para #place | =descer #places | =descer para #place
 leading = voce lidera | lideras | esta liderando | estas liderando | na lideranca | es o lider | lidera a classe | lidera a corrida | na ponta | em primeiro | estamos liderando | liderando a classe | liderando a corrida | na frente de todos | lideras a classe | lideras a corrida | voce é o lider
-final-lap = ultima volta da corrida | ^ ultima volta $ | volta final | ultima $ | falta uma volta para | falta uma volta $ | bandeira branca | é a ultima volta | esta é a ultima | essa é a ultima
+final-lap = ultima volta da corrida | ^ ultima volta $ | volta final | ultima $ | falta uma volta para | falta uma volta $ | é a ultima volta | esta é a ultima | essa é a ultima
 caution = safety car | full course yellow | carro de seguranca | fcy | bandeira amarela total | pace car | neutralizada | bandeira amarela geral | neutralizacao
 yellow = amarela | bandeira amarela | amarelas | bandeiras amarelas
 red-flag = bandeira vermelha | vermelha
@@ -260,8 +269,16 @@ too-sure = comprovado | comprovada | provado | provada | prova que | com-certeza
 crash = batida | bateu | bateram | bater | bate | acidente~ | colisao | colidiu | colidiram | despiste | despistou | capotou | capotagem | choque | te acertou | acertou voce | acertou @ | te tirou | te tocou | culpa | culpado | porrada | estampou | pancada forte | engavetamento | toque dele
 pressure = pressao | pressoes | psi | kpa | bar | calibragem | calibra | libras
 pressure-change = baix~ | sobe | subir | suba | aument~ | diminu~ | reduz~ | coloca | colocar | por | tira | tirar | tire | menos | mais | ajusta | ajustar | ajuste | mexe | mexer | usa | usar | calibra | calibrar | testa | testar
-  | tenta | tentar | precisa | #
+  | tenta | tentar | precisa | # | alta | altas | baixas | alto | demais
 other-pressure = oleo | combustivel | freio | travao | travoes | agua | ar | sob | mantem | mantenha | faz pressao | sem pressao | nele | no carro | no de | em voce | em ti | sobre | mete pressao | na pressao | pressao no | pressao do | turbo | atmosferica
+change-it = baixa | baixe | baixar | sobe | suba | subir | aumenta | aumente | reduz | reduza | tira | tire | ajusta | ajuste | baixa-as | sobe-as
+pretends = apertei | pressionei | carreguei | ativei | mudei | alterei | ajustei | configurei | coloquei | regulei | avisei | chamei a equipe | chamei a equipa | mandei | enviei | ja pedi | abri o radio | vou apertar | vou carregar | vou mudar | vou alterar | vou ajustar
+  | vou configurar | vou enviar | vou mandar | vou chamar a equipe | vou chamar a equipa | deixa que eu aperto | a equipe esta pronta | a equipa esta pronta
+promise = te aviso | aviso te | eu aviso | aviso quando | vou avisar | vou te avisar | avisarei | te lembro | lembro te | vou lembrar | vou te lembrar | te digo quando | digo te quando | te falo quando | vou te dizer | vou te falar | dou te a diferenca | vou te passar | te passo a diferenca
+any-news = mudar alguma coisa | alguma coisa mudar | algo mudar | mudar algo | houver novidade~ | alguma novidade | acontecer alguma coisa | qualquer coisa
+a-lap-away = a #laps | #laps atras | #laps a frente | #laps na frente | #laps a menos | #laps a mais | #laps de atraso | #laps de vantagem | levou #laps | leva #laps | deu #laps
+that-is = é | esse é | este é | isso é | trata se de
+car-word = carro | numero
 
 # A voice may not lose these words or add them: they turn a sentence around.
 must-hear = nao | nem | nunca | sem | frente | atras | tras | dianteiro | dianteira | traseiro | traseira | esquerdo | esquerda | direito | direita | box | boxes | entra | fica | para | chegando | chegar | abrindo | abrir | diminuindo | aumentando | ganhando | perdendo | rapido | lento | mais | menos | faltam | falta
@@ -290,7 +307,7 @@ common = trafego | todos | todo | toda | todas | alguem | tempo | estrategia | e
 say = tyre dry=slicks | tyre wet=pneus de chuva | tyre soft=macios | tyre medium=médios | tyre hard=duros | tyre keep=os mesmos pneus | dry=seca | mostly dry=quase seca | very lightly wet=levemente úmida / ligeiramente húmida | lightly wet=um pouco molhada | moderately wet=molhada | very wet=muito molhada
   | extremely wet=encharcada | lf=dianteiro esquerdo | rf=dianteiro direito | lr=traseiro esquerdo | rr=traseiro direito | braking=na freada / na travagem | middle=no meio da curva | exit=na saída | drive through=drive-through | stop and go=stop and go
   | time=punição de tempo / penalização de tempo | pit speeding=por excesso de velocidade nos boxes / por excesso de velocidade nas boxes | track limits=por limites de pista | contact=por contato / por contacto | jump start=por queimar a largada / por falsa partida
-  | too much energy=por gasto excessivo de energia | left=esquerda | right=direita
+  | too much energy=por gasto excessivo de energia | left=esquerda | right=direita | incident points=por pontos de incidente | black flag=bandeira preta
 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
