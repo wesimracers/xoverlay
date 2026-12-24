@@ -85,7 +85,7 @@ internal sealed class StrategyReport
             if (word != GoalKind.None) _hours += 0.5 / 3600;
             if (frame.PlayerCar.LapFraction is > 0.5f and < 0.9f && !pits.InLane && desk.IfStopNow.ClassPosition > 0) exits[lap] = desk.IfStopNow;
             if (quarter < Quarters.Length && race.Session.TimeGone / film.RaceSeconds >= Quarters[quarter])
-                asked.Add(new PlaceSaid(Quarters[quarter++], frame.PlayerCar.ClassPosition, desk.NetPosition, [.. desk.PlaceChances], 0));
+                asked.Add(new PlaceSaid(Quarters[quarter++], race.Standings.PlaceOf(me), desk.NetPosition, [.. desk.PlaceChances], 0));
             if (!shows || !isFirst || Words(race) is var now && now == words) return;
             _shown.Add($"L{lap,-3} {race.Session.TimeGone / 60,5:F1} min  {words = now}");
         });
