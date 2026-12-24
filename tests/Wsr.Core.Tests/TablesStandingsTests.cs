@@ -143,6 +143,14 @@ public sealed class TablesStandingsTests
         Assert.Equal(classes - 1 + 11, picture.Texts.Where(text => text.Box.X == picture.Style.Columns[1].X).Select(text => text.Box.Y).Distinct().Count());
     }
 
+    /// <summary>The invented track is one for all tests. Two classes with the same number once took over each other's speed, depending on which test came first.</summary>
+    [Fact]
+    public void An_invented_class_drives_at_its_own_speed_whatever_its_number()
+    {
+        var slower = Lmp3 with { TopSpeed = 50 };
+        Assert.True(DemoTrack.Default.LapTimeOf(slower) > DemoTrack.Default.LapTimeOf(Lmp3) + 2);
+    }
+
     [Fact]
     public void Nothing_moves_when_a_car_of_the_own_class_disappears()
     {
