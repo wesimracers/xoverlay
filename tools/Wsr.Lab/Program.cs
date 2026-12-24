@@ -10,7 +10,6 @@ return args switch
     ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", ""), int.Parse(Option(more, "width", "1180"))),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
-    ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", ""), Option(more, "picture", "")),
     ["chat", var folder] => ChatSheet.Run(folder),
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
@@ -40,7 +39,6 @@ static int Usage()
     Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [width=1180] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
-    Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all] [picture=<output.png>]");
     Console.WriteLine("wsr-lab chat <output folder>");
     Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
