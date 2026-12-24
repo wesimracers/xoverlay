@@ -104,6 +104,50 @@ public sealed class ViewsEngineerTests
         Assert.Single(list.Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
     }
 
+    [Fact]
+    public void In_the_garage_the_buttons_say_what_they_mean_now()
+    {
+        var asked = _said with { Keys = [("Feels better", "Before"), ("Feels worse", "After"), ("Next test step", "I cannot tell")] };
+        Assert.Equal(["ENGINEER|now", _said.Text, "Feels better|Before|Feels worse|After", "Next test step|I cannot tell"], Rows(asked, garage: true));
+        // On the track there is no room for them, and he has other things to do.
+        Assert.Equal(["ENGINEER|now", _said.Text], Rows(asked));
+    }
+
+    [Fact]
+    public void What_is_only_an_idea_has_no_box_to_tick()
+    {
+        var ideas = _said with { Title = "WORTH TRYING", Proposal = "Quick tests, 45 minutes", Keys = [("Feels worse", "One of them, properly")], Steps = [.. Enumerable.Range(1, 5).Select(i => new CardStep($"Setting {i}", "3", "2", null))] };
+        var list = Draw(ideas with { Text = "In forty-five minutes we can try three changes quickly, or prove one of them. Quick tests?" }, garage: true);
+        Assert.Equal(["WORTH TRYING", "Setting 1|3|2", "Setting 2|3|2", "Setting 3|3|2", "Setting 4|3|2", "Setting 5|3|2"], ViewsStage.Rows(list)[^6..]);
+        // One stroke: the plate of the button.
+        Assert.Single(list.Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+    }
+
+    /// <summary>What he has to turn, as the setup lab writes it for real cars, in both kinds of units.</summary>
+    [Theory]
+    [InlineData("Rear ride height", "66.0 mm", "about 69.0 mm")]
+    [InlineData("Front spring", "230 N/mm", "about 207 N/mm")]
+    [InlineData("Front heave spring", "1050 lbs/in", "about 1155 lbs/in")]
+    [InlineData("Front heave perch offset", "-1.250 in", "about -1.065 in")]
+    [InlineData("Rear pushrod, until the ride height shows", "", "1.985 in")]
+    [InlineData("Differential preload", "100 Nm", "120 Nm")]
+    public void The_value_to_set_is_never_cut(string setting, string from, string to)
+    {
+        var cut = _stage.Faults(Draw(_said with { Steps = [new(setting, from, to, null)] }, garage: true)).ToList();
+        Assert.DoesNotContain(cut, fault => fault.StartsWith(to, StringComparison.Ordinal) || (from.Length > 0 && fault.StartsWith(from, StringComparison.Ordinal)));
+        // The name may lose its end, but not so much that nobody knows what is meant.
+        Assert.DoesNotContain(cut, fault => fault.StartsWith(setting, StringComparison.Ordinal) && setting.Length < 22);
+    }
+
+    [Fact]
+    public void A_passage_of_the_manual_stands_below_its_page()
+    {
+        var rows = Rows(_said with { Title = "MANUAL, PAGE 12: HEAVE SPRING", Passage = string.Join(' ', Enumerable.Repeat("A stiffer spring keeps the platform steady.", 20)) }, garage: true);
+        Assert.Equal((_said.Text, "MANUAL, PAGE 12: HEAVE SPRING"), (rows[1], rows[2]));
+        Assert.StartsWith("A stiffer spring", rows[3]);
+        Assert.InRange(rows.Length, 9, 14);
+    }
+
     [Theory]
     [InlineData(20, 0)]
     [InlineData(20, 3)]
@@ -133,7 +177,10 @@ public sealed class ViewsEngineerTests
     public void Any_text_can_come(string text)
     {
         foreach (var garage in new[] { false, true })
+        {
             Assert.DoesNotContain(_stage.Faults(Draw(_said with { Text = text, Proposal = text, Proof = garage ? [text] : [], Steps = [new(text, text, text, null)] }, garage, text)), fault => fault.Contains("sticks out"));
+            Assert.DoesNotContain(_stage.Faults(Draw(_said with { Text = text, Title = text, Passage = text + text, Keys = [(text, text), (text, "")] }, garage)), fault => fault.Contains("sticks out"));
+        }
     }
 
     [Fact]
@@ -150,7 +197,7 @@ public sealed class ViewsEngineerTests
     [Fact]
     public void It_leaves_no_garbage()
     {
-        (_stage.Context.Card, _stage.Context.Garage) = (_said with { Steps = [new("Rear wing", "6", "8", true), new("Front roll bar", "3", "2", false)], Proposal = "62 L", Proof = ["Gap 6.4 s"] }, true);
+        (_stage.Context.Card, _stage.Context.Garage) = (_said with { Steps = [new("Rear wing", "6", "8", true), new("Front roll bar", "3", "2", false)], Proposal = "62 L", Proof = ["Gap 6.4 s"], Keys = [("Feels better", "Before")] }, true);
         _stage.AssertNoGarbage(_overlay);
         _stage.Context.Garage = false;
         _stage.AssertNoGarbage(_overlay);

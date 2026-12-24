@@ -46,6 +46,7 @@ public sealed class BeforeRacePage : Page
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
         if (now.Stage is not (RaceStage.NoCar or RaceStage.Over)) DrawPlans(ui, app, now);
+        if (now.Trouble.Count > 0) DrawTrouble(ui, app, now);
         DrawRules(ui, app, now);
         if (!asks && now.Needs.Count > 0) DrawNeeds(ui, now, asks);
     }
@@ -190,6 +191,35 @@ public sealed class BeforeRacePage : Page
         };
     }
 
+    // ---- where it went wrong before ----
+
+    private static void DrawTrouble(Ui ui, IAppModel app, Preparation now)
+    {
+        var reminds = app.Settings.Engineer is { On: true, TalkLevel: not TalkLevel.Quiet };
+        using var card = ui.Card("Where it keeps going wrong", $"From your earlier drives here.{(reminds ? " The engineer reminds you on the first two laps." : "")}");
+        foreach (var (where, spot) in now.Trouble)
+        {
+            var times = $"{spot.Count} times in {spot.Sessions} sessions{(spot.Points > 0 ? $", {spot.Points} incident points" : "")}";
+            var together = InWords(spot.Condition) is { Length: > 0 } condition ? $"{(spot.Strong ? "Much more often" : "Perhaps more often")} {condition}." : "";
+            var title = char.ToUpperInvariant(where[0]) + where[1..];
+            var row = ui.Take(ui.Px(together.Length > 0 ? 48 : 34));
+            var text = row with { Y = row.Y + ui.Px(together.Length > 0 ? 5 : 0), Height = ui.Px(together.Length > 0 ? 20 : 34) };
+            var right = (int)ui.Body.Measure(times) + 2;
+            ui.List.Text(text with { Width = row.Width - right - ui.Px(16) }, title, ui.BodyBold, UiTheme.Strong);
+            if (together.Length > 0) ui.List.Text(row with { Y = row.Y + ui.Px(25), Height = ui.Px(18) }, together, ui.Small, UiTheme.Soft);
+            ui.List.Text(new Box(row.Right - right, text.Y, right, text.Height), times, ui.Body, UiTheme.Text, TextAlign.Right);
+            ui.Describe(ui.Id($"trouble {where}"), UiRole.Text, $"{title}: {times}. {together}", row, focusable: false);
+        }
+    }
+
+    /// <summary>What these moments have in common.</summary>
+    private static string InWords(Condition condition) => condition switch
+    {
+        Condition.Wet => "in the wet", Condition.Damp => "on a damp track", Condition.ColdTrack => "on a cold track", Condition.HotTrack => "on a hot track", Condition.HeadWind => "with a headwind",
+        Condition.TailWind => "with a tailwind", Condition.SideWind => "with a wind from the side", Condition.WornTyres => "on worn tyres", Condition.ColdTyres => "on cold tyres", Condition.HeavyFuel => "with a full tank",
+        Condition.CloseTraffic => "with another car close", Condition.LateInStint => "late in a stint", Condition.Kerb => "over a kerb", Condition.FloorContact => "when the floor touches the road", _ => "",
+    };
+
     // ---- plans ----
 
     private static void DrawPlans(Ui ui, IAppModel app, Preparation now)
@@ -286,9 +316,9 @@ public sealed class BeforeRacePage : Page
 
     private static (string Title, int Start, int Most) AboutRule(OwnRuleKind kind, Preparation now) => kind switch
     {
-        OwnRuleKind.CalmUntilLap => ("Calm until lap", 10, 40),
+        OwnRuleKind.CalmUntilLap => ("Calm until lap", now.Laps > 0 ? Math.Clamp((now.Laps + 5) / 8, 2, 10) : 10, 40),
         OwnRuleKind.CarefulFromPoints => ("Careful from incident point", now.PointsLimit > 1 ? now.PointsLimit * 2 / 3 : 8, now.PointsLimit > 1 ? now.PointsLimit : 40),
         OwnRuleKind.LeaveRoomAtTurn => ("Leave room at turn", 1, now.Turns > 0 ? now.Turns : 25),
-        _ => ("Stop no later than lap", now.Plans is [var plan, ..] && plan.Plan.Stops is [var stop, ..] ? stop.Lap + 2 : 25, 120),
+        _ => ("Stop no later than lap", now.Plans is [var plan, ..] && plan.Plan.Stops is [var stop, ..] ? stop.Lap + 2 : now.Laps > 0 ? Math.Max(1, now.Laps * 2 / 3) : 25, 120),
     };
 }

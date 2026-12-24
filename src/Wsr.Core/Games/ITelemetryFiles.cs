@@ -30,7 +30,7 @@ public sealed record TelemetryHead(Sim Sim, DateTimeOffset At, DateTimeOffset Be
 /// <summary>The files with everything the live data leaves out, above all ride heights. Read after the run, never while the game writes.</summary>
 public interface ITelemetryFiles
 {
-    /// <summary>All files that lie on this PC, newest first. One that is only in a cloud, cannot be read or is still being written is left out.</summary>
+    /// <summary>All files of the driver that lie on this PC, newest first. One that is only in a cloud, cannot be read or is still being written is left out.</summary>
     Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop);
 
     Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop);

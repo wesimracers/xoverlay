@@ -145,6 +145,6 @@ internal static class Slots
     private static bool IsStart(StringBuilder text)
     {
         var before = text.ToString().TrimEnd();
-        return before.Length == 0 || before[^1] is '.' or '!' or '?';
+        return before.Length == 0 || before[^1] is '.' or '!' or '?' or '\u00BF' or '\u00A1';
     }
 }

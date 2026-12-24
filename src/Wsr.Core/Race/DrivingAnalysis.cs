@@ -18,6 +18,8 @@ public sealed record CornerPass
     public float Lost { get; init; }
     public float EntrySpeed { get; init; }
     public float ApexSpeed { get; init; }
+    /// <summary>Lap fraction of the slowest point.</summary>
+    public float SlowestAt { get; init; } = float.NaN;
     /// <summary>Gear at the slowest point.</summary>
     public sbyte Gear { get; init; } = sbyte.MinValue;
     public float ExitSpeed { get; init; }
@@ -33,8 +35,9 @@ public sealed record CornerPass
     public float BalanceEntry { get; init; }
     public float BalanceMiddle { get; init; }
     public float BalanceExit { get; init; }
-    /// <summary>Seconds with the front tyres turned past their best angle.</summary>
+    /// <summary>Seconds with the front tyres turned past their best angle, and how many degrees past it on average in this time, NaN when it never was.</summary>
     public float FrontOverSlip { get; init; }
+    public float FrontOverAngle { get; init; } = float.NaN;
     public float SlideSeconds { get; init; }
     public float KerbSeconds { get; init; }
     public float AbsSeconds { get; init; }

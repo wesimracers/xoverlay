@@ -63,6 +63,10 @@ public sealed partial class RaceSimulator
 
     public DemoClass ClassOf(int car) => _cars[car].Class;
 
+    public DemoTrack Track => _track;
+
+    public int Player => _script.Player;
+
     /// <summary>Session time of every line crossing, the first one at the start of the formation lap.</summary>
     public IReadOnlyList<double> LineCrossings(int car) => _cars[car].Lines;
 
@@ -396,7 +400,7 @@ public sealed partial class RaceSimulator
             sample.Flags = (car.Damaged ? CarFlags.Repair : 0) | (car.Punished ? CarFlags.Black : 0);
             sample.Outcome = car.Finished ? CarOutcome.Finished : CarOutcome.Running;
             sample.Rpm = 4000 + (car.Moving * 55);
-            sample.Gear = (sbyte)Math.Clamp((int)(car.Moving / 14) + 1, 1, 7);
+            sample.Gear = DemoTrack.GearAt(car.Moving);
             sample.Speed = car.Moving;
             if (_script.Sim == Sim.IRacing)
             {
@@ -457,9 +461,7 @@ public sealed partial class RaceSimulator
         player.SteeringLock = 7.8f;
         // The nose points a little into the corner.
         player.Heading = (_heading[(int)(fraction * DemoTrack.Points) % DemoTrack.Points] + MathF.Atan2(player.SideSpeed, Math.Max(1, speed)) + MathF.Tau) % MathF.Tau;
-        player.Throttle = pull > -0.6f && speed > 1 ? Math.Clamp(0.55f + (pull * 0.35f), 0.25f, 1) : 0;
-        if (pull > -0.6f && pull < 0.05f && MathF.Abs(curve) < 0.001f) player.Throttle = 1;
-        player.Brake = pull < -1.5f ? Math.Clamp(-pull / car.Class.Brakes, 0, 1) : 0;
+        (player.Throttle, player.Brake) = DemoTrack.PedalsAt(pull, speed, curve, car.Class);
         if (car.Rolling) player.Throttle = player.Brake = 0;
         player.ClutchPedal = 0;
         player.Gear = frame.Cars[car.Index].Gear;
@@ -593,7 +595,7 @@ public sealed partial class RaceSimulator
         return new RaceInfo
         {
             Sim = _script.Sim, Version = 1, SessionId = _script.Seed + 1,
-            Track = new TrackInfo { Key = "demo-park", Name = _track.Name, Layout = "Full", LengthMetres = _track.Length, PitSpeedLimit = PitSpeed, SectorStarts = iRacing ? Sectors : [], PitStallFraction = 0.0f, TurnCount = _track.Bends.Count },
+            Track = new TrackInfo { Key = "demo-park", Path = _track.Name.ToLowerInvariant(), Name = _track.Name, Layout = "Full", LengthMetres = _track.Length, PitSpeedLimit = PitSpeed, SectorStarts = iRacing ? Sectors : [], PitStallFraction = 0.0f, TurnCount = _track.Bends.Count },
             Sessions = [new SessionItem(0, SessionKind.Race, "RACE", _script.RaceSeconds > 0 ? _script.RaceSeconds : double.NaN, _script.RaceLaps > 0 ? _script.RaceLaps : -1)],
             Drivers = drivers,
             PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName, RedlineRpm = 9000, ShiftRpm = 8700, TankLitres = mine.Tank, FuelKgPerLitre = 0.745f, ForwardGears = 7, SetupName = "demo.sto", TyreMarks = iRacing ? ['D', 'W'] : ['M', 'W'] },

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Review;
 
 namespace Wsr.Core.Tests;
 
@@ -581,6 +582,8 @@ public sealed class IncidentsTests
             Assert.True(spot.ByChance < 0.02f);
             // The others are only places where it happened once.
             Assert.Single(drive.Book.HotSpots);
+            // The page before the next race shows it.
+            Assert.Equal(("at 31 % of the lap", spot), Assert.Single(Preparation.Of(drive.Stage.Race, Remembered.Of(drive.Stage.Race)).Trouble));
         }, 0.303, 0.05);
         Assert.NotEmpty(shelf.Incidents);
         // Another class has its own memory.

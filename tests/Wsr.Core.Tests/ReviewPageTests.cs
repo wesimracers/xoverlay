@@ -50,7 +50,7 @@ public sealed class ReviewPageTests : IDisposable
         stage.Click("P1  #10  Bernhard Keller").Click("P2  #17  Eva Silva");
         Assert.True(stage.Shows("+41.2 s"));
         Assert.True(stage.Shows("96.4 s behind the winner."));      // the result does not change with it
-        _memory.History.Add(ReviewStage.Race() with { Id = "261225-203015", Track = "Watkins Glen", At = DateTimeOffset.Now.AddHours(1) });
+        _memory.History.Add(ReviewStage.Race() with { Id = "261225-203015", Track = "Watkins Glen", At = DateTimeOffset.Now.Date.AddHours(9) });
         stage.Send(default).Send(default);      // the first drawing asks for it, the second one has it
         Assert.True(stage.Shows("P1  #10  Bernhard Keller"));
         Assert.True(stage.Shows("+96.4 s"));
@@ -305,7 +305,9 @@ public sealed class ReviewPageTests : IDisposable
     [Fact]
     public void A_rule_is_switched_on_set_and_holds_only_where_it_means_something()
     {
-        var preparation = new StandInPreparation(ReviewStage.Grid());
+        // Everything in one window, nobody has to scroll.
+        var grid = ReviewStage.Grid() with { Trouble = [] };
+        var preparation = new StandInPreparation(grid);
         var stage = Open("Before the race", app => app.Extras.Add(preparation));
         List<OwnRule> Rules() => stage.App.Settings.Race.OwnRules;
         Assert.True(stage.Shows("Leave room at turn 1"));
@@ -319,7 +321,7 @@ public sealed class ReviewPageTests : IDisposable
         Assert.Equal("", Rules()[1].Track);
 
         // On another track turn 3 is another corner; to stay calm is right everywhere.
-        preparation.Now = ReviewStage.Grid() with { TrackKey = "iracing-1", Track = "Watkins Glen" };
+        preparation.Now = grid with { TrackKey = "iracing-1", Track = "Watkins Glen" };
         stage.Send(default);
         Assert.False(Node(stage, UiRole.Switch, "Leave room at turn").On);
         Assert.True(Node(stage, UiRole.Switch, "Calm until lap").On);
@@ -327,6 +329,25 @@ public sealed class ReviewPageTests : IDisposable
         Assert.Equal("iracing-127", Assert.Single(Rules()).Track);
         stage.App.Undo();
         Assert.Equal(2, Rules().Count);
+    }
+
+    [Fact]
+    public void Places_where_it_keeps_going_wrong_are_shown_with_what_they_have_in_common()
+    {
+        var stage = Before(ReviewStage.Known());
+        foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "At 57 % of the lap",
+            "The engineer reminds you on the first two laps."]) Assert.True(stage.Shows(text), text);
+        Assert.False(Before(ReviewStage.Known(), app => app.Settings.Engineer.On = false).Shows("The engineer reminds you"));
+        Assert.False(Before(ReviewStage.Practice()).Shows("Where it keeps going wrong"));
+    }
+
+    /// <summary>At Le Mans a race of 45 minutes has twelve laps: calm until lap ten is no rule for it.</summary>
+    [Fact]
+    public void The_rules_fit_a_short_race()
+    {
+        var stage = Before(ReviewStage.Practice() with { Laps = 12 });
+        Assert.True(stage.Shows("Calm until lap 2") && stage.Shows("Stop no later than lap 8"));
+        Assert.True(Before(ReviewStage.Practice() with { Laps = 112 }).Shows("Calm until lap 10"));
     }
 
     [Fact]
@@ -365,6 +386,7 @@ public sealed class ReviewPageTests : IDisposable
         Drive(7);
         var first = watch.Now;
         Assert.Equal((RaceStage.BeforeStart, "Demo Park Full"), (first!.Stage, first.Track));
+        Assert.InRange(first.Laps, 35, 45);     // an hour
         Drive(DemoScript.Dry.Formation + 60);
         var second = watch.Now;
         Assert.NotSame(first, second);

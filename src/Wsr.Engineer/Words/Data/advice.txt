@@ -559,19 +559,6 @@ en    any  Much better. That's the right amount of steering.
 pt    any  Muito melhor. Volante na medida certa.
 es    any  Mucho mejor. El volante, en su justa medida.
 
-[test.promise] 1 test.time_min test.smallest_s
-en    any  In {test.time_min} I can prove {test.smallest_s}. Which change? | In {test.time_min} I can prove {test.smallest_s} for a single change. Which one?
-pt-BR any  Em {test.time_min} consigo provar {test.smallest_s}. Qual mudança? | Em {test.time_min} consigo provar {test.smallest_s} de uma única mudança. Qual?
-pt-PT any  Em {test.time_min} consigo provar {test.smallest_s}. Que mudança? | Em {test.time_min} consigo provar {test.smallest_s} de uma única mudança. Qual?
-es    any  En {test.time_min} puedo demostrar {test.smallest_s}. ¿Qué cambio? | En {test.time_min} puedo demostrar {test.smallest_s} de un solo cambio. ¿Cuál?
-
-[test.stop-changing] 3
-en    any  Stop changing the car. Back to the first setup. | Stop changing the car. Back to the first setup, then we look at the driving.
-pt-BR any  Chega de mexer no carro. Volta pro primeiro acerto. | Chega de mexer no carro. Volta pro primeiro acerto, depois a gente olha a pilotagem.
-pt-PT any  Chega de mexer no carro. Volta à primeira afinação. | Chega de mexer no carro. Volta à primeira afinação, depois olhamos para a condução.
-es-ES any  Deja de cambiar el coche. Vuelve al primer reglaje. | Deja de cambiar el coche. Vuelve al primer reglaje, luego miramos la conducción.
-es-419 any  Deja de cambiar el auto. Vuelve a la primera puesta a punto. | Deja de cambiar el auto. Vuelve a la primera puesta a punto, luego miramos el manejo.
-
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.
 pt-BR any  Alguma coisa pra próxima vez? Segura o botão e deixa um recado pra você.

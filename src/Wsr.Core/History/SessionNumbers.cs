@@ -2,6 +2,7 @@ using System.Text.Json;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Util;
 
@@ -21,12 +22,14 @@ internal readonly record struct Placed<T>(T What, float Fraction, string? Place)
 /// <summary>
 /// One session in numbers, for the summary that the engineer writes later and for people who like numbers: one file per
 /// session of more than ten laps in summaries / track / car. The unit is part of every name; what is unknown is left out.
-/// It holds no names of people. Of the setup it says only the name: the values of a bought setup must not travel this way.
+/// It holds no names of people. Of the setup it says only what the shelf calls it: neither the values nor the name of a bought setup may travel this way.
 /// </summary>
 internal sealed record SessionNumbers
 {
     public required SessionRecord Session { get; init; }
     public required RaceInfo Info { get; init; }
+    /// <summary>What the shelf calls the setup, empty when it does not know it.</summary>
+    public string Setup { get; init; } = "";
     public required LapRecord[] Laps { get; init; }
     public required PitStop[] Stops { get; init; }
     public required IReadOnlyList<RivalNumbers> Rivals { get; init; }
@@ -101,7 +104,7 @@ internal sealed record SessionNumbers
             var lane = 0f;
             foreach (var stop in race.Pits[car].Stops) lane += stop.LaneSeconds;
             var known = race.Pits[car].Count;
-            rivals.Add(new RivalNumbers(driver.CarNumber, driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, known, known < 0 ? float.NaN : lane));
+            rivals.Add(new RivalNumbers(driver.CarNumber, Nameless.IsTeam(race.Info, driver.CarName) ? "" : driver.CarName, rows[i].ClassPosition, laps.All.Length == 0 ? 0 : laps.All[^1].Number, laps.Best, race.Pace[car].Typical, known, known < 0 ? float.NaN : lane));
         }
         return rivals;
     }
@@ -134,9 +137,9 @@ internal sealed record SessionNumbers
         json.WriteString("gameVersion", Info.GameBuild);
         json.WriteString("kind", Session.Kind.ToString());
         json.WriteString("track", Session.Track);
-        json.WriteString("car", Session.Car);
+        json.WriteString("car", Nameless.IsTeam(Info, Session.Car) ? Session.Class : Session.Car);
         json.WriteString("class", Session.Class);
-        json.WriteString("setup", Info.PlayerCar.SetupName);
+        if (Setup.Length > 0) json.WriteString("setup", Setup);
         json.WriteBoolean("fixedSetup", Info.Rules.FixedSetup);
         Known(json, "minutes", Session.Minutes);
         json.WriteEndObject();
@@ -220,7 +223,7 @@ internal sealed record SessionNumbers
         List(json, "classRivals", Rivals, rival =>
         {
             json.WriteString("number", rival.Number);
-            json.WriteString("car", rival.Car);
+            if (rival.Car.Length > 0) json.WriteString("car", rival.Car);
             json.WriteNumber("place", rival.Place);
             json.WriteNumber("laps", rival.Laps);
             Known(json, "bestSeconds", rival.BestLap);
@@ -305,7 +308,7 @@ internal sealed record SessionNumbers
             json.WriteNumber("times", spot.Count);
             json.WriteNumber("sessions", spot.Sessions);
             Known(json, "chanceThatItIsLuck", spot.ByChance);
-            json.WriteBoolean("proven", spot.ByChance <= 0.05f);
+            json.WriteBoolean("proven", spot.Proven);
             if (spot.Condition != Condition.None) json.WriteString("moreOftenWhen", spot.Condition.ToString());
         });
         List(json, "momentsMarkedByTheDriver", Session.Marks, mark =>
