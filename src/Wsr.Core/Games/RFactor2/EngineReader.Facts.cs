@@ -47,19 +47,6 @@ public abstract partial class EngineReader
         return _classes.Count - 1;
     }
 
-    /// <summary>The ids of the classes are our own: they get the meaning they had before this app was restarted.</summary>
-    private void ArrangeClasses(RaceInfo earlier)
-    {
-        var now = _classes[1..];
-        _classes.RemoveRange(1, now.Count);
-        foreach (var (id, name) in earlier.Drivers.OfType<DriverEntry>().Where(driver => driver.ClassId > 0).Select(driver => (driver.ClassId, driver.ClassName)).Distinct().OrderBy(known => known.ClassId))
-        {
-            while (_classes.Count < id) _classes.Add(new ClassFacts([], ""));
-            _classes.Add(now.Find(known => known.Name == name) ?? new ClassFacts(Encoding.UTF8.GetBytes(name), name) { Speed = SpeedOf(name) ?? 0 });
-        }
-        _classes.AddRange(now.Where(known => !_classes.Contains(known)));
-    }
-
     /// <summary>The fastest class is the one with the best lap. Unknown for all of them until every class here has one.</summary>
     private void RankClasses()
     {

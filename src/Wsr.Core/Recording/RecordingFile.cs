@@ -16,18 +16,12 @@ internal enum PartKind : byte { None, About, Info, Inputs, Learned, Events, Fram
 internal sealed record Part(PartKind Kind, long First, double Clock, double SessionTime, ReadOnlyMemory<byte> Bytes);
 
 /// <summary>Where a piece lies in the file.</summary>
-internal readonly record struct PartPlace(PartKind Kind, long First, double Clock, double SessionTime, long At, int Length)
-{
-    public long End => At + Length;
-}
+internal readonly record struct PartPlace(PartKind Kind, long First, double Clock, double SessionTime, long At, int Length);
 
 /// <summary>When a recording was made, by which version and of which session: one file holds one.</summary>
 /// <param name="Clock">Our steady clock at <paramref name="At"/>.</param>
 /// <param name="SessionId">That of all its frames, see <see cref="Frame.SessionId"/>.</param>
-public sealed record RecordingAbout(string App, DateTimeOffset At, double Clock, Sim Sim, long SessionId)
-{
-    public static string ThisApp { get; } = $"{typeof(RecordingAbout).Assembly.GetName().Version?.ToString(3)}";
-}
+public sealed record RecordingAbout(string App, DateTimeOffset At, double Clock, Sim Sim, long SessionId);
 
 /// <summary>
 /// The file: eight letters, then one piece after the other, each with its length in front. Nothing at the end is needed, so
@@ -54,28 +48,23 @@ internal static class RecordingFile
     }
 
     /// <summary>All whole pieces of a file, without reading what is in them.</summary>
-    /// <param name="from">Where a piece begins, 0 = the first one.</param>
-    public static List<PartPlace> Parts(Stream file, long from = 0) => [.. Walk(file, from)];
-
-    private static IEnumerable<PartPlace> Walk(Stream file, long from)
+    public static List<PartPlace> Parts(Stream file)
     {
-        var head = new byte[HeadSize];
-        file.Position = from;
-        if (from == 0 && (file.ReadAtLeast(head.AsSpan(0, Mark.Length), Mark.Length, throwOnEndOfStream: false) < Mark.Length || !head.AsSpan(0, Mark.Length).SequenceEqual(Mark)))
+        Span<byte> head = stackalloc byte[HeadSize];
+        file.Position = 0;
+        if (file.ReadAtLeast(head[..Mark.Length], Mark.Length, throwOnEndOfStream: false) < Mark.Length || !head[..Mark.Length].SequenceEqual(Mark))
             throw new InvalidDataException("This is not a recording of wesimracers, or it was made by a newer version.");
+        var parts = new List<PartPlace>();
         while (file.ReadAtLeast(head, HeadSize, throwOnEndOfStream: false) == HeadSize)
         {
-            var part = new PartPlace((PartKind)head[0], BinaryPrimitives.ReadInt64LittleEndian(head.AsSpan(1)), BinaryPrimitives.ReadDoubleLittleEndian(head.AsSpan(9)),
-                BinaryPrimitives.ReadDoubleLittleEndian(head.AsSpan(17)), file.Position, BinaryPrimitives.ReadInt32LittleEndian(head.AsSpan(25)));
-            if (part.Kind is PartKind.None or > PartKind.Frames || part.Length < 0 || part.End > file.Length) yield break;
-            yield return part;
-            file.Position = part.End;
+            var part = new PartPlace((PartKind)head[0], BinaryPrimitives.ReadInt64LittleEndian(head[1..]), BinaryPrimitives.ReadDoubleLittleEndian(head[9..]),
+                BinaryPrimitives.ReadDoubleLittleEndian(head[17..]), file.Position, BinaryPrimitives.ReadInt32LittleEndian(head[25..]));
+            if (part.Kind is PartKind.None or > PartKind.Frames || part.Length < 0 || part.At + part.Length > file.Length) break;
+            parts.Add(part);
+            file.Position = part.At + part.Length;
         }
+        return parts;
     }
-
-    /// <summary>The facts as they were at the beginning: a long recording is not looked through only to see that it is about something else. Null when there are none.</summary>
-    public static RaceInfo? FirstFacts(Stream file) =>
-        Walk(file, 0).FirstOrDefault(part => part.Kind == PartKind.Info) is { Length: > 0 } first ? ValueOf(Read(file, first), RecordingJson.Default.RaceInfo) : null;
 
     public static Part Read(Stream file, PartPlace place)
     {

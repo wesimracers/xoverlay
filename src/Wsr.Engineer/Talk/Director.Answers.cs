@@ -1,0 +1,412 @@
+using System.Globalization;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>What the driver wants from him: buttons, questions that need no AI, and what a short touch of the talk button means.</summary>
+public sealed partial class Director
+{
+    /// <summary>Seconds: the driver has asked, so he waits at most this long for a free hand, and a car gets its frame within the same time.</summary>
+    private const double AnswerWithin = 3, PointWithin = 3, PointsFor = 3;
+    private const double ProofFor = 6;
+    private const int ProofLines = 3;
+    /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
+    private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
+    private const double NoteWithin = 60, HalfAnOrder = 15, LooksBack = 300;
+
+    private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
+    private double _askedAt;
+    private bool _quiet;
+    private Order? _halfOrder;
+    private double _halfOrderAt;
+
+    private int _point = -1;
+    private double _pointBy, _proofUntil, _noteAsked = double.NegativeInfinity;
+    private RaceInfo? _notesFor;
+
+    /// <summary>His sentence that the driver has cut off with the button, and how many seconds of it he had heard; and the last one he has heard to its end.</summary>
+    private (Notice? Notice, Remark? Remark, double At, float Heard) _cut;
+    private (Notice? Notice, Remark? Remark) _spokenOf;
+    /// <summary>Something has happened to him and nobody has said what.</summary>
+    private RaceEvent _puzzle;
+    /// <summary>He was away or busy: since when, with his class place then, and until when.</summary>
+    private (double Clock, double SessionTime, int Place) _away;
+    private double _backAt = double.NegativeInfinity;
+    /// <summary>His class place every half minute, for whoever asks what he has missed without having been away.</summary>
+    private readonly (double Clock, double SessionTime, int Place)[] _places = new (double, double, int)[12];
+    private int _placesNoted;
+    private double _duelSince = double.NaN;
+
+    private TapMeaning _tap, _tapBefore;
+    private double _tapSince;
+
+    private enum TapMeaning : byte { Mark, Confirm, Copy, WhatWasThat, WhatDidIMiss, SayAgain }
+
+    /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special, it marks the moment.</summary>
+    public string Tap => _call is not null ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
+        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", TapMeaning.SayAgain => "say again", _ => "" };
+
+    /// <summary>What the last sentence rests on, in up to three short lines, for some seconds after the driver has asked for it. Else empty.</summary>
+    public IReadOnlyList<string> Proof { get; private set; } = [];
+
+    /// <summary>The next thing the driver says into the button is a note for himself: nobody listens to it but the recorder.</summary>
+    public bool ListensForNote => _now - _noteAsked < NoteWithin;
+
+    /// <summary>Where his notes are kept, null = nowhere.</summary>
+    public VoiceNotes? Notes { get; init => (field, _garage.CanKeep) = (value, value is not null); }
+
+    private void ForgetAnswers()
+    {
+        _answers.Clear();
+        (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
+        (_cut, _spokenOf, _puzzle, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, double.NegativeInfinity, 0, double.NaN);
+        (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, null, null);
+    }
+
+    // ---- buttons ----
+
+    /// <summary>Buttons: quick questions, say again, quiet, prove it, a tap, agree, no. On the race thread. False = not for him.</summary>
+    /// <param name="tapped">The talk button was held for less than a quarter of a second.</param>
+    public bool Handle(AppCommand command, RaceState race, bool tapped = false)
+    {
+        if (!ReferenceEquals(_race, race)) return false;
+        _now = race.Now;
+        Listen(race);
+        switch (command.Kind)
+        {
+            case CommandKind.Talk when tapped: return HandleTap(race);
+            case CommandKind.QuickAsk: return Ask(race, command.Argument);
+            case CommandKind.RepeatLast: SayAgain(race); return true;
+            case CommandKind.QuietEngineer: BeQuiet(race, !_quiet); return true;
+            case CommandKind.ProveIt: ProveIt(); return true;
+            case CommandKind.Mark: Answer(race, "radio.marked"); return true;
+            case CommandKind.Confirm: return Agree();
+            case CommandKind.Dismiss: return Refuse(race);
+            default: return false;
+        }
+    }
+
+    /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
+    public bool Handle(Heard heard, RaceState race)
+    {
+        if (!ReferenceEquals(_race, race)) return false;
+        _now = race.Now;
+        Listen(race);
+        // "Ahead or behind?" "Behind."
+        if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
+        {
+            var side = heard.Topic switch { "gap-ahead" => Side.Ahead, "gap-behind" => Side.Behind, _ => Side.Leader };
+            return Take(race, half with { Side = side, Topic = half.When is OrderWhen.GapUnder or OrderWhen.GapOver ? heard.Topic : half.Topic });
+        }
+        _halfOrder = null;
+        switch (heard.Kind)
+        {
+            case HeardKind.Question: return Ask(race, heard.Topic);
+            case HeardKind.SayAgain: SayAgain(race); return true;
+            case HeardKind.Quiet: BeQuiet(race, true); return true;
+            case HeardKind.Talk: BeQuiet(race, false); return true;
+            case HeardKind.RadioCheck: Answer(race, "radio.check"); return true;
+            case HeardKind.Noted: _stops.Answer(); return true;
+            case HeardKind.Order: return heard.Order is { } order && Take(race, order);
+            case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;
+            default: return false;
+        }
+    }
+
+    private bool Ask(RaceState race, string topic)
+    {
+        if (!Phrases.Calls.Contains("answer." + topic)) return false;
+        if (!race.Live) Answer(race, "radio.old-data");
+        else switch (topic)
+        {
+            case "what-was-that":
+                Answer(race, "answer.what-was-that", new CallSubject(-1, Event: _puzzle));
+                _puzzle = default;
+                break;
+            case "what-did-i-miss":
+                Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
+                break;
+            default: Answer(race, "answer." + topic); break;
+        }
+        return true;
+    }
+
+    /// <summary>What he answers now, instead of what he was saying or has not answered yet.</summary>
+    private void Answer(RaceState race, string call, CallSubject? subject = null)
+    {
+        _answers.Clear();
+        _answers.Enqueue((call, subject ?? new CallSubject(-1)));
+        _askedAt = _now;
+        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
+        if (_phrases is not null) SpeakAnswer(race, _settings());
+    }
+
+    /// <summary>True as long as an answer is on its way: it comes before anything he wants to say himself.</summary>
+    private bool SpeakAnswer(RaceState race, AppSettings settings)
+    {
+        if (_answers.Count == 0) return false;
+        if (_call is not null || _line.State is LineState.Listening or LineState.Speaking) return true;
+        if (race.Frame.Player.Driving && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
+        var (name, subject) = _answers.Dequeue();
+        var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
+        if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
+        {
+            // "You missed nothing" would be wrong when the leader has stopped: then only that.
+            _answers.Enqueue(("missed.stops", subject));
+            if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
+        }
+        if (Sentence(race, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
+        return _answers.Count > 0;
+    }
+
+    private static bool HasFact(FactSheet sheet, string path)
+    {
+        foreach (var fact in sheet.Facts)
+            if (fact.Path == path && fact.Kind != FactKind.NotReported) return true;
+        return false;
+    }
+
+    /// <summary>The same words once more, also those of the AI. No new thought and no cost.</summary>
+    private void SayAgain(RaceState race)
+    {
+        if (_call is not null) return;
+        if (_last is { Call: null, Text.Length: > 0 } answer) Say(race, new Call("radio.say-again", NoFacts, Line: new Line("radio.say-again", 1, answer.Text, answer.Facts, _time.Seconds(answer.Text))));
+        else if (_said is { } said) Say(race, said);
+        else Answer(race, "radio.nothing-said");
+    }
+
+    private void BeQuiet(RaceState race, bool quiet)
+    {
+        _quiet = quiet;
+        Answer(race, quiet ? "radio.quiet" : "radio.talk");
+    }
+
+    private bool Agree()
+    {
+        if (_pits.State != PitDeskState.Waiting) return false;
+        _pits.Confirm();
+        return true;
+    }
+
+    /// <summary>A proposal, his own voice that is being played, or the order he gave last.</summary>
+    private bool Refuse(RaceState race)
+    {
+        if (_pits.State == PitDeskState.Waiting)
+        {
+            _pits.Dismiss();
+            _card.Refuse(race);
+        }
+        else if (_call?.Note is { } note)
+        {
+            Stop("the driver has deleted it");
+            Notes?.Delete(note);
+            _garage.Note = null;
+        }
+        else if (race.Orders.Open is [.., var newest])
+        {
+            race.Orders.Remove(newest);
+            Answer(race, "order.stopped");
+        }
+        else return false;
+        return true;
+    }
+
+    // ---- orders ----
+
+    /// <summary>Notes it and reads it back. An order about "the gap" without a side is asked back first.</summary>
+    private bool Take(RaceState race, Order order)
+    {
+        _halfOrder = null;
+        if (order is { Side: Side.Unsaid, When: OrderWhen.GapUnder or OrderWhen.GapOver })
+        {
+            (_halfOrder, _halfOrderAt) = (order, _now);
+            Answer(race, "order.which-side");
+        }
+        else if (race.Orders.Add(order)) Answer(race, "order.set", new CallSubject(-1, Order: order));
+        else if (race.Orders.Open.Count >= OrderBook.Most) Answer(race, "order.full");
+        else return false;
+        return true;
+    }
+
+    /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of.</summary>
+    private void StopTelling(RaceState race, string topic)
+    {
+        var stopped = false;
+        for (var i = race.Orders.Open.Count - 1; i >= 0; i--)
+        {
+            var order = race.Orders.Open[i];
+            if (order.Topic != topic && topic.Length > 0) continue;
+            stopped |= race.Orders.Remove(order);
+            if (topic.Length == 0) break;
+        }
+        if (!stopped && topic.Length == 0 && _spokenOf is var (notice, remark) && CanForget(notice, remark)) SwitchOff(race, notice!, remark!);
+        else Answer(race, stopped ? "order.stopped" : "order.none");
+    }
+
+    // ---- one touch ----
+
+    private bool HandleTap(RaceState race)
+    {
+        if (_cut is { Remark: { } remark, Notice: { } notice } cut && _now - cut.At < JustCut)
+        {
+            _cut = default;
+            if (cut.Heard < NotAgain && CanForget(notice, remark)) SwitchOff(race, notice, remark);
+            else if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
+            return true;
+        }
+        if (_last is { Whole: false } && _now - _silentSince < JustCut) return true;
+        // What he sees on the panel for less than a second he has not read yet.
+        switch (_now - _tapSince < Readable ? _tapBefore : _tap)
+        {
+            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree();
+            case TapMeaning.Copy: _stops.Answer(); break;
+            case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
+            case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;
+            case TapMeaning.SayAgain: SayAgain(race); break;
+            default: return false;
+        }
+        return true;
+    }
+
+    private static bool CanForget(Notice? notice, Remark? remark) => notice is not null && remark is not null && notice.MayBeSilenced(remark);
+
+    /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
+    private void SwitchOff(RaceState race, Notice notice, Remark remark)
+    {
+        if (!notice.Forget(remark))
+        {
+            _off.Add(notice.Kind);
+            if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
+        }
+        if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
+        Answer(race, "radio.not-again");
+    }
+
+    private void ChooseTap(RaceState race)
+    {
+        var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
+            : _stops.Waiting ? TapMeaning.Copy
+            : _puzzle.Kind != RaceEventKind.None && _now - _puzzle.Clock < Unexplained ? TapMeaning.WhatWasThat
+            : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss
+            : _said is not null && _now - _silentSince < Repeatable ? TapMeaning.SayAgain
+            : TapMeaning.Mark;
+        if (meaning != _tap) (_tapBefore, _tap, _tapSince) = (_tap, meaning, _now);
+        if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
+    }
+
+    // ---- what is worth remembering for his next question ----
+
+    private void NoteOwn(RaceState race, in RaceEvent happened)
+    {
+        switch (happened.Kind)
+        {
+            case RaceEventKind.OffTrack: _moment.Trouble(_now); break;
+            case RaceEventKind.IncidentPoints:
+                _moment.Trouble(_now);
+                _puzzle = happened;
+                break;
+            case RaceEventKind.PenaltyGiven: _puzzle = happened; break;
+            case RaceEventKind.PositionLost when !race.Pits[race.Me].InLane: _puzzle = happened; break;
+            case RaceEventKind.PitEntered: _away = Here(race); break;
+            case RaceEventKind.PitExited: _backAt = _now; break;
+        }
+    }
+
+    private static (double, double, int) Here(RaceState race) => (race.Now, race.Frame.SessionTime, race.Frame.PlayerCar.ClassPosition);
+
+    /// <summary>Once per second: his place now and then, a fight that begins or ends, and the note he has left for this track.</summary>
+    private void KeepAnEye(RaceState race)
+    {
+        const double every = 30, realFight = 20;
+        if (Notes is { } notes && !ReferenceEquals(race.Info, _notesFor))
+        {
+            var info = _notesFor = race.Info;
+            race.InBackground(() => notes.Newest(info), found => _garage.Note = found);
+        }
+        if (race.Me < 0 || !race.Session.IsRace) return;
+        if (_placesNoted == 0 || _now - _places[(_placesNoted - 1) % _places.Length].Clock > every) _places[_placesNoted++ % _places.Length] = Here(race);
+        if (race.Moment.Topic.Kind == NowKind.Fight)
+        {
+            if (double.IsNaN(_duelSince)) (_duelSince, _away) = (_now, Here(race));
+        }
+        else if (!double.IsNaN(_duelSince) && race.Moment.Topic.Kind is not (NowKind.FasterBehind or NowKind.SlowerAhead))
+        {
+            if (_now - _duelSince > realFight) _backAt = _now;
+            _duelSince = double.NaN;
+        }
+    }
+
+    /// <summary>Since when he may have missed something: since he came in or began to fight, else the last minutes.</summary>
+    private RaceEvent SinceWhen(RaceState race)
+    {
+        var since = _now - _backAt < 2 * Missed ? _away : _placesNoted == 0 ? Here(race) : _places[_placesNoted <= _places.Length ? 0 : _placesNoted % _places.Length];
+        var place = race.Me < 0 ? 0 : race.Frame.PlayerCar.ClassPosition;
+        return new RaceEvent(0, place > since.Item3 ? RaceEventKind.PositionLost : RaceEventKind.PositionGained, since.Item1, since.Item2, race.Me, -1, place, since.Item3, -1, float.NaN);
+    }
+
+    /// <summary>The recorder of the talk button has got a note for next time.</summary>
+    public void KeepNote(ReadOnlyMemory<byte> pcm, int sampleRate)
+    {
+        if (_race is not { } race) return;
+        _noteAsked = double.NegativeInfinity;
+        Notes?.Keep(race.Info, pcm, sampleRate, DateTime.Now);
+        Answer(race, "radio.copy");
+    }
+
+    // ---- he says it, the screen shows it ----
+
+    /// <summary>The car he speaks of gets its frame as soon as the driver has eyes for it.</summary>
+    private void Point(RaceState race)
+    {
+        if (_point < 0) return;
+        if (!race.Track.Busy) Pointed = new PointedCar(_point, _now + PointsFor);
+        else if (_now < _pointBy) return;
+        _point = -1;
+    }
+
+    private void ProveIt()
+    {
+        var facts = _last is { Facts.Count: > 0 } last ? last.Facts : _said?.Line?.Facts ?? [];
+        var lines = new List<string>(ProofLines);
+        for (var i = 0; i < facts.Count && lines.Count < ProofLines; i++)
+            if (ProofLine.Of(facts[i]) is { Length: > 0 } line && !lines.Contains(line)) lines.Add(line);
+        (Proof, _proofUntil) = (lines, _now + ProofFor);
+    }
+}
+
+/// <summary>A fact as the panel shows it: "gap ahead 6.4 s", "~stop on lap 31". Estimates carry a "~", old values their age.</summary>
+internal static class ProofLine
+{
+    private static readonly HashSet<string> Units = ["s", "l", "gal", "pct", "c", "f", "m", "mm", "kmh", "mph", "deg", "min", "per", "time", "lap", "laps", "points"];
+
+    public static string Of(in Fact fact)
+    {
+        if (fact.Kind == FactKind.NotReported) return "";
+        var dot = fact.Path.IndexOf('.', StringComparison.Ordinal);
+        var block = fact.Path[..Math.Max(0, dot)].Replace('_', ' ');
+        var name = string.Join(' ', fact.Path[(dot + 1)..].Split('_').Where(word => !Units.Contains(word)));
+        // "gap ahead", but "fuel left".
+        var label = block is "ahead" or "behind" or "road ahead" or "road behind" or "leader" ? $"{name} {block}" : $"{block} {name}";
+        var age = fact.Trust == Trust.Old && fact.AgeSeconds >= 60 ? $" ({fact.AgeSeconds / 60:F0} min old)" : "";
+        return $"{(fact.Trust == Trust.Estimated ? "~" : "")}{label.Trim()} {ValueOf(fact)}{age}";
+    }
+
+    private static string ValueOf(in Fact fact)
+    {
+        var number = fact.Value.ToString("0.##", CultureInfo.InvariantCulture);
+        var imperial = fact.Path.EndsWith("_gal", StringComparison.Ordinal) || fact.Path.EndsWith("_mph", StringComparison.Ordinal) || fact.Path.EndsWith("_f", StringComparison.Ordinal);
+        return fact.Kind switch
+        {
+            FactKind.Seconds => $"{number} s", FactKind.SecondsPerLap => $"{number} s a lap", FactKind.Laps => $"{number} laps", FactKind.LapNumber => $"lap {number}", FactKind.Place => $"P{number}",
+            FactKind.Litres or FactKind.LitresPerLap => $"{number} {(imperial ? "gal" : "L")}", FactKind.Celsius => $"{number} {(imperial ? "F" : "C")}", FactKind.Speed => $"{number} {(imperial ? "mph" : "km/h")}",
+            FactKind.Metres => $"{number} m", FactKind.Percent or FactKind.Share => $"{number}%", FactKind.Minutes => $"{number} min", FactKind.Angle => $"{number} deg",
+            FactKind.LapTime => $"{(int)(fact.Value / 60)}:{fact.Value % 60:00.0}", _ => float.IsNaN(fact.Value) ? fact.Text.Replace('_', ' ') : number,
+        };
+    }
+}

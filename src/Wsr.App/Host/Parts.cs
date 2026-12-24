@@ -14,6 +14,7 @@ using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Recording;
+using Wsr.Core.Review;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
@@ -55,7 +56,13 @@ internal sealed class Parts : IDisposable
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, demo || played is not null ? null : memory.Comeback);
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
+
+        // The minutes before and after a race.
+        var preparation = new PreparationWatch();
+        Loop.Watch(preparation.Follow);
+        app.Offer<IPreparation>(preparation);
+        _ = new Smoothness(memory, Loop, Overlays, Worker, readers.SelectMany(reader => reader.ProcessNames));
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);
@@ -89,7 +96,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
             new GeneralPage(), new UpdatesPage(),
         ];
     }
