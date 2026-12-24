@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
-    <EmbeddedResource Include="Assets/*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/*.ttf;Web/*.html" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
