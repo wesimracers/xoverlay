@@ -46,6 +46,34 @@ public sealed class RaceNightTests
         Assert.Equal(40, saved);
     }
 
+    /// <summary>The game takes every core, and the app is started again in the middle of the race: its overlays wait for what the background thread finds.</summary>
+    [Fact]
+    public void On_a_busy_PC_the_start_waits_for_nobody()
+    {
+        using var over = new CancellationTokenSource();
+        var game = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => new Thread(() =>
+        {
+            while (!over.IsCancellationRequested) Thread.SpinWait(1000);
+        }) { IsBackground = true }).ToList();
+        game.ForEach(thread => thread.Start());
+        try
+        {
+            var began = Stopwatch.GetTimestamp();
+            using var worker = new Worker();
+            var started = Stopwatch.GetElapsedTime(began).TotalSeconds;
+            using var found = new ManualResetEventSlim();
+            worker.Run(found.Set);
+            found.Wait();
+            var done = Stopwatch.GetElapsedTime(began).TotalSeconds;
+            Assert.True(started < 1 && done < 1, $"started after {started:F1} s, found after {done:F1} s");
+        }
+        finally
+        {
+            over.Cancel();
+            game.ForEach(thread => thread.Join());
+        }
+    }
+
     private static bool IsThere(Overlay overlay) => User32.FindWindow("wesimracers.overlay", $"wesimracers {overlay.Spec.Title}") is not 0 and var window && User32.IsWindowVisible(window);
 
     private static void Wait(Func<bool> done, string what)
