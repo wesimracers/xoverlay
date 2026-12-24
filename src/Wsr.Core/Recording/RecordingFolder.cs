@@ -31,7 +31,7 @@ public static class RecordingFolder
         }
     }
 
-    private static bool IsMarked(string name) => Path.GetFileNameWithoutExtension(name).Contains(Marked, StringComparison.Ordinal);
+    public static bool IsMarked(string name) => Path.GetFileNameWithoutExtension(name).Contains(Marked, StringComparison.Ordinal);
 
     /// <summary>False when somebody else holds the file.</summary>
     internal static bool TryDelete(string path)

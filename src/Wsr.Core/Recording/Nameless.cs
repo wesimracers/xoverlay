@@ -6,7 +6,7 @@ namespace Wsr.Core.Recording;
 /// Takes everything out of a recording that tells who drove: names, teams, ids, the number of the event and of the session
 /// (worked out from it), the digits of ratings by which a profile could be found, and the driver's setup with its name.
 /// People become "Driver 1", "Driver 2"; a driver change stays a driver change. What was learned earlier, the driver's own
-/// words and pieces that cannot be read are left out. The frames hold nothing but numbers of the race.
+/// words, his cars and pieces that cannot be read are left out. The frames hold nothing but numbers of the race.
 /// </summary>
 public static class Nameless
 {
@@ -69,7 +69,11 @@ public static class Nameless
     /// <summary>rFactor 2 has no names of models: there a car is called like its team.</summary>
     internal static bool IsTeam(RaceInfo info, string car) => car.Length > 0 && info.Drivers.Any(driver => driver?.TeamName == car);
 
-    private static RaceInputs WithoutWords(RaceInputs inputs) => inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] };
+    private static RaceInputs WithoutWords(RaceInputs inputs)
+    {
+        inputs.Settings.RedlineByCar.Clear();       // which cars he drives, and in rFactor 2 for which teams
+        return inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] };
+    }
 
     /// <summary>1 for the first one that is asked for, 2 for the next.</summary>
     private sealed class Numbering<T> where T : notnull

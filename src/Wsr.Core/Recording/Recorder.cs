@@ -118,7 +118,6 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         worker.Run(() =>
         {
             if (session != _session) return;
-            _marked = false;
             Finish();
             foreach (var file in _files) RecordingFolder.TryDelete(Path.Combine(folder, file));
             _files.Clear();
@@ -154,7 +153,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         worker.Run(() =>
         {
             if (session != _session) return;        // the worker was busy for so long that nothing of it is here
-            _marked |= !nameless;
+            if (!nameless) Mark();
             WriteLast(path, seconds, nameless);
         });
     }
@@ -284,13 +283,31 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         Directory.CreateDirectory(folder);
         CheckRoom(0, "");
         if (_failed) return false;
-        var path = Path.Combine(folder, _name + RecordingFile.Ending);
-        for (var n = 2; File.Exists(path) || File.Exists(Path.Combine(folder, RecordingFolder.AsMarked(path))); n++) path = Path.Combine(folder, $"{_name}-{n}{RecordingFile.Ending}");
-        _file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
-        _files.Add(Path.GetFileName(path));
+        var name = _name + RecordingFile.Ending;
+        for (var n = 2; File.Exists(Path.Combine(folder, name)) || File.Exists(Path.Combine(folder, RecordingFolder.AsMarked(name))); n++) name = $"{_name}-{n}{RecordingFile.Ending}";
+        _file = new FileStream(Path.Combine(folder, name), FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
+        _files.Add(name);
+        if (_marked) Mark();
         RecordingFile.Begin(_file);
         _written = 0;
         return true;
+    }
+
+    /// <summary>The open file gets the name that keeps it longest: now and not when it is closed, because Windows may end the app before.</summary>
+    private void Mark()
+    {
+        _marked = true;
+        if (_file is null || RecordingFolder.IsMarked(_files[^1])) return;
+        var name = RecordingFolder.AsMarked(_files[^1]);
+        try
+        {
+            File.Move(Path.Combine(folder, _files[^1]), Path.Combine(folder, name));
+            _files[^1] = name;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("marking a recording", error);
+        }
     }
 
     /// <summary>Older recordings make room for the one that is being written.</summary>
@@ -321,7 +338,6 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         _status = RecorderStatus.Idle with { Problem = problem };
     }
 
-    /// <summary>Closes the file. One with a marked moment gets another name.</summary>
     private void Finish()
     {
         if (_file is not { } file) return;
@@ -330,10 +346,6 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         try
         {
             file.Dispose();
-            if (!_marked) return;
-            var marked = RecordingFolder.AsMarked(_files[^1]);
-            File.Move(file.Name, Path.Combine(folder, marked));
-            _files[^1] = marked;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

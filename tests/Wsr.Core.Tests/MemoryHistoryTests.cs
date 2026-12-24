@@ -81,6 +81,22 @@ public sealed class MemoryHistoryTests : IDisposable
     }
 
     [Fact]
+    public void Who_does_not_want_his_races_kept_finds_nothing_of_them()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Memory.Apply(new AppSettings { Recording = new RecordingSettings { On = false } });
+        evening.Run(320);
+        evening.Memory.Knowledge.Save(new("pace", Sim.IRacing), new Learned([1], []), LearnedJson.Default.Learned);
+        evening.Race.End();
+        Assert.Empty(evening.Memory.History.All);
+        Assert.False(Directory.Exists(_folder));
+        evening.Memory.Apply(new AppSettings());        // from the next lap on he does
+        evening.Run(420);
+        evening.Race.End();
+        Assert.Single(evening.Memory.History.All);
+    }
+
+    [Fact]
     public void A_moment_marked_in_the_first_minute_is_not_thrown_away()
     {
         using var evening = new Evening(_folder, Small);
@@ -333,10 +349,16 @@ public sealed class MemoryHistoryTests : IDisposable
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
         evening.Race.Events.Add(RaceEventKind.DriverMark, evening.Race.Me);
+        evening.Run(101);                           // Windows may end the app any time after that
+        var entry = Assert.Single(evening.Memory.History.All);
+        Assert.Single(entry.Marks);
+        Assert.EndsWith("_marked.wsr", Assert.Single(entry.Recordings), StringComparison.Ordinal);
+        Assert.Equal(entry.Recordings.Append(entry.Marks[0].Clip).Order(), RecordingFolder.All(evening.Memory.Recordings).Select(file => file.Name).Order());
         evening.Run(130);
         evening.Race.End();
-        Assert.EndsWith("_marked.wsr", Assert.Single(evening.Memory.History.All[0].Recordings), StringComparison.Ordinal);
-        Assert.Equal(2, RecordingFolder.All(evening.Memory.Recordings).Count());
+        Assert.Equal(entry.Recordings, Assert.Single(evening.Memory.History.All).Recordings);
+        using var replay = new ReplayReader(Path.Combine(evening.Memory.Recordings, entry.Recordings[0]));
+        Assert.InRange(replay.EndSessionTime, 129.9, 130.1);
     }
 
     [Fact]

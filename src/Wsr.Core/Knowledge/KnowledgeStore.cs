@@ -22,7 +22,7 @@ public sealed class KnowledgeStore : IKnowledge
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly ConcurrentDictionary<string, Entry> _entries = new();
-    private volatile bool _read;
+    private volatile bool _read, _learning = true;
 
     public KnowledgeStore(string folder, IWorker worker)
     {
@@ -46,6 +46,13 @@ public sealed class KnowledgeStore : IKnowledge
     }
 
     private static readonly Entry Nothing = new(null, null, State.Open);
+
+    /// <summary>False: nothing new is kept. What was learned before stays and is used.</summary>
+    public bool Learning
+    {
+        get => _learning;
+        set => _learning = value;
+    }
 
     /// <summary>Files that could not be read or come from a newer version. They can only be erased.</summary>
     public int LeftAlone => _entries.Count(entry => entry.Value.State == State.LeftAlone);
@@ -81,6 +88,7 @@ public sealed class KnowledgeStore : IKnowledge
     {
         if ((type.Options.NumberHandling & JsonNumberHandling.AllowNamedFloatingPointLiterals) == 0)
             throw new ArgumentException($"The JSON context of {typeof(T).Name} needs NumberHandling = AllowNamedFloatingPointLiterals: unknown numbers are NaN.", nameof(type));
+        if (!_learning) return;
         var path = PathOf(key);
         // Saved without having been loaded: look at what is there first, it may be from a newer version.
         if (Find(path) is { Json: not null, State: State.Open }) Load(key, type);

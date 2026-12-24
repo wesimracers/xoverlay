@@ -25,7 +25,7 @@ internal sealed class SessionNotes
     private SessionEnd _end;
     private (float Low, float High, float Air) _temperature;
     private (byte Low, byte High) _wetness;
-    private bool _rain, _wanted;
+    private bool _rain, _kept, _wanted;
 
     /// <summary>What was last known of an entry. Another one may take its car index when it has left.</summary>
     private struct CarNote
@@ -41,8 +41,8 @@ internal sealed class SessionNotes
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
-    /// <summary>Worth an entry and its recording: the driver raced, drove at least one lap, marked a moment or asked for the recording.</summary>
-    public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
+    /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
+    public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
 
     /// <summary>The driver has asked for a recording of this session.</summary>
     public void Want() => _wanted = true;
@@ -50,9 +50,11 @@ internal sealed class SessionNotes
     /// <summary>The driver has erased the session. If it goes on, notes begin anew with the next frame. Any thread.</summary>
     public void Forget() => _epoch = -1;
 
-    public void Follow(RaceState race)
+    /// <param name="keep">The driver wants the data of his races kept.</param>
+    public void Follow(RaceState race, bool keep)
     {
         if (race.Epoch != _epoch) Begin(race);
+        _kept |= keep;
         if (race.Session.Settling || race.Info.SessionId != race.Frame.SessionId) return;
         var frame = race.Frame;
         if (race.Me >= 0) _me = race.Me;
@@ -77,7 +79,7 @@ internal sealed class SessionNotes
     {
         (_epoch, _me, _started, _incidents, SessionIndex, _end) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left);
         (_began, _last, _nextLook, _at, _driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
-        _rain = _wanted = false;
+        _rain = _kept = _wanted = false;
         Id = $"{_at:yyMMdd-HHmmss}";
         _temperature = (float.NaN, float.NaN, float.NaN);
         _wetness = default;

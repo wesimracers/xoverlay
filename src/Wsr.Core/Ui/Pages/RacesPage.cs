@@ -69,6 +69,7 @@ public sealed class RacesPage : Page
         ui.PageTitle("Races", "Every session you drove, and who was there. All of it stays on this PC.");
         foreach (var problem in (string[])[memory.Recording.Problem, memory.Marks.Problem])
             if (problem.Length > 0) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+        if (!app.Settings.Recording.On) ui.Notice("The data of your races is not kept now. Only moments you mark and recordings you start by hand stay here. You can change that under General.", UiTheme.Soft, Shapes.Info);
         TellAboutCopy(ui, memory);
         if (ui.Filter.Length == 0)
         {

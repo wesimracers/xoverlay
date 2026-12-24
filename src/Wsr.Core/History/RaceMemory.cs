@@ -25,7 +25,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private int _me;
     private double _nextEntry;
     private volatile IReadOnlyDictionary<string, long>? _files;
-    private volatile bool _numbers = true;
+    private volatile bool _keep = true, _numbers = true;
 
     public RaceMemory(string folder, IWorker worker)
     {
@@ -145,6 +145,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     public void Apply(AppSettings settings)
     {
         Recorder.Set(settings.Recording.On, Math.Max(100, settings.Recording.MaxTotalMb) * 1048576L);
+        _keep = Knowledge.Learning = settings.Recording.On;
         _numbers = settings.SetupLab.Summaries;
     }
 
@@ -165,7 +166,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     /// <summary>Every frame, when the race state is up to date.</summary>
     public void After(RaceState race)
     {
-        _notes.Follow(race);
+        _notes.Follow(race, _keep);
         (_present, _me) = (race.Info, race.Me);
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
@@ -181,6 +182,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
         Recorder.Save(Path.Combine(Recorder.Folder, clip), MarkSeconds, nameless: false);
+        _nextEntry = 0;     // into the entry at once
     }
 
     /// <summary>The game has closed. Perhaps the session goes on, perhaps this was the last we saw of it: the entry is brought up to date now and once more at the end.</summary>

@@ -30,6 +30,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Parts _parts;
     private readonly Shell _shell;
     private int _savedMark;
+    private bool _ended;
 
     public AppHost(string folder, bool demo, string? replay = null)
     {
@@ -264,6 +265,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 Apply(_store.Current);
                 return true;
             case User32.WM_ENDSESSION when w != 0:
+                // Windows ends the program as soon as this returns: the running session must be stored before.
+                Dispose();
                 User32.PostQuitMessage(0);
                 return true;
         }
@@ -274,6 +277,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     public void Dispose()
     {
+        if (_ended) return;
+        _ended = true;
         MainWindow.Current?.Dispose();
         foreach (var service in _parts.Services)
         {
