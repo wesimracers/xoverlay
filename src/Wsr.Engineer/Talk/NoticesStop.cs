@@ -216,7 +216,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     private static (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
     {
         var fuel = stop.Fuel > 0 ? MathF.Ceiling(stop.Fuel) : 0;
-        var tyres = race.Strategy.TakesTyres(stop);
+        var tyres = stop.Tyres != TyreMark.Unknown || race.Strategy.FreeTyres == 4;
         var services = (race.Frame.Player.PitRequest & (PitService.Windscreen | PitService.FastRepair)) | (fuel > 0 ? PitService.Fuel : 0) | (tyres ? PitService.AllTyres : 0);
         var marks = race.Info.PlayerCar.TyreMarks;
         var index = -1;

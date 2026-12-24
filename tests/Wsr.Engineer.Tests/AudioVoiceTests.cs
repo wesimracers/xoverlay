@@ -118,9 +118,8 @@ public sealed class AudioVoiceTests
     [Fact]
     public async Task Many_sentences_at_once_only_take_their_time()
     {
-        // Together they take longer than anybody waits for one of them, and each one alone has five times the time it needs.
-        var engine = new FakeEngine(24000, Voice("Zira", "en-US")) { Takes = 100 };
-        var voice = new LocalVoice(() => engine) { Hopeless = TimeSpan.FromSeconds(1) };
+        var engine = new FakeEngine(24000, Voice("Zira", "en-US")) { Takes = 50 };
+        var voice = new LocalVoice(() => engine) { Hopeless = TimeSpan.FromSeconds(0.5) };
         await Task.WhenAll(Enumerable.Range(0, 12).Select(number => Say(voice, $"sentence {number}", "en")));
         Assert.Equal(12, engine.Said.Count);
     }

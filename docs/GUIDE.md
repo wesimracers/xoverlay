@@ -80,9 +80,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** Le Mans Ultimate begins with a copy of your places in iRacing; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
-
-**Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
+**Another layout for another car or game:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 
@@ -132,10 +130,6 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 **One corner:** two gears or two braking points in one corner, tested against each other in eight laps.
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
-
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, and it learns from your answer. Nothing of yours is overwritten, and *Undo* takes everything back. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop. Whoever wants that can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
-
-**On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it.
 
 **Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
 

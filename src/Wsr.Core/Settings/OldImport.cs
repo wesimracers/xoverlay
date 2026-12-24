@@ -140,7 +140,6 @@ public static class OldImport
         var rowHeight = Number(Child(old, "ui"), "row_height") is { } height and > 0 ? height : 18;
         int count = 0, moved = 0;
         List<string> outside = [], columns = [];
-        if (windows.ValueKind == JsonValueKind.Object) into.BeginWith(Sim.IRacing);
         foreach (var known in Windows)
         {
             var window = Child(windows, known.Name);

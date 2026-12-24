@@ -8,9 +8,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Review;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup;
-using Wsr.Core.Setup.Cars;
-using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
@@ -75,19 +72,8 @@ internal static class PageSheet
     [
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
+        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
-        ("home-offer", at => Open(at, "Home", app => Shopping(app).Set(sort: null).Download("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Download("VRS_26S4AB_296GT3_Monza_Q1.sto", ShopStage.Sto(2)).Pass(20))),
-        ("shops", at => Open(at, "Setup").Click("Shops (2)")),
-        ("shops-choose", at => Open(at, "Setup").Click("Shops (2)").Click("Car?")),
-        ("shops-more", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 9)),
-        ("shops-addons", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 40)),
-        ("shops-running", at => Running(at)),
-        ("shops-new", at => Open(at, "Setup", app =>
-        {
-            app.Extras.InsertRange(0, [new SetupLab(NoKnowledge.Instance, new CarLibrary(), RunAtOnce.Instance), ShopStage.Nobody]);
-            app.Settings.Shops = new ShopSettings();
-        }).Click("Shops")),
-        ("shops-search", at => Open(at, "Home").Click("Find a setting").Type("vrs")),
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
@@ -103,11 +89,6 @@ internal static class PageSheet
             return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
-        ("overlays-games", at => Open(at, "Overlays", app =>
-        {
-            app.Settings.Meet(Sim.IRacing);
-            app.Settings.Meet(Sim.LeMansUltimate);
-        }).Click("Places in iRacing")),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {
@@ -172,7 +153,11 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("general", at => Open(at, "General", app =>
+        {
+            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
+            app.Settings.Recording.OldTelemetry = true;
+        })),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -183,6 +168,7 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
+        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -206,7 +192,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
+            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
 
@@ -242,37 +228,6 @@ internal static class PageSheet
         app.Save();
         // What is read from the disk stands there with the next drawing.
         return new Stage(app, WholeApp.Pages(), at.Width, at.Height, at.Scale).Open(page).Send(default);
-    }
-
-    /// <summary>In place of the evening that every page knows: a driver who has just begun.</summary>
-    private static ShopStage Shopping(StandInApp app)
-    {
-        var stage = new ShopStage(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName);
-        app.Extras.Insert(0, stage.Desk);
-        app.Settings.Shops = new ShopSettings();
-        return stage;
-    }
-
-    /// <summary>An add-on that waits for its login, and one in the middle of its work.</summary>
-    private static Stage Running((int Width, int Height, float Scale) at)
-    {
-        ShopStage? shops = null;
-        var stage = Open(at, "Setup", app =>
-        {
-            shops = Shopping(app);
-            shops.Program = async (_, _, line, stop) =>
-            {
-                foreach (var step in (string[])["Signed in.", "Ferrari 296 GT3 at Road America: 3 files", "BMW M4 GT3 EVO at Road America: 2 files, waiting two seconds"]) line(step);
-                await Task.Delay(Timeout.Infinite, stop);
-                return new AddOnEnd(0);
-            };
-            shops.Install("night-shift", """{ "interface": 1, "name": "Night Shift Setups", "address": "https://night-shift.example.com", "start": "fetch.ps1" }""").Install("pit-lane").Install("broken", """{ "interface": 1, "address": "https://example.com", "start": "fetch.bat" }""");
-            foreach (var one in shops.View.AddOns) shops.Desk.Allow(one.AddOn.Id, one.AddOn.Print);
-            shops.Pass(5).Desk.Fetch("night-shift");
-            shops.Pass(1);
-        }).Click("Shops");
-        shops!.Set();
-        return stage.Turn(at, 40);
     }
 
     /// <summary>Turns the mouse wheel over the page.</summary>
