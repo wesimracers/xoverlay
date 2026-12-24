@@ -41,6 +41,8 @@ internal sealed class SessionNotes
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
+    /// <summary>Last known place in class, 0 when the game never said one.</summary>
+    public int ClassPlaceOf(int car) => _cars[car].ClassPlace;
     /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
     public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
 
@@ -78,7 +80,10 @@ internal sealed class SessionNotes
     private void Begin(RaceState race)
     {
         (_epoch, _me, _started, _incidents, SessionIndex, _end) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left);
-        (_began, _last, _nextLook, _at, _driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
+        (_began, _last, _nextLook, _driven) = (race.Now, race.Now, 0, 0);
+        // An entry is named after its second: a session that begins in the same one as the last would take its place.
+        var now = DateTimeOffset.Now;
+        _at = (now - _at).Duration() < TimeSpan.FromSeconds(1) ? _at.AddSeconds(1) : now;
         _rain = _kept = _wanted = false;
         Id = $"{_at:yyMMdd-HHmmss}";
         _temperature = (float.NaN, float.NaN, float.NaN);

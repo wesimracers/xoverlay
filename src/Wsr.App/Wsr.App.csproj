@@ -8,6 +8,7 @@
     <Description>Overlays, buttons and an AI race engineer for sim racers.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <NoWarn>$(NoWarn);CA1416;CA1806;CA5392;CA1401;CA1838</NoWarn>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
@@ -17,6 +18,8 @@
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
+    <!-- Libraries that are loaded before our first line runs come from Windows' own folder too. The others: Native/Win32.cs. -->
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
     <ProjectReference Include="../Wsr.Core/Wsr.Core.csproj" />
     <ProjectReference Include="../Wsr.Engineer/Wsr.Engineer.csproj" />
     <InternalsVisibleTo Include="Wsr.App.Tests" />
