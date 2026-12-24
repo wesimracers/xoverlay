@@ -125,7 +125,7 @@ public sealed class DirectorStopTests
     [Fact]
     public void While_the_crew_works_he_tells_who_has_stopped_and_how_much_is_to_go()
     {
-        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f }).Stops(5);
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f, Seed = 1 }).Stops(5);
         race.Until(() => race.Race.Pits.Mine.Step == StopStep.Work, 900);
         race.Plan = new StopOption();
         var before = race.Line.Heard.Count;
