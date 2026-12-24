@@ -8,10 +8,10 @@ namespace Wsr.Engineer.Audio;
 /// </summary>
 public static class VoiceChoice
 {
-    /// <summary>Who comes next when the exact country is missing. Countries of the same language that are not listed come last.</summary>
+    /// <summary>Who comes next when the country in front is missing. Countries of the same language that are not listed come last.</summary>
     private static readonly string[][] Neighbours =
     [
-        ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IE"],
+        ["en-US", "en-GB", "en-AU", "en-CA", "en-IE"],
         ["pt-BR", "pt-PT"],
         ["pt-PT", "pt-BR"],
         ["es-ES", "es-MX", "es-US", "es-419"],
@@ -24,7 +24,8 @@ public static class VoiceChoice
     /// </summary>
     public static IReadOnlyList<int> Rank(IReadOnlyList<VoiceInfo> voices, string wished, string language)
     {
-        var order = Array.Find(Neighbours, row => row[0].Equals(language, StringComparison.OrdinalIgnoreCase)) ?? [language];
+        // The settings say "en" without a country.
+        var order = Array.Find(Neighbours, row => row[0].StartsWith(language, StringComparison.OrdinalIgnoreCase)) ?? [language];
         var scores = new int[voices.Count];
         var fitting = new List<int>();
         for (var i = 0; i < voices.Count; i++)

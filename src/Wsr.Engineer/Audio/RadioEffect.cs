@@ -11,6 +11,7 @@ public sealed class RadioEffect
     /// <summary>The voice comes out this many samples late, so the volume is already down when a loud word begins.</summary>
     public const int Delay = 96;
 
+    /// <summary>The loudness is judged every 16 samples: up within 3 ms, down within 90 ms. All is lifted by 17 dB, what is above -34 dB then pressed down.</summary>
     private const int Part = 16;
     private const float Attack = 0.2f, Release = 0.0074f, Threshold = 4e-4f, Lift = 7.08f;
     /// <summary>Hiss of the open channel, and the short louder one when it opens and closes.</summary>

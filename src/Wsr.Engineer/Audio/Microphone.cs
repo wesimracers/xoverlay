@@ -25,8 +25,7 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
     {
         get
         {
-            var since = Volatile.Read(ref _waitingSince);
-            if (since > 0 && Environment.TickCount64 - since > SlowestAnswer && _problem.Length == 0) _problem = NoAnswer;
+            NoteSlowAnswer();
             return _problem;
         }
     }
@@ -38,18 +37,22 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         return new Recording(this, deviceId, sampleRate, onSound);
     }
 
-    private IOpenMicrophone Open(string asked, int sampleRate)
+    private void NoteSlowAnswer()
     {
-        if (asked.Length == 0) return system.OpenMicrophone("", sampleRate);
+        var since = Volatile.Read(ref _waitingSince);
+        if (since > 0 && Environment.TickCount64 - since > SlowestAnswer && _problem.Length == 0) _problem = NoAnswer;
+    }
+
+    private (IOpenMicrophone Open, string Problem) Open(string asked, int sampleRate)
+    {
+        if (asked.Length == 0) return (system.OpenMicrophone("", sampleRate), "");
         try
         {
-            return system.OpenMicrophone(asked, sampleRate);
+            return (system.OpenMicrophone(asked, sampleRate), "");
         }
         catch (SoundException fault) when (fault.Code != SoundException.Denied)
         {
-            var other = system.OpenMicrophone("", sampleRate);
-            _problem = "The chosen microphone does not work or is not connected, so the Windows default is used.";
-            return other;
+            return (system.OpenMicrophone("", sampleRate), "The chosen microphone does not work or is not connected, so the Windows default is used.");
         }
     }
 
@@ -86,10 +89,11 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         public void Dispose()
         {
             lock (_gate) _over = true;
-            _ = _owner.Problem;
+            _owner.NoteSlowAnswer();
             Volatile.Write(ref _owner._waitingSince, 0);
         }
 
+        /// <summary>A slow driver may come back when this recording is over and the next one runs: then nothing may be said any more.</summary>
         private void Run()
         {
             var logged = 0;
@@ -97,7 +101,10 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
             {
                 try
                 {
-                    using var open = _owner.Open(_deviceId, _sampleRate);
+                    var (open, problem) = _owner.Open(_deviceId, _sampleRate);
+                    using var microphone = open;
+                    if (_over) return;
+                    _owner._problem = problem;
                     while (!_over)
                     {
                         open.Read(_collect);
@@ -106,6 +113,7 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
                 }
                 catch (SoundException fault)
                 {
+                    if (_over) return;
                     _owner._problem = Explain(fault);
                     if (logged != fault.Code) Log.Warn($"microphone: {fault.Message}");
                     logged = fault.Code;
@@ -129,6 +137,7 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
                 sound = sound[part.Length..];
                 if (_filled < _block.Length) return;
                 _filled = 0;
+                if (_over) return;
                 Watch();
                 lock (_gate) if (!_over) _onSound(_block);
             }

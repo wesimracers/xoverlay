@@ -39,7 +39,7 @@ internal static class SoundSheet
         }
     }
 
-    /// <summary>The way the engineer goes through the app: click, two sentences without a pause, click.</summary>
+    /// <summary>The way every voice goes through the app: a click, then the voice, here in two halves whose joint nobody should hear.</summary>
     private static (short[] Sound, string Cost) Play(short[] voice, bool radio)
     {
         var mixer = new Mixer();

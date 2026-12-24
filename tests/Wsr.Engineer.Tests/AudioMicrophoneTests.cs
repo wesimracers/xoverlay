@@ -97,8 +97,12 @@ public sealed class AudioMicrophoneTests
         await Tones.Until(() => microphone.Problem.Length > 0, "the explanation");
         recording.Dispose();
         Assert.StartsWith("The microphone does not answer", microphone.Problem, StringComparison.Ordinal);
+        // The driver wakes up when all is over, with bad news about a recording that nobody waits for any more.
+        pc.Unplug("headset");
         pc.Works.Set();
-        await Tones.Until(() => pc.Open == 0, "the microphone is closed");
+        await Task.Delay(50);
+        Assert.StartsWith("The microphone does not answer", microphone.Problem, StringComparison.Ordinal);
+        Assert.Equal(0, pc.Open);
     }
 
     [Fact]
@@ -112,6 +116,7 @@ public sealed class AudioMicrophoneTests
         pc.Speak(Tones.Sine(300, 0.1));
         pc.Plug("headset");
         await Tones.Until(() => count == 5, "sound after all");
+        Assert.Equal("", microphone.Problem);
     }
 
     [Fact]

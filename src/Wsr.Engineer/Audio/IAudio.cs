@@ -44,6 +44,7 @@ public interface ISpeaker
     /// <summary>Until everything added so far was heard, stopped, or given up because there is no working speaker.</summary>
     Task WhenSilentAsync(CancellationToken stop);
 
+    /// <summary>The short knock of the talk button: high when it goes down, low when it is let go.</summary>
     void Click(bool down);
 }
 

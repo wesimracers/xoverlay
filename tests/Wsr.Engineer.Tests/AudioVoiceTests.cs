@@ -43,6 +43,8 @@ public sealed class AudioVoiceTests
         Assert.Equal(expected, voices[VoiceChoice.Rank(voices, "", language)[0]].Name);
         Assert.Empty(VoiceChoice.Rank(voices, "Hortense", "it-IT"));
         Assert.Empty(VoiceChoice.Rank([new VoiceInfo("Nobody", "Nobody", [], false)], "Nobody", "en"));
+        // Old voices name the language twice, with and without the country. That makes them no better.
+        Assert.Equal([0, 1], VoiceChoice.Rank([Voice("Mark", "en-US"), new VoiceInfo("Sam", "Sam", ["en-US", "en"], false)], "", "en"));
     }
 
     [Theory]
