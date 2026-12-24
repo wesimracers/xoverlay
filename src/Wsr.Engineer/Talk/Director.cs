@@ -20,7 +20,7 @@ public sealed partial class Director
     /// <summary>He may be this many calls ahead of his share: two that belong together, after a long silence.</summary>
     private const float MostCredit = 2;
     /// <summary>A lap counts as at least and at most so many seconds: two laps are a quarter of an hour on the Nordschleife and half a minute on a short oval.</summary>
-    private const float ShortestLap = 60, LongestLap = 150, UsualLap = 100;
+    private const float ShortestLap = 60, LongestLap = 150;
     private const int MostFaults = 3;
     /// <summary>Seconds: a place that comes so soon is worth waiting for, and nothing else is said before it.</summary>
     private const float SoonIs = 12;
@@ -197,7 +197,7 @@ public sealed partial class Director
     /// <summary>One kind that goes wrong again and again is quiet for the rest of the session. The others go on.</summary>
     private static void Fail(Notice notice, Exception error)
     {
-        Log.Error($"engineer, {notice.Kind}", error);
+        Log.Error($"director, {notice.Kind}", error);
         notice.Faults++;
         notice.Drop("something went wrong in the app");
     }
@@ -210,7 +210,7 @@ public sealed partial class Director
         var passed = _now - _creditAt;
         _creditAt = _now;
         if (passed is not (> 0 and < 60) || race.Me < 0) return;
-        var lap = race.Pace[race.Me].Typical is > 0 and var usual ? Math.Clamp(usual, ShortestLap, LongestLap) : UsualLap;
+        var lap = Math.Clamp(Notice.LapTime(race), ShortestLap, LongestLap);
         _credit = Math.Min(MostCredit, _credit + ((float)passed / (lap * (level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 }))));
     }
 
@@ -346,6 +346,8 @@ public sealed partial class Director
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
             // What the game has taken, not what would be right by now.
             "pit.set" when _pits.Proposal is { } set => set.Facts,
+            // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
+            "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
             _ => Facts(name, race, Rules(settings), subject),
         };

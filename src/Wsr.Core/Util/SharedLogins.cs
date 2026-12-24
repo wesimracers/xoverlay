@@ -23,8 +23,8 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
     private readonly string _path = Path.Combine(folder, "shared-logins.dat");
     private (DateTime Written, string Code, Dictionary<string, string> Keys)? _open;
 
-    /// <summary>What another user of this PC has to type in, "7KQF2-9M2XA-...". Null when nothing is shared (any more).</summary>
-    public string? Code => Found && own.Read(CodeName) is { } code ? string.Join('-', code.Chunk(5).Select(part => new string(part))) : null;
+    /// <summary>What another user of this PC has to type in, "7KQF2-9M2XA-...". Null when nothing is shared.</summary>
+    public string? Code => own.Read(CodeName) is { } code ? string.Join('-', code.Chunk(5).Select(part => new string(part))) : null;
 
     /// <summary>Somebody on this PC shares keys already: ask for his code instead of starting anew.</summary>
     public bool Found => File.Exists(_path);
@@ -56,20 +56,11 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
         return true;
     }
 
-    /// <summary>Stops sharing for this user. He keeps the keys as they are now, and those that he has typed in himself are taken away from the others.</summary>
+    /// <summary>Stops sharing for this user only. He keeps the keys as they are now.</summary>
     public void Leave()
     {
-        lock (_gate)
-        {
-            if (Open() is { } keys)
-            {
-                var theirs = keys.Where(key => own.Read(key.Key) != key.Value).ToDictionary();
-                if (theirs.Count == 0) File.Delete(_path);
-                else Save(theirs, own.Read(CodeName)!);
-                foreach (var (name, value) in keys) own.Write(name, value);
-            }
-            own.Write(CodeName, null);
-        }
+        foreach (var (name, value) in Open() ?? []) own.Write(name, value);
+        own.Write(CodeName, null);
     }
 
     public bool Has(string name) => Read(name) is not null;
@@ -80,15 +71,17 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
     {
         lock (_gate)
         {
-            if (shareable.Contains(name) && Open() is { } keys)
+            if (!shareable.Contains(name) || Open() is not { } keys)
             {
-                var next = new Dictionary<string, string>(keys);
-                if (string.IsNullOrEmpty(value)) next.Remove(name);
-                else next[name] = value;
-                Save(next, own.Read(CodeName)!);
+                own.Write(name, value);
+                return;
             }
-            // Always here too: what somebody has typed in himself stays his when the sharing ends.
-            own.Write(name, value);
+            var next = new Dictionary<string, string>(keys);
+            if (string.IsNullOrEmpty(value)) next.Remove(name);
+            else next[name] = value;
+            Save(next, own.Read(CodeName)!);
+            // Otherwise the user's own older key would show up again.
+            if (string.IsNullOrEmpty(value)) own.Write(name, null);
         }
     }
 

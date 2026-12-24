@@ -152,7 +152,7 @@ public sealed partial class Director
     {
         if (_answers.Count == 0) return false;
         if (_call is not null || _line.State is LineState.Listening or LineState.Speaking) return true;
-        if (race.Frame.Player.Driving && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
+        if (!_moment.Free && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
         var (name, subject) = _answers.Dequeue();
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
@@ -190,6 +190,7 @@ public sealed partial class Director
     private bool Agree()
     {
         if (_pits.State != PitDeskState.Waiting) return false;
+        _stops.Answer();
         _pits.Confirm();
         return true;
     }
@@ -253,6 +254,8 @@ public sealed partial class Director
 
     private bool HandleTap(RaceState race)
     {
+        // Whatever it means: he has heard that he is to come in.
+        _stops.Answer();
         if (_cut is { Remark: { } remark, Notice: { } notice } cut && _now - cut.At < JustCut)
         {
             _cut = default;
@@ -265,7 +268,7 @@ public sealed partial class Director
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
             case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree();
-            case TapMeaning.Copy: _stops.Answer(); break;
+            case TapMeaning.Copy: break;
             case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
             case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;
             case TapMeaning.SayAgain: SayAgain(race); break;
@@ -288,8 +291,11 @@ public sealed partial class Director
         Answer(race, "radio.not-again");
     }
 
+    /// <summary>The panel changes only while the driver has eyes for it, and so does the meaning.</summary>
     private void ChooseTap(RaceState race)
     {
+        if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
+        if (race.Track.Busy && !_moment.Free) return;
         var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : _puzzle.Kind != RaceEventKind.None && _now - _puzzle.Clock < Unexplained ? TapMeaning.WhatWasThat
@@ -297,7 +303,6 @@ public sealed partial class Director
             : _said is not null && _now - _silentSince < Repeatable ? TapMeaning.SayAgain
             : TapMeaning.Mark;
         if (meaning != _tap) (_tapBefore, _tap, _tapSince) = (_tap, meaning, _now);
-        if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
     }
 
     // ---- what is worth remembering for his next question ----
@@ -312,7 +317,8 @@ public sealed partial class Director
                 _puzzle = happened;
                 break;
             case RaceEventKind.PenaltyGiven: _puzzle = happened; break;
-            case RaceEventKind.PositionLost when !race.Pits[race.Me].InLane: _puzzle = happened; break;
+            // On the lap out of the pits it is the stop that has cost them.
+            case RaceEventKind.PositionLost when race.Pits[race.Me] is { InLane: false, StintLaps: not 0 }: _puzzle = happened; break;
             case RaceEventKind.PitEntered: _away = Here(race); break;
             case RaceEventKind.PitExited: _backAt = _now; break;
         }
