@@ -117,7 +117,7 @@ A question about a race of another day is answered from its recording: `Garage/P
 - The first setup is driven again after every change. Such a way back counts only with the very same setup; of a new change what he really drives is tested.
 - Verdicts come from `Setup/Judge` alone. "Proven" needs its proof; before it he says likely, leaning, no difference, or how many laps are missing.
 - The text of a manual becomes a fact only within a minute and a half after the driver has named the manual. Of a chapter about tyre pressures only the page is told.
-- `wsr-lab garage` plays whole evenings with a planted best setup and a driver who feels it, and prints the talk. Read it aloud before you change a sentence.
+- `wsr-lab garage` plays whole evenings with a planted best setup and a driver who feels it, and prints the talk. Read it aloud before you change a sentence. With the recording of a real race it prints the page he would write about it.
 
 ## Overlays
 
