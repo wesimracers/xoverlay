@@ -13,6 +13,9 @@ public interface IGameMemory : IDisposable
     /// <summary>The block as it is right now. The game keeps writing to it: copy, then check, then use the copy.</summary>
     ReadOnlySpan<byte> Bytes { get; }
 
+    /// <summary>The Windows event the game sets after writing, 0 when there is none.</summary>
+    nint NewsEvent => 0;
+
     void Close();
 }
 

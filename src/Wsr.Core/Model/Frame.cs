@@ -141,7 +141,8 @@ public struct CarSample
     public int LapsCompleted;
     /// <summary>
     /// Position along the lap, 0 at the line. NaN when the car is not in the world. LMU's distance can exceed the lap in the pit
-    /// lane: stop it below 1, never wrap it. iRacing writes a hair less than 0 at the line: that is 0, only its -1 means absent.
+    /// lane: until the game has counted the lap it stops below 1. iRacing writes a hair less than 0 at the line: that is 0, only
+    /// its -1 means absent.
     /// </summary>
     public float LapFraction;
     /// <summary>The game's own reference time for this car MODEL at this position. Never subtract it between different models.</summary>
