@@ -153,7 +153,7 @@ public sealed partial class Director
     {
         if (_answers.Count == 0) return false;
         if (_call is not null || _line.State is LineState.Listening or LineState.Speaking) return true;
-        if (!_moment.Free && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
+        if (_moment.Busy && _now - _askedAt < AnswerWithin) return true;
         var (name, subject) = _answers.Dequeue();
         if (name == SayItAgain)
         {

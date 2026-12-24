@@ -394,6 +394,18 @@ public sealed class DirectorStopTests
         Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
     }
 
+    [Theory]
+    [InlineData(PitService.None, 2)]
+    [InlineData(PitService.AutoFuel, 1)]
+    public void An_empty_order_is_asked_about_once_more_on_the_way_to_the_box(PitService ordered, int times)
+    {
+        var race = new DirectorRace(Short) { Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, ordered, 0) };
+        race.Stops(5);
+        Assert.True(race.Until(() => InLane(race), 900));
+        race.Run(20);
+        Assert.Equal(times, race.Times("pit.ask"));
+    }
+
     [Fact]
     public void Whoever_has_confirmed_hears_that_it_is_set_and_in_gallons_when_he_reads_gallons()
     {

@@ -115,8 +115,7 @@ internal sealed class CoachNotice() : Notice("coaching")
         CornerSummary? worst = null;
         foreach (var corner in race.Driving.Corners)
             if (corner.Passes >= EnoughPasses && corner.TypicalLoss >= WorthTelling && !(corner.TypicalLoss <= worst?.TypicalLoss) && (uint)corner.Corner < (uint)_told.Length && lap - _told[corner.Corner] >= SameCornerAfter) worst = corner;
-        foreach (var known in race.Track.Corners)
-            if (known.Number == worst?.Corner && HasName(race.Track.PlaceAt(known.Apex))) Want(race, "coach", 150, new(-1, race.Track.PlaceAt(known.Apex), new RaceEvent { Number = known.Number }));
+        if (worst is { } found && PlaceOfCorner(race, found.Corner) is var place && HasName(place)) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
     }
 
     protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);

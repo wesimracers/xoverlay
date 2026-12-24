@@ -255,7 +255,7 @@ public sealed class TalkVoiceTests
         var stage = new TalkStage(prepare: stage => stage.Writes = true);
         stage.Radio.Say(new Call("radio.copy", stage.Facts));
         stage.Run(0.1);
-        Assert.Equal((Copy, "Engineer"), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
+        Assert.Equal((Copy, "ENGINEER"), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
         Assert.Equal((Copy, true, LineState.Silent), (stage.Radio.Last!.Text, stage.Radio.Last.Whole, stage.Radio.State));
         Assert.Empty(stage.Speaker.Said);
         Assert.Empty(stage.Windows.Made);

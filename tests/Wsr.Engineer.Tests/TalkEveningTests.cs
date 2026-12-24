@@ -319,7 +319,7 @@ public sealed class TalkEveningTests
             {
                 if (_downs.Exists(down => down > at && down < at + within)) continue;
                 if (_stage.Speaker.Words.Exists(word => word.At > at && word.At < at + within)) continue;
-                if (!_stage.Cards.Exists(card => card.Clock > at && card.Clock < at + within && card.Speaker != "You")) Fail($"question {question}, asked at {at:0.00}, was never answered");
+                if (!_stage.Cards.Exists(card => card.Clock > at && card.Clock < at + within && card.Speaker != "YOU")) Fail($"question {question}, asked at {at:0.00}, was never answered");
             }
         }
     }

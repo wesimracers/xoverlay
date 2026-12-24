@@ -205,10 +205,10 @@ es    any  Estás ahorrando. Dame algunas vueltas normales. | Estás ahorrando. 
 
 [saving.where] 3
 ? saving.lift_m saving.first_where saving.second_where
-en    any  Lift {saving.lift_m} earlier {saving.first_where} and {saving.second_where}.
-pt-BR any  Tira o pé {saving.lift_m} antes {saving.first_where} e {saving.second_where}.
-pt-PT any  Levanta o pé {saving.lift_m} antes {saving.first_where} e {saving.second_where}.
-es    any  Levanta {saving.lift_m} antes {saving.first_where} y {saving.second_where}.
+en    any  Lift {saving.lift_m} earlier {saving.first_where}. | Lift {saving.lift_m} earlier {saving.first_where} and {saving.second_where}.
+pt-BR any  Tira o pé {saving.lift_m} antes {saving.first_where}. | Tira o pé {saving.lift_m} antes {saving.first_where} e {saving.second_where}.
+pt-PT any  Levanta o pé {saving.lift_m} antes {saving.first_where}. | Levanta o pé {saving.lift_m} antes {saving.first_where} e {saving.second_where}.
+es    any  Levanta {saving.lift_m} antes {saving.first_where}. | Levanta {saving.lift_m} antes {saving.first_where} y {saving.second_where}.
 ? saving.lift_m saving.first_where
 en    any  Lift {saving.lift_m} earlier {saving.first_where}.
 pt-BR any  Tira o pé {saving.lift_m} antes {saving.first_where}.
@@ -238,12 +238,12 @@ es    any  Cambia neumáticos. No cuesta tiempo. | Cambia neumáticos en la para
 en    any  Slicks look quicker in places. Not proven yet.
 pt-BR any  Slicks parecem mais rápidos em alguns trechos. Ainda não está provado.
 pt-PT any  Os slicks parecem mais rápidos em alguns pontos. Ainda não está provado.
-es    any  Los slicks parecen más rápidos en algunas partes. Aún no está demostrado.
+es    any  Los slicks parecen más rápidos en algunas partes. Sin confirmar.
 ? weather.maybe_tyre=wet
 en    any  Wets look quicker in places. Not proven yet.
 pt-BR any  Pneus de chuva parecem mais rápidos em alguns trechos. Ainda não está provado.
 pt-PT any  Os pneus de chuva parecem mais rápidos em alguns pontos. Ainda não está provado.
-es    any  Los neumáticos de lluvia parecen más rápidos en algunas partes. Aún no está demostrado.
+es    any  Los de lluvia parecen más rápidos en algunas partes. Sin confirmar.
 
 [stop.enough] 0 fuel.enough=yes
 en    any  Enough fuel. Go.
@@ -300,7 +300,7 @@ es    any  Los slicks solo compensan hasta la {door.last_lap}. Decide ahora.
 en    any  Wets pay only until {door.last_lap}. Decide now.
 pt-BR any  Pneus de chuva só compensam até a {door.last_lap}. Decide agora.
 pt-PT any  Os pneus de chuva só compensam até à {door.last_lap}. Decide agora.
-es    any  Los neumáticos de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
+es    any  Los de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
 
 [door.undercut] 3 door.last_lap
 en    any  The undercut works until {door.last_lap}, I think.

@@ -494,21 +494,6 @@ internal sealed partial class Blocks
     public void Letter()
     {
         Sheet.Block("plan");
-        if (!HasRace || race.Strategy.Plan is not { } plan || race.Pits[race.Me].Count is not (>= 0 and var made)) return;
-        foreach (var (letter, agreed) in race.Strategy.Letters)
-        {
-            if (!IsSameIdea(agreed.Stops, made, plan.Stops)) continue;
-            Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
-            return;
-        }
-    }
-
-    /// <summary>The plans of before the race hold every stop, the one we follow only those still to come.</summary>
-    private static bool IsSameIdea(IReadOnlyList<PlannedStop> agreed, int made, IReadOnlyList<PlannedStop> left)
-    {
-        if (agreed.Count != made + left.Count) return false;
-        for (var i = 0; i < left.Count; i++)
-            if (TyreMark.KindOf(agreed[made + i].Tyres) != TyreMark.KindOf(left[i].Tyres)) return false;
-        return true;
+        if (HasRace && race.Strategy.Plan is { } plan && StrategyDesk.LetterOf(plan, race.Strategy.Letters, race.Pits[race.Me].Count) is not '\0' and var letter) Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
     }
 }

@@ -14,6 +14,7 @@ public sealed class TalkCardTests
     [InlineData(Language.English, "Your best lap is one forty-three point two.", "Your best lap is 1:43.2.")]
     [InlineData(Language.English, "Fuel target is two point six five litres a lap.", "Fuel target is 2.65 litres a lap.")]
     [InlineData(Language.English, "That's Costa, car zero zero seven, GT three.", "That's Costa, car 007, GT3.")]
+    [InlineData(Language.English, "LMP two behind, three point eight. Plan two holds.", "LMP2 behind, 3.8. Plan 2 holds.")]
     [InlineData(Language.English, "Rain in twelve minutes, I think. Forty percent.", "Rain in 12 min, I think. 40%.")]
     [InlineData(Language.English, "Two hours and five minutes to go.", "2 h 5 min to go.")]
     [InlineData(Language.English, "Incidents at nine points now.", "Incidents at 9 points now.")]

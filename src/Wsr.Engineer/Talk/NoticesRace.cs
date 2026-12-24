@@ -55,7 +55,8 @@ internal sealed class FightNotice() : Notice("fights")
     {
         if (Waits is { } waits && !IsNear(race, waits.Subject.Car)) Drop();
         var topic = race.Moment.Topic;
-        if (!IsRacing(race) || topic.Car < 0 || topic.Kind is not (NowKind.Fight or NowKind.NotYourRace))
+        // The board shows a fight for some seconds after it is over.
+        if (!IsRacing(race) || topic.Car < 0 || topic.Kind is not (NowKind.Fight or NowKind.NotYourRace) || !IsNear(race, topic.Car))
         {
             if (_rival >= 0 && !IsNear(race, _rival)) _rival = -1;
             return;
@@ -243,7 +244,7 @@ internal sealed class SavingNotice() : Notice("saving")
         }
         if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", AsLongAsTrue);
         else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", AsLongAsTrue);
-        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
+        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt: [var first, ..] } && HasName(PlaceOfCorner(race, first)) && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
         else Drop();
     }
 
@@ -284,7 +285,7 @@ internal sealed class PointsNotice() : Notice("points")
 internal sealed class PaceNotice() : Notice("pace")
 {
     private const float WorthTelling = 0.3f, Likely = 0.6f, Together = 1.2f;
-    private const int SoonIs = 8, EnoughLaps = 5, StillToGo = 5;
+    private const int SoonIs = 8, Vague = 3, EnoughLaps = 5, StillToGo = 5;
     private readonly int[] _caught = new int[Frame.MaxCars];
     private bool _down;
     private int _stint;
@@ -316,7 +317,8 @@ internal sealed class PaceNotice() : Notice("pace")
         if (chaser < 0 || target < 0 || Waits is not null) return;
         var other = chaser == race.Me ? target : chaser;
         var forecast = race.Strategy.Catch(chaser, target);
-        if (_caught[other] == _stint || forecast.Trust == Trust.Unknown || !(forecast.Laps <= SoonIs) || !(forecast.Earliest >= 1) || !(forecast.Chance >= Likely) || forecast.CleanLaps < EnoughLaps) return;
+        // Who is there within a lap is in sight, and "in one to eight laps" says nothing.
+        if (_caught[other] == _stint || forecast.Trust == Trust.Unknown || !(forecast.Laps <= SoonIs) || !(forecast.Earliest >= 1) || !(forecast.Latest > 1) || !(forecast.Latest - forecast.Earliest <= Vague) || !(forecast.Chance >= Likely) || forecast.CleanLaps < EnoughLaps) return;
         var lap = race.Frame.PlayerCar.LapsCompleted;
         Want(race, "catch", 90, new(other), forecast: new((forecast.Latest + 2) * LapTime(race), lap + forecast.Earliest - 1, lap + forecast.Latest + 1));
     }
