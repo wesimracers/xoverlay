@@ -30,6 +30,8 @@ internal sealed class OldRecording(string path)
                 Fill(frame, sample, ++tick);
                 ReportPoints(frame);
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
+                // The oldest recordings leave out in the facts which car is the player's.
+                if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
                 Shown = sample.TryGetProperty("_widgets", out var shown) ? shown : default;
                 yield return (frame, _info);
             }
@@ -138,8 +140,9 @@ internal sealed class OldRecording(string path)
         player.Driving = Bool(s, "IsOnTrack");
         player.InGarage = Bool(s, "IsInGarage");
         player.Speed = Single(s, "Speed");
-        player.FuelLitres = Single(s, "FuelLevel");
-        player.FuelFraction = Single(s, "FuelLevelPct");
+        // Without a driver in the car the game writes 0 litres.
+        player.FuelLitres = player.Driving ? Single(s, "FuelLevel") : float.NaN;
+        player.FuelFraction = player.Driving ? Single(s, "FuelLevelPct") : float.NaN;
         player.FuelUseKgPerHour = Single(s, "FuelUsePerHour");
         player.Incidents = Int(s, "PlayerCarMyIncidentCount");
         player.TeamIncidents = Int(s, "PlayerCarTeamIncidentCount");

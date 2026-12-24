@@ -1,0 +1,263 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Util;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Facts;
+
+/// <summary>The look-ups about driving, plans, weather, settings and what has happened.</summary>
+internal sealed partial class Blocks
+{
+    /// <summary>How long the strategist may think about a plan before the answer goes out without him.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1.5);
+
+    // ---- how he drives ----
+
+    /// <param name="turn">The official number of a corner, 0 = where he loses most.</param>
+    public void Driving(int turn)
+    {
+        const int worst = 3;
+        var driving = race.Driving;
+        if (driving.Corners.Count == 0)
+        {
+            Problem("no_data_yet", "I need two or three clean laps before I can say where he loses time.");
+            return;
+        }
+        if (turn > 0)
+        {
+            if (race.Track.Corners.FirstOrDefault(corner => race.Track.PlaceAt(corner.Apex).Turn == turn) is not { } asked)
+            {
+                var known = race.Track.Corners.Select(corner => race.Track.PlaceAt(corner.Apex).Turn).Where(number => number > 0).Distinct().ToList();
+                Problem("unknown_corner", "I do not know this corner by its number.", known.Count > 0 ? "turns I know: " + string.Join(", ", known) : "ask for corner 0: where he loses most");
+                return;
+            }
+            Turn(asked.Number, "corner", everything: true);
+        }
+        else
+        {
+            var most = driving.Corners.Where(corner => corner.TypicalLoss >= 0.05f).OrderByDescending(corner => corner.TypicalLoss).Take(worst).ToList();
+            for (var i = 0; i < most.Count; i++) Turn(most[i].Corner, $"corner_{i + 1}", everything: false);
+            AgainstTheClass();
+        }
+        Sheet.Block("driving");
+        if (HasMe) Put("spread", race.Pace[race.Me].Noise, FactKind.Seconds, 1);
+        if (driving.LastLap is not { } lap) return;
+        Put("full_throttle", lap.FullThrottle, FactKind.Share);
+        Put("coasting", lap.Coasting, FactKind.Share);
+        Number("slides_last_lap", lap.Slides, FactKind.Count);
+        Word("balance", BalanceWord(lap.Balance));
+    }
+
+    private void Turn(int corner, string block, bool everything)
+    {
+        var summary = race.Driving.Corners.FirstOrDefault(known => known.Corner == corner);
+        Sheet.Block(block);
+        At("where", PlaceOf(corner));
+        if (summary is null) return;
+        Put("lost", summary.TypicalLoss, FactKind.Seconds, 1);
+        Number("passes", summary.Passes, FactKind.Count);
+        if (summary.Slides > 0) Sheet.Add("slides", summary.Slides, FactKind.Count);
+        Word("balance", BalanceWord(summary.Balance));
+        Put("brake_point_varies_by", summary.BrakePointSpread, FactKind.Metres);
+        if (!everything || race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
+        Put("last_lap_lost", last.Lost > 0 ? last.Lost : 0, FactKind.Seconds, 1);
+        Put("last_lap_brake_point", last.BrakePoint, FactKind.Metres);
+        Put("last_lap_slowest", last.ApexSpeed, FactKind.Speed);
+        if (last.Gear > 0) Sheet.Add("last_lap_gear", last.Gear, FactKind.Gear);
+        Yes("last_lap_in_traffic", last.Traffic);
+    }
+
+    private static string? BalanceWord(float degrees) => float.IsNaN(degrees) ? null : degrees >= 1 ? "understeer" : degrees <= -1 ? "oversteer" : "neutral";
+
+    /// <summary>The two stretches where the class is quicker than the driver.</summary>
+    private void AgainstTheClass()
+    {
+        const float worthIt = 0.05f;
+        var lost = race.Driving.LossBySection();
+        var most = Enumerable.Range(0, lost.Count).Where(section => lost[section] >= worthIt).OrderByDescending(section => lost[section]).Take(2).ToList();
+        for (var i = 0; i < most.Count; i++)
+        {
+            Sheet.Block($"slower_than_class_{i + 1}");
+            At("where", (most[i] + 0.5f) / lost.Count);
+            Put("lost", lost[most[i]], FactKind.SecondsPerLap, 1);
+        }
+    }
+
+    // ---- what if ----
+
+    /// <summary>
+    /// Everything is read from the race before the first wait; afterwards the race thread goes on without us, and only the
+    /// strategist's answer is added.
+    /// </summary>
+    public async Task<FactSheet> PlanAsync(int stopIn, string tyres, int fuel, CancellationToken stop)
+    {
+        if (!InRace || !HasMe || race.Finish.Finished)
+        {
+            Problem("not_in_a_race", "Plans exist only while a race is running.");
+            return Sheet;
+        }
+        var toGo = race.Finish.LapsToGo;
+        if (stopIn >= 0 && stopIn > toGo)
+        {
+            Problem("after_the_finish", "The race is over before that lap.", $"a stop within {MathF.Floor(toGo):0} laps");
+            return Sheet;
+        }
+        stopIn = Math.Max(-1, stopIn);
+        var lap = Mine.Lap;
+        var isEnergy = race.Energy.Limiting;
+        var amount = fuel < 0 ? (float?)null : fuel;
+        var question = new PlanQuestion(stopIn, isEnergy ? null : amount, isEnergy ? amount : null, Token.Fold(tyres) switch { "dry" => TyreKind.Dry, "wet" => TyreKind.Wet, "keep" => TyreKind.Unknown, _ => null });
+        Sheet.Block("plan");
+        if (stopIn < 0) Sheet.Word("asked", "no more stop");
+        else Sheet.Add("asked_stop_on_lap", lap + stopIn, FactKind.LapNumber);
+        var reach = isEnergy ? race.Energy.LapsLeft : race.Fuel.LapsLeft;
+        if (stopIn > reach) Sheet.Word("possible", "no, the tank is empty before that").Add("tank_lasts", reach, FactKind.Laps, 1);
+        else if (stopIn >= 0 && stopIn < race.Strategy.Rejoin.Count) Rejoin("then", race.Strategy.Rejoin[stopIn]);
+        var answer = race.Strategy.TryAsync(question, stop);
+        Agreed();
+        // The strategist's best plan stands in the picture as "stop".
+        try
+        {
+            if (await answer.WaitAsync(Patience, stop).ConfigureAwait(false) is { } option) Result(option, lap);
+            else Sheet.Block("plan_result").Word("not_known", "the strategist has too few laps to compare plans");
+        }
+        catch (Exception error) when (error is TimeoutException or OperationCanceledException)
+        {
+            Sheet.Block("plan_result").Word("not_known", "the strategist did not answer in time");
+        }
+        catch (Exception error)
+        {
+            Log.Error("plan", error);
+            Sheet.Block("plan_result").Word("not_known", "the strategist could not work it out");
+        }
+        return Sheet;
+    }
+
+    /// <summary>Only what the strategist gave us: the race has moved on.</summary>
+    private void Result(StopOption option, int lap)
+    {
+        Sheet.Block("plan_result").Add("stops", option.Stops.Count, FactKind.Count, 0, Trust.Estimated);
+        for (var i = 0; i < option.Stops.Count; i++)
+        {
+            var stop = option.Stops[i];
+            Sheet.Add($"stop_{i + 1}_on_lap", Math.Max(stop.Lap, lap), FactKind.LapNumber, 0, Trust.Estimated);
+            Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
+            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
+        }
+        if (option.Cost > 0.5f) Put("slower_than_the_best_plan_by", option.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        else Sheet.Word("against_the_best_plan", "no real difference");
+        Put("chance_it_is_better", option.Chance, FactKind.Share, 0, Trust.Estimated);
+        if (option.Position > 0) Put("finishing_place", MathF.Round(option.Position), FactKind.Place, 0, Trust.Estimated);
+        Hinge(option.Hinge, "better_if");
+    }
+
+    /// <summary>The plans of before the race, with their laps as they are now.</summary>
+    private void Agreed()
+    {
+        foreach (var (letter, plan) in race.Strategy.Letters)
+        {
+            Sheet.Block($"plan_{char.ToLowerInvariant(letter)}").Add("stops", plan.Stops.Count, FactKind.Count, 0, Trust.Estimated);
+            if (plan.Stops is [var first, ..])
+            {
+                Sheet.Add("first_stop_on_lap", first.Lap, FactKind.LapNumber, 0, Trust.Estimated);
+                Sheet.Word("tyres", TyreWord(first.Tyres) ?? "keep");
+            }
+            Put("slower_than_the_best_plan_by", plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        }
+    }
+
+    // ---- weather, settings, events ----
+
+    public void WeatherAhead(int minutes)
+    {
+        Weather();
+        Word("rubber", race.Weather.Rubber);
+        var until = Frame.SessionTime + (Math.Clamp(minutes, 0, 120) * 60);
+        var number = 0;
+        foreach (var point in race.Weather.Forecast)
+        {
+            if (point.To <= Frame.SessionTime || point.From > until || number == 8) continue;
+            Sheet.Block($"forecast_{++number}");
+            Put("from", (float)Math.Max(0, point.From - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
+            Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
+            Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
+            Yes("read_by_the_driver", point.FromDriver);
+        }
+        if (minutes > 0 && number == 0) Sheet.Block("problem").Word("why", "no_forecast").Word("say", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen." : "There is no forecast.");
+        Grip();
+        Traps();
+    }
+
+    private void Traps()
+    {
+        var traps = race.Field.Traps;
+        for (var i = 0; i < traps.Length; i++)
+        {
+            Sheet.Block($"trap_{i + 1}");
+            At("where", traps[i].Fraction);
+            Number("mistakes_of_others", traps[i].Moments, FactKind.Count);
+        }
+    }
+
+    private static readonly (InCarControl Control, string Name)[] Controls =
+    [
+        (InCarControl.BrakeBias, "brake_bias"), (InCarControl.TractionControl, "traction_control"), (InCarControl.TractionControl2, "traction_control_2"), (InCarControl.Abs, "abs"), (InCarControl.EngineMap, "engine_map"),
+        (InCarControl.FuelMixture, "fuel_mixture"), (InCarControl.EngineBraking, "engine_braking"), (InCarControl.BrakeBiasMigration, "brake_migration"), (InCarControl.AntiRollFront, "front_anti_roll_bar"),
+        (InCarControl.AntiRollRear, "rear_anti_roll_bar"), (InCarControl.DiffEntry, "diff_entry"), (InCarControl.DiffMiddle, "diff_middle"), (InCarControl.DiffExit, "diff_exit"), (InCarControl.HybridMode, "hybrid_mode"),
+    ];
+
+    /// <summary>What the driver can turn in the car. The values of a bought setup stay here; what he turned to himself is his own.</summary>
+    public void Settings(bool all)
+    {
+        if (!HasMe || !Frame.Player.Driving)
+        {
+            Problem("not_driving", "In-car settings are known only while he sits in the car.");
+            return;
+        }
+        var mayTell = MayTellSetup;
+        Sheet.Block("settings");
+        foreach (var (control, name) in Controls)
+        {
+            var now = Frame.Player.Control(control);
+            if (float.IsNaN(now)) continue;
+            var (before, changes) = ChangesOf(control);
+            if (changes == 0 && (!all || !mayTell)) continue;
+            Sheet.Setting(name, Text(now));
+            if (!mayTell) continue;
+            if (changes > 0) Sheet.Setting(name + "_at_the_start", Text(before));
+            if (race.Cockpit.Usual(control, race.Tyres.Kind(race.Me)) is { IsKnown: true } usual) Sheet.Setting(name + "_usually", Text(usual.Value));
+        }
+        if (!mayTell) Sheet.Word("the_others", "belong to a bought setup or one of unknown origin: say that you may not see them");
+        else if (Sheet.Facts.Count == 0) Sheet.Word("changed", "nothing in this session");
+
+        static string Text(float value) => value.ToString("0.##");
+    }
+
+    /// <summary>The value of a control before the first change of this session, and how often it was changed.</summary>
+    private (float Before, int Changes) ChangesOf(InCarControl control)
+    {
+        var (before, changes) = (float.NaN, 0);
+        var number = race.Events.LastNumber - HowFarBack;
+        while (race.Events.TryNext(ref number, out var next))
+        {
+            if (next.Kind == RaceEventKind.SessionStarted) (before, changes) = (float.NaN, 0);
+            else if (next.Kind == RaceEventKind.ControlChanged && next.Other == (int)control && changes++ == 0) before = next.Before;
+        }
+        return (before, changes);
+    }
+
+    public void Events(int minutes, string about)
+    {
+        const int most = 10;
+        minutes = Math.Clamp(minutes, 1, 60);
+        var found = News(most, minutes * 60, Token.Fold(about) switch
+        {
+            "my_car" => car => car >= 0 && car == race.Me,
+            "my_class" => car => car >= 0 && race.SameClass(car, race.Me),
+            "track" => car => car < 0,
+            _ => _ => true,
+        });
+        if (found == 0) Problem("nothing", $"Nothing worth telling happened in the last {minutes} minutes.");
+        else if (found > most) Sheet.Block("events").Add("more", found - most, FactKind.Count);
+    }
+}
