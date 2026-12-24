@@ -337,8 +337,12 @@ public sealed class MemoryRecordingTests : IDisposable
         var live = new Live(_folder, Small);
         live.Run(100, 0.1);        // no End: the app has crashed
         var cut = Path.Combine(_folder, "cut.wsr");
-        var bytes = File.ReadAllBytes(OnlyFile());
-        File.WriteAllBytes(cut, bytes[..^500]);
+        using (var written = new FileStream(OnlyFile(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var bytes = new byte[written.Length];
+            written.ReadExactly(bytes);
+            File.WriteAllBytes(cut, bytes[..^500]);
+        }
         using var replay = new ReplayReader(cut);
         Assert.InRange(Play(replay).Now, 88, 97);
         live.Recorder.Dispose();
@@ -722,6 +726,7 @@ public sealed class MemoryRecordingTests : IDisposable
     private static string Results(RaceState race)
     {
         var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
+        text.Append($" {race.Moment.Topic} {race.Moment.Since:R} {race.Pits.Mine} {race.Pits.Lost} {race.Cockpit.Forgotten}");
         foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
