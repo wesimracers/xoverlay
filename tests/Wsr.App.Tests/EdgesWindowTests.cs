@@ -139,7 +139,7 @@ public sealed unsafe partial class EdgesWindowTests
     [Fact]
     public void The_pointer_over_an_open_box_is_the_one_for_text() => OnWindowThread(page =>
     {
-        const int inside = 1 | (User32.WM_MOUSEMOVE << 16), textPointer = 32513;
+        const int inside = 1 | ((int)User32.WM_MOUSEMOVE << 16), textPointer = 32513;
         page.Open("Name");
         User32.SendMessage(page.Window, User32.WM_MOUSELEAVE, 0, 0);
         User32.SendMessage(page.Field, User32.WM_SETCURSOR, (nuint)page.Field, inside);
