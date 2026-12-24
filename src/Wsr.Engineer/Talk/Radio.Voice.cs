@@ -74,8 +74,9 @@ public sealed partial class Radio
         var prepared = _prepared = new Prepared(call);
         if ((call.Line ?? _phrases.Say(call.Name, call.Facts, call.Room)) is not { } line || !_setup.Speaks) return;
         prepared.Fixed = line.Text;
-        if (call.Free && await _thinker.RewordAsync(call, line, call.Room, prepared.Stop.Token) is { } own) line = own;
-        prepared.Clip = _setup.WindowsSpeaks ? _clips.SpareAsync(line.Text, prepared.Stop.Token) : _clips.MakeAsync(line.Text, prepared.Stop.Token);
+        var staysHere = call.Facts.StaysHere;
+        if (call.Free && !staysHere && await _thinker.RewordAsync(call, line, call.Room, prepared.Stop.Token) is { } own) line = own;
+        prepared.Clip = _setup.WindowsSpeaks || staysHere ? _clips.SpareAsync(line.Text, prepared.Stop.Token) : _clips.MakeAsync(line.Text, prepared.Stop.Token);
         prepared.Line = line;
     }
 
@@ -122,7 +123,7 @@ public sealed partial class Radio
             Settle();
             // "Go" and "three, two, one" belong to their moment.
             if (double.IsNaN(patience)) patience = urgency switch { 0 => call.Name.StartsWith("stop.", StringComparison.Ordinal) ? 0 : 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
-            if (urgency > 0 && ready is null && call is { Name: not Moment, Note: null }) speech.Line = LineFor(line.Text, question);
+            if (urgency > 0 && ready is null && call is { Name: not Moment, Note: null, Facts.StaysHere: false }) speech.Line = LineFor(line.Text, question);
             // The driver waits for it, and over a line it is only the first sound that he waits for.
             if (urgency == 1 && speech.Line is not null) patience = FirstSound / 2;
             if (call.Note is not null) speech.Owed++;
@@ -196,7 +197,7 @@ public sealed partial class Radio
             speech.Given.Add(text);
             speech.Making = OverLineAsync(line, speech, speech.Making, text, speech.Owed == 1 ? patience : 0);
         }
-        else speech.Making = DeliverAsync(speech, speech.Making, ClipAsync(text, ready, patience, speech.Stop), text);
+        else speech.Making = DeliverAsync(speech, speech.Making, speech.StaysHere ? ready ?? _clips.SpareAsync(text, speech.Stop) : ClipAsync(text, ready, patience, speech.Stop), text);
         if (speech.IsBeginning) return;
         speech.IsBeginning = true;
         Go(() => BeginAsync(speech));
@@ -377,7 +378,8 @@ public sealed partial class Radio
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],
             Seconds = _setup.Speaks && heard.Length > 0 && speech is { IsLonger: false, Call.Note: null } ? speech.SecondsUntil(end) : float.NaN,
         };
-        if (speech.Call?.Name != Moment)
+        if (speech.StaysHere && heard.Length > 0) _story.SaidHere();
+        else if (speech.Call?.Name != Moment)
         {
             _story.Said(heard, speech.IsKnown);
             // The voice shall not say again what the driver has heard from somebody else.

@@ -129,7 +129,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const uint root = 2;
         if (window == 0 || (appeared && User32.GetAncestor(window, root) != window)) return;
-        var process = OwnerOf(window);
+        User32.GetWindowThreadProcessId(window, out var process);
         if (process == _gameId && _game != 0)
         {
             if (!appeared) (_game, _gameInFrontUntil) = (window, double.PositiveInfinity);
@@ -154,15 +154,6 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         if (!wasInFront || !User32.IsWindowVisible(window)) return;
         var stranger = Describe(window, process, program, path, front);
         Act(window, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
-    }
-
-    /// <summary>The window of a store app belongs to a helper of Windows. The app itself has the window inside it.</summary>
-    private static uint OwnerOf(nint window)
-    {
-        User32.GetWindowThreadProcessId(window, out var process);
-        var inside = User32.FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null);
-        if (inside != 0) User32.GetWindowThreadProcessId(inside, out process);
-        return process;
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;

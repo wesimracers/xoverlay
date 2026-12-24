@@ -13,6 +13,12 @@ public static class GameUpdate
     /// <summary>True when what was learned with one version should start again with the other. Two unknown versions count as the same.</summary>
     public static bool Between(Sim sim, string learned, string now) => learned != now && EraOf(sim, learned) != EraOf(sim, now);
 
+    /// <summary>The first version is from a later update than the second one. False when one of them is not known.</summary>
+    public static bool IsLater(Sim sim, string version, string other) => EraOf(sim, other) is var (first, second) && first >= 0 && EraOf(sim, version).CompareTo((first, second)) > 0;
+
+    /// <summary>iRacing's versions begin with the day they came out. Null for the numbers of other games.</summary>
+    public static DateOnly? DayOf(string build) => build.Length >= 10 && DateOnly.TryParseExact(build.AsSpan(0, 10), "yyyy.MM.dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
     private static (int, int) EraOf(Sim sim, string build)
     {
         var numbers = build.Split('.');

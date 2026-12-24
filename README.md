@@ -12,6 +12,8 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **A race engineer.** Hold a button and ask, or let him speak first: after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. He works without any AI and without internet. With your own key for ChatGPT, Claude, Gemini or Grok he understands free speech and thinks along. English, Portuguese and Spanish.
 
+**Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
+
 **A setup engineer.** Say what bothers you and how much time you have. You get a plan of test runs, the feeling counts first and then the times, and nothing is called better that is not proven. Setups that you download from a shop find their folder by themselves, for the right car and track.
 
 **Buttons.** Every button of a wheel, a button box, the keyboard or the mouse can press keys, start programs or control the app. Profiles switch by game and car.
@@ -43,7 +45,7 @@ Everything else is in the [guide](docs/GUIDE.md).
 
 ## What it never does
 
-It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. It can send two things to a game, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on or off, if you want it. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
+It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. It can send two things to a game, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on or off, if you want it.
 
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. Nobody has an official answer, so the choice is yours. Everything else in the app works without him.
 

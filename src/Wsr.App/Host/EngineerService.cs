@@ -95,6 +95,14 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public IMicrophone Microphone => _microphone;
 
+    // ---- for the ticks before a corner ----
+
+    /// <summary>The device and the volume that he has chosen, also while the engineer is off.</summary>
+    public Speaker Speaker => _speaker;
+
+    /// <summary>On the race thread.</summary>
+    public bool SaysUrgent => _shift?.SaysUrgent ?? false;
+
     /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
     public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
 
@@ -108,13 +116,10 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         _settings = settings;
         var engineer = settings.Engineer;
-        if (!engineer.On)
-        {
-            _ = End();
-            return;
-        }
         _speaker.Configure(engineer.Speaker, engineer.Volume, engineer.RadioSound);
-        Arrange(settings);
+        _speaker.Delays = engineer.SpeakerDelays;
+        if (engineer.On) Arrange(settings);
+        else _ = End();
     }
 
     /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>
