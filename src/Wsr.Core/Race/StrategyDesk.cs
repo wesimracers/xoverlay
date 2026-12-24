@@ -117,8 +117,8 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
     /// <summary>
     /// The plan we stand by. Replaced only by one that is better by more than 2 s with a chance of at least 70%, so advice does not
-    /// jump from lap to lap. A stop leaves it in the moment it has been made, without waiting for the next look: else everybody
-    /// who reads it would call the driver in once more. Null until there is one.
+    /// jump from lap to lap. A stop leaves it in the frame in which it is counted (<see cref="CarPits.Count"/>), without waiting
+    /// for the next look: else everybody who reads it would call the driver in once more. Null until there is one.
     /// </summary>
     public StopOption? Plan { get; private set; }
     /// <summary>First and last lap of the stop window in which every lap costs less than two seconds more than the best. (0, 0) when no stop is needed, (-1, -1) while unknown.</summary>
