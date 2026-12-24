@@ -90,6 +90,7 @@ internal sealed class StrategyReport
             _shown.Add($"L{lap,-3} {race.Session.TimeGone / 60,5:F1} min  {words = now}");
         });
         if (end > 0) _places.AddRange(asked.Select(line => line with { End = end }));
+        if (shows) _shown.Add($"PLACES car {me}: {string.Join(", ", asked.Select(line => $"{line.Gone:P0} P{line.Place} net P{line.Net}"))}, at the flag P{end}");
         // The next car starts with what was learned.
         race.Keep();
     }
