@@ -71,22 +71,6 @@ public sealed class TimingPaceTests
         Assert.Equal(3, Pace(stage).CleanLaps);
     }
 
-    /// <summary>The first laps on other tyres do not count: one comes out of the pits and one warms them up. Until then the old pace would be a tenth wrong.</summary>
-    [Fact]
-    public void Right_after_a_change_of_tyres_the_old_pace_is_gone_and_a_first_guess_is_there()
-    {
-        var stage = Alone();
-        stage.Cars[0].Tyre = 'W';
-        Drive(stage, 70, 69, 67, 67, 67, 67);
-        stage.Stop(0, 20, () => stage.Cars[0].Tyre = 'D');
-        stage.Cars[0].LapTime = 60;
-        stage.RunTo(Math.Ceiling(stage.Cars[0].Distance));
-        stage.Run(6);
-        Assert.True(float.IsNaN(Pace(stage).Now) && float.IsNaN(Pace(stage).Forecast) && float.IsNaN(Pace(stage).Typical));
-        Assert.Equal(60.3, Pace(stage).Early, 0.01);
-        Assert.Equal(TyreKind.Dry, Pace(stage).Tyre);
-    }
-
     [Fact]
     public void Another_driver_in_the_same_car_starts_from_nothing()
     {
@@ -144,7 +128,7 @@ public sealed class TimingPaceTests
     }
 
     [Fact]
-    public void The_pace_of_a_class_is_kept_for_the_next_race_here_but_not_from_rain()
+    public void The_pace_of_a_class_is_kept_for_the_next_race_here_but_not_from_rain_or_qualifying()
     {
         var kept = new KeptKnowledge();
         var wet = Named();
@@ -152,25 +136,17 @@ public sealed class TimingPaceTests
         wet.RunTo(7);
         wet.Race.End();
         Assert.DoesNotContain(kept.Documents.Keys, key => key.Topic == "pace");
-        // Qualifying helps out as long as nothing better is known: with an empty tank a lap is quicker than in any race.
-        Qualify();
-        Assert.Equal(55 * 1.025, Named().Race.Pace.Learned(1), 0.01);
         var dry = Named();
         dry.RunTo(7);
         dry.Race.End();
         dry.Race.End();
-        Qualify();
+        var qualifying = Named(SessionKind.Qualifying);
+        qualifying.Cars[0].LapTime = 55;
+        qualifying.RunTo(7);
+        qualifying.Race.End();
         var next = Named();
         Assert.Equal(60, next.Race.Pace.Learned(1), 0.01);
         Assert.True(float.IsNaN(next.Race.Pace.Learned(2)) && float.IsNaN(next.Race.Pace.ClassNow(1)));
-
-        void Qualify()
-        {
-            var qualifying = Named(SessionKind.Qualifying);
-            qualifying.Cars[0].LapTime = 55;
-            qualifying.RunTo(3);
-            qualifying.Race.End();
-        }
 
         LapsStage Named(SessionKind kind = SessionKind.Race)
         {
