@@ -19,8 +19,16 @@ internal enum KeyBarrier : byte
 internal sealed unsafe class FrontWatch(IReadOnlyDictionary<string, Sim> games) : IDisposable
 {
     private static readonly int OwnLevel = LevelOf(Kernel32.GetCurrentProcess());
+    private IReadOnlyDictionary<string, Sim> _games = games;
     private uint _gameId;
     private nint _process;
+
+    /// <summary>Other programs count as games from now on. The next look finds out which one is there.</summary>
+    public void Know(IReadOnlyDictionary<string, Sim> known)
+    {
+        _games = known;
+        Forget();
+    }
 
     /// <summary>The game in front, None for anything else.</summary>
     public Sim Front { get; private set; }
@@ -55,7 +63,7 @@ internal sealed unsafe class FrontWatch(IReadOnlyDictionary<string, Sim> games) 
     /// <summary>This game runs, but it was not in front since we began to look: the driver has started us later, or he is looking at our window.</summary>
     public void Find(Sim game)
     {
-        foreach (var name in games.Keys.Where(name => games[name] == game))
+        foreach (var name in _games.Keys.Where(name => _games[name] == game))
             foreach (var process in Process.GetProcessesByName(name))
                 using (process)
                     if (Game == Sim.None) Meet((uint)process.Id);
@@ -70,7 +78,7 @@ internal sealed unsafe class FrontWatch(IReadOnlyDictionary<string, Sim> games) 
         if (process == 0) return default;
         var higher = LevelOf(process) > OwnLevel;
         var name = NameOf(process);
-        if (!games.TryGetValue(name, out var game))
+        if (!_games.TryGetValue(name, out var game))
         {
             InputApi.CloseHandle(process);
             return (Sim.None, higher);

@@ -10,20 +10,21 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Manuals;
 
 /// <summary>One version of a manual.</summary>
+/// <remarks>With set and not init: only then a field that is missing in the file keeps the value it has here.</remarks>
 public sealed record Manual
 {
-    public string Car { get; init; } = "";
+    public string Car { get; set; } = "";
     /// <summary>Its name in the folder.</summary>
-    public string File { get; init; } = "";
+    public string File { get; set; } = "";
     /// <summary>Where it was loaded from. Empty = the user has added it.</summary>
-    public string Address { get; init; } = "";
+    public string Address { get; set; } = "";
     /// <summary>The server's own mark of this version: while it stays the same, nothing is loaded.</summary>
-    public string Mark { get; init; } = "";
-    public DateTime Added { get; init; }
+    public string Mark { get; set; } = "";
+    public DateTime Added { get; set; }
     /// <summary>Why its text cannot be used, one sentence. Empty when it can.</summary>
-    public string Problem { get; init; } = "";
+    public string Problem { get; set; } = "";
     /// <summary>The numbers that differ from the version before, one line for each setting: "Rear wing angle: range changed from 1-10 to 0-12".</summary>
-    public IReadOnlyList<string> Changes { get; init; } = [];
+    public IReadOnlyList<string> Changes { get; set; } = [];
 }
 
 /// <summary>
@@ -45,12 +46,12 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     /// <summary>What is known, swapped as a whole.</summary>
     internal sealed record State
     {
-        public IReadOnlyList<Manual> Manuals { get; init; } = [];
+        public IReadOnlyList<Manual> Manuals { get; set; } = [];
         /// <summary>By name of the car.</summary>
-        public Dictionary<string, DateTime> NextLook { get; init; } = [];
-        public DateTime NextPage { get; init; }
+        public Dictionary<string, DateTime> NextLook { get; set; } = [];
+        public DateTime NextPage { get; set; }
         /// <summary>The PDFs of iRacing's page: address and caption.</summary>
-        public Dictionary<string, string> Page { get; init; } = [];
+        public Dictionary<string, string> Page { get; set; } = [];
     }
 
     [JsonSourceGenerationOptions(WriteIndented = true, RespectNullableAnnotations = true)]
@@ -82,6 +83,9 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         await InTurn(async () => problem = await CopyAsync(pdf, car).ConfigureAwait(false)).ConfigureAwait(false);
         return problem;
     }
+
+    /// <summary>The PDF itself.</summary>
+    public string PathOf(Manual manual) => Place(manual.File);
 
     /// <summary>Empty when it has no readable text or its file is gone.</summary>
     public string TextOf(Manual manual)
