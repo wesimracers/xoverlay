@@ -10,25 +10,15 @@ return args switch
     ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", "")),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
-    ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", "")),
     ["chat", var folder] => ChatSheet.Run(folder),
-    ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
-    ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
-    ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)]),
-    ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
-    ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
-    ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
-    ["cockpit", var output, .. var more] => CockpitSheet.Run(output, Option(more, "only", ""), float.Parse(Option(more, "scale", "1")), Option(more, "ground", "dark"), Option(more, "colors", "") == "blind"),
-    ["now", .. var more] => NowReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "scene", "busy"), double.Parse(Option(more, "time", "3900"))),
+    ["views", var folder, .. var more] => ViewSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", ""), Option(more, "colours", "") == "blind"),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
-    ["engineer", .. var more] => EngineerReport.Run([.. more.Where(File.Exists)], Option(more, "scene", "busy"), double.Parse(Option(more, "minutes", "60")), Option(more, "level", "normal"), Option(more, "lang", "en"),
-        Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes"),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
@@ -44,26 +34,15 @@ static int Usage()
     Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
-    Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all]");
     Console.WriteLine("wsr-lab chat <output folder>");
-    Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
-    Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
-    Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72]");
-    Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
-    Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
-    Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
-    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
-    Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|lmu] [time=3900]");
-    Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab views <folder> [scale=1] [only=strategy,map,engineer] [colours=blind]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
-    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
-    Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no]");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
