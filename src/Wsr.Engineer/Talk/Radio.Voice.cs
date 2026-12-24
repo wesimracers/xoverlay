@@ -68,22 +68,20 @@ public sealed partial class Radio
     {
         try
         {
-            var since = Now;
+            var (since, presses) = (Now, _presses);
             var urgency = call.Line?.Urgency ?? Phrases.Find(call.Name).Urgency;
             // What the director says while a question is being worked on is the answer to it, or reads back what a brain has noted.
             var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
             if (urgency == 1) _promised = null;
             if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
-            if (urgency == 1) await AfterMomentAsync();
-            if (_press is { } press)
+            // "One moment" is so short that it may come to its end, once a voice has begun with it.
+            if (urgency == 1 && _onAir is { Call.Name: Moment, HasSound: true } moment) await moment.Over;
+            if (urgency > 0 && (_press is not null || presses != _presses))
             {
-                if (urgency > 0)
-                {
-                    Drop(call);
-                    return;
-                }
-                await press.Over;
+                Drop(call);
+                return;
             }
+            while (_press is { } press) await press.Over;
             var prepared = _prepared is { } early && ReferenceEquals(early.Call.Facts, call.Facts) ? early : null;
             var isReady = prepared is { Line: { } made, Clip: not null } && (call.Line is null || call.Line.Text == prepared.Fixed) && made.Seconds <= call.Room + 0.3f;
             var line = isReady ? prepared!.Line : call.Line ?? _phrases.Say(call.Name, call.Facts, call.Room);
@@ -208,8 +206,8 @@ public sealed partial class Radio
         var since = Now;
         while (!speech.IsOver)
         {
-            await AfterMomentAsync();
-            if (_onAir is { } other) await other.Over;
+            if (_onAir is { Call.Name: Moment, HasSound: false } moment) CutOff(moment);
+            else if (_onAir is { } other) await other.Over;
             else if (_busy && _inCar && Now - since < LongestHold) await Wait(0.05);
             else
             {
@@ -226,14 +224,6 @@ public sealed partial class Radio
     {
         speech.Sound(pcm, rate);
         if (double.IsNaN(speech.Began) && speech is { Begun: true, HasSound: true }) speech.Began = Now;
-    }
-
-    /// <summary>"One moment" may come to its end, it is that short. But nobody waits for it when no voice has begun with it.</summary>
-    private async Task AfterMomentAsync()
-    {
-        if (_onAir is not { Call.Name: Moment } moment) return;
-        if (moment.HasSound) await moment.Over;
-        else CutOff(moment);
     }
 
     /// <summary>The line says that nothing is left to be spoken.</summary>

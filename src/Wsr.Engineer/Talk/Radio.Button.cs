@@ -19,6 +19,8 @@ public sealed partial class Radio
     private const int MostNames = 40, NoteRate = 16_000;
 
     private Press? _press;
+    /// <summary>How often he has pressed. What he wanted to know before the last time is of no interest any more.</summary>
+    private int _presses;
     private Question? _question;
     private Link? _link;
     private Task _closing = Task.CompletedTask;
@@ -68,6 +70,7 @@ public sealed partial class Radio
         Interrupt();
         GiveUp();
         _promised = null;
+        _presses++;
         var press = _press = new Press(Now) { IsNote = IsForHimself() };
         Settle();
         if (press.IsNote || _setup.Line is not null)

@@ -37,6 +37,10 @@ public sealed partial class Radio
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }
+        catch (AiException) when (_question != question)
+        {
+            // The driver has gone on to something else.
+        }
         catch (AiException error)
         {
             // What he has said already was checked and stands for itself.
