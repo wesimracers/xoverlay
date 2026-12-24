@@ -1,3 +1,4 @@
+using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -16,27 +17,6 @@ public enum HeardKind : byte
     /// <summary>Stop telling me: about <see cref="Heard.Topic"/>, or about the last thing when it is empty.</summary>
     StopOrder,
 }
-
-public enum OrderWhen : byte
-{
-    /// <summary>Values in laps, a lap number, laps or minutes.</summary>
-    EveryLaps, OnLap, InLaps, InMinutes,
-    /// <summary>The gap to the car on <see cref="Order.Side"/> falls below or grows above so many seconds.</summary>
-    GapUnder, GapOver,
-    /// <summary>Fuel for fewer laps than this.</summary>
-    FuelUnder,
-    RainStarts, RivalPits, LastLap,
-    /// <summary>At this corner; in the next quiet stretch.</summary>
-    AtTurn, CanDrink,
-}
-
-/// <summary>Which car the driver spoke of. Unsaid: ask back, or take the one the engineer spoke of last.</summary>
-public enum Side : byte { Unsaid, Ahead, Behind, Leader }
-
-/// <summary>Something to say later, checked on this PC.</summary>
-/// <param name="Topic">What to say then, as in <see cref="Heard.Topic"/>; empty = only the reminder itself.</param>
-/// <param name="ForLaps">Ends after so many laps, 0 = until the driver stops it.</param>
-public sealed record Order(OrderWhen When, double Value = 0, string Topic = "", Side Side = Side.Unsaid, int ForLaps = 0);
 
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
 {
@@ -156,10 +136,10 @@ public static class Hearing
 
     private static Side SideOf(string topic) => topic[(topic.LastIndexOf('-') + 1)..] switch { "ahead" => Side.Ahead, "behind" => Side.Behind, "leader" => Side.Leader, _ => Side.Unsaid };
 
-    private static double ValueOf(FoundNumber number, FactKind kind) => number.Meanings.First(meaning => meaning.Kind == kind).Value;
+    private static float ValueOf(FoundNumber number, FactKind kind) => (float)number.Meanings.First(meaning => meaning.Kind == kind).Value;
 
     /// <summary>"Two" alone is seconds too: the gap was the subject.</summary>
-    private static double? Seconds(FoundNumber number) => number.Can(FactKind.Seconds) ? ValueOf(number, FactKind.Seconds) : number.Bare ? number.Meanings[0].Value : null;
+    private static float? Seconds(FoundNumber number) => number.Can(FactKind.Seconds) ? ValueOf(number, FactKind.Seconds) : number.Bare ? (float)number.Meanings[0].Value : null;
 
     /// <summary>What all words together mean, or null when one of them means nothing to us.</summary>
     private static Word? Meanings(List<Item> items, Lexicon lexicon)
