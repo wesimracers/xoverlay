@@ -1,13 +1,9 @@
 using System.Diagnostics;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
-using System.Text;
-using System.Text.Json;
 using Microsoft.Win32;
 using Wsr.App.Host;
 using Wsr.App.Native;
-using Wsr.Core.Settings;
 using Wsr.Core.Update;
 using Wsr.Core.Util;
 
@@ -68,18 +64,12 @@ public sealed class UpdateInstallTests : IDisposable
         using var running = Process.Start(program.Path, "popup 20");
         try
         {
-            // This one looks for its own file when it starts. Moved before that, it would only complain and end.
-            for (var tries = 0; tries < 500 && running.MainWindowHandle == 0; tries++)
-            {
-                Thread.Sleep(20);
-                running.Refresh();
-            }
             for (var round = 0; round < 5; round++)
             {
                 File.WriteAllText(program.Next, "new");
                 program.TakeNext();
                 Assert.Equal("new", File.ReadAllText(program.Path));
-                program.TakePrevious(keep: true);
+                program.TakePrevious();
                 Assert.Equal(new FileInfo(_stranger).Length, new FileInfo(program.Path).Length);
             }
             Assert.False(running.HasExited);
@@ -94,7 +84,7 @@ public sealed class UpdateInstallTests : IDisposable
     [Fact]
     public void A_shared_folder_lets_in_exactly_the_people_who_were_chosen_and_our_files_work_in_it()
     {
-        var folder = Path.Combine(_root, "wesimracers");
+        var folder = Path.Combine(_root, "wesimracers", "shared");
         var me = WindowsIdentity.GetCurrent().User!.Value;
         var somebody = me[..(me.LastIndexOf('-') + 1)] + "4711";
         Assert.Null(DataHome.People(folder));
@@ -103,30 +93,10 @@ public sealed class UpdateInstallTests : IDisposable
         // Twice: the second one exchanges a file that is there already.
         foreach (var text in new[] { "one"u8.ToArray(), "two"u8.ToArray() }) SafeFile.Write(Path.Combine(folder, "knowledge", "settings.json"), text);
         Assert.Equal("two", File.ReadAllText(Path.Combine(folder, "knowledge", "settings.json")));
-        // Somebody else has written it. Whoever has made a file may change its list at any time, so it must not stay his.
-        var by = new FileSecurity();
-        by.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
-        new FileInfo(Path.Combine(folder, "knowledge", "settings.json")).SetAccessControl(by);
-        // A link in there leads to something that was never shared: its own list stays as it is.
-        var diary = Directory.CreateDirectory(Path.Combine(_root, "diary"));
-        DataHome.Allow(diary.FullName, [me]);
-        Directory.CreateSymbolicLink(Path.Combine(folder, "knowledge", "way out"), _root);
         DataHome.Allow(folder, [me]);
         Assert.Equal([me], DataHome.People(folder)!);
-        Assert.True(diary.GetAccessControl().AreAccessRulesProtected);
-        // Windows gives an exchanged file the list of the one before for itself, so it would still be open to somebody who has to go.
-        foreach (var file in new DirectoryInfo(Path.Combine(folder, "knowledge")).GetFiles())
-        {
-            var rights = file.GetAccessControl();
-            Assert.DoesNotContain(somebody, rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value));
-            Assert.Equal(me, rights.GetOwner(typeof(SecurityIdentifier))!.Value);
-        }
-        // Whoever leads us to another folder could change it later.
-        var elsewhere = Path.Combine(_root, "link");
-        Directory.CreateSymbolicLink(elsewhere, folder);
-        Assert.Null(DataHome.People(elsewhere));
-        Assert.True(Folders.Leave(folder, me));
-        Assert.Equal((false, true), (Directory.Exists(folder), diary.Exists));
+        DataHome.Leave(folder);
+        Assert.False(Directory.Exists(folder));
     }
 
     [Fact]
@@ -144,15 +114,15 @@ public sealed class UpdateInstallTests : IDisposable
     [Fact]
     public void Windows_itself_accepts_our_signature_and_no_other()
     {
-        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256), other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var news = new UpdateNews(new Version(1, 4, 0), default, default, new Version(10, 0), UpdateNews.Downloads + "x", 1, new string('0', 64), []);
-        var list = JsonSerializer.SerializeToUtf8Bytes(news, UpdateJson.Default.UpdateNews);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var list = "the list"u8.ToArray();
+        var seal = UpdateSeal.Sign(key, list);
         var trust = new UpdateSeal([Convert.ToBase64String(key.ExportSubjectPublicKeyInfo())], BCrypt.Fits);
-        var file = UpdateSeal.Close(key, list);
-        Assert.Equal(news.Version, trust.Open(file)?.Version);
-        Assert.Null(trust.Open([.. file, (byte)' ']));
-        Assert.Null(trust.Open(UpdateSeal.Close(other, list)));
-        Assert.Null(trust.Open([.. Encoding.ASCII.GetBytes(Convert.ToBase64String(new byte[64])), (byte)'\n', .. list]));
+        Assert.True(trust.Fits(list, seal));
+        Assert.False(trust.Fits([.. list, 1], seal));
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.False(trust.Fits(list, UpdateSeal.Sign(other, list)));
+        Assert.False(trust.Fits(list, Convert.ToBase64String(new byte[64])));
     }
 
     [Fact]

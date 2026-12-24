@@ -14,7 +14,7 @@ try
         case ["ready", var notes]: Ready(notes); return 0;
         default:
             Console.WriteLine("Wsr.Sign new-key <folder on a USB stick>   makes your key, and a spare one on the stick");
-            Console.WriteLine("Wsr.Sign sign <wesimracers.exe> [key]      writes update.txt beside it");
+            Console.WriteLine("Wsr.Sign sign <wesimracers.exe> [key]      writes update.json and update.json.sig beside it");
             Console.WriteLine("Wsr.Sign look                              shows what the apps out there see now");
             Console.WriteLine("Wsr.Sign ready <file for the notes>        for the build: may this version be released?");
             return 2;
@@ -57,9 +57,9 @@ static void Sign(string program, string keyFile)
     var version = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
     var notes = Release.Notes(File.ReadAllText(InSource("docs/CHANGES.md")), version);
     Console.WriteLine($"wesimracers {info.ProductVersion}\n{string.Join('\n', notes.Select(note => $"- {note}"))}");
-    using var key = Release.OpenKey(keyFile, Ask("Every app out there will offer this file. Your password signs it: "));
+    using var key = Release.OpenKey(keyFile, Ask("Everybody's app will install this file. Your password signs it: "));
     var news = Release.Sign(program, version, notes, key, UpdateSeal.Known, DateTimeOffset.UtcNow);
-    Console.WriteLine($"Signed {news.Version}, {news.Size} bytes, {news.Sha256}.\nPut update.txt beside the program into the release on GitHub, then publish it.");
+    Console.WriteLine($"Signed {news.Version}, {news.Size} bytes, {news.Sha256}.\nPut update.json and update.json.sig beside the program into the release on GitHub, then publish it.");
 }
 
 static async Task LookAsync()
