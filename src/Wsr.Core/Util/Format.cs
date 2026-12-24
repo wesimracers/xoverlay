@@ -83,10 +83,6 @@ public static class Format
         return buffer[..(length + 1)];
     }
 
-    /// <summary>$"P{place} in {laps} laps" without a string. Too long for the buffer: nothing. Decimal numbers go in through <see cref="Number"/>, which rounds as we do.</summary>
-    public static ReadOnlySpan<char> Line(Span<char> buffer, [InterpolatedStringHandlerArgument(nameof(buffer))] scoped ref MemoryExtensions.TryWriteInterpolatedStringHandler text) =>
-        buffer.TryWrite(ref text, out var length) ? buffer[..length] : default;
-
     /// <summary>Puts a character in front: '~' for estimates, 'L' for laps.</summary>
     public static ReadOnlySpan<char> With(Span<char> buffer, char first, scoped ReadOnlySpan<char> rest)
     {
@@ -94,6 +90,10 @@ public static class Format
         rest.CopyTo(buffer[1..]);
         return buffer[..(rest.Length + 1)];
     }
+
+    /// <summary>Several pieces in one text: <c>Format.Join(buffer, $"L{first}-{last}")</c>. Empty when the buffer is too short for it.</summary>
+    public static ReadOnlySpan<char> Join(Span<char> buffer, [InterpolatedStringHandlerArgument(nameof(buffer))] scoped ref MemoryExtensions.TryWriteInterpolatedStringHandler pieces) =>
+        buffer.TryWrite(ref pieces, out var length) ? buffer[..length] : default;
 
     private static int Fixed(Span<char> buffer, float value, int decimals, out bool isZero)
     {

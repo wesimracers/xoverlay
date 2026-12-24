@@ -16,17 +16,17 @@ internal sealed class PdfFont
         + "¿¡¬√ƒ≈∆«»… ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ.ÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
 
     /// <summary>What PDF calls the letters whose name is not the letter itself.</summary>
-    private static readonly Dictionary<string, char> Names = Named(32, "space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright asterisk plus comma"
-            + " hyphen period slash zero one two three four five six seven eight nine colon semicolon less equal greater question at")
+    private static readonly Dictionary<string, char> Names = Named(32, "space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright asterisk plus comma hyphen period slash"
+            + " zero one two three four five six seven eight nine colon semicolon less equal greater question at")
         .Concat(Named(91, "bracketleft backslash bracketright asciicircum underscore grave")).Concat(Named(123, "braceleft bar braceright asciitilde"))
-        .Concat(Named(161, "exclamdown cent sterling currency yen brokenbar section dieresis copyright ordfeminine guillemotleft logicalnot . registered macron degree plusminus"
-            + " twosuperior threesuperior acute mu paragraph periodcentered cedilla onesuperior ordmasculine guillemotright onequarter onehalf threequarters questiondown"
+        .Concat(Named(161, "exclamdown cent sterling currency yen brokenbar section dieresis copyright ordfeminine guillemotleft logicalnot . registered macron degree plusminus twosuperior threesuperior"
+            + " acute mu paragraph periodcentered cedilla onesuperior ordmasculine guillemotright onequarter onehalf threequarters questiondown"
             + " Agrave Aacute Acircumflex Atilde Adieresis Aring AE Ccedilla Egrave Eacute Ecircumflex Edieresis Igrave Iacute Icircumflex Idieresis Eth Ntilde Ograve Oacute Ocircumflex Otilde"
             + " Odieresis multiply Oslash Ugrave Uacute Ucircumflex Udieresis Yacute Thorn germandbls"
             + " agrave aacute acircumflex atilde adieresis aring ae ccedilla egrave eacute ecircumflex edieresis igrave iacute icircumflex idieresis eth ntilde ograve oacute ocircumflex otilde"
             + " odieresis divide oslash ugrave uacute ucircumflex udieresis yacute thorn ydieresis"))
-        .Concat([new("quoteright", '’'), new("quoteleft", '‘'), new("quotedblleft", '“'), new("quotedblright", '”'), new("endash", '–'), new("emdash", '—'), new("bullet", '•'),
-            new("ellipsis", '…'), new("minus", '-'), new("Euro", '€'), new("trademark", '™'), new("fi", 'ﬁ'), new("fl", 'ﬂ'), new("ff", 'ﬀ'), new("ffi", 'ﬃ'), new("ffl", 'ﬄ')])
+        .Concat([new("quoteright", '’'), new("quoteleft", '‘'), new("quotedblleft", '“'), new("quotedblright", '”'), new("endash", '–'), new("emdash", '—'), new("bullet", '•'), new("ellipsis", '…'),
+            new("minus", '-'), new("Euro", '€'), new("trademark", '™'), new("fi", 'ﬁ'), new("fl", 'ﬂ'), new("ff", 'ﬀ'), new("ffi", 'ﬃ'), new("ffl", 'ﬄ')])
         .DistinctBy(pair => pair.Key).ToDictionary();
 
     /// <summary>Old files leave out the widths of common fonts. These are Helvetica's from 32 to 126, in thousandths; other common fonts are close enough.</summary>

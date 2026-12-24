@@ -14,7 +14,6 @@ public sealed class SettingsStore
     private readonly string _path;
     private readonly LinkedList<byte[]> _undo = new();
     private readonly string _notRead = "";
-    private readonly bool _outOfReach;
     private byte[] _saved;
     private bool _unwritten;
     private string _notSaved = "";
@@ -28,17 +27,8 @@ public sealed class SettingsStore
         if (read is null && File.Exists(_path))
         {
             var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
-            try
-            {
-                File.Copy(_path, kept, overwrite: true);
-                _notRead = $"Your settings could not be read, so the start values are used. The old file is kept as {Path.GetFileName(kept)}.";
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // It may be perfectly good, and only out of reach for now.
-                _outOfReach = true;
-                _notRead = "Windows does not let this app read your settings, so it uses the start values and does not touch your file. Close other programs that may use it and start this app again.";
-            }
+            File.Copy(_path, kept, overwrite: true);
+            _notRead = $"Your settings could not be read, so the start values are used. The old file is kept as {Path.GetFileName(kept)}.";
         }
         Master = read ?? new AppSettings();
         _written = File.GetLastWriteTimeUtc(_path);
@@ -92,7 +82,7 @@ public sealed class SettingsStore
     /// <param name="last">There is no later: do not wait for the next try.</param>
     public void Flush(bool last = false)
     {
-        if (!_unwritten || _outOfReach || (!last && DateTime.UtcNow < _nextTry)) return;
+        if (!_unwritten || (!last && DateTime.UtcNow < _nextTry)) return;
         try
         {
             SafeFile.Write(_path, _saved);
