@@ -65,7 +65,9 @@ public sealed class IRacingReaderTests
 
         DisplayList Draw(Overlay overlay, RaceState race)
         {
-            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 15));
+            // Turn numbers come from our list of circuits, and iRacing has no number for an invented one.
+            var settings = new OverlaySettings { Options = { ["corners"] = "off" } };
+            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, 15));
             var (width, height) = overlay.Measure(context, style);
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);
