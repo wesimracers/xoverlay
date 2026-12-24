@@ -78,6 +78,46 @@ public sealed class FactsPictureTests
         }
     }
 
+    /// <summary>
+    /// The boxes lie behind the line, and iRacing counts places only there: for most of a lap it goes on saying that he leads, with the next
+    /// car a second behind him, while that one is 40 seconds up the road.
+    /// </summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(1)]
+    [InlineData(17)]
+    public void Out_of_the_pits_he_hears_the_place_and_the_gaps_of_the_road(int player)
+    {
+        var play = new FactsRace(Script with { Player = player, FuelAtStart = 0.6f }) { LineEarlier = 0.012 };
+        var (race, truth, late) = (play.Race, play.Truth, 0);
+        Assert.True(play.Until(() => race.Me >= 0 && race.Pits[player] is { InLane: false, Stops.Length: 1 }, 3000, 0.2));
+        for (var end = truth.Time + 100; truth.Time < end; play.To(truth.Time + 2, 0.1))
+        {
+            var cars = Enumerable.Range(0, truth.CarCount).Where(car => truth.ClassOf(car) == truth.ClassOf(player)).OrderByDescending(play.Distance).ToList();
+            var place = cars.IndexOf(player) + 1;
+            if (cars.Zip(cars.Skip(1)).Any(pair => play.Distance(pair.First) - play.Distance(pair.Second) < 0.006)) continue;
+            late += play.Frame.PlayerCar.ClassPosition == place ? 0 : 1;
+            foreach (var sheet in new[] { play.Whole(), play.For("stop.out"), play.For("answer.position"), play.For("answer.gap-ahead"), play.For("answer.gap-behind"), play.For("answer.gap-leader") })
+            {
+                if (sheet.Has("me.place")) Assert.Equal(place, sheet.Value("me.place"));
+                Is(sheet, "ahead", place > 1 ? cars[place - 2] : -1);
+                Is(sheet, "behind", place < cars.Count ? cars[place] : -1);
+                Is(sheet, "leader", place > 1 ? cars[0] : -1);
+            }
+        }
+        Assert.True(late > 5, $"the game was late {late} times");
+
+        void Is(FactSheet sheet, string block, int car)
+        {
+            if (sheet.Text(block + ".car") is not { } number) return;
+            Assert.Equal(play.Info.Driver(car)!.CarNumber, number);
+            var (front, back) = play.Distance(car) > play.Distance(player) ? (car, player) : (player, car);
+            if (sheet.Find(block + ".gap_s") is not { } gap) return;
+            var real = truth.TrueGap(back, front);
+            Assert.InRange(gap.Value, (real * 0.94) - 1.5, (real * 1.06) + 1.5);
+        }
+    }
+
     /// <summary>The driver compares what he hears with what he sees: "three point eight" beside a "+3.7" on the screen would be the end of his trust.</summary>
     [Fact]
     public void Its_gaps_are_the_same_as_those_on_the_screen()
@@ -224,7 +264,7 @@ public sealed class FactsPictureTests
     [InlineData(SetupOrigin.Bought, true, true)]
     [InlineData(SetupOrigin.Own, false, true)]
     [InlineData(SetupOrigin.Series, false, true)]
-    public void A_bought_setup_stays_on_this_PC(SetupOrigin origin, bool allowed, bool isTold)
+    public async Task A_bought_setup_stays_on_this_PC(SetupOrigin origin, bool allowed, bool isTold)
     {
         var play = new FactsRace(Script);
         play.Info = play.Info with { Setup = new SetupSheet(play.Info.PlayerCar.Path, "shop_secret_v7", 1, new Dictionary<string, string> { ["DriveBrake/BrakeBias"] = "57.3%" }), PlayerCar = play.Info.PlayerCar with { SetupName = "shop_secret_v7.sto" } };
@@ -239,8 +279,10 @@ public sealed class FactsPictureTests
         Assert.Equal(isTold, all.Contains("57.3", StringComparison.Ordinal));
         Assert.Equal(isTold, all.Contains("8.6", StringComparison.Ordinal));
         Assert.DoesNotContain("shop_secret", all, StringComparison.Ordinal);
-        // What the driver has turned to himself is his own.
-        Assert.Contains("\"traction_control\":\"9\"", all, StringComparison.Ordinal);
+        // A click away from the value of the setup gives it away, and a click there and back is the value itself.
+        Assert.Equal(isTold, all.Contains("\"traction_control\":\"9\"", StringComparison.Ordinal));
+        var changed = await Lookups.AnswerAsync(new ToolCall("1", "get_settings", """{"which":"changed"}"""), play.Race, rules, CancellationToken.None);
+        Assert.Equal(isTold ? null : "private_setup", changed.Text("problem.why"));
     }
 
     [Fact]
@@ -255,7 +297,6 @@ public sealed class FactsPictureTests
         Assert.False(sheet.Has("fuel.left_laps"));
         play.To(900);
         Assert.False(play.Whole().Has("not_known_yet.own_pace"));
-        Assert.DoesNotContain(new FactsRace(Script with { Sim = Sim.LeMansUltimate }).To(200).Whole().Facts, fact => fact.Path == "rivals.fuel" && false);
     }
 
     [Fact]
@@ -299,8 +340,8 @@ public sealed class FactsPictureTests
         play.Info = play.Info with { Sessions = [new SessionItem(0, kind, kind.ToString(), 3000, -1)] };
         play.To(900);
         var sheet = play.Whole();
-        foreach (var path in new[] { "session.to_go_laps", "session.total_laps", "fuel.short_laps", "fuel.spare_laps", "fuel.add_l", "ahead.gap_trend", "me.stops", "me.net_place", "stop.call", "ahead.catch_from_laps", "me.is_last" }) Assert.False(sheet.Has(path), path);
-        Assert.Equal(kind == SessionKind.Testing ? null : "by best lap", sheet.Text("session.places_and_gaps"));
+        foreach (var path in new[] { "session.to_go_laps", "session.total_laps", "fuel.short_laps", "fuel.spare_laps", "fuel.add_l", "ahead.gap_trend", "me.stops", "me.net_place", "stop.call", "ahead.catch_from_laps", "me.nobody_behind" }) Assert.False(sheet.Has(path), path);
+        Assert.Equal("by best lap", sheet.Text("session.places_and_gaps"));
         Assert.True(sheet.Has("me.best_lap_time"));
         // The gap to the next car is how much quicker his best lap is, not a distance.
         if (sheet.Find("ahead.gap_s") is { } gap) Assert.InRange(gap.Value, 0, 8);

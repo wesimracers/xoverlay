@@ -232,7 +232,24 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("No rain in the forecast.", Say("answer.forecast"));
         // Ten minutes of dry weather say nothing about the whole race.
         Race.Weather.Take([new RainPoint(now, now + 600, 0.1f, 0, false)]);
+        Assert.Equal("As far as I can see, the chance of rain is about ten percent at most.", Say("answer.forecast"));
+        Race.Weather.Take([new RainPoint(now - 900, now - 1, 0.9f, 0, false)]);
         Assert.Equal("I don't have a forecast.", Say("answer.forecast"));
+    }
+
+    /// <summary>"How long will it rain?" The brain must not have to read that out of a list, and without a brain there is a forecast too.</summary>
+    [Fact]
+    public void While_it_rains_he_says_how_long()
+    {
+        var play = new FactsRace(DemoScript.RainBegins with { Field = [(DemoScript.Gtp, 3)], Player = 1 }).To(1740).To(1800, 0.1);
+        var now = play.Frame.SessionTime;
+        string? Say() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.forecast", play.For("answer.forecast"))?.Text;
+        Assert.Equal("I don't have a forecast.", Say());
+        play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true), new RainPoint(now + 600, now + 1500, 0.6f, 0.1f, true), new RainPoint(now + 1500, now + 5000, 0.1f, 0, true)]);
+        Assert.Equal("I think the rain goes on for twenty-five minutes.", Say());
+        Assert.False(play.Whole().Has("weather.rain_in_min"));
+        play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true)]);
+        Assert.Equal("It's raining, and the forecast shows no end of it.", Say());
     }
 
     [Fact]

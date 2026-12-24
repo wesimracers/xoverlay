@@ -221,7 +221,7 @@ pt-BR any  Tanto faz parar da {stop.from_lap} até a {stop.to_lap}.
 pt-PT any  Tanto faz parar da {stop.from_lap} até à {stop.to_lap}.
 es    any  Da igual parar de la {stop.from_lap} a la {stop.to_lap}.
 
-[box.clean-air] 0 stop.call=box stop.air=clean
+[box.clean-air] 0 stop.call=box stop.now_air=clean
 en    any  Box this lap. Clean air.
 pt-BR any  Box nesta volta. Ar limpo.
 pt-PT any  Box nesta volta. Ar limpo.
