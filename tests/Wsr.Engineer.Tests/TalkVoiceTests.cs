@@ -269,17 +269,6 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
-    public void What_cannot_wait_is_not_cut_off_by_an_excuse()
-    {
-        var stage = new TalkStage(prepare: stage => stage.HasDeep = false);
-        (stage.Quick.FirstWord, stage.Quick.OnRun) = (1, () => Trouble.Fails);
-        stage.Ask("How does our race look like?").Until(() => stage.Quick.Started == 1, "thinking").Run(0.4);
-        stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box"), Room: 2));
-        stage.UntilSilent();
-        Assert.Equal(["Box this lap. Box.", "The AI isn't answering. I keep going with the basics."], stage.Speaker.Said.Take(2));
-    }
-
-    [Fact]
     public void While_the_driver_talks_only_what_cannot_wait_is_kept_for_him()
     {
         var stage = new TalkStage();

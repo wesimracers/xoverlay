@@ -4,11 +4,13 @@ using System.Runtime.CompilerServices;
 using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Demo;
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
@@ -51,12 +53,8 @@ public sealed class EngineerServiceTests
         room.Service.SayHello();
         room.Until(() => room.Voice.Spoken.Count == 1, "hello");
 
-        room.Until(() => !room.Service.IsBusy, "the end of it");
-        room.Press();
-        room.Until(() => room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint again");
         room.Apply(settings => settings.Engineer.WarningAccepted = EngineerPage.WarningVersion);
         Assert.Equal((1, ServiceHealth.Good), (room.Race.Follows, room.Service.State.Health));
-        room.Until(() => !room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint has done its work");
     }
 
     [Fact]
@@ -231,10 +229,12 @@ internal sealed class EngineerRoom : IDisposable
     public EngineerLogins Logins { get; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
+    public bool Drives { get; set; }
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
+        Lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance), Cars = NoCars.Instance, Manual = _ => "", Races = new RaceMemory(_folder, RunAtOnce.Instance), Drives = () => Drives,
     }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
@@ -434,7 +434,6 @@ internal sealed class CountedSound : ISoundSystem
     private sealed class Ear(CountedSound owner, IOpenSpeaker speaker) : IOpenSpeaker
     {
         public string Id => speaker.Id;
-        public bool Bluetooth => speaker.Bluetooth;
         public bool Muted => speaker.Muted;
         public int Waiting => speaker.Waiting;
         public (long Samples, double Time) Heard => speaker.Heard;

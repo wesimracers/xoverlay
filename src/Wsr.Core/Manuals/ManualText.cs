@@ -5,7 +5,8 @@ namespace Wsr.Core.Manuals;
 
 /// <summary>What a manual says about one thing.</summary>
 /// <param name="Title">Its chapter and heading, as the manual writes them: "FRONT CORNERS, RIDE HEIGHT".</param>
-public sealed record ManualSection(string Title, string Text);
+/// <param name="Page">Of the PDF, from 1: where the heading stands.</param>
+public sealed record ManualSection(string Title, string Text, int Page = 0);
 
 /// <summary>Finds the descriptions of the settings in the text of a manual, and which numbers a new version has changed.</summary>
 public static class ManualText
@@ -20,8 +21,8 @@ public static class ManualText
     public static List<ManualSection> Sections(string text)
     {
         var sections = new List<ManualSection>();
-        var (part, chapter, title, body) = ("", "", "", new StringBuilder());
-        foreach (var line in text.Split('\n', '\f'))
+        var (part, chapter, title, body, page) = ("", "", "", new StringBuilder(), 0);
+        foreach (var (number, line) in text.Split('\f').Index().SelectMany(sheet => sheet.Item.Split('\n').Select(line => (sheet.Index + 1, line))))
         {
             // At the bottom of each page stands "ACURA ARX-06 GTP | USER MANUAL", in the table of contents "Dampers » 17".
             if (line.Length == 0 || line.Contains('»') || line.Contains("USER MANUAL", StringComparison.Ordinal)) continue;
@@ -37,7 +38,7 @@ public static class ManualText
             {
                 if (body.Length == 0) chapter = title;
                 Finish();
-                title = line.TrimEnd(':');
+                (title, page) = (line.TrimEnd(':'), number);
             }
         }
         Finish();
@@ -45,10 +46,42 @@ public static class ManualText
 
         void Finish()
         {
-            if (body.Length > 0 && title.Length > 0) sections.Add(new ManualSection(chapter.Length > 0 ? $"{chapter}, {title}" : title, body.ToString().TrimEnd()));
+            if (body.Length > 0 && title.Length > 0) sections.Add(new ManualSection(chapter.Length > 0 ? $"{chapter}, {title}" : title, body.ToString().TrimEnd(), page));
             body.Clear();
         }
     }
+
+    /// <summary>Words that the manuals and the drivers use for the same thing. The first is the one that is looked for.</summary>
+    private static readonly string[][] SameThing =
+    [
+        ["heave", "third", "3rd"], ["arb", "farb", "rarb", "anti-roll", "antiroll", "sway"], ["damper", "shock", "damping"], ["compression", "comp", "bump"], ["low", "ls", "slow"], ["high", "hs", "fast"], ["bumpstop", "packer"],
+        ["differential", "diff"], ["bias", "balance"], ["traction", "tc"], ["wing", "spoiler", "aerofoil"], ["toe", "toe-in", "toe-out"], ["pressure", "pressures"], ["tyre", "tire", "tyres", "tires"],
+    ];
+
+    /// <summary>The sections that are about this, the best first. Empty when none is.</summary>
+    /// <param name="about">In English, as the manuals are: "third spring".</param>
+    /// <returns>With each: whether its heading names all of it. Otherwise it is only near.</returns>
+    public static List<(ManualSection Section, bool IsNamed)> Find(string text, string about, int most = 2)
+    {
+        var asked = WordsIn(about, Empty).Where(word => word.Length > 1).ToHashSet();
+        // "The front bar" is the anti-roll bar, and the manuals call it ARB or FARB.
+        if (asked.Contains("bar") && !asked.Overlaps(["torsion", "track"]) && asked.Remove("bar")) asked.Add("arb");
+        if (asked.Count == 0) return [];
+        return [.. Sections(text).Select(section =>
+        {
+            var (title, body) = (WordsIn(section.Title, []).ToHashSet(), WordsIn(section.Text, []).ToHashSet());
+            var inTitle = asked.Count(title.Contains);
+            return (Section: section, InTitle: inTitle, Score: (3 * inTitle) + asked.Count(body.Contains), All: asked.All(word => title.Contains(word) || body.Contains(word)));
+        }).Where(found => found.InTitle > 0 || found.All).OrderByDescending(found => found.Score).ThenByDescending(found => found.All).Take(most).Select(found => (found.Section, found.InTitle == asked.Count))];
+    }
+
+    /// <summary>Words of a question that name nothing.</summary>
+    private static readonly string[] Empty = ["the", "what", "does", "say", "says", "about", "manual", "of", "in", "on", "is", "to", "my", "car", "and", "for", "how", "do", "it", "speed"];
+
+    /// <summary>In small letters, one of a kind for each thing, without the s of the plural.</summary>
+    private static IEnumerable<string> WordsIn(string text, string[] without) => text.ToLowerInvariant().Replace("bump stop", "bumpstop", StringComparison.Ordinal).Replace("bump rubber", "bumpstop", StringComparison.Ordinal)
+        .Split([' ', ',', '.', ';', ':', '(', ')', '/', '?', '!', '"', '\''], StringSplitOptions.RemoveEmptyEntries).Except(without).Select(word =>
+            SameThing.FirstOrDefault(same => same.Contains(word) || same.Contains(word.TrimEnd('s')))?[0] ?? (word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) ? word[..^1] : word));
 
     /// <summary>What another version of the same manual has changed in its numbers, one plain line for each setting.</summary>
     public static List<string> Changes(string before, string now)

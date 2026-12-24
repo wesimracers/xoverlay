@@ -1,0 +1,47 @@
+using System.Globalization;
+using Wsr.Core.Setup;
+using Wsr.Engineer.Garage;
+using Wsr.Engineer.Tests.Words;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Tests.GarageTests;
+
+public sealed class GarageWordsTests
+{
+    [Fact]
+    public void What_a_driver_says_in_the_garage_is_understood_in_all_languages()
+    {
+        var wrong = new List<string>();
+        foreach (var line in Picture.Lines("said.txt"))
+            if (Text(GarageWords.Read(line[1], Languages.Parse(line[0]))) is var heard && heard != line[2]) wrong.Add($"{line[0]} \"{line[1]}\" is {line[2]}, not {heard}");
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    [Theory]
+    [InlineData("How far ahead is the leader?")]
+    [InlineData("Is it going to rain?")]
+    [InlineData("How much fuel do I need to add for thirty laps?")]
+    [InlineData("")]
+    public void What_has_nothing_to_do_with_the_garage_is_left_to_others(string said) => Assert.True(GarageWords.Read(said, Language.English) is null or { Complaint: Feeling.Good, Has: 0 });
+
+    /// <summary>In the order of the file: numbers, complaint and place, then the answers.</summary>
+    private static string Text(GarageWords? words)
+    {
+        if (words is null) return "nothing understood";
+        List<string> parts = [];
+        if (!float.IsNaN(words.Minutes)) parts.Add($"{words.Minutes.ToString("0.#", CultureInfo.InvariantCulture)} min");
+        if (!float.IsNaN(words.Bare)) parts.Add($"bare {words.Bare:0}");
+        if (words.Complaint != Feeling.Good) parts.Add($"{(words.Denies ? "not " : "")}{words.Complaint} {words.Where}");
+        else if (words.Where != FeelingPhase.Everywhere) parts.Add(words.Where.ToString());
+        foreach (var says in new[] { Says.Nothing, Says.Before, Says.After, Says.Yes, Says.Better, Says.Same, Says.Worse, Says.Unsure, Says.Keep, Says.Repeat, Says.Back, Says.Done, Says.Enough, Says.Skip, Says.Quick, Says.Thorough, Says.Own, Says.Bought, Says.Default, Says.Test, Says.Compare, Says.Stop, Says.Next, Says.Helped, Says.Race, Says.Manual, Says.Try })
+            if (words.Any(says)) parts.Add(says.ToString().ToLowerInvariant());
+        if (words.Turn > 0) parts.Add($"turn {words.Turn}");
+        if (words.Gear > 0) parts.Add($"gear {words.Gear}");
+        if (!float.IsNaN(words.Metres)) parts.Add($"{words.Metres:0} m");
+        if (words.Any(Says.Later) && !float.IsNaN(words.Metres)) parts.Add("later");
+        if (words.Any(Says.No)) parts.Add("no");
+        if (words.Any(Says.Question)) parts.Add("question");
+        if (words.Strength != 2) parts.Add(words.Strength == 1 ? "a little" : "a lot");
+        return string.Join(", ", parts);
+    }
+}

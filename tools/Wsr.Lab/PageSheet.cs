@@ -5,7 +5,6 @@ using Wsr.Core.Guard;
 using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
-using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -124,17 +123,6 @@ internal static class PageSheet
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("car", at => Open(at, "Setup").Click("Car")),
-        ("target", at => Open(at, "Target lap")),
-        ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
-        ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
-        ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
-        ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
-        ("target-none", at => Open(at, "Target lap", app =>
-        {
-            app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs into ROA." });
-            app.Extras.Insert(0, TargetPages.Watch(laps: 0, target: false));
-        })),
-        ("target-first", at => Open(at, "Target lap", app => app.Extras.InsertRange(0, [new StandInLaps(), new TargetWatch()]))),
         ("car-settings", at => Open(at, "Setup").Click("Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
         ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
         ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
@@ -212,13 +200,6 @@ internal static class PageSheet
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
         foreach (var race in races) memory.History.Add(race);
         app.Extras.Insert(0, memory);
-    });
-
-    /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
-    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Open(at, "Target lap", app =>
-    {
-        var watch = TargetPages.Watch(laps, target.Bought);
-        app.Extras.InsertRange(0, [TargetPages.Found(watch, target), watch]);
     });
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)

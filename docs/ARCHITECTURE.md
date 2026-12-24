@@ -57,7 +57,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
-| Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
@@ -84,7 +84,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time) and `voice/` (the engineer's sentences that cannot wait, in the chosen voice). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`. Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -112,14 +112,6 @@ A hitch of the game is noted together with what this app did in that second. A s
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
 
-## The target lap
-
-- `race.Target` (`TargetBoard`) holds the lap to drive against. It compares at the same place of the road, corner by corner, and knows when the next braking or throttle point comes. Graph, sound and page take the braking points of a lap from one list, `TargetBraking.In`.
-- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment.
-- A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else.
-- iRacing's folders are only read, and every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
-- `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.
-
 ## Settings pages
 
 - One way for one thing: `RowButton` and `RowRemove` for a row with a button or a bin, `Chips` for several answers, `PageSwitch` for a page that can be switched off, `WhenRows` for "when it comes by itself".
@@ -139,6 +131,5 @@ A hitch of the game is noted together with what this app did in that second. A s
 - It speaks after corners, never over braking, short sentences, and prefers silence.
 - Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.
 - What goes wrong with a service ends in one short honest sentence, the reason on the card, and the answer that this PC knows itself.
-- One evening, one voice: what cannot wait ("go", "box this lap") is made once and kept, what can be foreseen becomes a clip, the rest streams over the line. Only what would come too late is said by Windows.
 - Switched off, nothing of it exists. Everything that lives is in `Host/EngineerShift.cs`, which comes and goes with the switch.
 - To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took.

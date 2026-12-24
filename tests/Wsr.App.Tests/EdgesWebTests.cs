@@ -25,22 +25,6 @@ public sealed class EdgesWebTests : WebContract
         });
         Assert.Equal((503, ""), await Assert.ThrowsAsync<WebFault>(() => Web.ConnectAsync(silent.Address("ws"), [], Limit)) is var other ? (other.Status, other.Answer) : default);
     }
-}
-
-/// <summary>Counts the memory of the whole process, so nothing else may run.</summary>
-[Collection(Alone.Name)]
-public sealed class EdgesWebMemoryTests : IDisposable
-{
-    private readonly WinHttpWeb _web = new() { LivePatience = LiveSocket.Patience };
-    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(60));
-
-    private CancellationToken Limit => _limit.Token;
-
-    public void Dispose()
-    {
-        _web.Dispose();
-        _limit.Dispose();
-    }
 
     [Fact]
     public async Task Two_hundred_calls_of_every_kind_leave_nothing_behind()
@@ -61,8 +45,8 @@ public sealed class EdgesWebMemoryTests : IDisposable
         await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
         var before = GC.GetTotalMemory(forceFullCollection: true);
         for (var round = 0; round < 10; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
-        // Windows reports the end of a handle a moment after it was closed, on a busy machine seconds later. Each one that stayed would hold at least 8 KB.
-        for (var wait = 0; wait < 500 && GC.GetTotalMemory(forceFullCollection: true) - before > 250_000; wait++) await Task.Delay(20);
+        // Windows reports the end of a handle a moment after it was closed. Each one that stayed would hold at least 8 KB.
+        for (var wait = 0; wait < 50 && GC.GetTotalMemory(forceFullCollection: true) - before > 250_000; wait++) await Task.Delay(20);
         Assert.InRange(GC.GetTotalMemory(forceFullCollection: true) - before, long.MinValue, 250_000);
 
         async Task Call(int number)
@@ -71,15 +55,15 @@ public sealed class EdgesWebMemoryTests : IDisposable
             switch (number % 4)
             {
                 case 0:
-                    using (var whole = await _web.SendAsync(WebCall.Get(server.Address("http")), Limit)) Assert.Equal(20_000, (await whole.ReadAllAsync(Limit)).Length);
+                    using (var whole = await Web.SendAsync(WebCall.Get(server.Address("http")), Limit)) Assert.Equal(20_000, (await whole.ReadAllAsync(Limit)).Length);
                     break;
                 case 1:
-                    using (await _web.SendAsync(WebCall.Get(server.Address("http")), Limit)) break;
+                    using (await Web.SendAsync(WebCall.Get(server.Address("http")), Limit)) break;
                 case 2:
                     stop.CancelAfter(number % 3);
                     try
                     {
-                        using var stopped = await _web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
+                        using var stopped = await Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
                         await stopped.ReadAllAsync(stop.Token);
                     }
                     catch (OperationCanceledException)
@@ -89,7 +73,7 @@ public sealed class EdgesWebMemoryTests : IDisposable
                     break;
                 default:
                     var watch = Stopwatch.StartNew();
-                    await using (var live = await _web.ConnectAsync(server.Address("ws"), [], Limit))
+                    await using (var live = await Web.ConnectAsync(server.Address("ws"), [], Limit))
                     {
                         // Otherwise the second try would hide that the first one got stuck.
                         Assert.True(watch.Elapsed < LiveSocket.Patience, $"opened after {watch.Elapsed}");
