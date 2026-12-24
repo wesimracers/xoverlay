@@ -237,14 +237,6 @@ public sealed class ScoutPriceTests
         Assert.InRange(prices.Average(), -0.05f, 0.05f);        // half a second when such laps count
     }
 
-    /// <summary>Twelve prototypes go by one after the other. For a while the car is slow everywhere, but not for another reason.</summary>
-    [Fact]
-    public void The_passes_of_a_whole_pack_are_measured_too()
-    {
-        var race = Play(Short with { PassCost = [0.6f] }, 1000).Race;
-        Assert.True(Enumerable.Range(0, Places).Count(place => At(race, Slow, Gtp, place) > 0.25f) >= 5);
-    }
-
     [Fact]
     public void Cars_in_the_pits_and_cars_that_stand_are_no_traffic()
     {

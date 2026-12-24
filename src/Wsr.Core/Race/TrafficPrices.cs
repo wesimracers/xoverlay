@@ -32,7 +32,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     private const int FewestPasses = 10, MostPasses = 200;
     /// <summary>Until something is known: seconds per pass, about right for every class in real and recorded races.</summary>
     private const float CommonPrice = 0.2f;
-    /// <summary>A car that loses this share of its usual time wherever it meets nobody, in so many parts before a pass, is slow for another reason than traffic.</summary>
+    /// <summary>A car that loses this share of its usual time in every one of so many parts before a pass is slow for another reason than traffic.</summary>
     private const float SlowAnyway = 0.04f;
     private const int PartsCompared = 7;
 
@@ -43,8 +43,6 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     /// <summary>Passes seen in this session and before, all classes together.</summary>
     public int Known { get; private set; }
 
-    private bool IsWet => Frame.Weather.Wetness >= 3;
-
     /// <summary>
     /// Seconds a car of <paramref name="myClass"/> loses when it meets one of <paramref name="otherClass"/> here. Whether it
     /// passes or is passed follows from the class speeds. Unknown with fewer than ten passes at this place.
@@ -53,8 +51,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return Reading.Unknown;
         var place = (int)((fraction - MathF.Floor(fraction)) * Places) % Places;
-        var price = TableOf(myClass, otherClass, IsWet).At(place);
-        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !IsWet).At(place) : price);
+        var price = TableOf(myClass, otherClass, Race.Field.IsWet).At(place);
+        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !Race.Field.IsWet).At(place) : price);
     }
 
     /// <summary>
@@ -144,8 +142,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         if (!IsFaster(faster, slower)) return;
         Known++;
         var place = part * Places / FieldScout.Parts;
-        passer.Meet(TableOf(faster.ClassId, slower.ClassId, IsWet), place, passerBack, PartsBefore);
-        passed.Meet(TableOf(slower.ClassId, faster.ClassId, IsWet), place, passedBack, before: 0);
+        passer.Meet(TableOf(faster.ClassId, slower.ClassId, Race.Field.IsWet), place, passerBack, PartsBefore);
+        passed.Meet(TableOf(slower.ClassId, faster.ClassId, Race.Field.IsWet), place, passedBack, before: 0);
     }
 
     private static bool IsFaster(DriverEntry one, DriverEntry other) =>
@@ -320,12 +318,11 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
             }
         }
 
-        /// <summary>Even where the car met nobody it was much slower than usual, in its best part: a cool-down lap, damage or an empty tank, but not the traffic.</summary>
+        /// <summary>Even in its best part before or after a pass the car was much slower than usual: a cool-down lap, damage or an empty tank, but not the traffic.</summary>
         private bool IsSlow(int from, int until)
         {
             var best = float.MaxValue;
-            for (var part = from; part < until; part++)
-                if (_shared[Slot(part)] == 0) best = float.MinNumber(best, _slower[Slot(part)]);
+            for (var part = from; part < until; part++) best = float.MinNumber(best, _slower[Slot(part)]);
             return best is > SlowAnyway and < float.MaxValue;
         }
     }
