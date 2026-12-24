@@ -104,9 +104,15 @@ public abstract partial class EngineReader : IGameReader
     public ReadResult Read(Frame frame)
     {
         if (!TryOpen()) return ReadResult.Nothing;
-        var clock = Raw.Double(SessionTable, SessionAt.Clock);
-        if (!clock.Equals(_clock))
+        if (!Raw.Double(SessionTable, SessionAt.Clock).Equals(_clock))
         {
+            if (!TryCopy(SessionTable, _session)) return ReadResult.Nothing;
+            if (Raw.Int(_session, SessionAt.Cars) == 0 || Raw.Text(_session, SessionAt.TrackName, 64).IsEmpty)
+            {
+                // In the menus the tables are empty. The memory is let go: the game could end there without anybody noticing.
+                Close();
+                return ReadResult.NoGame;
+            }
             if (!TakeTiming()) return ReadResult.Nothing;
         }
         else if (!TakeMine())
@@ -151,11 +157,7 @@ public abstract partial class EngineReader : IGameReader
 
     private bool TakeTiming()
     {
-        if (!TryCopy(SessionTable, _session)) return false;
-        var (count, clock) = (Raw.Int(_session, SessionAt.Cars), Raw.Double(_session, SessionAt.Clock));
-        var length = Raw.Double(_session, SessionAt.TrackLength);
-        // In the menu the tables are empty.
-        if (count == 0 || Raw.Text(_session, SessionAt.TrackName, 64).IsEmpty || length == 0) return false;
+        var (count, clock, length) = (Raw.Int(_session, SessionAt.Cars), Raw.Double(_session, SessionAt.Clock), Raw.Double(_session, SessionAt.TrackLength));
         if (count < 0 || count * RowAt.Bytes > TimingTable.Length || !(length is > 100 and < 100_000) || !double.IsFinite(clock) || _session[SessionAt.Phase] > 9)
         {
             if (++_strange == StrangeReadings) Problem = UnknownForm;
@@ -274,6 +276,8 @@ public abstract partial class EngineReader : IGameReader
         frame.Weather = _weather;
         for (var i = 0; i < _reportCount; i++) frame.Report(_reports[i]);
         _reportCount = 0;
+        // The garage cover for streams relies on it: also while nobody knows which car is ours.
+        frame.Player.GarageScreenVisible = !_driving && _ownControl != InReplay;
         if (_me >= 0) FillPlayer(frame, now);
         (frame.Phase, frame.Flags) = (PhaseNow(), FlagsNow(frame));
         frame.PitsOpen = _session[SessionAt.Yellow] != 2;

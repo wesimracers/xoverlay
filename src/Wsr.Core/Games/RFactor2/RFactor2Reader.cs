@@ -52,7 +52,6 @@ public sealed class RFactor2Reader : EngineReader
     {
         if (_timing.IsOpen && _instruments.IsOpen) return true;
         if (_now() < _nextLook) return false;
-        _nextLook = _now() + LookEverySeconds;
         if (_timing.TryOpen() && _instruments.TryOpen())
         {
             _rules.TryOpen();
@@ -61,6 +60,7 @@ public sealed class RFactor2Reader : EngineReader
             if (!whole) CloseMemory();
             return whole;
         }
+        _nextLook = _now() + LookEverySeconds;
         if (double.IsNaN(_waitingSince)) _waitingSince = _now();
         if (_now() - _waitingSince > SilentSeconds)
             Problem = "rFactor 2 needs a small free plugin to talk to us: put rFactor2SharedMemoryMapPlugin64.dll into its folder Bin64\\Plugins, "
@@ -72,7 +72,7 @@ public sealed class RFactor2Reader : EngineReader
     {
         base.Close();
         CloseMemory();
-        _waitingSince = double.NaN;
+        (_waitingSince, _nextLook) = (double.NaN, double.NegativeInfinity);
     }
 
     private void CloseMemory()

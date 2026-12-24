@@ -505,19 +505,33 @@ public sealed class LmuReaderTests
     }
 
     [Fact]
-    public void A_paused_game_and_the_menu_say_nothing()
+    public void A_paused_game_says_nothing_and_in_the_menus_there_is_no_game()
     {
         var game = Game(Me());
         game.Step();
         var clock = game.Frame.SessionTime;
         for (var i = 0; i < 5; i++) Assert.Equal(ReadResult.Nothing, game.Step(0));
         Assert.Equal(clock, game.Frame.SessionTime);        // the last reading stays as it was
+        var session = game.Frame.SessionId;
         game.Track = "";
-        Assert.Equal(ReadResult.Nothing, game.Step());
-        (game.Track, game.Length) = ("Circuit de la Sarthe", 5000);
-        game.Cars.Clear();
-        Assert.Equal(ReadResult.Nothing, game.Step());
-        Assert.Null(game.Reader.Problem);
+        for (var i = 0; i < 3; i++) Assert.Equal(ReadResult.NoGame, game.Step());
+        (game.Track, game.Clock) = ("Circuit de la Sarthe", clock + 20);
+        Assert.Equal((ReadResult.Fresh, session, null), (game.Step(), game.Frame.SessionId, game.Reader.Problem));
+    }
+
+    [Fact]
+    public void In_front_of_the_garage_screens_the_setup_can_be_seen_even_before_our_car_is_known()
+    {
+        var me = Me();
+        var game = Game(me, Rival());
+        game.Step();
+        Assert.False(game.Frame.Player.GarageScreenVisible);
+        (game.Driving, me.IsPlayer) = (false, false);
+        game.Step();
+        Assert.Equal((-1, true), (game.Frame.PlayerIndex, game.Frame.Player.GarageScreenVisible));
+        (me.IsPlayer, me.Control) = (true, 3);
+        game.Step();
+        Assert.Equal((true, false), (game.Frame.Player.InReplay, game.Frame.Player.GarageScreenVisible));
     }
 
     [Fact]

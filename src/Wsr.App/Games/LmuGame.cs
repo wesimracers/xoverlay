@@ -27,7 +27,8 @@ internal sealed class LmuGame : IAppService
         var names = new CarNames(knowledge);
         _page = new LmuPage(web, Now);
         _reader = new LmuReader(new LmuMemory(LmuReader.MemoryName), new LmuMemory(LmuReader.GateName), worker, Now, _page, names, cars);
-        Readers = [_reader, new RFactor2Reader(new LmuMemory(RFactor2Reader.InstrumentMemory), new LmuMemory(RFactor2Reader.TimingMemory), new LmuMemory(RFactor2Reader.RulesMemory), Now, cars)];
+        var (instruments, timing, rules) = (new LmuMemory(RFactor2Reader.InstrumentMemory), new LmuMemory(RFactor2Reader.TimingMemory), new LmuMemory(RFactor2Reader.RulesMemory));
+        Readers = [_reader, new RFactor2Reader(instruments, timing, rules, Now, cars)];
         Recordings = new LmuRecording(() => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value, names, worker);
     }
 
@@ -37,7 +38,8 @@ internal sealed class LmuGame : IAppService
 
     public string Name => "LMU's local page";
 
-    public ServiceState State => !_page.On ? ServiceState.Off : _page.State is { Length: > 0 } text ? new ServiceState(ServiceHealth.Good, text) : new ServiceState(ServiceHealth.Waiting, "Asks when you are in the garage.");
+    public ServiceState State => !_page.On ? ServiceState.Off : _page.State is { Length: > 0 } text ? new ServiceState(_page.Works ? ServiceHealth.Good : ServiceHealth.Attention, text)
+        : new ServiceState(ServiceHealth.Waiting, "Asks when you are in the garage.");
 
     public void Apply(AppSettings settings) => _page.On = settings.Race.LmuLocalPage;
 

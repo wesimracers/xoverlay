@@ -65,6 +65,7 @@ public sealed class LmuPageTests
         Assert.Equal([new RainPoint(100, 370, 0, 0, false), new RainPoint(370, 1270, 0.8f, 0.15f, false), new RainPoint(1270, 3700, 0, 0, false)], game.Reader.Info.Forecast);
         Assert.Equal((12f, 4.5f), (game.Reader.Info.PitTimes!.FourTyres, game.Reader.Info.PitTimes.TwoTyres));
         Assert.StartsWith("Forecast and pit times read at ", game.Page.State);
+        Assert.True(game.Page.Works);
     }
 
     [Theory]
@@ -96,7 +97,10 @@ public sealed class LmuPageTests
         game.Web.On(Weather, 200, WeekendAnswer(80, 80, 80, 80, 80)).On(Stops, 200, StopsAnswer);
         await Run(game, 30);
         Assert.Equal([new RainPoint(0, 3600, 0, 0, false)], game.Reader.Info.Forecast);
-        // In the race the driver goes straight to his car, and before the green flag nobody knows when it ends.
+        // The game loads the race for two minutes. Then the driver goes straight to his car, and before the green flag nobody knows when it ends.
+        game.Track = "";
+        for (var i = 0; i < 120; i++) game.Step(1);
+        game.Track = "Circuit de la Sarthe";
         (game.Session, game.Clock, game.End, game.Phase, game.Driving, game.Cars[0].LapStart) = (10, 0, int.MinValue, 3, true, -1);
         await Run(game, 30);
         Assert.Empty(game.Reader.Info.Forecast);
@@ -110,10 +114,16 @@ public sealed class LmuPageTests
         await Run(game, 30);
         Assert.Same(forecast, game.Reader.Info.Forecast);       // still the same one, so its age goes on counting
         Assert.Equal(2, game.Web.Calls.Count);
-        // Another track is another weekend.
+        // Another track is another weekend, and so is the same track an hour later.
         (game.Track, game.Clock) = ("Fuji Speedway", 0);
         await Run(game, 5);
         Assert.Empty(game.Reader.Info.Forecast);
+        Assert.Null(game.Reader.Info.PitTimes);
+        game.Web.On(Weather, 200, WeekendAnswer(0, 0, 0, 0, 0)).On(Stops, 200, StopsAnswer);
+        await Run(game, 30);
+        Assert.NotNull(game.Reader.Info.PitTimes);
+        (game.Now, game.Session, game.Clock) = (game.Now + 3600, 11, 0);
+        game.Step();
         Assert.Null(game.Reader.Info.PitTimes);
     }
 
@@ -156,7 +166,7 @@ public sealed class LmuPageTests
         Assert.Equal(2, game.Web.Calls.Count);
         Assert.Empty(game.Reader.Info.Forecast);
         Assert.Null(game.Reader.Info.PitTimes);
-        Assert.Equal("LMU gave no forecast and no pit times.", game.Page.State);
+        Assert.Equal(("LMU gave no forecast and no pit times.", false), (game.Page.State, game.Page.Works));
     }
 
     [Fact]
@@ -170,6 +180,7 @@ public sealed class LmuPageTests
         Assert.False(first.IsCompleted);                // the game was read twenty times meanwhile
         await Run(game, 40);
         Assert.Contains("too slow", game.Page.State);
+        Assert.False(game.Page.Works);
         (game.Session, game.Clock) = (11, 0);
         await Run(game, 40);
         Assert.Equal(2, game.Web.Calls.Count);

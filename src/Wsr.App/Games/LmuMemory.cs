@@ -26,6 +26,7 @@ internal sealed partial class LmuMemory(string name) : IGameMemory
     {
         get
         {
+            if (IsOpen && _alarm == 0) _alarm = CreateWaitableTimer(0, 0, HighResolution, AllAccess);
             if (_alarm == 0) return 0;
             var now = Stopwatch.GetTimestamp();
             _next = Math.Max(now + (Stopwatch.Frequency / 1000), _next + (long)(Stopwatch.Frequency / Rate));
@@ -35,12 +36,7 @@ internal sealed partial class LmuMemory(string name) : IGameMemory
         }
     }
 
-    public bool TryOpen()
-    {
-        if (!_memory.TryOpen()) return false;
-        if (_alarm == 0) _alarm = CreateWaitableTimer(0, 0, HighResolution, AllAccess);
-        return true;
-    }
+    public bool TryOpen() => _memory.TryOpen();
 
     public void Close()
     {

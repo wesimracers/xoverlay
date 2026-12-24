@@ -21,7 +21,7 @@ public sealed partial class LmuMemoryTests
         using (var view = shared.CreateViewAccessor()) view.Write(4999, (byte)7);
         Assert.True(memory.TryOpen());
         Assert.Equal(7, memory.Bytes[4999]);
-        WaitForSingleObject(memory.NewsEvent, 100);
+        Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < 60; i++) Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
         Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0.9, 1.6);

@@ -12,6 +12,8 @@ public abstract partial class EngineReader
     private const float NearMetres = 40;
     /// <summary>What the game says about a stop: asked for, driving to the box, the crew works, and leaving it.</summary>
     private const byte Asked = 1, AtWork = 3, Leaving = 4;
+    /// <summary>Who drives a car: nobody, the driver at this PC, or a replay.</summary>
+    private const int Nobody = -1, Driver = 0, InReplay = 3;
     private readonly int[] _order = new int[Frame.MaxCars];
     private readonly int[] _limitVotes = new int[128];
     private double _greenAt = double.NaN;
@@ -21,7 +23,7 @@ public abstract partial class EngineReader
 
     private void TakeCars(ReadOnlySpan<byte> rows)
     {
-        _me = -1;
+        (_me, _ownControl) = (-1, Nobody);
         _grid.Begin();
         _neighbours.Clear();
         for (var at = 0; at < rows.Length; at += RowAt.Bytes)
@@ -243,10 +245,9 @@ public abstract partial class EngineReader
     {
         var player = frame.Player;
         ref var me = ref frame.PlayerCar;
-        player.InReplay = _ownControl == 3;
-        player.Driving = _driving && _ownControl == 0;
+        player.InReplay = _ownControl == InReplay;
+        player.Driving = _driving && _ownControl == Driver;
         player.InGarage = me.Spot == TrackSpot.NotInWorld;
-        player.GarageScreenVisible = !_driving && _ownControl != 3;
         if (!me.InWorld || !_hasMine) return;
         _own.Read(_mine, player, now, Sim == Sim.LeMansUltimate);
         FillMore(frame, _grid[_me], _mine);

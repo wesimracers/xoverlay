@@ -20,6 +20,8 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     private const int QuestionsPerSession = 2, LargestAnswer = 256 * 1024, SlowAnswersAllowed = 2;
     /// <summary>While a session loads the page does not answer, or not yet with the right numbers.</summary>
     private const double SettleSeconds = 10, GarageSeconds = 2, Pause = 1, Slow = 0.5;
+    /// <summary>Between two sessions the game shows menus and loads. After a longer break it is another evening.</summary>
+    private const double LongestBreak = 600;
     private static readonly string[] Points = ["START", "NODE_25", "NODE_50", "NODE_75", "FINISH"];
 
     private readonly WeatherPlan?[] _plans = new WeatherPlan?[3];
@@ -28,8 +30,8 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     private Task<Answer>? _question;
     private int _left, _slow, _session;
     private bool _askedWeather, _askedStops;
-    private double _since, _garageSince = double.NaN, _next;
-    private volatile bool _on;
+    private double _since, _garageSince = double.NaN, _next, _lastLook = double.NegativeInfinity;
+    private volatile bool _on, _works;
     private volatile string _state = "";
 
     /// <summary>An answer that takes longer is no answer.</summary>
@@ -48,24 +50,23 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     /// <summary>One sentence for the settings, empty while there is nothing to say. Any thread.</summary>
     public string State => _state;
 
+    /// <summary>It has answered with something useful. Any thread.</summary>
+    public bool Works => _works;
+
     /// <summary>For the session that is running. The warm-up has none.</summary>
     internal WeatherPlan? Plan { get; private set; }
 
     /// <summary>For the player's car.</summary>
     internal PitTimes? Stops { get; private set; }
 
-    /// <summary>The game has closed: what it said is worth nothing for the next weekend.</summary>
-    internal void Forget()
-    {
-        Array.Clear(_plans);
-        _stops = null;
-        (_left, _garageSince) = (0, double.NaN);
-    }
-
     /// <summary>The plan is fixed for a whole weekend: what was read in practice serves the race too, and nothing is asked twice.</summary>
     internal void Begin(bool sameEvent)
     {
-        if (!sameEvent) Forget();
+        if (!sameEvent || now() - _lastLook > LongestBreak)
+        {
+            Array.Clear(_plans);
+            _stops = null;
+        }
         _session++;
         (_left, _askedWeather, _askedStops, _since, _garageSince) = (QuestionsPerSession, false, false, now(), double.NaN);
     }
@@ -75,6 +76,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     /// <param name="inGarage">The driver looks at the garage screens and the car stands.</param>
     internal bool Look(int part, bool inGarage, string car)
     {
+        _lastLook = now();
         if (_question is { IsCompleted: true }) Take(part, car);
         _garageSince = !inGarage ? double.NaN : double.IsNaN(_garageSince) ? now() : _garageSince;
         if (_on && _question is null && _left > 0 && _slow < SlowAnswersAllowed && now() - _garageSince > GarageSeconds && now() > Math.Max(_since + SettleSeconds, _next))
@@ -113,8 +115,9 @@ public sealed class LmuPage(IWeb web, Func<double> now)
             if (answer.Weekend is { } weekend) weekend.CopyTo(_plans, 0);
             if (part >= 0) _plans[part] ??= answer.Plan;
             if (answer.Stops is { } stops) (_stops, _stopsOf) = (stops, car);
-            var hasPlan = _plans[part < 0 ? Race : part] is not null;
-            _state = (hasPlan, _stops is not null) switch
+            var (hasPlan, hasTimes) = (_plans[part < 0 ? Race : part] is not null, _stops is not null);
+            _works = hasPlan || hasTimes;
+            _state = (hasPlan, hasTimes) switch
             {
                 (true, true) => $"Forecast and pit times read at {DateTime.Now:HH:mm}.",
                 (true, false) => $"Forecast read at {DateTime.Now:HH:mm}, no pit times.",
@@ -124,7 +127,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
         }
         if (_slow < SlowAnswersAllowed) return;
         Log.Warn("LMU's page answers too slowly and is left alone until the next start");
-        _state = "LMU was too slow. Off until the next start.";
+        (_works, _state) = (false, "LMU was too slow. Off until the next start.");
     }
 
     /// <param name="Seconds">How long the page took.</param>

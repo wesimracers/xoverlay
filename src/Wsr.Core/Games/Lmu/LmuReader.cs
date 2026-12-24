@@ -68,13 +68,13 @@ public sealed class LmuReader : EngineReader
     {
         if (_memory.IsOpen) return _memory.Bytes.Length >= Size;
         if (_now() < _nextLook) return false;
-        _nextLook = _now() + LookEverySeconds;
         if (_memory.TryOpen())
         {
             _gate.TryOpen();
             (_waitingSince, Problem) = (double.NaN, _memory.Bytes.Length >= Size ? null : UnknownForm);
             return Problem is null;
         }
+        _nextLook = _now() + LookEverySeconds;
         if (double.IsNaN(_waitingSince)) _waitingSince = _now();
         // While it starts the game has no memory to show either.
         if (_now() - _waitingSince > SilentSeconds) Problem = "Le Mans Ultimate runs, but it sends no data. In LMU, switch on Settings, Gameplay, Enable Plugins. Then start LMU again.";
@@ -86,9 +86,8 @@ public sealed class LmuReader : EngineReader
         base.Close();
         _memory.Close();
         _gate.Close();
-        _page?.Forget();
         _names?.Keep(Info.GameBuild);
-        (_waitingSince, _shutSince) = (double.NaN, double.NaN);
+        (_waitingSince, _shutSince, _nextLook) = (double.NaN, double.NaN, double.NegativeInfinity);
     }
 
     /// <summary>Read twice, twice the same, and nobody was at the lock: whole.</summary>
