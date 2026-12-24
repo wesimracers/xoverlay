@@ -164,13 +164,15 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         Outcome Ended() => written.Length > 0 ? Outcome.Answered : Outcome.Nothing;
     }
 
+    /// <summary>A look-up on its way, or a form, with what is wrong about it.</summary>
+    private readonly record struct Begun(ToolCall Call, string Complaint, Task<FactSheet>? Sheet);
+
     /// <summary>All look-ups of one round see the same moment of the race.</summary>
     /// <returns>The answers, and whether there was nothing but forms that were taken.</returns>
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
-        // Either the complaint about a form, or a look-up on its way.
         var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or PassOn
-            ? (Call: call, Complaint: Fill(call, race, inquiry), Sheet: (Task<FactSheet>?)null) : (call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
         {

@@ -49,9 +49,10 @@ public sealed class TalkRealTests
         var seconds = int.TryParse(Environment.GetEnvironmentVariable("WSR_REAL_SECONDS"), out var chosen) ? chosen : 5;
         var random = new Random(int.TryParse(Environment.GetEnvironmentVariable("WSR_FIRST"), out var seed) ? seed : 1);
         var faults = new ConcurrentQueue<string>();
+        // Other tests run at the same time and make faults of their own.
         void Read(string line)
         {
-            if (line.Contains(" error ", StringComparison.Ordinal)) faults.Enqueue(line);
+            if (line.Contains("engineer: ", StringComparison.Ordinal) && line.Contains(" error ", StringComparison.Ordinal)) faults.Enqueue(line);
         }
 
         Log.Written += Read;
