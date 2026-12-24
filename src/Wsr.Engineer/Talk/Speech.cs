@@ -102,9 +102,8 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         {
             var (words, from) = _parts[i];
             // The last words may still wait for a part of their sound.
-            var to = i + 1 < _parts.Count ? _parts[i + 1].From : Complete && Owed == 0 ? _end : Max(_end, from + TimeSpan.FromSeconds(time.Seconds(words)));
-            var each = words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            text.AppendJoin(' ', each.Take((int)(each.Length * Math.Clamp((heard - from) / Max(to - from, TimeSpan.FromMilliseconds(1)), 0, 1)))).Append(' ');
+            var to = i + 1 < _parts.Count ? _parts[i + 1].From : Owed == 0 ? _end : Max(_end, from + TimeSpan.FromSeconds(time.Seconds(words)));
+            text.Append(Beginning(words, (heard - from) / Max(to - from, TimeSpan.FromMilliseconds(1)))).Append(' ');
         }
         return text.ToString().Trim();
     }
@@ -117,11 +116,11 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         _stop.Cancel();
     }
 
-    // What a live voice says it has said. It is not bound to our words, so somebody has to look.
+    // What the voice on the line was given, and what it says it has said. A live one is not bound to our words, so somebody has to look.
+
+    public List<string> Given { get; } = [];
 
     public void Said(string words) => _said.Append(words);
-
-    public bool HasSaid => _said.Length > 0;
 
     /// <summary>The sentences the voice has not brought to their end.</summary>
     public IReadOnlyList<string> Unsaid()
@@ -130,16 +129,33 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         // Most voices tell a whole sentence with its first sound: when little of it has come, it broke off. A live one tells word by word.
         if (said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && (_end - last.From).TotalSeconds < 0.6 * time.Seconds(last.Words)) said--;
         var ends = 0;
-        return [.. Sentences.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
+        return [.. Given.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
+    }
+
+    /// <summary>The line has let us down. Whatever it told of a sentence, only this much of it was to be heard.</summary>
+    /// <returns>What somebody else has to say.</returns>
+    public IReadOnlyList<string> BreakOff()
+    {
+        var rest = Unsaid();
+        if (rest.Count > 0 && _parts is [.., var last]) _parts[^1] = last with { Words = Beginning(last.Words, (_end - last.From).TotalSeconds / Math.Max(time.Seconds(last.Words), 0.1)) + " " };
+        (Line, Owed) = (null, 0);
+        return rest;
     }
 
     /// <summary>The sentences in which a live voice has said another number or turned the sense around. Other words for the same are fine.</summary>
     public IReadOnlyList<string> SaidWrong(Language language)
     {
-        var (given, said) = (Split(Text), Split(_said.ToString()));
-        if (ClipCheck.Compare(Text, _said.ToString(), language, wording: false) is null) return [];
+        var text = string.Join(' ', Given);
+        if (ClipCheck.Compare(text, _said.ToString(), language, wording: false) is null) return [];
         // Which one it was can be told only when there are as many as there should be.
+        var (given, said) = (Split(text), Split(_said.ToString()));
         return given.Count != said.Count ? Sentences : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)];
+    }
+
+    private static string Beginning(string words, double share)
+    {
+        var each = words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', each.Take((int)(each.Length * Math.Clamp(share, 0, 1))));
     }
 
     private static bool IsWhole(string sentence) => sentence[^1] is '.' or '!' or '?';

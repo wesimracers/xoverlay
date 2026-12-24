@@ -113,7 +113,7 @@ internal sealed class TalkStage
             Microphone.Move();
             _pump.Run();
         }
-        Assert.Empty(Faults);
+        if (Faults.TryDequeue(out var fault)) Assert.Fail(fault);
         return this;
     }
 
@@ -157,7 +157,7 @@ internal sealed class TalkStage
         return Texts.Count - 1;
     }
 
-    /// <summary>Sound of a fifth of a second per word, in which every sample tells its text and its word.</summary>
+    /// <summary>Sound of three tenths of a second per word, in which every sample tells its text and its word.</summary>
     public byte[] SoundOf(string text, int from = 0, int count = int.MaxValue)
     {
         var number = NumberOf(text);
@@ -204,17 +204,21 @@ internal sealed class TalkStage
 /// <summary>Plays in the time of the stage and writes down every word the driver hears.</summary>
 internal sealed class StageSpeaker(TalkStage stage) : ISpeaker
 {
-    /// <summary>Samples of one word: a fifth of a second.</summary>
-    public const int Rate = 24_000, PerWord = Rate / 5;
+    /// <summary>Samples of one word: three tenths of a second.</summary>
+    public const int Rate = 24_000, PerWord = Rate * 3 / 10;
     private readonly Queue<short[]> _waiting = new();
     private double _rest;
     private long _heard, _given;
     private int _at;
+    /// <summary>A new piece has begun: the same word again is another one.</summary>
+    private bool _isNew = true;
 
     /// <summary>Text and word, with the time, in the order they were heard.</summary>
     public List<(int Text, int Word, double At)> Words { get; } = [];
     public List<bool> Clicks { get; } = [];
     public bool IsPlaying => _waiting.Count > 0;
+    /// <summary>The text that is heard now.</summary>
+    public int Playing => _waiting.Peek()[0];
     /// <summary>Looks at every piece of sound before it is taken.</summary>
     public Action<int>? OnPlay { get; set; }
     /// <summary>No speaker is plugged in: sound is thrown away.</summary>
@@ -260,7 +264,7 @@ internal sealed class StageSpeaker(TalkStage stage) : ISpeaker
     public TimeSpan Stop()
     {
         _waiting.Clear();
-        (_at, _given) = (0, _heard);
+        (_at, _given, _isNew) = (0, _heard, true);
         return Heard;
     }
 
@@ -278,11 +282,15 @@ internal sealed class StageSpeaker(TalkStage stage) : ISpeaker
         {
             var count = Math.Min((int)_rest, piece.Length - _at);
             for (var i = _at & ~1; i < _at + count; i += 2)
-                if (Words is not [.., var last] || last.Text != piece[i] || last.Word != piece[i + 1]) Words.Add((piece[i], piece[i + 1], stage.Now));
+                if (_isNew || Words[^1].Text != piece[i] || Words[^1].Word != piece[i + 1])
+                {
+                    Words.Add((piece[i], piece[i + 1], stage.Now));
+                    _isNew = false;
+                }
             (_at, _heard, _rest) = (_at + count, _heard + count, _rest - count);
             if (_at < piece.Length) continue;
             _waiting.Dequeue();
-            _at = 0;
+            (_at, _isNew) = (0, true);
         }
     }
 }
@@ -482,7 +490,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
                     }
                     if (!voice.Exact) Post(turn, new LiveSaid(words[word] + " "));
                     Post(turn, new LiveSound(stage.SoundOf(text, word, 1)));
-                    await stage.Wait(0.18);
+                    await stage.Wait(0.28);
                     if (_speaking != speaking || IsClosed) return;
                 }
                 _owed.RemoveAt(0);

@@ -144,6 +144,7 @@ public sealed partial class Radio
         else if (speech.Line is { IsClosed: false } line)
         {
             line.Asked = Now;
+            speech.Given.Add(text);
             line.Say(speech, text, speech.Question);
             if (speech.Owed == 1) Go(() => WatchAsync(line, speech));
         }
@@ -229,11 +230,9 @@ public sealed partial class Radio
     private void ByOthers(Speech speech, AiError why)
     {
         if (speech.IsOver || speech.Line is not { } line) return;
-        var rest = speech.Unsaid();
         if (!line.IsClosed) line.Hush(_speaker.Heard);
-        (speech.Line, speech.Owed) = (null, 0);
         _clips.Failed(why);
-        foreach (var text in rest) Give(speech, text);
+        foreach (var text in speech.BreakOff()) Give(speech, text);
         TryToEnd(speech);
     }
 

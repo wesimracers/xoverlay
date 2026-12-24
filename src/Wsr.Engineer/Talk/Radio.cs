@@ -18,6 +18,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 {
     /// <summary>In seconds: a line that costs money while it is open stays so long after the last word, because the next question often comes at once.</summary>
     private const double KeepLine = 10, KeepLineAfterDriving = 600;
+    /// <summary>Who stays connected does not knock at a closed door every second.</summary>
+    private const double PauseAfterLoss = 30;
 
     private readonly ISpeaker _speaker;
     private readonly IMicrophone _microphone;
@@ -44,7 +46,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private Thinker _thinker;
     private Story _story = new();
     private bool _shortening;
-    private double _quietSince, _droveAt = double.NegativeInfinity;
+    private double _quietSince, _droveAt = double.NegativeInfinity, _lineLostAt = double.NegativeInfinity;
 
     public Radio(ISpeaker speaker, IMicrophone microphone, IRaceAccess race, RadioSetup setup, TimeProvider? clock = null, SynchronizationContext? loop = null)
     {
@@ -100,7 +102,11 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (_state != LineState.Silent) return;
         var stays = _setup.Settings.StayConnected && Now - _droveAt < KeepLineAfterDriving;
         if (_link is { } link && (link.EndsSoon || (link.Voice.Traits.BillsWhileOpen && !stays && Now - _quietSince > KeepLine))) CloseLine();
-        else if (_link is null && stays && _setup.Line is { Traits.BillsWhileOpen: true }) Go(async () => OpenLine(await _race.AskAsync(Names, _gone.Token)));
+        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { Traits.BillsWhileOpen: true } voice) Go(async () =>
+        {
+            var names = await _race.AskAsync(Names, _gone.Token);
+            if (_link is null) OpenLine(voice, names);
+        });
         if (_story.IsLong && !_shortening) Go(ShortenAsync);
     });
 

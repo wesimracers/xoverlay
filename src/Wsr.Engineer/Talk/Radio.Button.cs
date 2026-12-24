@@ -85,10 +85,9 @@ public sealed partial class Radio
         var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
         await Wait(Touch);
         // Until now it could have been a touch only. A line is not opened for that.
-        if (_press != press || _setup.Line is null) return;
-        OpenLine(words.IsCompletedSuccessfully ? words.Result : []);
+        if (_press != press || _setup.Line is not { } voice) return;
+        var line = press.Line = _link is { IsClosed: false } open ? open : OpenLine(voice, words.IsCompletedSuccessfully ? words.Result : []);
         Go(() => _thinker.WarmUpAsync(_story, _gone.Token));
-        var line = press.Line = _link!;
         line.Do(session => session.BeginListenAsync(TimeSpan.Zero, default));
         foreach (var sound in press.Early) Send(line, sound);
         press.Early.Clear();
@@ -161,9 +160,8 @@ public sealed partial class Radio
 
     // ---- the line ----
 
-    private void OpenLine(IReadOnlyList<string> names)
+    private Link OpenLine(ILiveVoice voice, IReadOnlyList<string> names)
     {
-        if (_link is { IsClosed: false } || _setup.Line is not { } voice) return;
         var settings = _setup.Settings;
         var line = _link = new Link(voice, new LiveVoiceRequest(_setup.Parts.Voice.Model, _setup.Parts.VoiceName, settings.Language, Rules.OfTheVoice(settings.Character), _story.ForVoice(), [.. names, .. Hearing.RacingWords(_language)]));
         Go(async () =>
@@ -172,6 +170,7 @@ public sealed partial class Radio
             if (_link == line) _link = null;
             if (why is not null) Lost(line, why);
         });
+        return line;
     }
 
     private void CloseLine()
@@ -227,6 +226,7 @@ public sealed partial class Radio
     /// <summary>The line is gone for good, with whatever was on its way.</summary>
     private void Lost(Link line, AiError why)
     {
+        _lineLostAt = Now;
         if (_question is { Id.Length: 0 } question && question.Line == line) NotHeard(question, why);
         else if (_onAir is { Owed: > 0 } speech && speech.Line == line) ByOthers(speech, why);
     }
