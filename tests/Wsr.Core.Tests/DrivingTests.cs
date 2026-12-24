@@ -538,8 +538,8 @@ public sealed class DrivingTests
     [Fact]
     public void On_ordinary_frames_nothing_is_allocated_and_whole_laps_are_left_to_the_background()
     {
-        // The false bytes that Garbage.AssertNone tells about come at any moment, those of the code at the same one of every
-        // evening: like this even one allocation per lap is found.
+        // When another test causes a collection, the runtime counts the unused rest of this thread's buffer (up to 8 KB) as
+        // allocated, at any moment. What the code allocates comes at the same moment of every evening.
         var moments = MomentsWithGarbage();
         if (moments.Count > 0) moments.IntersectWith(MomentsWithGarbage());
         Assert.Empty(moments);

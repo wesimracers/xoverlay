@@ -17,15 +17,16 @@ public sealed record CheckUp(IReadOnlyList<Finding> Findings)
 
     public bool Ready => Findings.Count == 0 || !Findings[0].Serious;
 
-    /// <summary>One line: all is well, or the first thing that is not and what to do about it.</summary>
-    public string Line => Ready ? AllIsWell : $"{Findings[0].Title}. {Findings[0].Text}{More}";
-
-    /// <summary>The same in a few words, for a small place.</summary>
-    public string Short => Ready ? AllIsWell : $"{Findings[0].Title}.{More}";
-
-    private const string AllIsWell = "All is well.";
-
-    private string More => Findings.Count(finding => finding.Serious) is > 1 and var serious ? $" And {serious - 1} more." : "";
+    /// <summary>One line: all is well, or the first thing that is not.</summary>
+    public string Line
+    {
+        get
+        {
+            if (Ready) return "All is well.";
+            var more = Findings.Count(finding => finding.Serious) - 1;
+            return $"{Findings[0].Title}. {Findings[0].Text}{(more > 0 ? $" And {more} more." : "")}";
+        }
+    }
 
     /// <summary>A check that fails says nothing: a false alarm before a race is worse than silence. What two checks have found counts once.</summary>
     public static CheckUp Of(IEnumerable<Func<IEnumerable<Finding?>>> checks)
