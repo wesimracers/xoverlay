@@ -202,7 +202,7 @@ public sealed class LmuReader : EngineReader
         _rules = rules;
         var car = Info.PlayerCar.Path;
         if (_page?.Look(LmuPage.PartOf(SessionNumber), standing && !Driving, car) == true) FactsChanged();
-        if (_setup.Look(Driving, Raw.Flag(SessionCopy, SessionAt.FixedSetup), Raw.Text(_memory.Bytes, UserFolder, 260), car)) FactsChanged();
+        if (_setup.Look(Driving, Raw.Text(_memory.Bytes, UserFolder, 260), car)) FactsChanged();
     }
 
     private protected override RaceInfo Complete(RaceInfo info, ReadOnlySpan<byte> session)
