@@ -240,7 +240,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
-            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");

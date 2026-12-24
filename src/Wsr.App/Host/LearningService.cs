@@ -30,7 +30,7 @@ internal sealed class LearningService(Learning learning, SlowWorker worker, IRea
 
     /// <summary>When all was read long ago it is not worth a place on Home.</summary>
     public ServiceState State => !_on || !(_hasWorked || learning.HasWork) ? ServiceState.Off with { Text = "" }
-        : _failed ? new ServiceState(ServiceHealth.Attention, "It could not be read. The log says why.")
+        : _failed ? new ServiceState(ServiceHealth.Waiting, "It could not be read. The log says why.")
         : new ServiceState(_work is null && learning.State?.IsDone != true ? ServiceHealth.Waiting : ServiceHealth.Good, learning.State?.Text ?? "It is read while no game runs.");
 
     public (int Files, string Games) Found => _found.Value;

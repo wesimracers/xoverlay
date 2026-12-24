@@ -74,7 +74,8 @@ internal sealed class IRacingTelemetry(IRacingReader reader, IWorker worker, Act
     public ServiceState State => reader.Drive switch
     {
         { File: TelemetryFile.Writing } => new ServiceState(ServiceHealth.Good, "iRacing is writing one now"),
-        _ when _switch.WasRefused => new ServiceState(ServiceHealth.Attention, _whyNot ?? "iRacing did not begin one. If you start iRacing as administrator, start it normally."),
+        // No warning before a race: nobody needs the file for it.
+        _ when _switch.WasRefused => new ServiceState(ServiceHealth.Waiting, _whyNot ?? "iRacing did not begin one. If you start iRacing as administrator, start it normally."),
         // Not worth a place on Home.
         _ when _when == RecordWhen.Never => ServiceState.Off with { Text = "" },
         null => new ServiceState(ServiceHealth.Waiting, ""),
