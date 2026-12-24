@@ -30,7 +30,7 @@ internal sealed class TalkStage
     /// <summary>The app writes its faults down and goes on. Here they end the test.</summary>
     static TalkStage() => Log.Written += line =>
     {
-        if (line.Contains(" error engineer:", StringComparison.Ordinal) || line.Contains(" error line of the engineer", StringComparison.Ordinal)) Faults.Enqueue(line);
+        if (line.Contains(" error engineer", StringComparison.Ordinal) || line.Contains(" error line of the engineer", StringComparison.Ordinal)) Faults.Enqueue(line);
     };
 
     public TalkStage(EngineerSettings? settings = null, Action<TalkStage>? prepare = null)

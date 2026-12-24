@@ -36,20 +36,11 @@ internal static class GapHistory
         return count;
     }
 
-    /// <summary>
-    /// Seconds per lap by which the gap usually grows (+) or shrinks (-), over the last laps without a stop or a yellow: the middle one, so a spin
-    /// on one of them is not taken for pace. NaN with fewer than three laps, or when two of three disagree.
-    /// </summary>
+    /// <summary>Seconds per lap by which the gap grows (+) or shrinks (-), over the last laps without a stop or a yellow. NaN with fewer than three.</summary>
     public static float PerLap(RaceState race, int front, int back)
     {
-        const float disagree = 1.5f;
         Span<LapGap> gaps = stackalloc LapGap[TrendLaps];
         var count = Read(race, front, back, gaps, untilBroken: true);
-        if (count < FewestLaps) return float.NaN;
-        Span<float> steps = stackalloc float[count - 1];
-        for (var i = 0; i < steps.Length; i++) steps[i] = (gaps[i].Seconds - gaps[i + 1].Seconds) / (gaps[i].Lap - gaps[i + 1].Lap);
-        steps.Sort();
-        if (steps.Length == 2 && steps[1] - steps[0] > disagree) return float.NaN;
-        return (steps[(steps.Length - 1) / 2] + steps[steps.Length / 2]) / 2;
+        return count < FewestLaps ? float.NaN : (gaps[0].Seconds - gaps[count - 1].Seconds) / (gaps[0].Lap - gaps[count - 1].Lap);
     }
 }

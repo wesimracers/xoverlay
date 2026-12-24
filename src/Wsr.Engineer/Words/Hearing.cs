@@ -14,7 +14,7 @@ public enum HeardKind : byte
     Noted,
     /// <summary>Tell me when, every, on lap: <see cref="Heard.Order"/>.</summary>
     Order,
-    /// <summary>Stop telling me: whatever starts with <see cref="Heard.Topic"/>, "gap" is both gaps; the last thing said when it is empty.</summary>
+    /// <summary>Stop telling me: about <see cref="Heard.Topic"/>, or about the last thing when it is empty.</summary>
     StopOrder,
 }
 
@@ -58,15 +58,20 @@ public static class Hearing
     }
 
     /// <summary>
-    /// For when no AI can be asked: the topic whose words come up in what he said, whatever the rest of it means. Null when there
-    /// is none or more than one, or when it was about another car.
+    /// For when no AI can be asked: the thing that he names, whatever else he wants to know about it. Null when there is none or more
+    /// than one, when it was about another car, or when only vague words speak for it: "where am I losing time" is not about his place,
+    /// and "the car slides at the back" not about the one behind.
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
         const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk;
         var lexicon = Lexicon.For(language);
-        var words = Meanings([.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)], lexicon, lenient: true) ?? Word.None;
-        return (words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0 ? null : TopicOf(words & ~(aside | Word.He));
+        List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
+        var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
+        // A number asks for something particular: "what if I stop three laps later".
+        if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
+        var topic = TopicOf(words & ~(aside | Word.He));
+        return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
     }
 
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
@@ -78,14 +83,9 @@ public static class Hearing
         if (Meanings(items, lexicon) is not { } words) return Heard.Unsure;
         var numbers = items.Where(item => item.Number is not null).Select(item => item.Number!).ToList();
         var core = words & ~(Word.Filler | Word.Me | Word.He | Word.That);
-        if (core != Word.Noted) core &= ~Word.Noted; // "Okay, how much fuel?"
-        // "Stop talking" is quiet, "stop talking about the gap" ends an order. Never the opposite: "don't tell me when it rains" is no order to tell.
-        if ((core & Word.Stop) != 0 || ((core & Word.Quiet) != 0 && (core != Word.Quiet || (words & Word.That) != 0)))
-        {
-            var every = (core & Word.Every) != 0;
-            var topic = (core & ~(Word.Stop | Word.Quiet | Word.Tell | Word.Every | (every ? Word.Laps : Word.None))) switch { Word.None => "", Word.Gap => "gap", var about => TopicOf(about) };
-            return topic is null || (numbers.Count > 0 && !every) ? Heard.Unsure : new Heard(HeardKind.StopOrder, topic);
-        }
+        var rest = core & ~(Word.Stop | Word.Tell | Word.Every);
+        if ((core & Word.Stop) != 0 && numbers.Count == 0 && TopicOf(rest) is var stopped && (stopped is not null || (words & (Word.That | Word.Tell)) != 0 || core == Word.Stop))
+            return rest == Word.None || stopped is not null ? new Heard(HeardKind.StopOrder, stopped ?? "") : Heard.Unsure;
         if ((core & (Word.Every | Word.When)) != 0 || (core & Word.Tell) != 0 && numbers.Count > 0)
             return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
@@ -98,11 +98,11 @@ public static class Hearing
         return (core & ~Word.Tell) switch
         {
             Word.Again => new Heard(HeardKind.SayAgain),
-            Word.Quiet => new Heard(HeardKind.Quiet),
+            Word.Quiet => new Heard((words & Word.That) != 0 ? HeardKind.StopOrder : HeardKind.Quiet), // "para de falar isso"
             Word.Talk => new Heard(HeardKind.Talk),
             Word.Check => new Heard(HeardKind.RadioCheck),
             Word.Noted => new Heard(HeardKind.Noted),
-            var asked => TopicOf(asked) is { } topic ? new Heard(HeardKind.Question, topic) : Heard.Unsure,
+            var asked => TopicOf(asked & ~Word.Noted) is { } topic ? new Heard(HeardKind.Question, topic) : Heard.Unsure,
         };
     }
 
@@ -112,7 +112,7 @@ public static class Hearing
     private static Order? OrderOf(Word words, Word core, List<FoundNumber> numbers, List<Item> items, Lexicon lexicon)
     {
         var side = (core & Word.Ahead) != 0 ? Side.Ahead : (core & Word.Behind) != 0 ? Side.Behind : (core & Word.Leader) != 0 ? Side.Leader : Side.Unsaid;
-        var about = core & ~(Word.Tell | Word.When | Word.Every);
+        var about = core & ~(Word.Tell | Word.When | Word.Every | Word.Noted);
         if ((core & Word.Every) != 0)
         {
             var laps = numbers.Where(number => number.Can(FactKind.Laps)).Select(number => ValueOf(number, FactKind.Laps)).ToList();
