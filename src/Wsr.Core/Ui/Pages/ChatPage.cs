@@ -292,10 +292,10 @@ public sealed class ChatPage : Page
         var chat = app.Settings.Chat;
         if (app.Overlays.FirstOrDefault(overlay => overlay is ChatOverlay) is { } overlay)
         {
-            var shown = app.Settings.Overlay(overlay.Spec).On;
+            var shown = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim).On;
             if (ui.Toggle("Show the chat on the screen", ref shown, "The last messages in an overlay. It keeps still while you brake or turn."))
             {
-                app.Settings.EditOverlay(overlay.Spec).On = shown;
+                app.Settings.Switch(overlay.Spec, shown);
                 app.Save();
             }
         }
@@ -311,10 +311,10 @@ public sealed class ChatPage : Page
     {
         if (app.Overlays.FirstOrDefault(overlay => overlay is HeartOverlay) is not { } overlay) return;
         using var card = ui.Card();
-        var on = app.Settings.Overlay(overlay.Spec).On;
+        var on = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim).On;
         if (Switch(ui, view, ChatPlatform.Pulsoid, "Heart rate", "Your pulse on the screen, from a watch or a chest strap through the app Pulsoid.", ref on))
         {
-            app.Settings.EditOverlay(overlay.Spec).On = on;
+            app.Settings.Switch(overlay.Spec, on);
             app.Save();
         }
         if (!on) return;

@@ -27,7 +27,7 @@ public sealed class HomePage : Page
                 case 1: app.Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
             }
         }
-        var on = app.Overlays.Count(overlay => app.Settings.Overlay(overlay.Spec).On);
+        var on = app.Overlays.Count(overlay => app.Settings.Overlay(overlay.Spec, null, status.Sim).On);
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
         ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
     }

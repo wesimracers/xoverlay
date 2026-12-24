@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -39,11 +40,11 @@ public static class Checks
         : null;
 
     /// <summary>Overlays whose monitor is off or gone. They still appear, but in front of the driver.</summary>
-    public static Finding? Monitors(AppSettings settings, IReadOnlyList<Overlay> overlays, IReadOnlyList<Screen> screens)
+    public static Finding? Monitors(AppSettings settings, IReadOnlyList<Overlay> overlays, IReadOnlyList<Screen> screens, Sim game = Sim.None)
     {
         if (screens.Count == 0) return null;
         var layout = settings.Layouts.Find(layout => layout.Name == settings.FixedLayout);
-        var lost = overlays.Where(overlay => settings.Overlay(overlay.Spec, layout) is { On: true, Monitor.Length: > 0 } own && screens.All(screen => screen.Id != own.Monitor)).Select(overlay => overlay.Spec.Title).ToList();
+        var lost = overlays.Where(overlay => settings.Overlay(overlay.Spec, layout, game) is { On: true, Monitor.Length: > 0 } own && screens.All(screen => screen.Id != own.Monitor)).Select(overlay => overlay.Spec.Title).ToList();
         if (lost.Count == 0) return null;
         var one = lost.Count == 1;
         return new(true, "A monitor is not connected", $"{Format.List(lost)} {(one ? "belongs to it and shows" : "belong to it and show")} up on the game's monitor instead. Switch it on, or move {(one ? "the overlay" : "them")}.", "Overlays");
