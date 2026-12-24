@@ -106,6 +106,8 @@ public sealed class PlanForAi
 public sealed record LabForAi
 {
     public SetupForAi? OnCar { get; init; }
+    /// <summary>What a corner is called, by the number it has everywhere in here.</summary>
+    public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
     /// <summary>Label of the setup that the results are compared with, the best one for a race first.</summary>
     public string Reference { get; init; } = "";
     public IReadOnlyList<ResultForAi> Results { get; init; } = [];

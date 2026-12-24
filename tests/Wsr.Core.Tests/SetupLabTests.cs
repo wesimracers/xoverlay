@@ -183,7 +183,7 @@ public sealed class SetupLabTests
         Assert.Equal(notes.Select(note => note.Words), evening.View.Setups.Single(entry => entry.Title == "race_v3").Said.Select(note => note.Words));
         Assert.Equal(notes.Select(note => note.Words), evening.Lab.ForAi().Said.Select(said => said.Note.Words));
         Assert.All(evening.Lab.ForAi().Said, said => Assert.EndsWith("of unknown origin", said.Setup, StringComparison.Ordinal));
-        Assert.Contains("You said about Corner 5: \"o carro sai de frente", new SetupWindow(evening.Lab).Click("Results").Sentences, StringComparison.Ordinal);
+        Assert.Contains("You said: \"o carro sai de frente", new SetupWindow(evening.Lab).Click("Results").Sentences, StringComparison.Ordinal);
     }
 
     [Fact]

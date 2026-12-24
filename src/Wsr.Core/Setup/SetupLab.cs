@@ -55,7 +55,6 @@ public sealed class SetupLab : ITestBench
     /// <summary>He is driving. Comparing all setups takes a moment, and nobody looks at them now.</summary>
     private bool _isOut;
     private (IReadOnlyList<string>, IReadOnlyList<string>) _news = ([], []);
-    private IReadOnlyDictionary<int, string> _cornerNames = new Dictionary<int, string>();
     /// <summary>The runs, setups and reference that the results on show were worked out from.</summary>
     private (IReadOnlyList<TestRun>? Runs, IReadOnlyList<ShelfSetup>? Setups, long Reference) _worked;
     private (IReadOnlyList<ShelfSetup> Setups, IReadOnlyDictionary<long, string> Names) _titles = ([], new Dictionary<long, string>());
@@ -187,13 +186,14 @@ public sealed class SetupLab : ITestBench
         var (names, drives) = (_names, race.Frame.Player.Driving);
         Do(() =>
         {
-            _cornerNames = names;
+            if (_book is not null) _book.CornerNames = names;
             PassesDone(passes, controls);
             if (!drives) SaveRun();
         });
     }
 
-    private static string NameOf(Corner corner, Place place) => corner.Name.Length > 0 ? corner.Name : place is { Kind: PlaceKind.Turn, Turn: > 0 } ? $"Turn {place.Turn}" : $"Corner {corner.Number}";
+    /// <summary>Our own count of the corners is not the official one: without a number or a name only the place on the lap is certain.</summary>
+    private static string NameOf(Corner corner, Place place) => place.Name is { Length: > 0 } name ? name : place.Turn > 0 ? $"Turn {place.Turn}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
 
     private void TakeClick(in RaceEvent happened)
     {
@@ -472,7 +472,7 @@ public sealed class SetupLab : ITestBench
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = test,
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
-            Reference = reference, Results = results, Corners = _cornerNames, Scores = _feelings.Scores, GarageNews = _news,
+            Reference = reference, Results = results, Corners = book.CornerNames, Scores = _feelings.Scores, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [],
             Feelings = isAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
         };
@@ -507,7 +507,7 @@ public sealed class SetupLab : ITestBench
         var reference = view.Entry(view.Reference)?.Setup.Sheet;
         return new LabForAi
         {
-            OnCar = onCar, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
+            OnCar = onCar, Corners = view.Corners, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
             Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result, Scores = view.Scores, Feelings = view.Feelings,
             Clicks = [.. _effects.Select(click => closed ? click with { From = float.NaN, To = float.NaN } : click)], ClicksDoNotHelp = _nothingHelps,

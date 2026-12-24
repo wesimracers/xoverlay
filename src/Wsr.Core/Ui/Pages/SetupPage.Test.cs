@@ -206,7 +206,7 @@ public sealed partial class SetupPage
         var plan = trial.Plan;
         using (ui.Card())
         {
-            ui.List.Text(ui.Take(ui.Px(24)), CornerName(view, plan.Corner), ui.Body, UiTheme.Soft);
+            ui.List.Text(ui.Take(ui.Px(24)), view.Corners.GetValueOrDefault(plan.Corner, ""), ui.Body, UiTheme.Soft);
             Headline(ui, $"Next lap: {WayOf(plan, trial.WantsSecond)}");
             var line = ui.Take(ui.Px(40));
             for (var i = 0; i < CornerTrial.Round; i++) Circle(ui, line, i, 18, i < trial.Done % CornerTrial.Round, i is >= 2 and < 6 ? UiTheme.Accent : UiTheme.Text);
@@ -222,8 +222,6 @@ public sealed partial class SetupPage
         }
         if (ui.Button("End the test", ButtonLook.Quiet)) Ask(ui, lab.Stop);
     }
-
-    private static string CornerName(LabView view, int corner) => view.Corners.GetValueOrDefault(corner, $"Corner {corner}");
 
     private static string WayOf(TrialPlan plan, bool second)
     {

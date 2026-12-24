@@ -192,11 +192,15 @@ public sealed class SetupPageTests
         window.Click("A knob");
         Assert.Contains("53.25 %", window.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Traction control", window.Click("Brake bias").Text, StringComparison.Ordinal);       // this car has none
+        // The next day, without the game, the corners still have their names.
+        var tomorrow = new SetupLab(evening.Knowledge, new StageCars(Facts), RunAtOnce.Instance).View;
+        Assert.Equal(["Turn 1", "The Loop", "Corner at 87%"], tomorrow.Corners.Values);
+        Assert.Equal((4, 83f), tomorrow.Habits[1]);
     }
 
     private static void KnowCorners(SetupEvening evening)
     {
-        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[] { new Corner { Number = 1, Name = "Turn 1", Apex = 0.2f }, new Corner { Number = 2, Name = "The Loop", Apex = 0.6f } });
+        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[] { new Corner { Number = 1, Name = "Turn 1", Apex = 0.2f }, new Corner { Number = 2, Name = "The Loop", Apex = 0.6f }, new Corner { Number = 3, Apex = 0.87f } });
         Analysed(evening, new CornerPass { Corner = 1, Time = 5 });
     }
 

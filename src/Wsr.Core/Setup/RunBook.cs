@@ -19,8 +19,12 @@ internal sealed class RunBook
     public RunBook(IKnowledge knowledge, Sim sim, string track, string car)
     {
         (_knowledge, _key) = (knowledge, new KnowledgeKey("test-runs", sim, track, car));
-        Runs = [.. (knowledge.Load(_key, RunsJson.Default.RunsDocument)?.Runs ?? []).Select(run => run.Open())];
+        var known = knowledge.Load(_key, RunsJson.Default.RunsDocument);
+        (Runs, CornerNames) = ([.. (known?.Runs ?? []).Select(run => run.Open())], known?.Corners ?? new Dictionary<int, string>());
     }
+
+    /// <summary>What the corners of the track are called, by the number they have in the runs.</summary>
+    public IReadOnlyDictionary<int, string> CornerNames { get; set; }
 
     /// <summary>Oldest first.</summary>
     public IReadOnlyList<TestRun> Runs { get; private set; }
@@ -34,7 +38,7 @@ internal sealed class RunBook
         Runs = runs;
     }
 
-    public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);
+    public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], Corners = CornerNames, GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);
 
     /// <summary>
     /// The driver's own spread from lap to lap here, in percent of the lap: how much two laps in a row differ, so that fuel
@@ -92,6 +96,7 @@ internal sealed class RunBook
 
 internal sealed record RunsDocument : KnowledgeDocument
 {
+    public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
     public IReadOnlyList<StoredRun> Runs { get; init; } = [];
 }
 
