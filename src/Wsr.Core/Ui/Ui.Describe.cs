@@ -45,7 +45,9 @@ public sealed partial class Ui
 
     private bool Asked(int id, UiActionKind kind) => _asked.Kind == kind && _asked.Id == id;
 
-    private void Describe(int id, UiRole role, string name, Box box, string value = "", bool on = false, bool enabled = true, bool focusable = true, int parent = 0)
+    /// <summary>Says what a control is. The toolkit does it for its own; a page does it for what it draws itself with <see cref="Interact"/>.</summary>
+    /// <param name="value">What it is set to, in words.</param>
+    public void Describe(int id, UiRole role, string name, Box box, string value = "", bool on = false, bool enabled = true, bool focusable = true, int parent = 0)
     {
         if (Nodes is not null) Describe(new UiNode(id, parent, role, name, box) { Value = value, On = on, Enabled = enabled, Focusable = focusable && enabled });
     }
