@@ -108,8 +108,6 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
 /// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: marked drivers, engineer and sign-in.</summary>
 internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn
 {
-    public static void KeepMarks(IReadOnlyList<DriverMark> marks) => Log.Warn($"{marks.Count} marked drivers have no place to go yet");
-
     public Crew Crew { get; } = new("Windows voice", "", "", "", "");
     public IReadOnlyList<(string Id, string Title)> Voices => [];
     public IReadOnlyList<(string Id, string Title)> Microphones => [];
