@@ -1,7 +1,9 @@
 using Wsr.Core.Games;
-using Wsr.Core.Knowledge;
+using Wsr.Core.History;
 using Wsr.Core.Overlays;
+using Wsr.Core.Recording;
 using Wsr.Core.Ui;
+using Wsr.Core.Ui.Pages;
 
 namespace Wsr.App.Host;
 
@@ -9,16 +11,21 @@ namespace Wsr.App.Host;
 internal sealed record Parts(Worker Worker, RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<Overlay> AllOverlays, IReadOnlyList<Page> Pages, IReadOnlyList<IAppService> Services)
 {
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
-    public static Parts Create(AppHost app, string folder, bool demo)
+    /// <param name="replay">Play this recording instead, in real time.</param>
+    public static Parts Create(AppHost app, string folder, bool demo, string? replay)
     {
         var overlays = Core.Overlays.AllOverlays.Create();
-        IReadOnlyList<IGameReader> readers = demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
+        IReadOnlyList<IGameReader> readers = replay is not null ? [new ReplayReader(replay) { RealTime = true }] : demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var worker = new Worker();
-        var loop = new RaceLoop(readers, NoKnowledge.Instance, worker, host);
+        // What is played teaches nothing about the driver: it gets a memory of its own.
+        var memory = new RaceMemory(demo || replay is not null ? Path.Combine(folder, "demo") : folder, worker);
+        var loop = new RaceLoop(readers, memory.Recorder.Listen(memory.Knowledge), worker, host);
+        var recording = new RecordingService(memory, loop, host);
+        app.Offer<IPastRaces>(memory);
         var quiet = new Guard.QuietRace(app.Post, folder);
         app.Offer<Core.Guard.IQuietList>(quiet);
-        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage(), new Core.Ui.Pages.QuietPage()];
-        return new Parts(worker, loop, host, overlays, pages, [quiet]);
+        IReadOnlyList<Page> pages = [new HomePage(), new RacesPage(), new QuietPage()];
+        return new Parts(worker, loop, host, overlays, pages, [recording, quiet]);
     }
 }
