@@ -279,6 +279,18 @@ public sealed class RaceState
     public void Reset()
     {
         End();
+        Clear();
+    }
+
+    /// <summary>Back to knowing nothing, and nothing of it is kept. The next frame begins a session, whatever its number is.</summary>
+    public void Forget()
+    {
+        (_sessionId, Live) = (0, false);
+        Clear();
+    }
+
+    private void Clear()
+    {
         Epoch++;
         Array.Clear(_failures);
         Info = RaceInfo.Empty;
