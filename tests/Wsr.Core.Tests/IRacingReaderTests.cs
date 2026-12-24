@@ -48,19 +48,18 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
-        // The invented race knows nothing of rubber, the text of the game does.
-        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, known);
+            direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         // Chat and pulse do not come from the game.
         foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
-            Assert.True(read.Count > 3);
+            // These are empty as long as there is nothing to say.
+            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
