@@ -192,6 +192,22 @@ public sealed class CockpitNowTests
         Assert.InRange(Now(stage).Value, 230, 260);
     }
 
+    [Theory]
+    [InlineData(SessionKind.Race, NowKind.PitLane)]
+    [InlineData(SessionKind.Practice, NowKind.None)]
+    public void Only_where_time_counts_he_is_sent_out_of_his_box(SessionKind kind, NowKind expected)
+    {
+        var stage = new LapsStage(1, kind, at: 0.1, phase: SessionPhase.Racing);
+        stage.Cockpit = player => (player.Speed, player.InPitStall, player.StallStatus) = (SpeedOf(stage), stage.Cars[0].Stands, stage.Cars[0].Stands ? PitStallStatus.Complete : PitStallStatus.None);
+        stage.RunTo(1.95);
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Slower) = (TrackSpot.PitLane, true, 2);
+        stage.RunTo(2.02);
+        Assert.Equal(NowKind.PitLane, Now(stage).Kind);
+        (stage.Cars[0].Stands, stage.Cars[0].Spot) = (true, TrackSpot.PitStall);
+        stage.Run(10);
+        Assert.Equal((StopStep.Go, expected), (stage.Race.Pits.Mine.Step, Now(stage).Kind));
+    }
+
     [Fact]
     public void After_his_flag_nothing_matters_any_more()
     {
