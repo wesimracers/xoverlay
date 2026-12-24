@@ -9,7 +9,8 @@ namespace Wsr.Engineer.Talk;
 /// One thing he says, from the first word to the last. It remembers which words belong to which sound, so that it knows what the
 /// driver has really heard when it is cut off.
 /// </summary>
-internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = null)
+/// <param name="since">When somebody began to wait for it, on the clock of the radio.</param>
+internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, Call? call = null)
 {
     /// <summary>What was said, and how much sound was there before it.</summary>
     private readonly List<(string Words, double From)> _parts = [];
@@ -22,6 +23,10 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
 
     /// <summary>Null for an answer out of a conversation.</summary>
     public Call? Call => call;
+
+    public double Since => since;
+    /// <summary>When its first sound went to the speaker, NaN before that.</summary>
+    public double Began { get; set; } = double.NaN;
 
     /// <summary>Where its sentences are spoken, and the question they answer there. Null = they are made as clips.</summary>
     public Link? Line { get; set; }

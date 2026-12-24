@@ -69,7 +69,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     private FoundNumber? Read(int at, ref int next)
     {
         foreach (var phrase in _words.NoNumbers)
-            if (Match(at, phrase) && LabelBefore(at) is null && WholeAt(at + phrase.Length) is null && UnitAt(at + phrase.Length) is null) // "one of these", but not "lap one of ten" and "the one forty-two"
+            if (Match(at, phrase) && LabelBefore(at) is null && WholeAt(at + phrase.Length) is null) // "one of these", but not "lap one of ten" and "the one forty-two"
             {
                 next = at + phrase.Length;
                 return null;
@@ -159,8 +159,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
                 numbers.Add(new Whole(twice.Value * 11, twice.Digits + twice.Digits, twice.Next));
                 to = twice.Next;
             }
-            var isName = first.Kind == TokenKind.Whole && (label is not null || NamedByArticle(T(at - 1).Text) is not null); // "car 77 seven point two behind"
-            while (numbers.Count < (isName ? 1 : 6))
+            while (numbers.Count < 6 && !(numbers.Count == 1 && first.Kind == TokenKind.Whole && label is not null)) // "car 77 seven point two behind"
             {
                 var joined = numbers.Count > 0 && _words.AndJoins && _words.And.Contains(T(to).Text) && AndHalf(to) is null;
                 var from = joined ? to + 1 : to;
@@ -208,8 +207,6 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         var measure = follows?.Unit.Measure ?? Measure.Any;
         List<NumberMeaning> meanings = written is { } value ? [new(value * scale, kind, step * scale)] : Meanings(numbers, lateJoin, fraction, step, kind, scale);
         if (single && follows is not null && label is { } also) meanings.Add(new(numbers[0].Value, also, 1));
-        if (label is null && follows is null && fraction is null && numbers.Count > 0 && !numbers[0].Article && NamedByArticle(T(at - 1).Text) is { } named) meanings.Add(new(numbers[0].Value, named, 1));
-        if (follows is { Unit.Counts: Counted.Cars } && _words.Labels.ContainsKey(T(unitAt).Text) && numbers is [{ Value: > 1 }]) meanings = [new(numbers[0].Value, FactKind.Name, 1)]; // "the 19 car"
         if (measure != Measure.Any) meanings = [.. meanings.Select(meaning => meaning with { Measure = measure })];
         Sharpen(meanings, at, ref to);
         var vague = single && numbers[0].Article && label is null && first.Text != "one" && kind is FactKind.Laps or FactKind.Count or FactKind.Places or FactKind.Points;
@@ -383,17 +380,13 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
             var (first, second) = (found[i], found[i + 1]);
             if (second.From - first.To != 1 || !_words.Range.Contains(T(first.To).Text)) continue;
             var canShare = (first.Scale == 1 && first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres) || second.Meanings.All(meaning => meaning.Step >= 1); // not "car 19 and 3.5"
-            var canBorrow = second.Meanings[0].Kind is not (FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Corner) || first.Meanings.All(meaning => meaning.Step >= 1); // not "3.8 to P3"
-            if (first.Bare && !second.Bare && canBorrow) found[i] = Lend(first, second);
+            if (first.Bare && !second.Bare) found[i] = Lend(first, second);
             else if (second.Bare && !first.Bare && canShare) found[i + 1] = Lend(second, first);
         }
 
         static FoundNumber Lend(FoundNumber to, FoundNumber from) =>
             to with { Meanings = [.. to.Meanings.Select(meaning => new NumberMeaning(meaning.Value * from.Scale, from.Meanings[0].Kind, meaning.Step * from.Scale, from.Meanings[0].Measure))] };
     }
-
-    /// <summary>"O 19" is a car and "na 71" a lap: nothing else is called by its number alone.</summary>
-    private FactKind? NamedByArticle(string article) => _words.BeforeCar.Contains(article) ? FactKind.Name : _words.BeforeLap.Contains(article) ? FactKind.LapNumber : null;
 
     private FactKind? LabelBefore(int at)
     {
@@ -431,7 +424,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         {
             if (!Match(at, phrase)) continue;
             var next = at + phrase.Length;
-            if (T(next).Text is not ("de" or "da" or "das") || (T(next + 1).Kind is TokenKind.Word && WholeAt(next + 1) is null)) return next; // not "por volta de dez"
+            var isAbout = _words.Limits.ContainsKey(string.Join(' ', phrase)) && T(next + 1).Kind != TokenKind.None && (T(next + 1).Kind != TokenKind.Word || WholeAt(next + 1) is not null); // "por volta de dez"
+            if (!isAbout) return next;
         }
         return null;
     }

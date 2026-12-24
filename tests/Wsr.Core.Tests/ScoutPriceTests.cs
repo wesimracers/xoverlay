@@ -73,6 +73,31 @@ public sealed class ScoutPriceTests
         }
     }
 
+    /// <summary>
+    /// In LMU and rFactor 2 we see the own car as it is now, and the others as they were up to 0.2 s ago. Here the two change
+    /// places every five seconds and are never more than 0.15 s apart: no pass is missed, and none is seen that was not there.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void An_own_car_that_is_measured_more_often_than_the_other_one_meets_it_as_often_as_it_really_does(int own)
+    {
+        var script = Race with { Field = [(DemoScript.Gtp, 1), (DemoScript.Gt3, 1)], Player = own, Sim = Sim.LeMansUltimate };
+        var (at, laps) = (double.NegativeInfinity, 0.0);
+        var (race, _) = Play(script, 161, 0.06, spoil: frame =>
+        {
+            // One lap in 100 s, one part in 2.5 s, and every change of places in the middle of a part.
+            var now = frame.SessionTime;
+            if (now - at > 0.17) (at, laps) = (now, (now + (0.15 * Math.Sin((now - 3.75) * Math.Tau / 10))) / 100);
+            Put(own, now, now / 100);
+            Put(1 - own, at, laps);
+
+            void Put(int car, double seenAt, double driven) =>
+                frame.Cars[car] = frame.Cars[car] with { SeenAt = seenAt, LapFraction = (float)(driven % 1), LapsCompleted = (int)driven, Spot = TrackSpot.OnTrack, OnPitRoad = false };
+        });
+        Assert.Equal(10, race.Prices.Known);
+    }
+
     /// <summary>The lap book takes the cost of a lap when the car crosses the line.</summary>
     [Fact]
     public void What_the_laps_in_the_lap_book_have_lost_adds_up_to_the_truth()
@@ -84,6 +109,76 @@ public sealed class ScoutPriceTests
         Assert.InRange(told.Skip(14).Sum(), real.Values.Sum() * 0.85, real.Values.Sum() * 1.15);
         // Nobody has met anybody on the first lap.
         Assert.All(Enumerable.Range(0, 28), car => Assert.Equal(0, race.Laps[car].All[0].TrafficCost));
+    }
+
+    /// <summary>
+    /// A GT3 drives laps of exactly 100 s. A prototype, twice as quick, goes by at 96% of every lap, and from the fifth lap on
+    /// that costs 0.3 s in each of the last two parts of the lap and in the first one of the next.
+    /// </summary>
+    [Fact]
+    public void A_pass_at_the_line_is_shared_by_two_laps_and_nothing_is_lost_in_between()
+    {
+        var script = Race with { Field = [(DemoScript.Gtp, 1), (DemoScript.Gt3, 1)], Player = 1 };
+        var (driven, before) = (0.6, 0.0);
+        var race = Play(script, 860, 0.1, spoil: frame =>
+        {
+            var hindered = driven > 4.9 && (driven + 0.05) % 1 < 0.075;
+            driven += (frame.SessionTime - before) / 100 * (hindered ? 2.5 / 2.8 : 1);
+            before = frame.SessionTime;
+            Put(0, (2 * driven) - 0.96);
+            Put(1, driven);
+
+            void Put(int car, double laps) =>
+                frame.Cars[car] = frame.Cars[car] with { LapFraction = (float)(laps % 1), LapsCompleted = (int)laps, LastLap = float.NaN, Spot = TrackSpot.OnTrack, OnPitRoad = false };
+        }).Race;
+        var cost = race.Laps[1].All.ToArray().ToDictionary(lap => lap.Number, lap => lap.TrafficCost);
+        Assert.Equal(0.3f, cost[5], 0.05f);         // the last part is timed at the line itself, too late for the lap that ends there
+        Assert.Equal(0.9f, cost[6], 0.05f);
+        Assert.Equal(0.9f, cost[7], 0.05f);
+    }
+
+    /// <summary>The slow class needs seven minutes for three laps: before that nobody knows its usual times, and the first of them are passed after four.</summary>
+    [Fact]
+    public void Where_nobody_can_measure_a_pass_it_costs_the_usual_price()
+    {
+        var (race, truth) = Play(Short, 390);
+        // A pass counts when both are through that part of the lap, some seconds later.
+        int Met(int car, double until) => truth.Passes.Count(pass => pass.Slower == car && pass.At > truth.LineCrossings(car)[^1] && pass.At < until);
+        Assert.True(Enumerable.Range(12, 12).Sum(car => Met(car, 385)) > 5);
+        for (var car = 12; car < 24; car++) Assert.InRange(race.Prices.OnThisLap(car), (Met(car, 385) * 0.2f) - 0.001f, (Met(car, 390) * 0.2f) + 0.001f);
+    }
+
+    [Fact]
+    public void A_car_that_crosses_the_line_out_of_sight_begins_a_new_lap()
+    {
+        var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(Short with { PassCost = [0.5f] }), new Frame());
+        var (car, before) = (-1, 0f);
+        while (car < 0 || simulator.Distance(car) % 1 is > 0.9 or < 0.06)
+        {
+            simulator.Step(0.5, frame);
+            for (var i = 12; i < 24 && car < 0; i++)
+                if (simulator.Time > 400 && simulator.Distance(i) % 1 is > 0.9 and < 0.92 && race.Prices.OnThisLap(i) > 0.3f) (car, before) = (i, race.Prices.OnThisLap(i));
+            // Gone from here until it is well over the line.
+            if (car >= 0 && simulator.Distance(car) % 1 is > 0.9 or < 0.02) frame.Cars[car] = CarSample.Unknown;
+            race.Update(frame, simulator.Info);
+        }
+        Assert.InRange(race.Prices.OnThisLap(car), 0, before - 0.25f);
+    }
+
+    [Fact]
+    public void Wet_and_dry_prices_are_two_lists()
+    {
+        var shelf = new ScoutTests.Shelf();
+        var dry = Short with { PassCost = [0.6f] };
+        Play(dry, 1300, knowledge: shelf).Race.Keep();
+        float Mean(RaceState race) => Enumerable.Range(0, Places).Select(place => At(race, Slow, Gtp, place)).Where(price => !float.IsNaN(price)).Average();
+        // In the rain a pass costs nothing here. As long as nobody knows that, the dry price is better than none.
+        var wet = dry with { PassCost = [0f], Weather = [new(0, 5, 0.3f)], Seed = 8 };
+        Assert.InRange(Mean(Play(wet, 70, knowledge: shelf).Race), 0.35f, 0.65f);
+        var race = Play(wet, 1300, knowledge: shelf).Race;
+        Assert.InRange(Mean(race), -0.05f, 0.15f);
+        race.Keep();
+        Assert.InRange(Mean(Play(dry, 70, knowledge: shelf).Race), 0.35f, 0.65f);
     }
 
     [Fact]

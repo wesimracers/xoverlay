@@ -42,7 +42,7 @@ public sealed record ProblemReport
         text.AppendLine($"Game: {(Game.Length == 0 ? "none" : $"{Game} {Fault.Numbers(GameBuild)}")}");
         text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}");
         text.AppendLine($"Overlays: {(Overlays.Count == 0 ? "none" : string.Join(", ", Overlays))}");
-        text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Health.ToString().ToLowerInvariant()})"))}");
+        text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} {part.Health.ToString().ToLowerInvariant()}"))}");
         if (Crash is { } crash) Describe(text, $"Closed by itself on {crash.At.ToLocalTime():d MMM HH:mm}, version {crash.Version}", [crash]);
         if (Errors.Count > 0) Describe(text, "Errors since the start", Errors);
         return text.ToString().ReplaceLineEndings("\n").TrimEnd();

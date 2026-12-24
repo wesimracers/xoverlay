@@ -9,9 +9,9 @@ namespace Wsr.Engineer.Words;
 internal enum Subject : ulong
 {
     None = 0,
-    /// <summary>The next cars for position, the leader, the next cars on the road, and up to seven others from look-ups.</summary>
+    /// <summary>The next cars for position, the leader, the next cars on the road, and up to eight others from look-ups.</summary>
     Ahead = 1, Behind = 2, Leader = 4, RoadAhead = 8, RoadBehind = 0x800_0000_0000, Car1 = 0x1000_0000_0000_0000, Car2 = 0x2000_0000_0000_0000, Car3 = 0x4000_0000_0000_0000, Car4 = 0x200_0000_0000_0000,
-    Car5 = 0x8_0000_0000_0000, Car6 = 0x400_0000_0000_0000, Car7 = 0x800_0000_0000_0000,
+    Car5 = 0x4_0000_0000_0000, Car6 = 0x8_0000_0000_0000, Car7 = 0x400_0000_0000_0000, Car8 = 0x800_0000_0000_0000,
     /// <summary>Only in sentences: the car is traffic, not a rival.</summary>
     Road = 0x400_0000_0000,
     Fuel = 0x10, Energy = 0x20, Tyres = 0x40, Stop = 0x80, Air = 0x100, Track = 0x200, Rain = 0x400, Wind = 0x800, Incidents = 0x1000, Penalty = 0x2000, Catch = 0x4000,
@@ -26,14 +26,10 @@ internal enum Subject : ulong
     Gained = 0x10_0000_0000, Lost = 0x20_0000_0000, Cost = 0x40_0000_0000,
     Change = 0x100_0000_0000, Faster = 0x200_0000_0000,
     LeftFront = 0x1000_0000_0000, RightFront = 0x2000_0000_0000, LeftRear = 0x4000_0000_0000, RightRear = 0x8000_0000_0000, Worst = 0x1_0000_0000_0000,
-    /// <summary>Of tyres, words name an axle or a side; together they are one wheel.</summary>
-    Front = LeftFront | RightFront, Rear = LeftRear | RightRear, LeftSide = LeftFront | LeftRear, RightSide = RightFront | RightRear,
-    /// <summary>"Faltam nove voltas": to go in the race, short of fuel, left until a penalty. The topic decides.</summary>
-    Lacking = 0x2_0000_0000_0000,
     /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
-    Target = 0x4_0000_0000_0000,
+    Target = 0x2_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
-    /// <summary>A path with a word nobody has explained here, or a number of the driver's own order: it can only be said through its {path}.</summary>
+    /// <summary>A path with a word nobody has explained here: such a number can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
 }
 
@@ -58,8 +54,7 @@ internal enum Claim : ulong
     MyPaceUp = 0x10_0000_0000, MyPaceDown = 0x20_0000_0000, MyPaceSteady = 0x40_0000_0000,
     DriveThrough = 0x80_0000_0000, StopAndGo = 0x100_0000_0000,
     Damaged = 0x200_0000_0000, NoDamage = 0x400_0000_0000,
-    StopAgain = 0x800_0000_0000, NoMoreStops = 0x1000_0000_0000,
-    Softs = 0x2000_0000_0000, Mediums = 0x4000_0000_0000, Hards = 0x8000_0000_0000,
+    Softs = 0x800_0000_0000, Mediums = 0x1000_0000_0000, Hards = 0x2000_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -69,12 +64,11 @@ internal enum Counted : byte { Something, Stops, Cars, Laps }
 /// <summary>Reads what a fact is about out of its path, "ahead.gap_s" or "fuel.short_laps".</summary>
 internal static class Meaning
 {
-    public const Subject OtherCars = Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4 | Subject.Car5 | Subject.Car6 | Subject.Car7;
-    public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | OtherCars;
+    public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4 | Subject.Car5 | Subject.Car6 | Subject.Car7 | Subject.Car8;
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
     public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save |
-        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Lacking | Subject.Target;
+        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Target;
     /// <summary>Said with these, "a lap" is a number.</summary>
     public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank | Subject.Target);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
@@ -90,7 +84,7 @@ internal static class Meaning
     [
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
-        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops,
+        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage,
         Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
 
@@ -118,7 +112,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result",
+        "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "problem", "tracklimit", "places", "since", "start", "plan", "result",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -138,7 +132,7 @@ internal static class Meaning
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
-        ["role faster class"] = Claim.HimFaster, ["role slower class"] = Claim.MeFaster, ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
+        ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
     }.ToFrozenDictionary();
 
     /// <param name="words">A path, or its last part. The sheets use the same few hundred again and again.</param>
@@ -172,7 +166,6 @@ internal static class Meaning
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
         if (subject.HasFlag(Subject.Rain) && fact.Kind == FactKind.Minutes) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
-        if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;
         return proven;
     }
 
@@ -202,9 +195,6 @@ internal static class Meaning
 
     public static Subject Group(Subject subject)
     {
-        // "Front left" is an axle and a side: they do not compete.
-        if (subject is Subject.Front or Subject.Rear) return Subject.Front;
-        if (subject is Subject.LeftSide or Subject.RightSide) return Subject.LeftSide;
         foreach (var group in Groups) if ((group & subject) != 0) return group;
         return subject;
     }
