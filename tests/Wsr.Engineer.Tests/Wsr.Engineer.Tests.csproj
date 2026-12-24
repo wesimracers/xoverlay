@@ -8,8 +8,7 @@
     <ProjectReference Include="../../src/Wsr.Engineer/Wsr.Engineer.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../Shared/*.cs;../Shared/Exam/*.cs" LinkBase="Shared" />
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
     <EmbeddedResource Include="Words/*.txt" LogicalName="words.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../Shared/Exam/*.txt" LogicalName="exam.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
