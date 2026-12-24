@@ -93,6 +93,12 @@ public sealed partial class Director
     /// <summary>Somebody can hear and understand free speech: then he may ask the driver to read something aloud.</summary>
     public bool CanThink { get => _weather.CanListen; set => _weather.CanListen = value; }
 
+    /// <summary>
+    /// No service gets to know what he says: no brain that reads the story of the evening, and no voice but that of Windows. Only then
+    /// he may speak of a bought setup that the driver has not opened for the AI.
+    /// </summary>
+    public bool StaysHere { get; set; }
+
     /// <summary>Which setup may be spoken of, see <see cref="PictureRules"/>.</summary>
     public Core.Setup.ISetupShelf? Shelf { get; init; }
 
@@ -326,7 +332,7 @@ public sealed partial class Director
 
     // ---- the sentence ----
 
-    private PictureRules Rules(AppSettings settings) => new(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed || settings.Engineer.Voice.Provider == "windows", Shelf);
+    private PictureRules Rules(AppSettings settings) => new(new Units(settings.Look.MetricUnits, settings.Look.Celsius), settings.Engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed || StaysHere, Shelf);
 
     /// <summary>The sentence for this room, with the facts of this moment. What was made before is kept as long as it is still right. Null when a fact is missing.</summary>
     private Call? Make(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)

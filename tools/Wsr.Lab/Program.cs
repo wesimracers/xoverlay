@@ -29,6 +29,7 @@ return args switch
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
     ["engineer", .. var more] => EngineerReport.Run([.. more.Where(File.Exists)], Option(more, "scene", "busy"), double.Parse(Option(more, "minutes", "60")), Option(more, "level", "normal"), Option(more, "lang", "en"),
         Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes", Option(more, "session", "race"), Option(more, "numbers", "") == "yes", Option(more, "why", "") == "yes"),
+    ["exam", .. var more] => ExamReport.RunAsync(Option(more, "service", ""), Option(more, "key", ""), Option(more, "model", ""), Option(more, "deep", ""), Option(more, "lang", ""), Option(more, "only", ""), int.Parse(Option(more, "times", "1")), Option(more, "show", "")).GetAwaiter().GetResult(),
     ["picture", .. var more] => PictureReport.Run(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "show", "picture,calls"), Option(more, "lang", "en"), Option(more, "names", "on") == "on"),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
@@ -66,6 +67,8 @@ static int Usage()
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");
     Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
+    Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");
+    Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
