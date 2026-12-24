@@ -42,7 +42,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     public const string Secret = "youtube", KeySecret = "youtube-key";
     private const string Api = "https://youtube.googleapis.com/youtube/v3/";
     private const double LongestStream = 6 * 3600, AfterTheRace = 1800;
-    /// <summary>How often to look for a stream that has not begun: often at first, then seldom.</summary>
+    /// <summary>How often to look for a stream that has not begun or has ended: often at first, then seldom.</summary>
     private const int EagerLooks = 15;
     private readonly YouTubePlace _place = YouTubePlace.From(where);
     /// <summary>Only the key is left, which can read but not write.</summary>
@@ -76,8 +76,8 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         }
         catch (ChatOver over)
         {
-            // YouTube goes on calling a stream live for a while after its end: look again later, not at once.
-            (_looks, _video) = (EagerLooks, "");
+            // It may only have broken off, and YouTube goes on calling a stream live for a while after its end: look again, but not at once.
+            _video = "";
             to.Tell(Health.Waiting, over.Message);
             await PauseAsync(stop).ConfigureAwait(false);
         }
@@ -116,11 +116,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         while (true)
         {
             (_chat, var title) = await LookAsync(stop).ConfigureAwait(false);
-            if (_chat.Length > 0)
-            {
-                _looks = 0;
-                return title;
-            }
+            if (_chat.Length > 0) return title;
             to.Tell(Health.Waiting, "Waiting for your YouTube stream to begin.");
             await PauseAsync(stop).ConfigureAwait(false);
         }
@@ -193,7 +189,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             try
             {
                 await OpenAsync(() => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{Pace(cycle)}{(_loginEnded ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
-                broken = 0;
+                (broken, _looks) = (0, 0);
             }
             catch (IOException) when (++broken < 8)
             {

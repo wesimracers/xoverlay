@@ -133,18 +133,30 @@ public sealed class ChatYouTubeTests : IDisposable
     }
 
     [Fact]
-    public async Task After_the_end_of_a_stream_the_next_one_is_awaited_slowly()
+    public async Task A_stream_that_only_broke_off_is_found_again_soon_and_one_that_is_over_is_asked_for_seldom()
     {
+        for (var i = 0; i < 17; i++)
+        {
+            StreamIsLive();
+            _web.On(Api + "liveChat/messages/stream", 200, """[{"nextPageToken":"x","offlineAt":"2026-12-24T18:00:00Z","items":[]}]""");
+        }
         StreamIsLive();
-        _web.On(Api + "liveChat/messages/stream", 200, """[{"nextPageToken":"x","offlineAt":"2026-12-24T18:00:00Z","items":[]}]""");
+        _web.On(Api + "liveChat/messages/stream", 200, $$"""[{"nextPageToken":"y","items":[{{Item("1", "back again")}}]}]""");
         var run = Chat().RunAsync(_stop.Token);
-        await _time.Until(() => _to.State == "Waiting: The YouTube stream has ended.");
-        var calls = _web.Calls.Count;
-        _time.Advance(290);
-        await Task.Delay(5);
-        Assert.Equal(calls, _web.Calls.Count);
+        await _time.Until(() => _to.State == "Waiting: The YouTube stream has ended.", step: 0);
+        Assert.InRange(await SecondsUntilLook(2, step: 5), 60, 70);
+        await SecondsUntilLook(16, step: 60);
+        Assert.InRange(await SecondsUntilLook(17, step: 20), 200, 400);
+        await _time.Until(() => !_to.Messages.IsEmpty, step: 60);
         await _stop.CancelAsync();
         await run;
+
+        async Task<double> SecondsUntilLook(int number, double step)
+        {
+            var from = _time.Seconds;
+            await _time.Until(() => _web.Calls.Count(call => call.Address.StartsWith(Api + "videos?", StringComparison.Ordinal)) >= number, step);
+            return _time.Seconds - from;
+        }
     }
 
     [Fact]

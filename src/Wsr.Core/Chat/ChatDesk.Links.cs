@@ -35,7 +35,12 @@ public sealed partial class ChatDesk
             desk.Start(() => source.RunAsync(Stop.Token));
         }
 
-        public void Tell(Health health, string text) => Order(() => Status = new PartStatus(platform.ToString(), health, text));
+        /// <summary>The heart rate says the same every second: that is no news.</summary>
+        public void Tell(Health health, string text) => desk.Post(() =>
+        {
+            var status = new PartStatus(platform.ToString(), health, text);
+            if (IsInUse && status != Status) (Status, desk._changed) = (status, true);
+        });
 
         void IChatSink.Add(ChatMessage raw) => Order(() =>
         {
@@ -52,9 +57,11 @@ public sealed partial class ChatDesk
 
         void IChatSink.Rooms(IReadOnlyList<ChatRoom> rooms) => Order(() => Rooms = rooms);
 
+        private bool IsInUse => ReferenceEquals(desk._links.GetValueOrDefault(platform), this);
+
         private void Order(Action what) => desk.Post(() =>
         {
-            if (!ReferenceEquals(desk._links.GetValueOrDefault(platform), this)) return;
+            if (!IsInUse) return;
             what();
             desk._changed = true;
         });

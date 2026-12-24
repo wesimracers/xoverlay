@@ -20,13 +20,14 @@ internal static class ReadAloud
         foreach (var message in messages)
         {
             if (message.Read || message.Earlier || message.Spoken.Length == 0 || now - message.At > TooOld) continue;
-            if (now - message.At < Patience) again = Math.Min(again, message.At + Patience);
-            else if (!IsNoise(messages, message))
+            if (now - message.At < Patience)
             {
-                var wants = Rank(message) <= 2 ? Seconds(message.Spoken) / ShareOfStraight : double.PositiveInfinity;
-                if (room < wants) needs = double.IsNaN(needs) ? wants : Math.Min(needs, wants);
-                else if (next is null || Rank(message) < Rank(next)) next = message;
+                again = Math.Min(again, message.At + Patience);
+                continue;
             }
+            var wants = Rank(message) <= 2 ? Seconds(message.Spoken) / ShareOfStraight : double.PositiveInfinity;
+            if (room < wants) needs = double.IsNaN(needs) ? wants : Math.Min(needs, wants);
+            else if ((next is null || Rank(message) < Rank(next)) && !IsNoise(messages, message)) next = message;
         }
         return new Choice(next, needs, again);
     }

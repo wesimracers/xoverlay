@@ -1,6 +1,7 @@
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
@@ -72,6 +73,10 @@ public sealed record ChatView
 public sealed class ChatPage : Page
 {
     private const int FeedRows = 8, ChannelRows = 6;
+    /// <summary>Seconds nobody can react in.</summary>
+    private const double Reaction = 0.4;
+    private IReadOnlyList<ChatMessage> _shown = [], _shownBefore = [];
+    private double _shownSince;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -94,8 +99,9 @@ public sealed class ChatPage : Page
 
     // ---- the chat itself ----
 
-    private static void Messages(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
+    private void Messages(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
     {
+        if (!ReferenceEquals(_shown, view.Messages)) (_shownBefore, _shown, _shownSince) = (_shown, view.Messages, ui.Host.Clock);
         if (ui.Filter.Length > 0) return;
         using var card = ui.Card("Messages");
         var count = view.Messages.Count;
@@ -104,7 +110,9 @@ public sealed class ChatPage : Page
         using (ui.Scroll("feed", ui.Take(ui.Px(count == 0 ? 72 : 28 + (Math.Min(count, FeedRows) * 32)))))
         {
             var clicked = ui.Table("feed", [new("", 1.5f), new("Who", 3.2f), new("Message", 11), new("", 1.3f, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
-            if (clicked >= 0) desk.Address(ChatTarget.For(view.Messages[count - 1 - clicked]));
+            // A message that has just come in pushes the others down: the click still means what was there before.
+            var seen = ui.Host.Clock - _shownSince < Reaction ? _shownBefore : _shown;
+            if (clicked >= 0 && clicked < seen.Count) desk.Address(ChatTarget.For(seen[seen.Count - 1 - clicked]));
         }
         ui.Space(8);
         if (app.Settings.Chat.Replies)
@@ -122,7 +130,16 @@ public sealed class ChatPage : Page
         CommandKind[] kinds = [CommandKind.RecordReply, CommandKind.ReadChat, CommandKind.SilenceChat];
         var pressed = ui.Buttons((view.Recording ? "Stop recording" : "Record an answer", ButtonLook.Normal), (view.Reading ? "Stop reading" : "Read aloud", ButtonLook.Normal), (view.Silent ? "End the silence" : "Silence for ten minutes", ButtonLook.Normal));
         if (pressed >= 0) Press(ui, app, kinds[pressed]);
-        ui.Paragraph(view.Note.Length > 0 ? view.Note : "On the keyboard Ctrl+Alt+F9 records, Ctrl+Alt+F11 sends and Ctrl+Alt+F10 reads aloud. On the buttons page you can put them on your wheel.", view.Note.Length > 0 ? UiTheme.Strong : UiTheme.Soft, ui.Small);
+        ui.Paragraph(view.Note.Length > 0 ? view.Note : $"{Keys(app.Settings.Buttons)}On the buttons page you can put recording, sending and reading on your wheel.", view.Note.Length > 0 ? UiTheme.Strong : UiTheme.Soft, ui.Small);
+    }
+
+    /// <summary>The key combinations as they are set now, empty when one of them is missing.</summary>
+    private static string Keys(ButtonSettings buttons)
+    {
+        const string keyboard = "Key:";
+        return For(CommandKind.RecordReply) is { } record && For(CommandKind.SendReply) is { } send && For(CommandKind.ReadChat) is { } read ? $"{record} records, {send} sends and {read} reads aloud. " : "";
+
+        string? For(CommandKind kind) => buttons.Always.FirstOrDefault(line => line.Input.StartsWith(keyboard, StringComparison.Ordinal) && AppCommand.Parse(line.Action.Command).Kind == kind)?.Input[keyboard.Length..];
     }
 
     private static void Press(Ui ui, IAppModel app, CommandKind kind)

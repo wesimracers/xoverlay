@@ -24,6 +24,7 @@ public sealed class ChatDeskTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-chat-{Guid.NewGuid():N}");
     private readonly List<string> _links = [], _notices = [];
     private int _pictures;
+    private volatile int _beats;
     private volatile ChatPanel _panel = ChatPanel.Empty;
     private readonly ChatDesk _desk;
 
@@ -32,7 +33,7 @@ public sealed class ChatDeskTests : IDisposable
         _secrets.Write("twitch", """{"access":"a1","renew":"r1","client":"app","clientSecret":"","rights":"user:read:chat user:write:chat channel:manage:broadcast"}""");
         _desk = new ChatDesk(new ChatSurroundings
         {
-            Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, Voice = _voice, Ears = _ears, TwitchClient = "app", PulsoidClient = "pulse", ShowNotice = _notices.Add,
+            Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, Voice = _voice, Ears = _ears, TwitchClient = "app", PulsoidClient = "pulse", ShowNotice = _notices.Add, ShowHeart = heart => _beats = heart.Beats,
             ShowPanel = panel =>
             {
                 _panel = panel;
@@ -433,6 +434,30 @@ public sealed class ChatDeskTests : IDisposable
             for (var i = 0; i < 100; i++) _desk.Watch(race);
             Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
         }
+    }
+
+    [Fact]
+    public async Task A_beating_heart_draws_no_new_picture_of_the_chat()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Overlays["heart"] = new OverlaySettings { On = true };
+        _secrets.Write("pulsoid", "token");
+        var watch = _web.Live("wss://dev.pulsoid.net");
+        _desk.Apply(_settings);
+        Beat(120);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Ui.Health.Good);
+        await _desk.DoneAsync();
+        var before = _pictures;
+        for (var beats = 121; beats < 150; beats++)
+        {
+            _time.Advance(1);
+            Beat(beats);
+            await _time.Until(() => _beats == beats, step: 0);
+        }
+        await _desk.DoneAsync();
+        Assert.Equal(before, _pictures);
+
+        void Beat(int beats) => watch.Arrive($$"""{"type":"heart_rate","heartRate":{"bpm":{{beats}} } }""");
     }
 
     [Fact]

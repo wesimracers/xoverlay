@@ -104,6 +104,30 @@ public sealed class ChatScreenTests
     }
 
     [Fact]
+    public void A_click_means_the_message_that_was_under_the_mouse_before_a_new_one_pushed_it_down()
+    {
+        ChatMessage first = Message("1", "Mark", "how are the tyres?"), second = Message("2", "Anna", "hi"), third = Message("3", "Tom", "hello");
+        var page = new Screen(new ChatView { Messages = [first, second] });
+        var spot = page.Find("hi");
+        page.View = new ChatView { Messages = [first, second, third] };
+        page.Click(spot);
+        Assert.Equal("Anna on Twitch", page.Target!.InWords);
+        page.Clock += 1;
+        page.Click(spot);
+        Assert.Equal("Tom on Twitch", page.Target!.InWords);
+    }
+
+    [Fact]
+    public void The_keys_are_named_as_they_are_set()
+    {
+        var page = new Screen(new ChatView());
+        Assert.Contains(page.Shown, text => text.StartsWith("Ctrl+Alt+F9 records, Ctrl+Alt+F11 sends", StringComparison.Ordinal));
+        page.Settings.Buttons.Always.RemoveAll(line => line.Action.Command == "send-reply");
+        page.Happen(default);
+        Assert.DoesNotContain(page.Shown, text => text.Contains("F9", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_pasted_token_goes_to_the_desk_and_is_never_shown()
     {
         var page = new Screen(new ChatView());
@@ -166,14 +190,14 @@ public sealed class ChatScreenTests
         }
 
         public AppSettings Settings { get; } = new();
-        public ChatView View { get; }
+        public ChatView View { get; set; }
         public ChatTarget? Target { get; private set; }
         public List<CommandKind> Pressed { get; } = [];
         public List<(string, string)> Stored { get; } = [];
         public IReadOnlyList<string> Shown => Texts(_list);
         public AppStatus Status => AppStatus.Empty;
         public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
-        public double Clock => 1;
+        public double Clock { get; set; } = 1;
 
         public void Happen(UiEvent happened)
         {
@@ -188,8 +212,11 @@ public sealed class ChatScreenTests
         public void Click(string text)
         {
             var box = Find(text);
-            Click(box.X + (Math.Min(box.Width, 20) / 2), box.Y + (box.Height / 2));
+            Clock += 1;
+            Click(box);
         }
+
+        public void Click(Box box) => Click(box.X + (Math.Min(box.Width, 20) / 2), box.Y + (box.Height / 2));
 
         /// <summary>Clicks the switch at the end of the row with this title.</summary>
         public void ClickRight(string text)
@@ -211,7 +238,7 @@ public sealed class ChatScreenTests
             Happen(new UiEvent(UiEventKind.Up, x, y));
         }
 
-        private Box Find(string text)
+        public Box Find(string text)
         {
             Happen(default);
             foreach (ref readonly var command in _list.Commands)
