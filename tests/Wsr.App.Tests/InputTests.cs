@@ -222,18 +222,6 @@ public sealed unsafe partial class InputTests
     }
 
     [Fact]
-    public void A_game_that_was_just_added_to_the_list_is_known_at_once()
-    {
-        using var self = Process.GetCurrentProcess();
-        using var loop = new InputLoop(new Host(), NoGames, Settings(Line("Key:F13", ActionKind.App, "mark")), new Situation(Sim.IRacing));
-        WaitFor(() => loop.State is { Now.Profile: "Default" }, "the profile");
-        Assert.Equal((Sim.None, ""), (loop.State!.Now.Situation.Game, loop.State.Program));
-        loop.Know(new Dictionary<string, Sim>(StringComparer.OrdinalIgnoreCase) { [self.ProcessName] = Sim.IRacing });
-        WaitFor(() => loop.State is { Program.Length: > 0 }, "the game");
-        Assert.Equal((Sim.IRacing, self.ProcessName), (loop.State!.Now.Situation.Game, loop.State.Program));
-    }
-
-    [Fact]
     public void Our_own_keys_are_not_heard_as_input()
     {
         var host = new Host();

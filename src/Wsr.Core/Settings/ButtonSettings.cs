@@ -17,6 +17,4 @@ public sealed class ButtonSettings
 
     /// <summary>How long a turn of a knob or a wheel click holds a key, in milliseconds. Games miss shorter ones.</summary>
     public int TapMilliseconds = 60;
-    /// <summary>A button held for so many milliseconds does its long job.</summary>
-    public int LongPressMilliseconds = 500;
 }

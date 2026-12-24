@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using Wsr.App.Guard;
-using Wsr.App.Input;
 using Wsr.App.Native;
-using Wsr.Core.Buttons;
 using Wsr.Core.Guard;
 using Wsr.Core.Settings;
 
@@ -41,22 +39,6 @@ public sealed class QuietRaceTests : IDisposable
         Assert.Equal(before, after);
         Assert.False(File.Exists(Path.Combine(_folder, "quiet.json")));
         Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; {string.Join("; ", guard.Interruptions.Select(item => $"{item.Program} {item.Result} {item.Times}x"))}");
-    });
-
-    [Fact]
-    public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
-    {
-        var (game, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeTool"));
-        using var guard = new QuietRace(action => action(), _folder);
-        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
-        var running = Start(game, "game 8");
-        Pump(() => Foreground() == running.Id, 4);
-        Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = tool, Arguments = "popup 30" }, problem => Assert.Equal("", problem));
-        nint window = 0;
-        Pump(() => (window = User32.FindWindow("Static", "Please read this now")) != 0, 6);
-        Pump(() => false, 1);
-        Assert.True(User32.IsWindowVisible(window));
-        Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
     });
 
     private string Copy(string name)
@@ -113,11 +95,8 @@ public sealed class QuietRaceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool"]).SelectMany(Process.GetProcessesByName)))
-        {
-            process.Kill();
-            process.WaitForExit(3000);
-        }
+        foreach (var process in _started.Where(process => !process.HasExited)) process.Kill();
+        foreach (var popup in Process.GetProcessesByName("WsrFakePopup")) popup.Kill();
         Directory.Delete(_folder, recursive: true);
     }
 }

@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^  Passed|Discover|Starting|xUnit.net" | tail -230; echo "=== without the names of the cards"; sed -i -E "s/using \(ui.Scope\(\"(Twitch|YouTube|Discord)\"\)\) //" src/Wsr.Core/Ui/Pages/ChatPage.cs; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --filter "FullyQualifiedName~SmallPagesTests.The_" 2>&1 | grep -E "Failed |Expected|Actual|Collection|circles|Passed!|Failed!" | head -30
+dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -E "^ +Failed |Passed:|Failed:|^ +(Assert|System)" -A2 | cut -c1-300 | head -60
