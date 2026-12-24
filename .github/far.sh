@@ -1,7 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish tools/Wsr.Lab -c Release -o out/lab -v q -p:RunAnalyzers=false 2>&1 | grep -E "error" | sort -u | head
-dotnet out/lab/Wsr.Lab.dll pages out/pages only=before,after size=860x560,1180x820,1600x1000
-dotnet out/lab/Wsr.Lab.dll pages out/pages only=before,after size=1180x820 scale=1.5
-dotnet out/lab/Wsr.Lab.dll pages out/pages only=before,after size=1180x1900
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~Review|FullyQualifiedName~Memory|FullyQualifiedName~DemoTests" --logger "console;verbosity=normal" 2>&1 | grep -E "error CS|^  Failed|Total tests|     Passed|     Failed" | cut -c1-260 | sort -u
+dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "Views" 2>&1 | grep -vE "^\[xUnit|^\s+at (Xunit|System|Microsoft)|^$|^ *Stack Trace|Error Message:" | grep -vE "^  Passed " | cut -c1-1800 | head -260
