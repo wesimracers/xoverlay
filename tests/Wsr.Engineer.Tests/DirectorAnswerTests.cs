@@ -304,6 +304,23 @@ public sealed class DirectorAnswerTests
         Assert.StartsWith("Push", race.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    // He holds the wheel in a long bend: he has asked and wants to know.
+    [InlineData(2, SpeakPlace.AfterCorner, true)]
+    [InlineData(3, SpeakPlace.AfterCorner, false)]
+    [InlineData(3, SpeakPlace.Anywhere, true)]
+    public void An_answer_waits_only_while_he_brakes_or_slides(byte load, SpeakPlace where, bool atOnce)
+    {
+        var race = OnTrack(settings => settings.Engineer.SpeakPlace = where);
+        race.Modules = state => Planted.Set(Planted.Inside(state.Track, "_effort"), nameof(TrackModel.Load), load);
+        race.Run(0.3);
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "position"), race.Race);
+        race.Run(1);
+        Assert.Equal(atOnce, race.Line.State == LineState.Speaking);
+        race.Run(3);
+        Assert.True(race.Line.State == LineState.Speaking || race.Times("answer.position") == 1);
+    }
+
     [Fact]
     public void Say_again_waits_for_a_free_hand_too()
     {

@@ -153,6 +153,58 @@ public sealed class DirectorStopTests
     }
 
     [Fact]
+    public void A_plan_of_before_the_stop_is_nothing_to_tell_on_the_lap_out_of_the_pits()
+    {
+        var race = new DirectorRace(Short).Stops(5);
+        race.Until(() => InLane(race), 900);
+        // The strategist needs a moment: his plan still holds the stop that is over.
+        race.Stops(race.Race.Frame.PlayerCar.Lap + 1).Window = (4, 9);
+        race.Until(() => !InLane(race), 200);
+        var (before, proposed) = (race.Line.Heard.Count, race.Desk.Proposed);
+        race.To(race.Race.Frame.PlayerCar.Lap, 0.9f);
+        Assert.Equal(["stop.out"], race.Said.Skip(before).Where(call => !call.StartsWith("rival.", StringComparison.Ordinal)));
+        Assert.Equal(proposed, race.Desk.Proposed);
+    }
+
+    [Fact]
+    public void On_the_lap_on_which_he_comes_in_nobody_tells_him_how_hard_to_drive()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 5);
+        race.Stops(5);
+        race.To(6, 0.02f);
+        Assert.Contains("box.now", race.Said);
+        Assert.DoesNotContain("goal.hold", race.Said);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_choice_that_is_made_is_not_offered_any_more(bool inTheBox)
+    {
+        var race = new DirectorRace(inTheBox ? Short : null);
+        race.Modules = state =>
+        {
+            if (state.Me >= 0 && state.Frame.PlayerCar.Lap >= 5 && state.Pits[state.Me].InLane == inTheBox) Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door(DoorKind.OtherTyres, state.Frame.PlayerCar.Lap + 1, 40, float.NaN, -1) });
+        };
+        if (inTheBox)
+        {
+            // The crew puts them on just now.
+            race.Stops(5).Until(() => race.Race.Pits.Mine.Step == StopStep.Work, 900);
+            race.Until(() => race.Race.Pits.Mine.Step != StopStep.Work, 120);
+        }
+        else
+        {
+            // He comes in for them on the next lap.
+            race.To(5, 0.05f);
+            race.Plan = new StopOption { Stops = [new PlannedStop(6, 40, float.NaN, 'W')] };
+            race.To(6, 0.9f);
+        }
+        Assert.DoesNotContain("door.tyres", race.Said);
+    }
+
+    [Fact]
     public void On_the_lap_out_of_the_pits_he_hears_his_own_place_and_nobody_elses()
     {
         var race = new DirectorRace(Short).Stops(5);
@@ -257,7 +309,7 @@ public sealed class DirectorStopTests
         race.Plan = one;
         race.Until(() => !InLane(race), 200);
         race.Run(300);
-        Assert.DoesNotContain("plan.letter", race.Said);
+        Assert.True(!race.Said.Contains("plan.letter"), race.Story());
         // No other stop at all: that is plan B.
         race.Plan = new StopOption();
         race.Run(300);
@@ -340,6 +392,18 @@ public sealed class DirectorStopTests
         };
         race.Run(60);
         Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
+    }
+
+    [Theory]
+    [InlineData(PitService.None, 2)]
+    [InlineData(PitService.AutoFuel, 1)]
+    public void An_empty_order_is_asked_about_once_more_on_the_way_to_the_box(PitService ordered, int times)
+    {
+        var race = new DirectorRace(Short) { Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, ordered, 0) };
+        race.Stops(5);
+        Assert.True(race.Until(() => InLane(race), 900));
+        race.Run(20);
+        Assert.Equal(times, race.Times("pit.ask"));
     }
 
     [Fact]

@@ -117,7 +117,7 @@ public sealed partial class Director
         Listen(race);
         _moment.Look(race, settings.Engineer);
         if (!_moment.InBox) _toldInBox = 0;
-        if (_moment.Busy && _remark is { Urgency: > 1 } && settings.Engineer.SpeakPlace != SpeakPlace.Anywhere) StopForDriver();
+        if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);

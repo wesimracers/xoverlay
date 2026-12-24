@@ -204,6 +204,38 @@ public sealed class DirectorReasonTests
         Assert.Equal(call.Length > 0 ? [call] : [], race.Said);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Where_to_lift_is_told_only_when_the_corner_has_a_name(bool named)
+    {
+        var race = new DirectorRace(Lonely);
+        race.To(Lap, 0.02f);
+        race.Modules = state =>
+        {
+            Plant(race, "where");
+            if (!named) Planted.Set(state.Track, nameof(TrackModel.Corners), state.Track.Corners.Select(corner => corner with { Official = 0, Name = "" }).ToArray());
+        };
+        race.Run(200);
+        // "At fifty-one percent of the lap" helps nobody.
+        Assert.Equal(named, race.Director.Calls.All.Any(remark => remark.Call == "saving.where"));
+    }
+
+    [Fact]
+    public void A_car_that_has_gone_is_no_news_although_the_board_still_shows_it()
+    {
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        var rival = race.Race.Relative.Ahead[0].Car;
+        race.Game = frame => Follow(frame, rival, by: 0.04f);
+        race.Modules = Topic(NowKind.NotYourRace, rival);
+        var fights = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "fights");
+        var wanted = 0;
+        race.Then = _ => wanted += fights.Waits is null ? 0 : 1;
+        race.Run(60);
+        Assert.Equal(0, wanted);
+    }
+
     [Fact]
     public void In_a_fight_he_speaks_of_the_fight_and_of_nothing_else()
     {
@@ -235,10 +267,10 @@ public sealed class DirectorReasonTests
     }
 
     /// <summary>This car drives just in front of him.</summary>
-    private static void Follow(Frame frame, int car, int lapsAhead = 1)
+    private static void Follow(Frame frame, int car, int lapsAhead = 1, float by = 0.007f)
     {
         ref var me = ref frame.PlayerCar;
-        var place = me.LapFraction + 0.007f;
+        var place = me.LapFraction + by;
         (frame.Cars[car].LapFraction, frame.Cars[car].LapsCompleted, frame.Cars[car].Lap) = (place - MathF.Floor(place), me.LapsCompleted + lapsAhead + (int)MathF.Floor(place), me.Lap + lapsAhead + (int)MathF.Floor(place));
         (frame.Cars[car].Spot, frame.Cars[car].OnPitRoad) = (TrackSpot.OnTrack, false);
     }

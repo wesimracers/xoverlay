@@ -134,6 +134,17 @@ internal abstract class Notice(string kind)
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 
+    /// <summary>The first lap after a stop. The strategist needs a moment: until then his plan may still hold the stop that is over. The stop itself is booked a second after the exit.</summary>
+    protected static bool IsOutLap(RaceState race)
+    {
+        const double untilBooked = 10;
+        var pits = race.Pits[race.Me];
+        return pits is { StintLaps: 0, Stops: [_, ..] } || race.Frame.SessionTime - pits.EnteredAt - pits.LaneSeconds < untilBooked;
+    }
+
+    /// <summary>He is on his way in, in his box, or on the first lap after it: how to drive this stint and what to decide in it is over, and the next one has not begun.</summary>
+    protected static bool IsBetweenStints(RaceState race) => race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race);
+
     /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
     /// <param name="toTheLastDrop">The reserve counts as well: then there is really nothing left.</param>
@@ -157,6 +168,14 @@ internal abstract class Notice(string kind)
 
     /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
     protected static bool HasName(Place place) => place.Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
+
+    /// <summary>What to call this corner of our own count.</summary>
+    protected static Place PlaceOfCorner(RaceState race, int number)
+    {
+        foreach (var corner in race.Track.Corners)
+            if (corner.Number == number) return race.Track.PlaceAt(corner.Apex);
+        return default;
+    }
 
     /// <summary>The car so many places in front (-) or behind (+) in the class, -1 when there is none.</summary>
     protected static int Neighbour(RaceState race, int step)

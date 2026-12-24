@@ -71,7 +71,7 @@ internal sealed class Moment
         // "Go" must not cut off anything.
         _boxFor = InBox ? float.IsNaN(race.Pits.Mine.WorkLeft) ? UnknownWork : race.Pits.Mine.WorkLeft - BeforeGo : float.PositiveInfinity;
         Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
-        Busy = !Free && _track.Load >= 3;
+        Busy = !Free && _where != SpeakPlace.Anywhere && _track.Load >= 3;
         Why = player.InReplay ? "a replay was running"
             : !player.Driving || standing ? ""
             : pits is { InLane: true } ? "he was in the pit lane"
