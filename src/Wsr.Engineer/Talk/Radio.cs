@@ -93,7 +93,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     {
         Quieten();
         (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(setup);
-        _moment = null;
+        (_moment, _lineLostAt) = (null, double.NegativeInfinity);
         Settle();
     });
 
