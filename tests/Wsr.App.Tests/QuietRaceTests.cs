@@ -1,0 +1,103 @@
+using System.Diagnostics;
+using Wsr.App.Guard;
+using Wsr.App.Native;
+using Wsr.Core.Guard;
+using Wsr.Core.Settings;
+
+namespace Wsr.App.Tests;
+
+/// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
+public sealed class QuietRaceTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-quiet").FullName;
+    private readonly List<Process> _started = [];
+
+    [Fact]
+    public void A_popup_over_the_game_disappears_and_comes_back_after_the_race() => OnWindowThread(() =>
+    {
+        var game = Copy("WsrFakeGame");
+        var popup = Copy("WsrFakePopup");
+        uint before = 0, during = 0, after = 0;
+        FocusTimeout(ref before);
+        using var guard = new QuietRace(action => action(), _folder);
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        var running = Start(game, $"game 8 \"{popup}\"");
+        Pump(() => Foreground() == running.Id, 4);
+        Assert.Equal(running.Id, Foreground());
+        FocusTimeout(ref during);
+        Pump(() => guard.Interruptions.Count > 0, 6);
+        var stranger = Assert.Single(guard.Interruptions);
+        Assert.Equal("WsrFakePopup", stranger.Program);
+        Pump(() => Foreground() == running.Id, 2);
+        Assert.Equal(running.Id, Foreground());
+        Assert.NotEqual(InterruptionResult.Refused, stranger.Result);
+        running.WaitForExit(12000);
+        guard.Check();
+        var window = User32.FindWindow("Static", "Please read this now");
+        Pump(() => User32.IsWindowVisible(window), 3);
+        Assert.True(User32.IsWindowVisible(window));
+        FocusTimeout(ref after);
+        Assert.Equal(before, after);
+        Assert.False(File.Exists(Path.Combine(_folder, "quiet.json")));
+        Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; popup: {stranger.Result}");
+    });
+
+    private string Copy(string name)
+    {
+        var source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("tests", "Wsr.App.Tests"), Path.Combine("tools", "Wsr.Strangers"), StringComparison.Ordinal)));
+        var target = Path.Combine(source, name + ".exe");
+        File.Copy(Path.Combine(source, "Wsr.Strangers.exe"), target, overwrite: true);
+        return target;
+    }
+
+    private Process Start(string program, string arguments)
+    {
+        var process = Process.Start(program, arguments);
+        _started.Add(process);
+        return process;
+    }
+
+    private static int Foreground()
+    {
+        User32.GetWindowThreadProcessId(User32.GetForegroundWindow(), out var process);
+        return (int)process;
+    }
+
+    private static unsafe void FocusTimeout(ref uint value)
+    {
+        fixed (uint* target = &value) User32.SystemParametersInfo(0x2000, 0, (nint)target, 0);
+    }
+
+    private static void Pump(Func<bool> until, double seconds)
+    {
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed.TotalSeconds < seconds && !until(); Thread.Sleep(5))
+            while (User32.PeekMessage(out var message, 0, 0, 0, User32.PM_REMOVE)) User32.DispatchMessage(message);
+    }
+
+    private static void OnWindowThread(Action test)
+    {
+        Exception? failed = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                test();
+            }
+            catch (Exception error)
+            {
+                failed = error;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failed is not null) throw new InvalidOperationException(failed.Message, failed);
+    }
+
+    public void Dispose()
+    {
+        foreach (var process in _started.Where(process => !process.HasExited)) process.Kill();
+        foreach (var popup in Process.GetProcessesByName("WsrFakePopup")) popup.Kill();
+        Directory.Delete(_folder, recursive: true);
+    }
+}

@@ -1,6 +1,9 @@
 namespace Wsr.Core.Settings;
 
-/// <summary>Protection against anything that could interrupt a race. Works only while a game runs.</summary>
+/// <summary>
+/// Keeps other programs quiet while a game is in front: ordinary windows and the keyboard, nothing else. Questions of
+/// Windows about security and administrator rights are never suppressed, see <see cref="Guard.QuietRules"/>.
+/// </summary>
 public sealed class ShieldSettings
 {
     public bool On = true;
@@ -14,9 +17,6 @@ public sealed class ShieldSettings
     /// <summary>Windows setting that stops programs from taking the foreground.</summary>
     public bool LockFocus = true;
     public bool MuteNotifications = true;
-    public bool BlockFirewallPrompts = true;
-    /// <summary>No administrator questions while racing. Some programs cannot start during that time.</summary>
-    public bool BlockAdminPrompts = true;
     /// <summary>Nobody may come to the front: the list below is kept but ignored.</summary>
     public bool BlockAll;
     /// <summary>Programs that may come to the front.</summary>
@@ -33,8 +33,6 @@ public sealed class AllowedApp
     public string Name = "";
     public string Process = "";
     public string Path = "";
-    /// <summary>For apps from the Microsoft Store.</summary>
-    public string StoreId = "";
 }
 
 /// <summary>The chat is on when at least one platform is on.</summary>

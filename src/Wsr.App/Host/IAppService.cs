@@ -24,6 +24,11 @@ internal interface IAppService : IDisposable
     /// <summary>New settings, on the window thread. Starts, stops or adapts; must return quickly.</summary>
     void Apply(AppSettings settings);
 
+    /// <summary>Once per second on the window thread, for things nobody else notices. Must be quick.</summary>
+    void Check()
+    {
+    }
+
     /// <summary>A command from a button, the tray or a page. Any thread. True when this service took care of it.</summary>
     bool Handle(AppCommand command);
 }

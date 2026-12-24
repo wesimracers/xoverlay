@@ -13,6 +13,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Wsr.App/Wsr.App.csproj" />
+    <ProjectReference Include="../../tools/Wsr.Strangers/Wsr.Strangers.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
