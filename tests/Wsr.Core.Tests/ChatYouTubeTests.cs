@@ -200,9 +200,11 @@ public sealed class ChatYouTubeTests : IDisposable
         await Task.Delay(5);
         Assert.Equal(seldom, _web.Calls.Count);
         chat.LookNow();
-        await _time.Until(() => _web.Calls.Count == seldom + 1 && _time.Running > 0, step: 0);
-        _time.Advance(61);
-        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 0);
+        await _time.Until(() => _web.Calls.Count == seldom + 1, step: 0);
+        var looked = _time.GetUtcNow();
+        await _time.Until(() => _web.Calls.Count > seldom + 1, step: 10);
+        // Again after a minute, not after five as before.
+        Assert.InRange((_time.GetUtcNow() - looked).TotalMinutes, 0.9, 4.9);
         await _stop.CancelAsync();
         await run;
     }
