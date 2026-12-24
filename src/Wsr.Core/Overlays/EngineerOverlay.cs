@@ -13,6 +13,7 @@ public sealed class EngineerOverlay : Overlay
     private const int GarageRows = 9;
     /// <summary>Seconds: after that a sentence is no news any more, and then its numbers are old.</summary>
     private const double News = 15, TooOld = 60;
+    private const string ProofTitle = "BASED ON";
 
     private static readonly EngineerCard Sample = new("Stop any time from lap 24 to 29. You come back in ninth, with clean air.", "", false, false, "62 L and four new tyres",
         [new("Rear wing", "6", "8", true), new("Front roll bar", "3", "2", false), new("Brake bias", "54.5%", "54.0%", null)], [], double.NaN);
@@ -32,18 +33,19 @@ public sealed class EngineerOverlay : Overlay
     {
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         var card = context.Example && context.Card.Text.Length == 0 ? Sample : context.Card;
-        var age = context.Race.Now - card.Clock;
+        var (age, large) = (context.Race.Now - card.Clock, IsLarge(context));
         var room = new Box(2 * style.Unit, style.Unit, list.Width - (4 * style.Unit), style.HeaderHeight);
-        Head(card, age, style, list, room);
+        Head(card, age, isProof: !large && card.Proof.Count > 0, style, list, room);
         room = Box.FromEdges(room.X, room.Bottom + (style.Unit / 2), room.Right, list.Height - style.Unit);
-        if (IsLarge(context)) Garage(card, age, context.Tap, style, list, room);
+        if (large) Garage(card, age, context.Tap, style, list, room);
         else if (card.Proof.Count > 0) Proof(card, style, list, room);
         else if (card.Proposal.Length > 0) Proposal(card.Proposal, context.Tap, style, list, room with { Height = list.Height - room.Y });
         else Said(card, age, stays: false, style, list, room);
     }
 
     /// <summary>What he does at this moment, and how old his last words are.</summary>
-    private static void Head(EngineerCard card, double age, OverlayStyle style, DisplayList list, Box row)
+    /// <param name="isProof">Below it stand the numbers and not the sentence.</param>
+    private static void Head(EngineerCard card, double age, bool isProof, OverlayStyle style, DisplayList list, Box row)
     {
         var theme = style.Theme;
         // While somebody waits for him the word is as large as a key number: it is read from the corner of the eye.
@@ -51,7 +53,7 @@ public sealed class EngineerOverlay : Overlay
         {
             { Listening: true } => (Shapes.Microphone, theme.Loss, "LISTENING", theme.Key, style.Key),
             { Thinking: true } => (Shapes.Chat, theme.Text, "THINKING", theme.Key, style.Key),
-            { Proof.Count: > 0 } => (Shapes.Check, theme.Label, "WHAT IT RESTS ON", theme.Label, style.Label),
+            _ when isProof => (Shapes.Check, theme.Label, ProofTitle, theme.Label, style.Label),
             _ => (Shapes.Chat, theme.Label, card.Speaker.Length > 0 ? card.Speaker : "ENGINEER", theme.Label, style.Label),
         };
         list.Shape(new Box(row.X, row.Y, row.Height, row.Height).Inset(font == style.Key ? 0 : 1), icon, tint);
@@ -60,12 +62,13 @@ public sealed class EngineerOverlay : Overlay
         if (card is { Listening: false, Thinking: false, Text.Length: > 0 }) list.Text(row, Ago(buffer, age), style.Label, theme.Label, TextAlign.Right);
     }
 
-    /// <summary>In steps that grow, so that the card does not count seconds in the corner of the driver's eye.</summary>
+    /// <summary>In few steps, the first two together with the colour of the sentence, so that nothing counts seconds in the corner of the driver's eye.</summary>
     private static ReadOnlySpan<char> Ago(Span<char> buffer, double seconds) => seconds switch
     {
-        >= 0 and < 10 => "now",
-        >= 10 and < 60 => Format.Line(buffer, $"{(int)(seconds / 10) * 10} s ago"),
-        >= 60 and < 3600 => Format.Line(buffer, $"{(int)(seconds / 60)} min ago"),
+        >= 0 and < News => "now",
+        >= News and < 30 => "15 s ago",
+        >= 30 and < TooOld => "30 s ago",
+        >= TooOld and < 3600 => Format.Line(buffer, $"{(int)(seconds / 60)} min ago"),
         _ => "",
     };
 
@@ -95,15 +98,11 @@ public sealed class EngineerOverlay : Overlay
     }
 
     /// <summary>The numbers behind the last sentence. An old one says its age in brackets at the end and is grey, as on the Now panel.</summary>
-    private static int Proof(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
+    private static void Proof(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
     {
         var height = LineHeight(style.Value);
-        for (var i = 0; i < card.Proof.Count && room.Height >= height; i++)
-        {
-            list.Text(room with { Height = height }, card.Proof[i], style.Value, card.Proof[i].EndsWith(')') ? style.Theme.Off : style.Theme.Text);
-            room = Box.FromEdges(room.X, room.Y + height, room.Right, room.Bottom);
-        }
-        return room.Y;
+        for (var i = 0; i < card.Proof.Count && (i + 1) * height <= room.Height; i++)
+            list.Text(new Box(room.X, room.Y + (i * height), room.Width, height), card.Proof[i], style.Value, card.Proof[i].EndsWith(')') ? style.Theme.Off : style.Theme.Text);
     }
 
     /// <summary>What is too long for one large row gets two ordinary ones.</summary>
@@ -117,43 +116,63 @@ public sealed class EngineerOverlay : Overlay
         list.Fill(block, theme.Mine);
         list.Fill(block with { Width = style.BarWidth }, theme.Caution);
         var end = Rows(text, IsShort(text, style, room.Width) ? style.Key : style.ValueBold, theme.Key, list, room.Inset(0, unit) with { Height = room.Height - small - (2 * unit) });
-        Span<char> buffer = stackalloc char[64];
-        list.Text(new Box(room.X, end, room.Width, small), tap.Length > 0 ? Format.Line(buffer, $"TAP  {tap}") : "Press your confirm button", style.Label, theme.Caution);
+        var row = new Box(room.X, end, room.Width, small);
+        if (tap.Length > 0)
+        {
+            // The same sign as on the Now panel.
+            var plate = row with { Width = (int)MathF.Ceiling(style.Label.Measure("TAP")) + (2 * unit) };
+            list.Stroke(plate, theme.Label, 1, unit * 0.6f);
+            list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
+            row = Box.FromEdges(plate.Right + unit, row.Y, row.Right, row.Bottom);
+        }
+        list.Text(row, tap.Length > 0 ? tap : "Press your confirm button", style.Label, theme.Text);
     }
 
     // ---- in the garage ----
 
+    /// <summary>One below the other: the answer, what it rests on, what waits for his button, and the list. A long list gives way to four rows of the answer, as long as two of its own stay.</summary>
     private static void Garage(EngineerCard card, double age, string tap, OverlayStyle style, DisplayList list, Box room)
     {
         var (unit, line) = (style.Unit, LineHeight(style.Value));
+        var proof = card.Proof.Count == 0 ? 0 : style.HeaderHeight + (card.Proof.Count * line) + unit;
         var proposal = card.Proposal.Length == 0 ? 0 : (IsShort(card.Proposal, style, room.Width) ? LineHeight(style.Key) : 2 * LineHeight(style.ValueBold)) + LineHeight(style.Label) + (2 * unit);
-        var steps = card.Steps.Count == 0 ? 0 : style.HeaderHeight + (card.Steps.Count * style.RowHeight) + unit;
-        // A long list gives way until four rows of the answer can be read.
-        var said = Math.Max(room.Height - steps - proposal, Math.Min(4 * line, room.Height - proposal));
+        int List(int rows) => rows == 0 ? 0 : style.HeaderHeight + (rows * style.RowHeight) + unit;
+        var free = room.Height - proof - proposal - unit;
+        var said = Math.Max(free - List(card.Steps.Count), Math.Min(4 * line, free - List(Math.Min(2, card.Steps.Count))));
         var y = Said(card, age, stays: true, style, list, room with { Height = said }) + unit;
-        if (card.Proof.Count > 0) y = Proof(card, style, list, Box.FromEdges(room.X, y, room.Right, room.Bottom)) + unit;
-        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y, room.Width, proposal));
-        if (steps > 0) Steps(card, style, list, Box.FromEdges(room.X, y + proposal + (proposal > 0 ? unit : 0), room.Right, room.Bottom));
+        if (proof > 0)
+        {
+            Title(ProofTitle, "", style, list, room with { Y = y });
+            Proof(card, style, list, new Box(room.X, y + style.HeaderHeight, room.Width, proof - style.HeaderHeight));
+        }
+        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y + proof, room.Width, proposal));
+        if (card.Steps.Count > 0) Steps(card, style, list, Box.FromEdges(room.X, y + proof + proposal, room.Right, room.Bottom));
+    }
+
+    /// <summary>A thin line with the name of what stands below it.</summary>
+    private static Box Title(string text, ReadOnlySpan<char> right, OverlayStyle style, DisplayList list, Box room)
+    {
+        var head = room with { Height = style.HeaderHeight };
+        list.Fill(new Box(0, head.Y, list.Width, Math.Max(1, style.Unit / 3)), style.Theme.Line);
+        list.Text(head, text, style.Label, style.Theme.Label);
+        list.Text(head, right, style.Label, style.Theme.Label, TextAlign.Right);
+        return head;
     }
 
     private static void Steps(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
     {
-        var (theme, unit) = (style.Theme, style.Unit);
         var done = 0;
         for (var i = 0; i < card.Steps.Count; i++)
             if (card.Steps[i].Done == true) done++;
         Span<char> buffer = stackalloc char[24];
-        var head = room with { Height = style.HeaderHeight };
-        list.Fill(new Box(0, head.Y, list.Width, Math.Max(1, unit / 3)), theme.Line);
-        list.Text(head, "TO DO", style.Label, theme.Label);
-        list.Text(head, Format.Line(buffer, $"{done} of {card.Steps.Count} done"), style.Label, theme.Label, TextAlign.Right);
+        var head = Title("TO DO", Format.Line(buffer, $"{done} of {card.Steps.Count} done"), style, list, room);
         var row = room with { Y = head.Bottom, Height = style.RowHeight };
         var fit = Math.Max(1, (room.Bottom - head.Bottom) / row.Height);
         for (var i = 0; i < card.Steps.Count && i < fit; i++, row = row.Offset(0, row.Height))
         {
             if (i == fit - 1 && card.Steps.Count > fit)
             {
-                list.Text(row, Format.Line(buffer, $"and {card.Steps.Count - i} more"), style.Value, theme.Label);
+                list.Text(row, Format.Line(buffer, $"and {card.Steps.Count - i} more"), style.Value, style.Theme.Label);
                 return;
             }
             Step(card.Steps[i], style, list, row);

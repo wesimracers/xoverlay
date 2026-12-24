@@ -31,8 +31,8 @@ internal static class OverlaySheet
         return 0;
     }
 
-    /// <summary>Pictures with their titles over a road at noon, in columns.</summary>
-    public static (int Width, int Height) Save(string output, IReadOnlyList<(string Title, DisplayList List)> pictures, FontSet fonts, int limit = 1100)
+    /// <summary>Pictures with their titles in columns, over a road at noon or over other colours at the top and at the bottom.</summary>
+    public static (int Width, int Height) Save(string output, IReadOnlyList<(string Title, DisplayList List)> pictures, FontSet fonts, int limit = 1100, (int Top, int Bottom)? ground = null)
     {
         const int gap = 22, titleHeight = 20, column = 260;
         var label = fonts.Get(BuiltInFonts.Family, 500, 13);
@@ -48,10 +48,10 @@ internal static class OverlaySheet
             bottom = Math.Max(bottom, y);
         }
         sheet.Begin(right + gap, bottom, Rgba.Rgb(0x55606B));
-        for (var i = 0; i < 24; i++) sheet.Fill(new Box(0, sheet.Height * i / 24, sheet.Width, (sheet.Height / 24) + 1), Rgba.Rgb(0x6F8FAF).Mix(Rgba.Rgb(0x3E4144), i / 23f));
+        for (var i = 0; i < 24; i++) sheet.Fill(new Box(0, sheet.Height * i / 24, sheet.Width, (sheet.Height / 24) + 1), Rgba.Rgb(ground?.Top ?? 0x6F8FAF).Mix(Rgba.Rgb(ground?.Bottom ?? 0x3E4144), i / 23f));
         foreach (var (title, list, left, top) in places)
         {
-            sheet.Text(new Box(left, top, 700, titleHeight), title, label, Rgba.White);
+            sheet.Text(new Box(left, top, 700, titleHeight), title, label, Rgba.Rgb(ground?.Top ?? 0x6F8FAF).ReadableInk);
             sheet.Include(list, left, top + titleHeight);
         }
         using var surface = new Surface(sheet.Width, sheet.Height);

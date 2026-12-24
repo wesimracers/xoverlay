@@ -81,27 +81,106 @@ public sealed class ViewsMapTests
     [Fact]
     public void Who_stands_in_his_box_or_has_left_is_not_in_the_way()
     {
-        var before = Map(new TrackView { Outline = Circle, Corners = [] }).Count;
+        var before = Map(new TrackView { Outline = Circle, Corners = [] }, ("rivals", "off")).Count;
         var others = Enumerable.Range(0, _stage.Frame.CarCount).Where(car => !_stage.Race.SameClass(car, _stage.Race.Me)).ToArray();
         _stage.Frame.Cars[others[0]].Spot = TrackSpot.PitStall;
         _stage.Frame.Cars[others[1]].Spot = TrackSpot.NotInWorld;
-        Assert.Equal(before - 4, Map(new TrackView { Outline = Circle, Corners = [] }).Count);
+        Assert.Equal(before - 4, Map(new TrackView { Outline = Circle, Corners = [] }, ("rivals", "off")).Count);
     }
+
+    private static bool IsWarning(DrawCommand command) => command.Kind == DrawKind.Shape && command.Resource == Shapes.TriangleUp && command.Color == Theme.Standard.Caution;
 
     [Fact]
     public void A_car_in_trouble_is_a_warning_sign_and_the_driver_still_finds_himself()
     {
-        var other = Enumerable.Range(0, _stage.Frame.CarCount).First(car => !_stage.Race.SameClass(car, _stage.Race.Me));
+        var other = Other();
         var (me, stands) = (_stage.Race.Me, _stage.Frame.Cars[other].LapFraction);
         _stage.Edit = frame => (frame.Cars[other].LapFraction, frame.Cars[other].Spot, frame.Cars[me].Spot) = (stands, TrackSpot.OffTrack, TrackSpot.OffTrack);
         _stage.Run(_stage.Frame.SessionTime + 10);
-        Assert.Contains(_stage.Race.Status[other], new[] { CarStatus.Stopped, CarStatus.OffTrack });
         Assert.Equal(CarStatus.OffTrack, _stage.Race.Status[me]);
         foreach (var shape in new[] { "map", "strip" })
         {
             var list = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape));
-            Assert.Contains(list.Commands.ToArray(), command => command.Kind == DrawKind.Shape && command.Resource == Shapes.TriangleUp && command.Color == Theme.Standard.Caution);
+            Assert.Single(list.Commands.ToArray(), IsWarning);
             Assert.NotEqual(default, Me(list));
+        }
+    }
+
+    /// <summary>Who has crashed gets the repair flag, and that is his state then. He still stands there, and those who drive past must not hide him.</summary>
+    [Fact]
+    public void A_wreck_with_a_repair_flag_is_a_warning_that_nobody_covers()
+    {
+        var (wreck, mate) = (Other(), _stage.CarAt(5));
+        var stands = _stage.Frame.Cars[wreck].LapFraction;
+        _stage.Edit = frame => (frame.Cars[wreck].LapFraction, frame.Cars[wreck].Flags) = (stands, CarFlags.Repair);
+        _stage.Run(_stage.Frame.SessionTime + 10);
+        Assert.Equal(CarStatus.MustRepair, _stage.Race.Status[wreck]);
+        _stage.Frame.Cars[mate].LapFraction = stands;
+        foreach (var shape in new[] { "map", "strip" })
+        {
+            var commands = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape), ("rivals", "off")).Commands.ToArray();
+            var sign = Array.FindIndex(commands, IsWarning);
+            Assert.True(sign > 0);
+            // After it only the driver himself is drawn.
+            Assert.Equal(commands.Length - 5, sign);
+        }
+    }
+
+    /// <summary>In two recorded races it stood in the pit lane for a third and for half of the time, a few metres behind the line.</summary>
+    [Fact]
+    public void The_safety_car_is_a_warning_on_the_track_and_nothing_while_it_waits()
+    {
+        var pace = _stage.Frame.CarCount;
+        _stage.Others = _stage.Info with { Version = 99, Drivers = [.. _stage.Info.Drivers, new DriverEntry { CarIndex = pace, EntryId = 77, Name = "Pace Car", CarNumber = "0", IsPaceCar = true, ClassId = 11 }] };
+        foreach (var waits in new[] { true, false })
+        {
+            _stage.Edit = frame =>
+            {
+                frame.CarCount = pace + 1;
+                frame.Cars[pace] = CarSample.Unknown with { Spot = waits ? TrackSpot.PitLane : TrackSpot.OnTrack, OnPitRoad = waits, LapFraction = 0.05f, SeenAt = frame.SessionTime, Lap = 1, LapsCompleted = 0 };
+            };
+            _stage.Run(_stage.Frame.SessionTime + 5);
+            foreach (var shape in new[] { "map", "strip" })
+                Assert.Equal(waits ? 0 : 1, Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape)).Commands.ToArray().Count(IsWarning));
+        }
+    }
+
+    /// <summary>A car of another class.</summary>
+    private int Other() => Enumerable.Range(0, _stage.Frame.CarCount).First(car => !_stage.Race.SameClass(car, _stage.Race.Me));
+
+    /// <summary>Our own laps find three bends where everybody counts one turn.</summary>
+    [Fact]
+    public void Every_turn_has_its_number_once()
+    {
+        Corner Bend(int official, float apex) => new() { Official = official, Apex = apex };
+        Corner[] corners = [Bend(3, 0.12f), Bend(3, 0.18f), Bend(3, 0.22f), Bend(0, 0.4f), Bend(4, 0.62f)];
+        foreach (var shape in new[] { "map", "strip" })
+        {
+            var list = Map(new TrackView { Outline = Circle, Corners = corners }, ("shape", shape), ("rivals", "off"));
+            Assert.Equal(["3", "4"], ViewsStage.Texts(list));
+        }
+    }
+
+    [Fact]
+    public void Signs_and_numbers_stand_beside_the_road_and_cover_nothing()
+    {
+        Corner[] corners = [.. Enumerable.Range(1, 10).Select(turn => new Corner { Official = turn, Apex = turn / 11f, Left = turn % 2 == 0 })];
+        var track = new TrackView
+        {
+            Outline = Circle, Corners = corners, Damp = 0b111 | (0b11UL << 30), Slippery = new SlipperyStretch[] { new(3 / 11f, 0.4f, 0.1f, 5, 0) },
+            Traps = new TrapPlace[] { new(5 / 11f, 5, 5, false), new(5.5f / 11, 5, 5, false), new(0.94f, 5, 5, false) },
+        };
+        for (var again = 0; again < 2; again++)
+        {
+            var commands = Map(track, ("rivals", "off")).Commands.ToArray();
+            var road = commands.Where(command => command.Kind == DrawKind.Line).ToArray();
+            var signs = commands.Where(command => command.Kind == DrawKind.Text || (command.Kind == DrawKind.Shape && command.Resource != 0 && command.Color != Theme.Standard.Panel && command.Box.Width == _stage.Style(_overlay).Label.Size)).Select(command => Middle(command.Box)).ToArray();
+            Assert.Equal(10 + 6, signs.Length);
+            foreach (var (x, y) in signs)
+            {
+                Assert.True(road.Min(line => Surface.Distance(x, y, line.X0, line.Y0, line.X1, line.Y1)) > 9, $"{x}, {y} on the road");
+                Assert.Single(signs, other => Math.Abs(other.X - x) < 13 && Math.Abs(other.Y - y) < 13);
+            }
         }
     }
 
@@ -112,11 +191,11 @@ public sealed class ViewsMapTests
         var list = Map(new TrackView { Outline = [], Corners = [] }, ("shape", "strip"), ("rivals", "off"));
         var plates = _stage.Race.Info.Drivers.Where(driver => driver is not null).Select(driver => ClassPlates.For(driver!, PlateStyle.RealPlates, 1).Plate).Distinct().ToArray();
         Assert.Equal(3, plates.Length);
-        foreach (var plate in plates)
+        for (var car = 0; car < _stage.Frame.CarCount; car++)
         {
-            var ticks = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && command.Color == plate && command.Box.Width < 6).ToArray();
-            Assert.True(ticks.Length >= 4);
-            Assert.Equal(ticks.Select(tick => tick.Box.X).Order(), ticks.Select(tick => tick.Box.X));
+            if (car == _stage.Race.Me) continue;
+            var (plate, x) = (ClassPlates.For(_stage.Race.Info.Driver(car)!, PlateStyle.RealPlates, 1).Plate, 9 + (car / (float)_stage.Frame.CarCount * (440 - 18)));
+            Assert.Contains(list.Commands.ToArray(), command => command.Kind == DrawKind.Fill && command.Color == plate && command.Box.Width < 6 && Math.Abs(Middle(command.Box).X - x) < 2);
         }
         var here = 9 + (_stage.Race.Me / (float)_stage.Frame.CarCount * (440 - 18));
         Assert.InRange(Middle(Me(list)).X, here - 2, here + 2);
@@ -162,21 +241,52 @@ public sealed class ViewsMapTests
     [Fact]
     public void The_leader_and_the_neighbours_carry_their_place_and_the_car_he_talks_about_a_ring()
     {
-        var texts = ViewsStage.Texts(Map(new TrackView { Outline = Circle, Corners = [] }));
-        var mine = _stage.Frame.PlayerCar.ClassPosition;
-        Assert.Equal(new[] { 1, mine - 1, mine + 1 }.Where(place => place is > 0 and < 6 && place != mine).Distinct().Order(), texts.Select(int.Parse).Order());
-        Assert.Empty(ViewsStage.Texts(Map(new TrackView { Outline = Circle, Corners = [] }, ("rivals", "off"))));
+        var (me, mine) = (_stage.Race.Me, _stage.Frame.PlayerCar.ClassPosition);
+        int[] places = [.. new[] { 1, mine - 1, mine + 1 }.Where(place => place is > 0 and < 6 && place != mine).Distinct().Order()];
+        // Far apart from each other and from him.
+        for (var i = 0; i < places.Length; i++) _stage.Frame.Cars[_stage.CarAt(places[i])].LapFraction = (_stage.Frame.Cars[me].LapFraction + (0.2f * (i + 1))) % 1;
+        foreach (var shape in new[] { "map", "strip" })
+        {
+            Assert.Equal(places, ViewsStage.Texts(Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape))).Select(int.Parse).Order());
+            Assert.Empty(ViewsStage.Texts(Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape), ("rivals", "off"))));
+        }
 
-        var other = Enumerable.Range(0, _stage.Frame.CarCount).First(car => !_stage.Race.SameClass(car, _stage.Race.Me));
-        var plain = Map(new TrackView { Outline = Circle, Corners = [] }).Count;
-        _stage.Context.Pointed = new PointedCar(other, _stage.Race.Now + 3);
-        Assert.Equal(plain + 1, Map(new TrackView { Outline = Circle, Corners = [] }).Count);
-        _stage.Context.Pointed = new PointedCar(other, _stage.Race.Now - 0.1);
-        Assert.Equal(plain, Map(new TrackView { Outline = Circle, Corners = [] }).Count);
+        var other = Other();
+        foreach (var shape in new[] { "map", "strip" })
+        {
+            int Rings(double until)
+            {
+                _stage.Context.Pointed = new PointedCar(other, until);
+                return Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape), ("rivals", "off")).Commands.ToArray().Count(command => command.Color == Theme.Standard.Key && command.Kind == DrawKind.Fill);
+            }
+            Assert.Equal(1, Rings(_stage.Race.Now + 3) - Rings(_stage.Race.Now - 0.1));
+        }
+    }
+
+    /// <summary>In a fight the next car is right behind the driver's own sign: half of a number would be left.</summary>
+    [Fact]
+    public void A_place_is_readable_or_not_there()
+    {
+        var (me, mine) = (_stage.Race.Me, _stage.Frame.PlayerCar.ClassPosition);
+        var random = new Random(8);
+        for (var i = 0; i < 100; i++)
+        {
+            foreach (var place in new[] { 1, mine - 1, mine + 1 })
+                if (place is > 0 and < 6 && place != mine) _stage.Frame.Cars[_stage.CarAt(place)].LapFraction = (_stage.Frame.Cars[me].LapFraction + 1 + ((random.NextSingle() - 0.5f) * 0.1f)) % 1;
+            foreach (var shape in new[] { "map", "strip" })
+            {
+                var commands = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape)).Commands.ToArray();
+                for (var one = 0; one < commands.Length; one++)
+                {
+                    if (commands[one].Kind != DrawKind.Text) continue;
+                    foreach (var later in commands[(one + 1)..]) Assert.False(later.Box.Overlaps(commands[one].Box.Inset(4)), $"{shape}: {later.Box} covers {commands[one].Box}");
+                }
+            }
+        }
     }
 
     [Fact]
-    public void The_open_ring_is_as_far_behind_as_a_stop_costs()
+    public void The_small_ring_is_as_far_behind_as_a_stop_costs()
     {
         var stage = new ViewsStage(420);
         var race = stage.Race;
@@ -197,6 +307,24 @@ public sealed class ViewsMapTests
         _stage.Context.HidesPlans = true;
         foreach (var outline in new[] { Circle, [] })
             Assert.DoesNotContain(Map(new TrackView { Outline = outline, Corners = [], StopLoss = 35 }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+    }
+
+    [Theory]
+    [InlineData(8, 6, 10, false)]
+    [InlineData(8, 5, 10, true)]
+    [InlineData(5, -1, -1, true)]
+    [InlineData(6, -1, -1, false)]
+    [InlineData(2, 2, 2, true)]
+    public void The_small_ring_comes_shortly_before_the_stop(int stop, int first, int last, bool near)
+    {
+        var (race, lap) = (_stage.Race, _stage.Frame.PlayerCar.Lap - 2);
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.PitLoss), Reading.Estimated(35));
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.Window), first < 0 ? (-1, -1) : (lap + first, lap + last));
+        Assert.Null(TrackView.Of(race).StopLoss);
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [new(lap + stop, 62, float.NaN, 'M')] });
+        Assert.Equal(near ? 35 : null, TrackView.Of(race).StopLoss);
+        ViewsStage.Put(race.Strategy, nameof(StrategyDesk.Plan), new StopOption());
+        Assert.Null(TrackView.Of(race).StopLoss);
     }
 
     /// <summary>Between two pictures only the cars move. The strip changes much less of the screen than the map.</summary>

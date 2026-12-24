@@ -26,7 +26,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         new() { ClassPosition = place, TrafficCost = traffic, TrainAhead = train, CarAhead = _stage.Race.Info.Drivers.First(driver => driver?.ClassName == "GT3")!.CarIndex, GapAhead = 0.84f, Trust = trust };
 
     /// <summary>Lap 20 of 57, a stop planned on lap 24, any lap from 22 to 27 costs about the same.</summary>
-    private Outlook Moment => new(20, 4, 57)
+    private Outlook Moment => new(20, 57)
     {
         Plan = Plan(Stop(24)), Window = (22, 27), Rejoin = [Back(5, 2.2f, 4), Back(5, 1.4f), Back(4, 0.6f), Back(4, 0.6f), Back(3, 0.2f, trust: Trust.Estimated)],
     };
@@ -38,8 +38,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     [Fact]
     public void Before_anything_is_known_there_are_only_the_lap_numbers()
     {
-        var rows = Rows(new Outlook(3, -1, -1));
-        Assert.Equal(["--", "The plan comes after a few laps", "3|4|5|6|7|8|9|10|11|12|13|14|15|16|17"], rows);
+        var rows = Rows(new Outlook(3, -1));
+        Assert.Equal(["NO PLAN YET", "It needs a few clean laps", "3|4|5|6|7|8|9|10|11|12|13|14|15|16|17"], rows);
         Assert.False(new StrategyOverlay().HasData(new OverlayContext(new RaceState(Knowledge.NoKnowledge.Instance))));
         Assert.True(Overlay.HasData(_stage.Context));
     }
@@ -59,17 +59,29 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     public void The_lap_of_the_stop_stands_beside_the_present_one_with_what_comes_after_it()
     {
         var rows = Rows(Moment);
-        Assert.Equal("ANY LAP 22-27", rows[0]);
+        Assert.Equal("ANY LAP 22–27", rows[0]);
         Assert.Equal("L24|~P3|clean air|62 L|M", Joined(rows[1]));
         Assert.Equal("NOW|P5|behind 4 GT3", rows[2]);
     }
 
     [Fact]
-    public void An_estimate_carries_its_sign_and_an_unknown_place_is_no_number()
+    public void An_estimate_carries_its_sign_and_of_an_unknown_place_nothing_is_said()
     {
         Assert.Contains("~", Rows(Moment)[1]);
         Assert.DoesNotContain("~", Rows(Moment)[2]);
-        Assert.StartsWith("L24|--|", Rows(Moment with { Rejoin = [] })[1]);
+        // Nobody can look at a lap so far away: then it helps to know how far.
+        Assert.Equal(["L24|in 4 laps|62 L|M", "20|21|22|23|24|25|26|27|28|29|30|31|32|33|34"], Rows(Moment with { Rejoin = [] })[1..]);
+        Assert.Equal("L24|next lap|62 L|M", Rows(Moment with { Lap = 23, Rejoin = [] })[1]);
+        Assert.Equal("62 L|M", Rows(Moment with { Lap = 24, Rejoin = [] })[1]);
+    }
+
+    /// <summary>"Behind P2" would be behind the second one in the race.</summary>
+    [Fact]
+    public void A_class_does_not_look_like_a_place()
+    {
+        var lmp2 = _stage.Race.Info.Drivers.First(driver => driver?.ClassName == "LMP2")!.CarIndex;
+        Assert.EndsWith("|0.8 s behind LMP2", Rows(Moment with { Rejoin = [Back(5, 2) with { CarAhead = lmp2 }] })[2]);
+        Assert.EndsWith("|behind 3 LMP2", Rows(Moment with { Rejoin = [Back(5, 2, 3) with { CarAhead = lmp2 }] })[2]);
     }
 
     [Theory]
@@ -82,7 +94,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     [Fact]
     public void The_window_shrinks_with_the_laps_and_ends_in_box_this_lap()
     {
-        Assert.Equal("ANY LAP 23-27", Rows(Moment with { Lap = 23 })[0]);
+        Assert.Equal("ANY LAP 23–27", Rows(Moment with { Lap = 23 })[0]);
         Assert.Equal("BOX THIS LAP", Rows(Moment with { Lap = 24 })[0]);
         Assert.Equal("BOX L24", Rows(Moment with { Window = (24, 24) })[0]);
         // Now and the next lap are compared then.
@@ -92,17 +104,13 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     }
 
     [Fact]
-    public void A_stop_that_was_made_is_over_and_one_that_was_missed_is_grey_until_there_is_a_new_plan()
+    public void A_stop_that_was_missed_is_grey_until_there_is_a_new_plan()
     {
-        var two = Moment with { Plan = Plan(Stop(24), Stop(41, 40, '\0')), Window = (0, 0) };
-        // He came in one lap early: the old plan must not send him in again.
-        Assert.Equal("BOX L41", Rows(two with { Lap = 24, Stopped = 23 })[0]);
-        Assert.Equal("BOX L41", Rows(two with { Lap = 25, Stopped = 24 })[0]);
-        Assert.Contains("40 L|no tyres", Rows(two with { Lap = 25, Stopped = 24 })[1]);
-        Assert.Equal("TO THE FLAG", Rows(two with { Lap = 42, Stopped = 41 })[0]);
-        var missed = Draw(two with { Lap = 25 });
+        var missed = Draw(Moment with { Lap = 25 });
         Assert.Equal("BOX L24", ViewsStage.Texts(missed)[0]);
         Assert.Equal(Theme.Standard.Off, missed.Commands.ToArray().First(command => command.Kind == DrawKind.Text).Color);
+        Assert.Contains("40 L|no tyres", Rows(Moment with { Plan = Plan(Stop(26, 40, '\0')) })[1]);
+        Assert.Equal("TO THE FLAG", Rows(Moment with { Plan = Plan() })[0]);
     }
 
     [Fact]
@@ -135,19 +143,32 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     [Fact]
     public void The_strip_ends_with_the_race()
     {
-        var rows = Rows(Moment with { Lap = 52, Stopped = 40, Plan = Plan(), Next = [new(NextKind.LastLap, 56, 56, -1)] });
+        var rows = Rows(Moment with { Lap = 52, Plan = Plan(), Next = [new(NextKind.LastLap, 56, 56, -1)] });
         Assert.Contains("52|53|54|55|56", rows);
         // Not sure enough for a flag: the lap that may come is there.
-        Assert.Contains("52|53|54|55|56|57", Rows(Moment with { Lap = 52, Stopped = 40, Plan = Plan() }));
+        Assert.Contains("52|53|54|55|56|57", Rows(Moment with { Lap = 52, Plan = Plan() }));
     }
 
     [Fact]
-    public void A_door_says_how_long_it_is_open_and_the_last_two_laps_in_words()
+    public void A_chance_says_what_it_is_worth_and_until_when_and_leaves_when_it_is_gone()
     {
         Door[] doors = [new(DoorKind.SkipAStop, 20, 22.4f, 0.031f, -1), new(DoorKind.CoverRival, 21, 9, float.NaN, _stage.CarAt(2)), new(DoorKind.OtherTyres, 28, 14, float.NaN, -1)];
-        var rows = Rows(Moment with { Doors = doors })[^3..];
-        Assert.Equal(["SKIP A STOP|save 3%|~22 s|this lap", "COVER P2|~9 s|next lap", "WET TYRES|~14 s|decide by L28"], rows.Select(Joined));
-        Assert.Equal(Theme.Standard.Caution, ColorOf("this lap", Draw(Moment with { Doors = doors })));
+        var list = Draw(Moment with { Doors = doors });
+        // Minus is faster, as in every table.
+        Assert.Equal(["SKIP A STOP|save 3%|~−22 s|this lap", "COVER P2|~−9 s|until L21", "WET TYRES|~−14 s|decide by L28"], ViewsStage.Rows(list)[^3..].Select(Joined));
+        // The last two laps stand on a plate of the colour that says "now".
+        Assert.Equal(2, list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution));
+        Assert.Equal((Theme.Standard.Panel, Theme.Standard.Panel, Theme.Standard.Text), (ColorOf("this lap", list), ColorOf("until L21", list), ColorOf("decide by L28", list)));
+        // At the line the strategist needs a moment: until then nobody is offered what he cannot have any more.
+        Assert.Equal(["COVER P2|~−9 s|this lap", "WET TYRES|~−14 s|decide by L28"], Rows(Moment with { Lap = 21, Doors = doors })[^2..].Select(Joined));
+    }
+
+    [Fact]
+    public void Who_does_not_know_what_is_on_does_not_name_the_other_tyres()
+    {
+        var stage = new ViewsStage(0) { Edit = frame => Array.ForEach(Enumerable.Range(0, frame.CarCount).ToArray(), car => frame.Cars[car].Tyre = TyreMark.Unknown) };
+        stage.Run(40);
+        Assert.Contains("OTHER TYRES", ViewsStage.Texts(stage.Draw(Overlay, compose: (style, list) => StrategyOverlay.Draw(Moment with { Doors = [new(DoorKind.OtherTyres, 28, 14, float.NaN, -1)] }, stage.Race, style, list))));
     }
 
     /// <summary>The sign of an estimate may be a text of its own.</summary>
@@ -158,26 +179,65 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     [Fact]
     public void Free_rows_show_the_other_plans_and_then_what_he_wants_to_be_told()
     {
-        var now = Moment;
-        var other = Plan(Stop(22), Stop(38)) with { Cost = 4.4f };
-        // The strategist works everything out anew with every lap: a plan is known by its stops.
-        now = now with { Letters = [('A', Plan(Stop(24))), ('B', other)], Orders = [new(OrderWhen.OnLap, 31, "gap-ahead"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)] };
+        // The strategist works everything out anew with every lap: laps, litres and even a set of tyres can move, the idea stays.
+        var (inUse, other) = (Plan(Stop(24, 61.3f)), Plan(Stop(22), Stop(38, 40, '\0')) with { Cost = 4.4f });
+        var now = Moment with
+        {
+            Plan = inUse, Options = [inUse, other, Plan(Stop(21), Stop(30), Stop(40)) with { Cost = 9 }], Letters = [('A', Plan(Stop(25))), ('B', Plan(Stop(19), Stop(36)))],
+            Orders = [new(OrderWhen.OnLap, 31, "gap-ahead"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)],
+        };
         var rows = Rows(now);
         Assert.StartsWith("A|ANY LAP", rows[0]);
-        Assert.Equal("B|2 stops, L22|~+4 s", Joined(rows[^2]));
-        Assert.Equal("gap behind under 2.0 s, rain", rows[^1]);
+        // Nobody has agreed on three stops, so there is no letter for it and no row.
+        Assert.Equal(["B|2 stops, L22|~+4 s", "gap behind under 2.0 s, rain"], rows[^2..].Select(Joined));
         // The same words as for a button that asks for it.
         Assert.Contains("gap ahead", rows);
+    }
+
+    [Theory]
+    [InlineData("24M 40M", 0, 'A')]
+    [InlineData("41M", 1, 'A')]
+    [InlineData("41", 1, 'A')]
+    [InlineData("41W", 1, 'C')]
+    [InlineData("30M", 0, 'D')]
+    [InlineData("28M 44M", 1, 'B')]
+    [InlineData("", 2, 'A')]
+    [InlineData("", 3, 'B')]
+    [InlineData("", 4, '\0')]
+    [InlineData("41M", -1, '\0')]
+    public void The_letter_stays_with_the_idea_after_every_stop(string plan, int made, char letter)
+    {
+        static StopOption Read(string text) => Plan([.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(stop => Stop(int.Parse(stop.TrimEnd('M', 'W')), tyres: char.IsLetter(stop[^1]) ? stop[^1] : '\0'))]);
+        (char, StopOption)[] agreed = [('A', Read("22M 41M")), ('B', Read("14M 28M 43M")), ('C', Read("22M 41W")), ('D', Read("30M"))];
+        Assert.Equal(letter, StrategyDesk.LetterOf(Read(plan), agreed, made));
+    }
+
+    [Fact]
+    public void What_the_strategist_says_in_a_race_arrives_with_the_stops_that_were_made()
+    {
+        var stage = new ViewsStage(150);
+        var (desk, finish) = (stage.Race.Strategy, stage.Race.Finish);
+        var lap = stage.Frame.PlayerCar.Lap;
+        ViewsStage.Put(desk, nameof(desk.Plan), Plan(Stop(lap + 9)));
+        ViewsStage.Put<IReadOnlyList<(char, StopOption)>>(desk, nameof(desk.Letters), [('A', Plan(Stop(5), Stop(20))), ('B', Plan(Stop(12)))]);
+        Assert.StartsWith("B|BOX L", ViewsStage.Rows(stage.Draw(Overlay))[0]);
+        // He has made his first stop, so the one that is left is the second one of plan A.
+        ViewsStage.Put(stage.Race.Pits[stage.Race.Me], nameof(CarPits.Count), 1);
+        Assert.StartsWith("A|BOX L", ViewsStage.Rows(stage.Draw(Overlay))[0]);
+        // A lap that comes with a chance of one in ten is still there.
+        ViewsStage.Put(finish, nameof(finish.LapsTotal), lap + 3);
+        ViewsStage.Put(finish, nameof(finish.LapsTotalSafe), lap + 4);
+        Assert.Contains(string.Join('|', Enumerable.Range(lap, 5)), ViewsStage.Rows(stage.Draw(Overlay)));
     }
 
     [Fact]
     public void The_driver_sees_how_hard_to_drive_and_why()
     {
         string First(GoalKind kind, GoalReason why, int car = -1, float ahead = 35, float behind = 53, float amount = float.NaN) => Rows(Moment with { Goal = new(kind, why, car, ahead, behind, amount, 18) })[0];
-        Assert.Equal("ANY LAP 22-27|HOLD|35 s / 53 s", First(GoalKind.Hold, GoalReason.NobodyNear));
-        Assert.Equal("ANY LAP 22-27|HOLD|53 s behind", First(GoalKind.Hold, GoalReason.NobodyNear, ahead: float.NaN));
-        Assert.Equal("ANY LAP 22-27|PUSH|P2 is in reach", First(GoalKind.Push, GoalReason.CarAheadIsInReach, _stage.CarAt(2)));
-        Assert.Equal("ANY LAP 22-27|SAVE|0.12 L a lap", First(GoalKind.Save, GoalReason.SavingSkipsAStop, amount: 0.12f));
+        Assert.Equal("ANY LAP 22–27|HOLD|35 s / 53 s", First(GoalKind.Hold, GoalReason.NobodyNear));
+        Assert.Equal("ANY LAP 22–27|HOLD|53 s behind", First(GoalKind.Hold, GoalReason.NobodyNear, ahead: float.NaN));
+        Assert.Equal("ANY LAP 22–27|PUSH|P2 is in reach", First(GoalKind.Push, GoalReason.CarAheadIsInReach, _stage.CarAt(2)));
+        Assert.Equal("ANY LAP 22–27|SAVE|0.12 L a lap", First(GoalKind.Save, GoalReason.SavingSkipsAStop, amount: 0.12f));
     }
 
     /// <summary>Whatever the strategist says, in every size and with letters that are wider: nothing covers anything, nothing is cut off.</summary>
@@ -192,7 +252,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
             var style = _stage.Style(Overlay, pixels);
             for (var i = 0; i < 250; i++)
             {
-                var lap = random.Next(1, 180);
+                var lap = random.Next(10) == 0 ? random.Next(980, 1800) : random.Next(1, 180);
                 var list = Draw(Anything(lap), style);
                 faults.AddRange(_stage.Faults(list).Select(fault => $"{pixels} px, lap {lap}: {fault}"));
                 var texts = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).Select(command => (Text: list.TextOf(command).ToString(), Ink: Ink(command, list))).ToArray();
@@ -205,15 +265,17 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
 
         Outlook Anything(int lap)
         {
-            PlannedStop Some() => new(lap + random.Next(0, 30), random.Next(0, 120), random.Next(3) == 0 ? random.Next(1, 101) : float.NaN, "\0SMHWD"[random.Next(6)]);
-            var plan = random.Next(8) == 0 ? null : Plan([.. Enumerable.Range(0, random.Next(0, 4)).Select(_ => Some()).OrderBy(stop => stop.Lap)]) with { Cost = random.Next(0, 9) };
-            return new Outlook(lap, random.Next(-1, lap), random.Next(3) == 0 ? -1 : lap + random.Next(0, 40))
+            // Nobody plans stops in two laps one after the other.
+            StopOption Some(int stops) => Plan([.. Enumerable.Range(0, stops).Select(i => new PlannedStop(lap + (i * 12) + random.Next(0, 10), random.Next(0, 120), random.Next(3) == 0 ? random.Next(1, 101) : float.NaN, "\0SMHWD"[random.Next(6)]))]) with { Cost = random.Next(0, 90) };
+            var plan = random.Next(8) == 0 ? null : Some(random.Next(0, 4));
+            var others = new[] { Some(2), Some(1), Some(0) };
+            return new Outlook(lap, random.Next(3) == 0 ? -1 : lap + random.Next(0, 40))
             {
-                Plan = plan, Window = random.Next(3) == 0 ? (-1, -1) : (lap + random.Next(-4, 12), lap + random.Next(0, 25)), NetPosition = random.Next(0, 61),
+                Plan = plan, Options = plan is null ? [] : [plan, .. others], Window = random.Next(3) == 0 ? (-1, -1) : (lap + random.Next(-4, 12), lap + random.Next(0, 25)), NetPosition = random.Next(0, 61),
                 Rejoin = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => Back(random.Next(0, 61), random.NextSingle() * 2, random.Next(0, 13), (Trust)random.Next(0, 4)) with { GapAhead = random.NextSingle() * 60 })],
                 Next = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => lap + random.Next(-6, 18)).Select(first => new NextMark((NextKind)random.Next(0, 6), first, first + random.Next(-1, 12), cars[random.Next(cars.Length)]))],
                 Doors = [.. Enumerable.Range(0, random.Next(0, 4)).Select(_ => new Door((DoorKind)random.Next(0, 5), lap + random.Next(0, 16), random.Next(5, 200), random.Next(2) == 0 ? float.NaN : random.NextSingle() * 0.08f, cars[random.Next(cars.Length)]))],
-                Letters = plan is null ? [] : [('A', plan), ('B', Plan(Some(), Some()) with { Cost = random.Next(0, 90) }), ('C', Plan(Some()))],
+                Letters = plan is null ? [] : [('A', plan), ('B', others[0]), ('C', others[1]), ('D', others[2])],
                 Goal = new((GoalKind)random.Next(0, 4), (GoalReason)random.Next(1, 7), cars[random.Next(cars.Length)], random.Next(2) == 0 ? float.NaN : random.Next(0, 200), random.Next(0, 200), random.NextSingle(), lap),
                 Orders = [.. Enumerable.Range(0, random.Next(0, 3)).Select(_ => new Order((OrderWhen)random.Next(0, 12), lap + random.Next(0, 14), "gap-ahead", (Side)random.Next(0, 4)))],
             };

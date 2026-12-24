@@ -41,8 +41,10 @@ public sealed class ViewsEngineerTests
         }
         var theme = Theme.Standard;
         Assert.Equal(("now", theme.Key), After(2));
-        Assert.Equal(("now", theme.Key), After(9.9));
-        Assert.Equal(("20 s ago", theme.Text), After(29));
+        Assert.Equal(("now", theme.Key), After(14.9));
+        Assert.Equal(("15 s ago", theme.Text), After(29));
+        Assert.Equal(("30 s ago", theme.Text), After(59));
+        Assert.Equal(("1 min ago", theme.Off), After(61));
         Assert.Equal(("4 min ago", theme.Off), After(250));
         // The clock of the race stands still while the game is closed: then nobody knows how old it is.
         Assert.Equal("", After(-30).Item1);
@@ -56,7 +58,7 @@ public sealed class ViewsEngineerTests
     {
         var pictures = new HashSet<string>();
         for (var second = 0; second < 60; second++) pictures.Add(string.Join("|", Rows(_said with { Clock = _stage.Race.Now - second })));
-        Assert.InRange(pictures.Count, 6, 7);
+        Assert.Equal(3, pictures.Count);
     }
 
     [Fact]
@@ -73,11 +75,11 @@ public sealed class ViewsEngineerTests
     {
         var asked = _said with { Proposal = "62 L and four new tyres" };
         Assert.Equal(["ENGINEER|now", asked.Proposal, "Press your confirm button"], Rows(asked));
-        Assert.Equal("TAP  set it", Rows(asked, tap: "set it")[^1]);
+        Assert.Equal("TAP|set it", Rows(asked, tap: "set it")[^1]);
         // What he asked for with his own button comes first.
-        Assert.Equal(["WHAT IT RESTS ON|now", "Gap 6.4 s", "~Stop on lap 31"], Rows(asked with { Proof = ["Gap 6.4 s", "~Stop on lap 31"] }));
-        // In the garage there is room for everything.
-        Assert.Equal(["ENGINEER|now", _said.Text, asked.Proposal, "Press your confirm button"], Rows(asked, garage: true));
+        Assert.Equal(["BASED ON|now", "Gap 6.4 s", "~Stop on lap 31"], Rows(asked with { Proof = ["Gap 6.4 s", "~Stop on lap 31"] }));
+        // In the garage there is room for everything, and every part has its own name.
+        Assert.Equal(["ENGINEER|now", _said.Text, "BASED ON", "Gap 6.4 s", asked.Proposal, "Press your confirm button"], Rows(asked with { Proof = ["Gap 6.4 s"] }, garage: true));
     }
 
     [Fact]
@@ -98,16 +100,23 @@ public sealed class ViewsEngineerTests
         Assert.Single(list.Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
     }
 
-    [Fact]
-    public void A_long_list_and_a_long_answer_share_the_room()
+    [Theory]
+    [InlineData(20, 0)]
+    [InlineData(20, 3)]
+    [InlineData(2, 3)]
+    [InlineData(1, 1)]
+    [InlineData(0, 3)]
+    public void A_list_a_proof_and_a_long_answer_share_the_room(int count, int facts)
     {
-        var steps = Enumerable.Range(1, 20).Select(i => new CardStep($"Setting {i}", $"{i}", $"{i + 1}", null)).ToArray();
+        var steps = Enumerable.Range(1, count).Select(i => new CardStep($"Setting {i}", $"{i}", $"{i + 1}", null)).ToArray();
+        var proof = Enumerable.Range(1, facts).Select(i => $"fact {i}").ToArray();
         var answer = string.Join(' ', Enumerable.Repeat("The rear is loose because the wing is low.", 12));
-        var list = Draw(_said with { Text = answer, Steps = steps, Proposal = "62 L" }, garage: true);
+        var list = Draw(_said with { Text = answer, Steps = steps, Proof = proof, Proposal = "62 L" }, garage: true);
         var rows = ViewsStage.Rows(list);
         Assert.StartsWith("The rear is loose", rows[1]);
-        Assert.StartsWith("Setting 1|", rows[Array.IndexOf(rows, "TO DO|0 of 20 done") + 1]);
-        Assert.Matches("^and 1[0-9] more$", rows[^1]);
+        foreach (var row in (string[])[.. proof, "62 L"]) Assert.Contains(row, rows);
+        if (count > 0) Assert.StartsWith("Setting 1|", rows[Array.IndexOf(rows, $"TO DO|0 of {count} done") + 1]);
+        if (count > 10) Assert.Matches("^and 1[0-9] more$", rows[^1]);
         Assert.DoesNotContain(_stage.Faults(list), fault => fault.Contains("sticks out"));
     }
 

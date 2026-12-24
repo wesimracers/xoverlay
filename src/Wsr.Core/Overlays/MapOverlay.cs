@@ -8,13 +8,16 @@ namespace Wsr.Core.Overlays;
 /// <summary>What is known about the track. Taken from the race, or made up to show any other moment of one.</summary>
 public readonly ref struct TrackView
 {
+    /// <summary>A stop so many laps away is near: before that nobody needs to know where it would put him.</summary>
+    private const int Near = 3;
+
     public IReadOnlyList<TrackPoint> Outline { get; init; }
     public IReadOnlyList<Corner> Corners { get; init; }
     public ReadOnlySpan<SlipperyStretch> Slippery { get; init; }
     public ReadOnlySpan<TrapPlace> Traps { get; init; }
     /// <summary>Parts of the lap that are still wet, one bit for each of <see cref="FieldScout.Parts"/>.</summary>
     public ulong Damp { get; init; }
-    /// <summary>Seconds that a stop costs, null when nobody knows or no race is on.</summary>
+    /// <summary>Seconds that the next stop costs, null when nobody knows or none is near.</summary>
     public float? StopLoss { get; init; }
 
     public static TrackView Of(RaceState race)
@@ -22,12 +25,14 @@ public readonly ref struct TrackView
         var damp = 0UL;
         for (var part = 0; part < FieldScout.Parts; part++)
             if (race.Weather.IsDamp(part)) damp |= 1UL << part;
-        var loss = race.Strategy.PitLoss;
-        return new TrackView
-        {
-            Outline = race.Track.Outline, Corners = race.Track.Corners, Slippery = race.Field.Slippery, Traps = race.Field.Traps, Damp = damp,
-            StopLoss = race.Session.Racing && race.Session.IsRace && loss.IsKnown && race.Me >= 0 && !race.Pits[race.Me].InLane ? loss.Value : null,
-        };
+        return new TrackView { Outline = race.Track.Outline, Corners = race.Track.Corners, Slippery = race.Field.Slippery, Traps = race.Field.Traps, Damp = damp, StopLoss = IsStopNear(race) && race.Strategy.PitLoss is { IsKnown: true } loss ? loss.Value : null };
+    }
+
+    private static bool IsStopNear(RaceState race)
+    {
+        if (race.Me < 0 || !race.Session.IsRace || !race.Session.Racing || race.Pits[race.Me].InLane || race.Strategy.Plan?.Stops is not [var next, ..]) return false;
+        var (first, _) = race.Strategy.Window;
+        return (first > 0 ? Math.Min(first, next.Lap) : next.Lap) - race.Frame.PlayerCar.Lap <= Near;
     }
 }
 
@@ -47,9 +52,10 @@ public sealed class MapOverlay : Overlay
     private float[] _x = [], _y = [];
     private int[] _bends = [];
     private int _bendCount;
-    /// <summary>Turn numbers and where they stand, for these corners.</summary>
+    /// <summary>What stands beside the road: first the numbers of the turns, for these corners, then the signs of this picture.</summary>
+    private readonly List<(int Turn, float X, float Y)> _beside = new(48);
     private IReadOnlyList<Corner>? _corners;
-    private readonly List<(int Turn, float X, float Y)> _numbers = new(32);
+    private int _numbers;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -58,7 +64,7 @@ public sealed class MapOverlay : Overlay
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
             new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),
-            new SwitchOption("stop", "Where a stop would put you", "An open ring: there you would be on the road if you had just lost the time of a stop.", true),
+            new SwitchOption("stop", "Where a stop would put you", "Shortly before a stop a small ring shows where you would be if you had just lost the time it costs.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
             new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn right"), ("180", "South"), ("270", "A quarter turn left")]),
         ],
@@ -70,7 +76,7 @@ public sealed class MapOverlay : Overlay
 
     public void Draw(in TrackView track, OverlayContext context, OverlayStyle style, DisplayList list)
     {
-        var whole = new Box(0, 0, list.Width, list.Height);
+        var (race, whole) = (context.Race, new Box(0, 0, list.Width, list.Height));
         if (style.Choice("shape") == "strip" || track.Outline.Count < 3)
         {
             if (style.SeeThrough) list.Fill(whole, style.Theme.Glass);
@@ -78,14 +84,10 @@ public sealed class MapOverlay : Overlay
             return;
         }
         Fit(track.Outline, whole, style);
-        Road(track, context.Race, style, list);
-        foreach (var layer in (ReadOnlySpan<Layer>)[Layer.Others, Layer.MyClass, Layer.Marked]) Cars(layer, context, style, list);
-        if (AfterStop(track, context, style) is { } back)
-        {
-            var (x, y) = At(back);
-            Ring(style, list, x, y);
-        }
-        Cars(Layer.Me, context, style, list);
+        Road(track, style, list);
+        Span<(float X, float Y)> places = stackalloc (float, float)[race.Frame.CarCount];
+        for (var car = 0; car < places.Length; car++) places[car] = IsOnTheMap(race, car) ? At(race.Frame.Cars[car].LapFraction) : (float.NaN, float.NaN);
+        Cars(places, AfterStop(track, context, style) is { } back ? At(back) : null, context, style, list, lanes: default);
     }
 
     // ---- the map ----
@@ -160,6 +162,33 @@ public sealed class MapOverlay : Overlay
         return length < 0.01f ? (x, y) : (x - (dy / length * pixels), y + (dx / length * pixels));
     }
 
+    /// <summary>Finds room for a number or a sign beside the road, where it covers neither the road nor another one, and keeps it. On the right of the road first, or on the left.</summary>
+    private bool TryStand(int turn, float fraction, bool right, int size, out (float X, float Y) place)
+    {
+        foreach (var away in (ReadOnlySpan<float>)[0.95f, -0.95f, 1.4f, -1.4f])
+        {
+            place = Beside(fraction, size * (right ? away : -away));
+            if (!IsFree(place.X, place.Y, size)) continue;
+            _beside.Add((turn, place.X, place.Y));
+            return true;
+        }
+        place = At(fraction);
+        return false;
+    }
+
+    private bool IsFree(float x, float y, int size)
+    {
+        if (x < size / 2f || y < size / 2f || x > _room.Width - (size / 2f) || y > _room.Height - (size / 2f)) return false;
+        for (var i = 0; i < _bendCount; i++)
+        {
+            var (from, to) = (_bends[i], _bends[(i + 1) % _bendCount]);
+            if (Surface.Distance(x, y, _x[from], _y[from], _x[to], _y[to]) < size * 0.7f) return false;
+        }
+        foreach (var other in _beside)
+            if (Math.Abs(other.X - x) < size && Math.Abs(other.Y - y) < size) return false;
+        return true;
+    }
+
     /// <summary>A part of the road from one place to another in driving direction.</summary>
     private void Stretch(DisplayList list, float from, float to, float thickness, Rgba color)
     {
@@ -180,61 +209,52 @@ public sealed class MapOverlay : Overlay
         list.Line(x, y, lastX, lastY, thickness, color);
     }
 
-    private void Road(in TrackView track, RaceState race, OverlayStyle style, DisplayList list)
+    private void Road(in TrackView track, OverlayStyle style, DisplayList list)
     {
         var (theme, size) = (style.Theme, style.Value.Size);
         float bed = Math.Max(4, size * 0.46f), road = Math.Max(1.6f, size * 0.17f);
         Stretch(list, 0, 1, bed, style.SeeThrough ? theme.Panel : theme.Line);
         Stretch(list, 0, 1, road, theme.Label);
-        for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);)
-        {
-            Stretch(list, from, to, road * 1.6f, theme.Wet);
-            Sign(list, style, Shapes.Drop, At((from + to) / 2), theme.Wet);
-        }
-        foreach (ref readonly var stretch in track.Slippery)
-        {
-            Stretch(list, stretch.From, stretch.To, road * 1.6f, theme.Caution);
-            Sign(list, style, Shapes.TriangleUp, At(stretch.From), theme.Caution);
-        }
-        foreach (ref readonly var trap in track.Traps) Sign(list, style, Shapes.TriangleUp, At(trap.Fraction), theme.Text);
+        for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);) Stretch(list, from, to, road * 1.6f, theme.Wet);
+        foreach (ref readonly var stretch in track.Slippery) Stretch(list, stretch.From, stretch.To, road * 1.6f, theme.Caution);
         var (a, b) = (Beside(0, size * 0.4f), Beside(0, -size * 0.4f));
         list.Line(a.X, a.Y, b.X, b.Y, Math.Max(2, size * 0.14f), theme.Key);
-        if (!style.Switch("corners")) return;
-        PlaceNumbers(track.Corners, race, size);
+
+        // Beside the road: there no car drives over them.
+        Number(style.Switch("corners") ? track.Corners : [], size);
         Span<char> buffer = stackalloc char[8];
-        foreach (var (turn, x, y) in _numbers) list.Text(Square(x, y, size * 2), Format.Whole(buffer, turn), style.Label, theme.Label, TextAlign.Center);
+        for (var i = 0; i < _numbers; i++) list.Text(Square((_beside[i].X, _beside[i].Y), size * 2), Format.Whole(buffer, _beside[i].Turn), style.Label, theme.Label, TextAlign.Center);
+        foreach (ref readonly var stretch in track.Slippery) Stand(stretch.From, Shapes.TriangleUp, theme.Caution);
+        for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);) Stand((from + to) / 2, Shapes.Drop, theme.Wet);
+        foreach (ref readonly var trap in track.Traps) Stand(trap.Fraction, Shapes.TriangleUp, theme.Text);
+
+        void Stand(float fraction, int shape, Rgba color)
+        {
+            TryStand(0, fraction, right: true, size, out var place);
+            Sign(list, style, shape, place, color);
+        }
     }
 
-    /// <summary>Numbers stand on the outside of their turn, or where they cover neither the road nor each other. One that finds no place is left out.</summary>
-    private void PlaceNumbers(IReadOnlyList<Corner> corners, RaceState race, int size)
+    /// <summary>Every turn has its number once, on its outside or where there is room. One that finds no place is left out.</summary>
+    private void Number(IReadOnlyList<Corner> corners, int size)
     {
-        if (ReferenceEquals(corners, _corners)) return;
-        _corners = corners;
-        _numbers.Clear();
+        if (ReferenceEquals(corners, _corners))
+        {
+            _beside.RemoveRange(_numbers, _beside.Count - _numbers);
+            return;
+        }
+        (_corners, _numbers) = (corners, 0);
+        _beside.Clear();
         for (var i = 0; i < corners.Count; i++)
-        {
-            if (race.Track.PlaceAt(corners[i].Apex) is not { Turn: > 0 } place) continue;
-            foreach (var away in (ReadOnlySpan<float>)[0.95f, -0.95f, 1.4f, -1.4f])
-            {
-                var (x, y) = Beside(corners[i].Apex, size * (corners[i].Left ? away : -away));
-                if (!IsFree(x, y, size)) continue;
-                _numbers.Add((place.Turn, x, y));
-                break;
-            }
-        }
+            if (IsNewTurn(corners, i) && TryStand(corners[i].Official, corners[i].Apex, corners[i].Left, size, out _)) _numbers++;
     }
 
-    private bool IsFree(float x, float y, int size)
+    /// <summary>Our own laps find two or three bends where everybody counts one turn: the first of them has the number.</summary>
+    private static bool IsNewTurn(IReadOnlyList<Corner> corners, int i)
     {
-        if (x < size / 2f || y < size / 2f || x > _room.Width - (size / 2f) || y > _room.Height - (size / 2f)) return false;
-        for (var i = 0; i < _bendCount; i++)
-        {
-            var (from, to) = (_bends[i], _bends[(i + 1) % _bendCount]);
-            if (Surface.Distance(x, y, _x[from], _y[from], _x[to], _y[to]) < size * 0.7f) return false;
-        }
-        foreach (var other in _numbers)
-            if (Math.Abs(other.X - x) < size && Math.Abs(other.Y - y) < size) return false;
-        return true;
+        for (var before = 0; before < i; before++)
+            if (corners[before].Official == corners[i].Official) return false;
+        return corners[i].Official > 0;
     }
 
     /// <summary>The next unbroken piece of road that is still wet. <paramref name="part"/> moves on behind it.</summary>
@@ -247,117 +267,136 @@ public sealed class MapOverlay : Overlay
         return to > from;
     }
 
-    /// <summary>A small sign on the road, with a dark edge so that it does not melt into it.</summary>
+    /// <summary>A small sign with a dark edge, so that it does not melt into what lies below it.</summary>
     private static void Sign(DisplayList list, OverlayStyle style, int shape, (float X, float Y) at, Rgba color)
     {
-        var box = Square(at.X, at.Y, style.Label.Size);
+        var box = Square(at, style.Label.Size);
         list.Shape(box.Inset(-2), shape, style.Theme.Panel);
         list.Shape(box, shape, color);
     }
 
-    // ---- cars ----
+    // ---- cars, on the map and on the strip ----
 
     /// <summary>From below to the top: what matters more is never hidden by what matters less.</summary>
-    private enum Layer { Others, MyClass, Marked, Me }
+    private enum Layer { OtherClasses, MyClass, Trouble, WithPlace }
 
-    private void Cars(Layer layer, OverlayContext context, OverlayStyle style, DisplayList list)
-    {
-        var race = context.Race;
-        var size = style.Value.Size;
-        for (var car = 0; car < race.Frame.CarCount; car++)
-        {
-            if (!IsOnTheMap(race, car, out var driver) || LayerOf(context, style, car) != layer) continue;
-            var (x, y) = At(race.Frame.Cars[car].LapFraction);
-            Dot(context, style, list, car, driver, x, y, (int)MathF.Round(size * (layer == Layer.Others ? 0.5f : 0.66f)));
-        }
-    }
-
-    /// <summary>Who stands in his box is not on the way: thirty cars side by side would only hide the start line.</summary>
-    private static bool IsOnTheMap(RaceState race, int car, out DriverEntry driver)
+    /// <summary>Who stands in his box is not on the way: thirty cars side by side would only hide the start line. The safety car waits in the pit lane for half of the race.</summary>
+    private static bool IsOnTheMap(RaceState race, int car)
     {
         ref readonly var sample = ref race.Frame.Cars[car];
-        driver = race.Info.Driver(car)!;
-        return driver is { IsSpectator: false } && sample.InWorld && (car == race.Me || (sample.Spot != TrackSpot.PitStall && race.Status[car] != CarStatus.Gone));
+        if (!sample.InWorld || race.Info.Driver(car) is not { IsSpectator: false } driver) return false;
+        return car == race.Me || (driver.IsPaceCar ? !sample.OnPitRoad : sample.Spot != TrackSpot.PitStall && race.Status[car] != CarStatus.Gone);
     }
 
-    private static Layer LayerOf(OverlayContext context, OverlayStyle style, int car)
+    /// <param name="places">Where every car is drawn, NaN for those that are not.</param>
+    /// <param name="ghost">Where a stop would put the driver.</param>
+    /// <param name="lanes">On the strip: how high the lane of his class is, and those of the others.</param>
+    private static void Cars(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, OverlayContext context, OverlayStyle style, DisplayList list, (int Own, int Other) lanes)
     {
         var race = context.Race;
-        if (car == race.Me) return Layer.Me;
-        if (IsPointed(context, car) || (style.Switch("rivals") && IsRival(race, car))) return Layer.Marked;
-        return race.SameClass(car, race.Me) ? Layer.MyClass : Layer.Others;
+        Span<int> rivals = stackalloc int[3];
+        rivals = style.Switch("rivals") ? rivals[..Rivals(places, race, style.Label.LineHeight + 2, rivals)] : default;
+        for (var layer = Layer.OtherClasses; layer <= Layer.WithPlace; layer++)
+        {
+            for (var car = 0; car < places.Length; car++)
+            {
+                if (float.IsNaN(places[car].X) || car == race.Me) continue;
+                var (mine, pointed) = (race.SameClass(car, race.Me), context.Pointed.Car == car && race.Now < context.Pointed.Until);
+                var isTrouble = race.Info.Driver(car)!.IsPaceCar || race.Status.IsInTrouble(car);
+                if (layer != (rivals.Contains(car) ? Layer.WithPlace : isTrouble || pointed ? Layer.Trouble : mine ? Layer.MyClass : Layer.OtherClasses)) continue;
+                if (layer == Layer.WithPlace) WithPlace(race, style, list, car, places[car], pointed);
+                else if (isTrouble) Trouble(style, list, places[car], pointed);
+                else if (lanes == default) Dot(race, style, list, car, places[car], (int)MathF.Round(style.Value.Size * (mine ? 0.66f : 0.5f)), pointed);
+                else Tick(race, style, list, car, places[car], mine ? lanes.Own : lanes.Other, pointed);
+            }
+        }
+        if (ghost is { } back) Ghost(style, list, back);
+        if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(race, style, list, places[race.Me]);
     }
 
-    private static bool IsPointed(OverlayContext context, int car) => context.Pointed.Car == car && context.Race.Now < context.Pointed.Until;
-
-    private static bool IsRival(RaceState race, int car)
+    /// <summary>The cars that carry their place: one before and one behind the driver, and the leader. Not where the driver or another one would cover the number: half a number says less than none.</summary>
+    private static int Rivals(ReadOnlySpan<(float X, float Y)> places, RaceState race, int size, Span<int> rivals)
     {
-        if (race.Me < 0 || !race.SameClass(car, race.Me)) return false;
-        var (his, mine) = (race.Frame.Cars[car].ClassPosition, race.Frame.PlayerCar.ClassPosition);
-        return his == 1 || (his > 0 && mine > 0 && Math.Abs(his - mine) == 1);
+        if (race.Me < 0) return 0;
+        var (mine, count) = (race.Frame.PlayerCar.ClassPosition, 0);
+        foreach (var place in (ReadOnlySpan<int>)[mine - 1, mine + 1, 1])
+        {
+            for (var car = 0; car < places.Length && place > 0; car++)
+            {
+                if (car == race.Me || race.Frame.Cars[car].ClassPosition != place || !race.SameClass(car, race.Me)) continue;
+                var free = !float.IsNaN(places[car].X) && !race.Status.IsInTrouble(car) && !Touch(places[car], places[race.Me], size);
+                for (var i = 0; i < count; i++) free &= !Touch(places[car], places[rivals[i]], size);
+                if (free) rivals[count++] = car;
+                break;
+            }
+        }
+        return count;
+
+        static bool Touch((float X, float Y) one, (float X, float Y) other, int size) => Math.Abs(one.X - other.X) < size && Math.Abs(one.Y - other.Y) < size;
     }
 
-    /// <summary>Standing, slow or off the track; and the safety car, which has the same meaning for everybody.</summary>
-    private static bool IsInTrouble(RaceState race, int car, DriverEntry driver) => driver.IsPaceCar || race.Status[car] is CarStatus.Stopped or CarStatus.OffTrack or CarStatus.Slow;
+    private static Rgba ColorOf(RaceState race, OverlayStyle style, int car, in ClassPlate plate) => race.Frame.Cars[car].OnPitRoad ? style.Theme.Off : plate.Plate;
 
-    /// <summary>A car: small for other classes, with its place for rivals, with a ring for the driver himself. Its shape tells the class as well as its colour.</summary>
-    private static void Dot(OverlayContext context, OverlayStyle style, DisplayList list, int car, DriverEntry driver, float x, float y, int size)
+    private static ClassPlate PlateOf(RaceState race, OverlayStyle style, int car) => race.Info.Driver(car) is { } driver ? ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId)) : default;
+
+    /// <summary>His shape tells the class as well as his colour.</summary>
+    private static void Dot(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, int size, bool pointed)
     {
-        var (race, theme) = (context.Race, style.Theme);
-        var plate = ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId));
-        if (car == race.Me)
+        var (theme, plate, dot) = (style.Theme, PlateOf(race, style, car), Square(at, size));
+        var color = ColorOf(race, style, car, plate);
+        if (pointed) list.Fill(dot.Inset(-4), theme.Key, dot.Width);
+        if (plate.Notches <= 2)
         {
-            var ring = Square(x, y, style.Value.Size);
-            list.Fill(ring.Inset(-1), theme.Panel, ring.Width);
-            list.Fill(ring, theme.Key, ring.Width);
-            var hole = Math.Max(2, style.Value.Size / 7);
-            list.Fill(ring.Inset(hole), theme.Panel, ring.Width);
-            list.Fill(ring.Inset(hole * 2), plate.Plate, ring.Width);
+            var radius = plate.Notches == 1 ? size : 0;
+            list.Fill(dot.Inset(-1), theme.Panel, radius);
+            list.Fill(dot, color, radius);
             return;
         }
-        if (IsInTrouble(race, car, driver))
-        {
-            var sign = Square(x, y, (int)(style.Value.Size * 0.9f));
-            list.Shape(sign.Inset(-2), Shapes.TriangleUp, theme.Panel);
-            list.Shape(sign, Shapes.TriangleUp, theme.Caution);
-            return;
-        }
-        var color = race.Frame.Cars[car].OnPitRoad ? theme.Off : plate.Plate;
+        var shape = plate.Notches == 3 ? Diamond : Shapes.TriangleDown;
+        list.Shape(dot.Inset(-2), shape, theme.Panel);
+        list.Shape(dot.Inset(-1), shape, color);
+    }
+
+    private static void Tick(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, int height, bool pointed)
+    {
+        var width = Math.Max(2, style.Value.Size / 4);
+        var box = new Box((int)MathF.Round(at.X - (width / 2f)), (int)MathF.Round(at.Y - (height / 2f)) + 1, width, height - 2);
+        // The dark edge keeps the cars of a train apart.
+        list.Fill(pointed ? box.Inset(-2) : box with { X = box.X - 1 }, pointed ? style.Theme.Key : style.Theme.Panel);
+        list.Fill(box, ColorOf(race, style, car, PlateOf(race, style, car)));
+    }
+
+    private static void WithPlace(RaceState race, OverlayStyle style, DisplayList list, int car, (float X, float Y) at, bool pointed)
+    {
+        var (disc, color) = (Square(at, style.Label.LineHeight + 2), ColorOf(race, style, car, PlateOf(race, style, car)));
+        list.Fill(disc.Inset(pointed ? -3 : -1), pointed ? style.Theme.Key : style.Theme.Panel, disc.Width);
+        list.Fill(disc, color, disc.Width);
         Span<char> buffer = stackalloc char[8];
-        if (style.Switch("rivals") && IsRival(race, car))
-        {
-            var disc = Square(x, y, style.Label.LineHeight + 2);
-            if (IsPointed(context, car)) list.Fill(disc.Inset(-3), theme.Key, disc.Width);
-            list.Fill(disc.Inset(-1), theme.Panel, disc.Width);
-            list.Fill(disc, color, disc.Width);
-            list.Text(disc, Format.Whole(buffer, race.Frame.Cars[car].ClassPosition), style.Label, color.ReadableInk, TextAlign.Center);
-            return;
-        }
-        var dot = Square(x, y, size);
-        if (IsPointed(context, car)) list.Fill(dot.Inset(-4), theme.Key, dot.Width);
-        var edge = dot.Inset(-1);
-        switch (plate.Notches)
-        {
-            case 1:
-                list.Fill(edge, theme.Panel, edge.Width);
-                list.Fill(dot, color, dot.Width);
-                break;
-            case 2:
-                list.Fill(edge, theme.Panel);
-                list.Fill(dot, color);
-                break;
-            default:
-                list.Shape(edge.Inset(-1), plate.Notches == 3 ? Diamond : Shapes.TriangleDown, theme.Panel);
-                list.Shape(dot.Inset(-1), plate.Notches == 3 ? Diamond : Shapes.TriangleDown, color);
-                break;
-        }
+        list.Text(disc, Format.Whole(buffer, race.Frame.Cars[car].ClassPosition), style.Label, color.ReadableInk, TextAlign.Center);
     }
 
-    /// <summary>The driver's sign without its middle: he is not there.</summary>
-    private static void Ring(OverlayStyle style, DisplayList list, float x, float y)
+    /// <summary>Standing, slow or off the track; and the safety car, which means the same for everybody.</summary>
+    private static void Trouble(OverlayStyle style, DisplayList list, (float X, float Y) at, bool pointed)
     {
-        var ring = Square(x, y, style.Value.Size);
-        var pen = Math.Max(2, style.Value.Size / 7);
+        var sign = Square(at, (int)(style.Value.Size * 0.9f));
+        list.Shape(sign.Inset(pointed ? -4 : -2), Shapes.TriangleUp, pointed ? style.Theme.Key : style.Theme.Panel);
+        list.Shape(sign, Shapes.TriangleUp, style.Theme.Caution);
+    }
+
+    /// <summary>The driver himself: the only ring with a full middle, also when he is off the track, so that he always finds himself.</summary>
+    private static void Me(RaceState race, OverlayStyle style, DisplayList list, (float X, float Y) at)
+    {
+        var (ring, pen) = (Square(at, style.Value.Size), Math.Max(2, style.Value.Size / 7));
+        list.Fill(ring.Inset(-1), style.Theme.Panel, ring.Width);
+        list.Fill(ring, style.Theme.Key, ring.Width);
+        list.Fill(ring.Inset(pen), style.Theme.Panel, ring.Width);
+        list.Fill(ring.Inset(pen * 2), PlateOf(race, style, race.Me).Plate, ring.Width);
+    }
+
+    /// <summary>Small, thin and empty: he is not there.</summary>
+    private static void Ghost(OverlayStyle style, DisplayList list, (float X, float Y) at)
+    {
+        var (ring, pen) = (Square(at, style.Label.Size), Math.Max(1, style.Value.Size / 10));
         list.Stroke(ring.Inset(-1), style.Theme.Panel, pen + 2, ring.Width);
         list.Stroke(ring, style.Theme.Key, pen, ring.Width);
     }
@@ -366,7 +405,7 @@ public sealed class MapOverlay : Overlay
     private static float? AfterStop(in TrackView track, OverlayContext context, OverlayStyle style)
     {
         var race = context.Race;
-        if (track.StopLoss is not { } loss || context.HidesPlans || !style.Switch("stop") || !race.Frame.PlayerCar.InWorld) return null;
+        if (track.StopLoss is not { } loss || race.Me < 0 || !race.Frame.PlayerCar.InWorld || context.HidesPlans || !style.Switch("stop")) return null;
         var here = race.Frame.PlayerCar.LapFraction;
         // On a short track a stop can cost more than a lap.
         loss %= Behind(0.999f);
@@ -382,7 +421,7 @@ public sealed class MapOverlay : Overlay
         float Behind(float way) => race.Curves.Seconds(race.Me, here - way < 0 ? here - way + 1 : here - way, here).Value;
     }
 
-    private static Box Square(float x, float y, int size) => new((int)MathF.Round(x - (size / 2f)), (int)MathF.Round(y - (size / 2f)), size, size);
+    private static Box Square((float X, float Y) middle, int size) => new((int)MathF.Round(middle.X - (size / 2f)), (int)MathF.Round(middle.Y - (size / 2f)), size, size);
 
     private static int RankOf(RaceState race, int classId)
     {
@@ -406,90 +445,66 @@ public sealed class MapOverlay : Overlay
         if (Height() > whole.Height) numbers = 0;
         while (Height() > whole.Height && low > 2) low--;
         while (Height() > whole.Height && tall > low) tall--;
-        var height = Height();
-        var y = Math.Max(0, (whole.Height - height) / 2);
-        if (track.Outline.Count < 3 && style.Choice("shape") == "map" && whole.Height > height + (3 * style.RowHeight))
-            list.Text(new Box(0, y + height + unit, whole.Width, style.RowHeight), "The map comes after one lap", style.Label, theme.Label, TextAlign.Center);
+        var y = Math.Max(0, (whole.Height - Height()) / 2);
+        if (track.Outline.Count < 3 && style.Choice("shape") == "map" && whole.Height > Height() + (3 * style.RowHeight))
+            list.Text(new Box(0, y + Height() + unit, whole.Width, style.RowHeight), "The map comes after one lap", style.Label, theme.Label, TextAlign.Center);
 
         var thick = Math.Max(2, unit * 2 / 3);
         var line = new Box(3 * unit, y + numbers + ((signs - thick) / 2), whole.Width - (6 * unit), thick);
+        var level = line.Y + (thick / 2f);
         list.Fill(line, theme.Label);
         for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);)
         {
-            var wet = Part(line, from, to).Inset(0, -1);
-            list.Fill(wet, theme.Wet);
-            Sign(list, style, Shapes.Drop, (wet.X + (wet.Width / 2f), wet.Y + (wet.Height / 2f)), theme.Wet);
+            list.Fill(Part(line, from, to), theme.Wet);
+            Sign(list, style, Shapes.Drop, (X(line, (from + to) / 2), level), theme.Wet);
         }
         foreach (ref readonly var stretch in track.Slippery)
         {
             // A stretch across the line is drawn at both ends.
-            list.Fill(Part(line, stretch.From, stretch.To < stretch.From ? 1 : stretch.To).Inset(0, -1), theme.Caution);
-            if (stretch.To < stretch.From) list.Fill(Part(line, 0, stretch.To).Inset(0, -1), theme.Caution);
-            Sign(list, style, Shapes.TriangleUp, (Place(line, stretch.From), line.Y + (thick / 2f)), theme.Caution);
+            list.Fill(Part(line, stretch.From, stretch.To < stretch.From ? 1 : stretch.To), theme.Caution);
+            if (stretch.To < stretch.From) list.Fill(Part(line, 0, stretch.To), theme.Caution);
+            Sign(list, style, Shapes.TriangleUp, (X(line, stretch.From), level), theme.Caution);
         }
-        foreach (ref readonly var trap in track.Traps) Sign(list, style, Shapes.TriangleUp, (Place(line, trap.Fraction), line.Y + (thick / 2f)), theme.Text);
-        if (numbers > 0) Turns(track, race, style, list, line, new Box(0, y, whole.Width, numbers));
+        foreach (ref readonly var trap in track.Traps) Sign(list, style, Shapes.TriangleUp, (X(line, trap.Fraction), level), theme.Text);
+        if (numbers > 0) Turns(track.Corners, style, list, line, new Box(0, y, whole.Width, numbers));
         list.Fill(new Box(line.X - 1, line.Y - unit, thick, thick + (2 * unit)), theme.Key);
 
         var top = y + numbers + signs;
-        Span<int> tops = stackalloc int[lanes];
+        Span<float> middles = stackalloc float[lanes];
         for (var i = 0; i < lanes; i++)
         {
-            tops[i] = top;
-            if (i == mine) list.Fill(new Box(line.X, top, line.Width, tall), theme.Mine);
-            top += i == mine ? tall : low;
+            var height = i == mine ? tall : low;
+            if (i == mine) list.Fill(new Box(line.X, top, line.Width, height), theme.Mine);
+            middles[i] = top + (height / 2f);
+            top += height;
         }
-        for (var car = 0; car < race.Frame.CarCount; car++)
-        {
-            if (!IsOnTheMap(race, car, out var driver) || car == race.Me) continue;
-            var lane = Math.Min(lanes, RankOf(race, driver.ClassId)) - 1;
-            var own = lane == mine;
-            var x = Place(line, race.Frame.Cars[car].LapFraction);
-            if (LayerOf(context, style, car) == Layer.Marked) Dot(context, style, list, car, driver, x, tops[lane] + ((own ? tall : low) / 2f), low);
-            else Tick(race, style, list, car, driver, x, new Box(0, tops[lane], 0, own ? tall : low));
-        }
-        if (race.Me < 0 || !race.Frame.PlayerCar.InWorld) return;
-        if (AfterStop(track, context, style) is { } back) Ring(style, list, Place(line, back < 0 ? back + 1 : back), tops[Math.Max(0, mine)] + (tall / 2f));
-        var here = Place(line, race.Frame.PlayerCar.LapFraction);
-        list.Fill(new Box((int)here - (thick / 2), line.Y - unit, thick, top - line.Y + unit), theme.Key);
-        Dot(context, style, list, race.Me, race.Info.Driver(race.Me)!, here, tops[Math.Max(0, mine)] + (tall / 2f), low);
+        Span<(float X, float Y)> places = stackalloc (float, float)[race.Frame.CarCount];
+        for (var car = 0; car < places.Length; car++)
+            places[car] = IsOnTheMap(race, car) ? (X(line, race.Frame.Cars[car].LapFraction), middles[Math.Min(lanes, RankOf(race, race.Info.Driver(car)!.ClassId)) - 1]) : (float.NaN, float.NaN);
+        // His place in the lap, through all lanes.
+        if (mine >= 0 && places[race.Me] is { X: not float.NaN and var here }) list.Fill(new Box((int)here - (thick / 2), line.Y - unit, thick, top - line.Y + unit), theme.Key);
+        Cars(places, AfterStop(track, context, style) is { } back ? (X(line, back < 0 ? back + 1 : back), middles[mine]) : null, context, style, list, (tall, low));
 
         int Height() => numbers + signs + (mine < 0 ? lanes * low : tall + ((lanes - 1) * low));
     }
 
-    private static float Place(Box line, float fraction) => line.X + (fraction * line.Width);
+    private static float X(Box line, float fraction) => line.X + (fraction * line.Width);
 
-    private static Box Part(Box line, float from, float to) => Box.FromEdges((int)Place(line, from), line.Y, (int)Place(line, to), line.Bottom);
+    private static Box Part(Box line, float from, float to) => Box.FromEdges((int)X(line, from), line.Y - 1, (int)X(line, to), line.Bottom + 1);
 
-    private static void Turns(in TrackView track, RaceState race, OverlayStyle style, DisplayList list, Box line, Box row)
+    private static void Turns(IReadOnlyList<Corner> corners, OverlayStyle style, DisplayList list, Box line, Box row)
     {
         Span<char> buffer = stackalloc char[8];
         var free = 0f;
-        for (var i = 0; i < track.Corners.Count; i++)
+        for (var i = 0; i < corners.Count; i++)
         {
-            if (race.Track.PlaceAt(track.Corners[i].Apex) is not { Turn: > 0 } place) continue;
-            var text = Format.Whole(buffer, place.Turn);
+            if (!IsNewTurn(corners, i)) continue;
+            var text = Format.Whole(buffer, corners[i].Official);
             var width = style.Label.Measure(text) + style.Unit;
-            var x = Place(line, track.Corners[i].Apex) - (width / 2);
+            var x = X(line, corners[i].Apex) - (width / 2);
             if (x < free) continue;
             free = x + width;
             list.Text(new Box((int)x, row.Y, (int)width + 1, row.Height), text, style.Label, style.Theme.Label, TextAlign.Center);
         }
-    }
-
-    private static void Tick(RaceState race, OverlayStyle style, DisplayList list, int car, DriverEntry driver, float x, Box lane)
-    {
-        var width = Math.Max(2, style.Value.Size / 4);
-        var trouble = IsInTrouble(race, car, driver);
-        var color = trouble ? style.Theme.Caution : race.Frame.Cars[car].OnPitRoad ? style.Theme.Off : ClassPlates.For(driver, style.Plates, 1).Plate;
-        var box = new Box((int)MathF.Round(x - (width / 2f)), lane.Y + 1, width, lane.Height - 2);
-        if (trouble)
-        {
-            list.Shape(new Box((int)MathF.Round(x - (box.Height / 2f)), box.Y, box.Height, box.Height), Shapes.TriangleUp, color);
-            return;
-        }
-        // The dark edge keeps the cars of a train apart.
-        list.Fill(box with { X = box.X - 1 }, style.Theme.Panel);
-        list.Fill(box, color);
     }
 }

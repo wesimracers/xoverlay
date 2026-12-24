@@ -29,14 +29,19 @@ internal sealed class ViewsStage
     public Frame Frame => _frame;
     /// <summary>Changes what the game shows before the race state sees it.</summary>
     public Action<Frame>? Edit { get; set; }
-    public RaceInfo Info => _truth.Info;
+    public RaceInfo Info => Others ?? _truth.Info;
+    /// <summary>Who is there, when it shall not be only the cars of the script.</summary>
+    public RaceInfo? Others { get; set; }
 
     public void Run(double until, Action? each = null) => _truth.RunUntil(until, _step, _frame, frame =>
     {
         Edit?.Invoke(frame);
-        Race.Update(frame, _truth.Info);
+        Race.Update(frame, Info);
         each?.Invoke();
     });
+
+    /// <summary>What a module has concluded, put there without waiting for it.</summary>
+    public static void Put<T>(object module, string name, T value) => module.GetType().GetProperty(name)!.SetValue(module, value);
 
     /// <summary>The car of the player's class with this place.</summary>
     public int CarAt(int place) => Enumerable.Range(0, _frame.CarCount).First(car => Race.SameClass(car, Race.Me) && _frame.Cars[car].ClassPosition == place);

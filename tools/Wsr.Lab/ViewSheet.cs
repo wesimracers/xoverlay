@@ -1,5 +1,6 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -10,10 +11,10 @@ namespace Wsr.Lab;
 /// <summary>Strategy, map and engineer card in every situation of a race that is hard to wait for, one picture file each.</summary>
 internal static class ViewSheet
 {
-    public static int Run(string folder, float scale, string only, bool blind)
+    public static int Run(string folder, float scale, string only, bool blind, string ground)
     {
         Directory.CreateDirectory(folder);
-        var context = SampleRace.Make(DemoScript.Busy with { Player = 30 }, 900);
+        var context = Play(DemoScript.Busy with { Player = 45 }, 900);
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         var look = new LookSettings { Colors = blind ? ColorSet.ColorBlind : ColorSet.Standard };
         if (only.Length == 0 || only.Contains("strategy", StringComparison.Ordinal)) Save("strategy", Strategies(context.Race, look, fonts, scale));
@@ -23,7 +24,7 @@ internal static class ViewSheet
 
         void Save(string name, IEnumerable<(string, DisplayList)> pictures)
         {
-            var size = OverlaySheet.Save(Path.Combine(folder, name + ".png"), [.. pictures], fonts, (int)(1100 * scale));
+            var size = OverlaySheet.Save(Path.Combine(folder, name + ".png"), [.. pictures], fonts, (int)(1100 * scale), ground switch { "bright" => (0xE8EEF2, 0xC9D2D8), "dark" => (0x1B222B, 0x050607), _ => (0x6F8FAF, 0x3E4144) });
             Console.WriteLine($"{name}: {size.Width} x {size.Height}");
         }
     }
@@ -66,44 +67,80 @@ internal static class ViewSheet
         }
     }
 
+    private static OverlayContext Play(DemoScript script, double seconds, RaceInfo? others = null, Action<Frame>? change = null)
+    {
+        var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script), new Frame());
+        simulator.RunUntil(seconds, 0.25, frame, now =>
+        {
+            change?.Invoke(now);
+            race.Update(now, others ?? simulator.Info);
+        });
+        return new OverlayContext(race);
+    }
+
     private static IEnumerable<(string, DisplayList)> Maps(LookSettings look, FontSet fonts, float scale)
     {
-        foreach (var (title, script, seconds) in (IEnumerable<(string, DemoScript, double)>)[("Three classes", DemoScript.Busy with { Player = 30 }, 900), ("Le Mans Ultimate", DemoScript.Busy with { Sim = Sim.LeMansUltimate }, 700), ("One class", DemoScript.Dry with { Field = [(DemoScript.Gt3, 24)], Player = 7 }, 700), ("First lap", DemoScript.Dry, 70)])
+        var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6, false), new(0.88f, 5, 4, false) } };
+        var pictures = new List<(string, DisplayList)>();
+        var busy = DemoScript.Busy with { Player = 45 };
+        Both("Three classes", Play(busy, 900), default);
+        Both("Wet and slippery places, traps, a stop near", Play(busy with { Sim = Sim.LeMansUltimate }, 700), wet, stop: 35);
+        Both("Two wrecks and the safety car", Trouble(busy), default);
+        Both("One class", Play(DemoScript.Dry with { Field = [(DemoScript.Gt3, 24)], Player = 7 }, 700), default, stop: 35);
+        Both("First lap", Play(busy, 100), default);
+        Add("See-through, a quarter turned", Play(busy, 900), wet, 35, new OverlaySettings { Options = { ["corners"] = "off", ["turned"] = "90" }, SeeThrough = true });
+        Add("Strip, see-through", Play(busy, 900), wet, 35, new OverlaySettings { Options = { ["shape"] = "strip" }, SeeThrough = true });
+        return pictures;
+
+        void Both(string title, OverlayContext context, TrackView special, float? stop = null)
         {
-            var context = SampleRace.Make(script, seconds);
-            yield return Draw($"{title}, map", context, new OverlaySettings());
-            yield return Draw($"{title}, strip", context, new OverlaySettings { Options = { ["shape"] = "strip" } });
-            yield return Draw($"{title}, plain", context, new OverlaySettings { Options = { ["corners"] = "off", ["rivals"] = "off", ["turned"] = "90" }, SeeThrough = true });
+            Add($"{title}, map", context, special, stop, new OverlaySettings());
+            Add($"{title}, strip", context, special, stop, new OverlaySettings { Options = { ["shape"] = "strip" } });
         }
 
-        (string, DisplayList) Draw(string title, OverlayContext context, OverlaySettings settings)
+        void Add(string title, OverlayContext context, TrackView special, float? stop, OverlaySettings settings)
         {
             var overlay = new MapOverlay();
             var style = Style(overlay, context.Race, look, fonts, scale, settings);
             var (width, height) = overlay.Measure(context, style);
             var list = new DisplayList();
             list.Begin(width, height, style.Background);
-            var special = context.Race.Info.Sim == Sim.LeMansUltimate;
-            overlay.Draw(TrackView.Of(context.Race) with { StopLoss = 35, Damp = special ? 0b11110011100000UL : 0, Slippery = special ? [new(0.62f, 0.70f, 0.09f, 6, 0)] : [], Traps = special ? [new(0.345f, 9, 6, false), new(0.88f, 5, 4, false)] : [] }, context, style, list);
-            return ($"{title}  {width} x {height}, {list.Count} pieces", list);
+            overlay.Draw(TrackView.Of(context.Race) with { StopLoss = stop, Damp = special.Damp, Slippery = special.Slippery, Traps = special.Traps }, context, style, list);
+            pictures.Add(($"{title}  {width} x {height}, {list.Count} pieces", list));
         }
+    }
+
+    /// <summary>One car has crashed and shows its repair flag, one has spun off, and the safety car is out.</summary>
+    private static OverlayContext Trouble(DemoScript script)
+    {
+        var drivers = new RaceSimulator(script).Info;
+        var pace = drivers.Drivers.Count;
+        return Play(script, 900, drivers with { Version = 99, Drivers = [.. drivers.Drivers, new DriverEntry { CarIndex = pace, EntryId = 1, Name = "Safety car", IsPaceCar = true, ClassId = 77 }] }, frame =>
+        {
+            if (frame.SessionTime < 880) return;
+            (frame.Cars[3].LapFraction, frame.Cars[3].Flags, frame.Cars[3].Speed) = (0.31f, CarFlags.Repair, 0);
+            (frame.Cars[50].LapFraction, frame.Cars[50].Spot, frame.Cars[50].Speed) = (0.71f, TrackSpot.OffTrack, 0);
+            frame.CarCount = pace + 1;
+            frame.Cars[pace] = CarSample.Unknown with { Spot = TrackSpot.OnTrack, LapFraction = (float)(frame.SessionTime / 140 % 1), SeenAt = frame.SessionTime, Lap = 1, LapsCompleted = 0 };
+        });
     }
 
     private static IEnumerable<(string, DisplayList)> Strategies(RaceState race, LookSettings look, FontSet fonts, float scale)
     {
         var overlay = new StrategyOverlay();
         int[] rival = [.. new[] { -2, -1, 1, 2 }.Select(places => Enumerable.Range(0, race.Frame.CarCount).First(car => race.SameClass(car, race.Me) && race.Frame.Cars[car].ClassPosition == race.Frame.PlayerCar.ClassPosition + places))];
-        var gt3 = Enumerable.Range(0, race.Frame.CarCount).First(car => race.Info.Driver(car)!.ClassName == "GT3");
+        int Of(string name) => Enumerable.Range(0, race.Frame.CarCount).First(car => race.Info.Driver(car)!.ClassName == name);
+        var (gt3, lmp2) = (Of("GT3"), Of("LMP2"));
         StopOption Plan(float cost, params PlannedStop[] stops) => new() { Cost = cost, Stops = stops };
-        RejoinForecast Back(int place, float traffic, int train = 0, Trust trust = Trust.Estimated) => new() { ClassPosition = place, TrafficCost = traffic, TrainAhead = train, CarAhead = gt3, GapAhead = 0.8f, Trust = trust };
+        RejoinForecast Back(int place, float traffic, int train = 0, Trust trust = Trust.Estimated) => new() { ClassPosition = place, TrafficCost = traffic, TrainAhead = train, CarAhead = train > 2 ? gt3 : lmp2, GapAhead = 0.8f, Trust = trust };
         var a = Plan(0, new(19, 62, float.NaN, 'M'), new(38, 48, float.NaN, '\0'));
         var b = Plan(4, new(14, 62, float.NaN, 'M'), new(27, 62, float.NaN, 'M'), new(40, 20, float.NaN, '\0'));
         var c = Plan(12, new PlannedStop(17, 62, float.NaN, 'W'));
         (char, StopOption)[] letters = [('A', a), ('B', b), ('C', c)];
         var hold = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 10);
-        var before = new Outlook(12, -1, 57)
+        var before = new Outlook(12, 57)
         {
-            Plan = a, Window = (17, 21), Letters = letters, Goal = hold, NetPosition = 7,
+            Plan = a, Options = [a, b, c], Window = (17, 21), Letters = letters, Goal = hold, NetPosition = 7,
             Rejoin = [Back(14, 2.2f, 4), Back(14, 1.4f, 3), Back(13, 0.9f), Back(12, 0.2f), Back(11, 0.1f), Back(11, 0.1f), Back(10, 0.3f), Back(9, 0.1f)],
             Next = [new(NextKind.RivalStop, 18, 20, rival[1]), new(NextKind.RivalStop, 21, 23, rival[2]), new(NextKind.RivalStop, 14, 16, rival[0]), new(NextKind.LeaderLapsMe, 25, 25, 0)],
             Doors = [new(DoorKind.SkipAStop, 21, 22, 0.03f, -1)],
@@ -111,30 +148,35 @@ internal static class ViewSheet
         var six = Plan(0, new PlannedStop(26, 58, float.NaN, 'M'));
         var window = before with
         {
-            Lap = 24, Stopped = 5, Plan = six, Window = (24, 29), Letters = [], NetPosition = 8, Goal = new(GoalKind.Push, GoalReason.CarAheadIsInReach, rival[1], 3, 8, float.NaN, 22),
+            Lap = 24, Plan = six, Options = [], Window = (24, 29), Letters = [], NetPosition = 8, Goal = new(GoalKind.Push, GoalReason.CarAheadIsInReach, rival[1], 3, 8, float.NaN, 22),
             Rejoin = [Back(11, 1.8f, 4, Trust.Measured), Back(10, 1.1f, 2, Trust.Measured), Back(9, 0.2f, 0, Trust.Measured)],
             Next = [new(NextKind.RivalStop, 25, 27, rival[1]), new(NextKind.RivalStop, 26, 28, rival[2]), new(NextKind.RivalStop, 30, 32, rival[3]), new(NextKind.LowSun, 31, 38, -1)],
             Doors = [new(DoorKind.CoverRival, 25, 9, float.NaN, rival[2]), new(DoorKind.OtherTyres, 28, 14, float.NaN, -1), new(DoorKind.Undercut, 27, 6, float.NaN, rival[1])],
             Orders = [new(OrderWhen.OnLap, 34, "fuel")],
         };
-        yield return Draw("Nothing known yet", new Outlook(3, -1, 57));
+        yield return Draw("Nothing known yet", new Outlook(3, 57));
         yield return Draw("Before the window, plan A", before);
         yield return Draw("In the window", window);
         yield return Draw("Box this lap", window with { Lap = 26, Doors = [], Orders = [new(OrderWhen.GapUnder, 2, Side: Side.Ahead), new(OrderWhen.RainStarts)] });
-        yield return Draw("The strategist has not caught up", window with { Lap = 27, Doors = [], Orders = [] });
+        yield return Draw("The strategist has not caught up", window with { Lap = 27, Orders = [] });
+        yield return Draw("The stop is far away, plan B after one stop", before with
+        {
+            Lap = 16, Made = 1, Plan = b with { Stops = [new(29, 61, float.NaN, 'M'), new(43, 22, float.NaN, '\0')] }, Options = [b with { Stops = [new(29, 61, float.NaN, 'M'), new(43, 22, float.NaN, '\0')] }, a with { Stops = [new(36, 70, float.NaN, 'M')], Cost = 9 }],
+            Window = (27, 31), Doors = [new(DoorKind.SkipAStop, 16, 14, 0.07f, -1)], Goal = PaceGoal.None, Rejoin = [], Next = [new(NextKind.RivalStop, 17, 19, rival[1])],
+        });
         yield return Draw("Saving to the flag", window with
         {
-            Lap = 52, Stopped = 38, Plan = Plan(0), Window = (0, 0), NetPosition = 6, Doors = [], Rejoin = [Back(15, 0.9f)], Goal = new(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 30, 40, 0.1f, 50),
+            Lap = 52, Plan = Plan(0), Window = (0, 0), NetPosition = 6, Doors = [], Rejoin = [Back(15, 0.9f)], Goal = new(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 30, 40, 0.1f, 50),
             Next = [new(NextKind.LastLap, 57, 57, -1), new(NextKind.LeaderLapsMe, 54, 54, 0)], Orders = [new(OrderWhen.LastLap), new(OrderWhen.FuelUnder, 2)],
         });
         yield return Draw("Lap 148 of a long race, gallons", window with
         {
-            Lap = 148, Stopped = 121, MostLaps = 400, Plan = Plan(0, new PlannedStop(150, 88, float.NaN, 'H')), Window = (148, 153), Orders = [],
+            Lap = 148, MostLaps = 400, Plan = Plan(0, new PlannedStop(150, 88, float.NaN, 'H')), Window = (148, 153), Orders = [],
             Next = [new(NextKind.RivalStop, 149, 151, rival[1]), new(NextKind.RivalStop, 152, 154, rival[2])], Doors = [new(DoorKind.LongerStint, 149, 11, float.NaN, -1)],
         }, new LookSettings { Colors = look.Colors, MetricUnits = false });
         yield return Draw("Virtual energy, points nearly gone", before with
         {
-            Plan = Plan(0, new PlannedStop(19, 0, 64, '\0')), Letters = [], Goal = new(GoalKind.Hold, GoalReason.PointsNearlyGone, -1, 12, 9, float.NaN, 10), Orders = [new(OrderWhen.EveryLaps, 2, "gap-behind"), new(OrderWhen.CanDrink)],
+            Plan = Plan(0, new PlannedStop(19, 0, 64, '\0')), Options = [], Letters = [], Goal = new(GoalKind.Hold, GoalReason.PointsNearlyGone, -1, 12, 9, float.NaN, 10), Orders = [new(OrderWhen.EveryLaps, 2, "gap-behind"), new(OrderWhen.CanDrink)],
         });
         yield return Draw("Only the decision", before, look, new OverlaySettings { Options = { ["strip"] = "off", ["choices"] = "0" } });
         yield return Draw("See-through", before, look, new OverlaySettings { SeeThrough = true });
