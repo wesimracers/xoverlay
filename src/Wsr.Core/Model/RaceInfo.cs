@@ -1,3 +1,5 @@
+using Wsr.Core.Race;
+
 namespace Wsr.Core.Model;
 
 /// <summary>
@@ -27,6 +29,10 @@ public sealed record RaceInfo
     public SetupSheet? Setup { get; init; }
     /// <summary>Qualifying result: car index to class position from 1.</summary>
     public IReadOnlyDictionary<int, int> QualifyingClassPosition { get; init; } = new Dictionary<int, int>();
+    /// <summary>The weather the game has planned for this session, empty when it does not say (LMU, only with <see cref="Settings.RaceSettings.LmuLocalPage"/>). The race state hands it to <see cref="WeatherTrend.Take"/>.</summary>
+    public IReadOnlyList<RainPoint> Forecast { get; init; } = [];
+    /// <summary>What a stop costs as the game itself says it, null when it does not (LMU, only with <see cref="Settings.RaceSettings.LmuLocalPage"/>).</summary>
+    public PitTimes? PitTimes { get; init; }
     /// <summary>iRacing's words for the rubber on track at the start of each session, by session index.</summary>
     public IReadOnlyDictionary<int, string> RubberText { get; init; } = new Dictionary<int, string>();
 

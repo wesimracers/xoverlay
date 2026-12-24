@@ -197,6 +197,16 @@ public sealed class SetupLabTests
     }
 
     [Fact]
+    public void A_run_whose_setup_is_only_known_by_its_number_counts_as_soon_as_that_setup_is_seen()
+    {
+        var evening = new SetupEvening(Fixed);
+        foreach (var side in SetupStage.Drive(new Random(1), "ABA ABA", new Truth(Gain: 1, Noise: 0.2))) evening.Lab.Learn(Sim.IRacing, "demogt3", "stage", side.Run with { Print = SetupReader.PrintOf(side.Other ? Other : Fixed) }, null);
+        Assert.Empty(evening.View.Results);
+        evening.Load(Other);
+        Assert.Equal(Verdict.ProvenBetter, evening.View.Results.Single().Setup.Name == "race_v3" ? evening.View.Results.Single().Time.Verdict : Verdict.TooEarly);
+    }
+
+    [Fact]
     public void Old_recordings_read_later_do_not_push_the_present_aside()
     {
         var evening = new SetupEvening(Fixed);

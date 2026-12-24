@@ -254,13 +254,13 @@ public sealed class SetupLab : ITestBench
     public void Stop() => Do(() => (_test, _trial) = (null, null));
 
     /// <summary>A run from an older recording. It counts like one that was driven while we watched.</summary>
-    /// <param name="setup">The setup of the recording, null when it has none: then only the driver's own spread is learned from it.</param>
+    /// <param name="setup">The setup of the recording. Null when only its number is known: then the run counts as soon as this setup has been on the car.</param>
     public void Learn(Sim sim, string car, string track, TestRun run, SetupSheet? setup) => Do(() =>
     {
         var print = setup is null ? null : _shelf.Take(sim, setup with { CarPath = car }, null, isFixed: false, run.GameBuild, run.At);
         var book = _book is not null && _place is { } open && (open.Sim, open.Car, open.Track) == (sim, car, track) ? _book : new RunBook(_knowledge, sim, track, car);
         if (print is not null && book.Runs.All(known => known.At != run.At)) _shelf.AddLaps(sim, car, print.Print, run.Laps.Count);
-        book.Take(run with { Print = print?.Print ?? 0 });
+        book.Take(run with { Print = print?.Print ?? run.Print });
         book.Save();
     });
 

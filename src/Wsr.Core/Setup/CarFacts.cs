@@ -25,7 +25,7 @@ public readonly record struct BalanceEffect(Direction Entry, Direction Middle, D
 
 /// <summary>One adjustable thing on one car. All numbers are those the game shows.</summary>
 /// <param name="Id">Our own stable name: "rear-wing", "front-bar", "traction-control".</param>
-/// <param name="Amount">More of what the name says: more wing, a stiffer bar, more help, more camber, a raised corner for perches and pushrods.</param>
+/// <param name="Amount">More of what the name says: more wing, a stiffer bar, more help, more camber, a wider gap, a raised corner for perches and pushrods.</param>
 /// <param name="MoreOversteer">HigherIsMore = more oversteer in that phase.</param>
 /// <param name="Step">Smallest step, NaN when unknown.</param>
 /// <param name="Off">The number that switches it off, NaN when it cannot be switched off.</param>
@@ -86,4 +86,12 @@ public interface ICarLibrary
 {
     /// <summary>Null when nothing at all is known about the car. Any thread.</summary>
     CarFacts? Find(string carPath);
+}
+
+/// <summary>A library without a single car.</summary>
+public sealed class NoCars : ICarLibrary
+{
+    public static readonly NoCars Instance = new();
+
+    public CarFacts? Find(string carPath) => null;
 }

@@ -8,7 +8,7 @@ namespace Wsr.Core.Tests;
 internal sealed class LapsStage
 {
     public const float Length = 4000;
-    public readonly RaceState Race = new(NoKnowledge.Instance);
+    public readonly RaceState Race;
     public readonly Frame Frame = new();
     public readonly List<RaceEvent> Events = [];
     public readonly StageCar[] Cars;
@@ -19,11 +19,13 @@ internal sealed class LapsStage
     public KnownFacts Known;
     public Action<PlayerSample>? Cockpit;
     public double Time = 100, Clock = 5000, Step = 0.1, PublishAfter = 1.6, Left = double.NaN;
+    public int LapLimit = -1;
     private long _seen;
 
     /// <param name="at">Laps car 0 has done when we come; every further car is a hundredth of a lap behind the one before.</param>
-    public LapsStage(int cars, SessionKind kind = SessionKind.Race, Sim sim = Sim.IRacing, double at = -0.1, SessionPhase phase = SessionPhase.Formation, double limit = 3600)
+    public LapsStage(int cars, SessionKind kind = SessionKind.Race, Sim sim = Sim.IRacing, double at = -0.1, SessionPhase phase = SessionPhase.Formation, double limit = 3600, IKnowledge? knowledge = null)
     {
+        Race = new RaceState(knowledge ?? NoKnowledge.Instance);
         Cars = [.. Enumerable.Range(0, cars).Select(i => new StageCar { Distance = at - (i * 0.01) })];
         Phase = phase;
         Frame.Sim = sim;
@@ -35,12 +37,19 @@ internal sealed class LapsStage
     }
 
     /// <summary>A race that has just been started: the cars reach the line six seconds after the green flag.</summary>
-    public static LapsStage Started(int cars, Sim sim = Sim.IRacing)
+    public static LapsStage Started(int cars, Sim sim = Sim.IRacing, IKnowledge? knowledge = null)
     {
-        var stage = new LapsStage(cars, sim: sim, at: -0.3);
+        var stage = new LapsStage(cars, sim: sim, at: -0.3, knowledge: knowledge);
         stage.Run(12);
         stage.Phase = SessionPhase.Racing;
         return stage;
+    }
+
+    /// <summary>The game goes on to another part of the event.</summary>
+    public void NextSession(SessionKind kind, SessionPhase phase)
+    {
+        Phase = phase;
+        Info = Info with { SessionId = Info.SessionId + 1, Version = Info.Version + 1, Sessions = [new SessionItem(0, kind, kind.ToString(), 3600, -1)] };
     }
 
     public CarLaps Laps(int car) => Race.Laps[car];
@@ -88,9 +97,13 @@ internal sealed class LapsStage
     {
         var sim = Frame.Sim;
         Frame.Clear();
-        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock) = (sim, Info.SessionId, 0, Time, Clock);
+        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock, Frame.LapLimit) = (sim, Info.SessionId, 0, Time, Clock, LapLimit);
         (Frame.Phase, Frame.Flags, Frame.Weather, Frame.TimeRemaining, Frame.Known, Frame.PlayerIndex, Frame.CarCount) = (Phase, Flags, Weather, Left, Known, 0, Cars.Length);
-        for (var i = 0; i < Cars.Length; i++) Frame.Cars[i] = Cars[i].Sample(Time);
+        for (var i = 0; i < Cars.Length; i++)
+        {
+            var seen = Cars[i].Sample(Time) with { Speed = Cars[i].Stands ? 0 : (float)(Length / Cars[i].LapTime / Cars[i].Slower) };
+            Frame.Cars[i] = Cars[i].Twist?.Invoke(seen) ?? seen;
+        }
         Frame.Player.Driving = true;
         Cockpit?.Invoke(Frame.Player);
         Race.Update(Frame, Info);
@@ -110,13 +123,15 @@ internal sealed class StageCar
     public TrackSpot Spot = TrackSpot.OnTrack;
     public CarFlags Flags;
     public char Tyre = 'D';
-    public float LastLap = float.NaN, BestLap = float.NaN, Energy = float.NaN;
-    public int PitStops = -1, Penalties = -1;
+    public float LastLap = float.NaN, BestLap = float.NaN, Energy = float.NaN, Behind = float.NaN;
+    public int PitStops = -1, Penalties = -1, Place, ClassPlace;
     public CarOutcome Outcome = CarOutcome.Running;
     /// <summary>What the game counts when that is not what the car has driven.</summary>
     public int? Laps;
     /// <summary>The game gives no time for the next lap; it still tells laps and times of a car that is away (iRacing's results text).</summary>
     public bool Silent, Reported;
+    /// <summary>The last word on what the game shows of this car.</summary>
+    public Func<CarSample, CarSample>? Twist;
 
     public void Move(double time, double step, double publishAfter)
     {
@@ -130,9 +145,10 @@ internal sealed class StageCar
         _line = at;
     }
 
-    public CarSample Sample(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap } : CarSample.Unknown : CarSample.Unknown with
+    public CarSample Sample(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap, TimeBehindLeader = Behind, Position = Place, ClassPosition = ClassPlace } : CarSample.Unknown : CarSample.Unknown with
     {
         Spot = Spot, OnPitRoad = OnPitRoad, SeenAt = time, LapFraction = (float)(Distance - Math.Floor(Distance)), LapsCompleted = Laps ?? (int)Math.Floor(Distance), Lap = (Laps ?? (int)Math.Floor(Distance)) + 1,
         LastLap = LastLap, BestLap = BestLap, Flags = Flags, Tyre = Tyre, PitStops = PitStops, PenaltyCount = Penalties, EnergyFraction = Energy, Outcome = Outcome,
+        TimeBehindLeader = Behind, Position = Place, ClassPosition = ClassPlace,
     };
 }
