@@ -7,7 +7,7 @@ ls "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/" 2>/dev/null | head -5
 diskpart //s vd.txt | tail -3
 IFS=- read sim seed <<< "$CASE"
 bin=bin/Release/net10.0-windows/win-x64
-tools/Wsr.BadEvening/$bin/Wsr.BadEvening.exe app=out/app/wesimracers.exe game=tools/Wsr.Pretender/$bin stranger=tools/Wsr.Strangers/$bin/Wsr.Strangers.exe data=R:/data out=out/evening sim=$sim seed=$seed minutes=170 not=kill-app,close-app,quick-restart,busy-pc,broken-files,end-of-windows calm=10..60; code=$?
+tools/Wsr.BadEvening/$bin/Wsr.BadEvening.exe app=out/app/wesimracers.exe game=tools/Wsr.Pretender/$bin stranger=tools/Wsr.Strangers/$bin/Wsr.Strangers.exe data=R:/data out=out/evening sim=$sim seed=$seed minutes=110 calm=8..40; code=$?
 mkdir -p out/data; cp -r R:/data/logs R:/data/settings.json R:/data/crash.json out/data/ 2>/dev/null; find R:/data -type f | head -100 > out/data/files.txt
 rm -rf out/app
 exit $code
