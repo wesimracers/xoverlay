@@ -148,6 +148,16 @@ public sealed class TablesTyresTests
     }
 
     [Fact]
+    public void A_long_stint_on_a_tyre_with_a_long_name_does_not_run_into_the_text_beside_it()
+    {
+        var context = TablesStage.Alone(show: frame => (frame.Cars[0].Tyre, frame.Cars[0].LapsCompleted, frame.Cars[0].Lap) = ('M', 114, 115));
+        context.Race.Pits[0].TyresFrom = 0;
+        var picture = TablesStage.Draw(new TyresOverlay(), context);
+        Assert.StartsWith("MEDIUM 114 LAPS", picture.Lines[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain(picture.Texts, text => picture.Texts.Exists(other => text.Covers(other)));
+    }
+
+    [Fact]
     public void While_the_driver_arranges_his_overlays_an_example_stands_where_nothing_is_measured()
     {
         var (nothing, measured) = (TablesStage.Alone(), TablesStage.Alone(Sim.LeMansUltimate, show: frame => Array.Fill(frame.Player.CarcassTemp, 88)));

@@ -134,14 +134,25 @@ public sealed class TyresOverlay : Overlay
         var mark = race.Me < 0 ? TyreMark.Unknown : race.Tyres.Mark(race.Me);
         var name = mark switch { 'S' => "SOFT", 'M' => "MEDIUM", 'H' => "HARD", 'W' => "WET", 'D' => "DRY", _ => "" };
         list.Text(line, name, style.Label, mark == 'W' ? theme.Wet : theme.Text);
-        var after = name.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure(name)) + style.Unit;
-        if (laps >= 0) list.Text(line with { X = line.X + after, Width = line.Width - after }, TableParts.Join(buffer, Format.Whole(number, laps), laps == 1 ? " LAP" : " LAPS"), style.Label, theme.Label);
-        if (race.Info.Sim == Sim.IRacing)
+        var end = line.X + (name.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure(name)) + style.Unit);
+        if (laps >= 0)
         {
-            if (since < 0) list.Text(line, "MEASURED IN THE PITS", style.Label, theme.Off, TextAlign.Right);
-            else if (since == 0) list.Text(line, "THIS LAP", style.Label, theme.Label, TextAlign.Right);
-            else list.Text(line, TableParts.Join(buffer, Format.Whole(number, since), since == 1 ? " LAP AGO" : " LAPS AGO"), style.Label, since > Old ? theme.Off : theme.Text, TextAlign.Right);
+            var driven = TableParts.Join(buffer, Format.Whole(number, laps), laps == 1 ? " LAP" : " LAPS");
+            list.Text(Box.FromEdges(end, line.Y, line.Right, line.Bottom), driven, style.Label, theme.Label);
+            end += (int)MathF.Ceiling(style.Label.Measure(driven)) + (2 * style.Unit);
         }
-        else if (race.Tyres.LapsLeft.IsKnown) list.Text(line, TableParts.Join(buffer, Format.With(stackalloc char[14], '~', Format.Whole(number, (int)race.Tyres.LapsLeft.Value)), " LEFT"), style.Label, theme.Text, TextAlign.Right);
+        if (race.Info.Sim != Sim.IRacing)
+        {
+            if (race.Tyres.LapsLeft.IsKnown) Note(TableParts.Join(buffer, Format.With(stackalloc char[14], '~', Format.Whole(number, (int)race.Tyres.LapsLeft.Value)), " LEFT"), theme.Text);
+        }
+        else if (since < 0) Note("MEASURED IN THE PITS", theme.Off);
+        else if (since == 0) Note("THIS LAP", theme.Label);
+        else Note(TableParts.Join(buffer, Format.Whole(number, since), since == 1 ? " LAP AGO" : " LAPS AGO"), since > Old ? theme.Off : theme.Text);
+
+        // At the right, as long as a long stint on the left leaves room for it.
+        void Note(ReadOnlySpan<char> text, Rgba color)
+        {
+            if (style.Label.Measure(text) <= line.Right - end) list.Text(line, text, style.Label, color, TextAlign.Right);
+        }
     }
 }

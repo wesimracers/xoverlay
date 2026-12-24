@@ -194,9 +194,9 @@ public sealed class SectorsOverlay : Overlay
             }
             else TableParts.Value(list, style, cell, text, Trust.Measured, theme.ForDelta(seconds));
         }
-        // What he is compared with stands in the room before the first number.
+        // What he is compared with stands in the room before the first number, when there is enough of it.
         var room = new Box(style.BarWidth + style.Unit, y, left - style.BarWidth - (2 * style.Unit), style.RowHeight);
-        if (to == me) list.Text(room, "TO MY BEST", style.Label, theme.LabelOnMine, TextAlign.Right);
-        else if (race.Info.Driver(to) is { CarNumber.Length: < 8 and var _ } driver) list.Text(room, TableParts.Join(buffer, "TO #", driver.CarNumber), style.Label, theme.LabelOnMine, TextAlign.Right);
+        var with = to == me ? "TO MY BEST" : race.Info.Driver(to) is { CarNumber.Length: < 8 } driver ? TableParts.Join(buffer, "TO #", driver.CarNumber) : "";
+        if (style.Label.Measure(with) <= room.Width) list.Text(room, with, style.Label, theme.LabelOnMine, TextAlign.Right);
     }
 }

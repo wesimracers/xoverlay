@@ -100,8 +100,7 @@ public sealed class StandingsOverlay : Overlay
     {
         var race = context.Race;
         ReadNews(race);
-        var classes = race.Standings.Classes;
-        var own = race.Standings.Mine ?? (classes.Length > 0 ? classes[0] : null);
+        var own = Own(race.Standings);
         if (own is not null) ClassStrip(context, style, list, 0, own);
         var y = style.RowHeight;
         if (style.Switch("best-laps"))
@@ -119,6 +118,15 @@ public sealed class StandingsOverlay : Overlay
         var room = (list.Height - y) / style.RowHeight;
         if (context.Garage) Everybody(context, style, list, y, own, room);
         else Folded(context, style, list, y, own, room);
+    }
+
+    /// <summary>His class. As long as nobody of it is there, the first one in which somebody is.</summary>
+    private static ClassTable? Own(StandingsBoard standings)
+    {
+        if (standings.Mine is { Count: > 0 } mine) return mine;
+        foreach (var table in standings.Classes)
+            if (table.Count > 0) return table;
+        return null;
     }
 
     /// <summary>His class, and one line or a few for each other one. Those stand at the bottom: nothing moves when a car of his class leaves.</summary>
@@ -200,16 +208,21 @@ public sealed class StandingsOverlay : Overlay
         }
         var net = race.Strategy.NetPosition;
         if (place == 0 || net <= 0 || net == place || context.HidesPlans) return;
-        // The place he really has when everybody's stops are counted.
-        var right = new Box(x, y, list.Width - (2 * style.Unit) - x, style.RowHeight);
+        // The place he really has when everybody's stops are counted, at the right edge.
         var text = Format.With(buffer, 'P', Format.Whole(number, net));
-        list.Text(right, text, style.ValueBold, theme.Text, TextAlign.Right);
-        list.Text(right with { Width = right.Width - (int)style.ValueBold.Measure(text) - style.Unit }, "NET", style.Label, theme.Label, TextAlign.Right);
+        var left = list.Width - (3 * style.Unit) - (int)MathF.Ceiling(style.Label.Measure("NET") + style.ValueBold.Measure(text));
+        if (left < x) return;
+        x = left;
+        Write("NET", style.Label, theme.Label);
+        x += style.Unit;
+        Write(text, style.ValueBold, theme.Text);
 
+        // With few columns there is not room for everything: what does not fit stays away, and all that follows it.
         void Write(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {
             var width = (int)MathF.Ceiling(font.Measure(text));
-            list.Text(new Box(x, y, Math.Min(width + 1, list.Width - x), style.RowHeight), text, font, color);
+            if (x + width <= list.Width) list.Text(new Box(x, y, width + 1, style.RowHeight), text, font, color);
+            else x = list.Width;
             x += width;
         }
     }
@@ -229,8 +242,10 @@ public sealed class StandingsOverlay : Overlay
             if (best[n] < 0 || race.Info.Driver(best[n]) is not { } driver) return;
             var cell = new Box(left + (n * width), y, width - style.Unit, style.HeaderHeight);
             var number = (int)MathF.Ceiling(style.Label.Measure(driver.CarNumber));
+            var time = Format.LapTime(buffer, race.Laps[best[n]].Last, 2);
+            if (number + style.Unit + style.Label.Measure(time) > cell.Width) return;
             list.Text(cell, driver.CarNumber, style.Label, style.Theme.Label);
-            list.Text(cell with { X = cell.X + number + style.Unit, Width = cell.Width - number - style.Unit }, Format.LapTime(buffer, race.Laps[best[n]].Last, 2), style.Label, n == 0 ? style.Theme.Best : style.Theme.Text);
+            list.Text(cell with { X = cell.X + number + style.Unit, Width = cell.Width - number - style.Unit }, time, style.Label, n == 0 ? style.Theme.Best : style.Theme.Text);
         }
     }
 

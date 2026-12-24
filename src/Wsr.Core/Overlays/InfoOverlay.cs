@@ -25,7 +25,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             new("time", "TIME", "Time left (gone: in practice and in races over laps)", 7.2f, Align: TextAlign.Left),
             new("game-clock", "SIM", "Time of day in the game", 4.8f, Align: TextAlign.Left),
             new("clock", "PC", "Time of day here", 4.8f, Align: TextAlign.Left),
-            new("incidents", "INC", "Points before a penalty (in LMU for track limits)", 10, Align: TextAlign.Left, Not: Sim.RFactor2),
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 10, Align: TextAlign.Left, Not: Sim.RFactor2),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };

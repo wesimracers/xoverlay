@@ -119,6 +119,9 @@ public sealed class TablesTests
                     foreach (var column in settings.Columns) column.On = column.Id == kept;
                     var picture = TablesStage.Draw(overlay, context, settings);
                     if (kept.Length > 0) Assert.All(picture.Texts, text => Assert.InRange(text.Box.Right, 0, picture.Width));
+                    // What has no room any more stays away. A piece of it says something else, or nothing.
+                    foreach (var text in picture.Texts) Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id} with only \"{kept}\": \"{text.Text}\" is cut off.");
+                    NothingCovers(picture);
                 }
     }
 

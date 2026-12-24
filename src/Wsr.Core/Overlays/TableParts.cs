@@ -232,7 +232,7 @@ internal static class CarColumns
         Best = new("best", "BEST", "Best lap", 7, OnByDefault: false),
         Average = new("average", "AVG", "Your average lap minus theirs", 5, OnByDefault: false),
         Last = new("last", "LAST", "Last lap", 7),
-        Incidents = new("incidents", "INC", "Incident points (a guess for other iRacing drivers)", 3.4f, OnByDefault: false, Not: Sim.RFactor2),
+        Incidents = new("incidents", "INC", "Incident points (a guess for other iRacing drivers, not in rFactor 2)", 3.4f, OnByDefault: false, Not: Sim.RFactor2),
         Tyre = new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
         Status = new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),
         Penalty = new("penalty", "PEN", "Disqualified, penalty, damage or cut", 4.4f, OnByDefault: false, Align: TextAlign.Center),
