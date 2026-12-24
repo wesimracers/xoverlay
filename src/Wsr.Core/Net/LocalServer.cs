@@ -10,7 +10,7 @@ namespace Wsr.Core.Net;
 /// <param name="From">Who asks. Loopback = this PC.</param>
 public sealed record LocalRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query, IReadOnlyDictionary<string, string> Headers, IPAddress From);
 
-/// <summary>What the server sends back: a whole body, or a stream that <see cref="Live"/> writes until the reader leaves.</summary>
+/// <summary>What the server sends back: a whole body, or a stream that <see cref="Live"/> writes until the reader leaves. Status 101 hands the connection over to <see cref="Live"/> as a WebSocket.</summary>
 public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<byte> Body)
 {
     public IReadOnlyList<WebHeader> Headers { get; init; } = [];
@@ -27,7 +27,7 @@ public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<
 /// </summary>
 public sealed class LocalServer : IDisposable
 {
-    private const int MostHeaderBytes = 16384, MostReaders = 32;
+    private const int MostHeaderBytes = 16384, MostReaders = 100;
     private readonly TcpListener _listener;
     private readonly Func<LocalRequest, LocalAnswer> _answer;
     private readonly CancellationTokenSource _stop = new();
@@ -59,6 +59,8 @@ public sealed class LocalServer : IDisposable
             catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException)
             {
                 if (_stop.IsCancellationRequested) return;
+                // The system takes no connection at the moment. Asking without a pause would cost a whole processor core.
+                await Task.Delay(100).ConfigureAwait(false);
             }
         }
     }
@@ -72,8 +74,8 @@ public sealed class LocalServer : IDisposable
             {
                 client.NoDelay = true;
                 var stream = client.GetStream();
-                using var patience = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-                patience.CancelAfter(TimeSpan.FromSeconds(10));
+                // Not ended with the server: the last page of a sign-in is still on its way when the sign-in is over.
+                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 if (await ReadAsync(stream, ((IPEndPoint)client.Client.RemoteEndPoint!).Address, patience.Token).ConfigureAwait(false) is not { } request) return;
                 var answer = request.Method == "GET" ? _answer(request) : LocalAnswer.Text("Only GET", "text/plain", 405);
                 await stream.WriteAsync(Head(answer), patience.Token).ConfigureAwait(false);
@@ -98,7 +100,8 @@ public sealed class LocalServer : IDisposable
     private static byte[] Head(LocalAnswer answer)
     {
         var head = new StringBuilder(256);
-        head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {answer.Status} {(answer.Status < 400 ? "OK" : "Error")}\r\nContent-Type: {answer.ContentType}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n");
+        if (answer.Status == 101) head.Append("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\n");
+        else head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {answer.Status} {(answer.Status < 400 ? "OK" : "Error")}\r\nContent-Type: {answer.ContentType}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n");
         if (answer.Live is null) head.Append(CultureInfo.InvariantCulture, $"Content-Length: {answer.Body.Length}\r\n");
         foreach (var header in answer.Headers) head.Append(CultureInfo.InvariantCulture, $"{header.Name}: {header.Value}\r\n");
         return Encoding.ASCII.GetBytes(head.Append("\r\n").ToString());
