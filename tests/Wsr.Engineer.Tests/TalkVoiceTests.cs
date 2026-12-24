@@ -488,7 +488,28 @@ public sealed class TalkVoiceTests
             speech.Sound(stage.SoundOf(sentence, count: 3), StageSpeaker.Rate);
         }
         Assert.Empty(speech.Unsaid());
-        Assert.Equal([second], speech.BreakOff());
+        Assert.Equal([second], speech.BreakOff(Language.English).Again);
+    }
+
+    [Theory]
+    [InlineData("Fuel for eleven and a half laps. The car behind is six", "The car behind is six point one away. Think of it.", false)]
+    [InlineData("Fuel for twelve laps. The car behind", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", true)]
+    [InlineData("Fuel for twelve", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", true)]
+    [InlineData("", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", false)]
+    public void What_a_live_voice_said_before_its_line_broke_is_looked_at_too(string said, string again, bool isWrong)
+    {
+        var stage = new TalkStage();
+        var speech = new Speech(stage.Speaker, new SpeakingTime(Language.English), 0) { Line = new Link(stage.Voice, new LiveVoiceRequest("", "", "en", "", "", [])) };
+        speech.Given.AddRange(["Fuel for eleven and a half laps.", "The car behind is six point one away.", "Think of it."]);
+        speech.Begin();
+        foreach (var word in said.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            speech.Said(word + " ");
+            speech.Words(word + " ");
+            speech.Sound(stage.SoundOf(word), StageSpeaker.Rate);
+        }
+        var missed = speech.BreakOff(Language.English);
+        Assert.Equal((again, isWrong), (string.Join(' ', missed.Again), missed.IsWrong));
     }
 
     /// <summary>"Correction" behind a right number would make him doubt it.</summary>
