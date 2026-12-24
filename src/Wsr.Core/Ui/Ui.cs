@@ -418,12 +418,11 @@ public sealed partial class Ui
     // ---- short messages ----
 
     private string _toast = "", _toastButton = "";
+    private double _toastUntil;
+    private Action? _toastAction;
 
     /// <summary>What the message at the bottom says now, empty when there is none.</summary>
     public string Message => _toast;
-
-    private double _toastUntil;
-    private Action? _toastAction;
 
     /// <summary>A short message at the bottom, with one optional button such as "Undo".</summary>
     public void Toast(string text, string button = "", Action? action = null)

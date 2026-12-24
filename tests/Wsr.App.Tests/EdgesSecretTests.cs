@@ -61,6 +61,28 @@ public sealed class EdgesSecretTests : IDisposable
     }
 
     [Fact]
+    public void A_virus_scanner_that_holds_the_file_for_a_moment_costs_no_login()
+    {
+        var store = new SecretStore(_folder);
+        store.Write("twitch", "one");
+        Hold();
+        store.Write("twitch", "two");
+        Hold();
+        var again = new SecretStore(_folder);
+        Assert.Equal(("two", ""), (again.Read("twitch"), again.Problem));
+    }
+
+    private void Hold()
+    {
+        var file = new FileStream(File, FileMode.Open, FileAccess.Read, FileShare.None);
+        _ = Task.Run(() =>
+        {
+            Thread.Sleep(80);
+            file.Dispose();
+        });
+    }
+
+    [Fact]
     public void When_the_disk_refuses_the_new_login_still_counts_and_is_saved_with_the_next_one()
     {
         var store = new SecretStore(_folder);

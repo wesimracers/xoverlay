@@ -75,6 +75,21 @@ public sealed class EdgesUiTests : IUiHost
         Assert.Equal((Node("Small").Id, true), (_ui.Focused, _small));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_a_screen_reader_puts_into_a_box_wins_over_what_was_being_typed(bool lends)
+    {
+        (_ui.Nodes, _lends, _name) = ([], lends, "Nordschleife");
+        Draw();
+        Do("Track", UiActionKind.Focus);
+        _typed = "Nordschleife 24h";
+        Draw();
+        Do("Track", UiActionKind.Set, text: "Spa");
+        Draw();
+        Assert.Equal(("Spa", false), (_name, _ui.Typing));
+    }
+
     [Fact]
     public void A_key_is_never_read_aloud_and_marks_the_window_as_secret()
     {

@@ -149,6 +149,10 @@ internal static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ClientToScreen(nint window, ref Point32 at);
 
+    /// <summary>0 when nothing at all is copied.</summary>
+    [LibraryImport("user32")]
+    public static partial int CountClipboardFormats();
+
     /// <summary>Goes up by one with every change of the clipboard, whoever makes it.</summary>
     [LibraryImport("user32")]
     public static partial uint GetClipboardSequenceNumber();

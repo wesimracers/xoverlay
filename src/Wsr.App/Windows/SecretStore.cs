@@ -24,7 +24,9 @@ internal sealed class SecretStore : ISecretStore
         if (!File.Exists(_path)) return;
         try
         {
-            if (Crypt32.Unlock(File.ReadAllBytes(_path), Purpose) is { } plain)
+            byte[] locked = [];
+            SafeFile.Patiently(() => locked = File.ReadAllBytes(_path));
+            if (Crypt32.Unlock(locked, Purpose) is { } plain)
             {
                 _secrets = JsonSerializer.Deserialize(plain, SecretsJson.Default.DictionaryStringString) ?? [];
                 CryptographicOperations.ZeroMemory(plain);
@@ -77,9 +79,16 @@ internal sealed class SecretStore : ISecretStore
         {
             CryptographicOperations.ZeroMemory(plain);
         }
-        // Swapping a file in is only a note in Windows' journal until this: after a power cut the used login would be back.
-        using var file = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-        file.Flush(flushToDisk: true);
+        try
+        {
+            // Swapping a file in is only a note in Windows' journal until this: after a power cut the used login would be back.
+            using var file = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            file.Flush(flushToDisk: true);
+        }
+        catch (IOException)
+        {
+            // Another program is reading it just now. It is saved all the same, and Windows writes its journal within seconds.
+        }
     }
 }
 

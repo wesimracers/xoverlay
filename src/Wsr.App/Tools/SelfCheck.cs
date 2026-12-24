@@ -26,7 +26,7 @@ internal sealed class SelfCheck
     private readonly List<string> _lines = [];
     private readonly string _folder;
     private readonly CheckPage _page = new();
-    private string _trying = "", _users = "";
+    private string _trying = "";
     private bool _failed;
 
     private SelfCheck(string folder) => _folder = folder;
@@ -59,11 +59,7 @@ internal sealed class SelfCheck
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
-        if (MainWindow.Current is { } window)
-        {
-            if (_users.Length > 0) WindowsDesktop.WriteClipboard(window.Handle, _users);
-            window.Dispose();
-        }
+        MainWindow.Current?.Dispose();
         Note("Memory", Memory);
     }
 
@@ -209,7 +205,7 @@ internal sealed class SelfCheck
     {
         const int selectAll = 1;
         var window = MainWindow.Current!.Handle;
-        Expect(WindowsDesktop.WriteClipboard(window, "before"), "another program is using the clipboard");
+        var copies = User32.GetClipboardSequenceNumber();
         var field = TabTo("Key");
         foreach (var letter in Key) User32.SendMessage(field, User32.WM_CHAR, letter, 0);
         User32.SendMessage(field, User32.WM_CHAR, selectAll, 0);
@@ -217,7 +213,7 @@ internal sealed class SelfCheck
         User32.SendMessage(field, User32.WM_CUT, 0, 0);
         Press(field, 0x0D);
         Expect(_page.Key == Key, "the key did not arrive as it was typed");
-        Expect(WindowsDesktop.ReadClipboard(window) == "before", "the key could be copied out of its box");
+        Expect(User32.GetClipboardSequenceNumber() == copies, "the key could be copied out of its box");
         User32.GetWindowDisplayAffinity(window, out var hidden);
         return $"they cannot be copied out of their box, and recordings show the window {hidden switch { 0x11 => "not at all", 1 => "in black", _ => "as it is, because this Windows cannot hide it" }}";
     }
@@ -264,11 +260,15 @@ internal sealed class SelfCheck
         return "appear without taking the keyboard";
     }
 
-    /// <summary>What the user had copied is put back at the end.</summary>
-    private string Clipboard()
+    /// <summary>Whatever the user has copied stays as it is.</summary>
+    private static string Clipboard()
     {
         var window = MainWindow.Current!.Handle;
-        _users = WindowsDesktop.ReadClipboard(window);
+        if (User32.CountClipboardFormats() > 0)
+        {
+            Expect(User32.OpenClipboard(window) && User32.CloseClipboard(), "another program does not let go of it");
+            return "can be opened. What was copied before is untouched";
+        }
         Expect(WindowsDesktop.WriteClipboard(window, Name) && WindowsDesktop.ReadClipboard(window) == Name, "text came back changed. Another program may be using the clipboard");
         Expect(WindowsDesktop.WriteClipboard(window, "") && WindowsDesktop.ReadClipboard(window).Length == 0, "could not be emptied");
         return "keeps text and can be emptied";

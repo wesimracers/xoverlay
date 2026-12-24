@@ -8,7 +8,6 @@ namespace Wsr.App.Windows;
 /// </summary>
 internal sealed unsafe class FileDialog : IDisposable
 {
-    private const int Cancelled = unchecked((int)0x800704C7);
     private static readonly Guid OpenDialog = new("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7"), Face = new("D57C7288-D4AD-4768-BE02-9D969532D960");
     private readonly nint _dialog = Com.Create(OpenDialog, Face);
 
@@ -34,8 +33,9 @@ internal sealed unsafe class FileDialog : IDisposable
     /// <summary>Waits for the user, while the other windows of this thread go on working. Null when he changed his mind.</summary>
     public string? Show(nint owner)
     {
+        const int cancelled = unchecked((int)0x800704C7);
         var answer = ((delegate* unmanaged<nint, nint, int>)Com.Method(_dialog, 3))(_dialog, owner);
-        if (answer == Cancelled) return null;
+        if (answer == cancelled) return null;
         Com.Check(answer);
         nint item = 0, name = 0;
         try
@@ -51,9 +51,6 @@ internal sealed unsafe class FileDialog : IDisposable
             Com.Release(item);
         }
     }
-
-    /// <summary>Closes the open dialog as if the user had cancelled it.</summary>
-    public void Close() => ((delegate* unmanaged<nint, int, int>)Com.Method(_dialog, 23))(_dialog, Cancelled);
 
     public void Dispose() => Com.Release(_dialog);
 }

@@ -123,7 +123,9 @@ public sealed partial class Ui
         if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Help = placeholder, Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
         if (Asked(id, UiActionKind.Set) && _asked.Text.Length <= most)
         {
-            _edit = value = Pasted(_asked.Text, secret);
+            value = Pasted(_asked.Text, secret);
+            // Otherwise what was being typed would come back when the box is left.
+            if (_editId == id) (_editId, _focus) = (0, 0);
             return Changed();
         }
         if (touch.Hover) Cursor = UiCursor.Text;
@@ -173,7 +175,7 @@ public sealed partial class Ui
     private string EditHere(Box box, Box inner, in Touch touch, string placeholder, bool secret, int most)
     {
         var shown = secret ? Dots(_edit) : _edit;
-        if (touch.Held && _event.Kind is UiEventKind.Down or UiEventKind.Move && touch.Held)
+        if (touch.Held && _event.Kind is UiEventKind.Down or UiEventKind.Move)
         {
             _caret = Nearest(shown, _mouseX - inner.X + _editShift);
             if (touch.Started && !_event.Shift) _mark = _caret;

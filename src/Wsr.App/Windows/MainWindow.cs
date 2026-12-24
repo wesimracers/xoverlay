@@ -176,6 +176,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         if (_wanted is not { } box) return;
         var isNew = _editor is null;
         _editor ??= new TextEditor(Handle, box, _ui.Body, Draw, Pasted);
+        if (_editor.Handle == 0) return;
         if (_editor.Follow(box)) User32.InvalidateRect(Handle, 0, 0);
         if (isNew) _editor.TakeKeyboard(selectAll: !clicked);
     }
@@ -208,8 +209,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>Only when nothing else was copied since.</summary>
     private void ClearClipboard(uint copied)
     {
-        if (User32.GetClipboardSequenceNumber() == copied && !WindowsDesktop.WriteClipboard(Handle, "")) return;
-        _ui.Toast(WindowsDesktop.KeepsClipboardHistory ? "Cleared. Windows + V still lists it, please delete it there too." : "The clipboard is empty.");
+        if (User32.GetClipboardSequenceNumber() == copied && !WindowsDesktop.WriteClipboard(Handle, "")) _ui.Toast("Another program is using the clipboard.", "Try again", () => ClearClipboard(copied));
+        else _ui.Toast(WindowsDesktop.KeepsClipboardHistory ? "Your key is gone from the clipboard. Windows + V still lists it, please delete it there too." : "Your key is gone from the clipboard.");
     }
 
     /// <summary>Recordings, streams and screenshots then show what lies behind the window.</summary>
@@ -290,7 +291,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(new UiEvent(UiEventKind.Up, x, y));
                 _editor?.Click(x);
                 return 0;
-            case User32.WM_SETFOCUS when _editor is { } editor:
+            case User32.WM_SETFOCUS when _editor is { Handle: not 0 } editor:
                 User32.SetFocus(editor.Handle);
                 return 0;
             case User32.WM_COMMAND when _editor is { } editor && l == editor.Handle:
