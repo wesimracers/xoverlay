@@ -10,7 +10,7 @@ namespace Wsr.Engineer.Talk;
 /// Decides what is worth saying, and when. It watches the race after every frame, chooses a quiet moment on the track, and
 /// keeps count, so that he never talks too much, never twice, and never about something that is over. It works without any AI.
 /// </summary>
-public sealed class Director(IVoiceLine line, IPitDesk pits, Func<EngineerSettings> settings)
+public sealed class Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings)
 {
     /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special.</summary>
     public string Tap { get; private set; } = "";
@@ -21,7 +21,7 @@ public sealed class Director(IVoiceLine line, IPitDesk pits, Func<EngineerSettin
     /// <summary>On the race thread after every frame. Allocates nothing on ordinary frames.</summary>
     public void Watch(RaceState race)
     {
-        if (settings().On && line.State == LineState.Silent && pits.State == PitDeskState.Nothing) Tap = "";
+        if (settings().Engineer.On && line.State == LineState.Silent && pits.State == PitDeskState.Nothing) Tap = "";
     }
 
     /// <summary>Buttons: quick questions, say again, quiet, prove it, a tap, agree, no. On the race thread. False = not for him.</summary>

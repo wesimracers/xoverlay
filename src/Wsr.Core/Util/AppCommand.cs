@@ -42,9 +42,6 @@ public readonly record struct AppCommand(CommandKind Kind, string Argument = "",
     /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
     public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
 
-    /// <summary>Does nothing while the chat is off.</summary>
-    public bool IsForChat => Kind is CommandKind.RecordReply or CommandKind.SendReply or CommandKind.ReadChat or CommandKind.SilenceChat;
-
     /// <summary>Text form for files, "toggle-overlay:relative". Unknown text gives <see cref="CommandKind.None"/>.</summary>
     public static AppCommand Parse(string text)
     {

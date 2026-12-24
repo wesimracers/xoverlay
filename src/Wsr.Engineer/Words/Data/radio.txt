@@ -304,6 +304,29 @@ pt-BR any  Não tem nenhum aviso ligado.
 pt-PT any  Não há nenhum aviso ligado.
 es    any  No hay ningún aviso activo.
 
+# ---- The forecast he has read aloud: what was noted, so that he can say no
+
+[forecast.noted] 1
+? weather.rain_in_min weather.rain_chance_pct=100
+en    any  Noted. Rain in {weather.rain_in_min}. | Noted. Rain in {weather.rain_in_min}. I plan with it.
+pt-BR any  Anotado. Chuva em {weather.rain_in_min}. | Anotado. Chuva em {weather.rain_in_min}. Conto com isso no plano.
+pt-PT any  Anotado. Chuva dentro de {weather.rain_in_min}. | Anotado. Chuva dentro de {weather.rain_in_min}. Conto com isso no plano.
+es    any  Anotado. Lluvia en {weather.rain_in_min}. | Anotado. Lluvia en {weather.rain_in_min}. Cuento con ello en el plan.
+? weather.rain_in_min
+en    any  Noted. Rain in {weather.rain_in_min}, {weather.rain_chance_pct}. | Noted. Rain in {weather.rain_in_min}. Chance is {weather.rain_chance_pct}.
+pt-BR any  Anotado. Chuva em {weather.rain_in_min}. A chance é de {weather.rain_chance_pct}.
+pt-PT any  Anotado. Chuva dentro de {weather.rain_in_min}. A probabilidade é de {weather.rain_chance_pct}.
+es    any  Anotado. Lluvia en {weather.rain_in_min}. La probabilidad es del {weather.rain_chance_pct}.
+? weather.forecast=dry
+en    any  Noted. No rain in the forecast.
+pt-BR any  Anotado. Sem chuva na previsão.
+pt-PT any  Anotado. Sem chuva na previsão.
+es    any  Anotado. Sin lluvia en la previsión.
+?
+en    any  Noted.
+pt    any  Anotado.
+es    any  Anotado.
+
 # ---- The pit stop on the card: only the driver's button sends it
 
 [pit.ask] 2

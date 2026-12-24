@@ -47,22 +47,7 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
         await request.Within(BeginAsync(request, default), LivePatience, stop).ConfigureAwait(false);
         var (status, _) = request.Ask(HeadersOf);
         const int accepted = 101;
-        if (status == accepted) return new WinHttpSocket(request.Upgrade());
-        throw new WebFault(WebFaultKind.Refused, $"The live connection was refused (status {status}).", status) { Answer = await ReasonAsync(request, stop).ConfigureAwait(false) };
-    }
-
-    /// <summary>Why the other side refused, if it says so within a moment.</summary>
-    private static async Task<string> ReasonAsync(WinHttpHandle request, CancellationToken stop)
-    {
-        try
-        {
-            var read = await request.Within(request.ReadAsync(request.Buffer.Length), TimeSpan.FromSeconds(2), stop).ConfigureAwait(false);
-            return Encoding.UTF8.GetString(request.Buffer, 0, read.Bytes);
-        }
-        catch (WebFault)
-        {
-            return "";
-        }
+        return status == accepted ? new WinHttpSocket(request.Upgrade()) : throw new WebFault(WebFaultKind.Refused, $"The live connection was refused (status {status}).", status);
     }
 
     private static async Task<WebStep> BeginAsync(WinHttpHandle request, ReadOnlyMemory<byte> body)
