@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-IFS=- read sim cars <<< "$CASE"; dotnet build tools/Wsr.LongRace -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; tools/Wsr.LongRace/bin/Release/net10.0/Wsr.LongRace hours=24 cars=$cars sim=$sim hz=60
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; export WSR_NIGHTS=60 WSR_NIGHT=${CASE}00; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~RaceNightTests"
