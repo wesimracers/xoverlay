@@ -1,5 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30
-dotnet test wesimracers.slnx -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$|MethodBaseInvoker" | cut -c1-500 | tail -60
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "warning|error" | sort -u | head; ls -l out/app | head -5; ./out/app/wesimracers.exe --hello; echo "hello: $?"; rm -rf out/app; true
+dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -30
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~Review|FullyQualifiedName~Memory|FullyQualifiedName~Races" --logger "console;verbosity=normal" 2>&1 | grep -v "^\s*at System\|^\s*at Xunit\|^   at Invoke\|^  Passed\|\[PASS\]" | grep -E "error|FAIL|Failed|Assert|Expected|Actual|^ |Total|Passed" | cut -c1-700 | head -150
