@@ -37,7 +37,6 @@ public sealed class RpmOverlay : Overlay
         var (race, theme) = (context.Race, style.Theme);
         var player = race.Frame.Player;
         var whole = new Box(0, 0, list.Width, list.Height);
-        if (style.SeeThrough) list.Fill(whole, theme.Glass);
         var inLane = race.Me >= 0 && race.Pits[race.Me].InLane;
         if (inLane || player.PitLimiter)
         {

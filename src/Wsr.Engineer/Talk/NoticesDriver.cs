@@ -34,8 +34,8 @@ internal sealed class OrderNotice() : Notice("orders")
             if (order.Side == Side.Unsaid) car = ahead >= 0 && race.Pits[ahead].InLane ? ahead : behind;
             if (car >= 0) about = Pitted(race, car, about.Event);
         }
-        // Drinking and a turn have their moment, a gap is another one soon, the rest has some time.
-        var lasts = order.When switch { OrderWhen.CanDrink or OrderWhen.AtTurn => 4, OrderWhen.GapUnder or OrderWhen.GapOver or OrderWhen.RivalPits => 45, _ => 90 };
+        // Drinking and a turn have their moment, a gap or the fuel has some time.
+        var lasts = order.When is OrderWhen.CanDrink or OrderWhen.AtTurn ? 4 : 45;
         Want(race, CallFor(order), lasts, about with { Order = order }, orElse: "order.due", urgency: 1);
     }
 
@@ -208,8 +208,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     public override double Every => 1;
     public override bool Counts => false;
     public override bool AnyWords => false;
-    /// <summary>What becomes of his press he must hear.</summary>
-    public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1;
+    public override bool MayBeSilenced(Remark remark) => false;
 
     public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
 
@@ -240,8 +239,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         }
         var order = OrderFor(race, next);
         if (IsSet(race, order) || _refusedFor == stop) Drop();
-        // The card changes only while he has eyes for it.
-        else if (!race.Track.Busy && pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
+        else if (pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
         {
             _order = order;
             pits.Propose(new PitProposal(order, facts("pit.ask", race)));

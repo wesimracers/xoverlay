@@ -16,9 +16,9 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        // A stop changes everything around him: the word for the next stint comes when he is out and has heard where.
-        if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: 0, Stops: [_, ..] } || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
-        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
+        // A stop changes everything around him: the word for the next stint comes on the track.
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
 
@@ -306,7 +306,7 @@ internal sealed class PaceNotice() : Notice("pace")
         var forecast = race.Strategy.Catch(chaser, target);
         if (_caught[other] == _stint || forecast.Trust == Trust.Unknown || !(forecast.Laps <= SoonIs) || !(forecast.Earliest >= 1) || !(forecast.Chance >= Likely) || forecast.CleanLaps < EnoughLaps) return;
         var lap = race.Frame.PlayerCar.LapsCompleted;
-        Want(race, "catch", 90, new(other), forecast: new((forecast.Latest + 2) * LapTime(race), lap + forecast.Earliest - 1, lap + forecast.Latest + 1));
+        Want(race, "catch", 90, new(other), forecast: new((forecast.Latest + 2) * race.Pace[race.Me].Typical, lap + forecast.Earliest - 1, lap + forecast.Latest + 1));
     }
 
     protected override void Over(RaceState race, Remark remark)

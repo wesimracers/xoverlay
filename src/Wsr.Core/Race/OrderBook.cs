@@ -46,10 +46,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
 
     public IReadOnlyList<Order> Open => _open;
 
-    /// <summary>
-    /// The orders that fired in this frame, in the order of their <see cref="RaceEventKind.OrderDue"/> events. The ones that ended
-    /// with it are not in <see cref="Open"/> any more.
-    /// </summary>
+    /// <summary>The orders that fired in this frame, in the order of their <see cref="RaceEventKind.OrderDue"/> events. The ones that ended with it are not in <see cref="Open"/> any more.</summary>
     public IReadOnlyList<Order> Due => _due;
 
     /// <summary>False when six are open already or the order makes no sense now.</summary>
