@@ -137,17 +137,3 @@ public sealed record EventRules
     public string SeriesTag { get; init; } = "";
     public bool Official { get; init; }
 }
-
-/// <summary>A car setup as a flat list of "Section/Item" to text with units. Bought setups stay private: see the setup rules.</summary>
-public sealed record SetupSheet(string CarPath, string Name, int UpdateCount, IReadOnlyDictionary<string, string> Values)
-{
-    /// <summary>
-    /// The position of each setting where the game counts them (LMU), same keys. Compare these, not the texts: LMU writes
-    /// the texts in the language of the game. One step in the garage is one position.
-    /// </summary>
-    public IReadOnlyDictionary<string, SettingPosition> Positions { get; init; } = new Dictionary<string, SettingPosition>();
-}
-
-/// <param name="Lowest">Lowest and highest position the car allows, both -1 when unknown (setup files do not say it).</param>
-/// <param name="Locked">A fixed-setup session does not let the driver change it.</param>
-public readonly record struct SettingPosition(int Now, int Lowest = -1, int Highest = -1, bool Locked = false);

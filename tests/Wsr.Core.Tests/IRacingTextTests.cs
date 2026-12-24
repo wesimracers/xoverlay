@@ -47,6 +47,26 @@ public sealed class IRacingTextTests
     }
 
     [Theory]
+    [InlineData("fixed", 0, 0, SetupOrigin.Series)]
+    [InlineData("invalid", 0, 1, SetupOrigin.Series)]      // seen in a real race with a fixed setup
+    [InlineData("iracing", 0, 0, SetupOrigin.Game)]
+    [InlineData("baseline", 0, 0, SetupOrigin.Game)]
+    [InlineData("baseline", 1, 0, SetupOrigin.Unknown)]    // he may have typed in the values of a bought one
+    [InlineData("user", 0, 0, SetupOrigin.Unknown)]
+    [InlineData("invalid", 0, 0, SetupOrigin.Unknown)]
+    public void A_setup_knows_where_iRacing_took_it_from(string type, int isModified, int isFixed, SetupOrigin origin)
+    {
+        const string garage = "\nCarSetup:\n UpdateCount: 1\n Chassis:\n  Rear:\n   ArbBlades: 3\n\n...\n";
+        var weekend = Weekend.TrimEnd() + $"\n WeekendOptions:\n  IsFixedSetup: {isFixed}\n\n";
+        var reader = new SessionText(NoCars.Instance);
+        Assert.Equal(origin, Read(type, isModified).Info.Setup!.Origin);
+        // Another file with the same values: only the first part of the text changes.
+        Assert.Equal(isFixed == 1 ? SetupOrigin.Series : SetupOrigin.Unknown, Read("user", 0).Info.Setup!.Origin);
+
+        SessionFacts Read(string loaded, int modified) => reader.Read(Encoding.UTF8.GetBytes($"{weekend}DriverInfo:\n DriverCarIdx: 1\n DriverSetupName: race.sto\n DriverSetupIsModified: {modified}\n DriverSetupLoadTypeName: {loaded}\n Drivers:\n - CarIdx: 1\n   CarPath: demogt3\n{garage}"), 0);
+    }
+
+    [Theory]
     [InlineData("? ?")]
     [InlineData(": the 2nd")]
     [InlineData("- dash")]
