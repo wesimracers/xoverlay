@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Tables' 2>&1 | grep -vE '^\s*$|^\s+Passed |\[xUnit.net|Stack Trace|System\.|InvokeStub|Results File' | cut -c1-600 | head -260
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sed -E "s/ \[.*//" | sort -u | head -70; dotnet publish tools/Wsr.Lab -c Release -v q -o out/lab >/dev/null 2>&1; for s in iracing; do dotnet out/lab/Wsr.Lab.dll engineer scene=$s  > out/$s.txt 2>&1 & done; wait; for s in iracing; do echo "== $s"; tail -4 out/$s.txt; done

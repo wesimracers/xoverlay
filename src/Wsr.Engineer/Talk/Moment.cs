@@ -1,0 +1,117 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>
+/// Has the driver ears now, and for how long? After a corner plus his delay, never over braking, never with a car beside him. Where nobody
+/// has learned the track yet only what he does at this moment counts, and only for something short.
+/// </summary>
+internal sealed class Moment
+{
+    /// <summary>Seconds. On a track that is not known yet nobody can say how long the straight is: something short, and only right after a corner.</summary>
+    private const float ShortWithoutMap = 3.5f, AfterCornerWithoutMap = 0.5f, FreshWithoutMap = 1;
+    /// <summary>Another car that is so close (seconds) leaves room for a short sentence only.</summary>
+    private const float Near = 1;
+    /// <summary>A faster car that is with the driver in so many seconds, and a rival closer than this for so long: then only what is over soon.</summary>
+    private const float Arrives = 3, FightFor = 5;
+    /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again.</summary>
+    private const double Spotter = 0.7;
+    private const double AfterTrouble = 10, OnlyTheOrder = 20;
+
+    private SideBySide _beside;
+    private double _besideAt, _troubleAt, _neutralAt, _closeSince;
+    private float _delay;
+    private SpeakPlace _where;
+
+    /// <summary>There is nothing to drive: he stands in his box or in the garage, or rolls behind the safety car.</summary>
+    public bool Free { get; private set; }
+    /// <summary>Only what cannot wait.</summary>
+    public bool Shut { get; private set; }
+    /// <summary>Why nothing else is said, for the log.</summary>
+    public string Why { get; private set; } = "";
+    /// <summary>A car is close: short sentences.</summary>
+    public bool Traffic { get; private set; }
+    /// <summary>He has to brake, or fights with the wheel.</summary>
+    public bool Busy { get; private set; }
+    private bool _fight, _arrives;
+    private TrackModel _track = null!;
+
+    public void Reset() => (_beside, _besideAt, _troubleAt, _neutralAt, _closeSince) = (SideBySide.Unknown, double.NegativeInfinity, double.NegativeInfinity, double.NaN, double.NaN);
+
+    /// <summary>The driver has touched something or spun: he does not want to hear about tyres now.</summary>
+    public void Trouble(double clock) => _troubleAt = clock;
+
+    public void Look(RaceState race, EngineerSettings settings)
+    {
+        (_track, _delay, _where) = (race.Track, settings.SpeakDelay, settings.SpeakPlace);
+        var (now, player) = (race.Now, race.Frame.Player);
+        if (player.Beside != _beside) (_beside, _besideAt) = (player.Beside, now);
+        if (!race.Session.Neutralised) _neutralAt = double.NaN;
+        else if (double.IsNaN(_neutralAt)) _neutralAt = now;
+        LookAround(race, now);
+        var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
+        var standing = pits is { InLane: true, Standing: true } || player.InPitStall;
+        Busy = _track.Load >= 3;
+        Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
+        Why = player.InReplay ? "a replay was running"
+            : !player.Driving || standing ? ""
+            : pits is { InLane: true } ? "he was in the pit lane"
+            : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
+            : now - _besideAt < Spotter ? "the spotter was speaking"
+            : now - _troubleAt < AfterTrouble ? "something had just happened to him"
+            : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"
+            : FirstLap(race) ? "the race had just begun"
+            : FastLap(race) ? "he was on a qualifying lap"
+            : "";
+        Shut = Why.Length > 0;
+    }
+
+    private void LookAround(RaceState race, double now)
+    {
+        var (nearest, rival) = (float.PositiveInfinity, false);
+        if (race.Relative.Ahead is [var ahead, ..]) (nearest, rival) = (ahead.Interval, ahead.Role == RelativeRole.Rival && ahead.Interval < Near);
+        if (race.Relative.Behind is [var behind, ..]) (nearest, rival) = (MathF.Min(nearest, -behind.Interval), rival || (behind.Role == RelativeRole.Rival && -behind.Interval < Near));
+        Traffic = nearest < Near;
+        if (!rival) _closeSince = double.NaN;
+        else if (double.IsNaN(_closeSince)) _closeSince = now;
+        _fight = now - _closeSince > FightFor;
+        _arrives = race.Traffic.FasterBehind is [{ MeetsIn: < Arrives }, ..];
+    }
+
+    private static bool FirstLap(RaceState race) => race.Session.IsRace && race.Me >= 0 && (race.Session.Phase == SessionPhase.Formation || (race.Session.Phase == SessionPhase.Racing && race.Frame.PlayerCar.LapsCompleted < 1));
+
+    /// <summary>Everything between the pit exit and the lap on which he slows down for the pits.</summary>
+    private static bool FastLap(RaceState race) => race.Session.Kind == SessionKind.Qualifying && race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted >= 0
+        && (race.Laps[race.Me].RunningMarks & (LapMarks.Out | LapMarks.In | LapMarks.Slow)) == 0 && race.Status[race.Me] != CarStatus.Slow;
+
+    /// <summary>Seconds he can listen from now on, NaN when this is no moment for something so urgent that takes so long: then <see cref="Why"/> may say more.</summary>
+    /// <param name="aboutThis">It is about the fight or the car that comes: then these are no reason to wait.</param>
+    public float Room(int urgency, float seconds, bool aboutThis)
+    {
+        if (Shut) return float.NaN;
+        if (Free) return float.PositiveInfinity;
+        Why = aboutThis ? "" : _arrives ? "a faster car was coming" : _fight && urgency > 2 ? "he was in a fight" : "";
+        if (Why.Length > 0) return float.NaN;
+        if (_where == SpeakPlace.Anywhere) return float.PositiveInfinity;
+        // Flat out through a long bend is no work, but on the wish of the driver only a straight will do.
+        var most = _where == SpeakPlace.Straights || urgency > 2 ? 0 : 1;
+        if (_track.Load > most) return float.NaN;
+        var quiet = _track.NextQuiet(seconds);
+        if (float.IsNaN(quiet.StartsIn))
+        {
+            var from = Math.Max(_delay, AfterCornerWithoutMap);
+            return _track.Load == 0 && _track.SecondsSinceExit >= from && _track.SecondsSinceExit <= from + FreshWithoutMap && seconds <= ShortWithoutMap ? ShortWithoutMap : float.NaN;
+        }
+        return quiet.StartsIn <= 0 && _track.SecondsSinceExit >= _delay ? quiet.Seconds : float.NaN;
+    }
+
+    /// <summary>Seconds until there will probably be room for something that takes so long, and how much. NaN when nobody knows.</summary>
+    public QuietStretch Next(float seconds)
+    {
+        if (_where == SpeakPlace.Anywhere) return new QuietStretch(0, float.PositiveInfinity);
+        var quiet = _track.NextQuiet(seconds);
+        return quiet.StartsIn > 0 ? new QuietStretch(quiet.StartsIn + _delay, quiet.Seconds - _delay) : quiet;
+    }
+}
