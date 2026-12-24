@@ -1,3 +1,4 @@
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -12,11 +13,11 @@ internal sealed class LapCutter(IbtFile file, int stint)
     public static readonly string[] Channels =
     [
         "LapDistPct", "Lap", "LapLastLapTime", "LapBestLapTime", "SessionTime", "OnPitRoad", "PlayerCarInPitStall", "PlayerTrackSurface", "SessionFlags", "PlayerCarMyIncidentCount", "FuelLevel", "PlayerTireCompound", "LFodometer",
-        "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
+        "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "YawRate", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
     ];
 
     private const int Place = 0, LapNumber = 1, LastTime = 2, BestTime = 3, Clock = 4, PitRoad = 5, Stall = 6, Surface = 7, Flags = 8, Points = 9, Fuel = 10, Tyre = 11, Odometer = 12, Wetness = 13, TrackTemp = 14,
-        Speed = 15, Throttle = 16, Brake = 17, Steering = 18, LatAccel = 19, Gear = 20, East = 21, North = 22, FirstHeight = 23;
+        Speed = 15, Throttle = 16, Brake = 17, Steering = 18, LatAccel = 19, Gear = 20, East = 21, North = 22, YawRate = 23, FirstHeight = 24;
 
     /// <summary>In laps. A car that moves further from one row to the next was towed or reset; a piece shorter than the other is not worth a line.</summary>
     private const double LongestStep = 0.02, ShortestPiece = 0.1;
@@ -32,6 +33,9 @@ internal sealed class LapCutter(IbtFile file, int stint)
     private readonly bool _isRace = file.Info.Session(file.Session)?.Kind == SessionKind.Race, _hasSplitter = file.Has("CFSRrideHeight");
     private readonly IReadOnlyList<char> _marks = file.Info.PlayerCar.TyreMarks is { Count: > 0 } marks ? marks : RowReader.UsualTyres;
     private readonly double[] _before = NoValues(), _between = NoValues();
+    /// <summary>Every row of the running lap, from the last one before the line. Of the finished laps the quickest are kept until it is known whether they count.</summary>
+    private readonly List<TraceSample> _rows = [];
+    private readonly List<(int Number, TraceSample[] Rows)> _quickest = [];
     private Lap? _lap;
     private long _row;
     private double _shownTime, _lineAt = double.NegativeInfinity;
@@ -42,6 +46,8 @@ internal sealed class LapCutter(IbtFile file, int stint)
 
     public List<RecordedLap> Laps { get; } = [];
     public List<RunLap> RunLaps { get; } = [];
+    /// <summary>The fastest clean lap on a dry road with everything the file has of it. Null until <see cref="Finish"/>, and when there is none.</summary>
+    public TargetLap? Best { get; private set; }
 
     private static double[] NoValues()
     {
@@ -78,7 +84,12 @@ internal sealed class LapCutter(IbtFile file, int stint)
         else if (crossed)
         {
             var line = row - (now[Place] / way);
+            var count = Laps.Count;
+            _rows.Add(SampleOf(row, now));
             Close(line, atLine: true);
+            if (Laps.Count > count && Laps[^1].Complete) KeepQuickest();
+            _rows.Clear();
+            _rows.Add(SampleOf(_row, _before));
             if (_nextIsNew) BeginStint();
             (_stopped, _nextIsNew, _lineAt, _shownTime) = (false, false, row, now[LastTime]);
             // The first lap after a neutralisation begins behind the safety car.
@@ -89,6 +100,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
         TakeOfficialTime(row, now[LastTime], now[BestTime]);
         Note(_lap, now, way);
         if (_lap.FromLine && way > 0) Trace(_lap, row, now, way);
+        if (_lap.FromLine) _rows.Add(SampleOf(row, now));
         now.CopyTo(_before);
         _row = row;
     }
@@ -104,6 +116,20 @@ internal sealed class LapCutter(IbtFile file, int stint)
             driven.Add(lap);
             if ((lap.Marks & LapMarks.Invalid) == 0) best = float.MinNumber(best, lap.Time);
         }
+        foreach (var (number, rows) in _quickest.OrderBy(quick => RunLaps[quick.Number].Lap.Time))
+            if (RunLaps[number].Lap is { IsClean: true } lap && !TrackModel.Wet(lap.Wetness, lap.Tyre)) Best ??= TargetLap.From(rows, (float)_length, lap.Time, GameUpdate.DayOf(file.Info.GameBuild), out _);
+    }
+
+    private TraceSample SampleOf(long row, ReadOnlySpan<double> values) => new()
+    {
+        Time = row / (double)file.RowsPerSecond, Place = Math.Clamp((float)values[Place], 0, 0.9999999f), Speed = (float)values[Speed], Throttle = (float)values[Throttle], Brake = (float)values[Brake], Gear = (sbyte)Math.Round(values[Gear]),
+    };
+
+    private void KeepQuickest()
+    {
+        const int many = 3;
+        _quickest.Add((RunLaps.Count - 1, [.. _rows]));
+        if (_quickest.Count > many) _quickest.Remove(_quickest.MaxBy(quick => RunLaps[quick.Number].Lap is { IsClean: true } lap ? lap.Time : float.MaxValue));
     }
 
     private void BeginStint() => (_stint, _stintLap) = (_stint + 1, 0);
@@ -138,7 +164,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
             for (var i = 0; i < _between.Length; i++) _between[i] = _before[i] + (share * (now[i] - _before[i]));
             if (double.IsNaN(_origin.East)) _origin = OriginAt(_between[East], _between[North]);
             lap.Trace.Add(new TracePoint((float)((row - 1 + share - lap.Begin) / file.RowsPerSecond), (float)_between[Speed], (float)_between[Throttle], (float)_between[Brake], (float)_between[Steering],
-                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _origin.East) * _origin.MetresEast), (float)((_between[North] - _origin.North) * _origin.MetresNorth)));
+                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _origin.East) * _origin.MetresEast), (float)((_between[North] - _origin.North) * _origin.MetresNorth), (float)_between[YawRate]));
         }
     }
 
