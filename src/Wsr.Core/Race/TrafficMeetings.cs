@@ -14,8 +14,8 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
     private const float RightWithin = 0.03f, Step = 0.01f, Farthest = 0.06f;
     /// <summary>Seconds after its time when a car that did not come by was a wrong forecast.</summary>
     private const double GiveUp = 8;
-    /// <summary>Checked forecasts that are needed for a judgement, and how many are remembered.</summary>
-    private const int Enough = 30, Most = 200;
+    /// <summary>Checked forecasts that are needed for a judgement, how many are remembered, and steps on the way to a meeting: three laps.</summary>
+    private const int Enough = 30, Most = 200, MostSteps = 300;
 
     private readonly Forecast[] _open = new Forecast[256];
     /// <summary>By pair of classes: two that differ little in speed meet at places that nobody can foresee.</summary>
@@ -23,8 +23,8 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
     private int _openCount;
     private double _next;
 
-    /// <summary>Forecasts for these two classes have named the right place often enough today.</summary>
-    public bool AreTrusted(int one, int other) => _scores.TryGetValue(PairOf(one, other), out var score) && score.Trusted;
+    /// <summary>Forecasts for the classes of these two cars have named the right place often enough today.</summary>
+    public bool AreTrusted(int one, int other) => race.Info.Driver(one) is { } mine && race.Info.Driver(other) is { } his && _scores.TryGetValue(PairOf(mine.ClassId, his.ClassId), out var score) && score.Trusted;
 
     private static (int, int) PairOf(int one, int other) => (Math.Min(one, other), Math.Max(one, other));
 
@@ -35,22 +35,44 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
     }
 
     /// <summary>Seconds and lap fraction at which the car behind reaches the one ahead. False when it does not within the horizon.</summary>
-    /// <param name="slower">The car ahead needs this many times as long as usual.</param>
+    /// <param name="slower">The car ahead needs this many times as long as its class usually does. 1 = it drives as it always does.</param>
     public bool Meet(int behind, int ahead, float horizon, out float seconds, out float place, float slower = 1)
     {
-        var from = race.Frame.Cars[ahead].LapFraction;
-        var lead = race.Curves.Gap(behind, ahead).Value;
-        (seconds, place) = (0, from);
-        while (seconds <= horizon && lead > 0)
+        var cars = race.Frame.Cars;
+        // LMU measures the player at another moment than the others: both have to be where they were at the same one.
+        var at = Math.Min(cars[behind].SeenAt, cars[ahead].SeenAt);
+        (seconds, place) = ((float)(at - race.Frame.SessionTime), trail.PlaceAt(ahead, at));
+        var lead = race.Curves.Seconds(behind, trail.PlaceAt(behind, at), place).Value;
+        for (var step = 0; lead > 0; step++)
         {
-            var (his, mine) = (race.Curves.Seconds(ahead, place, place + Step).Value * slower, race.Curves.Seconds(behind, place, place + Step).Value);
+            var his = slower == 1 ? race.Curves.Seconds(ahead, place, place + Step).Value : Usual(ahead, place - MathF.Floor(place), Step) * slower;
+            var mine = race.Curves.Seconds(behind, place, place + Step).Value;
+            // Without a time for a piece of road, and that can also be 0, nobody comes to an end here.
+            if (!(his > 0 && mine > 0) || seconds > horizon || step == MostSteps) return false;
             var left = lead + mine - his;
             var share = left > 0 ? 1 : lead / (lead - left);
             (seconds, place, lead) = (seconds + (his * share), place + (Step * share), left);
         }
         place -= MathF.Floor(place);
-        // Unknown times make the comparison above false at once.
+        seconds = Math.Max(0, seconds);
         return lead <= 0 && seconds <= horizon;
+    }
+
+    /// <summary>Seconds the car's class normally needs from here for this share of the lap. NaN until somebody of the class has driven a clean lap.</summary>
+    public float Usual(int car, float from, float way)
+    {
+        var cells = race.Curves.ClassCellTimes(race.Info.Driver(car)?.ClassId ?? -1);
+        if (cells.IsEmpty || float.IsNaN(way)) return float.NaN;
+        var (place, left, seconds) = (from * cells.Length, way * cells.Length, 0f);
+        while (left > 0)
+        {
+            var cell = Math.Min((int)place, cells.Length - 1);
+            var part = Math.Min(left, cell + 1 - place);
+            if (part <= 0) part = left;
+            seconds += cells[cell] * part;
+            (place, left) = (cell + 1 == cells.Length ? 0 : cell + 1, left - part);
+        }
+        return seconds;
     }
 
     /// <summary>Twice per second: checks the open forecasts and makes new ones.</summary>

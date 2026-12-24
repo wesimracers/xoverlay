@@ -68,6 +68,38 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void A_faster_car_that_has_spun_does_not_arrive()
+    {
+        var stage = Running((Faster, -0.09));
+        Assert.Single(Behind(stage));
+        stage.Cars[1].Stands = true;
+        stage.Run(1.5);
+        Assert.Empty(Behind(stage));
+    }
+
+    [Theory]
+    [InlineData(2.2)]
+    [InlineData(double.PositiveInfinity)]
+    public void While_the_player_limps_or_stands_the_others_arrive_sooner(double slower)
+    {
+        var stage = Running((Faster, -0.08), (Slower, 0.05));
+        Assert.Single(Ahead(stage));
+        stage.Cars[0].Slower = slower;
+        stage.Run(2.6);
+        Assert.Empty(Ahead(stage));
+        Assert.Equal((stage.Cars[0].Distance - stage.Cars[1].Distance) / ((1 / 50.0) - (1 / 60.0 / slower)), Assert.Single(Behind(stage)).MeetsIn, 0.3);
+    }
+
+    [Fact]
+    public void Who_has_been_limping_for_a_lap_is_not_counted_slow_twice()
+    {
+        var stage = Running((Mine, 0.75));
+        stage.Cars[1].Slower = 2;
+        while (Hazards(stage).Length == 0) stage.Run(0.1);
+        Assert.Equal((stage.Cars[1].Distance - stage.Cars[0].Distance) % 1 * 120, Hazards(stage)[0].MeetsIn, 0.5);
+    }
+
+    [Fact]
     public void Slower_cars_ahead_are_told_the_same_way()
     {
         var item = Assert.Single(Ahead(Running((Slower, 0.05))));
@@ -84,11 +116,34 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void Who_arrives_together_is_one_group_also_with_a_faster_car_between_them()
+    {
+        // The fastest car is in the middle of the train, but it is there six seconds before the others.
+        var items = Behind(Running((Faster, -0.05), (Fastest, -0.052), (Faster, -0.054)));
+        Assert.Equal([(2, 1), (1, 2)], items.Select(group => (group.Car, group.GroupSize)));
+        Assert.True(items[0].MeetsIn < items[1].MeetsIn - 4);
+    }
+
+    [Fact]
     public void A_group_of_two_classes_says_so()
     {
         // The fastest car starts further back and arrives in the same moment.
         var item = Assert.Single(Behind(Running((Faster, -0.05), (Fastest, -0.0835))));
         Assert.Equal((2, true), (item.GroupSize, item.Mixed));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(float.NaN)]
+    public void A_game_that_gives_no_lap_time_does_not_stop_the_app(float lap)
+    {
+        var stage = Race((Slower, 0.05), (Faster, -0.03));
+        stage.Info = stage.Info with { Drivers = [.. stage.Info.Drivers.Select(driver => driver!.ClassId == Slower ? driver with { ReferenceLap = lap } : driver)] };
+        stage.Run(12);
+        stage.Phase = SessionPhase.Racing;
+        // Nobody has finished a lap yet: how long the slower car needs is not known at all.
+        stage.Run(40, () => Assert.All(Ahead(stage), item => Assert.True(float.IsNaN(item.MeetsIn))));
     }
 
     [Fact]
@@ -176,6 +231,18 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void The_place_of_a_standing_car_is_known()
+    {
+        // Two of the same class: they never meet on a normal lap, so there is no forecast that could have been right.
+        var stage = Running((Mine, 0.2));
+        stage.Cars[1].Stands = true;
+        stage.Run(6);
+        var item = Assert.Single(Hazards(stage));
+        Assert.True(item.PlaceSure);
+        Assert.Equal(stage.Cars[1].Distance % 1, item.MeetsAt, 0.001);
+    }
+
+    [Fact]
     public void A_slow_car_is_a_hazard_until_it_is_on_pace_again()
     {
         var stage = Running((Mine, 0.08));
@@ -183,6 +250,7 @@ public sealed class TrafficTests
         stage.Run(3);
         var item = Assert.Single(Hazards(stage));
         Assert.Equal(HazardKind.SlowCar, item.Hazard);
+        Assert.True(item.PlaceSure == item.MeetsIn <= 8);
         // It goes on slowly: the player reaches it later than the place where it is now.
         Assert.True(item.MeetsIn > item.Seconds * 1.3f);
         stage.Cars[1].Slower = 1;
@@ -233,6 +301,17 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void Nor_is_it_a_slower_car_ahead_or_an_alarm_on_every_lap()
+    {
+        var stage = Running((Slower, 0.1));
+        (stage.Cars[1].Spot, stage.Cars[1].Stands) = (TrackSpot.OffTrack, true);
+        stage.Run(65);
+        stage.Events.Clear();
+        stage.Run(65, () => Assert.Empty(Ahead(stage)));
+        Assert.Equal(0, stage.Count(RaceEventKind.ClosingFast));
+    }
+
+    [Fact]
     public void Before_anybody_has_driven_a_lap_only_a_standing_car_is_called()
     {
         var stage = Race((Mine, 0.08), (Mine, 0.05));
@@ -264,7 +343,7 @@ public sealed class TrafficTests
         stage.Run(8);
         (stage.Cars[1].Spot, stage.Cars[1].OnPitRoad, stage.Cars[1].Slower) = (TrackSpot.OnTrack, false, 1.7);
         stage.Run(2);
-        Assert.Equal(HazardKind.PitExit, Assert.Single(Hazards(stage)).Hazard);
+        Assert.Equal((HazardKind.PitExit, false), (Assert.Single(Hazards(stage)).Hazard, Hazards(stage)[0].PlaceSure));
         stage.Cars[1].Slower = 1;
         stage.Run(1.5);
         Assert.Empty(Hazards(stage));
@@ -390,6 +469,39 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void Lmu_measures_the_driver_more_often_than_the_others_and_no_gap_swings()
+    {
+        var stage = Running(new LapsStage(6, sim: Sim.LeMansUltimate, at: -0.3), [(Mine, 0.01), (Mine, -0.01), (Mine, 0.0015), (Faster, -0.06), (Slower, 0.05)]);
+        var (table, next, cockpit) = (stage.Frame.Cars[..6], 0.0, stage.Cockpit);
+        stage.Step = 1 / 60.0;
+        stage.Cockpit = player =>
+        {
+            cockpit!(player);
+            for (var car = 0; car < table.Length; car++) stage.Frame.Cars[car].Speed = (float)(LapsStage.Length / stage.Cars[car].LapTime);
+            if (stage.Time >= next) (table, next) = (stage.Frame.Cars[..6], stage.Time + 0.2);
+            table.AsSpan(1).CopyTo(stage.Frame.Cars.AsSpan(1));
+        };
+        stage.Run(0.5);
+        stage.Run(5, () =>
+        {
+            var relative = stage.Race.Relative;
+            Assert.Equal(0.6, Of(relative.Ahead, 1).Interval, 0.02);
+            Assert.Equal(-0.6, Of(relative.Behind, 2).Interval, 0.02);
+            Assert.Equal(6, Of(relative.Ahead, 3).Metres, 0.3);
+            // A look is at most a fifth of a second old.
+            Assert.Equal((stage.Cars[0].Distance - stage.Cars[4].Distance) * 300, Assert.Single(Behind(stage)).MeetsIn, 0.3);
+            Assert.Equal((stage.Cars[5].Distance - stage.Cars[0].Distance) * 300, Assert.Single(Ahead(stage)).MeetsIn, 0.3);
+        });
+
+        static RelativeRow Of(ReadOnlySpan<RelativeRow> rows, int car)
+        {
+            foreach (var row in rows)
+                if (row.Car == car) return row;
+            return default;
+        }
+    }
+
+    [Fact]
     public void In_the_private_qualifying_of_lmu_nobody_else_is_on_the_track()
     {
         var stage = Running(new LapsStage(4, SessionKind.Qualifying, Sim.LeMansUltimate, at: -0.3), [(Faster, -0.05), (Slower, 0.05), (Mine, 0.1)]);
@@ -424,6 +536,21 @@ public sealed class TrafficTests
         while (stage.Cars[0].Distance < stage.Cars[1].Distance) stage.Run(0.1);
         stage.Run(1.5);
         Assert.False(stage.Race.Traffic.ClosingFast);
+    }
+
+    [Fact]
+    public void Two_slow_cars_side_by_side_are_one_alarm()
+    {
+        var stage = Running((Mine, 0.12), (Mine, 0.1201));
+        (stage.Cars[1].Slower, stage.Cars[2].Slower) = (5, 5);
+        stage.Run(8, () =>
+        {
+            // Now the one is in front, now the other.
+            var (middle, sway) = ((stage.Cars[1].Distance + stage.Cars[2].Distance) / 2, Math.Sin(stage.Time * 3) * 0.6 / LapsStage.Length);
+            (stage.Cars[1].Distance, stage.Cars[2].Distance) = (middle + sway, middle - sway);
+        });
+        Assert.True(stage.Race.Traffic.ClosingFast);
+        Assert.Equal(1, stage.Count(RaceEventKind.ClosingFast));
     }
 
     [Fact]
@@ -486,6 +613,22 @@ public sealed class TrafficTests
         stage.Cars[0].Stands = false;
         stage.Run(1.5);
         Assert.True(float.IsNaN(stage.Race.Traffic.RejoinGap));
+    }
+
+    [Fact]
+    public void Who_slows_down_for_the_driver_still_comes_past()
+    {
+        var stage = Running((Mine, -0.06), (Mine, -0.065), (Mine, -0.5));
+        stage.Cars[0].Stands = true;
+        stage.Run(1.5);
+        while (stage.Cars[1].Distance < stage.Cars[0].Distance)
+        {
+            // They see him and go on at a third of their speed.
+            var metres = (stage.Cars[0].Distance - stage.Cars[1].Distance) * LapsStage.Length;
+            if (metres < 130) stage.Cars[1].Slower = stage.Cars[2].Slower = 3;
+            stage.Run(0.1);
+            Assert.InRange(stage.Race.Traffic.RejoinGap, 0, metres > 100 ? 4.8 : (metres / 22.2) + 0.5);
+        }
     }
 
     [Fact]

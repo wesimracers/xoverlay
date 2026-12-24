@@ -127,9 +127,12 @@ internal sealed class TrafficReport
     /// <summary>Right = the car really lost a second or more around that time. Too late = less than two seconds away, although it had been slow for a while.</summary>
     private void PrintTrouble(string name, List<Claim> claims)
     {
-        var (right, late, lost) = (0, 0, new List<double>());
+        var (right, late, lost, met, there) = (0, 0, new List<double>(), 0, 0);
         foreach (var claim in claims)
         {
+            var (at, where, _) = Passed(_ways[claim.Driver], _ways[claim.Slow], claim.At, claim.At + claim.In + Patience);
+            if (!double.IsNaN(at) && !float.IsNaN(claim.Place)) met++;
+            if (!double.IsNaN(at) && Apart(where, claim.Place) <= 0.03) there++;
             // Towed to the pits afterwards: then the seconds before have to do.
             var loss = _ways[claim.Slow].Lost(claim.At - 4, claim.At + 6) is >= 0 and var all ? all : _ways[claim.Slow].Lost(claim.At - 5, claim.At);
             if (!double.IsNaN(loss)) lost.Add(loss);
@@ -138,7 +141,8 @@ internal sealed class TrafficReport
             if (claim.In < 2 && _ways[claim.Slow].Lost(claim.At - 6, claim.At - 2) >= 1 && !WasTold(claim, claim.At - 0.1)) late++;
         }
         var all100 = Math.Max(1, claims.Count) / 100.0;
-        Console.WriteLine($"{name,-14} {claims.Count / _hours,5:F1} an hour, {claims.Count,4}: right {right / all100:F0}%, too late {late / all100:F0}%; the car lost {At(lost, 0.5):F1} s, warned {At([.. claims.Select(claim => (double)claim.In)], 0.5):F1} s before");
+        Console.WriteLine($"{name,-14} {claims.Count / _hours,5:F1} an hour, {claims.Count,4}: right {right / all100:F0}%, too late {late / all100:F0}%; the car lost {At(lost, 0.5):F1} s, warned {At([.. claims.Select(claim => (double)claim.In)], 0.5):F1} s before"
+            + (met == 0 ? "" : $"; {met} went by, {there * 100.0 / met:F0}% where it was said"));
     }
 
     /// <summary>Somebody was already told of trouble at this place: often several cars are in the same one.</summary>

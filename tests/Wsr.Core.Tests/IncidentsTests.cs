@@ -15,7 +15,7 @@ public sealed class IncidentsTests
         public readonly LapsStage Stage;
         public readonly List<GameReport> Reports = [];
         public int Points, TeamPoints = -1;
-        public float LimitPoints = float.NaN, Throttle = 1, YawRate, Speed = 66.7f;
+        public float LimitPoints = float.NaN, Throttle = 1, YawRate, Speed = 66.7f, Tank = 0.5f;
         public SideBySide Beside = SideBySide.Clear;
         public GroundKind Ground = GroundKind.Road;
         public bool Driving = true;
@@ -32,7 +32,7 @@ public sealed class IncidentsTests
             Stage.Cockpit = player =>
             {
                 (player.Driving, player.Speed, player.Throttle, player.Brake, player.YawRate, player.Beside) = (Driving, Speed, Throttle, 0, YawRate, Beside);
-                (player.Incidents, player.TeamIncidents, player.FuelFraction, Stage.Frame.Cars[0].TrackLimitPoints) = (Points, TeamPoints < 0 ? Points : TeamPoints, 0.5f, LimitPoints);
+                (player.Incidents, player.TeamIncidents, player.FuelFraction, Stage.Frame.Cars[0].TrackLimitPoints) = (Points, TeamPoints < 0 ? Points : TeamPoints, Tank, LimitPoints);
                 Array.Fill(player.Ground, Ground);
                 foreach (var report in Reports) Stage.Frame.Report(report);
                 Reports.Clear();
@@ -80,7 +80,17 @@ public sealed class IncidentsTests
         public int Evenings;
         public string Incidents => Assert.Single(Texts, text => text.Key.Topic == "incidents").Value;
 
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Texts.TryGetValue(key, out var text) ? JsonSerializer.Deserialize(text, type) : null;
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
+        {
+            try
+            {
+                return Texts.TryGetValue(key, out var text) ? JsonSerializer.Deserialize(text, type) : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
 
         public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => Texts[key] = JsonSerializer.Serialize(document, type);
     }
@@ -243,6 +253,64 @@ public sealed class IncidentsTests
     }
 
     [Fact]
+    public void One_trip_over_the_grass_is_one_story_however_long_and_slow_it_is()
+    {
+        var drive = new Drive().Start(1);
+        drive.Stage.Cars[0].Slower = 4;
+        drive.Stage.Cars[0].Spot = TrackSpot.OffTrack;
+        foreach (var (speed, seconds) in new[] { (40f, 1), (5f, 3), (15f, 60) })
+        {
+            drive.Speed = speed;
+            drive.Stage.Run(seconds);
+        }
+        drive.Stage.Cars[0].Spot = TrackSpot.OnTrack;
+        drive.Stage.Run(20);
+        Assert.Single(drive.Book.Session);
+        Assert.Equal((1, 1), (drive.Stage.Count(RaceEventKind.OffTrack), drive.Stage.Count(RaceEventKind.NearMiss)));
+    }
+
+    [Fact]
+    public void The_chain_leads_to_the_incident_and_ends_with_it()
+    {
+        var drive = new Drive().Start(1);
+        drive.Ground = GroundKind.Kerb;
+        drive.Stage.Run(0.5);
+        drive.Ground = GroundKind.Road;
+        drive.Stage.Run(8);
+        drive.GoOff(1);
+        drive.Beside = SideBySide.Left;
+        drive.Stage.Run(4);
+        drive.Beside = SideBySide.Clear;
+        drive.Stage.Run(8);
+        // The car beside him came after it was over.
+        Assert.Equal(["kerb", "off track"], Assert.Single(drive.Book.Session).Chain);
+    }
+
+    [Fact]
+    public void Warming_the_tyres_and_turning_round_for_fun_are_no_close_calls()
+    {
+        var drive = new Drive(Sim.LeMansUltimate);
+        void Slide(bool spin)
+        {
+            drive.Book.Take(new Slide(drive.Stage.Clock, 1, 0.2f, 0, SlideCause.Power, 1, spin ? 120 : 10, spin));
+            drive.GoOff(1);
+            drive.Stage.Run(15);
+        }
+        drive.Stage.Run(8);
+        Slide(false);
+        drive.Start(1);
+        drive.Stage.Flags = TrackFlags.Caution;
+        drive.Stage.Run(1);
+        Slide(false);
+        drive.Stage.Flags = TrackFlags.None;
+        (drive.Stage.Phase, drive.Stage.Cars[0].Outcome) = (SessionPhase.Checkered, CarOutcome.Finished);
+        drive.Stage.Run(1);
+        Slide(true);
+        Assert.Empty(drive.Book.Session);
+        Assert.Equal(0, drive.Stage.Count(RaceEventKind.OffTrack) + drive.Stage.Count(RaceEventKind.IncidentPoints));
+    }
+
+    [Fact]
     public void The_largest_slide_is_kept_when_the_car_stands_afterwards()
     {
         var tape = new IncidentTape();
@@ -292,7 +360,7 @@ public sealed class IncidentsTests
         drive.Book.Take(new Slide(drive.Stage.Clock - 0.5, 2, 0.2f, 1, SlideCause.Power, 0.5f, 9, false));
         drive.Stage.Run(8);
         var record = Assert.Single(drive.Book.Session);
-        Assert.Equal((true, IncidentCause.LossOfControl), (record.CloseCall, record.Cause));
+        Assert.Equal((true, IncidentCause.LossOfControl, 9), (record.CloseCall, record.Cause, record.PeakSlide));
         Assert.Equal(["throttle", "slide"], record.Chain);
     }
 
@@ -341,6 +409,22 @@ public sealed class IncidentsTests
         drive.Stage.Run(20);
         Assert.Equal([(false, IncidentCause.CarContact), (true, IncidentCause.WallContact), (false, IncidentCause.OffTrack)], drive.Book.Session.Select(record => (record.CloseCall, record.Cause)));
         Assert.Equal(1, drive.Stage.Events.Count(happened => happened.Kind == RaceEventKind.IncidentPoints && happened.Other == 1 && float.IsNaN(happened.Value)));
+    }
+
+    [Fact]
+    public void Scraping_along_a_wall_is_told_once()
+    {
+        var drive = new Drive(Sim.LeMansUltimate, cars: 2).Start(1);
+        for (var touch = 0; touch < 8; touch++)
+        {
+            drive.Report(new GameReport(GameReportKind.Contact, 0, -1, 900));
+            drive.Stage.Run(1.2);
+        }
+        Assert.Equal(1, drive.Stage.Count(RaceEventKind.IncidentPoints));
+        // Another car is worse than a wall.
+        drive.Report(new GameReport(GameReportKind.Contact, 1, 0, 900));
+        Assert.Equal(2, drive.Stage.Count(RaceEventKind.IncidentPoints));
+        Assert.Equal(["contact"], Assert.Single(drive.Book.Session).Chain);
     }
 
     [Fact]
@@ -427,6 +511,7 @@ public sealed class IncidentsTests
         (mine.LapTime, his.LapTime) = (lap, lap);
         drive.Start(1);
         var (held, next, began) = (his.Sample(stage.Time), stage.Time, stage.Time);
+        var speed = (float)(LapsStage.Length / lap);
         stage.Step = 1 / 60.0;
         stage.Cockpit = player =>
         {
@@ -434,7 +519,7 @@ public sealed class IncidentsTests
             if (stage.Time >= next)
             {
                 var place = his.Distance - (age / lap);
-                (held, next) = (his.Sample(stage.Time - age) with { LapFraction = (float)(place - Math.Floor(place)) }, next + 0.2);
+                (held, next) = (his.Sample(stage.Time - age) with { LapFraction = (float)(place - Math.Floor(place)), Speed = speed }, next + 0.2);
             }
             stage.Frame.Cars[1] = held;
         };
@@ -442,6 +527,22 @@ public sealed class IncidentsTests
         stage.Run(4, () => his.Distance = mine.Distance + ((closest + (stage.Time - began < 2 ? (2 - stage.Time + began) * 7 : (stage.Time - began - 2) * 4)) / LapsStage.Length));
         stage.Run(8, () => his.Distance = mine.Distance + (30 / LapsStage.Length));
         Assert.Equal(expected, drive.Book.Session.Count(record => record is { CloseCall: true, Cause: IncidentCause.CarContact }));
+    }
+
+    [Fact]
+    public void A_car_in_its_box_beside_the_straight_is_no_close_traffic()
+    {
+        var drive = new Drive(cars: 2);
+        drive.Stage.Cars[1].Distance -= 0.4;
+        drive.Start(1);
+        drive.To(0.02);
+        (drive.Stage.Cars[1].Distance, drive.Stage.Cars[1].Stands) = (Math.Floor(drive.Stage.Cars[0].Distance) + 0.035, true);
+        (drive.Stage.Cars[1].Spot, drive.Stage.Cars[1].OnPitRoad) = (TrackSpot.PitStall, true);
+        drive.Stage.Run(0.4);
+        drive.GoOff(0.5);
+        drive.Stage.Run(8);
+        var record = Assert.Single(drive.Book.Session);
+        Assert.Equal((float.NaN, float.NaN, 0), (record.GapAhead, record.GapBehind, record.Conditions & (1 << (int)Condition.CloseTraffic)));
     }
 
     // ---- places ----
@@ -459,7 +560,7 @@ public sealed class IncidentsTests
         var (random, wrong) = (new Random(3), 0);
         for (var i = 0; i < 200; i++)
         {
-            var places = new IncidentPlaces(new RaceState(NoKnowledge.Instance));
+            var places = new IncidentPlaces(new RaceState(NoKnowledge.Instance), new IncidentTape());
             var records = Enumerable.Range(0, 20).Select(n => new IncidentRecord { Fraction = random.NextSingle(), Lap = n, Visit = n % 4 }).ToArray();
             wrong += places.Find(records).Any(spot => spot.Proven) ? 1 : 0;
         }
@@ -488,21 +589,45 @@ public sealed class IncidentsTests
         Assert.Empty(other.Start(1).Book.HotSpots);
     }
 
-    [Fact]
-    public void A_race_that_is_taken_up_again_does_not_count_twice()
+    /// <param name="name">LMU gives none.</param>
+    [Theory]
+    [InlineData("race")]
+    [InlineData("")]
+    public void A_race_that_is_taken_up_again_does_not_count_twice(string name)
     {
         var shelf = new Shelf();
-        void Race() => Evening(shelf, 3, static _ => { }, 0.302, 0.304);
-        Race();
-        Race();
-        var document = JsonSerializer.Deserialize(shelf.Incidents, IncidentJson.Default.IncidentDocument)!;
-        Assert.Equal(2, document.Records.Length);
+        for (var i = 0; i < 2; i++)
+            Evening(shelf, 3, static drive => Assert.Equal((2, 1), (Assert.Single(drive.Book.HotSpots).Count, drive.Book.HotSpots[0].Sessions)), name, 0.302, 0.304);
+        Assert.Equal(2, JsonSerializer.Deserialize(shelf.Incidents, IncidentJson.Default.IncidentDocument)!.Records.Length);
     }
 
+    [Fact]
+    public void A_race_in_which_the_app_was_started_again_is_one_session()
+    {
+        var shelf = new Shelf();
+        Evening(shelf, 2, static _ => { }, "iracing-1-0", 0.302, 0.304);
+        Evening(shelf, 2, static drive => Assert.Equal((3, 1, false), (drive.Book.HotSpots[0].Count, drive.Book.HotSpots[0].Sessions, drive.Book.HotSpots[0].Proven)), "iracing-1-0", 0.05, 0.303);
+        Evening(shelf, 2, static drive => Assert.Equal((4, 2, true), (drive.Book.HotSpots[0].Count, drive.Book.HotSpots[0].Sessions, drive.Book.HotSpots[0].Proven)), "iracing-2-0", 0.05, 0.303);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"Records":null,"Visits":1,"Seconds":null,"Passes":null,"Event":""}""")]
+    public void A_file_with_parts_missing_counts_as_none(string text)
+    {
+        var shelf = new Shelf();
+        shelf.Texts[new KnowledgeKey("incidents", Sim.IRacing, "stage", "GT3")] = text;
+        Evening(shelf, 2, static drive => Assert.Equal(1, drive.Book.Session[0].Visit), 0.302, 0.304);
+        Assert.Equal(2, JsonSerializer.Deserialize(shelf.Incidents, IncidentJson.Default.IncidentDocument)!.Records.Length);
+    }
+
+    private static void Evening(Shelf shelf, int laps, Action<Drive> atTheEnd, params double[] places) => Evening(shelf, laps, atTheEnd, $"evening {++shelf.Evenings}", places);
+
     /// <summary>A race with an incident of four points at each of these places, on one lap after the other.</summary>
-    private static void Evening(Shelf shelf, int laps, Action<Drive> atTheEnd, params double[] places)
+    private static void Evening(Shelf shelf, int laps, Action<Drive> atTheEnd, string name, params double[] places)
     {
         var drive = new Drive(knowledge: shelf);
+        drive.Stage.Info = drive.Stage.Info with { EventKey = name };
         drive.Stage.Step = 0.2;
         drive.Start();
         foreach (var place in places)
@@ -529,6 +654,43 @@ public sealed class IncidentsTests
             Assert.InRange(spot.Usual, 0, 0.2f);
             Assert.True(spot.Strength > 2);
         });
+    }
+
+    [Fact]
+    public void A_kerb_that_is_used_on_every_lap_explains_nothing()
+    {
+        var drive = new Drive().Start();
+        drive.Stage.Step = 0.2;
+        for (var lap = 0; lap < 40; lap++)
+        {
+            drive.To(0.585);
+            drive.Ground = GroundKind.Kerb;
+            drive.To(0.597);
+            drive.Ground = GroundKind.Road;
+            // Some metres behind it, in the next part of the lap.
+            drive.To(0.603);
+            if (lap % 7 == 6) drive.Count(4, IncidentCause.LossOfControl);
+        }
+        var spot = drive.Book.HotSpots[0];
+        Assert.Equal((5, Condition.None), (spot.Count, spot.Condition));
+        Assert.All(drive.Book.Session, record => Assert.True(record.OnKerb));
+    }
+
+    [Fact]
+    public void Late_in_the_stint_is_when_most_of_what_was_filled_in_is_gone()
+    {
+        // A sprint: the tank is a quarter full at the start.
+        var drive = new Drive { Tank = 0.25f }.Start();
+        drive.Count(1);
+        drive.Stage.Run(30);
+        drive.Tank = 0.07f;
+        drive.Stage.Run(1);
+        drive.Count(1);
+        // Filled up again.
+        for (; drive.Tank < 0.6f; drive.Tank += 0.005f) drive.Stage.Run(0.1);
+        drive.Stage.Run(30);
+        drive.Count(1);
+        Assert.Equal([false, true, false], drive.Book.Session.Select(record => (record.Conditions & (1 << (int)Condition.LateInStint)) != 0));
     }
 
     [Fact]

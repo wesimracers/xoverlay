@@ -8,20 +8,23 @@ internal enum Signs : ushort
     /// <summary>The driver came up to the bumper ahead and had to back off.</summary>
     Bumper = 64,
     Slide = 128, Off = 256, Contact = 512, Spin = 1024,
+    /// <summary>Another car within 0.8 s, and a wind that is felt.</summary>
+    Close = 2048, HeadWind = 4096, TailWind = 8192, SideWind = 16384,
 }
 
-/// <summary>A tenth of a second of the player's drive. Signs are everything seen in it, the numbers are from its beginning.</summary>
-internal record struct Moment(double At, int Lap, float Place, float Speed, float Throttle, float Brake, float Slip, float Ahead, float Behind, Signs Signs)
+/// <summary>A tenth of a second of the player's drive. Signs are everything seen in it, the numbers are from its beginning. Ahead and Behind = seconds to the next car on the track.</summary>
+internal record struct Moment(double At, int Lap, float Place, float Speed, float Throttle, float Brake, float Slip, float Ahead, float Behind, float HeadWind, float SideWind, Signs Signs)
 {
-    public static readonly Moment Unknown = new(double.NaN, -1, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, Signs.None);
+    public static readonly Moment Unknown = new(double.NaN, -1, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, Signs.None);
 }
 
-/// <summary>The last twelve seconds of the player, so that an incident can be told from its beginning.</summary>
+/// <summary>The last minute of the player, so that an incident can be told from its beginning.</summary>
 internal sealed class IncidentTape
 {
-    private const int Length = 120, MostWords = 10;
+    /// <summary>Most words for what came before, and as many for what came after.</summary>
+    private const int Length = 600, MostWords = 8;
     /// <summary>Seconds.</summary>
-    private const double Step = 0.0999, SameSign = 0.7, Lost = 1.5;
+    private const double Step = 0.0999, SameSign = 0.7, Lost = 1.5, Before = 10;
     private static readonly (Signs Sign, string Word)[] Words =
     [
         (Signs.Brake, "brake"), (Signs.Lift, "lift"), (Signs.Power, "throttle"), (Signs.Kerb, "kerb"), (Signs.Floor, "floor"), (Signs.Beside, "car beside"), (Signs.Bumper, "close to the car ahead"),
@@ -34,7 +37,7 @@ internal sealed class IncidentTape
 
     public void Note(in Moment now)
     {
-        if (_count > 0 && now.At - _moments[(_count - 1) % Length].At < Step)
+        if (_count > 0 && now.At - _moments[(_count - 1) % Length].At is >= 0 and < Step)
         {
             ref var running = ref _moments[(_count - 1) % Length];
             running.Signs |= now.Signs;
@@ -44,9 +47,11 @@ internal sealed class IncidentTape
     }
 
     /// <summary>Something that is only known afterwards.</summary>
-    public void Mark(double at, Signs sign)
+    public void Mark(double at, Signs sign, float slip = float.NaN)
     {
-        if (Find(at) is >= 0 and var i) _moments[i].Signs |= sign;
+        if (Find(at) is not (>= 0 and var i)) return;
+        _moments[i].Signs |= sign;
+        _moments[i].Slip = float.MaxMagnitudeNumber(_moments[i].Slip, slip);
     }
 
     public Moment At(double time) => Find(time) is >= 0 and var i ? _moments[i] : Moment.Unknown;
@@ -72,24 +77,25 @@ internal sealed class IncidentTape
         return signs;
     }
 
-    /// <summary>What happened, in order, in words. What goes on is said once.</summary>
-    public string[] Chain(double from, double until)
+    /// <summary>What happened from ten seconds before an incident until its end, in order, in words. What goes on, or comes again and again, is said once.</summary>
+    public string[] Chain(double began, double until)
     {
-        var words = new List<string>();
+        var (words, before) = (new List<string>(), 0);
         Span<double> last = stackalloc double[Words.Length];
         last.Fill(double.NegativeInfinity);
         for (var i = Math.Max(0, _count - Length); i < _count; i++)
         {
             ref readonly var moment = ref _moments[i % Length];
-            if (moment.At < from || moment.At > until) continue;
+            if (moment.At < began - Before || moment.At > until) continue;
             for (var word = 0; word < Words.Length; word++)
             {
                 if ((moment.Signs & Words[word].Sign) == 0) continue;
-                if (moment.At - last[word] > SameSign) words.Add(Words[word].Word);
+                if (moment.At - last[word] > SameSign && (words.Count == 0 || words[^1] != Words[word].Word)) words.Add(Words[word].Word);
                 last[word] = moment.At;
             }
+            if (moment.At <= began) before = words.Count;
         }
-        return [.. words.TakeLast(MostWords)];
+        return [.. words[Math.Max(0, before - MostWords)..Math.Min(words.Count, before + MostWords)]];
     }
 
     /// <summary>The moment that was running at that time, the oldest one when it is too long ago, -1 when the car was not on the track then.</summary>

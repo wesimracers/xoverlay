@@ -17,9 +17,9 @@ public enum HazardKind : byte
 /// <summary>Cars the player will meet soon.</summary>
 public struct TrafficItem
 {
-    /// <summary>The first car of the group: the one closest to the player.</summary>
+    /// <summary>The first car of the group: the one the player meets first.</summary>
     public int Car;
-    /// <summary>Cars that meet the player within 1.5 seconds of each other count as one group; cars in trouble when they are within 1.5 seconds of road.</summary>
+    /// <summary>Cars that meet the player within 1.5 seconds of each other count as one group, wherever they are on the road; cars in trouble when they are within 1.5 seconds of road.</summary>
     public int GroupSize;
     /// <summary>The group holds cars of more than one class: say "three cars", not "three GTPs".</summary>
     public bool Mixed;
@@ -32,7 +32,7 @@ public struct TrafficItem
     public float MeetsAt;
     /// <summary>Corner number of that place, 0 when on a straight or unknown.</summary>
     public int MeetsCorner;
-    /// <summary>The place may be named: it is close in time, and today's forecasts have been right often enough.</summary>
+    /// <summary>The place may be named: it is less than eight seconds away, and forecasts like this one have been right often enough. That of a car that stands is known.</summary>
     public bool PlaceSure;
     public HazardKind Hazard;
 }
@@ -56,8 +56,8 @@ public sealed class TrafficRadar : RaceModule
     private readonly TrafficItem[] _faster = new TrafficItem[MostItems], _slower = new TrafficItem[MostItems], _hazards = new TrafficItem[MostItems];
     /// <summary>What was wrong with the cars ahead at the last look.</summary>
     private readonly HazardKind[] _trouble = new HazardKind[Frame.MaxCars];
-    private int _fasterCount, _slowerCount, _hazardCount, _toldCar;
-    private double _next, _green, _closingUntil, _toldAt;
+    private int _fasterCount, _slowerCount, _hazardCount;
+    private double _next, _green, _closingUntil;
     private float _lostBefore, _lostNow;
     private bool _rejoining;
 
@@ -72,9 +72,9 @@ public sealed class TrafficRadar : RaceModule
 
     /// <summary>Cars beside the player as the game reports it. iRacing knows only left and right, never how far.</summary>
     public SideBySide Beside => Frame.Player.Beside;
-    /// <summary>Faster classes behind within 12 seconds, closest first.</summary>
+    /// <summary>Faster classes behind within 12 seconds. Whoever arrives first comes first, who does not arrive within a minute last.</summary>
     public ReadOnlySpan<TrafficItem> FasterBehind => _faster.AsSpan(0, _fasterCount);
-    /// <summary>Slower classes ahead within 8 seconds, closest first. Cars in trouble are not here but among the hazards.</summary>
+    /// <summary>Slower classes ahead within 8 seconds, in the same order. Cars in trouble are not here but among the hazards.</summary>
     public ReadOnlySpan<TrafficItem> SlowerAhead => _slower.AsSpan(0, _slowerCount);
     /// <summary>Slow, stopped or returning cars ahead within 8 seconds, closest first.</summary>
     public ReadOnlySpan<TrafficItem> Hazards => _hazards.AsSpan(0, _hazardCount);
@@ -97,7 +97,7 @@ public sealed class TrafficRadar : RaceModule
     {
         _trail.Clear();
         Meetings.Clear();
-        (_next, _green, _lostBefore, _lostNow, TimeLost, _toldCar) = (0, double.NaN, 0, 0, 0, -1);
+        (_next, _green, _lostBefore, _lostNow, TimeLost) = (0, double.NaN, 0, 0, 0);
         Clear();
     }
 
@@ -133,8 +133,9 @@ public sealed class TrafficRadar : RaceModule
         if (Race.Now < _next) return;
         _next = Race.Now + Every;
         FindHazards(me);
-        FindFaster(me);
-        FindSlower(me);
+        _fasterCount = Find(_faster, Race.Relative.Behind, RelativeRole.FasterClass, LookBehind, me);
+        // Whoever limps himself overtakes nobody.
+        _slowerCount = Slower(me, 2 * Window) > SlowForLong ? 0 : Find(_slower, Race.Relative.Ahead, RelativeRole.SlowerClass, LookAhead, me);
         WatchBehind();
         WatchClosing(me);
         WatchRejoin(me);
@@ -149,54 +150,54 @@ public sealed class TrafficRadar : RaceModule
         TimeLost = _lostBefore + _lostNow;
     }
 
-    private void FindFaster(int me)
+    /// <summary>Cars of another class that the player meets, in the order in which he meets them. A fast car far behind can arrive together with a slower one that is close.</summary>
+    private int Find(TrafficItem[] items, ReadOnlySpan<RelativeRow> rows, RelativeRole role, float within, int me)
     {
-        _fasterCount = 0;
-        var last = float.NaN;
-        foreach (ref readonly var row in Race.Relative.Behind)
+        Span<(float In, float At, int Row)> met = stackalloc (float, float, int)[rows.Length];
+        var (cars, groups, last) = (0, 0, float.NaN);
+        for (var i = 0; i < rows.Length; i++)
         {
-            if (!(-row.Interval <= LookBehind) || row.Role != RelativeRole.FasterClass || !_trail.OnTrack(Frame, row.Car)) continue;
-            var meets = Meetings.Meet(row.Car, me, MeetWithin, out var seconds, out var place);
-            if (Add(_faster, ref _fasterCount, row, meets ? seconds : float.NaN, ref last) && meets) Forecast(ref _faster[_fasterCount - 1], me, seconds, place);
+            ref readonly var row = ref rows[i];
+            if (!(MathF.Abs(row.Interval) <= within) || row.Role != role || _trouble[row.Car] != HazardKind.None || !IsTraffic(row.Car)) continue;
+            // Whoever has spun behind the player does not arrive.
+            if (role == RelativeRole.FasterClass && Slower(row.Car, Window) > SlowForLong) continue;
+            met[cars++] = Meet(row, me, out var seconds, out var place) ? (seconds, place, i) : (float.PositiveInfinity, float.NaN, i);
         }
+        met[..cars].Sort();
+        foreach (var (seconds, place, i) in met[..cars])
+        {
+            if (seconds - last <= OneGroup) Join(ref items[groups - 1], rows[i].Car);
+            else if (groups == items.Length) break;
+            else
+            {
+                items[groups] = Alone(rows[i]);
+                if (float.IsFinite(seconds)) Forecast(ref items[groups], seconds, place, seconds <= TrafficMeetings.NameFrom && Meetings.AreTrusted(me, rows[i].Car));
+                groups++;
+            }
+            last = seconds;
+        }
+        return groups;
     }
 
-    private void FindSlower(int me)
+    private bool Meet(in RelativeRow row, int me, out float seconds, out float place)
     {
-        _slowerCount = 0;
-        var last = float.NaN;
-        foreach (ref readonly var row in Race.Relative.Ahead)
-        {
-            if (!(row.Interval <= LookAhead) || row.Role != RelativeRole.SlowerClass || _trouble[row.Car] != HazardKind.None || !_trail.OnTrack(Frame, row.Car)) continue;
-            var meets = Meetings.Meet(me, row.Car, MeetWithin, out var seconds, out var place);
-            if (Add(_slower, ref _slowerCount, row, meets ? seconds : float.NaN, ref last) && meets) Forecast(ref _slower[_slowerCount - 1], me, seconds, place);
-        }
+        if (row.Interval > 0) return Meetings.Meet(me, row.Car, MeetWithin, out seconds, out place);
+        // After a spin, or with a broken car, the others are there much sooner.
+        var slower = Slower(me, 2 * Window);
+        (seconds, place) = (-row.Interval, Frame.Cars[me].LapFraction);
+        return slower > Standing || Meetings.Meet(row.Car, me, MeetWithin, out seconds, out place, slower > SlowForLong ? slower : 1);
     }
 
-    /// <summary>Puts a car into the last group or begins a new one. False when it is not the first of its group, or when the list is full.</summary>
-    /// <param name="at">What decides whether cars belong together, <paramref name="last"/> of the car before it.</param>
-    private bool Add(TrafficItem[] items, ref int count, in RelativeRow row, float at, ref float last)
+    private static TrafficItem Alone(in RelativeRow row) => new() { Car = row.Car, GroupSize = 1, Seconds = MathF.Abs(row.Interval), Metres = MathF.Abs(row.Metres), MeetsIn = float.NaN, MeetsAt = float.NaN };
+
+    private void Join(ref TrafficItem group, int car)
     {
-        if (MathF.Abs(at - last) <= OneGroup)
-        {
-            last = at;
-            ref var group = ref items[count - 1];
-            group.GroupSize++;
-            group.Mixed |= !Race.SameClass(group.Car, row.Car);
-            return false;
-        }
-        // Nobody can join a group for which there was no room.
-        last = count < items.Length ? at : float.NaN;
-        if (count == items.Length) return false;
-        items[count++] = new TrafficItem { Car = row.Car, GroupSize = 1, Seconds = MathF.Abs(row.Interval), Metres = MathF.Abs(row.Metres), MeetsIn = float.NaN, MeetsAt = float.NaN };
-        return true;
+        group.GroupSize++;
+        group.Mixed |= !Race.SameClass(group.Car, car);
     }
 
-    private void Forecast(ref TrafficItem item, int me, float seconds, float place)
-    {
-        (item.MeetsIn, item.MeetsAt, item.MeetsCorner) = (seconds, place, Race.Track.CornerAt(place)?.Number ?? 0);
-        item.PlaceSure = seconds <= TrafficMeetings.NameFrom && Info.Driver(me) is { } mine && Info.Driver(item.Car) is { } other && Meetings.AreTrusted(mine.ClassId, other.ClassId);
-    }
+    private void Forecast(ref TrafficItem item, float seconds, float place, bool sure) =>
+        (item.MeetsIn, item.MeetsAt, item.MeetsCorner, item.PlaceSure) = (seconds, place, Race.Track.CornerAt(place)?.Number ?? 0, sure);
 
     private void FindHazards(int me)
     {
@@ -209,20 +210,25 @@ public sealed class TrafficRadar : RaceModule
         var last = float.NaN;
         foreach (ref readonly var row in Race.Relative.Ahead)
         {
-            if (!(row.Interval <= LookAhead) || !_trail.OnTrack(Frame, row.Car)) continue;
+            if (!(row.Interval <= LookAhead) || !IsTraffic(row.Car)) continue;
             var slower = Slower(row.Car, Window);
             var kind = Judge(row.Car, slower, everybody, before[row.Car]);
             _trouble[row.Car] = kind;
             if (kind == HazardKind.None) continue;
-            if (!Add(_hazards, ref _hazardCount, row, row.Interval, ref last))
+            var isNext = row.Interval - last <= OneGroup;
+            last = row.Interval;
+            if (isNext)
             {
-                if (!float.IsNaN(last) && Worse(kind, _hazards[_hazardCount - 1].Hazard)) _hazards[_hazardCount - 1].Hazard = kind;
+                ref var group = ref _hazards[_hazardCount - 1];
+                Join(ref group, row.Car);
+                if (Worse(kind, group.Hazard)) group.Hazard = kind;
                 continue;
             }
-            ref var item = ref _hazards[_hazardCount - 1];
-            item.Hazard = kind;
-            if (slower > Standing) Forecast(ref item, me, row.Interval, Frame.Cars[row.Car].LapFraction);
-            else if (Meetings.Meet(me, row.Car, MeetWithin, out var seconds, out var place, slower)) Forecast(ref item, me, seconds, place);
+            ref var item = ref _hazards[_hazardCount++];
+            item = Alone(row) with { Hazard = kind };
+            // In recorded races four of five slow cars were passed where this says. Who comes out of the pits soon drives faster.
+            if (slower > Standing) Forecast(ref item, row.Interval, Frame.Cars[row.Car].LapFraction, sure: true);
+            else if (Meetings.Meet(me, row.Car, MeetWithin, out var seconds, out var place, slower)) Forecast(ref item, seconds, place, kind != HazardKind.PitExit && seconds <= TrafficMeetings.NameFrom);
         }
         foreach (ref readonly var row in Race.Relative.Ahead)
             if (row.Interval <= LookAhead && Race.Pits[row.Car].InLane) MeetAtPitExit(me, row.Car);
@@ -233,8 +239,6 @@ public sealed class TrafficRadar : RaceModule
     {
         if (float.IsNaN(slower) || SinceGreen < AfterGreenForCrashes) return HazardKind.None;
         var off = Race.Laps[car].Off >= 0.5f;
-        // Parked beside the track for a while: whoever comes by knows it.
-        if (off && Race.Pits[car].Still > Parked) return HazardKind.None;
         if (slower > Standing) return off ? HazardKind.OffTrackCar : HazardKind.StoppedCar;
         slower /= everybody;
         // Some drivers use the run-off on every lap at full speed. Whoever comes back slowly is a danger until he is on pace again.
@@ -263,7 +267,7 @@ public sealed class TrafficRadar : RaceModule
         if (!(mine <= LookAhead) || mine - (way / speed) is < -0.7f or > 4) return;
         ref var item = ref _hazards[_hazardCount++];
         item = new TrafficItem { Car = car, GroupSize = 1, Seconds = mine, Metres = TrafficTrail.Way(Frame.Cars[me].LapFraction, exit) * Length, Hazard = HazardKind.PitExit };
-        Forecast(ref item, me, mine, exit);
+        Forecast(ref item, mine, exit, sure: true);
     }
 
     private void WatchBehind()
@@ -273,7 +277,7 @@ public sealed class TrafficRadar : RaceModule
         foreach (ref readonly var row in Race.Relative.Behind)
         {
             if (!(-row.Interval <= near)) continue;
-            let |= row is { Role: RelativeRole.FasterClass } or { Role: RelativeRole.SameClassOtherLap, LapsApart: > 0 } && _trail.OnTrack(Frame, row.Car);
+            let |= row is { Role: RelativeRole.FasterClass } or { Role: RelativeRole.SameClassOtherLap, LapsApart: > 0 } && IsTraffic(row.Car);
         }
         LetPass = let && SinceGreen >= AfterGreen && Race.Session.Kind != SessionKind.Qualifying;
     }
@@ -286,11 +290,11 @@ public sealed class TrafficRadar : RaceModule
         {
             foreach (ref readonly var row in Race.Relative.Ahead)
             {
-                if (!(row.Interval <= settings.ClosingGap) || !_trail.OnTrack(Frame, row.Car) || !Shrinks(me, row.Car, settings.ClosingTime, settings.ClosingRate)) continue;
+                if (!(row.Interval <= settings.ClosingGap) || !IsTraffic(row.Car) || !Shrinks(me, row.Car, settings.ClosingTime, settings.ClosingRate)) continue;
                 found = true;
+                // Several cars in one accident, or two side by side, are one alarm.
+                if (!ClosingFast) Race.Events.Add(RaceEventKind.ClosingFast, me, row.Car, row.Interval);
                 (ClosingFast, ClosingCar, ClosingGap, _closingUntil) = (true, row.Car, row.Interval, Race.Now + 1);
-                if (row.Car != _toldCar || Race.Now - _toldAt > 10) Race.Events.Add(RaceEventKind.ClosingFast, me, row.Car, row.Interval);
-                (_toldCar, _toldAt) = (row.Car, Race.Now);
                 break;
             }
         }
@@ -311,11 +315,12 @@ public sealed class TrafficRadar : RaceModule
             var at = Frame.Cars[car].SeenAt - (time * i / 2);
             var (mine, his) = (_trail.PlaceAt(me, at), _trail.PlaceAt(car, at));
             own[i] = Race.Curves.Seconds(me, mine, his).Value;
-            usual[i] = Usual(me, mine, his - mine - MathF.Floor(his - mine));
+            usual[i] = Meetings.Usual(me, mine, his - mine - MathF.Floor(his - mine));
         }
-        return Shrinks(own) && (float.IsNaN(usual[0]) || Shrinks(usual));
+        var least = rate * time;
+        return least > 0 && Shrinks(own) && (float.IsNaN(usual[0]) || Shrinks(usual));
 
-        bool Shrinks(ReadOnlySpan<float> gap) => gap[2] - gap[0] >= rate * time && gap[2] - gap[1] >= rate * time * 0.3f && gap[1] - gap[0] >= rate * time * 0.3f;
+        bool Shrinks(ReadOnlySpan<float> gap) => gap[2] - gap[0] >= least && gap[2] - gap[1] >= least * 0.3f && gap[1] - gap[0] >= least * 0.3f;
     }
 
     private void WatchRejoin(int me)
@@ -327,13 +332,20 @@ public sealed class TrafficRadar : RaceModule
         if (!_rejoining) return;
         for (var car = 0; car < Frame.CarCount; car++)
         {
-            if (car == me || !_trail.OnTrack(Frame, car) || Slower(car, Window) > 2) continue;
+            if (car == me || !IsTraffic(car)) continue;
+            // Who stands does not come. Who slows down for the player still does.
+            var pace = Slower(car, Window);
+            if (pace > Standing) continue;
             var seconds = Race.Curves.Seconds(car, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
             // Nobody knows how fast it is: about as fast as the player.
             if (float.IsNaN(seconds)) seconds = Race.Curves.Seconds(me, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
-            RejoinGap = float.MinNumber(RejoinGap, seconds);
+            if (pace > SlowUntil) seconds *= pace;
+            RejoinGap = float.MinNumber(RejoinGap, Math.Max(0, seconds - (float)(Frame.SessionTime - Frame.Cars[car].SeenAt)));
         }
     }
+
+    /// <summary>On the track, and measured without a break. A car that has been parked beside it for a while is no news for anybody who comes by.</summary>
+    private bool IsTraffic(int car) => _trail.OnTrack(Frame, car) && !(Race.Laps[car].Off > 0 && Race.Pits[car].Still > Parked);
 
     /// <summary>
     /// How many times as long as usual the car has needed for its last bit of way: 1 = normal, 2 = half as fast, infinite =
@@ -344,25 +356,8 @@ public sealed class TrafficRadar : RaceModule
         ref readonly var sample = ref Frame.Cars[car];
         var from = _trail.PlaceAt(car, sample.SeenAt - seconds);
         var way = TrafficTrail.Way(from, sample.LapFraction);
-        return way * Length < 2 * seconds ? float.PositiveInfinity : (float)seconds / Usual(car, from, way);
+        return way * Length < 2 * seconds ? float.PositiveInfinity : (float)seconds / Meetings.Usual(car, from, way);
     }
 
     private float Speed(int car, double seconds) => TrafficTrail.Way(_trail.PlaceAt(car, Frame.Cars[car].SeenAt - seconds), Frame.Cars[car].LapFraction) * Length / (float)seconds;
-
-    /// <summary>Seconds the car's class normally needs from here for this share of the lap. NaN until somebody of the class has driven a clean lap.</summary>
-    private float Usual(int car, float from, float way)
-    {
-        var cells = Race.Curves.ClassCellTimes(Info.Driver(car)?.ClassId ?? -1);
-        if (cells.IsEmpty || float.IsNaN(way)) return float.NaN;
-        var (place, left, seconds) = (from * cells.Length, way * cells.Length, 0f);
-        while (left > 0)
-        {
-            var cell = Math.Min((int)place, cells.Length - 1);
-            var part = Math.Min(left, cell + 1 - place);
-            if (part <= 0) part = left;
-            seconds += cells[cell] * part;
-            (place, left) = (cell + 1 == cells.Length ? 0 : cell + 1, left - part);
-        }
-        return seconds;
-    }
 }

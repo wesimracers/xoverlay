@@ -17,6 +17,8 @@ public sealed class IncidentBook : RaceModule
     private const int MostAtOnePlace = 3;
     /// <summary>Degrees and seconds from which on a caught slide is worth keeping.</summary>
     private const float BigSlide = 8, LongSlide = 0.3f;
+    /// <summary>Seconds and metres per second from which on another car is close and a wind is felt.</summary>
+    private const float Close = 0.8f, FeltWind = 4;
     /// <summary>LMU counts track limits in quarters of a point.</summary>
     private const float Quarter = 0.25f;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>
@@ -27,10 +29,10 @@ public sealed class IncidentBook : RaceModule
     private readonly IncidentPlaces _places;
     private readonly IncidentBumper _bumper = new();
     private readonly int[] _counts = new int[IncidentBudget.MostPoints + 1];
-    /// <summary>The trouble that goes on: when it began and when something was last seen of it (our clock), everything that was true at the beginning, what was seen in the two seconds before and since then.</summary>
-    private double _storyFrom, _storyLast, _reportedAt;
-    private Moment _began;
-    private Signs _before, _seen;
+    /// <summary>The trouble that goes on: when it began and when something was last seen of it (our clock), everything that was true when it began, and what was seen since then.</summary>
+    private double _storyFrom, _storyLast;
+    private IncidentRecord _story = new();
+    private Signs _seen;
     /// <summary>What the game called it, and its place in the list as soon as the game has counted it.</summary>
     private IncidentCause _storyCause;
     private int _storyRecord;
@@ -41,7 +43,7 @@ public sealed class IncidentBook : RaceModule
 
     public IncidentBook(RaceState race) : base(race)
     {
-        _places = new IncidentPlaces(race);
+        _places = new IncidentPlaces(race, _tape);
         Reset();
     }
 
@@ -80,12 +82,12 @@ public sealed class IncidentBook : RaceModule
         (Points, NextPenaltyAt, DisqualifyAt, _counted, _newest) = (-1, -1, -1, -1, 0);
         (TrackLimitPoints, TrackLimitAt, PenaltyChance, GoneAtLap) = (float.NaN, float.NaN, float.NaN, Reading.Unknown);
         (Session, HotSpots, Approaching) = ([], [], null);
-        (_drivenAt, _offFrom, _countedAt, _reportedAt) = (double.NaN, double.NaN, double.NaN, double.NaN);
-        (_slideSeen, _nextLook, _nextReckoning, _offTold) = (double.NegativeInfinity, 0, 0, false);
+        (_drivenAt, _offFrom, _countedAt) = (double.NaN, double.NaN, double.NaN);
+        (_slideSeen, _nextLook, _nextReckoning) = (double.NegativeInfinity, 0, 0);
         CloseStory();
     }
 
-    private void CloseStory() => (_storyFrom, _storyLast, _seen, _storyCause, _storyRecord) = (double.NaN, double.NaN, Signs.None, IncidentCause.Unknown, -1);
+    private void CloseStory() => (_storyFrom, _storyLast, _seen, _storyCause, _storyRecord, _offTold) = (double.NaN, double.NaN, Signs.None, IncidentCause.Unknown, -1, false);
 
     public override void Store() => _places.Store(Session);
 
@@ -101,7 +103,7 @@ public sealed class IncidentBook : RaceModule
         if (Race.Now < _nextLook) return;
         _nextLook = Race.Now + LookEvery;
         var worthIt = Race.Session is { Phase: SessionPhase.Racing, Neutralised: false, Kind: not SessionKind.Qualifying } && !Race.Pits[me].InLane && Frame.Cars[me].LapsCompleted >= 1 && Frame.Player.Speed > 10;
-        Approaching = worthIt ? _places.Approaching(me, Gap(Race.Relative.Ahead), Gap(Race.Relative.Behind)) : null;
+        Approaching = worthIt ? _places.Approaching(me) : null;
     }
 
     // ---- the budget ----
@@ -115,7 +117,11 @@ public sealed class IncidentBook : RaceModule
         (TrackLimitPoints, TrackLimitAt) = (Frame.Cars[me].TrackLimitPoints, rules.TrackLimitAt);
         var quarters = Points < 0 && TrackLimitAt > 0 && TrackLimitPoints >= 0;
         var (now, limit) = quarters ? ((int)MathF.Round(TrackLimitPoints / Quarter), (int)MathF.Round(TrackLimitAt / Quarter)) : (Points, NextPenaltyAt);
-        if (now < 0) return;
+        if (now < 0)
+        {
+            (PenaltyChance, GoneAtLap, _nextReckoning) = (float.NaN, Reading.Unknown, 0);
+            return;
+        }
         // Above the limit the next multiple of it counts.
         if (quarters) limit *= (now / Math.Max(1, limit)) + 1;
         if (Count(now)) _nextReckoning = 0;
@@ -183,7 +189,19 @@ public sealed class IncidentBook : RaceModule
 
     // ---- what happens ----
 
-    private static float Gap(ReadOnlySpan<RelativeRow> rows) => rows.Length > 0 ? MathF.Abs(rows[0].Interval) : float.NaN;
+    /// <summary>
+    /// In the formation lap, behind the safety car and after the flag drivers warm their tyres or turn round for fun: what we
+    /// notice ourselves says nothing then. What the game counts always counts.
+    /// </summary>
+    private bool InEarnest(int me) => Race.Session is { Racing: true, Neutralised: false } && !Race.Laps[me].Finished;
+
+    /// <summary>The next car on the track. One in the pit lane beside it disturbs nobody.</summary>
+    private RelativeRow Next(ReadOnlySpan<RelativeRow> rows)
+    {
+        foreach (ref readonly var row in rows)
+            if (!Frame.Cars[row.Car].OnPitRoad && Frame.Cars[row.Car].Spot is TrackSpot.OnTrack or TrackSpot.OffTrack) return row;
+        return new RelativeRow { Car = -1, Interval = float.NaN, Metres = float.NaN };
+    }
 
     /// <summary>Writes the tape and notices trouble that no game reports.</summary>
     private void Watch(int me)
@@ -195,25 +213,34 @@ public sealed class IncidentBook : RaceModule
         {
             _bumper.Clear();
             _offFrom = double.NaN;
-            _places.Follow(me, Signs.None, float.NaN, float.NaN, counts: false);
+            _places.Follow(me, counts: false);
             return;
         }
-        var (now, ahead, behind) = (Race.Now, Gap(Race.Relative.Ahead), Gap(Race.Relative.Behind));
+        var (now, ahead, behind) = (Race.Now, Next(Race.Relative.Ahead), Next(Race.Relative.Behind));
         var signs = Look(mine, player);
-        _tape.Note(new Moment(now, mine.Lap, mine.LapFraction, player.Speed, player.Throttle, player.Brake, Race.Driving.RearSlip, ahead, behind, signs));
-        if (now - _offFrom >= OffFor)
+        if (MathF.Abs(ahead.Interval) < Close || MathF.Abs(behind.Interval) < Close) signs |= Signs.Close;
+        var inEarnest = InEarnest(me);
+        // On ovals everybody drives nose to tail all the time.
+        if (!inEarnest || Info.Track.IsOval) _bumper.Clear();
+        else if (_bumper.Backed(now, player, ahead)) signs |= Signs.Bumper;
+        _tape.Note(new Moment(now, mine.Lap, mine.LapFraction, player.Speed, player.Throttle, player.Brake, Race.Driving.RearSlip, MathF.Abs(ahead.Interval), MathF.Abs(behind.Interval),
+            Race.Weather.HeadWind, Race.Weather.SideWind, signs));
+        if (inEarnest)
         {
-            if (!_offTold)
-            {
-                _offTold = true;
-                Trouble(_offFrom, Signs.Off);
-                Race.Events.Add(RaceEventKind.OffTrack, me);
-            }
-            Trouble(now, Signs.Off);
+            if (now - _offFrom >= OffFor) GoOff(me, now);
+            if ((signs & Signs.Bumper) != 0) Trouble(now, Signs.Bumper);
         }
-        if ((signs & Signs.Bumper) != 0) Trouble(now, Signs.Bumper);
-        var counts = Race.Session is { Racing: true, Neutralised: false } && double.IsNaN(_storyFrom) && player.Speed > 5;
-        _places.Follow(me, signs, ahead, behind, counts);
+        _places.Follow(me, counts: inEarnest && double.IsNaN(_storyFrom) && player.Speed > 5);
+    }
+
+    private void GoOff(int me, double now)
+    {
+        Trouble(_offFrom, Signs.Off);
+        Trouble(now, Signs.Off);
+        if (_offTold) return;
+        _offTold = true;
+        Retell();
+        Race.Events.Add(RaceEventKind.OffTrack, me);
     }
 
     private Signs Look(in CarSample mine, PlayerSample player)
@@ -231,14 +258,17 @@ public sealed class IncidentBook : RaceModule
         if (player.Brake > 0.5f) signs |= Signs.Brake;
         // Off the throttle in the middle of a corner.
         if (player.Throttle < 0.2f && player.Brake < 0.05f && MathF.Abs(player.YawRate * player.Speed) > 5 && _tape.At(Race.Now - 0.3).Throttle > 0.6f) signs |= Signs.Lift;
-        // In the formation lap and behind the safety car everybody drives nose to tail, on ovals all the time.
-        if (Race.Session is not { Racing: true, Neutralised: false } || Info.Track.IsOval) _bumper.Clear();
-        else if (_bumper.Backed(Race, player)) signs |= Signs.Bumper;
-        var off = (mine.Spot == TrackSpot.OffTrack || loose >= 2) && player.Speed > 10;
-        if (off) signs |= Signs.Off;
-        if (!off) (_offFrom, _offTold) = (double.NaN, false);
-        else if (double.IsNaN(_offFrom)) _offFrom = Race.Now;
-        return signs;
+        var (along, across) = (Race.Weather.HeadWind, Race.Weather.SideWind);
+        signs |= along > FeltWind ? Signs.HeadWind : along < -FeltWind ? Signs.TailWind : Signs.None;
+        if (MathF.Abs(across) > FeltWind) signs |= Signs.SideWind;
+        // Whoever has left the track fast is off it until he is back, however slowly.
+        if ((mine.Spot != TrackSpot.OffTrack && loose < 2) || !(player.Speed > 10 || _offFrom <= Race.Now))
+        {
+            _offFrom = double.NaN;
+            return signs;
+        }
+        if (double.IsNaN(_offFrom)) _offFrom = Race.Now;
+        return signs | Signs.Off;
     }
 
     /// <summary>A slide is told when it is over.</summary>
@@ -251,14 +281,13 @@ public sealed class IncidentBook : RaceModule
 
     internal void Take(in Slide slide)
     {
-        if (Race.Now - slide.Clock > CalmAfterIncident || (!slide.Spin && slide.Seconds < LongSlide && slide.PeakAngle < BigSlide)) return;
+        if (!InEarnest(Race.Me) || Race.Now - slide.Clock > CalmAfterIncident || (!slide.Spin && slide.Seconds < LongSlide && slide.PeakAngle < BigSlide)) return;
         var sign = slide.Spin ? Signs.Spin : Signs.Slide;
         var before = slide.Cause switch { SlideCause.Power => Signs.Power, SlideCause.Braking => Signs.Brake, SlideCause.LiftOff => Signs.Lift, SlideCause.Kerb => Signs.Kerb, _ => Signs.None };
-        _tape.Mark(slide.Clock, before | sign);
-        // The game may have counted it already: then only now it is known where it began.
-        var earlier = _storyRecord >= 0 && slide.Clock < _storyFrom;
+        _tape.Mark(slide.Clock, before | sign, slide.PeakAngle);
         Trouble(slide.Clock, sign);
-        if (earlier) Replace(Describe(false, Session[_storyRecord].Points, Session[_storyRecord].Cause));
+        Trouble(Math.Min(Race.Now, slide.Clock + slide.Seconds), sign);
+        Retell();
         // iRacing counts a spin itself.
         if (slide.Spin && Points < 0) Happen(Race.Me, -1, IncidentCause.LossOfControl, -1);
     }
@@ -307,31 +336,28 @@ public sealed class IncidentBook : RaceModule
         _seen |= sign;
         if (!(_storyLast >= at)) _storyLast = at;
         if (_storyFrom <= at) return;
-        (_storyFrom, _began, _before) = (at, _tape.At(at), _tape.Seen(at - 2, at + 0.1));
-        // In the pits there is no tape.
-        if (double.IsNaN(_began.At)) _began = _began with { At = at, Lap = Frame.PlayerCar.Lap, Place = Frame.PlayerCar.LapFraction, Speed = Frame.Player.Speed };
+        (_storyFrom, _story) = (at, Describe(at));
     }
 
     /// <summary>The game has counted an incident, or it is one beyond doubt.</summary>
     private void Happen(int me, int points, IncidentCause cause, int other)
     {
         Trouble(Race.Now, Signs.None);
+        // LMU tells every touch along a wall: news is only the first one, and what is worse.
+        var isNews = true;
         if (_storyRecord < 0)
         {
             _storyRecord = Session.Count;
-            Keep(Describe(false, points, cause));
+            Keep(Tell(false, points, cause));
         }
         else
         {
-            var record = Session[_storyRecord];
-            Replace(record with
-            {
-                Points = points < 0 ? record.Points : Math.Max(0, record.Points) + points, Cause = Weight(cause) > Weight(record.Cause) ? cause : record.Cause,
-                Chain = [.. record.Chain, .. _tape.Chain(_reportedAt + 0.1, Race.Now)],
-            });
+            var known = Session[_storyRecord];
+            var isWorse = Weight(cause) > Weight(known.Cause);
+            isNews = points > 0 || isWorse;
+            Replace(Tell(false, points < 0 ? known.Points : Math.Max(0, known.Points) + points, isWorse ? cause : known.Cause));
         }
-        _reportedAt = Race.Now;
-        Race.Events.Add(RaceEventKind.IncidentPoints, me, other, points < 0 ? float.NaN : points);
+        if (isNews) Race.Events.Add(RaceEventKind.IncidentPoints, me, other, points < 0 ? float.NaN : points);
 
         static int Weight(IncidentCause cause) => cause switch { IncidentCause.CarContact => 4, IncidentCause.WallContact => 3, IncidentCause.LossOfControl => 2, IncidentCause.OffTrack => 1, _ => 0 };
     }
@@ -340,6 +366,12 @@ public sealed class IncidentBook : RaceModule
     {
         Session = [.. Session, record];
         HotSpots = _places.Find(Session);
+    }
+
+    /// <summary>The game may have counted it already: then only now it is known where it began and what belongs to it.</summary>
+    private void Retell()
+    {
+        if (_storyRecord >= 0) Replace(Tell(false, Session[_storyRecord].Points, Session[_storyRecord].Cause));
     }
 
     /// <summary>More has become known about the incident of the running story.</summary>
@@ -354,15 +386,15 @@ public sealed class IncidentBook : RaceModule
     private void FollowStory()
     {
         if (double.IsNaN(_storyFrom)) return;
-        var quiet = Race.Now - _storyLast;
-        if (quiet < (_storyRecord < 0 ? Calm : CalmAfterIncident) && Race.Now - _storyFrom < LongestStory) return;
+        // One trip over the grass is one story, however long it takes.
+        if (Race.Now - _storyLast < (_storyRecord < 0 ? Calm : CalmAfterIncident) && (Race.Now - _storyFrom < LongestStory || _offFrom <= Race.Now)) return;
         if (_storyRecord < 0) KeepCloseCall();
         CloseStory();
     }
 
     private void KeepCloseCall()
     {
-        var record = Describe(true, Points < 0 ? -1 : 0, CauseSoFar);
+        var record = Tell(true, Points < 0 ? -1 : 0, CauseSoFar);
         var same = 0;
         foreach (var earlier in Session)
             if (earlier.CloseCall && MathF.Abs(TrafficTrail.Way(earlier.Fraction, record.Fraction)) < 0.01f) same++;
@@ -371,19 +403,25 @@ public sealed class IncidentBook : RaceModule
         Race.Events.Add(RaceEventKind.NearMiss, Race.Me);
     }
 
-    /// <summary>The running story with everything that was true when it began.</summary>
-    private IncidentRecord Describe(bool closeCall, int points, IncidentCause cause)
+    /// <summary>The running story as far as it is known.</summary>
+    private IncidentRecord Tell(bool closeCall, int points, IncidentCause cause) => _story with
     {
-        var (me, now) = (Race.Me, Race.Now);
+        CloseCall = closeCall, Points = points, Cause = cause, PeakSlide = _tape.LargestSlip(_storyFrom - 3, _storyLast), Chain = _tape.Chain(_storyFrom, _storyLast),
+    };
+
+    /// <summary>Everything that was true at a moment that has just passed.</summary>
+    private IncidentRecord Describe(double at)
+    {
+        var (me, now, seen) = (Race.Me, _tape.At(at), _tape.Seen(at - IncidentPlaces.JustBefore, at + 0.1));
+        // In the pits there is no tape.
+        if (double.IsNaN(now.At)) now = now with { Lap = Frame.PlayerCar.Lap, Place = Frame.PlayerCar.LapFraction, Speed = Frame.Player.Speed };
         return new IncidentRecord
         {
-            At = DateTimeOffset.Now, SessionTime = Math.Round(Frame.SessionTime - (now - _began.At), 1), Session = Race.Session.Kind, Lap = _began.Lap, Fraction = MathF.Round(_began.Place, 4) % 1,
-            Corner = Race.Track.CornerAt(_began.Place)?.Number ?? 0, CloseCall = closeCall, Points = points, Cause = cause, Car = Info.PlayerCar.Path, GameBuild = Info.GameBuild, Visit = _places.Visit,
-            Conditions = _places.ConditionsNow(me, _before, _began.Ahead, _began.Behind),
-            Wetness = Frame.Weather.Wetness, TrackTemp = Frame.Weather.TrackTemp, HeadWind = Race.Weather.HeadWind, SideWind = Race.Weather.SideWind,
+            At = DateTimeOffset.Now, SessionTime = Math.Round(Frame.SessionTime - (Race.Now - at), 1), Session = Race.Session.Kind, Lap = now.Lap, Fraction = MathF.Round(now.Place, 4) % 1,
+            Corner = Race.Track.CornerAt(now.Place)?.Number ?? 0, Car = Info.PlayerCar.Path, GameBuild = Info.GameBuild, Visit = _places.Visit, Conditions = _places.ConditionsNow(me, seen),
+            Wetness = Frame.Weather.Wetness, TrackTemp = Frame.Weather.TrackTemp, HeadWind = now.HeadWind, SideWind = now.SideWind,
             TyreLaps = _places.TyreLaps(me), Tread = _places.WorstTread(), Tyre = TyreMark.KindOf(Frame.Cars[me].Tyre), Fuel = Frame.Player.FuelLitres, StintLap = Race.Pits[me].StintLaps + 1,
-            Speed = _began.Speed, Throttle = _began.Throttle, Brake = _began.Brake, PeakSlide = _tape.LargestSlip(_storyFrom - 3, now), OnKerb = (_before & Signs.Kerb) != 0, Bottomed = (_before & Signs.Floor) != 0,
-            GapAhead = _began.Ahead, GapBehind = _began.Behind, Chain = _tape.Chain(now - 10, now),
+            Speed = now.Speed, Throttle = now.Throttle, Brake = now.Brake, OnKerb = (seen & Signs.Kerb) != 0, Bottomed = (seen & Signs.Floor) != 0, GapAhead = now.Ahead, GapBehind = now.Behind,
         };
     }
 }

@@ -8,9 +8,10 @@ namespace Wsr.Core.Race;
 /// <param name="Visits">Sessions this rests on.</param>
 /// <param name="Seconds">Time spent in each part of the lap.</param>
 /// <param name="Passes">For each part: how often he drove through it, then how often under each <see cref="Condition"/>.</param>
-internal sealed record IncidentDocument(IncidentRecord[] Records, int Visits, float[] Seconds, int[] Passes) : KnowledgeDocument;
+/// <param name="Event">The newest of these sessions, see <see cref="RaceInfo.EventKey"/>.</param>
+internal sealed record IncidentDocument(IncidentRecord[] Records, int Visits, float[] Seconds, int[] Passes, string Event) : KnowledgeDocument;
 
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(IncidentDocument))]
 internal sealed partial class IncidentJson : JsonSerializerContext;
 
@@ -18,7 +19,7 @@ internal sealed partial class IncidentJson : JsonSerializerContext;
 /// Finds places where things keep happening to the driver, over all sessions, and what these moments have in common compared
 /// with all his other passes there. Few cases prove little: every place carries the chance that it is only luck.
 /// </summary>
-internal sealed class IncidentPlaces(RaceState race)
+internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 {
     private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5;
     /// <summary>Other passes through a place without which nothing can be compared, and incidents that must share a condition.</summary>
@@ -26,16 +27,21 @@ internal sealed class IncidentPlaces(RaceState race)
     /// <summary>Seconds before the place from which on it is announced, and laps on which that happens.</summary>
     private const float AheadOfTime = 10;
     private const int WarnedLaps = 2;
+    /// <summary>Seconds. What the driver did so long before still belongs to a moment: the same for incidents and for ordinary passes, or a kerb that he always uses would look guilty.</summary>
+    public const double JustBefore = 2;
     /// <summary>Widths of a place as a share of the lap time.</summary>
     private static readonly float[] Widths = [0.005f, 0.01f, 0.02f];
 
-    private readonly float[] _seconds = new float[Parts];
+    /// <summary>Time spent in each part of the lap, and the share of the lap time that is over where it begins.</summary>
+    private readonly float[] _seconds = new float[Parts], _over = new float[Parts + 1];
     private readonly int[] _passes = new int[Parts * Kinds], _latest = new int[Parts];
     private KnowledgeKey? _key;
     private IncidentRecord[] _learned = [];
-    private int _visits, _part, _passing;
-    private bool _whole, _driven;
-    private double _at;
+    private int _visits, _part;
+    private bool _whole, _driven, _goesOn;
+    private double _at, _since;
+    /// <summary>Share of a full tank after the last filling, and the least since then.</summary>
+    private float _filled, _least;
     private Warning[] _warnings = [];
 
     /// <summary>The number of this session, counted for this track and class.</summary>
@@ -43,7 +49,8 @@ internal sealed class IncidentPlaces(RaceState race)
 
     public void Clear()
     {
-        (_key, _learned, _visits, _part, _whole, _driven, _warnings) = (null, [], 0, -1, false, false, []);
+        (_key, _learned, _visits, _part, _whole, _driven, _goesOn, _warnings) = (null, [], 0, -1, false, false, false, []);
+        (_filled, _least) = (float.NaN, float.NaN);
         Array.Clear(_seconds);
         Array.Clear(_passes);
         Array.Clear(_latest);
@@ -55,7 +62,9 @@ internal sealed class IncidentPlaces(RaceState race)
         if (_key is not null || race.Info.Track.Key.Length == 0 || race.Info.Driver(me) is not { } driver) return false;
         _key = new KnowledgeKey("incidents", race.Info.Sim, race.Info.Track.Key, driver.ClassName.Length > 0 ? driver.ClassName : driver.CarPath);
         if (race.Knowledge.Load(_key.Value, IncidentJson.Default.IncidentDocument) is not { } document) return false;
-        (_learned, _visits) = (document.Records, document.Visits);
+        // The app may have been started again in the middle of a race. Without a name nobody knows whether it is still the same session.
+        _goesOn = document.Event == race.Info.EventKey;
+        (_learned, _visits) = (document.Records, document.Visits - (_goesOn && document.Event.Length > 0 ? 1 : 0));
         if (document.Seconds.Length == _seconds.Length) document.Seconds.CopyTo(_seconds, 0);
         if (document.Passes.Length == _passes.Length) document.Passes.CopyTo(_passes, 0);
         return _learned.Length > 0;
@@ -64,32 +73,30 @@ internal sealed class IncidentPlaces(RaceState race)
     public void Store(IReadOnlyList<IncidentRecord> today)
     {
         if (_key is not { } key || (!_driven && today.Count == 0)) return;
-        // A race taken up again from its recording has its first part in the store already.
-        var before = _learned.Where(old => !today.Any(record => record.Lap == old.Lap && Apart(record.Fraction, old.Fraction) < 0.001f && Math.Abs(record.SessionTime - old.SessionTime) < 1));
-        race.Knowledge.Save(key, new IncidentDocument([.. before.Concat(today).TakeLast(MostRecords)], Visit, [.. _seconds.Select(static seconds => MathF.Round(seconds, 1))], [.. _passes]) { GameBuild = race.Info.GameBuild }, IncidentJson.Default.IncidentDocument);
+        race.Knowledge.Save(key, new IncidentDocument([.. All(today).TakeLast(MostRecords)], Visit, [.. _seconds.Select(static seconds => MathF.Round(seconds, 1))], [.. _passes], race.Info.EventKey) { GameBuild = race.Info.GameBuild }, IncidentJson.Default.IncidentDocument);
     }
+
+    /// <summary>Everything that is known, oldest first. A race taken up again from its recording has its first part in the store already.</summary>
+    private IEnumerable<IncidentRecord> All(IReadOnlyList<IncidentRecord> today) =>
+        _learned.Where(old => !_goesOn || !today.Any(record => record.Lap == old.Lap && Apart(record.Fraction, old.Fraction) < 0.001f && Math.Abs(record.SessionTime - old.SessionTime) < 1)).Concat(today);
 
     // ---- under which conditions ----
 
     /// <summary>What is special now, one bit for each <see cref="Condition"/>.</summary>
-    /// <param name="signs">What was seen in the last two seconds.</param>
-    public int ConditionsNow(int me, Signs signs, float ahead, float behind) => Lasting(me) | Passing(signs, ahead, behind);
+    /// <param name="signs">What was seen at that moment and just before.</param>
+    public int ConditionsNow(int me, Signs signs) => Lasting(me) | Passing(signs);
 
     /// <summary>What stays the same for a lap.</summary>
     private int Lasting(int me)
     {
-        var (weather, fuel, tread) = (race.Frame.Weather, race.Frame.Player.FuelFraction, WorstTread());
-        var laps = TyreLaps(me);
+        var (weather, tread, laps) = (race.Frame.Weather, WorstTread(), TyreLaps(me));
         return Bit(weather.Wetness >= 4, Condition.Wet) | Bit(weather.Wetness is 2 or 3, Condition.Damp) | Bit(weather.TrackTemp < 18, Condition.ColdTrack) | Bit(weather.TrackTemp > 40, Condition.HotTrack)
-            | Bit(float.IsNaN(tread) ? laps >= 15 : tread < 0.6f, Condition.WornTyres) | Bit(laps == 0, Condition.ColdTyres) | Bit(fuel > 0.7f, Condition.HeavyFuel) | Bit(fuel < 0.3f, Condition.LateInStint);
+            | Bit(float.IsNaN(tread) ? laps >= 15 : tread < 0.6f, Condition.WornTyres) | Bit(laps == 0, Condition.ColdTyres) | Bit(_least > 0.7f, Condition.HeavyFuel) | Bit(_least < 0.3f * _filled, Condition.LateInStint);
     }
 
-    private int Passing(Signs signs, float ahead, float behind)
-    {
-        var (along, across) = (race.Weather.HeadWind, race.Weather.SideWind);
-        return Bit(along > 4, Condition.HeadWind) | Bit(along < -4, Condition.TailWind) | Bit(MathF.Abs(across) > 4, Condition.SideWind) | Bit(ahead < 0.8f || behind < 0.8f || (signs & Signs.Beside) != 0, Condition.CloseTraffic)
-            | Bit((signs & Signs.Kerb) != 0, Condition.Kerb) | Bit((signs & Signs.Floor) != 0, Condition.FloorContact);
-    }
+    private static int Passing(Signs signs) =>
+        Bit((signs & Signs.HeadWind) != 0, Condition.HeadWind) | Bit((signs & Signs.TailWind) != 0, Condition.TailWind) | Bit((signs & Signs.SideWind) != 0, Condition.SideWind)
+        | Bit((signs & (Signs.Close | Signs.Beside)) != 0, Condition.CloseTraffic) | Bit((signs & Signs.Kerb) != 0, Condition.Kerb) | Bit((signs & Signs.Floor) != 0, Condition.FloorContact);
 
     private static int Bit(bool holds, Condition condition) => holds ? 1 << (int)condition : 0;
 
@@ -105,24 +112,24 @@ internal sealed class IncidentPlaces(RaceState race)
 
     /// <summary>Counts every ordinary drive through every part of the lap.</summary>
     /// <param name="counts">The driver is on the track and nothing slows him down.</param>
-    public void Follow(int me, Signs signs, float ahead, float behind, bool counts)
+    public void Follow(int me, bool counts)
     {
+        var fuel = race.Frame.Player.FuelFraction;
+        if (float.IsNaN(_filled) || fuel > _least + 0.02f) (_filled, _least) = (fuel, fuel);
+        else _least = float.MinNumber(_least, fuel);
         var part = counts ? Math.Min((int)(race.Frame.Cars[me].LapFraction * Parts), Parts - 1) : -1;
         if (_part >= 0 && part >= 0) _seconds[_part] += (float)Math.Clamp(race.Now - _at, 0, 1);
         _at = race.Now;
-        if (part != _part)
+        if (part == _part) return;
+        var next = _part >= 0 && part == (_part + 1) % Parts;
+        if (next && _whole)
         {
-            var next = _part >= 0 && part == (_part + 1) % Parts;
-            if (next && _whole)
-            {
-                _latest[_part] = _passing | Lasting(me);
-                _passes[_part * Kinds]++;
-                for (var kind = 1; kind < Kinds; kind++) _passes[(_part * Kinds) + kind] += (_latest[_part] >> kind) & 1;
-                _driven |= part == 0;
-            }
-            (_part, _whole, _passing) = (part, next, 0);
+            _latest[_part] = ConditionsNow(me, tape.Seen(_since - JustBefore, race.Now));
+            _passes[_part * Kinds]++;
+            for (var kind = 1; kind < Kinds; kind++) _passes[(_part * Kinds) + kind] += (_latest[_part] >> kind) & 1;
+            _driven |= part == 0;
         }
-        if (part >= 0) _passing |= Passing(signs, ahead, behind);
+        (_part, _whole, _since) = (part, next, race.Now);
     }
 
     // ---- places ----
@@ -130,15 +137,18 @@ internal sealed class IncidentPlaces(RaceState race)
     /// <summary>Strongest first. A place is found by looking for the closest crowd, taking it out, and looking again.</summary>
     public HotSpot[] Find(IReadOnlyList<IncidentRecord> today)
     {
-        var left = _learned.Concat(today).Where(record => record.Fraction is >= 0 and < 1).Select(record => (At: TimeShare(record.Fraction), Record: record)).OrderBy(entry => entry.At).ToList();
-        var (all, spots) = (left.Count, new List<HotSpot>());
+        // Until the driver has been everywhere every part counts the same.
+        var isKnown = !Array.Exists(_seconds, static seconds => seconds == 0);
+        for (var part = 0; part < Parts; part++) _over[part + 1] = _over[part] + (isKnown ? _seconds[part] : 1);
+        for (var part = 1; part <= Parts; part++) _over[part] /= _over[Parts];
+        var left = All(today).Where(record => record.Fraction is >= 0 and < 1).Select(record => (At: TimeShare(record.Fraction), Record: record)).OrderBy(entry => entry.At).ToArray();
+        var (all, spots) = (left.Length, new List<HotSpot>());
         while (spots.Count < MostSpots)
         {
             var (first, count, chance) = Densest(left, all);
             if (count < 2) break;
-            var crowd = Enumerable.Range(first, count).Select(i => left[i % left.Count].Record).ToList();
-            spots.Add(Describe(crowd, chance));
-            left.RemoveAll(entry => crowd.Contains(entry.Record));
+            spots.Add(Describe([.. Enumerable.Range(first, count).Select(i => left[i % left.Length].Record)], chance));
+            left = [.. left.Where((_, i) => (i - first + left.Length) % left.Length >= count)];
         }
         var found = spots.OrderBy(spot => spot.ByChance).ToArray();
         _warnings = [.. found.Where(spot => spot.Proven).Select(spot => Array.Find(_warnings, old => Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known ? known with { Spot = spot } : new Warning(spot))];
@@ -149,19 +159,20 @@ internal sealed class IncidentPlaces(RaceState race)
     /// The crowd that is hardest to explain by luck, and the chance that luck makes one like it somewhere on the lap. By luck an
     /// incident is as likely in one second of the lap as in any other, so all is counted in time, not in metres.
     /// </summary>
-    private static (int First, int Count, float Chance) Densest(List<(float At, IncidentRecord Record)> events, int all)
+    private static (int First, int Count, float Chance) Densest(ReadOnlySpan<(float At, IncidentRecord Record)> events, int all)
     {
         var best = (First: 0, Count: 0, Chance: 1f);
         foreach (var width in Widths)
         {
-            for (var first = 0; first < events.Count; first++)
+            var (first, most, until) = (0, 1, 0);
+            for (var from = 0; from < events.Length; from++)
             {
-                var count = 1;
-                while (count < events.Count && events[(first + count) % events.Count].At + (first + count >= events.Count ? 1 : 0) - events[first].At <= width) count++;
-                if (count < 2) continue;
-                var chance = ByLuck(count, all, width);
-                if (chance < best.Chance || (chance == best.Chance && count > best.Count)) best = (first, count, chance);
+                while (until < from + events.Length && events[until % events.Length].At + (until / events.Length) - events[from].At <= width) until++;
+                if (until - from > most) (first, most) = (from, until - from);
             }
+            if (most < 2) continue;
+            var chance = ByLuck(most, all, width);
+            if (chance < best.Chance || (chance == best.Chance && most > best.Count)) best = (first, most, chance);
         }
         return best;
     }
@@ -179,13 +190,11 @@ internal sealed class IncidentPlaces(RaceState race)
         return (float)(1 - Math.Exp(-all * Math.Max(0, 1 - fewer)));
     }
 
-    /// <summary>Where a place lies in the driver's lap when the lap is cut by time. By distance until a lap is known.</summary>
+    /// <summary>Where a place lies in the driver's lap when the lap is cut by time.</summary>
     private float TimeShare(float fraction)
     {
-        var all = _seconds.Sum();
-        if (Array.Exists(_seconds, static seconds => seconds == 0)) return fraction;
         var part = (int)(fraction * Parts);
-        return (_seconds.AsSpan(0, part).ToArray().Sum() + (_seconds[part] * ((fraction * Parts) - part))) / all;
+        return _over[part] + ((_over[part + 1] - _over[part]) * ((fraction * Parts) - part));
     }
 
     private HotSpot Describe(List<IncidentRecord> crowd, float chance)
@@ -205,6 +214,7 @@ internal sealed class IncidentPlaces(RaceState race)
             var with = crowd.Count(record => ((record.Conditions >> kind) & 1) != 0);
             if (with < EnoughShared) continue;
             var usual = (parts.Sum(part => _passes[(part * Kinds) + kind]) + 0.5f) / (others + 1);
+            if (with <= usual * crowd.Count) continue;
             var (sure, strength) = Compare(with, crowd.Count, usual);
             if (sure <= surest) continue;
             surest = sure;
@@ -220,9 +230,9 @@ internal sealed class IncidentPlaces(RaceState race)
     /// </summary>
     internal static (double Sure, double Strength) Compare(int with, int all, double usual)
     {
-        const double sceptical = 0.7, step = 0.05;
+        const double sceptical = 0.7, step = 0.1;
         var (sum, more, mean) = (0.0, 0.0, 0.0);
-        for (var i = -80; i <= 80; i++)
+        for (var i = -30; i <= 30; i++)
         {
             var times = Math.Exp(i * step);
             var share = usual * times / ((usual * times) + 1 - usual);
@@ -236,7 +246,7 @@ internal sealed class IncidentPlaces(RaceState race)
     // ---- announcing ----
 
     /// <summary>A proven place comes within ten seconds and it is like the other times there. On two laps, then not again before the conditions have changed.</summary>
-    public HotSpot? Approaching(int me, float ahead, float behind)
+    public HotSpot? Approaching(int me)
     {
         HotSpot? next = null;
         var soonest = float.MaxValue;
@@ -246,7 +256,7 @@ internal sealed class IncidentPlaces(RaceState race)
             var near = seconds <= AheadOfTime;
             if (warning.Near && !near) warning.Laps++;
             warning.Near = near;
-            if (IsLikeThen(me, warning.Spot, ahead, behind)) warning.LikeThenAt = race.Now;
+            if (IsLikeThen(me, warning.Spot)) warning.LikeThenAt = race.Now;
             else if (race.Now - warning.LikeThenAt > 300) warning.Laps = 0;
             if (!near || warning.LikeThenAt != race.Now || warning.Laps >= WarnedLaps || seconds >= soonest) continue;
             (next, soonest) = (warning.Spot, seconds);
@@ -254,14 +264,14 @@ internal sealed class IncidentPlaces(RaceState race)
         return next;
     }
 
-    private bool IsLikeThen(int me, HotSpot spot, float ahead, float behind)
+    private bool IsLikeThen(int me, HotSpot spot)
     {
         // The wind there is that of the last lap. Kerb and floor are what the driver does there himself.
         return spot.Condition switch
         {
             Condition.None or Condition.Kerb or Condition.FloorContact => true,
             Condition.HeadWind or Condition.TailWind or Condition.SideWind => Has(_latest[(int)(spot.Fraction * Parts)]),
-            Condition.CloseTraffic => Has(Passing(Signs.None, ahead, behind)),
+            Condition.CloseTraffic => Has(Passing(tape.At(race.Now).Signs)),
             _ => Has(Lasting(me)),
         };
 
