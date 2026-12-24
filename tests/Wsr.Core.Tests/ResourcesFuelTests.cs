@@ -228,7 +228,7 @@ public sealed class ResourcesFuelTests
         Assert.Equal(3, FuelOf(stage).PerLap, 0.02);
     }
 
-    /// <summary>The grid is right behind the line or, for a short formation lap, far away from it. Laps = what iRacing counts at the line for some seconds.</summary>
+    /// <summary>The grid is right before the line or, for a short formation lap, far away from it. For some seconds behind the line iRacing counts a lap.</summary>
     [Theory]
     [InlineData(-1.015, 1.015, true)]
     [InlineData(-1.015, 1.015, false)]
@@ -240,10 +240,12 @@ public sealed class ResourcesFuelTests
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9);
         yesterday.Race.End();
-        // 20 laps at 3 litres and half a litre in reserve.
-        var today = new ResourcesStage(62.4f, knowledge: notes) { RaceLaps = 20, PerLap = 1.7f };
+        // 20 laps at 3 litres and half a litre in reserve. In LMU and rFactor 2 people drive to the grid before.
+        var today = new ResourcesStage(63.5f, knowledge: notes) { RaceLaps = 20, PerLap = 1.7f };
         var me = today.Stage.Cars[0];
-        (me.Distance, me.Laps, me.Stands, today.Stage.Phase) = (grid, -1, true, SessionPhase.WarmUp);
+        (me.Distance, me.Laps, today.Stage.Phase) = (grid - 0.3, -1, SessionPhase.WarmUp);
+        today.RunTo(grid);
+        me.Stands = true;
         today.Stage.Run(8);
         if (!waiting)
         {

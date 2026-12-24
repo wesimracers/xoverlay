@@ -40,7 +40,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private RaceSettings? _settings;
     private int _me = -1, _seen;
     private float _level = float.NaN, _thirsty = float.NaN;
-    /// <summary>What the finish forecast has said for a while, and whether the car has left its place on the grid.</summary>
+    /// <summary>What the finish forecast has said for a while, and whether the car is on the way of its formation lap.</summary>
     private Steady<int> _total;
     private bool _met, _wet, _low, _rolling;
 
@@ -209,8 +209,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     {
         ref readonly var car = ref Frame.PlayerCar;
         var total = Race.Finish.LapsTotalSafe;
-        // Who waits right behind the line has a whole formation lap to come, who waits half a lap away only the rest.
-        _rolling |= car.LapFraction < 0.9f;
+        // Who waits on the grid right before the line has a whole formation lap to come, who waits half a lap away only the rest.
+        _rolling = car.LapFraction < 0.9f || (_rolling && Race.Session.Phase == SessionPhase.Formation);
         if (!Race.Session.IsRace || total < 0 || !car.InWorld) return float.NaN;
         if (Race.Laps[_me].Finished) return 0;
         _total.Take(total, Race.Now, total > _total.Value ? 0 : CalmTotal, out _);
