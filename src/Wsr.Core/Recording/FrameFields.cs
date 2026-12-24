@@ -79,6 +79,7 @@ internal static class FrameFields
         visit.Rare(ref player.SteeringLock);
         visit.Rare(ref player.Gear);
         visit.Often(ref player.Rpm, 0);
+        visit.Rare(ref player.ShiftRpm);
         visit.Often(ref player.Speed, 8);
         visit.Often(ref player.ForwardSpeed, 9);
         visit.Often(ref player.SideSpeed, 10);
