@@ -38,6 +38,8 @@ internal abstract class Notice(string kind)
 
     /// <summary>Seconds. What was true for a shorter time never had a chance to be said, and is nothing to write down.</summary>
     private const double Blink = 3;
+    /// <summary>Seconds. For what is news as long as it is true: the notice drops it itself when it is not any more.</summary>
+    protected const double AsLongAsTrue = 900;
 
     /// <summary>Kept by the director. Lead = seconds from his decision to the first sound.</summary>
     internal CallLog Log { get; set; } = null!;
@@ -138,7 +140,7 @@ internal abstract class Notice(string kind)
     {
         var isPlanned = race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap > LapOf(race);
         var laps = isPlanned ? plan.Level / plan.PerLap : plan.LapsLeft;
-        return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.01f - race.Frame.PlayerCar.LapFraction));
+        return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 
     /// <summary>Share of the lap to the pit entry; until the first car has shown it, to the line. Below 0 when it is behind him.</summary>

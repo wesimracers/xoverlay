@@ -41,6 +41,7 @@ public sealed partial class Director
     private readonly StopNotice _stops = new();
     private readonly WeatherNotice _weather = new();
     private readonly GarageNotice _garage = new();
+    private readonly PitCardNotice _card;
     private readonly Moment _moment = new();
     /// <summary>Kinds the driver does not want to hear in this session.</summary>
     private readonly HashSet<string> _off = [];
@@ -70,9 +71,10 @@ public sealed partial class Director
     public Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings)
     {
         (_line, _pits, _settings) = (line, pits, settings);
+        _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)));
         _notices =
         [
-            _stops, new PitWorkNotice(), new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1))), new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
+            _stops, new PitWorkNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
             new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), _garage,
         ];
@@ -341,6 +343,8 @@ public sealed partial class Director
         var sheet = name switch
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
+            // What the game has taken, not what would be right by now.
+            "pit.set" when _pits.Proposal is { } set => set.Facts,
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
             _ => Facts(name, race, Rules(settings), subject),
         };

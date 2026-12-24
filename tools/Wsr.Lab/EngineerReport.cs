@@ -37,14 +37,14 @@ internal static class EngineerReport
         },
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
         (settings.Engineer.SpeakPlace, settings.Engineer.SpeakDelay) = (Enum.Parse<SpeakPlace>(place, true), delay);
         var (line, pits) = (new StageLine(), new StageDesk());
         var director = new Director(line, pits, () => settings) { CanThink = true };
-        var show = new Show(director, line, held, numbers);
+        var show = new Show(director, line, held, numbers, why);
         Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
@@ -70,14 +70,14 @@ internal static class EngineerReport
     }
 
     /// <param name="numbers">Also what he knew about the fuel and the end of the race at the beginning of every lap: was he right?</param>
-    private sealed class Show(Director director, StageLine line, bool held, bool numbers)
+    /// <param name="why">Also every new reason that lets a remark wait.</param>
+    private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why)
     {
         private readonly List<string> _lines = [];
         private readonly Dictionary<Remark, string> _open = [];
         private int _seen, _heard;
         private double _raced, _last = double.NaN;
         private int _laps;
-        private double _debug;
         private string _from = "";
         private byte _load;
         private RaceState? _race;
@@ -105,11 +105,6 @@ internal static class EngineerReport
                 var (fuel, finish, plan) = (race.Fuel, race.Finish, race.Strategy.Plan);
                 if (numbers) Tell(race, race.Now, "", "", $"{fuel.Level:0.0} L, {fuel.PerLap:0.00} a lap, lasts {fuel.LapsLeft:0.0}, margin {fuel.Margin:0.0}; race {finish.LapsTotal} laps, at most {finish.LapsTotalSafe}, sure {finish.Certainty:0.00}; stops {(plan is null ? "?" : string.Join(", ", plan.Stops.Select(stop => stop.Lap)))}");
             }
-            if (Environment.GetEnvironmentVariable("CLOSE") is { } close && race.Frame.SessionTime > double.Parse(close) && race.Now > _debug + 3)
-            {
-                _debug = race.Now;
-                Tell(race, race.Now, "", "", $"{race.Session.Phase} won {race.Session.WonAt:0} {race.Fuel.Level:0.0} L lasts {race.Fuel.LapsLeft:0.00} margin {race.Fuel.Margin:0.00} to go {race.Finish.LapsToGo:0.00} total {race.Finish.LapsTotal} safe {race.Finish.LapsTotalSafe} left {race.Session.TimeLeft:0} plan {string.Join(",", race.Strategy.Plan?.Stops.Select(stop => stop.Lap) ?? [])} way {race.Track.PitEntry:0.00} completed {race.Frame.PlayerCar.LapsCompleted} frac {race.Frame.PlayerCar.LapFraction:0.00}");
-            }
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
@@ -117,6 +112,12 @@ internal static class EngineerReport
             }
             if (!held) return;
             for (; _seen < director.Calls.All.Count; _seen++) _open[director.Calls.All[_seen]] = "";
+            foreach (var remark in why ? _open.Keys.ToList() : [])
+            {
+                if (remark.Fate != Fate.Waits || remark.Why == _open[remark]) continue;
+                _open[remark] = remark.Why;
+                Tell(race, race.Now, "waits", remark.Call, $"{remark.Why}; load {race.Track.Load}, needs {remark.Needs:0.0} s");
+            }
             foreach (var remark in _open.Keys.Where(remark => remark.Fate is Fate.HeldBack or Fate.Said or Fate.CutOff).ToList())
             {
                 _open.Remove(remark);

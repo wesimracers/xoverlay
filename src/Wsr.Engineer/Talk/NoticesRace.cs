@@ -18,8 +18,8 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
         var goal = race.Strategy.Goal;
         // A stop changes everything around him: the word for the next stint comes on the track.
         if (!IsRacing(race) || race.Pits[race.Me].InLane || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
-        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", 300, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
-        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", 300, new(goal.Car));
+        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
+        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
 
     protected override void Over(RaceState race, Remark remark) =>
@@ -201,7 +201,7 @@ internal sealed class DoorNotice() : Notice("last-chances")
             if (!(door.Worth > WorthTelling) || door.LastLap < lap || door.LastLap - lap > LapsBefore || Math.Abs(door.LastLap - _told[(int)door.Kind]) < SameDoor) continue;
             var call = door.Kind switch { DoorKind.SkipAStop => "door.skip-stop", DoorKind.OtherTyres => "door.tyres", DoorKind.Undercut => "door.undercut", DoorKind.CoverRival => "door.cover", _ => "" };
             if (call.Length == 0) continue;
-            Want(race, call, 300, new(door.Car));
+            Want(race, call, AsLongAsTrue, new(door.Car));
             return;
         }
         Drop();
@@ -229,9 +229,9 @@ internal sealed class SavingNotice() : Notice("saving")
             Drop();
             return;
         }
-        if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", 200);
-        else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", 200);
-        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", 200);
+        if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", AsLongAsTrue);
+        else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", AsLongAsTrue);
+        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
         else Drop();
     }
 
@@ -256,8 +256,8 @@ internal sealed class PointsNotice() : Notice("points")
     {
         var points = race.Incidents;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= Few) Want(race, "limits.count", 300);
-        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", 300);
+        else if (!_few && points.Left is >= 0 and <= Few) Want(race, "limits.count", AsLongAsTrue);
+        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }
 

@@ -36,7 +36,7 @@ internal sealed class TrafficNotice() : Notice("traffic")
             }
         if (_place || Waits is not null || race.Now < _nextPlace) return;
         _nextPlace = race.Now + LookForPlace;
-        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(Cheapest(race)) is var place && HasName(place)) Want(race, "traffic.cheapest", 600, new(-1, place));
+        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(Cheapest(race)) is var place && HasName(place)) Want(race, "traffic.cheapest", AsLongAsTrue, new(-1, place));
     }
 
     /// <summary>Of the next faster class: it comes by most often.</summary>
@@ -160,7 +160,7 @@ internal sealed class SunNotice() : Notice("low-sun")
         for (var i = 0; i < next.Count && !_told && IsRacing(race); i++)
             if (next[i].Kind == NextKind.LowSun && next[i].FirstLap - LapOf(race) <= LapsBefore)
             {
-                Want(race, "sun.low", 400);
+                Want(race, "sun.low", AsLongAsTrue);
                 return;
             }
         Drop();
@@ -199,13 +199,13 @@ internal sealed class TyreNotice() : Notice("tyres")
         var laps = stops is [var next, ..] ? next.Lap - lap + 1 : race.Finish.LapsToGo;
         if (isReal && other.Trust == Trust.Measured && other.Gain * laps > WorthTelling)
         {
-            if (_switch != other.Better) Want(race, "tyres.switch", 150, forecast: new(400, Low: (float)other.Better));
+            if (_switch != other.Better) Want(race, "tyres.switch", AsLongAsTrue, forecast: new(400, Low: (float)other.Better));
         }
         else if (isReal && other.Cars > 0)
         {
-            if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", 150);
+            if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
-        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", 150);
+        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" }) Drop();
     }
 

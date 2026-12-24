@@ -139,10 +139,10 @@ internal sealed class FuelNotice() : Notice("fuel")
         var verdict = VerdictOf(race, plan);
         if (verdict != _verdict) (_verdict, _since) = (verdict, race.Now);
         if (race.Now - _since < Settled || verdict == Verdict.Fine) Drop();
-        else if (verdict == Verdict.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), 150);
-        else if (verdict == Verdict.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), 150);
+        else if (verdict == Verdict.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
+        else if (verdict == Verdict.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
         // Only as an answer to "short".
-        else if (verdict == Verdict.Spare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), 200, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
+        else if (verdict == Verdict.Spare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
         else Drop();
     }
 
@@ -184,7 +184,7 @@ internal sealed class DamageNotice() : Notice("damage")
         var stops = race.Pits[race.Me].Stops;
         var since = stops is [.., var last] ? last.Lap : 0;
         if (check.Trust == Trust.Unknown || check.SinceLap <= since || next.Lap - LapOf(race) > LapsBefore || _toldFor == stops.Length) Drop();
-        else Want(race, "answer.damage", 200, urgency: 3);
+        else Want(race, "answer.damage", AsLongAsTrue, urgency: 3);
     }
 
     protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].Stops.Length;
@@ -275,7 +275,7 @@ internal sealed class SwitchNotice() : Notice("switches")
     public override void Look(RaceState race)
     {
         if (race.Cockpit.Forgotten == InCarControl.Count || !IsRacing(race)) Drop();
-        else if (_told != race.Cockpit.Forgotten) Want(race, "cockpit.forgotten", 90);
+        else if (_told != race.Cockpit.Forgotten) Want(race, "cockpit.forgotten", AsLongAsTrue);
     }
 
     private InCarControl _told = InCarControl.Count;
@@ -306,12 +306,12 @@ internal sealed class CheckNotice() : Notice("checks")
         }
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
-        if (!_fuel && IsShort(race)) Want(race, "check.fuel", 120);
+        if (!_fuel && IsShort(race)) Want(race, "check.fuel", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
-            if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", 120);
+            if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
     }
 

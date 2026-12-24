@@ -187,37 +187,50 @@ internal sealed class GarageNotice() : Notice("notes")
 
 /// <summary>
 /// The settings for the next stop: put on the card one lap before, and said once, because nothing is set until the driver has pressed.
-/// Where the game takes no such orders he hears the numbers.
+/// Then he hears whether the game has taken it. Where the game takes no such orders he hears the numbers.
 /// </summary>
 internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts) : Notice("stops")
 {
     private const float WorthChanging = 2;
     private PitOrder? _order;
-    private int _toldFor;
+    private PitDeskState _state;
+    /// <summary>For which stop he has said it, and for which one the driver has said no. By the stops before it.</summary>
+    private int _toldFor, _refusedFor;
 
     public override double Every => 1;
     public override bool Counts => false;
     public override bool AnyWords => false;
     public override bool MayBeSilenced(Remark remark) => false;
 
-    public override void Reset() => (_order, _toldFor) = (null, -1);
+    public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
+
+    /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
+    public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
 
     public override void Look(RaceState race)
     {
+        if (pits.State != _state)
+        {
+            _state = pits.State;
+            if (_state == PitDeskState.Set) Want(race, "pit.set", 15, urgency: 1);
+            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 30, urgency: 1);
+        }
+        if (Waits is { Call: "pit.set" or "pit.failed" }) return;
         if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
         {
             Drop();
             _order = null;
             return;
         }
-        var isNews = _toldFor != race.Pits[race.Me].Stops.Length;
+        var stop = race.Pits[race.Me].Stops.Length;
+        var isNews = _toldFor != stop;
         if (!pits.Supported)
         {
             if (isNews) Want(race, "pit.tell", 100);
             return;
         }
         var order = OrderFor(race, next);
-        if (IsSet(race, order)) Drop();
+        if (IsSet(race, order) || _refusedFor == stop) Drop();
         else if (pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
         {
             _order = order;
@@ -249,5 +262,5 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             && (order.TyreIndex is not { } tyre || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
     }
 
-    protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].Stops.Length;
+    protected override void Over(RaceState race, Remark remark) => _toldFor = remark.Call is "pit.ask" or "pit.tell" ? race.Pits[race.Me].Stops.Length : _toldFor;
 }
