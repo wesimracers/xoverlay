@@ -1,6 +1,5 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
-using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 
 namespace Wsr.Core.Ui.Pages;
@@ -24,9 +23,7 @@ public sealed class QuietPage : Page
             changed |= ui.Toggle("Keep other programs quiet", ref settings.On);
             if (settings.On)
             {
-                var screens = app.Service<IDesktop>().Screens;
-                changed |= ui.Toggle("Take pop-up windows away", ref settings.CatchPopups, screens.Count > 1 ? "" : "Hides them until you stop.");
-                if (settings.CatchPopups && screens.Count > 1) changed |= DrawTarget(ui, settings, screens);
+                changed |= ui.Toggle("Take pop-up windows away", ref settings.CatchPopups, "Moves them to another monitor, or hides them when there is only one.");
                 changed |= ui.Toggle("Give the keyboard back to the game", ref settings.ReturnFocus, "When another program takes it without your doing.");
                 changed |= ui.Toggle("Nobody may come to the front", ref settings.BlockAll, "Not even the programs you allowed below.");
             }
@@ -41,21 +38,6 @@ public sealed class QuietPage : Page
         }
         if (changed) app.Save(ui.SameStep);
     }
-
-    /// <summary>Where caught windows go. A monitor that is not connected now counts as any other one.</summary>
-    private static bool DrawTarget(Ui ui, ShieldSettings settings, IReadOnlyList<Screen> screens)
-    {
-        const string hide = "hide";
-        List<(string, string)> places = [("", "To another monitor"), .. screens.Skip(1).Select(screen => (screen.Id, $"{Side(screen.Area, screens[0].Area)}, {screen.Area.Width} x {screen.Area.Height}")), (hide, "Hidden until you stop")];
-        var target = !settings.MovePopupsToOtherMonitor ? hide : places.Exists(place => place.Item1 == settings.OtherMonitor) ? settings.OtherMonitor : "";
-        if (!ui.Choice("Where they go", ref target, places)) return false;
-        (settings.MovePopupsToOtherMonitor, settings.OtherMonitor) = (target != hide, target == hide ? "" : target);
-        return true;
-    }
-
-    /// <summary>Where a monitor stands, seen from the one with the game.</summary>
-    private static string Side(Box monitor, Box game) =>
-        monitor.X >= game.Right ? "To the right one" : monitor.Right <= game.X ? "To the left one" : monitor.Y < game.Y ? "To the upper one" : "To the lower one";
 
     private static void DrawInterruptions(Ui ui, IAppModel app, ShieldSettings settings, ref bool changed)
     {

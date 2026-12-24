@@ -22,7 +22,7 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 internal sealed class OverlayHost : IDisposable
 {
     private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
-    private const double BudgetSeconds = 0.0015, OutOfTheCar = 2;
+    private const double BudgetSeconds = 0.0015;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
@@ -34,7 +34,7 @@ internal sealed class OverlayHost : IDisposable
     private (long Info, SessionKind Session) _laidOut;
     private OverlayContext? _sample;
     private int _first;
-    private double _nextCost, _drove = double.NegativeInfinity;
+    private double _nextCost;
     private bool _editing;
     private string _arranged = "";
 
@@ -120,18 +120,14 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>
-    /// The game, the session, the car, the classes and whether the driver sits in it decide which layout is used and how large
-    /// overlays are. A window that changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// The game, the session, the car and the classes decide which layout is used and how large tables are. A window that
+    /// changes its size costs the game a frame, so this waits until the car stands or nobody drives.
     /// </summary>
-    private void FollowSession(double clock)
+    private void FollowSession()
     {
-        var (race, player) = (Context.Race, Context.Race.Frame.Player);
-        // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
-        if (player.Driving || player.Speed >= 1) _drove = clock;
-        var garage = clock - _drove > OutOfTheCar;
-        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage) || (player.Driving && !(player.Speed < 1))) return;
+        var race = Context.Race;
+        if (_laidOut == (race.Info.Version, race.Session.Kind) || (race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
         if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
-        Context.Garage = garage;
         LayOut();
     }
 
@@ -140,7 +136,7 @@ internal sealed class OverlayHost : IDisposable
         var step = (long)(clock * StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
-        FollowSession(clock);
+        FollowSession();
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < _items.Count; i++)
         {
@@ -187,9 +183,7 @@ internal sealed class OverlayHost : IDisposable
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
-            var shown = _editing && Context.Race.Me < 0 && _sample is { } sample ? sample : Context;
-            shown.Garage = Context.Garage;
-            item.Overlay.Compose(shown, item.Style, now);
+            item.Overlay.Compose(_editing && Context.Race.Me < 0 && _sample is { } sample ? sample : Context, item.Style, now);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
@@ -221,8 +215,6 @@ internal sealed class OverlayHost : IDisposable
     {
         var theme = item.Style.Theme;
         list.Stroke(new Box(0, 0, list.Width, list.Height), theme.Caution, 2);
-        // Lower than its own name, as the RPM bar: half a name says less than none.
-        if (list.Height < item.Style.HeaderHeight) return;
         var width = (int)item.Style.Label.Measure(item.Overlay.Spec.Title) + (2 * item.Style.Unit);
         var tag = new Box(0, 0, Math.Min(width, list.Width), item.Style.HeaderHeight);
         list.Fill(tag, theme.Caution);
