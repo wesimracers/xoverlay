@@ -235,6 +235,31 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         Assert.Equal(-1, _line.Sound.AsSpan(sound.Length).IndexOfAnyExcept((byte)0));
     }
 
+    [Fact]
+    public async Task On_a_slow_connection_the_question_waits_until_the_last_word_has_left_the_PC()
+    {
+        Start();
+        await Connect();
+        await _talk.BeginListenAsync(TimeSpan.Zero, default);
+        await Pass(1, talking: true);
+        await _line.Hears("box this");
+        var jam = _line.Jam = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        for (var t = 0.0; t < 0.5; t += Step)
+        {
+            _talk.Send(Tone(Step, 7000));
+            _clock.Advance(Step);
+        }
+        await _talk.EndListenAsync(true, default);
+        _clock.Advance(3);
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveQuestion);
+        _line.Jam = null;
+        jam.SetResult();
+        await _line.Hears(" lap");
+        while ((await Next<LiveHeard>()).Text != "box this lap") { }
+        await Pass(1);
+        Assert.Equal("box this lap", (await Next<LiveQuestion>()).Text);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(5)]
