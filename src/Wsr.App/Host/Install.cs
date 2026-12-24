@@ -126,9 +126,12 @@ internal sealed unsafe class Installation(string folder, string name)
         File.Delete(Link);
         Registry.CurrentUser.DeleteSubKey(Apps + name, throwOnMissingSubKey: false);
         if (!Directory.Exists(folder)) return;
-        new ProgramFile(Program).CleanUp(keepPrevious: false);
-        // A running program cannot delete itself, but it can move. Windows tidies up that folder by itself.
-        if (File.Exists(Program)) File.Move(Program, Path.Combine(Path.GetTempPath(), $"wesimracers-removed-{Guid.NewGuid():N}.exe"));
+        var file = new ProgramFile(Program);
+        file.CleanUp();
+        File.Delete(file.Previous);
+        // A running program cannot delete itself, but it can move on its own drive. Windows tidies up that folder by itself.
+        var bin = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp")).FullName;
+        if (File.Exists(Program)) File.Move(Program, Path.Combine(bin, $"wesimracers-removed-{Guid.NewGuid():N}.exe"));
         // Whatever else lies there was not made by us.
         if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
@@ -174,17 +177,18 @@ internal static class Setup
         try
         {
             Installation.Usual.Remove();
-            if (deleteData && Directory.Exists(own))
+            if (deleteData)
             {
-                if (DataPlace.Load(own).SharedFolder is { Length: > 0 } shared) DataHome.Leave(shared);
-                Directory.Delete(own, recursive: true);
+                if (DataHome.People(DataHome.Shared) is not null) Folders.Leave(DataHome.Shared, DataHome.Me);
+                // The app that has just ended may still hold its log for a moment.
+                if (Directory.Exists(own)) SafeFile.Patiently(() => Directory.Delete(own, recursive: true));
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return Failed(silent, $"Not everything could be removed. {error.Message}");
         }
-        if (!silent) User32.MessageBox(0, deleteData ? "wesimracers and its data are removed." : $"wesimracers is removed. Your data is still in\n{own}", "Remove wesimracers", Message);
+        if (!silent) User32.MessageBox(0, deleteData ? "wesimracers and its data are removed." : "wesimracers is removed. Your data is still on this PC.", "Remove wesimracers", Message);
         return 0;
     }
 
