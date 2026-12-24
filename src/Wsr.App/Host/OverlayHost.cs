@@ -113,7 +113,7 @@ internal sealed class OverlayHost : IDisposable
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Overlay.Measure(Context, item.Style);
-            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Max(4, height));
+            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
