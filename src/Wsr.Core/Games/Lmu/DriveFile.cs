@@ -62,8 +62,6 @@ internal sealed class DriveFile : IDisposable
     public string Track => About("TrackLayout");
     /// <summary>Team, season and number, not the car: "Iron Dames 2025 #85:LM".</summary>
     public string Entry => About("CarName");
-    /// <summary>"Hyper", "LMP2", "GT3", as in the running game.</summary>
-    public string Class => About("CarClass");
     public string Setup => About("CarSetup");
 
     public SessionKind Kind => About("SessionType") switch
