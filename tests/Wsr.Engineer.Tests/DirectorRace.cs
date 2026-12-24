@@ -71,8 +71,10 @@ internal sealed class DirectorRace
     /// <summary>After the engineer has looked.</summary>
     public Action<RaceState>? Then { get; set; }
 
-    public DirectorRace Run(double seconds, double step = 0.1)
+    /// <param name="step">Seconds between two looks. Left out: ten per second, in a long wait four.</param>
+    public DirectorRace Run(double seconds, double step = 0)
     {
+        if (step == 0) step = seconds > 100 ? 0.25 : 0.1;
         _simulator.RunUntil(_simulator.Time + seconds, step, _frame, frame =>
         {
             if (Alone) frame.Player.Beside = SideBySide.Clear;
