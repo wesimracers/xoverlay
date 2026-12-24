@@ -62,6 +62,9 @@ internal sealed partial class Blocks
         ["bill"] = static (blocks, _, _, in subject) => blocks.BillAfterTheFlag(subject.Car),
         ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
+        [AgainstTarget] = static (blocks, _, _, in _) => blocks.WholeLap(),
+        [InCorner] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 0),
+        [InCorner + "_2"] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 1),
         ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
@@ -484,7 +487,7 @@ internal sealed partial class Blocks
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
         if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
         if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
-        if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyreWord(stop.Tyres) ?? "keep");
+        if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
     }
 
     /// <summary>The letter of the plan we follow. Its laps have moved since the race began, its idea has not.</summary>

@@ -23,6 +23,9 @@ public static class SampleFacts
         ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
     ];
 
+    /// <summary>What a corner costs: nobody loses four seconds there.</summary>
+    private static readonly float[] LostInCorner = [0.3f, 0.1f, 0.5f, 1.2f, 0.2f, 0.7f];
+
     private static readonly (string Ending, string[] Values)[] Texts =
     [
         (".car", ["63", "7", "007", "827", "160", "21"]), (".name", ["A. Moreau", "Jo Ruiz", "K. Weber", "Ana Lima", "T. Berg", "S. Novak"]), (".class", ["GT3", "GTP", "LMP2", "Hypercar", "GT4", "LMP3"]),
@@ -30,7 +33,7 @@ public static class SampleFacts
         ("penalty.kind", ["drive_through", "stop_and_go", "time", "drive_through", "stop_and_go", "time"]),
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
-        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
+        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
     ];
 
     private static readonly Place[] Places =
@@ -55,7 +58,8 @@ public static class SampleFacts
             sheet.Block(name[..dot]);
             if (Numbers.FirstOrDefault(number => name.EndsWith(number.Ending, StringComparison.Ordinal)) is { Ending: { } ending } known && text is not "yes")
             {
-                var value = text is null ? known.Values[set % Sets] : float.Parse(text);
+                var values = known.Kind == FactKind.Seconds && name.Contains("corner", StringComparison.Ordinal) ? LostInCorner : known.Values;
+                var value = text is null ? values[set % Sets] : float.Parse(text);
                 var bare = ending[0] == '_' && known.Kind is not (FactKind.LapNumber or FactKind.LapTime) ? key[..^ending.Length] : key;
                 if (text is null && known.Kind == FactKind.Laps && (name.EndsWith("used_laps", StringComparison.Ordinal) || name.StartsWith("order", StringComparison.Ordinal))) value = MathF.Ceiling(value);
                 sheet.Add(bare, value, known.Kind, known.Kind is FactKind.LitresPerLap or FactKind.SecondsPerLap ? 2 : 1);

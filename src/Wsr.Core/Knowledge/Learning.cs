@@ -154,7 +154,7 @@ public sealed class Learning
         {
             var today = _time.GetLocalNow();
             // iRacing's versions are dates.
-            var drive = new LearningDrive(_knowledge, _cars, sim, mostFuel, sim == Sim.IRacing ? $"{today:yyyy.MM.dd}" : "");
+            var drive = new LearningDrive(_knowledge, _cars, sim, mostFuel, sim == Sim.IRacing ? $"{today:yyyy.MM.dd}" : "", today);
             var known = new List<(RecordedRun Run, long Session)>();
             foreach (var (run, began) in runs)
                 known.Add((run, known is [.., var last] && Math.Abs(began.ToUnixTimeSeconds() - last.Session) <= SameSession ? last.Session : began.ToUnixTimeSeconds()));

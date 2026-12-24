@@ -17,8 +17,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 {
     /// <summary>The newest recordings, of which the first facts are read, and those among them that are looked at to their end because they may be the one.</summary>
     private const int MostFiles = 30, MostLooks = 5;
-    /// <summary>Seconds. Older recordings are not looked at, and one that was tried before must have grown by so much since. Who begins empty so early has lost nothing.</summary>
-    private const double Oldest = 6 * 3600, LeastGrowth = 60, Early = 60;
+    /// <summary>Seconds. Older recordings are not looked at, of longer ones only the end counts, and one that was tried before must have grown by so much since. Who begins empty so early has lost nothing.</summary>
+    private const double Oldest = 6 * 3600, Longest = 6 * 3600, LeastGrowth = 60, Early = 60;
     /// <summary>Seconds to find the recording, to wait for what is worked out in the background, and to take all of it in.</summary>
     private const double PatienceToFind = 8, PatienceToThink = 8, PatienceToFeed = 20;
     /// <summary>Seconds. The last part goes in frame by frame. What was before does not need so many: LMU itself measures its cars five times a second.</summary>
@@ -70,9 +70,6 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 
     /// <summary>The race state is where it was. The recording says when the session was first seen.</summary>
     public Action<RaceState, RecordingAbout>? Done { get; set; }
-
-    /// <summary>Seconds. Of a session that is longer only so much of its end is taken up. Shorter in a test.</summary>
-    internal double Longest { get; set; } = 6 * 3600;
 
     private string Tried => Path.Combine(recorder.Folder, "taken-up.txt");
     private string LeftOver => Path.Combine(recorder.Folder, "left-over.txt");
@@ -334,7 +331,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     }
 
     /// <summary>Chooses how much of a long recording is taken. True = only its end.</summary>
-    private bool Prepare(ReplayReader replay, FileInfo file)
+    private static bool Prepare(ReplayReader replay, FileInfo file)
     {
         var isCut = replay.EndSessionTime - replay.NextSessionTime > Longest;
         if (isCut) replay.JumpTo(replay.EndSessionTime - Longest);

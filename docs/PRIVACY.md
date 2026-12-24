@@ -11,6 +11,7 @@
 | Your voice | The service that listens for you | Only while you hold the talk button |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
 | Your setup | The AI service you chose | Only when you talk about setups. Never a bought setup, unless you allow it |
+| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |

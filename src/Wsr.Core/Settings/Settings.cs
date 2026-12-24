@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 
 namespace Wsr.Core.Settings;
@@ -18,6 +19,12 @@ public sealed class AppSettings
     public RaceSettings Race = new();
     /// <summary>By overlay id. Missing = start values.</summary>
     public Dictionary<string, OverlaySettings> Overlays = [];
+    /// <summary>The game that the places in <see cref="Overlays"/> belong to: the first one that was played. None = none yet.</summary>
+    public Sim FirstGame;
+    /// <summary>The places in every other game, by overlay id. They begin as a copy; from then on nothing that is moved in one game moves in another one.</summary>
+    public Dictionary<Sim, Dictionary<string, OverlayPlace>> Places = [];
+    /// <summary>The driver wants the same places in all games.</summary>
+    public bool SamePlaces;
     public ButtonSettings Buttons = new();
     public EngineerSettings Engineer = new();
     public SetupLabSettings SetupLab = new();
@@ -32,7 +39,7 @@ public sealed class AppSettings
     public string FixedLayout = "";
 
     /// <summary>The layout for this moment, null = the normal one.</summary>
-    public LayoutSettings? LayoutFor(Model.Sim game, Model.SessionKind session, string carPath, string classCode)
+    public LayoutSettings? LayoutFor(Sim game, SessionKind session, string carPath, string classCode)
     {
         // A wheel button may still name one that was deleted.
         if (Layouts.Find(layout => layout.Name == FixedLayout) is { } byHand) return byHand;
@@ -44,11 +51,65 @@ public sealed class AppSettings
     }
 
     /// <summary>For reading, on any thread. Changes nothing. Overlays that arrive with an update stay off until the driver wants them.</summary>
-    public OverlaySettings Overlay(OverlaySpec spec, LayoutSettings? layout = null) =>
-        layout?.Overlays.GetValueOrDefault(spec.Id) ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
+    /// <param name="game">Whose places it shall have. None = those of the first one.</param>
+    public OverlaySettings Overlay(OverlaySpec spec, LayoutSettings? layout = null, Sim game = Sim.None)
+    {
+        if (layout?.Overlays.GetValueOrDefault(spec.Id) is { } own) return own;
+        var normal = Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
+        if (!HasOwnPlaces(game) || !Places[game].TryGetValue(spec.Id, out var place)) return normal;
+        var there = normal.Copy();
+        place.PutInto(there);
+        return there;
+    }
 
-    /// <summary>For changing: only on the master copy.</summary>
+    /// <summary>For changing: only on the master copy. Place, size and whether it is on are those of the first game, see <see cref="Change"/>.</summary>
     public OverlaySettings EditOverlay(OverlaySpec spec) => Overlays.GetValueOrDefault(spec.Id) ?? (Overlays[spec.Id] = Overlay(spec));
+
+    // ---- places in several games ----
+
+    public bool HasOwnPlaces(Sim game) => !SamePlaces && Places.ContainsKey(game);
+
+    /// <summary>A game is played. The first one has the places as they are, every other one begins with a copy of them. True when that is news.</summary>
+    public bool Meet(Sim game)
+    {
+        if (game == Sim.None || game == FirstGame || Places.ContainsKey(game)) return false;
+        if (FirstGame == Sim.None) FirstGame = game;
+        else Places[game] = Overlays.ToDictionary(overlay => overlay.Key, overlay => OverlayPlace.Of(overlay.Value));
+        return true;
+    }
+
+    /// <summary>The places that come now were made for this game: an old setup is taken over.</summary>
+    public void BeginWith(Sim game)
+    {
+        if (FirstGame != Sim.None && FirstGame != game) Places[FirstGame] = Overlays.ToDictionary(overlay => overlay.Key, overlay => OverlayPlace.Of(overlay.Value));
+        Places.Remove(game);
+        FirstGame = game;
+    }
+
+    /// <summary>Changes an overlay, only on the master copy: where it is, its size and whether it is on for this game, everything else for all of them.</summary>
+    public void Change(OverlaySpec spec, Sim game, Action<OverlaySettings> change)
+    {
+        var normal = EditOverlay(spec);
+        if (!HasOwnPlaces(game))
+        {
+            change(normal);
+            return;
+        }
+        var (here, first) = (Overlay(spec, null, game).Copy(), OverlayPlace.Of(normal));
+        change(here);
+        Places[game][spec.Id] = OverlayPlace.Of(here);
+        first.PutInto(here);
+        here.Placed = normal.Placed;
+        Overlays[spec.Id] = here;
+    }
+
+    /// <summary>On or off in all games at once.</summary>
+    public void Switch(OverlaySpec spec, bool on)
+    {
+        EditOverlay(spec).On = on;
+        foreach (var places in Places.Values)
+            if (places.TryGetValue(spec.Id, out var place)) place.On = on;
+    }
 
     public AppSettings Copy() => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(this, SettingsJson.Default.AppSettings), SettingsJson.Default.AppSettings)!;
 }
@@ -156,6 +217,20 @@ public sealed class OverlaySettings
         }
         return result;
     }
+}
+
+/// <summary>Where an overlay is in one game, how large, and whether it is on. Drivers have other windows in every game; everything else about an overlay is the same in all.</summary>
+public sealed class OverlayPlace
+{
+    public bool On;
+    public string Monitor = "";
+    public Anchor Anchor;
+    public int X, Y, Width, Height;
+
+    public static OverlayPlace Of(OverlaySettings from) => new() { On = from.On, Monitor = from.Monitor, Anchor = from.Anchor, X = from.X, Y = from.Y, Width = from.Width, Height = from.Height };
+
+    public void PutInto(OverlaySettings settings) =>
+        (settings.On, settings.Placed, settings.Monitor, settings.Anchor, settings.X, settings.Y, settings.Width, settings.Height) = (On, true, Monitor, Anchor, X, Y, Width, Height);
 }
 
 /// <summary>Reads and writes the settings file. Comments and trailing commas are accepted, because people edit it by hand.</summary>

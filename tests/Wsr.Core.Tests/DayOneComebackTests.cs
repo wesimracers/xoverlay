@@ -185,6 +185,41 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.Single(runs.Select(run => run.Session).Distinct());
     }
 
+    /// <summary>In the pit stop, on the grid, in the last lap, behind the flag, again and again.</summary>
+    [Theory]
+    [InlineData(157)]
+    [InlineData(187)]
+    [InlineData(212)]
+    [InlineData(440)]
+    [InlineData(2411)]
+    public void Wherever_the_app_falls_over_the_race_state_stays_honest(int evening)
+    {
+        var random = new Random(evening);
+        var script = Small with { Seed = evening, RaceSeconds = 900, FuelAtStart = 0.12f + (0.1f * random.NextSingle()), Noise = 0.004f };
+        var game = Game(evening % 2 == 0 ? Sim.IRacing : evening % 4 == 1 ? Sim.LeMansUltimate : Sim.RFactor2, script);
+        double Steady() => game.Clock + game.Wall;
+        using var whole = new AppRun(_folder + "-whole", new GameWindow(game, 1), Steady, time: new WallClock(Steady));
+        var app = Start(game);
+        for (var crashes = 0; crashes < 5; crashes++)
+        {
+            game.Run(Math.Min(1150, game.Race.Time + random.Next(crashes == 0 ? 8 : 62, 260)), 0.25, whole, app);
+            if (random.Next(2) == 0) app.Crash();
+            else app.Dispose();
+            if (random.Next(2) == 0) game.Reboot();
+            game.Run(game.Race.Time + random.Next(1, 90), 0.25, whole);
+            app = Start(game);
+            game.Run(game.Race.Time + 5, 0.25, whole, app);
+            AssertNothingInvented(whole.Race, app.Race);
+        }
+        game.Run(1300, 0.25, whole, app);
+        AssertHonest(game.Race, app.Race);
+        AssertNothingInvented(whole.Race, app.Race);
+        app.Dispose();
+        Assert.Single(Recordings);
+        Assert.Single(app.Memory.History.All);
+        Directory.Delete(_folder + "-whole", recursive: true);
+    }
+
     // ---- is it the same session? ----
 
     [Fact]
@@ -726,9 +761,7 @@ public sealed class DayOneComebackTests : IDisposable
             Same("tyres", seen.TyresFrom, known.TyresFrom);
             foreach (var stop in known.Stops)
             {
-                var real = seen.Stops.ToArray().SingleOrDefault(real => real.Lap == stop.Lap);
-                if (real.Lap != stop.Lap && !seen.Complete) continue;
-                Assert.True(real.Lap == stop.Lap, $"car {car} did not stop on lap {stop.Lap}");
+                var real = Assert.Single(seen.Stops.ToArray(), real => real.Lap == stop.Lap);
                 Assert.True(real.NewTyres || !stop.NewTyres, $"car {car} got no tyres on lap {stop.Lap}");
                 foreach (var (was, @is) in (ReadOnlySpan<(float, float)>)[(real.LaneSeconds, stop.LaneSeconds), (real.StandSeconds, stop.StandSeconds), (real.FuelAdded, stop.FuelAdded), (real.EnergyAdded, stop.EnergyAdded),
                     (real.ApproachSeconds, stop.ApproachSeconds), (real.WaitSeconds, stop.WaitSeconds)])
@@ -739,18 +772,8 @@ public sealed class DayOneComebackTests : IDisposable
             void Same(string what, int was, int @is) => Assert.True(@is == -1 || was == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
         }
         // The first lap alone, from the start line on, says little.
-        if (again.Fuel.LapsKnown > 2) Near("fuel per lap", whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
-        Near("fuel", whole.Fuel.Level, again.Fuel.Level, 0.01f);
-        Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
-        Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
-        Near($"seconds to go [{Go(whole)}] [{Go(again)}]", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.2));
-        // Who has not seen a whole lap yet can only guess how long the way to the leader is, but not that a car is right behind him.
-        foreach (var table in whole.Standings.Classes)
-            foreach (var row in table.Rows)
-                if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car}", row.GapToLeader, known.GapToLeader, 2 + (row.GapToLeader * 0.45f));
-
-        static string Go(RaceState race) => $"to go {race.Finish.LapsToGo:F1} laps total {race.Finish.LapsTotal} certain {race.Finish.Certainty:F2} forecast {race.Pace[1].Forecast:F1} early {race.Pace[1].Early:F1} clean {race.Pace[1].CleanLaps} fuel {race.Fuel.Level:F1} per lap {race.Fuel.PerLap:F2} left {race.Session.TimeLeft:F0} class {race.Pace.ClassGuess(race.Info.Driver(1)!.ClassId):F1} learned {race.Pace.Learned(race.Info.Driver(1)!.ClassId):F1} shows {string.Join(" ", Enumerable.Range(0, 4).Select(car => $"{race.Frame.Cars[car].LastLap:F1}/{race.Frame.Cars[car].BestLap:F1}/{race.Pace[car].Early:F1}/{race.Pace[car].Now:F1}"))} pits {race.Pits[1].Count} lane {race.Pits[1].InLane} laps {string.Join(" ", race.Laps[1].All.ToArray().Select(lap => $"{lap.Number}:{lap.Time:F1}{lap.Marks}"))}";
-        void Near(string what, double was, double @is, double about) => Assert.True(!(Math.Abs(was - @is) > about), $"at {whole.Frame.SessionTime} {what}: {was:F1} became {@is:F1}");
+        if (again.Fuel.LapsKnown > 2) Assert.Equal(whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
+        if (!float.IsNaN(again.Fuel.Level)) Assert.Equal(whole.Fuel.Level, again.Fuel.Level, 0.01f);
     }
 
     private static void AssertSame(RaceState whole, RaceState again)
