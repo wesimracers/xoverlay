@@ -38,13 +38,13 @@ internal static class ButtonsSheet
     }
 
     /// <param name="import">A config.json of InputForge to look at instead of the invented wheel.</param>
-    public static int Run(string folder, float scale, string import)
+    public static int Run(string folder, float scale, string import, int width)
     {
         Directory.CreateDirectory(folder);
         void Scene(string name, ButtonSettings buttons, Action<PageStage, Desk> act, int height = 860)
         {
             var desk = new Desk { Now = Plugged(buttons) };
-            var stage = new PageStage([new ButtonsPage(), new Stub("Home", Shapes.Gauge), new Stub("Overlays", Shapes.Eye), new Stub("Engineer", Shapes.Microphone), new Stub("Settings", Shapes.Gear)], new AppSettings { Buttons = buttons }, scale, height: height);
+            var stage = new PageStage([new ButtonsPage(), new Stub("Home", Shapes.Gauge), new Stub("Overlays", Shapes.Eye), new Stub("Engineer", Shapes.Microphone), new Stub("Settings", Shapes.Gear)], new AppSettings { Buttons = buttons }, scale, width, height);
             stage.Offer<IButtonDesk>(desk);
             stage.Draw();
             act(stage, desk);

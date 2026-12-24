@@ -45,13 +45,11 @@ public sealed partial class ButtonsPage
     {
         if (ProfileChooser.IsManual(profile)) return "Used when no other profile fits. A button can switch to it too.";
         var parts = new List<string>();
-        parts.Add($"in {GameName(profile.When.Game)}");
+        parts.Add($"in {ButtonWords.GameName(profile.When.Game, "every game")}");
         if (profile.When.Sessions.Count > 0) parts.Add($"only for {string.Join(" and ", SessionNames.Where(session => profile.When.Sessions.Contains(session.Kind)).Select(session => session.Title.ToLowerInvariant()))}");
         if (profile.When.Cars.Count > 0) parts.Add($"only with {string.Join(" or ", profile.When.Cars)}");
         return $"Switches on by itself {string.Join(", ", parts)}. Presses keys only while the game is in front.";
     }
-
-    private static string GameName(Sim game) => game switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => "every game" };
 
     private void AddProfile(ButtonProfile profile)
     {
@@ -76,7 +74,7 @@ public sealed partial class ButtonsPage
         using var scope = _ui.Scope(profile.Name);
         var (name, when, changed) = (profile.Name, profile.When, false);
         if (_ui.TextBox("Name", ref name, most: 40) && name.Trim().Length > 0) Rename(profile, FreeName(name.Trim(), profile));
-        changed |= _ui.Choice("Game", ref when.Game, [(Sim.None, ProfileChooser.IsManual(profile) ? "None, by hand only" : "Every game"), (Sim.IRacing, GameName(Sim.IRacing)), (Sim.LeMansUltimate, GameName(Sim.LeMansUltimate)), (Sim.RFactor2, GameName(Sim.RFactor2))], "The profile switches on by itself in this game.");
+        changed |= _ui.Choice("Game", ref when.Game, [(Sim.None, ProfileChooser.IsManual(profile) ? "None, by hand only" : "Every game"), .. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(game => (game, ButtonWords.GameName(game, "")))], "The profile switches on by itself in this game.");
         _ui.List.Text(_ui.Take(_ui.Px(28)), "Only in these sessions (none chosen = all)", _ui.Body, UiTheme.Strong);
         if (Chips("sessions", [.. SessionNames.Select(session => session.Title)], i => when.Sessions.Contains(SessionNames[i].Kind)) is >= 0 and var session)
         {
@@ -134,11 +132,11 @@ public sealed partial class ButtonsPage
 
     private void DrawControllers()
     {
-        var present = _now.Controllers;
-        var fresh = present.Where(controller => !controller.Known).ToArray();
+        var fresh = _now.Controllers.Where(controller => !controller.Known).ToArray();
         if (Settings.Devices.Count + fresh.Length == 0 || _ui.Filter.Length > 0) return;
         using var card = _ui.Card("Controllers");
-        for (var i = 0; i < Settings.Devices.Count; i++) DrawController(Settings.Devices[i], present.Any(controller => controller.Known && controller.Entry.Id == Settings.Devices[i].Id));
+        foreach (var device in Settings.Devices.ToArray()) DrawController(device, IsConnected(device));
+        if (!Settings.Devices.TrueForAll(IsConnected)) _ui.Paragraph("In another USB port now, or a new one in its place? Choose Find it, then press a button on it.", UiTheme.Soft, _ui.Small);
         foreach (var controller in fresh)
         {
             var row = _ui.Take(_ui.Px(40));
@@ -147,6 +145,8 @@ public sealed partial class ButtonsPage
             _ui.List.Text(row, "not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
         }
     }
+
+    private bool IsConnected(InputDevice device) => _now.Controllers.Any(controller => controller.Known && controller.Entry.Id == device.Id);
 
     private bool IsLit(string device) => _now.Lit.Any(input => input.Kind == InputKind.Controller && input.Device == device);
 
@@ -185,7 +185,7 @@ public sealed partial class ButtonsPage
                 _app.Save();
             }
         }
-        _ui.List.Text(info with { Width = info.Width - width - _ui.Px(12) }, asked ? "Press any button on it now." : "Not connected. In another USB port now, or replaced by a new one? Choose Find it.", _ui.Small, asked ? UiTheme.Accent : used > 0 ? UiTheme.Warn : UiTheme.Soft);
+        _ui.List.Text(info with { Width = info.Width - width - _ui.Px(12) }, asked ? "Press any button on it now." : "Not connected", _ui.Small, asked ? UiTheme.Accent : used > 0 ? UiTheme.Warn : UiTheme.Soft);
     }
 
     // ---- the rest ----
