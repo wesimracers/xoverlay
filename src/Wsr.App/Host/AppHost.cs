@@ -216,6 +216,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             service.Check();
             var state = service.State;
+            if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }

@@ -18,8 +18,6 @@ namespace Wsr.Core.Tests;
 public sealed class DayOneLearningTests : IDisposable
 {
     private static readonly DateTimeOffset Installed = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero);
-    /// <summary>A lap of about 45 seconds.</summary>
-    private static readonly DemoTrack Park = new("Little Park", 2600, new Bend(0.12f, 100, -95), new Bend(0.3f, 90, 60), new Bend(0.42f, 80, -80), new Bend(0.6f, 140, -160), new Bend(0.82f, 110, -85));
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-dayone").FullName;
     private readonly Shelf _shelf = new();
     private DateTimeOffset _now = Installed;
@@ -315,40 +313,16 @@ public sealed class DayOneLearningTests : IDisposable
         public void Dispose() => _jobs.CompleteAdding();
     }
 
-    private static DemoScript Script(int seed = 1) => new() { Track = Park, Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0.002f, Seed = seed };
+    private static DemoScript Script() => OldDrive.Script(1);
 
-    private static RaceInfo Facts(RaceSimulator race, string build = "2026.12.16.02") =>
-        race.Info with { GameBuild = build, Track = race.Info.Track with { Key = "iracing-900" }, Sessions = [new(0, SessionKind.Practice, "PRACTICE", 3600, -1), new(1, SessionKind.Race, "RACE", 3600, -1)] };
+    private static RaceInfo Facts(RaceSimulator race) => OldDrive.Facts(race);
 
     /// <summary>Drives, writes the file, and lets a race state watch the same laps.</summary>
     private void Write(string name, int laps, IKnowledge live, DateTimeOffset at, string build = "2026.12.16.02", int seed = 1, int session = 0)
     {
-        var (race, frame) = (new RaceSimulator(Script(seed)), new Frame());
-        var game = new FakeIRacing(1, "Lat", "Lon", "LFodometer") { LapMetres = Park.Length };
-        race.Step(1 / 60.0, frame);
-        var info = Facts(race, build);
-        using var file = new FakeIbt(Path.Combine(_folder, name), game, FakeIRacing.Describe(info, frame, 0, session: session).Replace("2026.12.16.02", build, StringComparison.Ordinal), at);
         var watching = new RaceState(live);
-        // He sat in the car for a while: in the first seconds nothing counts.
-        var begin = (Session: frame.SessionTime, Seen: frame.PlayerCar.SeenAt);
-        for (var early = 8.0; early > 0; early -= 0.1)
-        {
-            (frame.SessionTime, frame.PlayerCar.SeenAt, frame.Clock) = (begin.Session - early, begin.Seen - early, begin.Session - early);
-            watching.Update(frame, info);
-        }
-        while (race.Distance(0) < laps + 0.4)
-        {
-            race.Step(1 / 60.0, frame);
-            (frame.SessionIndex, frame.Clock) = (session, frame.SessionTime);
-            game.Take(frame);
-            var (x, y) = race.PointAt(frame.PlayerCar.LapFraction);
-            game.Set("Lat", 50 + (y / 111_229));
-            game.Set("Lon", 8 + (x / 71_696));
-            file.Add();
-            watching.Update(frame, info);
-        }
+        OldDrive.Write(Path.Combine(_folder, name), laps, at, build, seed, session, watching.Update);
         watching.End();
-        file.Finish();
     }
 
     /// <summary>What the running game would have shown on that drive.</summary>
@@ -361,7 +335,7 @@ public sealed class DayOneLearningTests : IDisposable
         var (fuel, turning, heading, laps, times, pits) = (drive.Find("Fuel Level")!, drive.Find("Test Turning")!, drive.Find("Test Heading")!, drive.Changes("Lap"), drive.Changes("Lap Time"), drive.Changes("In Pits"));
         var info = new RaceInfo
         {
-            Sim = Sim.LeMansUltimate, Version = 1, SessionId = 9, GameBuild = "1.5.0.2", Track = new TrackInfo { Key = track, Name = "Little Park", LengthMetres = Park.Length }, PlayerCar = new PlayerCarInfo { Path = car, Name = car },
+            Sim = Sim.LeMansUltimate, Version = 1, SessionId = 9, GameBuild = "1.5.0.2", Track = new TrackInfo { Key = track, Name = "Little Park", LengthMetres = OldDrive.Park.Length }, PlayerCar = new PlayerCarInfo { Path = car, Name = car },
             Sessions = [new(0, SessionKind.Practice, "Practice", 7200, -1)], Drivers = [new DriverEntry { CarIndex = 0, EntryId = 1, ClassId = 1, ClassName = "GT3", CarPath = car }],
         };
         // Its distance comes ten times a second.
@@ -372,7 +346,7 @@ public sealed class DayOneLearningTests : IDisposable
             (frame.Sim, frame.SessionId, frame.SessionIndex, frame.Phase, frame.PlayerIndex, frame.CarCount, frame.SessionTime, frame.Clock) = (Sim.LeMansUltimate, 9, 0, SessionPhase.Racing, 0, 1, time, time);
             ref var me = ref frame.Cars[0];
             var (player, done) = (frame.Player, (int)laps.Last(change => change.At <= time).Value);
-            (me.SeenAt, me.LapFraction, me.Spot, me.LapsCompleted, me.Lap, me.Tyre) = (time, (float)Math.Clamp(place[tick] / Park.Length, 0, 0.9999999), TrackSpot.OnTrack, done, done + 1, 'M');
+            (me.SeenAt, me.LapFraction, me.Spot, me.LapsCompleted, me.Lap, me.Tyre) = (time, (float)Math.Clamp(place[tick] / OldDrive.Park.Length, 0, 0.9999999), TrackSpot.OnTrack, done, done + 1, 'M');
             me.LastLap = times.Last(change => change.At <= time).Value is > 0 and var last ? (float)last : float.NaN;
             me.OnPitRoad = pits.Last(change => change.At <= time).Value > 0;
             (me.X, me.Z, me.Speed) = ((float)(east[tick] * 55_660), (float)((north[tick] - 60) * 111_320), (float)(speed[tick] / 3.6));
