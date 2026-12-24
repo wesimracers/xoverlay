@@ -116,15 +116,15 @@ public sealed class LmuPage(IWeb web, Func<double> now)
             var hasPlan = _plans[part < 0 ? Race : part] is not null;
             _state = (hasPlan, _stops is not null) switch
             {
-                (true, true) => $"Rain forecast and pit stop times read at {DateTime.Now:HH:mm}.",
-                (true, false) => $"Rain forecast read at {DateTime.Now:HH:mm}.",
-                (false, true) => $"Pit stop times read at {DateTime.Now:HH:mm}. LMU gave no rain forecast.",
-                _ => "LMU gave no rain forecast and no pit stop times.",
+                (true, true) => $"Forecast and pit times read at {DateTime.Now:HH:mm}.",
+                (true, false) => $"Forecast read at {DateTime.Now:HH:mm}, no pit times.",
+                (false, true) => $"Pit times read at {DateTime.Now:HH:mm}, no forecast.",
+                _ => "LMU gave no forecast and no pit times.",
             };
         }
         if (_slow < SlowAnswersAllowed) return;
         Log.Warn("LMU's page answers too slowly and is left alone until the next start");
-        _state = "LMU was slow to answer twice, so it is not asked again until wesimracers starts anew.";
+        _state = "LMU was too slow. Off until the next start.";
     }
 
     /// <param name="Seconds">How long the page took.</param>
@@ -178,7 +178,8 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     {
         return Get(root, "weatherForecast") is { } forecast && Get(forecast, "nodes") is { } nodes ? Collect(i => (At("RainChance", i), At("Sky", i), At("Temperature", i))) : null;
 
-        double At(string name, int i) => Get(nodes, name) is { ValueKind: JsonValueKind.Array } column && i < column.GetArrayLength() && column[i].ValueKind == JsonValueKind.Number ? column[i].GetDouble() : double.NaN;
+        double At(string name, int i) =>
+            Get(nodes, name) is { ValueKind: JsonValueKind.Array } column && i < column.GetArrayLength() && column[i].ValueKind == JsonValueKind.Number ? column[i].GetDouble() : double.NaN;
     }
 
     /// <summary>All five points must make sense, or there is no plan. The temperature is only asked to be sure that these are weather numbers.</summary>

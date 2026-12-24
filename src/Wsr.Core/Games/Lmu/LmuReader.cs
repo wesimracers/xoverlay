@@ -17,8 +17,8 @@ public sealed class LmuReader : EngineReader
     public const string MemoryName = "LMU_Data", GateName = "LMU_SharedMemoryLockData";
 
     // Where the tables lie in the block.
-    private const int Size = 324_824, Version = 64 /* int */, UserFolder = 332 /* text 260 */, SessionStart = 1632, TextLength = 2184 /* int */, TimingStart = 2192, TextStart = 62_928, TextBytes = 65_536;
-    private const int InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
+    private const int Size = 324_824, Version = 64 /* int */, UserFolder = 332 /* text 260 */, SessionStart = 1632, TextLength = 2184 /* int */, TimingStart = 2192;
+    private const int TextStart = 62_928, TextBytes = 65_536, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
     private const int Attempts = 3;
     private const double LookEverySeconds = 1, SilentSeconds = 60, StuckSeconds = 1;
     private readonly IGameMemory _memory, _gate;
@@ -207,7 +207,11 @@ public sealed class LmuReader : EngineReader
         return info with
         {
             // The game has no caution for the whole track; the makers' own guide says so.
-            Rules = new EventRules { FixedSetup = Raw.Flag(session, SessionAt.FixedSetup), TrackLimitAt = steps == 0 || session[SessionAt.StepsPerPenalty] == 0 ? float.NaN : session[SessionAt.StepsPerPenalty] / (float)steps },
+            Rules = new EventRules
+            {
+                FixedSetup = Raw.Flag(session, SessionAt.FixedSetup),
+                TrackLimitAt = steps == 0 || session[SessionAt.StepsPerPenalty] == 0 ? float.NaN : session[SessionAt.StepsPerPenalty] / (float)steps,
+            },
             PlayerCar = info.PlayerCar with { Wheelbase = _library?.Find(info.PlayerCar.Path)?.Wheelbase ?? float.NaN },
             Setup = _setup.Sheet, Forecast = _forecast, PitTimes = _page?.Stops,
         };

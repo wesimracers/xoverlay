@@ -22,8 +22,9 @@ internal sealed class DriveFile : IDisposable
         (_stream, _file) = (stream, new DuckFile(stream));
         foreach (var (key, value) in _file.Texts("metadata", "key").Zip(_file.Texts("metadata", "value")))
             if (key is not ("DriverName" or "SteamID")) _about[key] = value;
-        if (_file.Column("channelsList", "frequency") is { } rates)
-            foreach (var ((name, unit), i) in _file.Texts("channelsList", "channelName").Zip(_file.Texts("channelsList", "unit")).Select((channel, i) => (channel, i))) _signals[name] = (rates[i], unit);
+        var (names, units) = (_file.Texts("channelsList", "channelName"), _file.Texts("channelsList", "unit"));
+        if (_file.Column("channelsList", "frequency") is { } rates && rates.Rows == names.Count && units.Count == names.Count)
+            for (var i = 0; i < names.Count; i++) _signals[names[i]] = (rates[i], units[i]);
         _clock = _file.Column(Clock) is { Rows: > 0 } clock && RateOf(Clock) > 0 ? clock : throw new InvalidDataException("The recording has no clock.");
         At = DateTimeOffset.TryParseExact(About("RecordingTime"), "yyyy-MM-ddTHH_mm_ssZ", null, DateTimeStyles.AssumeUniversal, out var at) ? at : File.GetLastWriteTimeUtc(stream.Name);
     }
@@ -65,7 +66,8 @@ internal sealed class DriveFile : IDisposable
 
     public SessionKind Kind => About("SessionType") switch
     {
-        ['P', ..] => SessionKind.Practice, ['Q', ..] => SessionKind.Qualifying, ['R', ..] => SessionKind.Race, ['W', ..] => SessionKind.WarmUp, ['T', ..] => SessionKind.Testing, _ => SessionKind.Unknown,
+        ['P', ..] => SessionKind.Practice, ['Q', ..] => SessionKind.Qualifying, ['R', ..] => SessionKind.Race,
+        ['W', ..] => SessionKind.WarmUp, ['T', ..] => SessionKind.Testing, _ => SessionKind.Unknown,
     };
 
     public long Ticks => _clock.Rows;

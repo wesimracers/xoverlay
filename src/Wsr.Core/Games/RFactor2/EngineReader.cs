@@ -299,7 +299,8 @@ public abstract partial class EngineReader : IGameReader
         if ((_phase == Green && Neutralised) || _phase == FullCourseYellow || (sbyte)_session[SessionAt.Yellow] is >= 1 and <= 5) flags |= TrackFlags.Caution;
         if (_blue) flags |= TrackFlags.Blue;
         // Only 1 is a yellow: 11 means clear, 2 and 3 come before the start and after the end. One behind us does not matter.
-        if (frame.HasPlayer && frame.PlayerCar.Sector is >= 0 and var here && (_session[SessionAt.SectorFlags + here] == 1 || _session[SessionAt.SectorFlags + ((here + 1) % 3)] == 1)) flags |= TrackFlags.Yellow;
+        if (frame.HasPlayer && frame.PlayerCar.Sector is >= 0 and var here && (_session[SessionAt.SectorFlags + here] == 1 || _session[SessionAt.SectorFlags + ((here + 1) % 3)] == 1))
+            flags |= TrackFlags.Yellow;
         return flags == TrackFlags.None && _phase == Green ? TrackFlags.Green : flags;
     }
 

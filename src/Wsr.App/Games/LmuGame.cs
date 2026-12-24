@@ -37,7 +37,7 @@ internal sealed class LmuGame : IAppService
 
     public string Name => "LMU's local page";
 
-    public ServiceState State => !_page.On ? ServiceState.Off : _page.State is { Length: > 0 } text ? new ServiceState(ServiceHealth.Good, text) : new ServiceState(ServiceHealth.Waiting, "Asks LMU for the rain forecast and the pit stop times when you are in the garage.");
+    public ServiceState State => !_page.On ? ServiceState.Off : _page.State is { Length: > 0 } text ? new ServiceState(ServiceHealth.Good, text) : new ServiceState(ServiceHealth.Waiting, "Asks when you are in the garage.");
 
     public void Apply(AppSettings settings) => _page.On = settings.Race.LmuLocalPage;
 

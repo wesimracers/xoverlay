@@ -26,8 +26,9 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         foreach (var path in newest)
         {
             if (await worker.RunAsync(() => HeadOf(path), stop).ConfigureAwait(false) is not { } head) continue;
-            if (sessions.FindIndex(one => one.Newest.IsSameSession(head)) is >= 0 and var i) sessions[i] = (sessions[i].Session with { Files = [.. sessions[i].Session.Files, path], Setup = head.Setup }, head);
-            else sessions.Add((new RecordedSession(head.At, head.Track, head.Car, head.Kind, [path]) { Setup = head.Setup }, head));
+            var i = sessions.FindIndex(one => one.Newest.IsSameSession(head));
+            if (i < 0) sessions.Add((new RecordedSession(head.At, head.Track, head.Car, head.Kind, [path]) { Setup = head.Setup }, head));
+            else sessions[i] = (sessions[i].Session with { Files = [.. sessions[i].Session.Files, path], Setup = head.Setup }, head);
         }
         return [.. sessions.Select(one => one.Session).OrderByDescending(session => session.At)];
     }
@@ -51,8 +52,16 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
     /// <summary>Oldest first.</summary>
     private string[] Newest(int count)
     {
-        var folder = userData() is { Length: > 0 } root ? new DirectoryInfo(Path.Combine(root, "Telemetry")) : null;
-        return folder is { Exists: true } ? [.. folder.EnumerateFiles("*.duckdb").OrderByDescending(file => file.LastWriteTimeUtc).Take(count).Reverse().Select(file => file.FullName)] : [];
+        try
+        {
+            var folder = userData() is { Length: > 0 } root ? new DirectoryInfo(Path.Combine(root, "Telemetry")) : null;
+            return folder is { Exists: true } ? [.. folder.EnumerateFiles("*.duckdb").OrderByDescending(file => file.LastWriteTimeUtc).Take(count).Reverse().Select(file => file.FullName)] : [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("LMU's recordings", error);
+            return [];
+        }
     }
 
     /// <summary>Whatever is wrong with a file harms nothing but the file: it is left out.</summary>

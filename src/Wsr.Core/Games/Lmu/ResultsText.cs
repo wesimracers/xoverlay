@@ -120,8 +120,12 @@ internal sealed class ResultsText
         _report(said);
     }
 
-    private static PenaltyKind KindOf(ReadOnlySpan<byte> text) =>
-        Raw.Says(text, "Drive"u8) ? PenaltyKind.DriveThrough : Raw.Says(text, "Stop"u8) ? PenaltyKind.StopAndGo : Raw.Says(text, "Disq"u8) ? PenaltyKind.Disqualified : Raw.Says(text, "Time"u8) ? PenaltyKind.TimeAdded : PenaltyKind.Unknown;
+    private static PenaltyKind KindOf(ReadOnlySpan<byte> text)
+    {
+        if (Raw.Says(text, "Drive"u8)) return PenaltyKind.DriveThrough;
+        if (Raw.Says(text, "Stop"u8)) return PenaltyKind.StopAndGo;
+        return Raw.Says(text, "Disq"u8) ? PenaltyKind.Disqualified : Raw.Says(text, "Time"u8) ? PenaltyKind.TimeAdded : PenaltyKind.Unknown;
+    }
 
     /// <summary>Some reasons come in the language of the server: those are "other".</summary>
     private static PenaltyReason ReasonOf(ReadOnlySpan<byte> text)
@@ -184,7 +188,8 @@ internal sealed class ResultsText
         var length = 0;
         while (!text.IsEmpty)
         {
-            var (letter, used) = text.StartsWith("&apos;"u8) ? ('\'', 6) : text.StartsWith("&quot;"u8) ? ('"', 6) : text.StartsWith("&amp;"u8) ? ('&', 5) : text.StartsWith("&lt;"u8) ? ('<', 4) : text.StartsWith("&gt;"u8) ? ('>', 4) : ((char)text[0], 1);
+            var (letter, used) = text.StartsWith("&apos;"u8) ? ('\'', 6) : text.StartsWith("&quot;"u8) ? ('"', 6) : text.StartsWith("&amp;"u8) ? ('&', 5)
+                : text.StartsWith("&lt;"u8) ? ('<', 4) : text.StartsWith("&gt;"u8) ? ('>', 4) : ((char)text[0], 1);
             plain[length++] = (byte)letter;
             text = text[used..];
         }

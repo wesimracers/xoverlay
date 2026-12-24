@@ -51,8 +51,12 @@ internal sealed class DriveTrace(DriveFile drive, Signal? distance, Signal? spee
         return share < 0.2 && place > length / 2 ? place - length : share > 0.8 && place < length / 2 ? place + length : place;
     }
 
-    private TracePoint PointAt(double tick, float time) => new(time, Value(speed, tick, toSpeed), Value(_throttle, tick, Percent), Value(_brake, tick, Percent), Value(_steering, tick, _toSteering),
-        Value(_push, tick, Gravity), _gear is null ? sbyte.MinValue : (sbyte)_gear[(long)tick], Value(_east, tick, MetresPerDegreeEast), _north is null ? float.NaN : (float)((_north.Between(tick) - MapNorth) * MetresPerDegree));
+    private TracePoint PointAt(double tick, float time)
+    {
+        var north = _north is null ? float.NaN : (float)((_north.Between(tick) - MapNorth) * MetresPerDegree);
+        return new(time, Value(speed, tick, toSpeed), Value(_throttle, tick, Percent), Value(_brake, tick, Percent), Value(_steering, tick, _toSteering), Value(_push, tick, Gravity),
+            _gear is null ? sbyte.MinValue : (sbyte)_gear[(long)tick], Value(_east, tick, MetresPerDegreeEast), north);
+    }
 
     private static float Value(Signal? signal, double tick, double factor) => signal is null ? float.NaN : (float)(signal.Between(tick) * factor);
 

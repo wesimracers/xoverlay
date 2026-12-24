@@ -64,7 +64,7 @@ public sealed class LmuPageTests
         // The green flag was at 100, rain is planned for the middle of the hour: half way to it, minus 30 percent of the hour.
         Assert.Equal([new RainPoint(100, 370, 0, 0, false), new RainPoint(370, 1270, 0.8f, 0.15f, false), new RainPoint(1270, 3700, 0, 0, false)], game.Reader.Info.Forecast);
         Assert.Equal((12f, 4.5f), (game.Reader.Info.PitTimes!.FourTyres, game.Reader.Info.PitTimes.TwoTyres));
-        Assert.StartsWith("Rain forecast and pit stop times read at ", game.Page.State);
+        Assert.StartsWith("Forecast and pit times read at ", game.Page.State);
     }
 
     [Theory]
@@ -156,7 +156,7 @@ public sealed class LmuPageTests
         Assert.Equal(2, game.Web.Calls.Count);
         Assert.Empty(game.Reader.Info.Forecast);
         Assert.Null(game.Reader.Info.PitTimes);
-        Assert.Contains("no rain forecast", game.Page.State);
+        Assert.Equal("LMU gave no forecast and no pit times.", game.Page.State);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class LmuPageTests
         for (var i = 0; i < 20; i++) game.Step(0.02);
         Assert.False(first.IsCompleted);                // the game was read twenty times meanwhile
         await Run(game, 40);
-        Assert.Contains("not asked again", game.Page.State);
+        Assert.Contains("too slow", game.Page.State);
         (game.Session, game.Clock) = (11, 0);
         await Run(game, 40);
         Assert.Equal(2, game.Web.Calls.Count);

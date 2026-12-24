@@ -37,8 +37,10 @@ public sealed class RFactor2ReaderTests
             Assert.Equal((race.Phase, truth.CarCount, index[truth.PlayerIndex]), (game.Frame.Phase, game.Frame.CarCount, game.Frame.PlayerIndex));
             Assert.Equal((truth.Cars[truth.PlayerIndex].Spot == TrackSpot.PitStall, truth.Player.PitServiceActive), (game.Frame.Player.InPitStall, game.Frame.Player.PitServiceActive));
             crew |= game.Frame.Player.PitServiceActive;
+            if (laps > 1) Assert.Equal(truth.Player.CurrentLapTime, game.Frame.Player.CurrentLapTime, 0.001f);
         }
         Assert.Equal((true, true, true, SessionPhase.Checkered), (laps >= 4, stops > 0, crew, game.Frame.Phase));
+        Assert.Equal(race.Info.Sessions[0].TimeLimit, game.Reader.Info.Sessions[0].TimeLimit);
     }
 
     /// <summary>Null when both say the same.</summary>

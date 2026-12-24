@@ -45,7 +45,8 @@ internal sealed class DuckFile
             for (var at = 0; at < Headers; at += HeaderBytes) Check(headers.AsSpan(at, HeaderBytes));
             var newest = headers.AsSpan(U64(headers, HeaderBytes + 8) > U64(headers, (2 * HeaderBytes) + 8) ? HeaderBytes : 2 * HeaderBytes, HeaderBytes);
             BlockBytes = checked((int)U64(newest, 40));
-            if (!BitOperations.IsPow2(BlockBytes) || BlockBytes is < 16 * 1024 or > 256 * 1024 || U64(newest, 48) != DuckColumn.Values) throw new InvalidDataException("The recording is built in an unknown way.");
+            if (!BitOperations.IsPow2(BlockBytes) || BlockBytes is < 16 * 1024 or > 256 * 1024 || U64(newest, 48) != DuckColumn.Values)
+                throw new InvalidDataException("The recording is built in an unknown way.");
             // After a crash everything can still stand in the second file beside this one.
             if (U64(newest, 16) is not Nowhere and var root) ReadCatalog(new DuckObjects(this, root));
         });

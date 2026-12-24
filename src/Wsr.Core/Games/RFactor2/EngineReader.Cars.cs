@@ -233,7 +233,8 @@ public abstract partial class EngineReader
         {
             ref readonly var other = ref _cars[car];
             var (x, z) = (other.X - me.X, other.Z - me.Z);
-            if (car != _me && other.Spot is TrackSpot.OnTrack or TrackSpot.OffTrack && _grid[car].CarRow >= 0 && (x * x) + (z * z) < NearMetres * NearMetres) _neighbours.Add(_grid[car], _classes[_grid[car].ClassId].Size);
+            var isNear = car != _me && other.Spot is TrackSpot.OnTrack or TrackSpot.OffTrack && _grid[car].CarRow >= 0 && (x * x) + (z * z) < NearMetres * NearMetres;
+            if (isNear) _neighbours.Add(_grid[car], _classes[_grid[car].ClassId].Size);
             else _grid[car].Beside = false;
         }
     }

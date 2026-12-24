@@ -63,7 +63,8 @@ public sealed class RFactor2Reader : EngineReader
         }
         if (double.IsNaN(_waitingSince)) _waitingSince = _now();
         if (_now() - _waitingSince > SilentSeconds)
-            Problem = "rFactor 2 needs a small free plugin to talk to us: put rFactor2SharedMemoryMapPlugin64.dll into its folder Bin64\\Plugins, switch it on in the game under Settings, Plugins, and start the game again.";
+            Problem = "rFactor 2 needs a small free plugin to talk to us: put rFactor2SharedMemoryMapPlugin64.dll into its folder Bin64\\Plugins, "
+                + "switch it on in the game under Settings, Plugins, and start the game again.";
         return false;
     }
 

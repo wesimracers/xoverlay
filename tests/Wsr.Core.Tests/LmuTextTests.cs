@@ -131,7 +131,7 @@ public sealed class LmuTextTests
             {"VM_FRONT_ANTISWAY":{"key":"VM_FRONT_ANTISWAY","value":3,"minValue":0,"maxValue":8,"stringValue":"P3","available":true,"isFreeSetting":true},
              "WM_CAMBER-W_FL":{"value":26,"minValue":0,"maxValue":27,"stringValue":"-2.0 deg","available":true,"isFreeSetting":false},
              "VM_FRONT_3RD_TENDERSPRINGTRAVEL":{"value":0,"minValue":0,"maxValue":1,"stringValue":"N/A","available":false},
-             "VM_SOMETHING_NEW":{"value":2,"stringValue":"2"}, "gearGraph":{"unit":"kph"}, "symmetric":true}
+             "VM_SOMETHING_NEW":{"value":2,"stringValue":"2"}, "VM_ODD":{"value":"3","stringValue":7,"minValue":null}, "gearGraph":{"unit":"kph"}, "symmetric":true}
             """;
         var sheet = SvmFile.ReadRecorded(json, "McLaren 720S LMGT3 Evo", "")!;
         Assert.Equal(("P3", "-2.0 deg", "2", 3), (sheet.Values["SUSPENSION/FrontAntiSway"], sheet.Values["FRONTLEFT/Camber"], sheet.Values["OTHER/VM_SOMETHING_NEW"], sheet.Values.Count));

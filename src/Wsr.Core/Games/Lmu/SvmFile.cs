@@ -58,17 +58,20 @@ public static class SvmFile
         var positions = new Dictionary<string, SettingPosition>();
         foreach (var entry in setup.RootElement.EnumerateObject())
         {
-            if (entry.Value.ValueKind != JsonValueKind.Object || !entry.Value.TryGetProperty("stringValue", out var text) || !entry.Value.TryGetProperty("value", out var value) || !value.TryGetInt32(out var position)) continue;
+            var item = entry.Value;
+            if (item.ValueKind != JsonValueKind.Object || Whole(item, "value") is not { } position || !item.TryGetProperty("stringValue", out var text) || text.ValueKind != JsonValueKind.String) continue;
             // What a car does not have is listed all the same.
-            if (entry.Value.TryGetProperty("available", out var available) && available.ValueKind == JsonValueKind.False) continue;
+            if (IsFalse(item, "available")) continue;
             var key = KeyOf(entry.Name);
-            values[key] = text.GetString() ?? "";
+            values[key] = text.GetString()!;
             // The highest number is one too high in the file: it counts the positions.
-            var lowest = entry.Value.TryGetProperty("minValue", out var low) && low.TryGetInt32(out var least) ? least : -1;
-            var highest = entry.Value.TryGetProperty("maxValue", out var high) && high.TryGetInt32(out var most) ? Math.Max(most - 1, position) : -1;
-            positions[key] = new SettingPosition(position, lowest, highest, entry.Value.TryGetProperty("isFreeSetting", out var free) && free.ValueKind == JsonValueKind.False);
+            positions[key] = new SettingPosition(position, Whole(item, "minValue") ?? -1, Whole(item, "maxValue") is { } count ? Math.Max(count - 1, position) : -1, Locked: IsFalse(item, "isFreeSetting"));
         }
         return values.Count > 0 ? new SetupSheet(car, name, 0, values) { Positions = positions } : null;
+
+        static int? Whole(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var whole) ? whole : null;
+
+        static bool IsFalse(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.False;
     }
 
     /// <summary>The recording has names of its own: "WM_CAMBER-W_FL" is the line "Camber" in the section "FRONTLEFT".</summary>
@@ -115,8 +118,10 @@ public static class SvmFile
             (names[$"DIFF_{theirs}"], names[$"FRONT_DIFF_{theirs}"]) = ($"DRIVELINE/Diff{ours}", $"DRIVELINE/FrontDiff{ours}");
         foreach (var (theirs, ours) in ((string, string)[])[("FRONT", "Front"), ("REAR", "Rear")])
         {
-            foreach (var (theirItem, item) in ((string, string)[])[("WHEEL_TRACK", "WheelTrack"), ("ANTISWAY", "AntiSway"), ("TOEIN", "ToeIn"), ("TOEOFFSET", "ToeOffset")]) names[$"{theirs}_{theirItem}"] = $"SUSPENSION/{ours}{item}";
-            foreach (var theirItem in (string[])["PACKERS", "SPRING", "TENDERSPRING", "TENDERSPRINGTRAVEL", "SLOWBUMP", "FASTBUMP", "SLOWREBOUND", "FASTREBOUND"]) names[$"{theirs}_3RD_{theirItem}"] = $"SUSPENSION/{ours}3rd{WheelNames[theirItem]}";
+            foreach (var (theirItem, item) in ((string, string)[])[("WHEEL_TRACK", "WheelTrack"), ("ANTISWAY", "AntiSway"), ("TOEIN", "ToeIn"), ("TOEOFFSET", "ToeOffset")])
+                names[$"{theirs}_{theirItem}"] = $"SUSPENSION/{ours}{item}";
+            foreach (var theirItem in (string[])["PACKERS", "SPRING", "TENDERSPRING", "TENDERSPRINGTRAVEL", "SLOWBUMP", "FASTBUMP", "SLOWREBOUND", "FASTREBOUND"])
+                names[$"{theirs}_3RD_{theirItem}"] = $"SUSPENSION/{ours}3rd{WheelNames[theirItem]}";
         }
         return names;
     }

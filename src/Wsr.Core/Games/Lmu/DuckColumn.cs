@@ -11,7 +11,10 @@ internal sealed class DuckColumn(DuckFile file, DuckType type, long rows, List<D
     private static readonly double[] Tenths = [.. Enumerable.Range(0, 21).Select(i => double.Parse($"1e-{i}"))];
     private static readonly float[] ShortTenths = [.. Enumerable.Range(0, 11).Select(i => float.Parse($"1e-{i}"))];
     private readonly double[] _values = new double[Values];
-    private readonly int _width = type switch { DuckType.Double or DuckType.Int64 or DuckType.UInt64 => 8, DuckType.Single or DuckType.Int32 or DuckType.UInt32 => 4, DuckType.Int16 or DuckType.UInt16 => 2, _ => 1 };
+    private readonly int _width = type switch
+    {
+        DuckType.Double or DuckType.Int64 or DuckType.UInt64 => 8, DuckType.Single or DuckType.Int32 or DuckType.UInt32 => 4, DuckType.Int16 or DuckType.UInt16 => 2, _ => 1,
+    };
     private byte[] _block = [];
     private long _inBlock = NoBlock, _first;
     private int _count, _piece;

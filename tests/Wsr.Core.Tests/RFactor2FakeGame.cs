@@ -262,7 +262,9 @@ internal sealed class FakeGame
     /// <param name="truth">The frame the simulator has just written.</param>
     public void Show(RaceSimulator race, Frame truth)
     {
-        (Session, Clock, Length, End, LapLimit) = (10, truth.SessionTime, race.Info.Track.LengthMetres, 60 + race.Info.Sessions[0].TimeLimit, int.MaxValue);
+        const double green = 60;
+        (Session, Clock, Length, LapLimit) = (10, truth.SessionTime, race.Info.Track.LengthMetres, int.MaxValue);
+        End = race.Phase == SessionPhase.Formation ? int.MinValue : green + race.Info.Sessions[0].TimeLimit;
         Phase = race.Phase switch { SessionPhase.Formation => 3, SessionPhase.Racing => 5, _ => 8 };
         if (Cars.Count == 0)
             for (var i = 0; i < race.CarCount; i++) Cars.Add(new FakeCar { Slot = 90 + i, Driver = race.Info.Drivers[i]!.Name + i, Vehicle = $"Team {i} 2026 #{i}:LM", Class = race.ClassOf(i).Name switch { "GTP" => "Hyper", "LMP2" => "LMP2", _ => "GT3" }, Control = 1, Grid = i + 1 });
@@ -273,6 +275,8 @@ internal sealed class FakeGame
             var laps = Math.Max(0, Math.Floor(race.Distance(i)));
             (car.IsPlayer, car.Control) = (i == truth.PlayerIndex, i == truth.PlayerIndex ? (sbyte)0 : (sbyte)1);
             (car.Laps, car.Distance, car.Place) = ((short)laps, (race.Distance(i) - laps) * Length, (byte)seen.Position);
+            // The first lap of everybody begins with the green flag, wherever he is then.
+            car.LapStart = race.Phase == SessionPhase.Formation ? -1 : laps == 0 ? green : car.IsPlayer ? Clock - truth.Player.CurrentLapTime : car.LapStart;
             (car.X, car.Z, car.Speed, car.Stops, car.Finish) = (seen.X, seen.Z, seen.Speed, (short)seen.PitStops, seen.Outcome == CarOutcome.Finished ? (sbyte)1 : (sbyte)0);
             car.Sector = seen.Sector switch { 0 => 1, 1 => 2, _ => 0 };
             (car.Sector1, car.Sector2) = Added(seen.RunningSectors);

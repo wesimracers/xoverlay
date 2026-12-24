@@ -140,21 +140,21 @@ internal sealed class DriveLaps
         for (var i = 0; i < wheels.Length; i++)
         {
             var (low, high, sum, count, before) = (double.MaxValue, double.MinValue, 0.0, 0, double.NaN);
-            for (var tick = lap.First; tick < lap.End; tick++)
+            for (var from = lap.First; from < lap.End; from += _tenth)
             {
-                if (tick % _tenth == 0)
+                _stop.ThrowIfCancellationRequested();
+                if (InPits(from) || !(SpeedAt(from) > Driving))
                 {
-                    _stop.ThrowIfCancellationRequested();
-                    if (InPits(tick) || !(SpeedAt(tick) > Driving))
-                    {
-                        (tick, before) = (tick + _tenth - 1, double.NaN);
-                        continue;
-                    }
+                    before = double.NaN;
+                    continue;
                 }
-                var height = wheels[i][tick];
-                if (!(height < HighestRide)) continue;
-                if (!double.IsNaN(before)) (low, high) = (Math.Min(low, Math.Max(before, height)), Math.Max(high, Math.Min(before, height)));
-                (sum, count, before) = (sum + height, count + 1, height);
+                for (var tick = from; tick < Math.Min(from + _tenth, lap.End); tick++)
+                {
+                    var height = wheels[i][tick];
+                    if (!(height < HighestRide)) continue;
+                    if (!double.IsNaN(before)) (low, high) = (Math.Min(low, Math.Max(before, height)), Math.Max(high, Math.Min(before, height)));
+                    (sum, count, before) = (sum + height, count + 1, height);
+                }
             }
             if (low <= high) ranges[i] = new HeightRange((float)low, (float)high, (float)(sum / count));
         }
@@ -185,13 +185,14 @@ internal sealed class DriveLaps
             var (used, left, filled) = Use(fuel, lap, 200);
             var (energyUsed, _, energyFilled) = Use(energy, lap, 100);
             var (wetness, wetnessBefore) = (Wetness(wet, last), Wetness(wet, lap.First));
-            var marks = (lap.In ? LapMarks.In : 0) | (lap.Out ? LapMarks.Out : 0) | (_drive.Kind == SessionKind.Race && lap.Number == 1 ? LapMarks.First : 0) | (lap.IsWhole ? 0 : LapMarks.Incomplete)
-                | (lap.IsWhole && float.IsNaN(lap.Time) ? LapMarks.Invalid : 0) | (filled || energyFilled ? LapMarks.Refuelled : 0) | (wetness != wetnessBefore ? LapMarks.TrackChanged : 0)
-                | (lap.StintLap == 2 && thisLap == 2 ? LapMarks.FreshTyres : 0) | (WasOffTrack(ground, lap) ? LapMarks.OffTrack : 0);
+            var marks = (lap.In ? LapMarks.In : 0) | (lap.Out ? LapMarks.Out : 0) | (_drive.Kind == SessionKind.Race && lap.Number == 1 ? LapMarks.First : 0)
+                | (!lap.IsWhole ? LapMarks.Incomplete : float.IsNaN(lap.Time) ? LapMarks.Invalid : 0) | (filled || energyFilled ? LapMarks.Refuelled : 0)
+                | (wetness != wetnessBefore ? LapMarks.TrackChanged : 0) | (lap.StintLap == 2 && thisLap == 2 ? LapMarks.FreshTyres : 0) | (WasOffTrack(ground, lap) ? LapMarks.OffTrack : 0);
             var time = !lap.IsWhole || lap.Time > 0 ? lap.Time : (float)(lap.To - lap.From);
             var mark = compounds.Length == 0 ? TyreMark.Unknown : EngineReader.MostOf([.. compounds.Select(wheel => LmuReader.MarkOf((int)wheel[last]))]);
-            laps.Add(new RunLap(new LapRecord(lap.Number, time, marks, lap.To, mark, wetness, (short)lap.StintLap, (short)thisLap, used, left, energyUsed, temperature is null ? float.NaN : (float)temperature[last], 0),
-                lap.IsWhole ? trace.Of(lap) : []));
+            var road = temperature is null ? float.NaN : (float)temperature[last];
+            var record = new LapRecord(lap.Number, time, marks, lap.To, mark, wetness, (short)lap.StintLap, (short)thisLap, used, left, energyUsed, road, TrafficCost: 0);
+            laps.Add(new RunLap(record, lap.IsWhole ? trace.Of(lap) : []));
         }
         return MarkSlow(laps);
     }
