@@ -42,13 +42,14 @@ internal sealed class FlagNotice() : Notice("flags")
 /// <summary>A penalty when it is given, once more before the pits as long as it is not served, and when it is done.</summary>
 internal sealed class PenaltyNotice() : Notice("penalties")
 {
-    private const float BeforePits = 45, TooLate = 7;
+    private const float NewsFor = 45, BeforePits = 45, TooLate = 7;
     private const int Reminders = 2;
     private int _givenOn, _remindedOn, _reminders;
     private bool _repair;
 
     public override bool Counts => false;
-    public override bool GameSaysIt(Remark remark) => true;
+    /// <summary>When it is given. That it is still open the game does not say again.</summary>
+    public override bool GameSaysIt(Remark remark) => remark.Call != "flag.black";
     public override bool AnyWords => false;
     public override bool MayBeSilenced(Remark remark) => false;
 
@@ -61,7 +62,8 @@ internal sealed class PenaltyNotice() : Notice("penalties")
         if (happened.Kind != RaceEventKind.PenaltyGiven) return;
         (_givenOn, _reminders) = (LapOf(race), 0);
         if (race.Status.LastPenalty(race.Me).Kind == PenaltyKind.Disqualified) Want(race, "flag.disqualified", 60);
-        else Want(race, "penalty.given", 45, new(-1, Event: happened), orElse: "flag.black");
+        // In the crowd of the first lap he does not hear it: then it is told at the beginning of the second one.
+        else Want(race, "penalty.given", race.Frame.PlayerCar.LapsCompleted < 1 ? LapTime(race) + NewsFor : NewsFor, new(-1, Event: happened), orElse: "flag.black");
     }
 
     public override void Look(RaceState race)
@@ -70,7 +72,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
         var status = race.Status[race.Me];
         var repair = status == CarStatus.MustRepair;
         if (repair && !_repair) (_givenOn, _reminders) = (LapOf(race), 0);
-        if (repair && !_repair) Want(race, "flag.repair", 45);
+        if (repair && !_repair) Want(race, "flag.repair", NewsFor);
         _repair = repair;
         if (status is not (CarStatus.Penalty or CarStatus.MustRepair))
         {
@@ -79,8 +81,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
         }
         var lap = LapOf(race);
         if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders) return;
-        var seconds = SecondsTo(race, race.Track.PitEntry);
-        if (!(seconds > TooLate) || !(seconds < BeforePits)) return;
+        if (SecondsToPits(race) is not (> TooLate and < BeforePits and var seconds)) return;
         _remindedOn = lap;
         _reminders++;
         Want(race, repair ? "flag.repair" : "flag.black", seconds - TooLate, latest: seconds - (2 * TooLate));
@@ -248,8 +249,8 @@ internal sealed class RuleNotice() : Notice("own-rules")
             case OwnRuleKind.StopNoLaterThanLap: return lap >= rule.Value - 1 && lap <= rule.Value && race.Pits[race.Me].Stops.Length == 0 && !race.Pits[race.Me].InLane;
             default:
                 lasts = float.NaN;
-                foreach (var corner in race.Track.Corners)
-                    if (race.Track.PlaceAt(corner.Apex).Turn == rule.Value) lasts = SecondsTo(race, corner.BrakingStart) - TooLate;
+                for (var i = 0; i < race.Track.Corners.Count; i++)
+                    if (race.Track.PlaceAt(race.Track.Corners[i].Apex).Turn == rule.Value) lasts = SecondsTo(race, race.Track.Corners[i].BrakingStart) - TooLate;
                 return lasts is > 0 and < BeforeTurn && (IsNext(race.Relative.Ahead) || IsNext(race.Relative.Behind));
         }
 

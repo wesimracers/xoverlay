@@ -17,7 +17,7 @@ internal sealed class StopNotice() : Notice("stops")
     private const int MostLaps = 2;
     private const int WorthTelling = 3, ChangesPerStint = 2;
 
-    private int _told = -1, _times, _laps, _changes;
+    private int _told = -1, _times, _laps, _changes, _made;
     /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
     private (int First, int Last) _window = (-1, -1);
     private double _toldAt;
@@ -34,7 +34,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The driver has said "copy".</summary>
     public void Answer() => Waiting = false;
 
-    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', false);
+    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, _made, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', 0, false);
 
     public override void Look(RaceState race)
     {
@@ -42,24 +42,28 @@ internal sealed class StopNotice() : Notice("stops")
         {
             Drop();
             Waiting = false;
-            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps, _window, _changes, _plan) = (-1, 0, (-1, -1), 0, (-1, -1));
+            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps) = (-1, 0);
             return;
         }
-        ref readonly var car = ref race.Frame.PlayerCar;
-        var way = WayToPits(race);
-        var seconds = way > 0 ? SecondsTo(race, car.LapFraction + way) : float.NaN;
+        // After a drive-through all he was told about the stop is still right.
+        if (StopsMade(race) is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
+        var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
         var next = race.Strategy.Plan is { Stops: [var first, ..] } ? first.Lap : -1;
         // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
         var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
-        if (empty || (next >= 0 && next <= car.Lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)))) CallIn(race, car.Lap, seconds, empty);
-        else if (_told == car.Lap && way > 0 && race.Strategy.Plan is not null)
+        var isDue = empty || (next >= 0 && next <= lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
+        // Whoever comes in while the pits are closed gets a penalty.
+        var isOpen = race.Frame.PitsOpen;
+        if (isDue && isOpen) CallIn(race, lap, seconds, empty);
+        else if (_told == lap && way > 0 && (race.Strategy.Plan is not null || !isOpen))
         {
-            // He was told to come in on this lap, and now the plan says something else.
+            // He was told to come in on this lap, and that is not right any more.
             _told = -1;
             Waiting = false;
             if (seconds > TooLate) Want(race, "box.changed", seconds);
         }
-        else if (Waits is null or { Urgency: > 0 }) TellPlan(race, car.Lap, next);
+        else if (!isOpen && Waits is { Urgency: 0, Call: not "box.changed" }) Drop("the pits were closed");
+        else if (Waits is null or { Urgency: > 0 }) TellPlan(race, lap, next);
         if (Waits is { Urgency: 0 } remark) remark.Latest = race.Now + seconds - OverBefore - remark.Needs - Lead;
     }
 
@@ -104,9 +108,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres. Those he has made already are only in the plans of before the race.</summary>
     private static char LetterOf(RaceState race, StopOption plan)
     {
-        var (letters, made) = (race.Strategy.Letters, 0);
-        foreach (var stop in race.Pits[race.Me].Stops)
-            if (!stop.DriveThrough) made++;
+        var (letters, made) = (race.Strategy.Letters, StopsMade(race));
         for (var i = 0; i < letters.Count; i++)
         {
             var (letter, agreed) = letters[i];
@@ -115,6 +117,14 @@ internal sealed class StopNotice() : Notice("stops")
             if (same) return letter;
         }
         return '\0';
+    }
+
+    private static int StopsMade(RaceState race)
+    {
+        var made = 0;
+        foreach (ref readonly var stop in race.Pits[race.Me].Stops)
+            if (!stop.DriveThrough) made++;
+        return made;
     }
 
     protected override void Over(RaceState race, Remark remark)
@@ -183,6 +193,36 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
     private static bool PaysOff(RaceState race) => race.Frame.Player.OptionalRepairSeconds < race.Driving.Health.SecondsPerLap * race.Finish.LapsToGo;
 
     protected override void Over(RaceState race, Remark remark) => _toldAt = race.Now;
+}
+
+/// <summary>While the crew works he has time for the race: who has stopped already, and how much is still to go.</summary>
+internal sealed class BoxNotice() : Notice("talk-in-the-box")
+{
+    /// <summary>Seconds of work that must be left, and how long he tries: when there is nothing to tell the next one comes.</summary>
+    private const float LongEnough = 15, Tries = 3;
+    private static readonly string[] Talks = ["missed.stops", "answer.laps"];
+    private int _next;
+
+    public override bool Counts => false;
+
+    public override void Reset() => _next = 0;
+
+    public override void Look(RaceState race)
+    {
+        var stop = race.Pits.Mine;
+        if (stop.Step != StopStep.Work || !IsRacing(race))
+        {
+            Drop();
+            _next = 0;
+        }
+        // Where the game does not tell how long it takes, "go" cuts him off when it must.
+        else if (Waits is null && _next < Talks.Length && !(stop.WorkLeft < LongEnough))
+            Want(race, Talks[_next++], Tries, new(-1, Event: new RaceEvent { Kind = RaceEventKind.PitExited, Car = -1, Clock = LastOut(race) }), urgency: 3, tries: true);
+    }
+
+    /// <summary>On our clock: since he drove out of his last stop, or since the start.</summary>
+    private static double LastOut(RaceState race) =>
+        race.Pits[race.Me].Stops is [.., var last] ? race.Now - race.Frame.SessionTime + last.EnteredAt + last.LaneSeconds : double.NegativeInfinity;
 }
 
 /// <summary>Back on the track: where he is now, and what the stop has cost. Once per stop, so it needs no share of the calls.</summary>

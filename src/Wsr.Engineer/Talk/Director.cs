@@ -60,8 +60,8 @@ public sealed partial class Director
     private Call? _call;
     private Notice? _for;
     private Remark? _remark;
-    /// <summary>What the voice was asked to make ready, and what was said last.</summary>
-    private Call? _prepared, _said;
+    /// <summary>What the voice was asked to make ready, and what "say again" would say: the last thing he has heard, if only in part.</summary>
+    private Call? _prepared, _again;
     private Spoken? _last;
     private double _saidAt, _silentSince = double.NegativeInfinity, _creditAt;
     /// <summary>Calls he may make, and seconds from the decision to the first sound.</summary>
@@ -76,7 +76,7 @@ public sealed partial class Director
         _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)));
         _notices =
         [
-            _stops, new PitWorkNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
+            _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
             new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), _garage,
         ];
@@ -271,7 +271,7 @@ public sealed partial class Director
     private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
     {
         // "Tell me when he pits": the order and the news are the same sentence.
-        if (_said?.Name == remark.Call && _said.Car == remark.Subject.Car && _now - _saidAt < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
+        if (_spokenOf is { Remark: { } before } && before.Call == remark.Call && before.Subject.Car == remark.Subject.Car && _now - _spokenOf.At < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
         if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
         if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
@@ -352,9 +352,9 @@ public sealed partial class Director
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
+            "box.changed" => new FactSheet(default, sendNames: false).Block("stop").Word("call", "stay_out"),
             "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
-            // What the game has taken, not what would be right by now.
-            "pit.set" when _pits.Proposal is { } set => set.Facts,
+            "pit.set" when _card.Taken is { } taken => taken,
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
             "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
@@ -407,8 +407,9 @@ public sealed partial class Director
         var last = _line.Last;
         if (!ReferenceEquals(last, _last))
         {
-            _last = last;
-            _silentSince = _now;
+            (_last, _silentSince) = (last, _now);
+            // Out of a conversation: the words are the AI's own.
+            if (last is { Call: null, Text.Length: > 0 }) _again = new Call(SayItAgain, NoFacts, Line: new Line(SayItAgain, 1, last.Text, last.Facts, _time.Seconds(last.Text)));
             if (last is not null && _call is { } call && ReferenceEquals(last.Call?.Facts, call.Facts)) HasSaid(race, last, call);
         }
         if (_call?.Line is { } line && _line.State == LineState.Silent && _now - _saidAt > VoiceIsLost + line.Seconds) WasCut(race, "", "the voice did not come");
@@ -417,6 +418,11 @@ public sealed partial class Director
     private void HasSaid(RaceState race, Spoken spoken, Call call)
     {
         var took = (float)(_now - _saidAt);
+        if (spoken.Text.Length > 0)
+        {
+            _again = call;
+            if (call.Name == AsksForNote) _noteAsked = _now;
+        }
         if (!spoken.Whole)
         {
             if (_stopped is null) _cut = (_for, _remark, _now, took - _lead);
@@ -427,34 +433,32 @@ public sealed partial class Director
         var seconds = float.IsNaN(spoken.Seconds) ? took - _lead : spoken.Seconds;
         _time.Learn(spoken.Text, seconds);
         _lead += (Math.Clamp(took - seconds, 0, 1.5f) - _lead) / 4;
-        End(race, call, Fate.Said, spoken.Text, "");
+        End(race, Fate.Said, spoken.Text, "");
     }
 
     /// <summary>The driver had to brake or had a question. What is over soon is said once more, shorter; the rest is not that important.</summary>
     private void WasCut(RaceState race, string text, string why)
     {
         var call = _call!;
-        if (call.Line is { Text.Length: > 0 } line && text.Length >= MostlyHeard * line.Text.Length) End(race, call, Fate.Said, text, "");
+        if (call.Line is { Text.Length: > 0 } line && text.Length >= MostlyHeard * line.Text.Length) End(race, Fate.Said, text, "");
         else if (_for is { } notice && _remark is { Urgency: <= 2, Again: false } remark && _now < remark.Until && ReferenceEquals(notice.Waits, remark))
         {
             (remark.Fate, remark.Again, remark.Made, remark.NotBefore, remark.Why) = (Fate.Waits, true, null, _now + 1, why);
             if (notice.Counts && remark.Urgency > 1) _credit++;
             (_call, _for, _remark) = (null, null, null);
         }
-        else End(race, call, Fate.CutOff, text, why);
+        else End(race, Fate.CutOff, text, why);
     }
 
-    private void End(RaceState race, Call call, Fate fate, string text, string why)
+    private void End(RaceState race, Fate fate, string text, string why)
     {
         var (notice, remark) = (_for, _remark);
         (_call, _for, _remark) = (null, null, null);
-        if (fate == Fate.Said) _said = call;
         if (notice is null || remark is null) return;
         notice.Close(race, remark, fate, text, why);
         if (fate != Fate.Said) return;
-        _spokenOf = (notice, remark);
+        _spokenOf = (notice, remark, _now);
         if ((remark.Subject.Event.Kind, remark.Subject.Event.Number) == (_puzzle.Kind, _puzzle.Number)) _puzzle = default;
-        if (remark.Call == "note.ask") _noteAsked = _now;
     }
 
     /// <summary>He has to brake sooner than on a normal lap. A sentence that is nearly over goes on.</summary>

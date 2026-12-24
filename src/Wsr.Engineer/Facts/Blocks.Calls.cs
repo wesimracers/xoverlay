@@ -44,7 +44,7 @@ internal sealed partial class Blocks
         ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),
         ["weather"] = static (blocks, _, call, in subject) => blocks.WeatherFor(call, subject),
         ["limits"] = static (blocks, _, _, in _) => blocks.Limits(),
-        ["penalty"] = static (blocks, _, _, in subject) => blocks.PenaltyFor(subject),
+        ["penalty"] = static (blocks, _, call, in subject) => blocks.PenaltyFor(call, subject),
         ["damage"] = static (blocks, _, _, in _) => blocks.Damage(),
         ["health"] = static (blocks, _, _, in _) => blocks.Health(),
         ["event"] = static (blocks, _, _, in subject) => blocks.Event(subject.Event),
@@ -85,8 +85,10 @@ internal sealed partial class Blocks
         if (call == "rival.pits" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box")) Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
-    private void PenaltyFor(in CallSubject subject)
+    private void PenaltyFor(string call, in CallSubject subject)
     {
+        // "What was that" asks for the last thing that happened, not for a penalty of an hour ago.
+        if (call == "answer.what-was-that" && subject.Event.Kind != RaceEventKind.PenaltyGiven && (subject.Event.Kind != RaceEventKind.None || !HasMe || race.Status.OpenPenalties(race.Me) <= 0)) return;
         Penalty();
         if (subject.Event.Kind == RaceEventKind.PenaltyServed) Sheet.Drop("penalty.served").Word("served", "yes");
     }

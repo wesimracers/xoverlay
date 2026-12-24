@@ -73,8 +73,8 @@ internal sealed class FightNotice() : Notice("fights")
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
-    /// <summary>He has to stop once more than the driver, and we have watched him from the start.</summary>
-    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { } plan && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed - plan.Stops.Count >= 0.7f;
+    /// <summary>He has to stop and the driver has not, and we have watched him from the start.</summary>
+    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed >= 0.7f;
 
     protected override void Over(RaceState race, Remark remark)
     {
@@ -97,8 +97,8 @@ internal sealed class FightNotice() : Notice("fights")
 internal sealed class RivalNotice() : Notice("rivals")
 {
     private const int PerStint = 2;
-    /// <summary>Seconds to a car whose stop matters, that comes back close, and that he follows or that follows him.</summary>
-    private const float Matters = 25, Beside = 6, InTouch = 8;
+    /// <summary>Seconds to a car whose stop matters, that comes back close, that he follows or that follows him, and that he sees right in front of him.</summary>
+    private const float Matters = 25, Beside = 6, InTouch = 8, InSight = 1;
     private const float SoonOut = 5, LaterBy = 2;
 
     [Flags]
@@ -127,7 +127,10 @@ internal sealed class RivalNotice() : Notice("rivals")
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
-            case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Beside: Want(race, "rival.back", 25, new(car, Event: happened)); break;
+            // Right in front of him he sees him himself, and on his own lap out of the pits he hears of his place.
+            case RaceEventKind.PitExited when happened.Before >= 2 && race.Pits[race.Me].StintLaps != 0 && GapTo(race, car) is var gap and < Beside && (gap > InSight || car != Neighbour(race, -1)):
+                Want(race, "rival.back", 25, new(car, Event: happened));
+                break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }
     }

@@ -40,6 +40,8 @@ internal static class EngineerReport
         if (races.Length == 0)
         {
             var script = scene == "trouble" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
+            // Only iRacing takes orders for the pit stop.
+            pits.Supported = script.Sim == Sim.IRacing;
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
             // The simulator knows only races. For the others the sign on the door is changed, which is all the engineer goes by.
             var kind = Enum.Parse<SessionKind>(session, true);
