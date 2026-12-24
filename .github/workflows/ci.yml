@@ -34,7 +34,11 @@ jobs:
         run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=minimal"
       - name: Build the app as one native file
         if: ${{ !cancelled() }}
-        run: dotnet publish src/Wsr.App -c Release -o out/app
+        shell: pwsh
+        run: |
+          dotnet publish src/Wsr.App -c Release -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content LICENSE, src/Wsr.Core/Assets/Licences.txt, "$env:USERPROFILE/.nuget/packages/runtime.win-x64.microsoft.dotnet.ilcompiler/*/THIRD-PARTY-NOTICES.TXT" | Set-Content out/app/licences.txt
       - name: What came out
         if: ${{ !cancelled() }}
         shell: pwsh
