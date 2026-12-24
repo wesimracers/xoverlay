@@ -38,6 +38,7 @@ return args switch
         Option(more, "service", ""), Option(more, "key", ""), Option(more, "quick", ""), Option(more, "deep", ""), Option(more, "answers", "")).GetAwaiter().GetResult(),
     ["exam", .. var more] => ExamReport.RunAsync(Option(more, "service", ""), Option(more, "key", ""), Option(more, "model", ""), Option(more, "deep", ""), Option(more, "lang", ""), Option(more, "only", ""), int.Parse(Option(more, "times", "1")), Option(more, "show", "")).GetAwaiter().GetResult(),
     ["picture", .. var more] => PictureReport.Run(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "show", "picture,calls"), Option(more, "lang", "en"), Option(more, "names", "on") == "on"),
+    ["garage", .. var more] => GarageEvenings.Run(Option(more, "evening", ""), Option(more, "lang", "en")),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };

@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --logger 'console;verbosity=normal' -p:RunAnalyzers=false --filter 'FullyQualifiedName~Talk|FullyQualifiedName~Director' 2>&1 | grep -vE '^\s*$|^  Passed '
+export WSR_EVENINGS=300
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Whatever_a_driver' 2>&1 | grep -v '^\s*at \|^$\|xUnit.net' | cut -c1-500
