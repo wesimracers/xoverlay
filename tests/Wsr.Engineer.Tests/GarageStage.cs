@@ -48,7 +48,7 @@ internal sealed class GarageStage
     private readonly bool _isFixed;
 
     /// <param name="setup">The values of the garage, as the game writes them.</param>
-    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, GarageShelf? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false)
+    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, GarageShelf? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false, Func<CarOfManual, string>? manual = null)
     {
         (Values, _isFixed) = (setup, isFixed);
         Settings.Engineer.On = true;
@@ -59,7 +59,7 @@ internal sealed class GarageStage
         Lab = new SetupLab(Shelf, cars ?? NoCars.Instance, RunAtOnce.Instance, _clock);
         Lab.Apply(Settings.SetupLab);
         Race = new RaceState(Shelf);
-        Desk = new GarageDesk(Lab, () => Settings) { Hears = hears };
+        Desk = new GarageDesk(Lab, () => Settings, cars, manual) { Hears = hears };
         Director = new Director(Line, Pits, () => Settings, Desk) { Shelf = Lab.Shelf };
         _info = Lap.Value.Info with
         {
@@ -225,6 +225,13 @@ internal sealed class GarageStage
         Line.Listening = false;
         var language = Languages.Parse(Settings.Engineer.Language);
         return Director.Handle(Hearing.Understand(words, language) with { Car = GarageWords.Read(words, language) }, Race);
+    }
+
+    /// <summary>The driver has said on the page that the setup is his own.</summary>
+    public void IsOwn()
+    {
+        Lab.SetupIsFrom(SetupOrigin.Own);
+        Live(2);
     }
 
     /// <summary>A button on the wheel. The lab gets what the engineer does not want.</summary>
