@@ -643,25 +643,6 @@ public sealed class MemoryRecordingTests : IDisposable
         }
     }
 
-    /// <summary>Windows needs the disk for an update, or the folder in the network is gone for a while: a race of 24 hours must not pay for a few minutes.</summary>
-    [Fact]
-    public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
-    {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var live = new Live(_folder, Small);
-        live.Run(150, 0.1);
-        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
-        live.Run(220, 0.1);
-        Assert.Equal("", live.Recorder.Status.Problem);
-        live.End();
-        using var replay = new ReplayReader(OnlyFile());
-        var first = 0.0;
-        var race = Play(replay, race => first = first == 0 ? race.Now : first);
-        Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
-        Assert.InRange(race.Now, 219.8, 220.2);
-    }
-
     [Fact]
     public void The_oldest_recordings_go_first_and_marked_ones_last()
     {

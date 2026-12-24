@@ -108,7 +108,7 @@ public sealed class UpdateDoctorTests
         Assert.Empty(CheckUp.Of([() => Checks.SharedData("", null)]).Findings);
         Assert.False(CheckUp.Of([() => Checks.SharedData("The setup that you shared is gone.", null)]).Ready);
         var hint = CheckUp.Of([() => Checks.SharedData("", new Version(1, 5, 0))]);
-        Assert.Equal((true, "Somebody who shares your setup has version 1.5.0"), (hint.Ready, Assert.Single(hint.Findings).Title));
+        Assert.Equal((true, "Somebody who shares your settings has version 1.5.0"), (hint.Ready, Assert.Single(hint.Findings).Title));
     }
 
     [Fact]
