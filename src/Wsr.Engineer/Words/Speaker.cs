@@ -12,17 +12,15 @@ public abstract class Speaker
 {
     private static readonly Lazy<Speaker>[] All = [.. Enum.GetValues<Language>().Select(language => new Lazy<Speaker>(() =>
         language.IsPortuguese() ? new PortugueseSpeaker(language) : language.IsSpanish() ? new SpanishSpeaker(language) : new EnglishSpeaker()))];
-    private readonly Dictionary<string, string> _words = [];
+    private readonly Dictionary<string, string> _words, _settings, _ways;
 
     private protected Speaker(Language language)
     {
         Language = language;
-        foreach (var item in Lexicon.For(language)["say"])
-        {
-            var pair = item.Split('=');
-            _words[pair[0]] = Lexicon.Variant(pair[1], language);
-        }
+        (_words, _settings, _ways) = (Pairs("say"), Pairs("setting"), Pairs("way"));
         Places = new PlaceWords(Lexicon.For(language), [.. Lexicon.For(language)["place-article"].Select(item => Lexicon.Variant(item, language))], Named);
+
+        Dictionary<string, string> Pairs(string list) => Lexicon.For(language)[list].Select(item => item.Split('=')).ToDictionary(pair => pair[0], pair => Lexicon.Variant(pair[1], language));
     }
 
     public static Speaker For(Language language) => All[(int)language].Value;
@@ -50,6 +48,8 @@ public abstract class Speaker
     private protected abstract Noun Position { get; }
     private protected abstract Noun Stop { get; }
     private protected abstract Noun Car { get; }
+    /// <summary>Of a setup.</summary>
+    private protected abstract Noun Changed { get; }
     private protected abstract Noun MetricSpeed { get; }
     private protected abstract Noun ImperialSpeed { get; }
 
@@ -150,6 +150,7 @@ public abstract class Speaker
                 Counted.Laps => Count((long)value, Lap),
                 Counted.Cars => Count((long)value, Car),
                 Counted.Stops => Count((long)value, Stop),
+                Counted.Changes => Count((long)value, Changed),
                 _ => Number((long)value),
             },
             FactKind.Corner => Named(new Place(PlaceKind.Turn, (int)value, "", 0)),
@@ -162,8 +163,18 @@ public abstract class Speaker
             FactKind.Word when !Meaning.IsName(fact) => _words.GetValueOrDefault(Meaning.VocabularyKey(fact)),
             FactKind.Word or FactKind.Name or FactKind.Setting => Outside(fact.Text),
             FactKind.Where => At(fact.Where),
+            FactKind.Change => Change(fact.Text),
             _ => null,
         };
+    }
+
+    /// <summary>"The front bar" for "front-bar", "soften the front bar" for "front-bar: soften". Null when a setting has no name here: then the list on the card has to do.</summary>
+    private string? Change(string text)
+    {
+        var (setting, way) = text.Split(": ") is [var one, var two] ? (one, two) : (text, "");
+        if (!_settings.TryGetValue(setting, out var name)) return null;
+        // Some have words of their own: "add some rear wing" and not "raise the rear wing".
+        return way.Length == 0 ? name : _ways.GetValueOrDefault(text.Replace(":", "", StringComparison.Ordinal)) ?? _ways.GetValueOrDefault(way)?.Replace("_", name, StringComparison.Ordinal);
     }
 
     /// <summary>A name or a setting: "Moreau" for "A. Moreau", "fifty-four point five".</summary>

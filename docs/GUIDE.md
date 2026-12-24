@@ -1,6 +1,6 @@
 # Guide
 
-You do not have to read this. Start the app, answer a few short questions and drive. Come back when you want to know more.
+You do not have to read this. Start the app, answer four short questions and drive. Come back when you want to know more.
 
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
@@ -28,8 +28,6 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
 **You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
-
-**You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
 The app lives beside the clock. Click its sign to open the window.
 
@@ -129,13 +127,15 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
+**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Yes, do that* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many.
+
 **He never calls something better that is not proven.** Too little, too different or too much traffic is told as it is. Laps from another evening count too.
 
 **One corner:** two gears or two braking points in one corner, tested against each other in eight laps.
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
-**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
+**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC. Ask "What does the manual say about the third spring?" and the passage stands on your screen, with its page.
 
 He gives no advice on tyre pressures.
 
@@ -155,11 +155,13 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 
+**A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
+
+**Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
+
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
-**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
-
-**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
+**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: stops, fuel use, plan, incident points.
 
 ## Quiet while racing
 
