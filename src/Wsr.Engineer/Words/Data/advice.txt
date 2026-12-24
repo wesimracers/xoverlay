@@ -84,13 +84,13 @@ es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora
 es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, en cada vuelta. Con eso nos saltamos una parada.
 ? goal.why=reaches_flag
 en    calm  Save fuel, so we reach the flag. | Save fuel now. That way we reach the flag without another stop.
-en    warm  Save fuel, then we reach the flag. | Save fuel now, or we need another stop.
+en    warm  Save fuel, then we reach the flag. | Save fuel now, then we reach the flag without another stop.
 en    tough Save fuel, or we stop again. | Save fuel, every lap. Otherwise we have to stop again.
 pt-BR calm  Economiza combustível pra ir até a bandeirada. | Economiza combustível agora. Assim a gente vai até a bandeirada sem parar.
 pt-BR warm  Economiza combustível, aí vamos até a bandeirada. | Economiza combustível agora, aí a gente vai até a bandeirada sem parar.
 pt-BR tough Economiza combustível, senão paramos de novo. | Economiza combustível, toda volta. Senão a gente vai ter que parar de novo.
-pt-PT calm  Poupa combustível, para irmos até ao fim. | Poupa combustível agora. Assim vamos até ao fim sem parar.
-pt-PT warm  Poupa combustível, e vamos até ao fim. | Poupa combustível agora, assim vamos até ao fim sem parar.
+pt-PT calm  Poupa combustível, para irmos até à bandeirada. | Poupa combustível agora. Assim vamos até à bandeirada sem parar.
+pt-PT warm  Poupa combustível, e vamos até à bandeirada. | Poupa combustível agora, e vamos até à bandeirada sem parar.
 pt-PT tough Poupa combustível, senão paramos outra vez. | Poupa combustível, todas as voltas. Senão temos de parar outra vez.
 es    calm  Ahorra combustible para ir hasta la bandera. | Ahorra combustible ahora. Así vamos hasta la bandera sin parar.
 es    warm  Ahorra combustible y vamos hasta la bandera. | Ahorra combustible ahora, y vamos hasta la bandera sin parar.
@@ -135,25 +135,21 @@ pt-PT any  Ele vai uma volta à tua frente. Não é luta tua.
 es-ES any  Te lleva una vuelta. No es tu pelea.
 es-419 any  Te lleva una vuelta. No es tu pelea.
 
-[race.yours] 3 fight.place
-en    calm  This one is for {fight.place}. | This one is for {fight.place}. Your best place is {fight.where}.
-en    warm  This one counts, it's for {fight.place}. | This one counts, it's for {fight.place}. Make it count {fight.where}.
-en    tough This is for {fight.place}. Fight. | This is for {fight.place}. Go for it {fight.where}.
-pt-BR calm  Essa vale {fight.place}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
-pt-BR warm  Essa conta, vale {fight.place}. | Essa conta, vale {fight.place}. Aproveita {fight.where}.
-pt-BR tough Essa vale {fight.place}. Briga. | Essa vale {fight.place}. Ataca {fight.where}.
-pt-PT calm  Esta vale {fight.place}. | Esta vale {fight.place}. O teu ponto forte é {fight.where}.
-pt-PT warm  Esta conta, vale {fight.place}. | Esta conta, vale {fight.place}. Aproveita {fight.where}.
-pt-PT tough Esta vale {fight.place}. Luta. | Esta vale {fight.place}. Ataca {fight.where}.
-es    calm  Esta vale {fight.place}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
-es    warm  Esta cuenta, vale {fight.place}. | Esta cuenta, vale {fight.place}. Aprovecha {fight.where}.
-es    tough Esta vale {fight.place}. Pelea. | Esta vale {fight.place}. Ataca {fight.where}.
-en    any  This fight is for {fight.place}.
-pt-BR any  Essa briga vale {fight.place}.
-pt-PT any  Esta luta vale {fight.place}.
-es    any  Esta pelea vale {fight.place}.
+[race.yours] 3 fight.place fight.where
+en    calm  You are strongest {fight.where}. | This one is for {fight.place}. You are strongest {fight.where}.
+en    warm  You're strongest {fight.where}. Use it. | This one counts, it's for {fight.place}. You're strongest {fight.where}, use it.
+en    tough You're strongest {fight.where}. Go for it there. | This is for {fight.place}. You're strongest {fight.where}. Go for it there.
+pt-BR calm  O seu ponto forte é {fight.where}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
+pt-BR warm  O seu ponto forte é {fight.where}. Aproveita. | Essa conta, vale {fight.place}. O seu ponto forte é {fight.where}, aproveita.
+pt-BR tough O seu ponto forte é {fight.where}. Ataca ali. | Essa vale {fight.place}. O seu ponto forte é {fight.where}. Ataca ali.
+pt-PT calm  O teu ponto forte é {fight.where}. | Esta vale {fight.place}. O teu ponto forte é {fight.where}.
+pt-PT warm  O teu ponto forte é {fight.where}. Aproveita. | Esta conta, vale {fight.place}. O teu ponto forte é {fight.where}, aproveita.
+pt-PT tough O teu ponto forte é {fight.where}. Ataca aí. | Esta vale {fight.place}. O teu ponto forte é {fight.where}. Ataca aí.
+es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
+es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
+es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
-[race.he-stops] 3
+[race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
 en    warm  He still has to stop. Just follow him. | He still has to stop and you don't. Follow him, the place comes to you.
 en    tough He still has to stop. Don't waste time. | He still has to stop and you don't. Follow him, no fighting.
@@ -187,7 +183,7 @@ es    any  {rival.place} tiene bandera de reparación.
 
 # ---- Saving, stops and tyres
 
-[saving.too-dear] 3
+[saving.too-dear] 3 saving.is=too_dear
 en    calm  Saving costs more than a stop. Drive normally. | While you save we lose more than a stop costs. Drive normally.
 en    warm  Saving costs more than a stop. Drive freely. | Saving costs us more than a stop. Forget it and drive freely.
 en    tough Saving costs more than a stop. Push. | Saving costs us more than a stop. Enough of that. Push.
@@ -201,7 +197,7 @@ es    calm  Ahorrar cuesta más que una parada. Ve normal. | Ahorrando perdemos 
 es    warm  Ahorrar cuesta más que una parada. Ve con soltura. | Ahorrar nos está costando más que una parada. Olvídalo y ve con soltura.
 es    tough Ahorrar cuesta más que una parada. Aprieta. | Ahorrar nos está costando más que una parada. Basta ya. Aprieta.
 
-[saving.unknown] 4
+[saving.unknown] 4 saving.is=unknown
 en    any  You are saving. Give me a few normal laps. | You are saving. Give me a few normal laps, so I can see what it costs.
 pt-BR any  Você está economizando. Me dá algumas voltas normais. | Você está economizando. Me dá algumas voltas normais, pra eu ver quanto custa.
 pt-PT any  Estás a poupar. Dá-me algumas voltas normais. | Estás a poupar. Dá-me algumas voltas normais, para eu ver quanto custa.
@@ -325,7 +321,8 @@ es    any  Te [queda/quedan] {limits.left_points}. A este paso el límite llega 
 
 # ---- The track
 
-[traffic.group] 2 road_behind.cars road_behind.class
+[traffic.group] 2
+? road_behind.cars road_behind.class
 en    any  {road_behind.cars} behind, {road_behind.class}, {road_behind.gap_s}.
 pt    any  {road_behind.cars} atrás, {road_behind.class}, a {road_behind.gap_s}.
 es-ES any  {road_behind.cars} detrás, {road_behind.class}, a {road_behind.gap_s}.
@@ -334,6 +331,11 @@ en    any  Group behind, {road_behind.cars}, {road_behind.class}, {road_behind.g
 pt    any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
 es-ES any  Grupo detrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
 es-419 any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
+? road_behind.cars
+en    any  {road_behind.cars} behind, {road_behind.gap_s}.
+pt    any  {road_behind.cars} atrás, a {road_behind.gap_s}.
+es-ES any  {road_behind.cars} detrás, a {road_behind.gap_s}.
+es-419 any  {road_behind.cars} atrás, a {road_behind.gap_s}.
 
 [traffic.cheapest] 4 cheap.where
 en    any  Let faster cars go {cheap.where}. | Let faster cars go {cheap.where}. It costs nothing there.
@@ -343,10 +345,10 @@ es    any  Deja pasar a los más rápidos {cheap.where}. | Deja pasar a los más
 
 [grip.low] 2
 ? grip.from_where grip.to_where
-en    any  Low grip from {grip.from_where} to {grip.to_where}.
-pt-BR any  Pouca aderência da {grip.from_where} até a {grip.to_where}.
-pt-PT any  Pouca aderência da {grip.from_where} até à {grip.to_where}.
-es    any  Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
+en    any  Low grip from {grip.from_where}. | Low grip from {grip.from_where} to {grip.to_where}.
+pt-BR any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até a {grip.to_where}.
+pt-PT any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até à {grip.to_where}.
+es    any  Poco agarre desde la {grip.from_where}. | Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
 ? grip.where
 en    any  Low grip {grip.where}.
 pt    any  Pouca aderência {grip.where}.
@@ -478,7 +480,7 @@ en    any  Your setup is older than the last change to this car.
 pt-BR any  O seu acerto é mais antigo que a última mudança neste carro.
 pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro.
 es-ES any  Tu reglaje es anterior al último cambio de este coche.
-es-419 any  Tu puesta a punto es anterior al último cambio de este auto.
+es-419 any  Tu reglaje es anterior al último cambio de este auto.
 
 [need.first] 4
 ? need.first=pit_lane
@@ -555,7 +557,7 @@ en    any  Stop changing the car. Back to the first setup. | Stop changing the c
 pt-BR any  Chega de mexer no carro. Volta pro primeiro acerto. | Chega de mexer no carro. Volta pro primeiro acerto, depois a gente olha a pilotagem.
 pt-PT any  Chega de mexer no carro. Volta à primeira afinação. | Chega de mexer no carro. Volta à primeira afinação, depois olhamos para a condução.
 es-ES any  Deja de cambiar el coche. Vuelve al primer reglaje. | Deja de cambiar el coche. Vuelve al primer reglaje, luego miramos la conducción.
-es-419 any  Deja de cambiar el auto. Vuelve a la primera puesta a punto. | Deja de cambiar el auto. Vuelve a la primera puesta a punto, luego miramos el manejo.
+es-419 any  Deja de cambiar el auto. Vuelve al primer reglaje. | Deja de cambiar el auto. Vuelve al primer reglaje, luego miramos el manejo.
 
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.

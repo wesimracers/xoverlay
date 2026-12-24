@@ -19,9 +19,9 @@ internal sealed class PatternSet<T> where T : struct, Enum
     {
         foreach (var (meaning, text) in patterns)
         {
-            var pattern = new Pattern(text);
-            var list = pattern.Start.Length < KeyLength ? _others : _byStart.TryGetValue(pattern.Start[..KeyLength], out var known) ? known : _byStart[pattern.Start[..KeyLength]] = [];
-            list.Add((meaning, pattern));
+            var first = text.Split(' ')[0].TrimEnd('~');
+            var list = first.Length < KeyLength || first[0] is '#' or '^' or '@' or '*' ? _others : _byStart.TryGetValue(first[..KeyLength], out var known) ? known : _byStart[first[..KeyLength]] = [];
+            list.Add((meaning, new Pattern(text)));
         }
     }
 
