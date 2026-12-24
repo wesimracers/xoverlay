@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/wheel tools/tmp
+mkdir -p out/keys tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -82,7 +82,7 @@ function Drag($x1, $y1, $x2, $y2) {
     for ($i = 1; $i -le 12; $i++) { [W]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 12), [int]($y1 + ($y2 - $y1) * $i / 12)) | Out-Null; Start-Sleep -Milliseconds 25 }
     Start-Sleep -Milliseconds 100; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
 }
-function Wheel($notches, $x, $y) { [W]::SetCursorPos($x, $y) | Out-Null; for ($i = 0; $i -lt [Math]::Abs($notches); $i++) { [W]::mouse_event(0x800, 0, 0, $(if ($notches -gt 0) { -120 } else { 120 }), [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 300 }
+function Wheel([int]$notches, [int]$x, [int]$y) { [W]::SetCursorPos($x, $y) | Out-Null; for ($i = 0; $i -lt [Math]::Abs($notches); $i++) { [W]::mouse_event(0x800, 0, 0, $(if ($notches -gt 0) { -120 } else { 120 }), [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 300 }
 function Key($code) { [W]::keybd_event($code, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::keybd_event($code, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
 function Overlays { [W]::Of('wesimracers.overlay') }
 
@@ -90,7 +90,7 @@ function Wait-For($name, $seconds = 60) {
     for ($i = 0; $i -lt $seconds * 2; $i++) { if (@(Nodes | Where-Object { $_.Current.Name -like "*$name*" }).Count) { Write-Host "came after $($i / 2) s: $name"; return }; Start-Sleep -Milliseconds 500 }
     Write-Host "PROBLEM did not come in $seconds s: $name"
 }
-function Type($text) { [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 400 }
+function SendText($text) { [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 400 }
 # On a page that is longer than the window: down until the thing is to be seen, then click.
 function Seek($name, $which = 0) {
     for ($i = 0; $i -lt 40; $i++) {
@@ -106,46 +106,42 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/wheel.ps1 <<'EOF_FIRST'
+cat > tools/tmp/keys.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
+function Focus { try { [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name } catch { "none" } }
+function Ctrl($code) { [W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Key $code; [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
 $data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
-@{ general = @{ firstRunDone = $true }; engineer = @{ on = $false }; stream = @{ garageCover = $true; door = $true; page = @{ on = $true; overlays = @{ relative = @{ on = $true }; standings = @{ on = $true } } }; phone = @{ on = $true } } } | ConvertTo-Json -Depth 6 | Set-Content -Encoding ascii "$data/settings.json"
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 3
-Click 'Stream and phone'; Start-Sleep 1
-function Y { $e = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover the garage' })[0]; $e.Current.BoundingRectangle.Y }
-Write-Output "at the top: $(Y)"
-Wheel 3 1000 600; Write-Output "after 3 down: $(Y)"
-Wheel -2 1000 600; Write-Output "after 2 up: $(Y)"
-Wheel 60 1000 600; Write-Output "after 60 down: $(Y)"
-Wheel -60 1000 600; Write-Output "after 60 up: $(Y)"
-[W]::mouse_event(0x800, 0, 0, 120, [UIntPtr]::Zero); Start-Sleep 1; Write-Output "after 1 up by hand: $(Y)"
-Key 0x24; Start-Sleep 1; Write-Output "after the key Home: $(Y)"; Key 0x23; Start-Sleep 1; Write-Output "after the key End: $(Y)"; Key 0x21; Start-Sleep 1; Write-Output "after Page up: $(Y)"
-Key 0x24; Start-Sleep 1; Seek 'Show an invented race for 10 minutes'; Start-Sleep 4; Shot 'invented'
-$texts = @(Nodes | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'http*' }); $texts
-$edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-function Web($name, $address, $size = '1920,1080') { Start-Process $edge -ArgumentList '--headless=new', '--disable-gpu', '--no-first-run', "--user-data-dir=`"$env:TEMP\edge-$name`"", "--window-size=$size", '--timeout=6000', "--screenshot=`"$Out\web-$name.png`"", "`"$address`"" -PassThru | ForEach-Object { if (-not $_.WaitForExit(30000)) { $_.Kill() } }; Write-Output "web $name $(Test-Path "$Out/web-$name.png")" }
-Web 'relative' 'http://127.0.0.1:8765/overlay/relative' '700,400'
-Web 'standings' 'http://127.0.0.1:8765/overlay/standings' '900,700'
-$i = 0; foreach ($t in $texts) { $i++; Web "phone$i" $t '900,1600' }
-Seek 'Show it for 10 seconds'; Web 'cover' 'http://127.0.0.1:8765/garage-cover'
-# a race with a phone at the door
-Play 'iracing' @('scene=busy', 'at=1500', 'minutes=3') 12
-if ($texts.Count) { Web 'door-race' $texts[-1] '900,1600'; Web 'wall-race' $texts[0] '900,1600' }
-End-Game
-# the window closes with its own X: is he told where the app is?
-[W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1
-$e = Find 'Close'; Shot 'before-close'; [W]::PostMessageW((Window), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep 3; Shot 'closed'; Start-Sleep 3; Shot 'closed-later'
-Write-Output "running: $(-not $p.HasExited); window: $((Window) -ne [IntPtr]::Zero)"
+# the very first start, by keyboard alone
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 2; [W]::SetCursorPos(1900, 20) | Out-Null; [W]::SetForegroundWindow((Window)) | Out-Null
+for ($s = 0; $s -lt 5; $s++) {
+    $walk = @(); for ($i = 0; $i -lt 30; $i++) { Key 9; $f = Focus; if ($walk -contains $f) { break }; $walk += $f }
+    Write-Output "step ${s}: $($walk -join ' | ')"; Shot "first-$s"
+    if (-not (@(Nodes | Where-Object { $_.Current.Name -eq 'Skip the rest' -or $_.Current.Name -like '*start*' -or $_.Current.Name -eq 'Next' }).Count)) { break }
+    for ($i = 0; $i -lt 40; $i++) { $f = Focus; if ($f -eq 'Next' -or $f -like '*start') { break }; Key 9 }
+    Key 13; Start-Sleep 1
+}
+Shot 'home'; List 'home'
+# pages by the arrows, a setting by its name
+Ctrl 0x46; SendText 'volume'; Start-Sleep 1; Shot 'find'; $walk = @(); for ($i = 0; $i -lt 4; $i++) { Key 9; $walk += Focus }; Write-Output "found: $($walk -join ' | ')"; Shot 'found'
+Key 27; Start-Sleep 1; Write-Output "after Esc: $(Focus)"
+Ctrl 0x46; SendText 'uninstall'; Start-Sleep 1; Key 9; Write-Output "uninstall: $(Focus)"; Key 13; Start-Sleep 1; Shot 'uninstall'
+# a menu entry, an overlay, a slider, a list of choices
+Click 'Overlays'; [W]::SetCursorPos(1900, 20) | Out-Null
+$walk = @(); for ($i = 0; $i -lt 16; $i++) { Key 9; $walk += Focus }; Write-Output "overlays: $($walk -join ' | ')"; Shot 'overlays-keys'
+Click 'Look'; [W]::SetCursorPos(1900, 20) | Out-Null
+for ($i = 0; $i -lt 12; $i++) { Key 9; if ((Focus) -like 'Text size*') { break } }; Key 0x27; Key 0x27; Shot 'look-slider'; for ($i = 0; $i -lt 3; $i++) { Key 9; if ((Focus) -like 'Font*') { break } }; Key 13; Start-Sleep 1; Shot 'look-list'; Key 0x28; Key 13; Start-Sleep 1; Shot 'look-chosen'; Ctrl 0x5A; Start-Sleep 1; Shot 'look-undone'; Write-Output "undone: $(Focus)"
+# closing for the first time
+[W]::PostMessageW((Window), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep 3; Shot 'closed'; Write-Output "running: $(-not $p.HasExited)"
 Start-Sleep 2; Get-Content "$data/settings.json" | Select-String -Context 0,3 'otesRead'
 Stop-Process $p; $p.WaitForExit(); Get-Content "$data/logs/*.log"
 EOF_FIRST
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/wheel.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/wheel  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/keys.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/keys  2>&1
 rm -rf out/user out/app

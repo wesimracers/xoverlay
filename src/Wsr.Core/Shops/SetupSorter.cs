@@ -16,15 +16,14 @@ internal sealed record SortResult(IReadOnlyList<PlacedBatch> Placed, int Already
 /// <summary>
 /// Puts setups and lap files into the folder of their car and track. Where a file belongs is read out of the file itself, the
 /// folders around it, its name and what came with it. When that is not certain nobody guesses: it waits until the driver has
-/// said it. Nothing of his is ever overwritten or deleted, and everything can be taken back. Belongs to the worker.
+/// said it. Files are only ever added: none that is there is overwritten or deleted, and everything can be taken back. Belongs
+/// to the worker.
 /// </summary>
-/// <param name="store">Our own folder for files that wait, and for those whose place was taken.</param>
+/// <param name="store">Our own folder for files that wait.</param>
 internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string store, TimeProvider time)
 {
     /// <summary>Downloads that follow one another so quickly are one visit to a shop.</summary>
     private static readonly TimeSpan Together = TimeSpan.FromMinutes(2);
-    /// <summary>The same name with another content is a newer version, but not on the same evening: then it is for another series.</summary>
-    private static readonly TimeSpan NewVersion = TimeSpan.FromHours(12);
     private static readonly TimeSpan LongestWait = TimeSpan.FromDays(60);
     /// <summary>In the list of what was put in place.</summary>
     private const int MostEntries = 200;
@@ -246,42 +245,25 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var parcel = item.Parcel;
         var print = parcel.Print;
         var own = ShortNameOf(item);
-        // Our short name has the week in it, so the same setup would come back under another name.
-        if (own is not null && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.sto").Any(other => SetupPlaces.Read(other) is { } known && Parcel.PrintOf(known) == print)) return null;
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
-        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print };
+        // Our short name has the week in it, and a newer version a date behind its name: so the same setup may be there under another name.
+        if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{parcel.Ending}").Any(other => (own is not null || IsNamed(Path.GetFileNameWithoutExtension(other), stem)) && PrintAt(folder, other) == print)) return null;
+        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Whole = Parcel.WholeOf(parcel.Content) };
+        // A short name has a date already.
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
-        {
-            var path = Path.Combine(folder, file.Name);
-            var (there, last) = (SetupPlaces.Read(path), LastAt(folder, file.Name));
-            // One that lies only in the cloud is not opened: then our own list has to say what it is.
-            var printThere = there is null ? last?.File.Print : Parcel.PrintOf(there);
-            if (printThere == print) return null;
-            // Ours, and nobody has touched it since: the newer version takes its place, and the old one is kept.
-            if (there is not null && last is var (batch, ours) && ours.Print == printThere && Now - batch.At > NewVersion)
-            {
-                file.Before = ours.Print + parcel.Ending;
-                Directory.CreateDirectory(Path.Combine(store, "replaced"));
-                SetupPlaces.Write(PathOf(file), there, File.GetLastWriteTimeUtc(path), replace: true);
-                break;
-            }
-            // A short name has a date already.
             file.Name = own is not null ? $"{stem}_{number + 1}{parcel.Ending}" : $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";
-        }
         Directory.CreateDirectory(folder);
-        SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written, replace: file.Before.Length > 0);
+        SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written);
         return file;
     }
 
-    /// <summary>Where the file is kept whose place it has taken.</summary>
-    private string PathOf(PlacedFile file) => Path.Combine(store, "replaced", file.Before);
+    /// <summary>It has this name, or this name with a date or a number behind it.</summary>
+    private static bool IsNamed(string name, string stem) =>
+        name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && (name.Length == stem.Length || (name[stem.Length] == '_' && name[stem.Length..].All(letter => letter == '_' || char.IsAsciiDigit(letter))));
 
-    private (PlacedBatch Batch, PlacedFile File)? LastAt(string folder, string name)
-    {
-        for (var i = book.Placed.Count - 1; i >= 0; i--)
-            if (book.Placed[i].Folder == folder && book.Placed[i].Files.Find(file => file.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } found) return (book.Placed[i], found);
-        return null;
-    }
+    /// <summary>One that lies only in the cloud is not opened: then our own list has to say what it is.</summary>
+    private string? PrintAt(string folder, string path) => SetupPlaces.Read(path) is { } there ? Parcel.PrintOf(there)
+        : book.Placed.Where(batch => batch.Folder == folder).SelectMany(batch => batch.Files).LastOrDefault(file => file.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))?.Print;
 
     /// <summary>What came together and went to one place is one entry in the list, also when the driver has clicked the files one after another.</summary>
     private void Note(List<PlacedBatch> now, Item item, string folder, bool isNew, PlacedFile file, string addOn)
@@ -291,9 +273,7 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         batch.At = Now;
         batch.Files.Add(file);
         if (!now.Contains(batch)) now.Add(batch);
-        // What was kept for undo goes with its entry.
-        for (; book.Placed.Count > MostEntries; book.Placed.RemoveAt(0))
-            foreach (var old in book.Placed[0].Files.Where(old => old.Before.Length > 0)) SafeFile.Patiently(() => File.Delete(PathOf(old)));
+        if (book.Placed.Count > MostEntries) book.Placed.RemoveAt(0);
 
         bool Fits(PlacedBatch other) => (other.Folder, other.Shop, other.AddOn, other.Car) == (folder, item.Shop, addOn, item.Car);
     }
@@ -307,16 +287,9 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         foreach (var file in batch.Files)
         {
             var path = Path.Combine(batch.Folder, file.Name);
-            if (book.Placed.SkipWhile(other => other != batch).Skip(1).Where(other => other.Folder == batch.Folder).SelectMany(other => other.Files).FirstOrDefault(other => other.Name == file.Name && other.Before.Length > 0) is { } newer)
-            {
-                // A newer version of ours has its place. When that goes too, this one must not come back.
-                newer.Before = file.Before;
-                continue;
-            }
             if (!File.Exists(path)) continue;
-            if (SetupPlaces.Read(path) is not { } there || Parcel.PrintOf(there) != file.Print) stayed++;
-            else if (file.Before.Length > 0 && SetupPlaces.Read(PathOf(file)) is { } old) SetupPlaces.Write(path, old, File.GetLastWriteTimeUtc(PathOf(file)), replace: true);
-            else SafeFile.Patiently(() => File.Delete(path));
+            if (SetupPlaces.Read(path) is { } there && Parcel.WholeOf(there) == file.Whole) SafeFile.Patiently(() => File.Delete(path));
+            else stayed++;
         }
         if (batch.MadeFolder) SetupPlaces.DeleteEmpty(batch.Folder);
         foreach (var word in batch.Learned) _ = book.CarWords.Remove(word) | book.TrackWords.Remove(word);
