@@ -199,13 +199,6 @@ public sealed partial class ButtonsPage
             Settings.TapMilliseconds = (int)hold;
             _app.Save(_ui.SameStep);
         }
-        float held = Settings.LongPressMilliseconds;
-        if (Settings.Profiles.SelectMany(profile => profile.Mappings).Concat(Settings.Always).Any(line => line.When == Trigger.LongPress)
-            && _ui.Slider("Long press", ref held, 200, 2000, 50, "ms", "Hold a button for this long and it does its long job."))
-        {
-            Settings.LongPressMilliseconds = (int)held;
-            _app.Save(_ui.SameStep);
-        }
         if (_ui.Filter.Length > 0) return;
         _ui.Space(4);
         var pressed = HasProfiles ? _ui.Buttons(("Take over from InputForge", ButtonLook.Normal)) : _ui.Buttons(("Take over from InputForge", ButtonLook.Normal), ("Other buttons for a game or car", ButtonLook.Normal));

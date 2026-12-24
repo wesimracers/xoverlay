@@ -45,7 +45,7 @@ public sealed class ChatOverlay : Overlay
         var name = line.Author.Length == 0 ? 0 : Math.Min(room / 2, Wide(style.ValueBold, line.Author) + (2 * style.Unit));
         var place = line.Channel.Length == 0 ? 0 : Math.Min(room / 4, Wide(style.Label, line.Channel) + (2 * style.Unit));
         var text = line.Text.AsSpan();
-        var first = Cut(text, style.Value, room - name - place);
+        var first = style.Value.Row(text, room - name - place);
         var rows = first < text.Length ? MostRows : 1;
         var top = bottom - (rows * height) - style.Unit;
         if (top < 0) return false;
@@ -71,8 +71,8 @@ public sealed class ChatOverlay : Overlay
         var (left, textLeft) = Columns(style);
         int room = list.Width - (2 * style.Unit) - textLeft, small = LineHeight(style.Label), large = LineHeight(style.Value);
         Span<int> noteRows = stackalloc int[2], draftRows = stackalloc int[MostDraftRows];
-        var notes = Rows(chat.Note, style.Label, room, noteRows);
-        var drafts = Rows(chat.Draft, style.Value, room, draftRows);
+        var notes = style.Label.Rows(chat.Note, room, noteRows);
+        var drafts = style.Value.Rows(chat.Draft, room, draftRows);
         // In a small panel the person stays and the rest gives way.
         while (Height() > list.Height && drafts + notes > 0)
             if (notes > 0) notes--;
@@ -102,27 +102,6 @@ public sealed class ChatOverlay : Overlay
             }
             return y;
         }
-    }
-
-    /// <summary>Where the rows of a text end; what does not fit any more stays in the last row and is cut off there.</summary>
-    private static int Rows(ReadOnlySpan<char> text, SizedFont font, int width, Span<int> ends)
-    {
-        var from = 0;
-        for (var row = 0; row < ends.Length; row++)
-        {
-            if (from >= text.Length) return row;
-            from = ends[row] = row == ends.Length - 1 ? text.Length : from + Cut(text[from..], font, width);
-        }
-        return ends.Length;
-    }
-
-    /// <summary>How many letters fit, ending at a space when there is one.</summary>
-    private static int Cut(ReadOnlySpan<char> text, SizedFont font, int width)
-    {
-        var fits = font.Fit(text, width);
-        if (fits >= text.Length) return text.Length;
-        var space = text[..fits].LastIndexOf(' ');
-        return space > 0 ? space + 1 : fits;
     }
 
     private static int Wide(SizedFont font, string text) => (int)MathF.Ceiling(font.Measure(text));

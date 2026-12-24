@@ -11,12 +11,8 @@ internal sealed class KeyPlayer(Queue<Output> outputs)
     private const double LeadSeconds = 0.02, TextSeconds = 0.05, RestShare = 0.6;
     /// <summary>A knob that is turned faster than the game can follow must not go on for seconds after the hand has stopped.</summary>
     private const int MostWaiting = 5;
-    /// <summary>Seconds. A knob gives pulses shorter than any finger can press; whoever is down for longer than a finger needs is no knob.</summary>
-    private const double Pulse = 0.04, Finger = 0.1;
     private static readonly Chord Enter = Chord.Parse("Enter")!, Nothing = Chord.Of([]);
     private readonly List<Stroke> _strokes = [];
-    /// <summary>Buttons that are directions of a knob, as far as their pulses tell.</summary>
-    private readonly HashSet<InputId> _knobs = [];
     private readonly int[] _holders = new int[256];
     private readonly double[] _restsUntil = new double[256];
     private double _now;
@@ -32,8 +28,6 @@ internal sealed class KeyPlayer(Queue<Output> outputs)
         public readonly bool IsText = isText;
         /// <summary>The driver no longer holds the button, or it is only a tap.</summary>
         public bool LetGo = letGo;
-        /// <summary>It came while another press of the same line was on its way. No finger is so fast: this is a step of a knob.</summary>
-        public bool IsStep;
         public Stage Stage;
         /// <summary>When the next step may happen: main key down, or up again at the earliest.</summary>
         public double Due;
@@ -54,29 +48,12 @@ internal sealed class KeyPlayer(Queue<Output> outputs)
         }
     }
 
-    /// <summary>Null when it is done already: too many presses of this line are waiting, or it has taken one back.</summary>
-    public Stroke? Press(Line line, Chord chord, bool tap, double now) => TakesBack(line, now) ? null : Add(new Stroke(line, chord, isText: false, tap), now);
-
-    /// <summary>A button was down for so many seconds.</summary>
-    public void Saw(Line line, double seconds)
-    {
-        if (seconds is > 0 and < Pulse) _knobs.Add(line.Input);
-        else if (seconds > Finger) _knobs.Remove(line.Input);
-    }
-
-    /// <summary>A knob is turned back while its last step still waits: up, up, down is one step up. Not for a button beside the knob: its press must never get lost.</summary>
-    private bool TakesBack(Line line, double now)
-    {
-        if (!line.Input.IsNotch && !_knobs.Contains(line.Input)) return false;
-        if (_strokes.FindLast(stroke => stroke.Line.Input.TurnsBack(line.Input)) is not { IsStep: true, Stage: Stage.Waiting or Stage.Leading } step) return false;
-        Drop(stroke => stroke == step, now);
-        Tick(now);
-        return true;
-    }
+    /// <summary>Null when too many presses of this line are already waiting.</summary>
+    public Stroke? Press(Line line, Chord chord, bool tap, double now) => Add(new Stroke(line, chord, isText: false, tap), now);
 
     public void Type(Line line, double now)
     {
-        if (Add(new Stroke(line, Nothing, isText: true, letGo: true), now) is not null && line.Action.Enter) Add(new Stroke(line, Enter, isText: false, letGo: true), now);
+        if (Add(new Stroke(line, Nothing, isText: true, letGo: true), now) is not null && line.Action.Enter) Press(line, Enter, tap: true, now);
     }
 
     public void Release(Stroke stroke, double now)
@@ -121,7 +98,6 @@ internal sealed class KeyPlayer(Queue<Output> outputs)
     private Stroke? Add(Stroke stroke, double now)
     {
         if (_strokes.Count(other => other.Stage == Stage.Waiting && other.Line == stroke.Line) >= MostWaiting) return null;
-        stroke.IsStep = stroke.Line.Chord is not null && _strokes.Exists(other => other.Line == stroke.Line);
         _strokes.Add(stroke);
         Tick(now);
         return stroke;
