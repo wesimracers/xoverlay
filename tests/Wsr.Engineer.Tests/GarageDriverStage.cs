@@ -52,11 +52,13 @@ internal sealed class GarageDriver(GarageStage stage)
             if (Listen() is { } call)
             {
                 React(call);
-                if (call is "test.done" or "setup.later" or "setup.no-time" or "setup.none") return this;
+                if (call is "test.save" or "setup.later" or "setup.no-time" or "setup.none") return this;
+                // At the end he may have to put on the car again what he keeps: that is said behind it.
+                if (call == "test.done") end = Math.Min(end, stage.Now + 20);
             }
             else stage.Live(0.5);
         }
-        Note("(The time is over.)");
+        if (Calls.LastOrDefault() is not ("test.done" or "test.trust")) Note("(The time is over.)");
         return this;
     }
 
@@ -120,6 +122,7 @@ internal sealed class GarageDriver(GarageStage stage)
                 Answer(decision, decision switch { "Yes." => CommandKind.Confirm, "Keep it." => CommandKind.BetterThanBefore, "Once more." => CommandKind.SameAsBefore, _ => CommandKind.WorseThanBefore });
                 break;
             case "test.stop-changing": Answer("OK, go back.", CommandKind.WorseThanBefore); Work(); break;
+            case "test.save" when stage.Desk.Card.Steps.Count > 0: DoTheList(); break;
         }
     }
 

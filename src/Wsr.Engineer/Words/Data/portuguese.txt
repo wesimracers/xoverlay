@@ -393,16 +393,19 @@ hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | p
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = sim | claro | pode ser | vamos | bora | vamos nessa | vamos la | ok | beleza | fechado | combinado | por mim | manda ver | pode | certo | perfeito | boa | esta bem | esta certo | com-certeza | quero | faz isso | faca isso | vamos a isso | é isso | bora la | pode mandar | va la | com-toda-certeza
 garage.no = nao | agora nao | hoje nao | ^ mais tarde $ | ^ depois $ | deixa | deixa para la | nao quero | nem pensar | fica para depois | outra hora | nao obrigado | melhor nao | agora nao quero
-garage.better = melhor | melhorou | melhorando | melhores | mais facil | gostei | bem melhor | muito melhor | ficou bom | ficou boa | mais facil de guiar
-garage.same = igual | a mesma coisa | mesma coisa | o mesmo | sem diferenca | nao mudou nada | nao mudou | nenhuma diferenca | nao senti diferenca | nao senti * diferenca | nao sinto * diferenca | tudo igual | na mesma | iguais
-garage.worse = pior | piorou | nao gostei | horrivel | pessimo | mais dificil | ruim | piorando | mais dificil de guiar
-garage.unsure = nao sei | nao sei dizer | nao tenho certeza | dificil dizer | dificil de dizer | sei la | nem um nem outro | nem uma nem outra | nenhum dos dois | nenhuma das duas | os dois | as duas | nao faco ideia | tanto faz | nao consigo dizer | outra coisa | nao da para dizer
+garage.long = a noite toda | a noite inteira | toda a noite | o dia todo | o dia inteiro | todo o tempo do mundo | tempo de sobra | quanto precisar | quanto voce precisar | o tempo que for preciso | sem limite | sem pressa
+garage.wait = espera | espera ai | calma | um momento | um segundo | um minutinho | so um segundo | so um minuto | ainda nao | deixa eu pensar | deixa-me pensar | me da
+garage.better = melhor | melhorou | melhorando | melhores | mais facil | gostei | bem melhor | muito melhor | ficou bom | ficou boa | mais facil de guiar | prefiro
+  | melhor que * antes | melhor do que * antes | melhor que * primeir~ | melhor do que * primeir~ | melhor que * anterior | melhor do que * anterior
+garage.same = igual | a mesma coisa | mesma coisa | o mesmo | sem diferenca | nao mudou nada | nao mudou | nenhuma diferenca | nao senti diferenca | nao senti * diferenca | nao sinto * diferenca | tudo igual | na mesma | iguais | igual a antes | como antes | do mesmo jeito | igual ao * anterior | igual a * anterior | igual ao * primeiro | igual a * primeira
+garage.worse = pior | piorou | nao gostei | horrivel | pessimo | mais dificil | ruim | piorando | mais dificil de guiar | pior que * antes | pior do que * antes | pior que * primeir~ | pior do que * primeir~ | pior que * anterior | pior do que * anterior
+garage.unsure = nao sei | nao sei dizer | nao tenho certeza | dificil dizer | dificil de dizer | sei la | nem um nem outro | nem uma nem outra | nenhum dos dois | nenhuma das duas | os dois | as duas | nao faco ideia | tanto faz | nao consigo dizer | outra coisa | nao da para dizer | amigo | amiga | outra pessoa
 garage.nothing = nada | esta bom | carro esta bom | esta tudo bem | esta tudo certo | tudo certo | tudo bem | nada de especial | nada demais | nada de mais | sem queixas | sem reclamacoes | estou satisfeito | carro esta otimo | esta otimo | esta equilibrado | bem equilibrado
-garage.understeer = sai de frente | saindo de frente | saida de frente | sair de frente | sa~ de frente | subesterc~ | subvira~ | nao vira | nao quer virar | nao esta virando | espalha~ | frente escorrega~ | escorrega~ de frente
+garage.understeer = sai de frente | sa~ mais de frente | foge mais de frente | saindo de frente | saida de frente | sair de frente | sa~ de frente | subesterc~ | subvira~ | nao vira | nao quer virar | nao esta virando | espalha~ | frente escorrega~ | escorrega~ de frente
   | foge de frente | fugindo de frente | frente fugindo | frente escapa~ | escapa~ de frente | frente foge | frente nao segura | falta frente | sem frente | frente sai~ | frente saindo | frente vai embora | frente indo embora
   | nao aponta | abre a trajetoria | abre demais | frente desliza~ | desliza~ de frente | frente nao agarra | frente nao morde | falta de frente | nao tem frente | frente esta fugindo | perde a frente | carro empurra
   | carro * empurrando | empurra de frente
-garage.oversteer = sai de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
+garage.oversteer = sai de traseira | sa~ mais de traseira | foge mais de traseira | escapa~ mais de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
   | traseira foge | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
   | sai a traseira | sai atras | saindo atras | rabeia~ | rabeando | traseira desgarra~ | desgarra~ de traseira | traseira desliza~ | desliza~ de traseira | roda facil | gira demais | roda demais | sai de tras | escorrega~ de tras
   | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida
@@ -428,9 +431,11 @@ garage.before = antes | antes de acelerar | o primeiro | a primeira | primeiro |
 garage.after = depois | depois de acelerar | o segundo | a segunda | segundo | segunda
 garage.quick = rapido | rapida | rapidos | rapidas | rapidinho | direcao | varias | mais mudancas | curto | curtos
 garage.thorough = completo | completa | com calma | provar | prova | uma so | so uma | a serio | bem feito | bem feita | a fundo | uma unica | um so
-garage.keep = mantem | mantenho | mantemos | manter | deixa assim | fica assim | fica com isso | fica com ele | fica com ela | fica com essa | fica com esse | ficamos com | fico com | eu ficava com | deixa como esta | deixa ficar | deixa ele assim
+garage.keep = mantem | mantenho | mantemos | manter | fica com isso | fica com ele | fica com ela | fica com essa | fica com esse | ficamos com | fico com | ficar com | eu ficava com | deixa ficar | o novo | a nova | versao nova | nova versao | acerto novo | afinacao nova
+garage.stay = deixa assim | fica assim | deixa como esta | deixa ele assim | deixa o carro assim | mantem assim | mantem como esta | fica como esta | deixa quieto
 garage.repeat = mais uma vez | de novo | outra vez | repete | repetir | repetimos | mais uma
-garage.back = volta | volta atras | volta para o primeiro | volta ao primeiro | desfaz | desfazer | tira isso | tira | como era | como estava | primeiro acerto | primeira afinacao | voltamos | voltar | volta como era | volta para o anterior | volta ao anterior | volta a anterior | o anterior | a anterior
+garage.back = volta | volta atras | volta para o primeiro | volta ao primeiro | desfaz | desfazer | tira isso | tira | como era | como estava | deixa como antes | primeiro acerto | primeira afinacao | voltamos | voltar | volta como era | volta para o anterior | volta ao anterior | volta a anterior | o anterior | a anterior | antigo | antiga | de antes | sem isso | o primeiro acerto | a primeira afinacao
+  | fic~ com * anterior | fic~ com * primeir~ | fic~ com * antig~ | fic~ com * de antes | mant~ * anterior | mant~ * primeir~ | mant~ * antig~
 garage.test = test~ * acerto | test~ * carro | test~ * afinacao | test~ * setup | trabalhar no acerto | trabalhar no carro | trabalhar no setup | trabalhar na afinacao | mexer no carro | mexer no acerto | mexer no setup | mexer na afinacao | mudar o acerto | mudar o setup | mudar a afinacao | vamos testar | quero testar
   | comecar um teste | fazer um teste | fazer testes | o que eu mudo | o que mudo | o que posso mudar | o que a gente muda | o que mudamos | o que voce mudaria | o que mudavas | ajuda com o acerto | ajuda com o setup | ajuda com a afinacao | melhorar o carro | melhorar o acerto | melhorar a afinacao | acertar o carro | afinar o carro
   | fazer um plano | plano de teste~ | da para arrumar isso | da para resolver isso | da para melhorar isso | testar alguma coisa | o que da para mudar | testes
@@ -449,8 +454,10 @@ garage.manual = manual
 garage.try = tentar | testar | experimentar | tento | experimento | e se eu | vamos tentar | vamos experimentar | quero tentar | tenta | e se eu usar | e se eu frear | e se eu travar
 garage.later = mais tarde | mais fundo | mais dentro | depois
 garage.earlier = mais cedo | antes
-garage.question = por que | porque | como | qual | quais | quanto | onde | quem | sera | deveria | devo | explica | e se | o que é | o que
+garage.question = por que | ^ porque | ^ como | ^ qual | ^ quais | ^ quanto | ^ onde | ^ quem | ^ que | ^ o que | sera que | deveria | devo | o que é | como é que | e se | explica
 garage.not = nao | nem | sem | nunca | menos | parou | deixou | acabou | mais nada
+garage.denies = nao | nem | nunca
+garage.others = o cara | cara da frente | cara de tras | carro da frente | carro de tras | o da frente | o de tras | alguem | todo mundo | toda a gente | lider | outro carro | outros carros | os outros | na minha frente | a minha frente | atras de mim
 garage.little = um pouco | pouco | um pouquinho | pouquinho | ligeiramente | levemente | um bocado | um bocadinho | bocadinho
 garage.much = muito | muita | demais | bastante | totalmente | completamente | demasiado | pra caramba | para caramba
 garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na | nos | nas | em | e | é | que | com | para | por | ao | eu | ele | ela | voce | tu | a gente | me | se | carro | curva | curvas | acerto | setup | afinacao | esta | estou | sao | foi | era | tem | tenho | ter | vai | vou | so | mais | ainda | ja | la | ai | aqui | ali

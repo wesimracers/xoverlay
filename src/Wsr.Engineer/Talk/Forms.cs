@@ -64,7 +64,7 @@ internal static class Forms
     private static readonly (string Name, Says Says)[] Wishes =
     [
         ("nothing_of_these", Says.None), ("plan_a_test", Says.Test), ("compare_his_setups", Says.Compare), ("stop_the_test", Says.Stop), ("what_comes_next", Says.Next), ("try_another_way_in_a_corner", Says.Try),
-        ("yes", Says.Yes), ("no", Says.No), ("cannot_tell", Says.Unsure), ("nothing_bothers_him", Says.Nothing), ("better", Says.Better), ("the_same", Says.Same), ("worse", Says.Worse), ("keep_it", Says.Keep), ("once_more", Says.Repeat), ("go_back", Says.Back),
+        ("yes", Says.Yes), ("no", Says.No), ("cannot_tell", Says.Unsure), ("nothing_bothers_him", Says.Nothing), ("better", Says.Better), ("the_same", Says.Same), ("worse", Says.Worse), ("keep_the_new_version", Says.Keep), ("once_more", Says.Repeat), ("back_to_the_setup_from_before", Says.Back),
         ("quick_tests", Says.Quick), ("one_change_properly", Says.Thorough), ("it_is_on_the_car", Says.Done), ("enough_laps", Says.Enough), ("leave_this_one_out", Says.Skip),
     ];
 

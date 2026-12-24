@@ -66,6 +66,8 @@ internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, 
     public bool IsLiked { get; init; }
     /// <summary>What became of the complaint itself: comes and goes with Found, null when it cannot be measured or when there is none.</summary>
     public Evidence? Felt { get; init; }
+    /// <summary>What was tried last is what he goes on with.</summary>
+    public bool IsLastKept { get; init; }
 }
 
 /// <summary>What a test needs from the lab.</summary>
@@ -155,6 +157,8 @@ internal sealed class TestDrive
 
     /// <summary>What shall be driven now.</summary>
     public Contender Now => _runs[^1];
+    /// <summary>What shall be on the car: what is driven now, and in the end what he keeps.</summary>
+    private Contender Goal => IsDone ? _first : Now;
 
     private Contender? Before => _runs.Count > 1 ? _runs[^2] : null;
     /// <summary>The setup that is on trial: the one driven now, or the one before when this is the way back.</summary>
@@ -240,6 +244,12 @@ internal sealed class TestDrive
             _answer = feeling;
             if (_phase == TestPhase.Ask) AskOrShow();
         }
+    }
+
+    /// <summary>He does not want what comes next: neither a change that he shall make, nor the way back.</summary>
+    public void LeaveOut()
+    {
+        if (_phase is TestPhase.Load or TestPhase.Drive && _runs.Count > 1) Skip();
     }
 
     private bool Answer(CommandKind command)
@@ -404,7 +414,12 @@ internal sealed class TestDrive
             _turns.RemoveAt(0);
             Begin(next);
         }
-        else To(TestPhase.Done);
+        else
+        {
+            To(TestPhase.Done);
+            // The last run was the way back. What he keeps has to go on the car again.
+            _toDo = _bench.ShowsSetups ? Wanted(_bench.OnCar(Now).Sheet) : [];
+        }
     }
 
     private void Begin(Contender who)
@@ -418,20 +433,20 @@ internal sealed class TestDrive
 
     // ---- what is on the car ----
 
-    /// <summary>The way from what is on the car to what shall be driven: the change itself, what belongs to it, everything else, and the fuel of the first setup.</summary>
+    /// <summary>The way from what is on the car to what shall be there: the change itself, what belongs to it, everything else, and the fuel of the first setup.</summary>
     private List<SettingChange> Wanted(SetupSheet onCar)
     {
-        var way = SetupDifference.Between(onCar, SheetOf(Now), null).Where(SetupDifference.IsSetting).ToList();
+        var way = SetupDifference.Between(onCar, SheetOf(Goal), null).Where(SetupDifference.IsSetting).ToList();
         // What has no exact number ("until the ride height shows 40.2 mm") is in the recipe only, and its words are better than ours.
-        foreach (var asked in Now.Changes)
+        foreach (var asked in Goal.Changes)
         {
             var at = way.FindIndex(change => change.Path == asked.Path);
             if (at >= 0) way[at] = asked with { From = way[at].From };
-            else if (!IsExact(asked) && !_driven.ContainsKey(Now)) way.Add(asked);
+            else if (!IsExact(asked) && !_driven.ContainsKey(Goal)) way.Add(asked);
         }
-        List<string> asks = [.. Now.Changes.Select(change => change.Path)];
+        List<string> asks = [.. Goal.Changes.Select(change => change.Path)];
         way = [.. way.OrderBy(change => asks.IndexOf(change.Path) is >= 0 and var at ? at : asks.Count)];
-        if (Route.SameFuel(Now.Sheet, SheetOf(_first)) is { } fuel) way.Add(fuel);
+        if (!IsDone && Route.SameFuel(Goal.Sheet, SheetOf(_first)) is { } fuel) way.Add(fuel);
         return way;
     }
 
@@ -440,13 +455,13 @@ internal sealed class TestDrive
     private static bool IsExact(SettingChange change) => change.Until.Height.Length == 0 && !char.IsAsciiLetterLower(change.To.FirstOrDefault());
 
     /// <summary>A complete setup, and one that was driven before, must be on the car as it is. A new change only has to be made.</summary>
-    private bool MustBeWhole => Now.Changes.Count == 0 || _driven.ContainsKey(Now);
+    private bool MustBeWhole => Goal.Changes.Count == 0 || _driven.ContainsKey(Goal);
 
     private bool IsLoaded()
     {
         if (!_bench.ShowsSetups) return false;
-        var onCar = _bench.OnCar(Now).Sheet;
-        return MustBeWhole ? SetupShelf.Alike(onCar, SheetOf(Now)) == 1 && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
+        var onCar = _bench.OnCar(Goal).Sheet;
+        return MustBeWhole ? SetupShelf.Alike(onCar, SheetOf(Goal)) == 1 && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
     }
 
     /// <summary>The change was made: exactly, or in any way where no exact number could be asked for.</summary>
@@ -455,13 +470,13 @@ internal sealed class TestDrive
         var now = SetupReader.Read(onCar);
         if (change.SettingId == SetupDifference.Fuel) return Route.SameFuel(onCar, SheetOf(_first)) is null;
         if (change.Until is { Height.Length: > 0 } until) return now.All.FirstOrDefault(line => line.Meaning.Id == until.Height) is { } height && MathF.Abs(height.Number - until.Number) <= 0.3f * SetupReader.PerMillimetre(height.Unit);
-        var wanted = SetupReader.Read(SheetOf(Now));
+        var wanted = SetupReader.Read(SheetOf(Goal));
         return IsExact(change) ? SetupReader.Same(wanted[change.Path], now[change.Path], SetupReader.SameFuel(wanted, now)) : now[change.Path] is { } line && line.Text != change.From;
     }
 
     public TestView View()
     {
-        var onCar = _bench.ShowsSetups && _phase is TestPhase.Load or TestPhase.Drive ? _bench.OnCar(Now) : null;
+        var onCar = _bench.ShowsSetups && _phase is TestPhase.Load or TestPhase.Drive or TestPhase.Done ? _bench.OnCar(Now) : null;
         IReadOnlyList<SettingChange> also = onCar is null || Now.Changes.Count == 0 || _driven.ContainsKey(Now) || onCar.Print == _driven.GetValueOrDefault(_first)?.Print ? []
             : [.. SetupDifference.Between(Now.Sheet, onCar.Sheet, null).Where(change => SetupDifference.IsSetting(change) && !Now.Changes.Any(asked => asked.SettingId == change.SettingId))];
         var where = EitherOr.For(_complaint, _where);
@@ -469,7 +484,9 @@ internal sealed class TestDrive
         {
             TestPhase.Ask => ("Better, the same or worse than the run before?", new[] { (CommandKind.BetterThanBefore, "Better"), (CommandKind.SameAsBefore, "The same"), (CommandKind.WorseThanBefore, "Worse") }),
             TestPhase.AskWhere => (where!.Question, [(CommandKind.BetterThanBefore, where.First), (CommandKind.WorseThanBefore, where.Second)]),
-            TestPhase.Choose => (Now == _first ? "Keep it, once more, or go back?" : "Keep it, once more, or back to the first setup?", [(CommandKind.BetterThanBefore, "Keep it"), (CommandKind.SameAsBefore, "Once more"), (CommandKind.WorseThanBefore, "Go back")]),
+            // On the way back the old one is on the car: "keep it" could mean either of them.
+            TestPhase.Choose when Now == _first => ("The new version, once more, or as it is now?", [(CommandKind.BetterThanBefore, "The new version"), (CommandKind.SameAsBefore, "Once more"), (CommandKind.WorseThanBefore, "As it is now")]),
+            TestPhase.Choose => ("Keep it, once more, or back to the setup from before?", [(CommandKind.BetterThanBefore, "Keep it"), (CommandKind.SameAsBefore, "Once more"), (CommandKind.WorseThanBefore, "Go back")]),
             _ => ("", []),
         };
         var next = _phase switch
@@ -481,11 +498,16 @@ internal sealed class TestDrive
             _ => "",
         };
         IReadOnlyList<Contender> runs = IsDone ? [.. _runs] : [.. _runs, .. Now != _first ? new[] { _first } : [], .. Route.ThereAndBack(_turns, _first)];
-        return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
+        var isOnCar = IsDone && !_bench.ShowsSetups ? PrintOf(Now) == PrintOf(_first) : onCar is not null && IsLoaded();
+        return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, isOnCar, _phase is TestPhase.Load or TestPhase.Done ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
             _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results])
         {
             IsOtherSetup = _isOtherSetup, IsUnchanged = onCar is not null && Before is { } before && before != Now && _driven.GetValueOrDefault(before)?.Print == onCar.Print, Lost = _lost, Answer = _answer,
             Either = _phase == TestPhase.AskWhere ? where : null, Felt = _phase == TestPhase.Choose ? _felt : null, Complaint = _complaint, Where = _where, IsLiked = IsLiked,
+            IsLastKept = _results is [.., var last] && PrintOf(last.Who) == PrintOf(_first),
         };
     }
+
+    /// <summary>Of what was really on the car, null when it was never driven.</summary>
+    private long? PrintOf(Contender who) => _driven.GetValueOrDefault(who)?.Print;
 }

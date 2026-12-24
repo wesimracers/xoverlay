@@ -371,11 +371,14 @@ hear.other = what lap are | which lap are | what lap is | laps have i done | lap
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct
   | of course | please do | right
-garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | not yet | another time | do not bother | rather not
-garage.better = better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive
-garage.same = same | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference
-garage.worse = worse | not as good | not better | i hate it | i do not like it | do not like it | do not like that | horrible | terrible | awful | harder to drive
-garage.unsure = not sure | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | something else
+garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | another time | do not bother | rather not
+garage.wait = wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
+garage.better = better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive | liked | prefer
+  | better than * before | better than * first | better than * old | better than * last
+garage.same = same | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before
+garage.worse = worse | not as good | no good | not good | not great | i hate it | i do not like it | do not like it | do not like that | did not like it | did not like that | horrible | terrible | awful | harder to drive
+  | worse than * before | worse than * first | worse than * old | worse than * last
+garage.unsure = not sure | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | something else | friend | friends | somebody else | someone else
 garage.nothing = nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
   | well balanced | nicely balanced | balance is good
 garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | no front | front slides
@@ -410,9 +413,12 @@ garage.before = before | the first one | first | first one | before it
 garage.after = after | the second one | second | second one | after it | afterwards
 garage.quick = quick | quickly | quick one~ | quick test~ | short one~ | direction | several | more of them | more changes
 garage.thorough = thorough~ | proper | properly | proof | prove it | for sure | just one | only one | one change | a single one | single | long one
-garage.keep = keep | keep it | keep that | keep this | leave it on | leave it in | leave it like that | stay with it | stick with it | we keep it
+garage.keep = keep | keep it | keep that | leave it on | leave it in | stay with it | stick with it | we keep it | the new one | new one | new version | the new version | the new setup | new setup | with the change
+garage.stay = leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
+  | keep it like that | keep it as it is | keep the car like this | keep the car as it is | stay like this | stay with this | stay with this one | stick with this | stick with this one | as it is now
 garage.repeat = once more | again | one more time | repeat it | try it again | run it again | another run | do it again | one more run
-garage.back = back | go back | back to the first | back to the old | undo | revert | take it off | take it out | old one | the first setup | drop it | lose it
+garage.back = back | go back | back to the first | back to the old | undo | revert | take it off | take it out | old one | old setup | old version | the first setup | first setup | drop it | lose it | the one before | from before | without it
+  | keep * old | keep * first | keep * one before | keep * from before | stay with * old | stay with * first | stick with * old | stick with * first | take * old | take * first
 garage.test = test~ * setup | setup * test~ | setup work | work on the setup | work on the car | work on the balance | start a test | start testing | let is test | let us test | want to test | do some testing | make a plan | test plan | try something | what should i change
   | what can i change | what can we change | what should we change | what would you change | change the setup | improve the setup | improve the car | fix the car | tune the car | tune the setup | help me with the setup | setup help | can we fix that | can we fix it | fix that | do something about it
   | what can we do about it | what can we do about that | testing | setup changes | some testing
@@ -432,8 +438,13 @@ garage.manual = manual | handbook | user guide
 garage.try = try | trying | let is try | what about | want to try | what if i use | what if i brake | what if i take | would like to try
 garage.later = later | deeper
 garage.earlier = earlier | sooner
-garage.question = why | how | what | which | who | where | should | does | explain | what if | is there | do you
-garage.not = not | no | never | less | without | anymore | more | gone | longer | almost
+garage.question = ^ why | ^ how | ^ what | ^ which | ^ who | ^ where | ^ should | ^ does | ^ do you | ^ is there | ^ can you | why is | why does | why do | what is | what should | what would | how do | how can | how much | what if | explain
+garage.not = not | no | never | less | without | anymore | any more | no more | no longer | gone
+# Whatever stands behind one of these means the opposite.
+garage.denies = not | never
+# Other cars: whoever speaks of them does not complain about his own.
+garage.others = he | him | his | they | them | guy | guys | somebody | someone | everybody | everyone | who | leader | ahead | behind | car in front | one in front | in front of
+garage.long = all evening | all night | all day | whole evening | whole night | as long as you need | as long as it takes | as long as you like | no limit | plenty of time | all the time in the world
 garage.little = bit | little | slightly | somewhat | kind of | sort of | a bit | a little
 garage.much = lot | much | very | really | massively | badly | heavily | horribly | completely | way too | too much | a lot | super
 garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess

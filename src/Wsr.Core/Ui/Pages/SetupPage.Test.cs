@@ -132,7 +132,12 @@ public sealed partial class SetupPage
     {
         var began = test.Runs[0];
         Headline(ui, $"{(began == test.First ? "Stay with" : "Go on with")} {test.First.Name}");
-        if (began != test.First)
+        if (test.ToDo.Count is > 0 and < 10)
+        {
+            foreach (var (change, done) in test.ToDo) DrawToDo(ui, change, done, change.Words);
+            ui.Paragraph(test.Loaded ? "It is on the car. Save it under a new name." : "The last run was with the setup from before. Put this on the car again, and save it under a new name.", UiTheme.Text, ui.Heading);
+        }
+        else if (began != test.First)
             foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, Proposals.StepsOf(view)).Where(SetupDifference.IsSetting).Take(6)) DrawToDo(ui, change, done: true, change.Words);
         ui.Paragraph(test.Results.Count == 0 ? "Nothing was compared this time. The laps still count." : "Every lap of today counts again when you drive the same another evening.", UiTheme.Soft);
     }

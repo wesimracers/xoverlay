@@ -307,7 +307,7 @@ internal sealed record SessionNumbers
             json.WriteNumber("times", spot.Count);
             json.WriteNumber("sessions", spot.Sessions);
             Known(json, "chanceThatItIsLuck", spot.ByChance);
-            json.WriteBoolean("proven", spot.ByChance <= 0.05f);
+            json.WriteBoolean("proven", spot.Proven);
             if (spot.Condition != Condition.None) json.WriteString("moreOftenWhen", spot.Condition.ToString());
         });
         List(json, "momentsMarkedByTheDriver", Session.Marks, mark =>

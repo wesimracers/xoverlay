@@ -16,6 +16,8 @@ internal sealed partial class SetupTalk
 {
     /// <summary>Minutes: what is proposed when he has not said how long, and one press more or less.</summary>
     private const int UsualMinutes = 45, OneMore = 15;
+    /// <summary>Minutes: "all evening". Later than that nobody drives like in the first hour.</summary>
+    private const int LongEvening = 120;
     /// <summary>Minutes: more than this nobody has. A plan for so long holds everything that is worth trying.</summary>
     internal const int MostMinutes = 600;
     /// <summary>Changes on the card: the three to five that matter most.</summary>
@@ -35,6 +37,8 @@ internal sealed partial class SetupTalk
         public bool IsShort;
         /// <summary>His own setups against each other instead of changes.</summary>
         public bool Setups;
+        /// <summary>The setup that he was asked about, by its label: by the time he answers another one may be on the car.</summary>
+        public string AskedAbout = "";
         public PlanForAi? Quick, Sure;
     }
 
@@ -56,7 +60,7 @@ internal sealed partial class SetupTalk
     /// <summary>In the garage he may begin himself: in a test session he asks for the plan, and after a complaint he comes back to it.</summary>
     private void Begin(RaceState race)
     {
-        if (IsAtWork || _news is null || !_lab.IsReady || _lab.IsFixed || race.Session.IsRace || race.Frame.Player.InReplay) return;
+        if (IsAtWork || _news is null || !_lab.IsReady || _lab.IsFixed || race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing) || race.Frame.Player.InReplay) return;
         if (_feeling is { } felt)
         {
             _feeling = null;
@@ -67,7 +71,7 @@ internal sealed partial class SetupTalk
             Ask(race, Asks.Something, "feel.data", facts);
         }
         // Only where somebody can answer him, and only once.
-        else if (!_opened && race.Session.Kind == SessionKind.Testing && _test is null && (Hears || HasButtons(settings())))
+        else if (!_opened && race.Session.Kind == SessionKind.Testing && (Hears || HasButtons(settings())))
         {
             _opened = true;
             Ask(race, Asks.Time, "setup.open");
@@ -87,7 +91,11 @@ internal sealed partial class SetupTalk
     private void GoOn(RaceState race, bool isNew = false)
     {
         if (race.Session.IsRace) Say("setup.race");
-        else if (!_lab.IsReady) Say("setup.no-car");
+        else if (!_lab.IsReady) Say(("setup.no-car", _lab.Place.Car.Length == 0 ? Sheet() : race.Info.Sim switch
+        {
+            // It never shows a setup. LMU writes it down when the car leaves the garage.
+            Sim.RFactor2 => Sheet().Word("seen", "never"), Sim.LeMansUltimate => Sheet().Word("seen", "outside"), _ => Sheet(),
+        }));
         else if (_lab.IsFixed) Say("setup.fixed");
         else if (_plan.Minutes == 0)
         {
@@ -97,7 +105,11 @@ internal sealed partial class SetupTalk
         }
         else if (!_plan.Setups && _plan.Complaint is null) Ask(race, Asks.Complaint, "setup.complaint");
         else if (!_plan.Setups && !_plan.KnowsWhere && EitherOr.For(_plan.Complaint!.Value, _plan.Where) is { } either) Ask(race, Asks.Where, "test.when", SplitBy(either));
-        else if (!_plan.KnowsOrigin && _lab.OnCar is { Origin: SetupOrigin.Unknown }) Ask(race, Asks.Origin, "setup.origin");
+        else if (!_plan.KnowsOrigin && _lab.OnCar is { Origin: SetupOrigin.Unknown, Label: var asked })
+        {
+            _plan.AskedAbout = asked;
+            Ask(race, Asks.Origin, "setup.origin");
+        }
         else Think(race);
     }
 
@@ -111,7 +123,7 @@ internal sealed partial class SetupTalk
         race.InBackground(() =>
         {
             var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where);
-            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where);
+            var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where, most: 1);
             // The list on the card holds more than fits into the evening.
             var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where);
             return (quick, sure, Ideas: most is null ? [] : (IReadOnlyList<CardStep>)[.. SetupLab.StepsOf(most).Take(MostIdeas)]);
@@ -147,22 +159,19 @@ internal sealed partial class SetupTalk
             return;
         }
         var (first, time) = (Sheet(), Sheet());
-        if (_plan.Sure is { } sure) time.Word("choice", "both").Add("smallest", sure.Plan.SmallestGain, FactKind.Seconds, 1).Add("sure_changes", TurnsOf(sure).Count, FactKind.Count);
-        // A change on a restricted setup has no name here, it stands on the card only.
-        var turns = TurnsOf(quick);
+        if (_plan.Sure is { } sure) time.Word("choice", "both").Add("smallest", sure.Plan.SmallestGain, FactKind.Seconds, 1);
         if (_plan.Setups) first.Word("setups", "yes");
-        else if (turns is [{ Changes: [var change, ..] }, ..])
+        else
         {
-            first.Change("change", change);
+            // What a plan tries: every second run is the way back. A change on a restricted setup has no name here, it stands on the card only.
+            List<TestStep> turns = [.. quick.Plan.Steps.Where(step => step.Number % 2 == 0).DistinctBy(step => step.Setup)];
             time.Add("changes", turns.Count, FactKind.Count);
+            if (turns is [{ Changes: [var change, ..] }, ..]) first.Change("change", change);
         }
         Ask(race, Asks.Offer, ("setup.first", first), ("setup.offer", time));
         _ideas = ideas;
         _manual = _plan.Setups ? "" : string.Join(", ", _lab.ManualOrder.Take(3));
     }
-
-    /// <summary>What a plan tries. Every second run is the way back.</summary>
-    private static List<TestStep> TurnsOf(PlanForAi plan) => [.. plan.Plan.Steps.Where(step => step.Number % 2 == 0).DistinctBy(step => step.Setup)];
 
     /// <summary>He has agreed. From here on the lab leads, and this class says what it wants.</summary>
     private void Start(PlanForAi plan)

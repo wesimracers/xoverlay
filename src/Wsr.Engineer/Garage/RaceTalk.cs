@@ -12,19 +12,22 @@ namespace Wsr.Engineer.Garage;
 /// The talk after a race. In the garage he asks "how was it?" first, and tells what the numbers say when the driver has answered, or has asked
 /// himself: the place, where the time went, and the one thing for next time. For whoever has no microphone he tells it without being asked.
 /// </summary>
-internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings) : GarageNotice("debrief")
+internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings) : DeskNotice("debrief")
 {
     /// <summary>Seconds: until he has got out of the car and the entry of the race is written; how long his question stays open; and how long there is something to tell.</summary>
     private const double Settled = 12, StaysOpen = 90, InPeace = 600;
     /// <summary>Laps. After a crash in the first corner nobody wants to talk about the race.</summary>
     private const int EnoughLaps = 3;
-    /// <summary>Minutes in which a brain gets the race that is over beside the picture of now.</summary>
+    /// <summary>In which a brain gets the race that is over beside the picture of now.</summary>
     private const double Fresh = 1800;
+    /// <summary>How often he looks for the entry of the race before he gives up: whoever keeps no races has none.</summary>
+    private const int Looks = 12;
 
     private readonly Queue<(string Call, FactSheet Facts)> _next = new();
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(10);
     private double _outSince = double.NaN, _askedAt = double.NegativeInfinity, _overAt = double.NegativeInfinity, _nextLook;
     private bool _asked, _isLooking;
+    private int _looks;
     /// <summary>The race that is over, as facts. Null until its entry has been read.</summary>
     private FactSheet? _story;
 
@@ -39,7 +42,7 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
 
     public override double Every => 1;
 
-    public override void Reset() => (_outSince, _askedAt, _overAt, _nextLook, _asked, _isLooking, _story) = (double.NaN, double.NegativeInfinity, double.NegativeInfinity, 0, false, false, null);
+    public override void Reset() => (_outSince, _askedAt, _overAt, _nextLook, _looks, _asked, _isLooking, _story) = (double.NaN, double.NegativeInfinity, double.NegativeInfinity, 0, 0, false, false, null);
 
     public override void Look(RaceState race)
     {
@@ -57,12 +60,13 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
             Say(race, "summary.ready", Empty, InPeace, urgency: 4);
         }
         if (_asked || archive is null || race.Me < 0 || !race.Session.IsRace || race.Now - _outSince < Settled || race.Frame.Player.InReplay) return;
-        if (!IsOver(race) || race.Laps[race.Me].All.Length < EnoughLaps || race.Now < _nextLook) return;
-        _nextLook = race.Now + 10;
+        if (!IsOver(race) || race.Laps[race.Me].All.Length < EnoughLaps || race.Now < _nextLook || _looks >= Looks) return;
+        (_nextLook, _looks) = (race.Now + 10, _looks + 1);
         ReadStory(race, isAsked: false);
     }
 
-    private static bool IsOver(RaceState race) => race.Session.IsRace && race.Me >= 0 && (race.Laps[race.Me].Finished || race.Session.Phase >= SessionPhase.Checkered);
+    /// <summary>For the driver: he has seen the flag, or the winner has and he himself is out of it.</summary>
+    internal static bool IsOver(RaceState race) => race.Session.IsRace && race.Me >= 0 && (race.Laps[race.Me].Finished || race.Session.Phase >= SessionPhase.Checkered);
 
     /// <summary>What the driver says after "how was it?", or his own question. False = not for this talk.</summary>
     /// <param name="canThink">A brain answers whatever he tells or asks beside the one question that has a fixed answer.</param>
@@ -70,12 +74,26 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     {
         var asks = words.Any(Says.Race);
         // As long as it goes on nobody can tell how it was.
-        if ((!asks && (!IsAsking(race) || canThink)) || (race.Session.IsRace && !IsOver(race))) return false;
+        if ((!asks && !IsAsking(race)) || (race.Session.IsRace && !IsOver(race))) return false;
+        if (!asks && words.Any(Says.No | Says.Wait) && (words.Has & ~(Says.No | Says.Wait | Says.Not)) == 0 && words.Unknown == 0)
+        {
+            // "Not now." He knows where to find him.
+            _askedAt = double.NegativeInfinity;
+            _next.Enqueue(("radio.copy", Empty));
+            return true;
+        }
+        if (!asks && canThink) return false;
+        TellNow(race);
+        return true;
+    }
+
+    /// <summary>He has said what there was to say about it: now he hears what the numbers say.</summary>
+    public void TellNow(RaceState race)
+    {
         _askedAt = double.NegativeInfinity;
         if (_story is { } known) Tell(known, isOld: false);
         else if (archive is null) _next.Enqueue(("debrief.none", Empty));
         else ReadStory(race, isAsked: true);
-        return true;
     }
 
     /// <summary>He has answered with something that means nothing to us: then he hears the numbers all the same.</summary>

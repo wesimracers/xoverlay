@@ -16,13 +16,13 @@ namespace Wsr.Engineer.Garage;
 /// answered with words or with the buttons for tests, so all of it works without any AI. Belongs to the race thread.
 /// <para>This file: what he says and when. SetupTalk.Plan.cs: the plan. SetupTalk.Answers.cs: what the driver answers.</para>
 /// </summary>
-internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : GarageNotice("setup")
+internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : DeskNotice("setup")
 {
     // Seconds.
     /// <summary>Until he has sat down in the garage; how long a question stays open there; how long he may think about how it felt before he is asked again.</summary>
     private const double Settled = 3, StaysOpen = 150, AsksAgain = 25;
-    /// <summary>What belongs to this moment on the track, and what can wait until he listens.</summary>
-    private const double OnTrack = 40, InPeace = 600;
+    /// <summary>What belongs to this moment on the track, what is right for the whole run, and what can wait until he listens.</summary>
+    private const double OnTrack = 40, InThisRun = 120, InPeace = 600;
     /// <summary>LMU shows a new setup some seconds after he has left the garage: until then what looks like the old one may be the new one.</summary>
     private const double SetupIsKnownAfter = 12;
     /// <summary>Laps. Whatever needs more than these is too small to be worth a proof.</summary>
@@ -41,7 +41,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     /// <summary>What was said about the present run, each thing once.</summary>
     [Flags]
-    private enum Told : ushort { Nothing = 0, ToDo = 1, Ready = 2, Also = 4, Wrong = 8, Enough = 0x10, Feeling = 0x20, Where = 0x40, Result = 0x80, End = 0x100, Again = 0x200 }
+    private enum Told : ushort { Nothing = 0, ToDo = 1, Ready = 2, Also = 4, Wrong = 8, Enough = 0x10, Feeling = 0x20, Where = 0x40, Result = 0x80, End = 0x100 }
 
     private readonly Queue<(string Call, FactSheet Facts, int Urgency, double Lasts)> _next = new();
 
@@ -54,9 +54,10 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     // The running test.
     private TestForAi? _test;
     private Told _told;
-    /// <summary>The change that is on trial, also while the first setup is driven again, and what he has said last about the complaint.</summary>
+    /// <summary>The change that is on trial, also while the first setup is driven again, and what he has said last about the complaint and about the time.</summary>
     private string _onTrial = "";
     private (string Setup, bool IsCured) _toldCure = ("", false);
+    private (string Setup, Verdict Verdict) _toldResult = ("", Verdict.TooEarly);
     private int _lost;
     private double _phaseSince;
     private bool _toldTrust;
@@ -65,6 +66,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     private Asks _asks;
     private double _askedAt;
+    /// <summary>The question that he has taken back because nobody answered. Whoever answers late still answers.</summary>
+    private Asks _unanswered;
 
     /// <summary>Somebody understands what the driver says, if only in our own words.</summary>
     public bool Hears { get; set; }
@@ -119,7 +122,12 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
-        if (_asks != Asks.Nothing && race.Now - _askedAt > StaysOpen) Close();
+        if (_asks != Asks.Nothing && race.Now - _askedAt > StaysOpen)
+        {
+            var open = _asks;
+            Close();
+            _unanswered = open;
+        }
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
         if (!drives && race.Now - _outSince > Settled) Begin(race);
@@ -161,10 +169,10 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     }
 
     /// <summary>For a moment on the track.</summary>
-    private void SayNow(string call, FactSheet facts, int urgency)
+    private void SayNow(string call, FactSheet facts, int urgency, double lasts = OnTrack)
     {
         _next.Clear();
-        _next.Enqueue((call, facts, urgency, OnTrack));
+        _next.Enqueue((call, facts, urgency, lasts));
     }
 
     private void Ask(RaceState race, Asks what, string call, FactSheet? facts = null) => Ask(race, what, (call, facts ?? Sheet()));
@@ -177,7 +185,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     private void Close()
     {
-        (_asks, _ideas) = (Asks.Nothing, []);
+        (_asks, _unanswered, _ideas) = (Asks.Nothing, Asks.Nothing, []);
         _takesButtons = false;
     }
 
@@ -209,11 +217,15 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             _told = Told.Nothing;
             return;
         }
+        // Whoever tests already needs no invitation.
+        _opened |= now.Phase != TestPhase.Done;
         if (now is { Run: > 1, IsWayBack: false }) _onTrial = now.Setup;
         _hasAgreed = before?.Phase == TestPhase.Choose;
-        var isOtherRun = before is null || before.Run != now.Run || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);
-        if (isOtherRun) (_told, _lost) = (Told.Nothing, 0);
-        if (now.Run == 1) _toldCure = ("", false);
+        // Where a change was left out, the next one has the same number.
+        var isOtherRun = before is null || (before.Run, before.Setup) != (now.Run, now.Setup) || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);
+        // A test that was over when this session began: he knows how it ended.
+        if (isOtherRun) (_told, _lost) = (before is null && now.Phase == TestPhase.Done ? Told.End : Told.Nothing, 0);
+        if (now.Run == 1) (_toldCure, _toldResult) = (("", false), ("", Verdict.TooEarly));
         // Once more the same run: he had turned the wrong thing back.
         else if (now.Phase == TestPhase.Load && before!.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
         if (!isOtherRun && before!.Phase == now.Phase) return;
@@ -272,23 +284,28 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private void TellReady(TestForAi test)
     {
         if (test.Also is { Count: > 0 } && Once(Told.Also)) Say("test.also");
-        else if (test.Laps == 0 && Once(Told.Ready)) Say((test.Run == 1 ? "test.first-run" : "test.ready", Run(test)));
+        else if (test.Laps == 0 && Once(Told.Ready)) Say(Run(test));
     }
 
     /// <summary>How many laps, and what to pay attention to. That would tell what was changed on a restricted setup, so there it is missing.</summary>
-    private FactSheet Run(TestForAi test)
+    private (string Call, FactSheet Facts) Run(TestForAi test)
     {
         var facts = Sheet().Add("run", test.LapsWanted, FactKind.Laps);
-        return test.Area is { } area && GarageFacts.WhereToWatch(area) is { Length: > 0 } where ? facts.Word("watch", where) : facts;
+        if (test.Run == 1) return ("test.first-run", facts);
+        return ("test.ready", test.Area is { } area && GarageFacts.WhereToWatch(area) is { Length: > 0 } where ? facts.Word("watch", where) : facts);
     }
 
     /// <summary>On the track: he is out with another setup than the one that was asked for, and laps that were for nothing.</summary>
     private void WatchLaps(RaceState race, TestForAi test)
     {
         var isOut = test is { Phase: TestPhase.Load, IsUnchanged: true } && race.Now - Math.Max(_wentOutAt, _phaseSince) > SetupIsKnownAfter && _phaseSince < _wentOutAt;
-        // LMU shows it only now.
-        if (test is { Phase: TestPhase.Drive, Run: > 1, Laps: 0, IsOtherSetup: false } && _phaseSince > _wentOutAt && Once(Told.Ready)) SayNow("test.ready", Run(test), 3);
-        else if ((isOut || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", test.IsUnchanged ? "old" : "another"), 2);
+        // LMU shows it only now, or he has made the plan on the track.
+        if (test is { Phase: TestPhase.Drive, Laps: 0, IsOtherSetup: false } && _phaseSince > _wentOutAt && Once(Told.Ready))
+        {
+            var (call, facts) = Run(test);
+            SayNow(call, facts, 2, InThisRun);
+        }
+        else if ((isOut || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", !test.IsUnchanged ? "another" : test.IsWayBack ? "new" : "old"), 2);
         else if (test.Lost > _lost)
         {
             _lost = test.Lost;
@@ -310,7 +327,10 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             return;
         }
         if (Agrees(test, found) is { } agrees) lines.Add(("test.clock", Sheet().Word("agrees", agrees ? "yes" : "no")));
-        if (found.Verdict != Verdict.TooEarly || test.IsWayBack) lines.Add(("test.result", Sheet().Found(found, WorthDriving).Word("complete", test.IsWayBack ? "yes" : "no")));
+        var result = (_onTrial, found.Verdict);
+        if (found.Verdict != Verdict.TooEarly || test.IsWayBack)
+            lines.Add(("test.result", Sheet().Found(found, WorthDriving).Word("complete", test.IsWayBack ? "yes" : "no").Word("still", result == _toldResult ? "yes" : "no")));
+        _toldResult = result;
         var isCured = test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
         // Said once for each change, unless it turns out the other way.
         var cure = (_onTrial, isCured);
@@ -340,7 +360,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         });
         if (test.Run >= test.Runs) facts.Word("last", "yes");
         if (test.IsLiked && found.Verdict is Verdict.TooEarly or Verdict.NotComparable or Verdict.NoRealDifference) facts.Word("liked", "yes");
-        if (found.LapsMissing is > 0 and <= WorthDriving) facts.Add("missing", found.LapsMissing, FactKind.Laps);
+        if (found.LapsMissing is > 0 and <= WorthDriving) facts.Missing(found);
         return facts;
     }
 
@@ -350,16 +370,19 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (Once(Told.End)) TellEnd(test);
     }
 
-    /// <summary>What stays on the car, and how sure that is.</summary>
+    /// <summary>What he keeps and how sure that is, and that it has to go on the car again when the last run was the way back.</summary>
     private void TellEnd(TestForAi test)
     {
-        var kept = test.Kept is null or { Count: > 0 };
+        // Null: he has kept something on a restricted setup, and nobody here knows what.
+        var hasKept = test.Kept is null or { Count: > 0 };
         var facts = Sheet();
         if (test.StopChanging) facts.Word("cause", "driving");
-        if (test.Tried.Count > 0) facts.Word("tried", "yes").Word("kept", kept ? "yes" : "no");
+        if (test.Tried.Count > 0) facts.Word("tried", "yes").Word("kept", !hasKept ? "no" : test.IsLastKept ? "last" : "before");
         // How sure it is that this one is better, its own result says.
-        if (kept && test.Tried.LastOrDefault(IsKept) is { Found.Gain: > 0 } stays) facts.Found(stays.Found, WorthDriving);
+        var stays = test.IsLastKept ? test.Tried[^1] : test.Tried.LastOrDefault(tried => tried.Changes is [var main, ..] && test.Kept?.Any(change => change.SettingId == main.SettingId) == true);
+        if (hasKept && stays is { Found.Gain: > 0 }) facts.Found(stays.Found, WorthDriving);
         List<(string, FactSheet)> lines = [("test.done", facts)];
+        if (hasKept && !test.StopChanging) lines.Add(("test.save", test.IsOnCar ? Sheet() : Sheet().Word("put_back", "yes")));
         var (right, asked) = (_lab.Scores.Sum(score => score.Right), _lab.Scores.Sum(score => score.Asked));
         if (!_toldTrust && asked >= 10 && right * 3 >= asked * 2)
         {
@@ -368,9 +391,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         ForgetPlan();
         Say([.. lines]);
-
-        // On a restricted setup nobody here knows what was changed.
-        bool IsKept(TriedForAi tried) => tried.Changes is [var main, ..] && test.Kept is not null ? test.Kept.Any(change => change.SettingId == main.SettingId) : tried.Found.Gain > 0;
     }
 
     private FactSheet SplitBy(EitherOr? either) => either?.SecondPhase switch
@@ -397,10 +417,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             Asks.Something => GarageCard.Empty with { Proposal = "Plan a test" },
             _ => _test switch
             {
-                { Phase: TestPhase.Load } => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, "It is on the car")) : []),
-                { Phase: TestPhase.Ask } => new GarageCard([], "", "", Keys((better, "Better"), (same, "The same"), (worse, "Worse"), (next, "I cannot tell"))),
-                { Phase: TestPhase.AskWhere, Either: { } either } => new GarageCard([], "", "", Keys((better, either.First), (worse, either.Second), (next, "I cannot tell"))),
-                { Phase: TestPhase.Choose } => new GarageCard([], "", "", Keys((better, "Keep it"), (same, "Once more"), (worse, "Go back"))),
+                { Phase: TestPhase.Load } test => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, test.Next)) : []),
+                { Phase: TestPhase.Done, IsOnCar: false } => GarageCard.Empty with { Steps = lab.Steps },
+                { Answers: [var one, .., var other] all } test => new GarageCard([], "", "", Keys((better, one), (same, all.Count > 2 ? all[1] : ""), (worse, other), (next, test.Next))),
                 _ => GarageCard.Empty,
             },
         };
@@ -413,7 +432,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         var (assigned, keys) = (Assigned(settings()), new List<(string, string)>(all.Length));
         foreach (var (button, meaning) in all)
-            if (assigned.Contains(button)) keys.Add((NameOf(button), meaning));
+            if (meaning.Length > 0 && assigned.Contains(button)) keys.Add((NameOf(button), meaning));
         return keys;
 
         static string NameOf(CommandKind button) => button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" };

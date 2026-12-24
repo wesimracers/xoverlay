@@ -26,7 +26,8 @@ public sealed class GarageDesk
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
         var textOf = manual ?? (static _ => "");
-        (_setup, _race, _manual) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings), new ManualTalk(textOf, settings));
+        (_setup, _race) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings));
+        _manual = new ManualTalk(textOf, settings, () => _setup.Card);
         // One thing at a time: while they test a setup he does not teach how to drive.
         Notices = [_race, _setup, _manual, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];
         _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, textOf, _manual.Show, archive);
@@ -94,7 +95,11 @@ public sealed class GarageDesk
             _manual.Answer(words.Text, race);
             return true;
         }
-        return _setup.Take(words, race, canThink) || _race.Take(words, race, canThink);
+        // "How was it?" "The rear was loose all race." That is noted, and then he hears the numbers.
+        var isAnswer = words.HasComplaint && _race.IsAsking(race);
+        if (!_setup.Take(words, race, canThink)) return _race.Take(words, race, canThink);
+        if (isAnswer) _race.TellNow(race);
+        return true;
     }
 
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>

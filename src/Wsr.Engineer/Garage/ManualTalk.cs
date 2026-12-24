@@ -11,12 +11,13 @@ namespace Wsr.Engineer.Garage;
 /// "What does the manual say about the third spring?" The page, and the passage itself on the screen: enough for whoever has no brain at
 /// hand. With one the answer comes in its words, and the passage stands beside it.
 /// </summary>
-internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSettings> settings) : GarageNotice("manual")
+/// <param name="beside">What stands on the card when nobody reads the manual.</param>
+internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSettings> settings, Func<GarageCard> beside) : DeskNotice("manual")
 {
-    /// <summary>Seconds in which the passage stays on the screen, and in which the answer is worth something.</summary>
+    /// <summary>Seconds in the garage in which the passage stays on the screen, and in which the answer is worth something.</summary>
     private const double StaysFor = 120, AnswersWithin = 30;
     private volatile GarageCard? _found;
-    private GarageCard? _shown;
+    private GarageCard? _shown, _covers;
     private double _since;
 
     /// <summary>The passage, null when there is none or he has had time to read it.</summary>
@@ -28,8 +29,12 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
 
     public override void Look(RaceState race)
     {
-        if (_found is { } found) (_shown, _since, _found) = (found, race.Now, null);
-        else if (_shown is not null && race.Now - _since > StaysFor) _shown = null;
+        if (_found is { } found) (_shown, _covers, _since, _found) = (found, beside(), race.Now, null);
+        else if (_shown is null) return;
+        // While he drives nobody can read it: it waits for him.
+        if (race.Frame.Player.Driving) (_covers, _since) = (beside(), race.Now);
+        // There is something to do for the test now, or something to decide.
+        else if (race.Now - _since > StaysFor || !ReferenceEquals(beside(), _covers)) _shown = null;
     }
 
     /// <summary>A brain has looked it up. Any thread.</summary>
@@ -51,9 +56,14 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
             return (HasOne: text.Length > 0, Passage: Passages(text, said, language) is [{ IsNamed: true } best, ..] ? best.Section : null);
         }, answer =>
         {
-            if (answer.Passage is { } passage && !IsAboutPressure(passage)) Show(passage);
             var facts = new FactSheet(default, sendNames: false).Block("manual");
             if (answer.Passage is { Page: > 0 and var page }) facts.Add("page", page, FactKind.Count);
+            if (answer.Passage is { } passage && IsAboutPressure(passage)) facts.Word("about", "pressures");
+            else if (answer.Passage is not null)
+            {
+                Show(answer.Passage);
+                if (race.Frame.Player.Driving) facts.Word("driving", "yes");
+            }
             Say(race, !answer.HasOne ? "manual.none" : answer.Passage is null ? "manual.silent" : "manual.found", facts, AnswersWithin);
         });
     }

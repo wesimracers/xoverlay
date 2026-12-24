@@ -109,6 +109,10 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
     /// <summary>What he has changed besides. From then on it belongs to the test. Null when it would tell something about a restricted setup.</summary>
     public IReadOnlyList<SettingChange>? Also { get; init; } = [];
+    /// <summary>What shall be driven is on the car, in the end what he keeps.</summary>
+    public bool IsOnCar { get; init; }
+    /// <summary>What was tried last is what he goes on with.</summary>
+    public bool IsLastKept { get; init; }
     /// <summary>The last lap was driven with another setup than the one that was asked for.</summary>
     public bool IsOtherSetup { get; init; }
     /// <summary>What is on the car is still what he has driven in the run before.</summary>

@@ -79,7 +79,7 @@ pt-BR | Um pouco pior | worse, a little
 pt-BR | Não sei dizer | unsure
 pt-BR | Bora! | yes
 pt-BR | Agora não. | no
-pt-BR | Deixa assim | keep
+pt-BR | Deixa assim | stay
 pt-BR | Mais uma vez | repeat
 pt-BR | Volta pro primeiro acerto | back
 pt-BR | Vamos testar o acerto | test
@@ -112,7 +112,7 @@ es-ES | Mucho mejor | better
 es-ES | Lo mismo | same
 es-ES | Peor. | worse
 es-ES | No lo sé | unsure
-es-ES | Déjalo así | keep, no
+es-ES | Déjalo así | stay
 es-ES | Otra vez | repeat
 es-ES | Quiero probar el reglaje | test
 es-ES | ¿Qué reglaje es mejor? | compare, question
@@ -157,3 +157,82 @@ pt-BR | Ele me empurrou | nothing understood
 es-ES | ¿Cuándo se abre la ventana? | nothing understood
 es-ES | Cruza la meta ahora | nothing understood
 es-419 | De repente frenó | Braking
+# What he denies. "It is not mine" decides what may leave this PC.
+en | It's not my own. | unsure
+en | It isn't mine. | unsure
+en | Not mine, I bought it. | unsure, bought
+en | It's from a friend. | unsure
+en | My coach made it. | bought
+pt-BR | Não é meu. | unsure, no
+pt-BR | Não é minha, é comprada. | unsure, bought, no
+pt-PT | Não é a minha. | unsure, no
+es-ES | No es mío. | unsure, no
+es-419 | No es mía. | unsure, no
+es-ES | No, lo compré. | bought, no
+en | It doesn't feel better. | same
+en | It's no better. | same
+en | Not worse. | same
+pt-BR | Não melhorou. | same, no
+pt-BR | Não ficou melhor. | same, no
+es-ES | No está mejor. | same, no
+es-419 | No mejoró. | same, no
+en | I don't want to keep it. | no
+en | Don't keep it. | no
+en | Don't go back, keep it. | keep, no
+pt-BR | Não quero ficar com isso. | no
+pt-BR | Não, fica com isso. | keep, no
+es-ES | No me lo quedo. | no
+es-ES | No, me lo quedo. | keep, no
+en | The rear is not loose any more. | not Oversteer Everywhere, rear
+en | The understeer is gone. | not Understeer Everywhere
+en | There's more understeer now. | Understeer Everywhere
+pt-BR | Não sai mais de frente. | not Understeer Everywhere, no
+es-ES | Ya no se va de morro. | not Understeer Everywhere
+# Another car
+en | The car in front is sliding all over the place. | others
+en | He keeps running wide. | others
+en | The Porsche ahead is sliding everywhere. | others
+pt-BR | O cara da frente está saindo de traseira. | others, front
+es-ES | El coche de delante derrapa mucho. | others, a lot
+# Two things at once
+en | It's fine on entry but it pushes on exit. | Understeer Exit, nothing
+en | Better on entry, worse on exit. | Entry, better, worse
+en | Leave it like that. | stay
+en | Leave the car as it is. | stay
+pt-BR | Deixa como está. | stay
+es-ES | Déjalo como está. | stay
+pt-BR | Volta como estava. | back
+es-ES | Déjalo como estaba. | back
+en | Keep the old one. | back
+en | Take the new one. | keep
+en | One moment. | wait
+en | Not yet. | wait
+pt-BR | Ainda não. | wait
+es-ES | Todavía no. | wait
+# How long
+en | Three quarters of an hour. | 45 min
+en | Quarter of an hour. | 15 min
+en | Twenty laps. | 20 laps
+en | All evening. | long
+en | Until nine o'clock. | bare 9
+pt-BR | Três quartos de hora. | 45 min
+pt-BR | A noite toda. | long
+pt-BR | Dez voltas. | 10 laps
+es-ES | Tres cuartos de hora. | 45 min
+es-ES | Toda la noche. | long
+# Corners in two ways
+en | Second or third gear in turn five? | after, turn 5, gear 3 or 2, question
+en | Let me try third in turn five. | try, turn 5, gear 3
+pt-BR | Quero tentar terceira na curva cinco. | try, turn 5, gear 3
+es-ES | Quiero probar tercera en la curva cinco. | test, turn 5, gear 3
+# Not every "que" and "does" is a question: that would take the way over a brain.
+es-ES | Creo que está mejor. | better
+es-ES | Me parece que está peor. | yes, worse
+es-419 | Está como antes. | same
+pt-BR | Acho que ficou pior porque escapa mais. | worse
+pt-BR | Está como antes. | same
+en | It does feel better. | better
+en | It feels like before. | same
+en | so why does it push on exit | Understeer Exit, question
+pt-PT | Porque é que foge de frente à saída? | Understeer Exit, question
+es-ES | Por qué subvira a la salida | Understeer Exit, question

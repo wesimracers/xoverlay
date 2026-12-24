@@ -391,11 +391,14 @@ hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | por
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = sí | si | claro | vale | dale | venga | vamos | de acuerdo | perfecto | hazlo | adelante | por supuesto | como no | esta bien | me parece bien | correcto | me parece | bueno | quiero | por mi | vamos con eso | sí por favor
-garage.no = no | ahora no | hoy no | ^ mas tarde $ | ^ luego $ | ^ despues $ | no gracias | dejalo | olvidalo | otro dia | no quiero | mejor no | dejemoslo
-garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores
-garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales
-garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado
-garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~
+garage.no = no | ahora no | hoy no | ^ mas tarde $ | ^ luego $ | ^ despues $ | no gracias | olvidalo | otro dia | no quiero | mejor no | dejemoslo | dejalo estar
+garage.long = toda la noche | todo el dia | la noche entera | todo el tiempo del mundo | tiempo de sobra | el tiempo que haga falta | lo que haga falta | sin limite | sin prisa
+garage.wait = espera | un momento | un segundo | un minutito | todavia no | aun no | dejame pensar | dame
+garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores | prefiero
+  | mejor que * antes | mejor que * primer~ | mejor que * anterior
+garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales | como antes | igual que * antes | igual que * anterior | igual que * primer~
+garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado | peor que * antes | peor que * primer~ | peor que * anterior
+garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~ | amigo | amiga | otra persona
 garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien
 garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | no quiere girar | se va largo | me voy largo
   | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | desliza~ de delante | desliza~ de adelante
@@ -427,9 +430,11 @@ garage.before = antes | antes de acelerar | la primera | el primero | primero | 
 garage.after = despues | despues de acelerar | luego | la segunda | el segundo | segundo | segunda
 garage.quick = rapido | rapida | rapidas | rapidos | direccion | varios | mas cambios | corta | cortas
 garage.thorough = a fondo | completo | completa | demostrar | demuestralo | uno solo | solo uno | una sola | solo una | uno bien | una bien | con calma | bien hecho | bien hecha | en serio | uno bien hecho
-garage.keep = me lo quedo | nos lo quedamos | quedatelo | dejalo | dejalo puesto | lo dejamos | lo mantenemos | mantenlo | mantener | me quedo con | nos quedamos con | lo dejo | quedemonos | la dejo | me la quedo | nos la quedamos | dejala
+garage.keep = me lo quedo | nos lo quedamos | quedatelo | quedarmelo | quedarmela | dejalo puesto | dejala puesta | lo mantenemos | mantenlo | mantener | me quedo con | nos quedamos con | quedemonos | me la quedo | nos la quedamos | el nuevo | la nueva | version nueva | nueva version
+garage.stay = dejalo asi | dejala asi | dejalo como esta | dejala como esta | lo dejo asi | la dejo asi | lo dejamos asi | la dejamos asi | dejalo | dejala | lo dejo | la dejo | lo dejamos | asi se queda | que se quede asi | mantenlo asi
 garage.repeat = una vez mas | otra vez | de nuevo | repite | repetir | repetimos | una mas | repitamos
-garage.back = vuelve | volver | volvemos | vuelve atras | vuelta atras | deshazlo | deshacer | quitalo | quita eso | como estaba | primer reglaje | primera puesta a punto | volver al primero | volvamos | el anterior | la anterior | al anterior | a la anterior
+garage.back = vuelve | volver | volvemos | vuelve atras | vuelta atras | deshazlo | deshacer | quitalo | quita eso | como estaba | primer reglaje | primera puesta a punto | volver al primero | volvamos | el anterior | la anterior | al anterior | a la anterior | viejo | vieja | de antes | sin eso | dejalo como estaba | dejala como estaba | dejalo como antes | dejala como antes | vuelvas | volvais
+  | me qued~ con * anterior | me qued~ con * primer~ | me qued~ con * viej~ | me qued~ con * de antes | nos qued~ con * anterior | nos qued~ con * primer~ | nos qued~ con * viej~ | nos qued~ con * de antes
 garage.test = prob~ * reglaje~ | prob~ * setup~ | prob~ * puesta a punto | prob~ * coche | prob~ * auto | trabajar en el reglaje | trabajar en el coche | trabajar en el auto | trabajar en el setup | trabajar en la puesta a punto | cambiar el reglaje | cambiar el setup | cambiar la puesta a punto | vamos a probar | quiero probar
   | empezar una prueba | hacer una prueba | hacer pruebas | que cambio | que puedo cambiar | que cambiamos | que cambiarias | que podemos cambiar | ayuda con el reglaje | ayuda con el setup | ayuda con la puesta a punto | mejorar el coche | mejorar el auto | mejorar el reglaje | mejorar la puesta a punto | hacer un plan
   | plan de pruebas | se puede arreglar eso | lo podemos arreglar | podemos arreglarlo | probar algo | pruebas
@@ -448,8 +453,10 @@ garage.manual = manual
 garage.try = probar | pruebo | intentar | intento | probemos | y si pruebo | y si freno | y si uso
 garage.later = mas tarde | mas adentro | despues | mas profundo
 garage.earlier = antes | mas temprano | mas pronto
-garage.question = por que | porque | como | cual | cuales | cuanto | donde | quien | deberia | debo | explica | explicame | y si | que es | que
+garage.question = por que | ^ porque | ^ como | ^ cual | ^ cuales | ^ cuanto | ^ donde | ^ quien | ^ que | deberia | debo | que es | que hago | que cambio | como puedo | como hago | y si | explica | explicame
 garage.not = no | ni | sin | nunca | menos | dejo de | ya no
+garage.denies = no | ni | nunca
+garage.others = el de delante | el de adelante | el de atras | el de detras | coche de delante | coche de atras | coche de detras | auto de adelante | auto de atras | alguien | todos | lider | otro coche | otro auto | otros coches | otros autos | los demas | delante de mi | adelante mio | detras de mi | atras mio | el tipo | ese tipo | ese piloto
 garage.little = un poco | poco | un poquito | poquito | ligeramente | algo
 garage.much = mucho | mucha | muy | demasiado | bastante | totalmente | un monton | muchisimo
 garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | es | que | con | para | por | yo | me | te | se | le | lo | mi | tu | coche | auto | carro | curva | curvas | reglaje | setup | puesta | punto | esta | estoy | son | fue | era | tiene | tengo | tener | va | voy | solo | mas | aun | todavia | ya | alli | ahi | aqui | eso | ese | esa | este | bien

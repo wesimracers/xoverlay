@@ -6,7 +6,7 @@ using Wsr.Engineer.Talk;
 namespace Wsr.Engineer.Garage;
 
 /// <summary>Something he says when the car stands. The driver has begun it, or it is the only thing going on: it uses up nothing of his share, and no brain finds other words for it.</summary>
-internal abstract class GarageNotice(string kind) : Notice(kind)
+internal abstract class DeskNotice(string kind) : Notice(kind)
 {
     private long _number;
 

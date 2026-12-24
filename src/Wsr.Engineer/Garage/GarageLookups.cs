@@ -115,8 +115,13 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             case "what_he_felt": Felt(sheet, known); break;
             default:
                 sheet.Block("values");
-                foreach (var setting in known.OnCar?.Settings ?? [])
-                    if (setting.Id.Length > 0) sheet.Setting(Key(setting.Id) + (setting.IsReading ? "_shown" : ""), setting.Value);
+                // Left and right are nearly always alike: then one line is enough.
+                foreach (var alike in (known.OnCar?.Settings ?? []).Where(setting => setting.Id.Length > 0).GroupBy(setting => Key(setting.Id) + (setting.IsReading ? "_shown" : "")))
+                {
+                    var values = alike.Select(setting => setting.Value).ToList();
+                    if (values.TrueForAll(value => value == values[0])) sheet.Setting(alike.Key, values[0]);
+                    else foreach (var setting in alike.Index()) sheet.Setting($"{alike.Key}_{(values.Count == 2 ? setting.Index == 0 ? "left" : "right" : setting.Index + 1)}", setting.Item.Value);
+                }
                 break;
         }
     }
@@ -244,10 +249,16 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public static bool IsAboutTimes(ToolCall call) =>
         call.Name is "list_laps" or "get_driving" || (call.Name == SetupName && AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked) && asked.Text("about") == "test_results");
 
+    /// <summary>Takes out how quick he was: his lap times, whether one of them was his best, and where he loses time.</summary>
     public static FactSheet WithoutTimes(FactSheet sheet)
     {
-        var his = sheet.Facts.Where(fact => fact.Text == "me" && fact.Path.EndsWith(".who", StringComparison.Ordinal)).Select(fact => fact.Path[..^3]).Append("me.").ToList();
-        foreach (var fact in sheet.Facts.Where(fact => fact.Kind == FactKind.LapTime && his.Exists(block => fact.Path.StartsWith(block, StringComparison.Ordinal))).ToList()) sheet.Drop(fact.Path);
+        static string BlockOf(in Fact fact) => fact.Path[..(fact.Path.IndexOf('.', StringComparison.Ordinal) + 1)];
+        // His rows in a list say whose they are.
+        var his = sheet.Facts.Where(fact => fact.Text == "me" && fact.Path.Split('.') is [_, "who" or "is"]).Select(fact => BlockOf(fact)).Append("me.").ToHashSet();
+        // "Your best lap" is an answer too.
+        var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).Append("corner.").ToHashSet();
+        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || (his.Contains(BlockOf(fact))
+            && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);
     }
 

@@ -22,7 +22,14 @@ internal sealed partial class SetupTalk
 
     private bool TakeTrial(GarageWords words, RaceState race)
     {
-        if (!words.Any(Says.Try | Says.Later | Says.Earlier | Says.Braking) || (words.Gear == 0 && float.IsNaN(words.Metres))) return false;
+        // "Second or third gear in turn five?" says it all. Metres alone can be anything.
+        var isTrial = (words.Gear > 0 && words.Turn > 0) || (words.Any(Says.Try | Says.Later | Says.Earlier | Says.Braking) && (words.Gear > 0 || words.Metres > 0));
+        if (!isTrial) return false;
+        if (race.Session.IsRace)
+        {
+            Say("setup.race");
+            return true;
+        }
         _wantsTrial = words;
         if (CornerIn(words, race) is > 0 and var corner) return StartTrial(race, corner);
         Ask(race, Asks.TrialWhere, "trial.where");
@@ -37,10 +44,13 @@ internal sealed partial class SetupTalk
         if (!_lab.Habits.TryGetValue(corner, out var habit) || habit.Gear < 1) Say("trial.unknown");
         else
         {
+            // "Second or third gear?" The other one is the one that he does not take today.
+            var gear = wish.Gear == habit.Gear && wish.OtherGear > 0 ? wish.OtherGear : wish.Gear;
             // Later = nearer to the corner. Without a word for it, metres mean later: nobody asks to brake earlier by accident.
-            var plan = wish.Gear > 0 ? new TrialPlan(corner, TrialKind.Gear, habit.Gear, wish.Gear)
+            var plan = gear > 0 ? new TrialPlan(corner, TrialKind.Gear, habit.Gear, gear)
                 : new TrialPlan(corner, TrialKind.BrakePoint, habit.BrakePoint, habit.BrakePoint - (wish.Any(Says.Earlier) ? -wish.Metres : wish.Metres));
-            if (plan.First == plan.Second || float.IsNaN(plan.Second)) Say("trial.unknown");
+            if (plan.First == plan.Second) Say("trial.same");
+            else if (float.IsNaN(plan.Second)) Say("trial.unknown");
             else
             {
                 (_toldSecond, _reminded, _hasDriven) = (null, 0, false);

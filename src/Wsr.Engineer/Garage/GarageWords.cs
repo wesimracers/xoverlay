@@ -27,6 +27,14 @@ internal enum Says : ulong
     Not = 0x1_0000_0000_0000, Little = 0x2_0000_0000_0000, Much = 0x4_0000_0000_0000,
     /// <summary>Only an answer to "what bothers you most?". Anywhere else it is a car ahead or behind.</summary>
     Front = 0x8_0000_0000_0000, Rear = 0x10_0000_0000_0000,
+    /// <summary>He speaks of another car: "the guy ahead is sliding around" says nothing about his own.</summary>
+    Others = 0x20_0000_0000_0000,
+    /// <summary>"Leave it like that": what is on the car now, new or old.</summary>
+    Stay = 0x40_0000_0000_0000,
+    /// <summary>"One moment."</summary>
+    Wait = 0x80_0000_0000_0000,
+    /// <summary>"All evening": longer than any plan.</summary>
+    Long = 0x100_0000_0000_0000,
 }
 
 /// <summary>
@@ -60,7 +68,11 @@ public sealed record GarageWords
     internal float Minutes { get; init; } = float.NaN;
     internal float Bare { get; init; } = float.NaN;
     internal float Metres { get; init; } = float.NaN;
+    /// <summary>"Twenty laps", 0 when he has said none.</summary>
+    internal float Laps { get; init; }
+    /// <summary>0 when he has named none. The other one: "second or third gear".</summary>
     internal int Gear { get; init; }
+    internal int OtherGear { get; init; }
     /// <summary>Number of the turn, 0 when he has named none.</summary>
     internal int Turn { get; init; }
     /// <summary>Words that mean nothing to us.</summary>
@@ -71,8 +83,21 @@ public sealed record GarageWords
     /// <summary>He has said something about the car itself.</summary>
     internal bool HasComplaint => Complaint != Feeling.Good && !Denies;
 
-    /// <summary>Better, the same or worse: null when he has said none of them, or more than one.</summary>
-    internal Feeling? Compares => (Has & (Says.Better | Says.Same | Says.Worse)) switch { Says.Better => Feeling.Better, Says.Same => Feeling.Same, Says.Worse => Feeling.Worse, _ => null };
+    /// <summary>"Better on entry, worse on exit."</summary>
+    internal bool IsTorn => (Has & (Says.Better | Says.Worse)) == (Says.Better | Says.Worse);
+
+    /// <summary>
+    /// How the run feels that he has just driven: better, the same or worse than the one before. "The old one was better" and "it was better
+    /// before" speak of the other one. Null when he has said none of the three, more than one, or that he cannot tell.
+    /// </summary>
+    /// <param name="isOldOnCar">He has just driven the first setup again, and the new one before it.</param>
+    internal Feeling? Compares(bool isOldOnCar)
+    {
+        var feels = (Has & (Says.Better | Says.Same | Says.Worse | Says.Unsure)) switch { Says.Better => Feeling.Better, Says.Same => Feeling.Same, Says.Worse => Feeling.Worse, _ => (Feeling?)null };
+        var isAboutOld = Any(Says.Back | Says.Before);
+        if (feels is null or Feeling.Same || isAboutOld == Any(Says.Keep) || isAboutOld == isOldOnCar) return feels;
+        return feels == Feeling.Better ? Feeling.Worse : Feeling.Better;
+    }
 
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
     /// <returns>Null when nothing in it has to do with the garage.</returns>
@@ -90,8 +115,7 @@ public sealed record GarageWords
         var words = new GarageWords { Text = said };
         foreach (var clause in new Sentence(Repair(said, lexicon), lexicon).Clauses)
         {
-            var here = Says.None;
-            var found = Feeling.Good;
+            var (here, found, isDenied) = (Says.None, Feeling.Good, false);
             for (var at = 0; at < clause.Items.Count;)
             {
                 if (clause.Items[at].Number is { } number)
@@ -101,24 +125,42 @@ public sealed record GarageWords
                     continue;
                 }
                 var (says, length) = Longest(clause.Items, at, lexicon);
-                if (length == 0 && !lexicon["garage.filler"].Contains(clause.Items[at].Word)) unknown++;
-                here |= says;
+                if (lexicon.Numbers.Ordinals.TryGetValue(clause.Items[at].Word, out var ordinal) && ordinal < 9) words = words with { OtherGear = ordinal };
+                else if (length == 0 && !lexicon["garage.filler"].Contains(clause.Items[at].Word)) unknown++;
+                here |= isDenied ? Denied(says) : says;
+                isDenied |= lexicon["garage.denies"].Contains(clause.Items[at].Word);
                 foreach (var (one, feeling) in Complaints)
                     if (found == Feeling.Good && (says & one) != 0) found = feeling;
                 at += Math.Max(1, length);
             }
             has |= here;
-            if (complaint != Feeling.Good && found == Feeling.Good && where != FeelingPhase.Everywhere) continue;
+            if ((here & Says.Others) != 0) continue;
             var phase = Array.Find(Phases, pair => (here & pair.Said) != 0) is { Said: not Says.None } named ? named.Phase : FeelingPhase.Everywhere;
-            if (complaint == Feeling.Good && found != Feeling.Good) (complaint, denies) = (found, (here & (Says.Not | Says.No)) != 0);
-            if (where == FeelingPhase.Everywhere) where = phase;
+            var isFirst = complaint == Feeling.Good && found != Feeling.Good;
+            if (isFirst) (complaint, denies) = (found, (here & (Says.Not | Says.No)) != 0);
+            // "Fine on entry, but it pushes on exit": what stands beside the complaint counts.
+            if (phase != FeelingPhase.Everywhere && (isFirst || (where == FeelingPhase.Everywhere && (here & Says.Nothing) == 0))) where = phase;
         }
         if (said.AsSpan().TrimEnd() is [.., '?']) has |= Says.Question;
         // A complaint about braking says where by itself.
         if (where == FeelingPhase.Braking && complaint is Feeling.UnstableBraking or Feeling.LocksFront or Feeling.LocksRear) where = FeelingPhase.Everywhere;
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };
-        return (has & ~(Says.Question | Says.Not | Says.Little | Says.Much)) == 0 && float.IsNaN(words.Minutes) && float.IsNaN(words.Bare) ? null : words;
+        // "Let me try third in turn five."
+        if (words is { Gear: 0, OtherGear: > 0, Turn: > 0 } && (has & (Says.Try | Says.Test)) != 0) words = words with { Gear = words.OtherGear };
+        // "Thirty laps" alone answers how long he has. With words around it that mean nothing to us it is about something else.
+        var hasNumber = !float.IsNaN(words.Minutes) || !float.IsNaN(words.Bare) || !float.IsNaN(words.Metres) || words.Gear > 0 || (words.Laps > 0 && unknown == 0);
+        return hasNumber || (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) != 0 ? words : null;
     }
+
+    /// <summary>What it means behind a "not": "it does not feel better", "I do not want to keep it", "it is not mine".</summary>
+    private static Says Denied(Says says) => says switch
+    {
+        _ when (says & (Says.Better | Says.Worse)) != 0 => Says.Same,
+        _ when (says & (Says.Keep | Says.Repeat | Says.Back | Says.Stay | Says.Yes | Says.Test | Says.Compare | Says.Stop)) != 0 => Says.No,
+        // It decides what may leave this PC.
+        _ when (says & (Says.Own | Says.Bought | Says.Default)) != 0 => Says.Unsure,
+        _ => says & ~(Says.Same | Says.Done | Says.Enough),
+    };
 
     private GarageWords With(FoundNumber number)
     {
@@ -126,6 +168,7 @@ public sealed record GarageWords
         if (number.Can(FactKind.Metres)) return this with { Metres = ValueOf(number, FactKind.Metres) };
         if (number.Can(FactKind.Corner)) return this with { Turn = (int)ValueOf(number, FactKind.Corner) };
         if (number.Can(FactKind.Gear)) return this with { Gear = (int)ValueOf(number, FactKind.Gear) };
+        if (number.Can(FactKind.Laps)) return this with { Laps = ValueOf(number, FactKind.Laps) };
         return !number.Vague && float.IsNaN(Bare) && number.Meanings.FirstOrDefault(meaning => meaning.Kind is null) is { Value: > 0 } bare ? this with { Bare = (float)bare.Value } : this;
     }
 

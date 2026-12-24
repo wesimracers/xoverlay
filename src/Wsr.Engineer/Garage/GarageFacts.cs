@@ -73,8 +73,11 @@ internal static class GarageFacts
         });
         if (found.Verdict is not (Verdict.TooEarly or Verdict.NotComparable or Verdict.NoRealDifference) && !float.IsNaN(found.Gain))
             sheet.Add(found.Gain > 0 ? "better_by" : "worse_by", MathF.Abs(found.Gain), FactKind.SecondsPerLap, 1);
-        return found.LapsMissing > 0 && found.LapsMissing <= worth ? sheet.Add("missing", found.LapsMissing, FactKind.Laps) : sheet;
+        return found.LapsMissing > 0 && found.LapsMissing <= worth ? sheet.Missing(found) : sheet;
     }
+
+    /// <summary>So many laps are still missing for a proof. It is an estimate that goes up and down: above ten in steps of five.</summary>
+    public static FactSheet Missing(this FactSheet sheet, Evidence found) => sheet.Add("missing", found.LapsMissing > 10 ? MathF.Round(found.LapsMissing / 5f) * 5 : found.LapsMissing, FactKind.Laps);
 
     /// <summary>One of the words of the list "say": what bothers him.</summary>
     public static string NameOf(Feeling feeling) => feeling switch

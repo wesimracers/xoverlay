@@ -254,11 +254,13 @@ public sealed class SetupLab : ITestBench
 
     /// <summary>A plan for the time there is: his setups against each other, or changes to the one on the car. Null when the series has a fixed setup, when there is nothing to compare, or no time for the way there and back. Any thread.</summary>
     /// <param name="setups">True = the setups he has, false = changes.</param>
-    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
+    /// <param name="most">So many of them at most, the most promising first: one alone gets all the time, and that proves the most.</param>
+    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere, int most = int.MaxValue)
     {
         var view = _view;
         if (view.IsFixed || Proposals.First(view) is not { } first) return null;
-        var route = Proposals.Plan(view, Proposals.Whole(first), setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where), minutes, thorough);
+        var others = setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where);
+        var route = Proposals.Plan(view, Proposals.Whole(first), [.. others.Take(most)], minutes, thorough);
         if (route.Turns.Count == 0) return null;
         var plan = route.Plan;
         return new PlanForAi(plan with { Steps = [.. plan.Steps.Zip(route.Runs, ForAi)] }, route, minutes, complaint, where);
@@ -286,6 +288,9 @@ public sealed class SetupLab : ITestBench
     /// <summary>"Second or third gear in turn five?"</summary>
     public void Start(TrialPlan plan) => DoHere(_ => (_test, _trial, _trialCounted, _trialOver) = (null, new CornerTrial(plan), true, false));
 
+    /// <summary>He does not want what the running test asks for next.</summary>
+    public void LeaveOut() => Do(() => _test?.LeaveOut());
+
     /// <summary>Ends the running test. What was driven counts all the same.</summary>
     public void Stop() => Do(() => (_test, _trial) = (null, null));
 
@@ -309,8 +314,8 @@ public sealed class SetupLab : ITestBench
 
     // ---- for the screen of this PC, and for nothing else: values of a restricted setup may stand in it ----
 
-    /// <summary>What there is to do in the garage now, with a tick at what is done. Empty when there is nothing.</summary>
-    public IReadOnlyList<CardStep> Steps => _view.Test is { Phase: TestPhase.Load } test ? StepsFor(test) : [];
+    /// <summary>What there is to do in the garage now, with a tick at what is done: also at the end, when he keeps something that is not on the car. Empty when there is nothing.</summary>
+    public IReadOnlyList<CardStep> Steps => _view.Test is { Phase: TestPhase.Load or TestPhase.Done } test ? StepsFor(test) : [];
 
     /// <summary>The changes of a plan in their order.</summary>
     public static IReadOnlyList<CardStep> StepsOf(PlanForAi plan) =>
@@ -318,11 +323,12 @@ public sealed class SetupLab : ITestBench
 
     private static List<CardStep> StepsFor(TestView test)
     {
-        // A complete setup is loaded by its name, only its fuel may have to be changed. When two or three things are all there is, they are as quick by hand.
-        const int byHand = 3;
+        // A complete setup is loaded by its name, only its fuel may have to be changed. When two or three things are all there is, they are as
+        // quick by hand; and what he keeps of some changes he has perhaps never saved.
+        var (goal, byHand) = test.Phase == TestPhase.Done ? (test.First, 9) : (test.Now, 3);
         var toDo = test.ToDo.Where(item => !SetupDifference.IsPressure(item.Change)).ToList();
-        var isLoaded = test.Now.Changes.Count == 0 && toDo.Count(item => item.Change.SettingId != SetupDifference.Fuel) > byHand;
-        List<CardStep> steps = isLoaded ? [new CardStep($"Load {test.Now.Name}", "", "", test.Loaded ? true : null)] : [];
+        var isLoaded = goal.Changes.Count == 0 && toDo.Count(item => item.Change.SettingId != SetupDifference.Fuel) > byHand;
+        List<CardStep> steps = isLoaded ? [new CardStep($"Load {goal.Name}", "", "", test.Loaded ? true : null)] : [];
         steps.AddRange(toDo.Where(item => !isLoaded || item.Change.SettingId == SetupDifference.Fuel).Select(item => StepFor(item.Change, item.Done ? true : null)));
         return steps;
     }
@@ -613,7 +619,7 @@ public sealed class SetupLab : ITestBench
         {
             IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
             Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Where = test.Where, Also = mayTell ? test.Also : null,
-            IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
+            IsOnCar = test.Loaded, IsLastKept = test.IsLastKept, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],
             Kept = test.Runs[0] == test.First ? [] : _shelf.ChangesForAi(test.Runs[0].Sheet, test.First.Sheet)?.Where(SetupDifference.IsSetting).ToList(),
         };
