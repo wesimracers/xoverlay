@@ -20,7 +20,7 @@ internal readonly record struct Supply(float Level, float PerLap, float Capacity
 /// <param name="Exit">Share of its lap time from the line to the place where the pit lane ends.</param>
 /// <param name="Lane">Seconds it still loses at the stop it is making now.</param>
 /// <param name="NextStop">Laps until its next stop with some doubt, NaN when none is expected.</param>
-/// <param name="LastStop">Laps after which its tank is empty at the latest, infinite when nobody knows.</param>
+/// <param name="LastStop">Laps after which its tank is empty and it has stopped for sure, NaN when nobody knows.</param>
 /// <param name="StopLoss">Seconds that one will cost.</param>
 /// <param name="NetGap">Seconds it is ahead of the player with all stops counted, NaN for other classes.</param>
 internal readonly record struct StrategyCar(int Car, int Class, int Laps, float Share, float Exit, float Pace, float Lane, float NextStop, float Doubt, float LastStop, float StopLoss, float NetGap);

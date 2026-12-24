@@ -37,8 +37,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     private const float MostSaved = 0.1f;
     /// <summary>Two cars that miss about as much of a tank do the same.</summary>
     private const float Alike = 0.08f;
-    /// <summary>A stop that is expected is never none.</summary>
-    private const float FewestOwed = 0.05f;
+    /// <summary>A stop that is expected is never none. And the chance from which on he is said to need one for sure.</summary>
+    private const float FewestOwed = 0.05f, Certain = 0.9f;
 
     private readonly Tank[] _tanks = new Tank[Frame.MaxCars];
     /// <summary>What was in the tank when this stint began, as a share of a full one.</summary>
@@ -288,14 +288,17 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var needs = StopsAgain(car, need);
         var place = sample.InWorld ? sample.LapFraction : 0;
         var requested = (sample.Flags & CarFlags.PitRequested) != 0 && !race.Pits[car].InLane;
-        // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
-        var (last, doubt) = energy >= 0 ? (float.PositiveInfinity, OwnDoubt) : LastLine(car);
-        var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), StrategyGap.Below(Soon + 1 - last, doubt));
         var isExpected = needs >= 0.5f;
+        plan = plan with { StopSoon = 0, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
+        // The stop that he is making now is not to come any more.
+        if (race.Pits[car].InLane) return plan;
+        // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
+        var (last, doubt) = energy >= 0 ? (left + place, EnergyDoubt) : LastLine(car);
+        var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), StrategyGap.Below(Soon + 1 - last, doubt));
         // He comes in at the end of a lap: of the last one that his energy lasts, else of the one nearest to what he has shown.
-        var line = requested ? 1 : Math.Max(1, MathF.Floor(Math.Min(last, left + place + (energy >= 0 ? 0 : 0.5f))));
-        var next = requested || isExpected ? line - place : float.NaN;
-        return plan with { LapsUntilStop = next, StopSoon = soon, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
+        var line = requested ? 1 : Math.Max(1, MathF.Floor(Math.Min(last, left + place + 0.5f)));
+        var must = requested ? 1 : needs >= Certain && float.IsFinite(last) ? Math.Max(1, MathF.Floor(last)) : float.NaN;
+        return plan with { LapsUntilStop = requested || isExpected ? line - place : float.NaN, MustStopIn = must - place, StopSoon = soon };
     }
 
     /// <summary>Chance of a stop within so many laps, for a car whose tank still holds so many, as far as anybody knows.</summary>
@@ -306,9 +309,6 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     }
 
     public float DoubtOf(int car) => _tanks[car].Doubt;
-
-    /// <summary>Laps until this car must come in, at the latest: infinite when nobody knows its tank, or when it gets home.</summary>
-    public float LastStopOf(int car) => PlanOf(car) is { LapsUntilStop: >= 0, EnergyLaps: float.NaN } ? Math.Max(1, MathF.Floor(LastLine(car).Laps)) - (race.Frame.Cars[car].InWorld ? race.Frame.Cars[car].LapFraction : 0) : float.PositiveInfinity;
 
     /// <summary>Laps from the last line on that the tank of a car of the player's class lasts, and how far that may be wrong. What went in at a stop is known less well than the size of the tank.</summary>
     private (float Laps, float Doubt) LastLine(int car) =>

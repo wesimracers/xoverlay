@@ -257,6 +257,27 @@ public sealed class StrategyRaceTests
         Assert.Equal(race.Frame.PlayerCar.ClassPosition, race.Strategy.NetPosition);
     }
 
+    /// <summary>In a real race he was told that a rival "must stop within two laps", who stayed out for four more, and of two others while they stood in the box.</summary>
+    [Fact]
+    public void A_rival_must_stop_when_his_tank_is_empty_and_not_when_he_is_already_there()
+    {
+        var (last, real) = (new Dictionary<int, double>(), new Dictionary<int, int>());
+        Play(DemoScript.Dry with { RaceSeconds = 4800, FuelSpread = 0 }, 3400, null, (race, truth) =>
+        {
+            for (var car = 0; car < truth.CarCount; car++)
+            {
+                if (car == race.Me || !race.SameClass(car, race.Me)) continue;
+                var plan = race.Strategy.PlanOf(car);
+                if (race.Pits[car].InLane) Assert.True(plan is { LapsUntilStop: float.NaN, MustStopIn: float.NaN, StopSoon: 0 or float.NaN });
+                else if (truth.PitVisits(car).Count == 0 && plan.MustStopIn >= 0) last[car] = race.Frame.Cars[car].RaceDistance + plan.MustStopIn;
+                if (truth.PitVisits(car) is [var stop, ..]) real.TryAdd(car, stop.Lap);
+            }
+        });
+        Assert.True(real.Count >= 8 && real.Keys.All(last.ContainsKey));
+        // These drivers use up nearly all they have.
+        Assert.All(real, stop => Assert.InRange(stop.Value, last[stop.Key] - 2.1, last[stop.Key] + 0.1));
+    }
+
     /// <summary>He has taken a splash early on, and comes in again when that is used up. The game hangs while he stands: it is a stop all the same, and he has filled up as most do.</summary>
     [Theory]
     [InlineData(2)]

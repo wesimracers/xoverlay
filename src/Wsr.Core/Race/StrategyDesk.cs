@@ -104,6 +104,9 @@ public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap,
 /// <param name="Damaged">Repair flag, a fast repair used, or a confirmed loss of pace.</param>
 public readonly record struct RivalPlan(int Car, float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
 {
+    /// <summary>Laps after which he has come in for sure: then his tank is empty, whatever he has in mind. NaN when nobody knows his tank, or when he may get home without another stop.</summary>
+    public float MustStopIn { get; init; } = float.NaN;
+
     public static RivalPlan Unknown(int car) => new(car, float.NaN, float.NaN, float.NaN, false, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
 }
 

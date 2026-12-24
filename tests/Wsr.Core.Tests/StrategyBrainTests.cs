@@ -17,7 +17,7 @@ public sealed class StrategyBrainTests
         Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10 }, Drive = 30, Extra = 0, WayOut = 2, Late = 1.3f, LaneKnown = true,
     };
 
-    private static StrategyCar Rival(int car, float net, float pace) => new(car, 3, 40, 0.5f, 0.03f, pace, 0, float.NaN, 2, float.PositiveInfinity, 50, net);
+    private static StrategyCar Rival(int car, float net, float pace) => new(car, 3, 40, 0.5f, 0.03f, pace, 0, float.NaN, 2, float.NaN, 50, net);
 
     [Fact]
     public void Without_a_need_to_stop_there_is_no_stop()
@@ -239,7 +239,7 @@ public sealed class StrategyBrainTests
     [Theory]
     [InlineData(0.6f, 1)]
     [InlineData(1.6f, 2)]     // he can still do a lap, and nobody knows whether he will
-    [InlineData(float.PositiveInfinity, 2)]
+    [InlineData(float.NaN, 2)]
     public void Who_has_to_stop_on_the_same_lap_is_not_in_front_afterwards(float last, int place)
     {
         var behind = Rival(7, -10, 100) with { Laps = 13, Share = 0.4f, NextStop = 0.6f, Doubt = 2.5f, LastStop = last };

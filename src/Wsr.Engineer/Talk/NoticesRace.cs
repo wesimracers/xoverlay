@@ -77,7 +77,7 @@ internal sealed class FightNotice() : Notice("fights")
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
     /// <summary>He has to stop and the driver has not, and we have watched him from the start.</summary>
-    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed >= 0.7f;
+    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).MustStopIn >= 0;
 
     protected override void Over(RaceState race, Remark remark)
     {
@@ -180,7 +180,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         switch (NewsOf(race, car, plan))
         {
             case "rival.damaged": Want(race, "rival.damaged", 180, new(car)); break;
-            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(LapsLeft(plan)) + 1)); break;
+            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(plan.MustStopIn) + 1)); break;
             case "rival.saving": Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: stops.Length, High: stops[^1].Lap - (stops is [.., var before, _] ? before.Lap : 0))); break;
         }
     }
@@ -188,10 +188,8 @@ internal sealed class RivalNotice() : Notice("rivals")
     /// <summary>What there is to say about him at this moment and has not been said yet.</summary>
     private string NewsOf(RaceState race, int car, in RivalPlan plan) =>
         plan.Damaged && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
-        : LapsLeft(plan) <= SoonOut && race.Fuel.LapsLeft - LapsLeft(plan) > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
+        : plan.MustStopIn <= SoonOut && float.MinNumber(race.Fuel.LapsLeft, race.Energy.LapsLeft) - plan.MustStopIn > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
         : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].Stops.Length > 0 ? "rival.saving" : "";
-
-    private static float LapsLeft(in RivalPlan plan) => plan.EnergyLaps >= 0 ? plan.EnergyLaps : plan.LapsUntilStop;
 
     /// <summary>Lifting before the corners can also be a tyre that he looks after.</summary>
     public override bool StartsSilent(Remark remark) => remark.Call == "rival.saving";

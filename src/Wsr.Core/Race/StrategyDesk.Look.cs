@@ -166,7 +166,7 @@ public sealed partial class StrategyDesk
             var (plan, pace) = (_field.PlanOf(car), _field.PaceOf(car));
             if (!sample.InWorld || !(pace > 0)) continue;
             cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, ShareOf(car, sample.LapFraction), ShareOf(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
-                _field.LastStopOf(car), _field.NextStopLoss(car), plan.NetGap));
+                plan.MustStopIn, _field.NextStopLoss(car), plan.NetGap));
         }
         return [.. cars];
     }
