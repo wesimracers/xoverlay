@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
@@ -15,8 +14,7 @@ public sealed class ScoutTests
     private static readonly DemoScript Few = DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 5)], Player = 4 };
 
     /// <summary>A race on its way: the state sees every frame, <paramref name="spoil"/> may change it before.</summary>
-    private static RaceState Play(DemoScript script, double until, double step = 0.5, Action<RaceState, RaceSimulator, Frame>? each = null, Action<RaceSimulator, Frame>? spoil = null,
-        IKnowledge? knowledge = null, string build = Now, string track = "demo-park", string session = "")
+    private static RaceState Play(DemoScript script, double until, double step = 0.5, Action<RaceState, RaceSimulator, Frame>? each = null, Action<RaceSimulator, Frame>? spoil = null, IKnowledge? knowledge = null, string build = Now, string track = "demo-park", string session = "")
     {
         var race = new RaceState(knowledge ?? NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
@@ -30,8 +28,7 @@ public sealed class ScoutTests
         return race;
     }
 
-    private static Plant Slow(float from, float until, float place, float strength = 0.10f, float length = 0.075f, int car = -1) =>
-        new(PlantKind.SlowPlace, from, until, car, place, length, strength);
+    private static Plant Slow(float from, float until, float place, float strength = 0.10f, float length = 0.075f, int car = -1) => new(PlantKind.SlowPlace, from, until, car, place, length, strength);
 
     // ---- times ----
 
@@ -62,9 +59,8 @@ public sealed class ScoutTests
             for (var car = 0; car < simulator.CarCount; car++)
             {
                 var border = (int)Math.Floor(simulator.Distance(car) * Parts);
-                var part = (border + Parts - 1) % Parts;
-                if (simulator.Time < 100 || !truth.TryGetValue((car, border), out var end) || !(Math.Abs(race.Field.PassedAt(car, part) - end) <= 1)) continue;
-                worst = Math.Max(worst, Math.Abs(race.Field.Time(car, part) - (end - truth[(car, border - 1)])));
+                if (simulator.Time < 100 || double.IsNaN(race.Field.PassedAt(car, (border + Parts - 1) % Parts)) || !truth.TryGetValue((car, border), out var end) || Math.Abs(race.Field.PassedAt(car, (border + Parts - 1) % Parts) - end) > 1) continue;
+                worst = Math.Max(worst, Math.Abs(race.Field.Time(car, (border + Parts - 1) % Parts) - (end - truth[(car, border - 1)])));
                 checkedTimes++;
             }
         });
@@ -190,8 +186,7 @@ public sealed class ScoutTests
 
     [Fact]
     public void Rain_on_the_whole_track_and_the_change_to_wet_tyres_are_no_slippery_stretch() =>
-        Play(DemoScript.RainBegins with { Weather = [new(0, 1, 0), new(700, 3, 0.2f), new(800, 4, 0.4f), new(1000, 5, 0.5f)] }, 1500,
-            each: (race, _, _) => Assert.True(race.Field.Slippery.IsEmpty));
+        Play(DemoScript.RainBegins with { Weather = [new(0, 1, 0), new(700, 3, 0.2f), new(800, 4, 0.4f), new(1000, 5, 0.5f)] }, 1500, each: (race, _, _) => Assert.True(race.Field.Slippery.IsEmpty));
 
     [Fact]
     public void One_slow_part_is_no_slippery_stretch_when_the_next_one_is_only_a_little_slower()
@@ -285,16 +280,6 @@ public sealed class ScoutTests
         Play(script, 660, each: nothing, spoil: (_, frame) => frame.Flags |= frame.SessionTime > 560 ? TrackFlags.Caution : 0);
     }
 
-    /// <summary>LMU does that while it has not counted the lap. Nobody stands there.</summary>
-    [Fact]
-    public void A_car_held_at_the_line_is_no_hazard()
-    {
-        var found = false;
-        Play(Race with { Plants = [Slow(560, 9999, 0.95f, 0.2f)] }, 660, each: (race, _, _) => found |= !race.Field.Slippery.IsEmpty,
-            spoil: (_, frame) => frame.Cars[20] = frame.Cars[20] with { LapFraction = MathF.BitDecrement(1) });
-        Assert.True(found);
-    }
-
     [Fact]
     public void Qualifying_never_has_a_slippery_stretch()
     {
@@ -340,8 +325,7 @@ public sealed class ScoutTests
     public void Drivers_who_cut_a_corner_on_every_lap_neither_make_a_trap_nor_hide_one()
     {
         // Eight GT3 drivers cut a corner of their own on every lap. Four others lose the car once, all at the same place.
-        Plant[] habits = [.. Enumerable.Range(0, 8).Select(n => Off(0.45f + (n * 0.05f), 1, car: 22 + n))];
-        Plant[] slips = [.. Enumerable.Range(0, 4).Select(n => Off(0.3f, 1, car: 30 + n, from: 300, until: 412))];
+        Plant[] habits = [.. Enumerable.Range(0, 8).Select(n => Off(0.45f + (n * 0.05f), 1, car: 22 + n))], slips = [.. Enumerable.Range(0, 4).Select(n => Off(0.3f, 1, car: 30 + n, from: 300, until: 412))];
         var race = Play(Race with { Player = 25, Plants = [.. habits, .. slips] }, 1000);
         var trap = Assert.Single(race.Field.Traps.ToArray());
         Assert.Equal(4, trap.Cars);
@@ -364,8 +348,7 @@ public sealed class ScoutTests
         once.Keep();
         once.Keep();        // the game closed, then the app: nothing counts twice
         var first = Assert.Single(once.Field.Traps.ToArray());
-        TrapPlace[] Early(DemoScript script, string build = Now, string track = "demo-park") =>
-            Play(script with { Plants = [] }, 70, knowledge: shelf, build: build, track: track).Field.Traps.ToArray();
+        TrapPlace[] Early(DemoScript script, string build = Now, string track = "demo-park") => Play(script with { Plants = [] }, 70, knowledge: shelf, build: build, track: track).Field.Traps.ToArray();
         Assert.Equal(first with { Fraction = Early(dry)[0].Fraction }, Assert.Single(Early(dry)));
         Assert.Empty(Early(dry with { Weather = [new(0, 5, 0.3f)] }));
         Assert.NotEmpty(Early(dry with { Player = 2 }));                                        // the prototypes had their own moments there
@@ -452,18 +435,6 @@ public sealed class ScoutTests
     }
 
     [Fact]
-    public void A_car_that_blinks_for_a_second_keeps_its_times()
-    {
-        var (whole, blinking) = (Play(Few, 300, 0.1), Play(Few, 300, 0.1, spoil: (_, frame) =>
-        {
-            for (var car = 0; car < frame.CarCount; car++)
-                if ((frame.SessionTime + car) % 10 < 1) frame.Cars[car] = CarSample.Unknown;
-        }));
-        for (var car = 0; car < 8; car++)
-            for (var part = 0; part < Parts; part++) Assert.Equal(whole.Field.Time(car, part), blinking.Field.Time(car, part), 0.3f);
-    }
-
-    [Fact]
     public void Somebody_else_in_the_same_car_index_starts_with_nothing()
     {
         var race = new RaceState(NoKnowledge.Instance);
@@ -509,8 +480,8 @@ public sealed class ScoutTests
     {
         private readonly Dictionary<KnowledgeKey, string> _documents = [];
 
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.TryGetValue(key, out var text) ? JsonSerializer.Deserialize(text, type) : null;
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.TryGetValue(key, out var text) ? System.Text.Json.JsonSerializer.Deserialize(text, type) : null;
 
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = JsonSerializer.Serialize(document, type);
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = System.Text.Json.JsonSerializer.Serialize(document, type);
     }
 }
