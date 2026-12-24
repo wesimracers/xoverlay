@@ -204,7 +204,7 @@ internal sealed class Evening : IDisposable
         var ended = app.WaitForExit(TimeSpan.FromSeconds(1));
         if (!ended)
         {
-            Stacks(app);
+            WriteStacks(app);
             ended = app.WaitForExit(TimeSpan.FromSeconds(patience));
         }
         var took = _clock.Elapsed.TotalSeconds - began;
@@ -216,15 +216,24 @@ internal sealed class Evening : IDisposable
     }
 
     /// <summary>What every thread of the app is doing now.</summary>
-    private void Stacks(Process app)
+    private void WriteStacks(Process app)
     {
-        const string debugger = @"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe";
-        if (!File.Exists(debugger) || _stacks++ > 8) return;
-        using var tool = Process.Start(new ProcessStartInfo(debugger, ["-pv", "-p", $"{app.Id}", "-y", Path.GetDirectoryName(_exe)!, "-c", "~*k 40; qd"]) { UseShellExecute = false, RedirectStandardOutput = true })!;
-        var text = tool.StandardOutput.ReadToEnd();
-        tool.WaitForExit(20_000);
-        File.WriteAllText(Path.Combine(_out, $"stacks-{_stacks}.txt"), text);
-        Say($"  stacks-{_stacks}.txt tells what it was doing");
+        if (_stacks++ > 8) return;
+        try
+        {
+            File.WriteAllText(Path.Combine(_out, $"stacks-{_stacks}.txt"), Stacks.Of(app, Path.GetDirectoryName(_exe)!));
+            Say($"  stacks-{_stacks}.txt tells what it was doing");
+        }
+        catch (Exception error)
+        {
+            Say("  no stacks: " + error.Message);
+        }
+    }
+
+    private void Hangs(string what, Process app)
+    {
+        WriteStacks(app);
+        Problem(what);
     }
 
     private int _stacks;
@@ -686,12 +695,12 @@ internal sealed class Evening : IDisposable
                 var isCalm = now > _exempt && now - _appSince > 3;
                 if (host != 0 && Win.Answers(host, 4000) is var first && (first < 0 || first > _slowestHost))
                 {
-                    if (first < 0 && isCalm && !_appStands && !app.HasExited) Problem("the window thread has not answered for 4 s");
+                    if (first < 0 && isCalm && !_appStands && !app.HasExited) Hangs("the window thread has not answered for 4 s", app);
                     _slowestHost = Math.Max(_slowestHost, first);
                 }
                 if (overlays.Count > 0 && Win.Answers(overlays[0], 4000) is var second && (second < 0 || second > _slowestOverlay))
                 {
-                    if (second < 0 && isCalm && !_appStands && !app.HasExited) Problem("the race thread has not answered for 4 s");
+                    if (second < 0 && isCalm && !_appStands && !app.HasExited) Hangs("the race thread has not answered for 4 s", app);
                     _slowestOverlay = Math.Max(_slowestOverlay, second);
                 }
                 var front = InFront();
