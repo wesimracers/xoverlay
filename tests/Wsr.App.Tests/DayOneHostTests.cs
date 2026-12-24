@@ -15,7 +15,15 @@ using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Tests;
 
+/// <summary>Whole races and files need megabytes and a processor: other tests measure how much memory is in use, or how quickly something comes.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WholeRaces
+{
+    public const string Name = "Whole races";
+}
+
 /// <summary>The real loop with real windows: the app comes back into a race, and shows what was at the moment of a replay.</summary>
+[Collection(WholeRaces.Name)]
 public sealed class DayOneHostTests : IDisposable
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Player = 1, Formation = 10 };

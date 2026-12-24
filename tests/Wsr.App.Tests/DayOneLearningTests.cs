@@ -13,6 +13,7 @@ using Wsr.Tests;
 namespace Wsr.App.Tests;
 
 /// <summary>Old telemetry is read on real Windows: beside games, and not out of a cloud.</summary>
+[Collection(WholeRaces.Name)]
 public sealed class DayOneLearningTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-learning").FullName;
