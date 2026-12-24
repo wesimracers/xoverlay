@@ -174,7 +174,7 @@ public sealed class ResourcesFuelTests
     [Fact]
     public void Fuel_that_came_in_while_the_driver_was_out_of_the_car_counts()
     {
-        // Recorded: he got out as soon as the car stood, and in again before the tank was full.
+        // He gets out as soon as the car stands, and in again before the tank is full.
         var stage = new ResourcesStage(60).Start();
         stage.RunTo(8.94);
         stage.Stage.Stop(0, 4, () =>
