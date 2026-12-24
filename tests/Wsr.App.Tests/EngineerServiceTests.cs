@@ -97,6 +97,52 @@ public sealed class EngineerServiceTests
         Assert.StartsWith("There is no game running.", room.Voice.Spoken.Single(), StringComparison.Ordinal);
     }
 
+    /// <summary>The whole way through the app: button, microphone, somebody who hears him, the race thread, a voice.</summary>
+    [Theory]
+    [InlineData(false, "Radio check.", "Loud and clear.")]
+    [InlineData(false, "How much fuel do we have?", "There is no game running.")]
+    [InlineData(true, "What's my position?", "P ")]
+    public void What_he_says_with_the_button_held_is_answered_without_a_brain(bool isLive, string said, string answer)
+    {
+        using var room = Hearing(isLive, said);
+        room.Press(held: 500);
+        room.Until(() => room.Voice.Spoken.Any(text => text.Contains(answer, StringComparison.Ordinal)), "his answer");
+        room.Until(() => room.Screen.Card is { Speaker: "ENGINEER", Text.Length: > 0 }, "the same on the card");
+        Assert.DoesNotContain(room.Web.Calls, call => call.Address.EndsWith("/responses", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_harder_question_goes_to_the_brain_and_the_app_fills_in_its_number()
+    {
+        using var room = Hearing(isLive: true, "Is it worth it to push harder than now?");
+        room.Web.On("https://api.grok.com/v1/responses", _ => FakeWeb.Reply(200, """
+            data: {"type":"response.output_text.delta","delta":"No. You are on lap {session.lap} and nobody ","output_index":0}
+
+            data: {"type":"response.output_text.delta","delta":"is near.","output_index":0}
+
+            data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","id":"m","role":"assistant","content":[{"type":"output_text","text":"No. You are on lap {session.lap} and nobody is near."}]}],"usage":{"input_tokens":50,"output_tokens":9,"total_tokens":59}}}
+
+
+            """));
+        room.Press(held: 500);
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("No. You are on lap ", StringComparison.Ordinal)), "his answer");
+        Assert.DoesNotContain(room.Voice.Spoken, text => text.Contains('{'));
+        Assert.Contains("Is it worth it to push harder than now?", FakeWeb.BodyOf(room.Web.Calls.Single(call => call.Address.EndsWith("/responses", StringComparison.Ordinal))), StringComparison.Ordinal);
+    }
+
+    /// <summary>xAI hears and thinks, Windows speaks.</summary>
+    private static EngineerRoom Hearing(bool isLive, string said)
+    {
+        var room = new EngineerRoom(isLive);
+        room.Secrets["xai"] = Key;
+        room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
+        var ears = room.Web.Live("wss://api.grok.com/v1/stt");
+        ears.Arrive("""{"type":"transcript.created"}""");
+        ears.Arrive($$"""{"type":"transcript.done","text":"{{said}}","duration":0.5}""");
+        room.Apply(settings => settings.Engineer.Voice.Provider = "windows");
+        return room;
+    }
+
     [Fact]
     public void Switched_off_in_the_middle_of_a_sentence_he_is_silent_and_everything_is_gone()
     {

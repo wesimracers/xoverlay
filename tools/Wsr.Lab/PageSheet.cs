@@ -89,6 +89,11 @@ internal static class PageSheet
             return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
+        ("overlays-games", at => Open(at, "Overlays", app =>
+        {
+            app.Settings.Meet(Sim.IRacing);
+            app.Settings.Meet(Sim.LeMansUltimate);
+        }).Click("Places in iRacing")),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {

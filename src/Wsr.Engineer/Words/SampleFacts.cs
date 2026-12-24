@@ -30,7 +30,7 @@ public static class SampleFacts
         ("penalty.kind", ["drive_through", "stop_and_go", "time", "drive_through", "stop_and_go", "time"]),
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
-        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
+        ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
     ];
 
     private static readonly Place[] Places =

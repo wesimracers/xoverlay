@@ -320,7 +320,7 @@ public sealed class FirstRunPage : Page
         var set = Array.FindIndex(Sets, candidate => app.Overlays.All(overlay => settings.Overlay(overlay.Spec).On == candidate.Has(overlay.Spec)));
         if (ui.Segments("Start with", ref set, [.. Sets.Select((candidate, i) => (i, candidate.Title))]))
         {
-            foreach (var overlay in app.Overlays) settings.EditOverlay(overlay.Spec).On = Sets[set].Has(overlay.Spec);
+            foreach (var overlay in app.Overlays) settings.Switch(overlay.Spec, Sets[set].Has(overlay.Spec));
             app.Save();
         }
         ui.Space(6);
@@ -342,7 +342,7 @@ public sealed class FirstRunPage : Page
                 if (cell.Contains(ui.Pointer.X, ui.Pointer.Y)) _pointed = spec.Id;
                 var chosen = settings.Overlay(spec).On;
                 if (!ui.TickAt(cell, spec.Title, ref chosen)) continue;
-                settings.EditOverlay(spec).On = chosen;
+                settings.Switch(spec, chosen);
                 app.Save();
             }
         }
@@ -390,7 +390,7 @@ public sealed class FirstRunPage : Page
             if (pointed) (name, spot) = (overlay.Spec.Title, box);
             if (pointed || drawn.Empty) ui.List.Stroke(box.Inset(-ui.Px(2)), pointed ? UiTheme.Accent : UiTheme.Soft, ui.Px(1.5f), ui.Px(2));
             if (!touch.Clicked) continue;
-            app.Settings.EditOverlay(overlay.Spec).On = false;
+            app.Settings.Switch(overlay.Spec, false);
             app.Save();
             ui.Changed();
         }
