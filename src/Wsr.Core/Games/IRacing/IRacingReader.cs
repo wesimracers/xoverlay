@@ -166,7 +166,7 @@ public sealed class IRacingReader : IGameReader
     private bool IsPast(in Row row)
     {
         var back = _time - row.Double("SessionTime");
-        return back > 0 && row.Yes("IsReplayPlaying") && back < 1 + (row.Whole("ReplayFrameNumEnd", 0) / 60.0) && row.Whole("SessionNum") <= _key.Session;
+        return back > 1 && row.Yes("IsReplayPlaying") && back < 1 + (row.Whole("ReplayFrameNumEnd", 0) / 60.0) && row.Whole("SessionNum") <= _key.Session;
     }
 
     /// <summary>Everything in the numbers that can mean another session. Whether it is one is decided in <see cref="Settle"/>.</summary>
