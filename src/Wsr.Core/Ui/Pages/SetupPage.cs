@@ -1,7 +1,6 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
-using Wsr.Core.Shops;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -12,7 +11,7 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed partial class SetupPage : Page
 {
-    private enum Tab : byte { Test, Setups, Results, Car, Shops }
+    private enum Tab : byte { Test, Setups, Results, Car }
 
     private readonly CarPanel _car = new();
     private Tab _tab;
@@ -23,17 +22,13 @@ public sealed partial class SetupPage : Page
 
     public override void Draw(Ui ui, IAppModel app)
     {
-        var (lab, shops) = (app.Service<SetupLab>(), app.Service<ShopDesk>());
+        var lab = app.Service<SetupLab>();
         var view = lab.View;
         var isSearch = ui.Filter.Length > 0;
         if (!isSearch) ui.PageTitle("Setup");
-        if (!isSearch && shops.OpensPage) (_tab, shops.OpensPage) = (Tab.Shops, false);
         if (isSearch || view.Place is not { } place)
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
-            if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Shops]);
-            if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
-            if (!isSearch && _tab == Tab.Shops) return;
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
@@ -41,12 +36,11 @@ public sealed partial class SetupPage : Page
             _car.Draw(ui, app, view.Place?.Sim ?? Sim.None, view.Place?.Car ?? "", view.Place?.CarName ?? "");
             return;
         }
-        if (_tab != Tab.Shops) DrawPlace(ui, lab, view, place);
-        DrawTabs(ui, shops, Enum.GetValues<Tab>());
-        if (_tab != Tab.Shops && view.GarageNews is var (more, gone) && more.Count + gone.Count > 0) ui.Notice(NewsOf(more, gone), UiTheme.Warn, Shapes.Info);
+        DrawPlace(ui, lab, view, place);
+        DrawTabs(ui);
+        if (view.GarageNews is var (more, gone) && more.Count + gone.Count > 0) ui.Notice(NewsOf(more, gone), UiTheme.Warn, Shapes.Info);
         switch (_tab)
         {
-            case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, lab, view); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
@@ -72,17 +66,16 @@ public sealed partial class SetupPage : Page
 
     private static string NameOf(LabPlace place) => $"{place.CarName}, {place.TrackName}";
 
-    private void DrawTabs(Ui ui, ShopDesk shops, IReadOnlyList<Tab> tabs)
+    private void DrawTabs(Ui ui)
     {
         var line = ui.Take(ui.Px(42));
         var (menu, x) = (ui.Id("parts"), line.X);
         ui.List.Fill(new Box(line.X, line.Bottom - ui.Px(1), line.Width, ui.Px(1)), UiTheme.Border);
         ui.Describe(menu, UiRole.Menu, "Parts of this page", line, focusable: false);
         using (ui.OneStop("parts", follows: true))
-            foreach (var tab in tabs)
+            foreach (var tab in Enum.GetValues<Tab>())
             {
-                var asks = tab == Tab.Shops ? shops.View.Waiting.Count(question => question.Missing.Length == 0) : 0;
-                var (name, isOn) = (asks > 0 ? $"{tab} ({asks})" : tab.ToString(), tab == _tab || (tab == tabs[0] && !tabs.Contains(_tab)));
+                var (name, isOn) = (tab.ToString(), tab == _tab);
                 var box = new Box(x, line.Y, ui.ButtonWidth(name, -1) + ui.Px(8), ui.Px(34));
                 var touch = ui.Interact(ui.Id(name), box, chosen: isOn);
                 ui.Describe(ui.Id(name), UiRole.Entry, name, box, on: isOn, parent: menu);
@@ -106,7 +99,7 @@ public sealed partial class SetupPage : Page
     }
 
     /// <summary>The lab works on another thread, so what a click has changed is seen a moment later.</summary>
-    internal static void Ask(Ui ui, Action job)
+    private static void Ask(Ui ui, Action job)
     {
         job();
         ui.Changed();

@@ -149,8 +149,7 @@ public sealed partial class Ui
         return ChoiceAt(box, title, ref value, choices);
     }
 
-    /// <param name="empty">What it says while nothing is chosen.</param>
-    public bool ChoiceAt<T>(Box box, string name, ref T value, IReadOnlyList<(T Value, string Title)> choices, string empty = "Choose")
+    public bool ChoiceAt<T>(Box box, string name, ref T value, IReadOnlyList<(T Value, string Title)> choices)
     {
         var id = Id(name);
         var current = -1;
@@ -160,7 +159,7 @@ public sealed partial class Ui
         Describe(id, UiRole.Choice, name, box, current >= 0 ? choices[current].Title : "", on: _popup == id);
         DrawInput(box, touch);
         if (touch.Hover) Cursor = UiCursor.Hand;
-        List.Text(new Box(box.X + Px(10), box.Y, box.Width - Px(36), box.Height), current >= 0 ? choices[current].Title : empty, Body, current >= 0 ? UiTheme.Strong : UiTheme.Soft);
+        List.Text(new Box(box.X + Px(10), box.Y, box.Width - Px(36), box.Height), current >= 0 ? choices[current].Title : "Choose", Body, current >= 0 ? UiTheme.Strong : UiTheme.Soft);
         var arrow = Px(16);
         List.Shape(new Box(box.Right - arrow - Px(8), box.Y + ((box.Height - arrow) / 2), arrow, arrow), Shapes.ChevronDown, UiTheme.Soft);
         var picked = _picked.Id == id ? _picked.Index : -1;
