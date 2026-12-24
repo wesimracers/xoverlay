@@ -251,15 +251,18 @@ internal sealed class FakeLine : ILiveSocket
 
     public Task Break() => Send(new LiveMessage(LiveMessageKind.Closed, default));
 
-    public ValueTask SendAsync(ReadOnlyMemory<byte> data, bool binary, CancellationToken stop)
+    /// <summary>While it is set, nothing leaves the PC: the internet is slower than the driver.</summary>
+    public TaskCompletionSource? Jam { get; set; }
+
+    public async ValueTask SendAsync(ReadOnlyMemory<byte> data, bool binary, CancellationToken stop)
     {
+        if (Jam is { } jam) await jam.Task.WaitAsync(stop);
         ObjectDisposedException.ThrowIf(Gone, this);
         using var message = JsonDocument.Parse(data);
         if (message.RootElement.GetProperty("type").GetString() == "session.input_audio.append")
             lock (_sound) _sound.Write(message.RootElement.GetProperty("audio").GetBytesFromBase64());
         else
             lock (_commands) _commands.Add(message.RootElement.Clone());
-        return default;
     }
 
     public async ValueTask<LiveMessage> ReceiveAsync(CancellationToken stop)
