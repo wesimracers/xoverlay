@@ -225,13 +225,14 @@ internal sealed partial class Blocks
     }
 
     /// <summary>What the stopwatch says about the car since the last contact.</summary>
-    public void Health()
+    /// <param name="alsoUnknown">Say that nobody knows yet whether the last contact has cost anything.</param>
+    public void Health(bool alsoUnknown = true)
     {
         const float noLoss = 0.6f;
         var check = race.Driving.Health;
         Sheet.Block("health");
         if (check.SinceLap < 0) return;
-        if (check.Trust == Trust.Unknown) Sheet.Word("loss", "unknown");
+        if (check.Trust == Trust.Unknown) Word("loss", alsoUnknown ? "unknown" : null);
         else if (!(check.TopSpeedLoss >= noLoss)) Sheet.Word("loss", "none");
         else
         {

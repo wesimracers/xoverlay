@@ -170,7 +170,7 @@ public sealed class FactsLookupTests
         var sheet = Ask("test_plan", $$"""{"stop_in_laps":{{(int)laps + 2}},"tyres":"best","fuel":-1}""", play);
         Assert.StartsWith("no", sheet.Text("plan.possible"), StringComparison.Ordinal);
         Assert.Equal(laps, sheet.Value("plan.tank_lasts_laps"), 0.11);
-        Assert.True(sheet.Facts.Any(fact => fact.Path.StartsWith("plan_result.", StringComparison.Ordinal)));
+        Assert.Contains(sheet.Facts, fact => fact.Path.StartsWith("plan_result.", StringComparison.Ordinal));
     }
 
     [Fact]

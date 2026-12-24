@@ -60,7 +60,15 @@ internal sealed partial class Blocks
         if (summary.Slides > 0) Sheet.Add("slides", summary.Slides, FactKind.Count);
         Word("balance", BalanceWord(summary.Balance));
         Put("brake_point_varies_by", summary.BrakePointSpread, FactKind.Metres);
-        if (!everything || race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
+        if (!everything) return;
+        if (race.Driving.BestAndUsual(corner) is var (best, usual))
+        {
+            Put("usual_brake_point", usual.BrakePoint, FactKind.Metres);
+            Put("best_brake_point", best.BrakePoint, FactKind.Metres);
+            Put("usual_slowest", usual.ApexSpeed, FactKind.Speed);
+            Put("best_slowest", best.ApexSpeed, FactKind.Speed);
+        }
+        if (race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
         Put("last_lap_lost", last.Lost > 0 ? last.Lost : 0, FactKind.Seconds, 1);
         Put("last_lap_brake_point", last.BrakePoint, FactKind.Metres);
         Put("last_lap_slowest", last.ApexSpeed, FactKind.Speed);

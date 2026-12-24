@@ -132,7 +132,8 @@ internal sealed partial class Blocks
         if (!InRace || !HasMe) return;
         var (front, back) = race.Standings.TryRow(car, out var his) && race.Standings.TryRow(race.Me, out var mine) && his.ClassPosition < mine.ClassPosition ? (car, race.Me) : (race.Me, car);
         var change = GapHistory.PerLap(race, front, back);
-        if (float.IsNaN(change)) return;
+        // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
+        if (float.IsNaN(change) || Between(front, back).Laps > 0) return;
         Span<LapGap> last = stackalloc LapGap[1];
         const float jump = 1;
         if (GapHistory.Read(race, front, back, last) > 0 && Between(front, back) is { Laps: 0, Seconds: > 0 } now && MathF.Abs(now.Seconds - last[0].Seconds) > jump + MathF.Abs(change)) return;
@@ -250,7 +251,8 @@ internal sealed partial class Blocks
     /// <summary>One car or a group that the driver will meet.</summary>
     public void Traffic(in TrafficItem item)
     {
-        Identity(item.Car, withClass: true);
+        // "Three GTPs" when one of them is an LMP2 would be wrong.
+        Identity(item.Car, withClass: !item.Mixed);
         Put("gap", item.Seconds, FactKind.Seconds, 1);
         Meeting(item);
     }
@@ -258,6 +260,7 @@ internal sealed partial class Blocks
     private void Meeting(in TrafficItem item)
     {
         if (item.GroupSize > 1) Sheet.Add("cars", item.GroupSize, FactKind.Count);
+        Yes("of_several_classes", item.Mixed);
         if (!float.IsNaN(item.MeetsIn)) Sheet.Word("gap_trend", "closing");
         Put("meets_in", item.MeetsIn, FactKind.Seconds, 0, Trust.Estimated);
         if (item.PlaceSure) At("meets_where", item.MeetsAt);

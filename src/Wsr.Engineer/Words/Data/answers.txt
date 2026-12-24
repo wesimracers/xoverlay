@@ -159,6 +159,11 @@ pt    any  Ainda não tenho a diferença para o líder.
 es    any  Aún no tengo la diferencia con el líder.
 
 [answer.position] 1
+? me.net_place me.place
+en    any  You're {me.place}, but {me.net_place} once everybody has stopped.
+pt-BR any  Você é {me.place}, mas {me.net_place} contando todas as paradas.
+pt-PT any  Estás em {me.place}, mas {me.net_place} contando todas as paragens.
+es    any  Vas {me.place}, pero {me.net_place} contando todas las paradas.
 ? me.place_all me.place
 en    calm  {me.place} in class. | {me.place} in class, {me.place_all} overall.
 en    warm  You're {me.place} in class. | You're {me.place} in class and {me.place_all} overall.
@@ -214,6 +219,18 @@ pt    any  Ainda não tenho uma volta completa.
 es    any  Aún no tengo una vuelta completa.
 
 [answer.fuel] 1
+? stop.call=box fuel.left_laps
+en    any  Fuel for {fuel.left_laps}. Box this lap.
+pt    any  Combustível para {fuel.left_laps}. Box nesta volta.
+es    any  Combustible para {fuel.left_laps}. Box esta vuelta.
+? fuel.to_the_end fuel.left_laps session.to_go_laps
+en    any  Fuel for {fuel.left_laps}, too close to call. | Too close to call. Fuel for {fuel.left_laps}, {session.to_go_laps} to go.
+pt    any  Combustível para {fuel.left_laps}, no limite. | Está no limite. Combustível para {fuel.left_laps}, e [falta/faltam] {session.to_go_laps}.
+es    any  Combustible para {fuel.left_laps}, muy justo. | Va muy justo. Combustible para {fuel.left_laps}, y [queda/quedan] {session.to_go_laps}.
+? stop.on_lap fuel.left_laps
+en    any  Fuel for {fuel.left_laps}. We stop on {stop.on_lap}.
+pt    any  Combustível para {fuel.left_laps}. Paramos na {stop.on_lap}.
+es    any  Combustible para {fuel.left_laps}. Paramos en la {stop.on_lap}.
 ? fuel.short_laps
 en    calm  Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}, {session.to_go_laps} to go. We're {fuel.short_laps} short.
 en    warm  Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}. We're {fuel.short_laps} short of the end, I'm on it.
@@ -310,6 +327,23 @@ en    any  Fresh tyres, just fitted.
 pt-BR any  Pneus novos, acabaram de ser trocados.
 pt-PT any  Pneus novos, acabados de montar.
 es    any  Neumáticos nuevos, recién puestos.
+? tyres.good_for_laps tyres.worst_tread_pct tyres.worst
+en    any  {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
+pt-BR any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
+pt-PT any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
+es-ES any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es-419 any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+? tyres.good_for_laps tyres.worst_tread_pct
+en    any  {tyres.worst_tread_pct} on all four, good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres, {tyres.worst_tread_pct} left on all four. Good for {tyres.good_for_laps} more.
+pt-BR any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
+pt-PT any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
+es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos, {tyres.worst_tread_pct} en los cuatro. Aún duran {tyres.good_for_laps}.
+es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas, {tyres.worst_tread_pct} en las cuatro. Aún duran {tyres.good_for_laps}.
+? tyres.worst_tread_pct !tyres.worst
+en    any  {tyres.worst_tread_pct} left on all four. | {tyres.used_laps} on them, {tyres.worst_tread_pct} left on all four.
+pt    any  {tyres.worst_tread_pct} nos quatro pneus. | {tyres.used_laps} com os pneus, {tyres.worst_tread_pct} nos quatro.
+es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. | {tyres.used_laps} con los neumáticos, {tyres.worst_tread_pct} en los cuatro.
+es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. | {tyres.used_laps} con las llantas, {tyres.worst_tread_pct} en las cuatro.
 ? tyres.worst_tread_pct tyres.worst
 en    calm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on them. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left.
 en    warm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
@@ -528,6 +562,10 @@ es-ES any  Aún no sé quién va detrás.
 es-419 any  Aún no sé quién va atrás.
 
 [answer.incidents] 1
+? limits.track_limit_points !limits.points
+en    any  {limits.track_limit_points} for track limits.
+pt    any  {limits.track_limit_points} por limites de pista.
+es    any  {limits.track_limit_points} por límites de pista.
 ? limits.left_points
 en    any  Incidents at {limits.points}, {limits.left_points} left.
 pt    any  {limits.points} de incidente, [falta/faltam] {limits.left_points}.

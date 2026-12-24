@@ -751,32 +751,32 @@ es    tough Combustible justo, [falta/faltan] {fuel.short_laps}. Levanta antes. 
 
 # One more lap is possible for which it would not be enough. Nobody knows yet whether it comes, so no number is told.
 [fuel.tight] 2 fuel.short_laps
-en    calm  Fuel is tight. Save a little. | Fuel is tight. At {fuel.save_l_per_lap} it lasts to the flag.
-en    warm  Fuel is tight. Save a little, no stress. | Fuel is tight. At {fuel.save_l_per_lap} it lasts to the flag. You can do that.
-en    tough Fuel is tight. Save a little, every lap. | Fuel is tight. {fuel.save_l_per_lap}, every lap, and it lasts to the flag.
-pt-BR calm  O combustível está no limite. Economiza um pouco. | O combustível está no limite. Com {fuel.save_l_per_lap} dá até a bandeirada.
-pt-BR warm  O combustível está no limite. Economiza um pouco, sem estresse. | O combustível está no limite. Com {fuel.save_l_per_lap} dá até a bandeirada. Você consegue.
-pt-BR tough O combustível está no limite. Economiza em toda volta. | O combustível está no limite. Com {fuel.save_l_per_lap}, em toda volta, dá até a bandeirada.
-pt-PT calm  O combustível está à justa. Poupa um pouco. | O combustível está à justa. Com {fuel.save_l_per_lap} dá até à bandeirada.
-pt-PT warm  O combustível está à justa. Poupa um pouco, sem stress. | O combustível está à justa. Com {fuel.save_l_per_lap} dá até à bandeirada. Tu consegues.
-pt-PT tough O combustível está à justa. Poupa em todas as voltas. | O combustível está à justa. Com {fuel.save_l_per_lap}, em todas as voltas, dá até à bandeirada.
-es    calm  El combustible va justo. Ahorra un poco. | El combustible va justo. Con {fuel.save_l_per_lap} alcanza hasta la bandera.
-es    warm  El combustible va justo. Ahorra un poco, sin agobios. | El combustible va justo. Con {fuel.save_l_per_lap} alcanza hasta la bandera. Tú puedes.
-es    tough El combustible va justo. Ahorra en cada vuelta. | El combustible va justo. Con {fuel.save_l_per_lap}, en cada vuelta, alcanza hasta la bandera.
+en    calm  Fuel is tight. Save a little. | Fuel is tight. At {fuel.target_l_per_lap} it lasts to the flag.
+en    warm  Fuel is tight. Save a little, no stress. | Fuel is tight. At {fuel.target_l_per_lap} it lasts to the flag. You can do that.
+en    tough Fuel is tight. Save a little, every lap. | Fuel is tight. {fuel.target_l_per_lap}, every lap, and it lasts to the flag.
+pt-BR calm  O combustível está no limite. Economiza um pouco. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada.
+pt-BR warm  O combustível está no limite. Economiza um pouco, sem estresse. | O combustível está no limite. Com {fuel.target_l_per_lap} dá até a bandeirada. Você consegue.
+pt-BR tough O combustível está no limite. Economiza em toda volta. | O combustível está no limite. Com {fuel.target_l_per_lap}, em toda volta, dá até a bandeirada.
+pt-PT calm  O combustível está à justa. Poupa um pouco. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada.
+pt-PT warm  O combustível está à justa. Poupa um pouco, sem stress. | O combustível está à justa. Com {fuel.target_l_per_lap} dá até à bandeirada. Tu consegues.
+pt-PT tough O combustível está à justa. Poupa em todas as voltas. | O combustível está à justa. Com {fuel.target_l_per_lap}, em todas as voltas, dá até à bandeirada.
+es    calm  El combustible va justo. Ahorra un poco. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera.
+es    warm  El combustible va justo. Ahorra un poco, sin agobios. | El combustible va justo. Con {fuel.target_l_per_lap} llegamos a la bandera. Tú puedes.
+es    tough El combustible va justo. Ahorra en cada vuelta. | El combustible va justo. Con {fuel.target_l_per_lap}, en cada vuelta, llegamos a la bandera.
 
-[fuel.save] 3 fuel.save_l_per_lap
-en    calm  Fuel target, {fuel.save_l_per_lap}. | Fuel target is {fuel.save_l_per_lap}. That saves us the stop.
-en    warm  Target {fuel.save_l_per_lap}. You can do that. | Target is {fuel.save_l_per_lap}. Hit that and we skip the stop.
-en    tough Fuel target, {fuel.save_l_per_lap}. Hit it. | Fuel target is {fuel.save_l_per_lap}. Hit it every lap and we skip the stop.
-pt-BR calm  Alvo de consumo, {fuel.save_l_per_lap}. | Alvo de consumo, {fuel.save_l_per_lap}. Isso economiza a parada.
-pt-BR warm  Alvo de {fuel.save_l_per_lap}. Você consegue. | Alvo de {fuel.save_l_per_lap}. Acerta isso e a gente pula a parada.
-pt-BR tough Alvo de consumo, {fuel.save_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.save_l_per_lap}. Cumpre em toda volta e a gente pula a parada.
-pt-PT calm  Alvo de consumo, {fuel.save_l_per_lap}. | Alvo de consumo, {fuel.save_l_per_lap}. Isso poupa-nos a paragem.
-pt-PT warm  Alvo de {fuel.save_l_per_lap}. Tu consegues. | Alvo de {fuel.save_l_per_lap}. Acerta nisso e saltamos a paragem.
-pt-PT tough Alvo de consumo, {fuel.save_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.save_l_per_lap}. Cumpre em todas as voltas e saltamos a paragem.
-es    calm  Objetivo de consumo, {fuel.save_l_per_lap}. | Objetivo de consumo, {fuel.save_l_per_lap}. Eso nos ahorra la parada.
-es    warm  Objetivo, {fuel.save_l_per_lap}. Tú puedes. | Objetivo de consumo, {fuel.save_l_per_lap}. Si lo logras, nos ahorramos la parada.
-es    tough Objetivo de consumo, {fuel.save_l_per_lap}. Cúmplelo. | Objetivo de consumo, {fuel.save_l_per_lap}. Cúmplelo en cada vuelta y nos ahorramos la parada.
+[fuel.save] 3 fuel.target_l_per_lap
+en    calm  Fuel target, {fuel.target_l_per_lap}. | Fuel target is {fuel.target_l_per_lap}. That saves us the stop.
+en    warm  Target {fuel.target_l_per_lap}. You can do that. | Target is {fuel.target_l_per_lap}. Hit that and we skip the stop.
+en    tough Fuel target, {fuel.target_l_per_lap}. Hit it. | Fuel target is {fuel.target_l_per_lap}. Hit it every lap and we skip the stop.
+pt-BR calm  Alvo de consumo, {fuel.target_l_per_lap}. | Alvo de consumo, {fuel.target_l_per_lap}. Isso economiza a parada.
+pt-BR warm  Alvo de {fuel.target_l_per_lap}. Você consegue. | Alvo de {fuel.target_l_per_lap}. Acerta isso e a gente pula a parada.
+pt-BR tough Alvo de consumo, {fuel.target_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.target_l_per_lap}. Cumpre em toda volta e a gente pula a parada.
+pt-PT calm  Alvo de consumo, {fuel.target_l_per_lap}. | Alvo de consumo, {fuel.target_l_per_lap}. Isso poupa-nos a paragem.
+pt-PT warm  Alvo de {fuel.target_l_per_lap}. Tu consegues. | Alvo de {fuel.target_l_per_lap}. Acerta nisso e saltamos a paragem.
+pt-PT tough Alvo de consumo, {fuel.target_l_per_lap}. Cumpre. | Alvo de consumo, {fuel.target_l_per_lap}. Cumpre em todas as voltas e saltamos a paragem.
+es    calm  Objetivo de consumo, {fuel.target_l_per_lap}. | Objetivo de consumo, {fuel.target_l_per_lap}. Eso nos ahorra la parada.
+es    warm  Objetivo, {fuel.target_l_per_lap}. Tú puedes. | Objetivo de consumo, {fuel.target_l_per_lap}. Si lo logras, nos ahorramos la parada.
+es    tough Objetivo de consumo, {fuel.target_l_per_lap}. Cúmplelo. | Objetivo de consumo, {fuel.target_l_per_lap}. Cúmplelo en cada vuelta y nos ahorramos la parada.
 
 [fuel.good] 3 fuel.spare_laps
 en    calm  Fuel is good to the end. | Fuel is good to the end, {fuel.spare_laps} to spare.
