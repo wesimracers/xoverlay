@@ -67,6 +67,34 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("the strategist needs some clean laps first", Play.Whole().Text("not_known_yet.plan"));
     }
 
+    /// <summary>Whoever cannot do another lap after this one is called in, plan or not. On the last lap he only has to get home.</summary>
+    [Fact]
+    public void An_empty_tank_calls_him_in_but_not_on_the_last_lap()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 900 });
+        var (race, called) = (play.Race, 0);
+        // Always a little more fuel than this lap takes, but never enough for the next one.
+        play.Twist = frame => frame.Player.FuelLitres = race.Fuel.PerLap > 0 && frame.HasPlayer ? race.Fuel.PerLap * (1.4f - frame.PlayerCar.LapFraction) : frame.Player.FuelLitres;
+        play.To(500, each: () => Count(isLast: false));
+        Assert.True(called > 10, $"called {called} times");
+        called = 0;
+        Assert.True(play.Until(() => race.Finish.LastLap, 900, 0.1));
+        play.Until(() => Count(isLast: true) || race.Finish.Finished, 200, 0.1);
+        Assert.True(race.Finish.Finished);
+
+        bool Count(bool isLast)
+        {
+            var sheet = play.For("box.empty");
+            if (sheet.Text("stop.why") is null) return false;
+            called++;
+            Assert.False(isLast, "called in on the last lap");
+            Assert.Equal(("fuel", "box"), (sheet.Text("stop.why"), sheet.Text("stop.call")));
+            Assert.InRange(sheet.Value("fuel.left_laps"), 0, 2);
+            Assert.Equal("Fuel for this lap only. Box.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("box.empty", sheet)!.Text);
+            return true;
+        }
+    }
+
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
