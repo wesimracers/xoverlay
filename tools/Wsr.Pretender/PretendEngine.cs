@@ -16,7 +16,7 @@ internal sealed class PretendEngine : IPretendGame
         _game = new FakeGame(sim) { Track = race.Info.Track.Name };
         foreach (var (name, data) in _game.Blocks)
         {
-            var file = MemoryMappedFile.CreateOrOpen(name, data.Length);
+            var file = MemoryMappedFile.CreateNew(name, data.Length);
             _shown.Add((file, file.CreateViewAccessor(), data));
         }
         Show(race, frame, 0);

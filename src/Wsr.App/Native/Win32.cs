@@ -283,9 +283,6 @@ internal static partial class Kernel32
     public static partial nint GetCurrentProcess();
 
     [LibraryImport("kernel32")]
-    public static partial int TerminateProcess(nint process, int result);
-
-    [LibraryImport("kernel32")]
     public static partial nint GetCurrentThread();
 
     [LibraryImport("kernel32")]
