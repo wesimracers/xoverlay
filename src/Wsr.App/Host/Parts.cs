@@ -2,6 +2,8 @@ using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Overlays;
 using Wsr.Core.Ui;
+using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
@@ -15,7 +17,14 @@ internal sealed record Parts(RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<
         IReadOnlyList<IGameReader> readers = demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var loop = new RaceLoop(readers, NoKnowledge.Instance, host);
-        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage()];
+        IReadOnlyList<Page> pages = [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new GeneralPage()];
+        var missing = new NotConnectedYet();
+        app.Offer<IDesktop>(new Desktop());
+        app.Offer<IOldApps>(new OldApps(folder, _ => (null, [])));
+        app.Offer<IEngineerDesk>(missing);
+        app.Offer<IPlanSignIn>(missing);
+        app.Offer<IDataHome>(missing);
+        app.Offer<ISecretStore>(missing);
         return new Parts(loop, host, overlays, pages, []);
     }
 }
