@@ -90,6 +90,18 @@ public sealed class SetupLabTests
     }
 
     [Fact]
+    public void Laps_of_a_team_mate_in_the_same_car_are_not_his()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Stage.Cockpit = player => (player.FuelLitres, player.Driving) = (40, false);
+        evening.Drive(4);
+        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic == "test-runs");
+        evening.Stage.Cockpit = evening.Sit;
+        evening.Drive(2);
+        Assert.Equal(4, Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs).Laps.Count);
+    }
+
+    [Fact]
     public void A_turn_at_a_knob_begins_a_new_run_and_so_does_every_way_out_of_the_garage()
     {
         var evening = new SetupEvening(Fixed);
@@ -255,6 +267,14 @@ public sealed class SetupLabTests
         var change = Recipes.Make(marked, "rear-wing", -1, Facts)!;
         evening.Lab.Start(TestPlanner.Plan(first, [change, Complete(evening.View, "fixed")], 60, thorough: false, 60, 0.35), 60, Feeling.Good, FeelingPhase.Everywhere);
 
+        foreach (var setups in (bool[])[true, false])
+        {
+            var plan = evening.Lab.Propose(setups, 90, thorough: false, Feeling.Understeer)!;
+            Assert.All(leaks, leak => Assert.DoesNotContain(leak, JsonSerializer.Serialize(plan, WithNaN).Replace("\"Steps\"", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
+            Assert.Equal((bought.Setup.Sheet, "bought setup 1"), (plan.Route.First.Sheet, plan.Plan.Steps[0].Setup));
+            Assert.Contains(plan.Plan.Steps, step => step.IsHidden != setups);
+        }
+
         var seen = new HashSet<TestPhase>();
         Look();
         evening.Drive(3);
@@ -289,6 +309,25 @@ public sealed class SetupLabTests
         }
 
         static string Everything(LabForAi view) => JsonSerializer.Serialize(view, WithNaN);
+    }
+
+    [Fact]
+    public void The_engineer_plans_and_starts_a_test_when_the_driver_agrees()
+    {
+        var evening = new SetupEvening(Fixed with { Origin = SetupOrigin.Game });
+        Assert.Null(evening.Lab.Propose(setups: true, 60, thorough: false));                                  // there is only one
+        evening.Load(Other with { Origin = SetupOrigin.Own });
+        evening.Load(Fixed with { Origin = SetupOrigin.Game });
+        Assert.Null(evening.Lab.Propose(setups: true, 5, thorough: false));
+        Assert.Equal(["fixed", "race_v3", "fixed"], evening.Lab.Propose(setups: true, 25, thorough: false)!.Plan.Steps.Select(step => step.Setup));
+
+        var plan = evening.Lab.Propose(setups: false, 60, thorough: false, Feeling.Understeer, FeelingPhase.Middle)!;
+        Assert.Equal(["fixed", "Rear wing: 1 step less wing", "fixed", "Rear ride height: 6 steps higher", "fixed"], plan.Plan.Steps.Select(step => step.Setup).Take(5));
+        Assert.Equal("6 degrees", plan.Plan.Steps[1].Changes[0].To);
+        evening.Lab.Start(plan);
+        Assert.Equal((TestPhase.Drive, plan.Route.Runs.Count), (evening.View.Test!.Phase, evening.View.Test.Runs.Count));
+        evening.Lab.Stop();
+        Assert.Null(evening.Lab.ForAi().Test);
     }
 
     // ---- the race thread ----

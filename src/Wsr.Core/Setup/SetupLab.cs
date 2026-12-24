@@ -15,7 +15,8 @@ namespace Wsr.Core.Setup;
 public sealed class SetupLab : ITestBench
 {
     private const int MostPlaces = 40;
-    private const double UsualNoise = 0.35, UsualLap = 100;
+    /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then.</summary>
+    private const double UsualLap = 100, LapIsKnownAfter = 10;
     private static readonly KnowledgeKey PlacesKey = new("setup-places", Sim.None);
     private readonly IKnowledge _knowledge;
     private readonly ICarLibrary _cars;
@@ -27,6 +28,7 @@ public sealed class SetupLab : ITestBench
     private int _epoch = -1;
     private long _seenEvent;
     private bool _drives;
+    private double _droveAt = double.NegativeInfinity;
     private string _car = "", _track = "";
     private SetupSheet? _setup;
     private IReadOnlyList<Corner>? _corners;
@@ -118,10 +120,12 @@ public sealed class SetupLab : ITestBench
         var drives = race.Frame.Player.Driving;
         if (_drives && !drives) Do(SaveRun);
         _drives = drives;
+        if (drives) _droveAt = race.Frame.Clock;
         while (race.Events.TryNext(ref _seenEvent, out var happened))
         {
             if (happened.Car != race.Me || race.Me < 0) continue;
-            if (happened.Kind == RaceEventKind.LapCompleted) TakeLap(race);
+            // In a team the car also goes round with somebody else in it.
+            if (happened.Kind == RaceEventKind.LapCompleted && race.Frame.Clock - _droveAt < LapIsKnownAfter) TakeLap(race);
             else if (happened.Kind == RaceEventKind.LapAnalysed) TakePasses(race);
             else if (happened.Kind == RaceEventKind.ControlChanged) TakeClick(happened);
         }
@@ -216,6 +220,33 @@ public sealed class SetupLab : ITestBench
         Corner = note.Corner > 0 || note.Phase == FeelingPhase.Everywhere ? note.Corner : race.Track.CornerBefore(race.Frame.PlayerCar.LapFraction)?.Number ?? 0, Lap = race.Frame.PlayerCar.Lap,
     };
 
+    /// <summary>A plan for the time there is: his setups against each other, or changes to the one on the car. Null when there is nothing to compare, or no time for the way there and back. Any thread.</summary>
+    /// <param name="setups">True = the setups he has, false = changes.</param>
+    public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
+    {
+        var view = _view;
+        if (Proposals.First(view) is not { } first) return null;
+        var route = Proposals.Plan(view, Proposals.Whole(first), setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where), minutes, thorough);
+        if (route.Runs.Count < 3) return null;
+        var plan = route.Plan;
+        return new PlanForAi(plan with { Steps = [.. plan.Steps.Zip(route.Runs, ForAi)] }, route, minutes, complaint, where);
+
+        TestStep ForAi(TestStep step, PlannedRun run)
+        {
+            step = step with { Setup = LabelOf(run.Who, route.First, route.Runs) };
+            return step.Changes.Count == 0 || MayTell(run.Who, route.First) ? step : step with { Changes = [], IsHidden = true };
+        }
+    }
+
+    /// <summary>The driver has agreed to it.</summary>
+    public void Start(PlanForAi plan) => Start(plan.Route, plan.Minutes, plan.Complaint, plan.Where);
+
+    /// <summary>"Second or third gear in turn five?"</summary>
+    public void Start(TrialPlan plan) => DoHere(_ => (_test, _trial, _trialCounted) = (null, new CornerTrial(plan), true));
+
+    /// <summary>Ends the running test. What was driven counts all the same.</summary>
+    public void Stop() => Do(() => (_test, _trial) = (null, null));
+
     /// <summary>A run from an older recording. It counts like one that was driven while we watched.</summary>
     /// <param name="setup">The setup of the recording, null when it has none: then only the driver's own spread is learned from it.</param>
     public void Learn(Sim sim, string car, string track, TestRun run, SetupSheet? setup) => Do(() =>
@@ -255,10 +286,6 @@ public sealed class SetupLab : ITestBench
         _trial = null;
         _test = new TestDrive(this, route, minutes, complaint, where);
     });
-
-    internal void Start(TrialPlan plan) => DoHere(_ => (_test, _trial, _trialCounted) = (null, new CornerTrial(plan), true));
-
-    internal void Stop() => Do(() => (_test, _trial) = (null, null));
 
     private void DoHere(Action<LabPlace> job) => Do(() =>
     {
@@ -481,12 +508,14 @@ public sealed class SetupLab : ITestBench
 
     private TestForAi TestForAi(TestView test)
     {
-        // A change on top of a restricted setup is a difference to it, so even its name stays here.
-        var isChange = test.Now.Changes.Count > 0;
-        var open = !_shelf.ForAi(test.First.Sheet).IsRestricted && (isChange || !_shelf.ForAi(test.Now.Sheet).IsRestricted);
-        var number = 1 + test.Runs.Select(run => run.Who).Where(who => who != test.First).Distinct().ToList().IndexOf(test.Now);
-        var label = isChange ? open ? test.Now.Name : $"change {number}" : _shelf.ForAi(test.Now.Sheet).Label;
-        return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, label, test.Laps, test.Runs[test.At].Laps, open ? [.. test.ToDo.Where(item => !item.Done).Select(item => item.Change)] : null, test.Now.Feel, test.Question,
+        var toDo = MayTell(test.Now, test.First) ? test.ToDo.Where(item => !item.Done).Select(item => item.Change).ToList() : null;
+        return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Runs[test.At].Laps, toDo, test.Now.Feel, test.Question,
             [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)test.SecondsLeft);
     }
+
+    /// <summary>A change on top of a restricted setup is a difference to it, so even its name stays here.</summary>
+    private bool MayTell(Contender who, Contender first) => !_shelf.ForAi(first.Sheet).IsRestricted && (who.Changes.Count > 0 || !_shelf.ForAi(who.Sheet).IsRestricted);
+
+    private string LabelOf(Contender who, Contender first, IReadOnlyList<PlannedRun> runs) =>
+        who.Changes.Count == 0 ? _shelf.ForAi(who.Sheet).Label : MayTell(who, first) ? who.Name : $"change {1 + runs.Select(run => run.Who).Where(other => other != first).Distinct().ToList().IndexOf(who)}";
 }

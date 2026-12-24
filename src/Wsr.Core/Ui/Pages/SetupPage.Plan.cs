@@ -10,8 +10,6 @@ public sealed partial class SetupPage
     private enum Wish : byte { Setups, Changes, Corner }
 
     private const int MostOffers = 6;
-    /// <summary>A driver who is not known yet.</summary>
-    private const double UsualNoise = 0.35;
 
     private Wish _wish;
     private int _minutes = 45;
@@ -65,7 +63,7 @@ public sealed partial class SetupPage
             using (ui.Card()) DrawNoSetups(ui, lab, view);
             return;
         }
-        if (view.Entry(_first) is null) _first = (view.Entry(view.OnCar) ?? view.Entry(view.Reference) ?? view.Setups[0]).Setup.Print;
+        if (view.Entry(_first) is null) _first = Proposals.First(view)!.Setup.Print;
         Think(view);
         if (_plan.Offers.Count == 0 || ui.Width < ui.Px(700))
         {
@@ -94,7 +92,7 @@ public sealed partial class SetupPage
             using var card = ui.Card("Setups");
             ui.Choice("Compare with", ref _first, [.. view.Setups.Select(entry => (entry.Setup.Print, entry.Title))], "You come back to this one after every other.");
             if (view.Setups.Count == 1) ui.Paragraph("Load another setup of this car in the garage once, then it appears here.", UiTheme.Soft);
-            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, KnownOf(view, other) is { } known ? $"{WordsOf(known.Verdict)} so far, {Count(known.Laps, "lap")}" : "Not compared here yet");
+            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, Proposals.KnownOf(view, SetupReader.PrintOf(other.Sheet)) is { } known ? $"{WordsOf(known.Verdict)} so far, {Count(known.Laps, "lap")}" : "Not compared here yet");
             if (view.Place!.Sim == Sim.RFactor2) DrawAddByName(ui, lab);
             return;
         }
@@ -128,18 +126,8 @@ public sealed partial class SetupPage
         var ideas = new List<((string, int), string)>();
         foreach (var meaning in SetupReader.Read(sheet).Select(line => line.Meaning).Where(meaning => meaning is { Kind: LineKind.Setting, Area: < Area.Other }).DistinctBy(meaning => meaning.Id).OrderBy(meaning => SetupDifference.OrderOf(meaning, view.Facts)))
             foreach (var up in (int[])[1, -1])
-                if (Make(sheet, meaning.Id, up, view) is { Changes: [var change, ..] }) ideas.Add(((meaning.Id, up), $"{SettingNames.NameOf(meaning.Id)}  {WayOf(change)}"));
+                if (Proposals.Change(view, sheet, meaning.Id, up) is { Changes: [var change, ..] }) ideas.Add(((meaning.Id, up), $"{SettingNames.NameOf(meaning.Id)}  {WayOf(change)}"));
         return ideas;
-    }
-
-    private static Contender? Make(SetupSheet sheet, string id, int up, LabView view) => Recipes.Make(sheet, id, up, view.Facts, StepsOf(view));
-
-    private static Func<string, float> StepsOf(LabView view) => id => view.Steps.GetValueOrDefault(id, float.NaN);
-
-    private static Evidence? KnownOf(LabView view, Contender who)
-    {
-        var print = SetupReader.PrintOf(who.Sheet);
-        return view.Results.FirstOrDefault(result => result.Setup.Print == print)?.Time;
     }
 
     private void DrawOffer(Ui ui, Contender offer, string help)
@@ -170,28 +158,16 @@ public sealed partial class SetupPage
         var key = new PlanKey(view.Setups, _first, _wish, _complaint, _where, wanted, _minutes, _isThorough);
         if (_plan.Key == key) return;
         var entry = view.Entry(_first)!;
-        var first = Whole(entry);
-        IReadOnlyList<Contender> offers = _wish == Wish.Setups
-            ? [.. view.Setups.Where(other => other != entry).Select(Whole).OrderByDescending(other => PromiseOf(view, other))]
-            : [.. _ownIdeas.Select(idea => Make(first.Sheet, idea.Id, idea.Up, view)).OfType<Contender>().Concat(Recipes.Propose(first.Sheet, view.Facts, _complaint, HasPlace ? _where : FeelingPhase.Everywhere, StepsOf(view))).DistinctBy(change => change.Name)];
+        var first = Proposals.Whole(entry);
+        IReadOnlyList<Contender> offers = _wish == Wish.Setups ? Proposals.Setups(view, entry)
+            : [.. _ownIdeas.Select(idea => Proposals.Change(view, first.Sheet, idea.Id, idea.Up)).OfType<Contender>().Concat(Proposals.Changes(view, entry, _complaint, HasPlace ? _where : FeelingPhase.Everywhere)).DistinctBy(change => change.Name)];
         // Without a word from the driver as many as there is time for.
         var room = Math.Max(1, Plan(offers).Others.Count());
         var chosen = offers.Where((offer, i) => _wanted.TryGetValue(offer.Name, out var wish) ? wish : i < room).ToList();
         _plan = (key, offers, chosen, Plan(chosen));
 
-        Route Plan(IReadOnlyList<Contender> others) => TestPlanner.Plan(first, others, _minutes, _isThorough, view.Lap, double.IsNaN(view.Noise) ? UsualNoise : view.Noise);
-
-        static Contender Whole(ShelfEntry entry) => new(entry.Title, entry.Setup.Sheet, [], "");
+        Route Plan(IReadOnlyList<Contender> others) => Proposals.Plan(view, first, others, _minutes, _isThorough);
     }
-
-    /// <summary>What looked good so far is worth another try, and what looked bad is not.</summary>
-    private static int PromiseOf(LabView view, Contender who) => KnownOf(view, who)?.Verdict switch
-    {
-        Verdict.LikelyBetter => 3,
-        Verdict.LeaningBetter => 2,
-        Verdict.LikelyWorse or Verdict.NoRealDifference or Verdict.ProvenWorse or Verdict.ProvenBetter => 0,
-        _ => 1,
-    };
 
     private void DrawRoute(Ui ui, SetupLab lab, LabView view)
     {

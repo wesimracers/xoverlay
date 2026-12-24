@@ -70,7 +70,11 @@ public sealed record RaceLap(float Mean, float Mistakes, int Laps, Verdict Verdi
 /// <param name="Setup">Name of the setup to load.</param>
 /// <param name="Changes">What to change in the garage, with old and new values, corrections included. Empty = nothing.</param>
 /// <param name="Feel">What the driver should pay attention to.</param>
-public sealed record TestStep(int Number, string Setup, int Laps, IReadOnlyList<SettingChange> Changes, string Feel);
+public sealed record TestStep(int Number, string Setup, int Laps, IReadOnlyList<SettingChange> Changes, string Feel)
+{
+    /// <summary>What to change is not told here, because it would give away something of a restricted setup. It is on the screen.</summary>
+    public bool IsHidden { get; init; }
+}
 
 /// <param name="SmallestGain">Said before the first lap: the smallest gain in seconds per lap that this session can prove at this driver's consistency. NaN when it can only show a direction.</param>
 public sealed record TestPlan(IReadOnlyList<TestStep> Steps, float SmallestGain, int Minutes);

@@ -37,8 +37,6 @@ internal sealed class LapModel
         Array.Fill(_spread, Open);
     }
 
-    public int Laps => _laps.Count;
-
     /// <summary>What a cause is expected to do, and how sure that is.</summary>
     public void Expect(int cause, double effect, double spread) => (_expected[cause], _spread[cause]) = (effect, spread);
 

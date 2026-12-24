@@ -134,7 +134,7 @@ public sealed partial class SetupPage
         var began = test.Runs[0].Who;
         Headline(ui, $"{(began == test.First ? "Stay with" : "Go on with")} {test.First.Name}");
         if (began != test.First)
-            foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, StepsOf(view)).Where(SetupDifference.IsSetting).Take(6)) DrawToDo(ui, change, done: true, change.Words);
+            foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, Proposals.StepsOf(view)).Where(SetupDifference.IsSetting).Take(6)) DrawToDo(ui, change, done: true, change.Words);
         ui.Paragraph(test.Results.Count == 0 ? "Nothing was compared this time. The laps still count." : "Every lap of today counts again when you drive the same another evening.", UiTheme.Soft);
     }
 

@@ -38,7 +38,6 @@ public sealed class CornerTrial(TrialPlan plan)
     /// <summary>What to do on the next lap: the second way. Say it on the straight before.</summary>
     public bool WantsSecond => _passes.Count % Round is >= 2 and < 6;
     public int Done => _passes.Count;
-    public bool RoundIsOver => _passes.Count > 0 && _passes.Count % Round == 0;
 
     /// <param name="control">Value of the in-car control on that lap, for trials about one.</param>
     /// <returns>Whether the pass counts.</returns>

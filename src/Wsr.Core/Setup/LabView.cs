@@ -80,6 +80,20 @@ public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time
 /// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
 public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Feel, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging, float SecondsLeft);
 
+/// <summary>A plan as an AI may see it. When the driver agrees it goes back to <see cref="SetupLab.Start(PlanForAi)"/>.</summary>
+public sealed class PlanForAi
+{
+    internal PlanForAi(TestPlan plan, Route route, int minutes, Feeling complaint, FeelingPhase where) => (Plan, Route, Minutes, Complaint, Where) = (plan, route, minutes, complaint, where);
+
+    public TestPlan Plan { get; }
+    /// <summary>Seconds per lap from which it at least points the right way.</summary>
+    public float SmallestHint => Route.SmallestHint;
+    internal Route Route { get; }
+    internal int Minutes { get; }
+    internal Feeling Complaint { get; }
+    internal FeelingPhase Where { get; }
+}
+
 /// <summary>The setup lab as an AI may see it. Nothing in here can lead back to a value of a restricted setup.</summary>
 public sealed record LabForAi
 {

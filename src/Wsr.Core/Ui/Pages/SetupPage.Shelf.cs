@@ -98,7 +98,7 @@ public sealed partial class SetupPage
         ui.ChoiceAt(new Box(line.X, line.Y, half, ui.Px(32)), "First setup", ref _one, names);
         ui.ChoiceAt(new Box(line.Right - half, line.Y, half, ui.Px(32)), "Second setup", ref _two, names);
         ui.Space(8);
-        var changes = SetupDifference.Between(view.Entry(_one)!.Setup.Sheet, view.Entry(_two)!.Setup.Sheet, view.Facts, StepsOf(view));
+        var changes = SetupDifference.Between(view.Entry(_one)!.Setup.Sheet, view.Entry(_two)!.Setup.Sheet, view.Facts, Proposals.StepsOf(view));
         DrawDifferences(ui, "settings", changes.Where(change => !change.IsReading).ToList(), "The same settings.");
         var readings = changes.Where(change => change.IsReading).ToList();
         if (readings.Count == 0) return;
