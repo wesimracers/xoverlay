@@ -1,4 +1,3 @@
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -41,43 +40,33 @@ internal sealed class OrderNotice() : Notice("orders")
     };
 }
 
-/// <summary>What the driver has done well: his own best laps, and a long run without a mistake. In qualifying his place and his time, when the fast laps are over.</summary>
+/// <summary>What the driver has done well: his own best laps, and a long run without a mistake.</summary>
 internal sealed class PraiseNotice() : Notice("praise")
 {
     private const int CleanLaps = 10;
-    /// <summary>The first laps on a track are always the best so far; and in a race every lap is a little faster while the tank gets empty.</summary>
-    private const int FirstLaps = 2, LapsBetween = 5;
-    /// <summary>Seconds. In qualifying he waits until the driver slows down, comes in or gets out.</summary>
-    private const double Fresh = 100, UntilHeSlows = 1500;
-    private int _clean, _praised;
-    private bool _flying, _racing;
+    private int _clean;
+    private bool _flying;
 
-    public override TalkLevel From(int urgency) => _racing ? TalkLevel.Talkative : TalkLevel.Normal;
+    /// <summary>In qualifying the lap time is what he wants to hear; in a race he has other things to think of.</summary>
+    public override TalkLevel From(int urgency) => _flying ? TalkLevel.Normal : TalkLevel.Talkative;
     public override bool Counts => !_flying;
-    public override bool InGarage => _flying;
 
-    public override void Reset() => (_clean, _praised, _flying, _racing) = (0, -LapsBetween, false, false);
+    public override void Reset() => (_clean, _flying) = (0, false);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Car != race.Me || race.Me < 0) return;
-        (_flying, _racing) = (race.Session.Kind == SessionKind.Qualifying, race.Session.IsRace);
+        _flying = race.Session.Kind == SessionKind.Qualifying;
         switch (happened.Kind)
         {
-            case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
-            case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween): Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
-            case RaceEventKind.ClassBest: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
+            case RaceEventKind.PersonalBest: Want(race, "lap.best", 100, new(-1, Event: happened)); break;
+            case RaceEventKind.ClassBest: Want(race, "lap.class-best", 100, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
                 _clean = last.IsClean ? _clean + 1 : 0;
                 if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
                 if (_clean == CleanLaps) _clean = 0;
                 break;
         }
-    }
-
-    protected override void Over(RaceState race, Remark remark)
-    {
-        if (remark.Fate == Fate.Said) _praised = LapOf(race);
     }
 }
 
@@ -136,12 +125,10 @@ internal sealed class GarageNotice() : Notice("notes")
     private const int EnoughLaps = 10;
     private const double Settled = 8;
     private double _outSince;
-    private bool _played, _asked, _looked;
+    private bool _played, _asked, _needs, _looked;
 
     /// <summary>Set by the director when it has read the files.</summary>
     public VoiceNote? Note { get; set; }
-    /// <summary>What would help the plan for the race most.</summary>
-    public Need? Missing { get; private set; }
     public bool CanKeep { get; set; }
 
     public override bool InGarage => true;
@@ -149,7 +136,7 @@ internal sealed class GarageNotice() : Notice("notes")
     public override bool AnyWords => false;
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
 
-    public override void Reset() => (_outSince, _played, _asked, _looked, Missing) = (double.NaN, false, false, false, null);
+    public override void Reset() => (_outSince, _played, _asked, _needs, _looked) = (double.NaN, false, false, false, false);
 
     public override void Look(RaceState race)
     {
@@ -170,11 +157,10 @@ internal sealed class GarageNotice() : Notice("notes")
         if (double.IsNaN(_outSince)) _outSince = race.Now;
         if (race.Now - _outSince < Settled) return;
         if (!_asked && CanKeep && laps > (session.IsRace ? 0 : EnoughLaps) && (!session.IsRace || race.Laps[race.Me].Finished || session.Phase >= SessionPhase.Checkered)) Want(race, "note.ask", 120);
-        else if (!_looked && session.Kind is SessionKind.Practice or SessionKind.Testing)
+        else if (!_needs && !_looked && session.Kind is SessionKind.Practice or SessionKind.Testing && laps < EnoughLaps)
         {
             _looked = true;
-            Missing = Readiness.Of(race) is [{ IsOpen: true } first, ..] ? first : null;
-            if (Missing is not null) Want(race, "need.first", 120);
+            Want(race, "need.first", 120);
         }
     }
 
@@ -182,6 +168,7 @@ internal sealed class GarageNotice() : Notice("notes")
     {
         _played |= remark.Call == "note.play";
         _asked |= remark.Call == "note.ask";
+        _needs |= remark.Call == "need.first";
     }
 }
 

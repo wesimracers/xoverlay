@@ -36,12 +36,8 @@ internal abstract class Notice(string kind)
     /// <summary>What waits to be said, or is being said.</summary>
     public Remark? Waits { get; private set; }
 
-    /// <summary>Seconds. What was true for a shorter time never had a chance to be said, and is nothing to write down.</summary>
-    private const double Blink = 3;
-
     /// <summary>Kept by the director. Lead = seconds from his decision to the first sound.</summary>
     internal CallLog Log { get; set; } = null!;
-    internal double Clock { get; set; }
     internal float Lead { get; set; }
     internal TalkLevel Level { get; set; }
     internal double NextLook { get; set; }
@@ -102,7 +98,6 @@ internal abstract class Notice(string kind)
     {
         if (Waits is not { Fate: Fate.Waits } gone) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
-        if (Clock - gone.Clock < Blink) Log.Remove(gone);
     }
 
     /// <summary>The director has done with it.</summary>
@@ -111,15 +106,7 @@ internal abstract class Notice(string kind)
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
         if (!_isNoted && fate is Fate.Said or Fate.CutOff) Log.Add(this, remark);
         if (ReferenceEquals(Waits, remark)) Waits = null;
-        try
-        {
-            Over(race, remark);
-        }
-        catch (Exception error)
-        {
-            Core.Util.Log.Error($"engineer, {Kind}", error);
-            Faults++;
-        }
+        Over(race, remark);
     }
 
     // ---- what several kinds need to know ----
@@ -129,17 +116,9 @@ internal abstract class Notice(string kind)
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 
-    /// <summary>
-    /// It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come. Where the strategist has
-    /// planned into the reserve he is right as long as there is something in the tank.
-    /// </summary>
+    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
-    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way)
-    {
-        var isPlanned = race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap > LapOf(race);
-        var laps = isPlanned ? plan.Level / plan.PerLap : plan.LapsLeft;
-        return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.01f - race.Frame.PlayerCar.LapFraction));
-    }
+    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way) => plan.Available && way > 0 && plan.LapsLeft < way + 1 && !(race.Finish.LapsToGo <= plan.LapsLeft);
 
     /// <summary>Share of the lap to the pit entry; until the first car has shown it, to the line. Below 0 when it is behind him.</summary>
     protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 1) - race.Frame.PlayerCar.LapFraction;

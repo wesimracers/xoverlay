@@ -16,8 +16,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        // A stop changes everything around him: the word for the next stint comes on the track.
-        if (!IsRacing(race) || race.Pits[race.Me].InLane || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        if (!IsRacing(race) || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", 300, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", 300, new(goal.Car));
     }
@@ -272,7 +271,7 @@ internal sealed class PointsNotice() : Notice("points")
 internal sealed class PaceNotice() : Notice("pace")
 {
     private const float WorthTelling = 0.3f, Likely = 0.6f, Together = 1.2f;
-    private const int SoonIs = 8, EnoughLaps = 5, StillToGo = 5;
+    private const int SoonIs = 8, EnoughLaps = 5;
     private readonly int[] _caught = new int[Frame.MaxCars];
     private bool _down;
     private int _stint;
@@ -289,8 +288,8 @@ internal sealed class PaceNotice() : Notice("pace")
         switch (happened.Kind)
         {
             case RaceEventKind.PitExited: (_down, _stint) = (false, _stint + 1); break;
-            // On a track that gets wetter everybody is slower, and who saves fuel wants to be. In the last laps nothing can be done about it.
-            case RaceEventKind.PaceSlower when !_down && happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.GettingWetter && race.Strategy.Goal.Kind != GoalKind.Save && race.Finish.LapsToGo > StillToGo: Want(race, "pace.down", 150, new(-1, Event: happened)); break;
+            // On a track that gets wetter everybody is slower, and he knows it.
+            case RaceEventKind.PaceSlower when !_down && happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.GettingWetter: Want(race, "pace.down", 150, new(-1, Event: happened)); break;
             case RaceEventKind.PaceFaster when -happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.Drying: Want(race, "pace.up", 150, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when Waits is null:
                 Meet(race, race.Me, Neighbour(race, -1));

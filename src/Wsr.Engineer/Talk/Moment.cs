@@ -16,8 +16,6 @@ internal sealed class Moment
     private const float Near = 1;
     /// <summary>A faster car that is with the driver in so many seconds, and a rival closer than this for so long: then only what is over soon.</summary>
     private const float Arrives = 3, FightFor = 5;
-    /// <summary>In the last two laps only what is over soon, and the fight for a place.</summary>
-    private const float LastLaps = 2;
     /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again.</summary>
     private const double Spotter = 0.7;
     private const double AfterTrouble = 10, OnlyTheOrder = 20;
@@ -29,7 +27,7 @@ internal sealed class Moment
     private float _delay, _boxFor;
     private SpeakPlace _where;
 
-    /// <summary>There is nothing to drive: he stands in his box, in the garage or on the grid, or rolls behind the safety car.</summary>
+    /// <summary>There is nothing to drive: he stands in his box or in the garage, or rolls behind the safety car.</summary>
     public bool Free { get; private set; }
     /// <summary>Only what cannot wait.</summary>
     public bool Shut { get; private set; }
@@ -41,7 +39,7 @@ internal sealed class Moment
     public bool Busy { get; private set; }
     /// <summary>He stands in his box while the crew works: time for what had to wait.</summary>
     public bool InBox { get; private set; }
-    private bool _fight, _arrives, _ends;
+    private bool _fight, _arrives;
     private TrackModel _track = null!;
 
     public void Reset() => (_beside, _besideAt, _troubleAt, _neutralAt, _closeSince) = (SideBySide.Unknown, double.NegativeInfinity, double.NegativeInfinity, double.NaN, double.NaN);
@@ -57,9 +55,8 @@ internal sealed class Moment
         if (!race.Session.Neutralised) _neutralAt = double.NaN;
         else if (double.IsNaN(_neutralAt)) _neutralAt = now;
         LookAround(race, now);
-        _ends = race.Session.IsRace && race.Finish.LapsToGo < LastLaps;
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
-        var standing = pits is { InLane: true, Standing: true } || player.InPitStall || (race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp } && player.Speed < 1);
+        var standing = pits is { InLane: true, Standing: true } || player.InPitStall;
         Busy = _track.Load >= 3;
         InBox = player.Driving && race.Pits.Mine.Step == StopStep.Work;
         // "Go" must not cut off anything.
@@ -102,7 +99,7 @@ internal sealed class Moment
     {
         if (Shut) return float.NaN;
         if (Free) return seconds <= _boxFor ? _boxFor : float.NaN;
-        Why = aboutThis ? "" : _arrives ? "a faster car was coming" : _fight && urgency > 2 ? "he was in a fight" : _ends && urgency > 2 ? "the race was nearly over" : "";
+        Why = aboutThis ? "" : _arrives ? "a faster car was coming" : _fight && urgency > 2 ? "he was in a fight" : "";
         if (Why.Length > 0) return float.NaN;
         if (_where == SpeakPlace.Anywhere) return float.PositiveInfinity;
         // Flat out through a long bend is no work, but on the wish of the driver only a straight will do.

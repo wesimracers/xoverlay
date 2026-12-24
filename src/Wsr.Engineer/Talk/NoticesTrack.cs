@@ -120,12 +120,12 @@ internal sealed class TrapNotice() : Notice("traps")
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
         if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;
-        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), urgency: 3, tries: true);
+        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), tries: true);
         else if (early)
             foreach (ref readonly var trap in race.Field.Traps)
             {
                 if (!IsNew(trap.Fraction) || !HasName(race.Track.PlaceAt(trap.Fraction)) || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
-                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), urgency: 3, tries: true);
+                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), tries: true);
                 return;
             }
     }

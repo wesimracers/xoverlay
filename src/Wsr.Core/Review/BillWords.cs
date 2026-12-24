@@ -29,15 +29,14 @@ public static class BillWords
         return !against ? first : $"{first} {Subject(back.Part)} {(behind ? $"gave {Seconds(back.Seconds)} back" : $"took {Seconds(back.Seconds)}")}.";
     }
 
-    /// <summary>What the comparison leaves out: laps that only one of the two has driven, and laps that nobody saw. Empty when there is nothing of that.</summary>
-    public static string Reach(RaceBill bill, int myLaps)
+    /// <summary>How far the comparison goes and what is missing in it.</summary>
+    public static string Reach(RaceBill bill)
     {
-        var sentences = new List<string>(3);
+        var compared = $"Compared over {Count(bill.Laps, "lap")}, up to the last line that both cars have crossed.";
         var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
-        if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
-        if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Count(myLaps - bill.Laps, "more lap")}.");
-        if (unseen.MyCount + unseen.TheirCount > 0) sentences.Add("The app has not seen every lap. What was lost or won there has a line of its own.");
-        return string.Join(' ', sentences);
+        if (unseen.MyCount + unseen.TheirCount == 0) return compared;
+        var whose = Format.List([.. new[] { unseen.MyCount > 0 ? $"{unseen.MyCount} of yours" : "", unseen.TheirCount > 0 ? $"{unseen.TheirCount} of the other car" : "" }.Where(part => part.Length > 0)]);
+        return $"{compared} The app has not seen every lap, {whose} {(unseen.MyCount + unseen.TheirCount == 1 ? "is" : "are")} missing: what happened there has a line of its own.";
     }
 
     /// <summary>"Much of it in turn 5 and after turn 9." Empty while nobody knows.</summary>
@@ -52,50 +51,40 @@ public static class BillWords
         BillPart.Yellow => "Under yellow", BillPart.NotSeen => "Laps not seen", BillPart.Traffic => "Other classes", _ => "Penalties",
     };
 
-    /// <summary>What stands behind a line: both cars beside each other, or what it measures where only the difference means something.</summary>
-    public static string Detail(BillLine line) => line.Part switch
+    /// <summary>What the line measures, for people who see it for the first time.</summary>
+    public static string Meaning(BillPart part) => part switch
     {
-        BillPart.Pace => $"{Side(line, mine: true)} against {Side(line, mine: false)} on a normal lap",
+        BillPart.Pace => "Your normal lap against theirs, lap for lap",
+        BillPart.SlowLaps => "More than 3 % slower than the car's own normal lap",
         BillPart.LapToLap => "The small rest of all other laps",
+        BillPart.PitLane => "Beyond what the road beside it takes",
         BillPart.InAndOutLaps => "What they cost beside the lane",
-        BillPart.FirstLap => "From the green flag on, grid included",
-        BillPart.NotSeen => $"{line.MyCount} of yours, {line.TheirCount} of theirs",
-        _ => $"{Side(line, mine: true)} against {Side(line, mine: false)}",
+        BillPart.FirstLap => "From the green flag on, so your place on the grid is in it",
+        BillPart.Yellow => "While the whole track was neutralised",
+        BillPart.NotSeen => "The app was not there, or lost sight of the car",
+        BillPart.Traffic => "Passing them and being passed",
+        _ => "Visits to the pits only for a penalty",
     };
 
-    /// <summary>How it is counted, one line for each part. For people who want to know it exactly.</summary>
-    public static IReadOnlyList<string> Rules { get; } =
-    [
-        "Pace: the normal lap of a car is the middle one of the nine nearest free laps, so it moves with tyres, fuel and weather.",
-        "Slow laps: more than 3 % slower than the car's own normal lap. What they cost beyond it stands here.",
-        "Pit lane: from the entry line to the exit line, less what the road beside it takes at normal pace.",
-        "The lines add up to the gap, to the tenth. They say where the time went, never why.",
-    ];
-
-    /// <summary>One car's side of a line: "1:36.2", "4 laps, 21.0 s", "3 visits, 95.2 s".</summary>
-    private static string Side(BillLine line, bool mine)
+    /// <summary>One car's side of a line: "1:36.2", "4 laps, 21.0 s", "3 visits, 95.2 s". Empty where only the difference means something.</summary>
+    public static string Side(BillPart part, float seconds, int count)
     {
-        var (seconds, count) = mine ? (line.Mine, line.MyCount) : (line.Theirs, line.TheirCount);
         Span<char> buffer = stackalloc char[16];
-        return line.Part switch
+        return part switch
         {
             BillPart.Pace => Format.LapTime(buffer, seconds, 1).ToString(),
+            BillPart.LapToLap or BillPart.InAndOutLaps or BillPart.FirstLap => "",
             _ when count == 0 => "none",
+            BillPart.SlowLaps or BillPart.Yellow => $"{Count(count, "lap")}, {Seconds(seconds)}",
             BillPart.PitLane => $"{Count(count, "visit")}, {Seconds(seconds)}",
-            _ => $"{Count(count, "lap")}, {Seconds(seconds)}",
+            BillPart.Penalties => $"{Count(count, "visit")}, ~{seconds:F0} s",
+            BillPart.Traffic => $"~{seconds:F0} s",
+            _ => Count(count, "lap"),
         };
     }
 
-    /// <summary>What is hidden in the lines above, as far as anybody can tell: "In all this, other classes cost you about 31 s, the winner about 19 s."</summary>
-    public static string Estimate(RaceBill bill, BillLine line)
-    {
-        return $"In all this, {(line.Part == BillPart.Traffic ? "other classes" : "penalties")} cost you {About(line.Mine)}, {Other(bill)} {About(line.Theirs)}.";
-
-        static string About(float seconds) => seconds < 0.5f ? "nothing" : $"about {seconds:F0} s";
-    }
-
     /// <summary>"the winner", "P4", or the number when the place is not known.</summary>
-    public static string Other(RaceBill bill) => bill.Place switch { 1 => "the winner", > 1 => $"P{bill.Place}", _ => bill.Number.Length > 0 ? $"car {bill.Number}" : "another car" };
+    public static string Other(RaceBill bill) => bill.Place switch { 1 => "the winner", > 1 => $"P{bill.Place}", _ => $"car {bill.Number}" };
 
     /// <summary>Without its sign, because the words around it say who was faster.</summary>
     public static string Seconds(float seconds) => $"{MathF.Abs(seconds):F1} s";

@@ -117,9 +117,7 @@ public sealed class ReviewBillTests
     {
         var bill = Between(new Drive(17) { Lap = 95 }, new Drive(20));
         Assert.Equal((17, 85f), (bill.Laps, bill.Gap));
-        Assert.Equal("The other car drove 3 more laps after that.", BillWords.Reach(bill, myLaps: 17));
-        Assert.Equal("The other car did not drive further, you drove 1 more lap.", BillWords.Reach(Between(new Drive(18), new Drive(17)), myLaps: 18));
-        Assert.Equal("", BillWords.Reach(Between(new Drive(17), new Drive(17)), myLaps: 17));
+        Assert.Equal("Compared over 17 laps, up to the last line that both cars have crossed.", BillWords.Reach(bill));
         Assert.Equal((17, -85f), (Between(new Drive(20), new Drive(17) { Lap = 95 }).Laps, Between(new Drive(20), new Drive(17) { Lap = 95 }).Gap));
     }
 
@@ -131,7 +129,7 @@ public sealed class ReviewBillTests
         // Lap 9 is the first one after the hole, so it carries what was in it.
         Assert.Equal((30f, 30f, 0f), (bill.Gap, In(bill, BillPart.NotSeen), In(bill, BillPart.SlowLaps)));
         Assert.Equal(3, bill.Lines.Single(line => line.Part == BillPart.NotSeen).MyCount);
-        Assert.Equal("The app has not seen every lap. What was lost or won there has a line of its own.", BillWords.Reach(bill, myLaps: 20));
+        Assert.Contains("The app has not seen every lap, 3 of yours are missing", BillWords.Reach(bill), StringComparison.Ordinal);
     }
 
     [Fact]

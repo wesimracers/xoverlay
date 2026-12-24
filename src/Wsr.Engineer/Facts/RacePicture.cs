@@ -21,55 +21,11 @@ public readonly record struct CallSubject(int Car = -1, Place Place = default, R
 public static class RacePicture
 {
     /// <summary>How to read the sheets, for the rules of the AI.</summary>
-    public const string Legend =
-        """
-        Race data come as JSON in blocks. "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class.
-        "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
-        Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap.
-        "estimated" lists what was worked out or is a forecast, "old" what was measured some time ago: he hears that by itself. "not_reported" is what the game never tells, "not_known_yet" what needs more laps: say so and never guess.
-        A block or name that is missing is not known.
-        """;
-
-    private const int NewsInPicture = 5;
-    private const double NewsSeconds = 600;
+    public const string Legend = "";
 
     /// <summary>The whole situation in about a page: goes to the AI with every question.</summary>
-    public static FactSheet Whole(RaceState race, PictureRules rules)
-    {
-        var blocks = new Blocks(race, rules);
-        blocks.Session();
-        blocks.Me();
-        blocks.TheLeader();
-        blocks.Ahead();
-        blocks.Behind();
-        blocks.Road();
-        blocks.Fuel();
-        blocks.Energy();
-        blocks.Tyres();
-        blocks.Damage();
-        blocks.Health();
-        blocks.Penalty();
-        blocks.Limits();
-        blocks.Stop();
-        blocks.Goal();
-        blocks.Saving();
-        blocks.Doors();
-        blocks.Weather();
-        blocks.Grip();
-        blocks.Corner();
-        blocks.Orders();
-        var (me, ahead, behind) = (race.Me, race.Me < 0 ? -1 : blocks.NextInClass(race.Me, -1), race.Me < 0 ? -1 : blocks.NextInClass(race.Me, 1));
-        blocks.News(NewsInPicture, NewsSeconds, car => car < 0 || car == me || car == ahead || car == behind || (race.Standings.Mine is { Count: > 0 } table && car == table.Rows[0].Car));
-        blocks.NotYet();
-        blocks.NotReported();
-        return blocks.Sheet;
-    }
+    public static FactSheet Whole(RaceState race, PictureRules rules) => new(rules.Units, rules.Names);
 
     /// <summary>The facts for one fixed call, by the names its sentences use. What is not known is not in it: then the call stays unsaid.</summary>
-    public static FactSheet For(string call, RaceState race, PictureRules rules, CallSubject? subject = null)
-    {
-        var blocks = new Blocks(race, rules);
-        blocks.For(call, subject ?? new CallSubject(Car: -1));
-        return blocks.Sheet;
-    }
+    public static FactSheet For(string call, RaceState race, PictureRules rules, CallSubject subject = default) => new(rules.Units, rules.Names);
 }

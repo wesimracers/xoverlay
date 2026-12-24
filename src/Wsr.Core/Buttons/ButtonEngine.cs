@@ -80,8 +80,8 @@ public sealed class ButtonEngine
     /// <summary>Other settings or another profile. Everything is let go first.</summary>
     public void Use(ButtonPlan plan, double now)
     {
-        KeysUp(now);
         LetGo(_ => true, now);
+        _player.DropAll(now);
         (_switched, Plan, _player.HoldSeconds) = (0, plan, plan.HoldSeconds);
         // A toggle switch stays on for hours: when it goes off, that belongs to the new plan.
         foreach (var input in _held.Keys.Where(input => input.Kind == InputKind.Controller).ToArray()) WasDown(input, now);
@@ -92,9 +92,7 @@ public sealed class ButtonEngine
     {
         if (MayType == allowed) return;
         MayType = allowed;
-        if (allowed) return;
-        _player.Drop(stroke => !stroke.Line.IsAllowed(mayType: false), now);
-        _player.Tick(now);
+        if (!allowed) KeysUp(now);
     }
 
     public void Press(InputId input, double now)
@@ -111,7 +109,7 @@ public sealed class ButtonEngine
             }
             Release(input, now);
         }
-        foreach (var shift in _shifts) (shift.Used, shift.LongAt) = (true, double.PositiveInfinity);
+        foreach (var shift in _shifts) shift.Used = true;
         held = _held[key] = new Held(Plan.Find(input, Layer, MayType) with { Release = ReleaseOf(input) }, now);
         if (held.Lines.Long is not null) held.LongAt = now + LongPressSeconds;
         if (held.Lines.Press is { } press && (held.Lines.Long is null || press.Action.Kind == ActionKind.ShiftHold)) Start(held, press, now, tap: false);
@@ -132,6 +130,13 @@ public sealed class ButtonEngine
         if (!double.IsInfinity(held.LongAt) && held.Lines.Press is { } press) Tap(press, now);
         // A shift button with a job of its own does it only when it was not used as one.
         if (held.Lines.Release is { } release && (!wasShift || (wasShort && !held.Used))) Tap(release, now);
+    }
+
+    /// <summary>A notch of a wheel: pressed and let go in the same moment.</summary>
+    public void Turn(InputId input, double now)
+    {
+        Press(input, now);
+        Release(input, now);
     }
 
     /// <summary>A switch that was already on when its controller was found. It does nothing now, but its release counts.</summary>
@@ -158,8 +163,6 @@ public sealed class ButtonEngine
             Stop(held, now, force: true);
             (held.Dead, held.Seen, held.LongAt) = (true, now, double.PositiveInfinity);
         }
-        // Another button may have waited for these.
-        _player.Tick(now);
     }
 
     /// <summary>The controller is gone: its buttons are up, and when it comes back it tells which ones are on.</summary>
@@ -169,8 +172,8 @@ public sealed class ButtonEngine
         foreach (var input in _held.Keys.Where(input => input.Device == device).ToArray()) _held.Remove(input);
     }
 
-    /// <summary>Every key we hold goes up, and presses that wait are forgotten.</summary>
-    public void KeysUp(double now) => _player.Drop(_ => true, now);
+    /// <summary>Every key we hold goes up, for example because the game is no longer in front.</summary>
+    public void KeysUp(double now) => _player.DropAll(now);
 
     public void Tick(double now)
     {
@@ -212,7 +215,7 @@ public sealed class ButtonEngine
     {
         if (held.Stroke is { } stroke)
         {
-            if (force) _player.Drop(each => each == stroke, now);
+            if (force) _player.Drop(stroke, now);
             else _player.Release(stroke, now);
         }
         if (held.Line is { Command: { Holds: true } command }) Outputs.Enqueue(new Output(OutputKind.Command, Command: command with { Released = true }));

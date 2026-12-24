@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Review;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
@@ -117,16 +116,6 @@ public sealed class CallLog
         if (remark.Forecast is not null) _open.Add((notice, remark));
     }
 
-    internal void Remove(Remark remark)
-    {
-        _all.Remove(remark);
-        _open.RemoveAll(open => ReferenceEquals(open.Remark, remark));
-    }
-
-    /// <summary>For the page after the race: what he has said, and what he kept to himself and why.</summary>
-    public IReadOnlyList<CallNote> ForReview() =>
-        [.. _all.Where(remark => remark is { Fate: Fate.Said or Fate.CutOff or Fate.HeldBack, Text.Length: > 0 }).Select(remark => new CallNote(remark.Lap, remark.Text, remark.Fate == Fate.HeldBack ? remark.Why : "", remark.Right, remark.Off, remark.Miss))];
-
     /// <summary>Its forecasts are too often wrong to be said, or it still has to show that they are right.</summary>
     internal bool IsSilent(Remark remark, bool startsSilent) => _scores.Calls.TryGetValue(remark.Call, out var score) && score.Checked >= Enough ? score.Silent : startsSilent;
 
@@ -147,17 +136,7 @@ public sealed class CallLog
         for (var i = _open.Count - 1; i >= 0; i--)
         {
             var (notice, remark) = _open[i];
-            Verdict? verdict = null;
-            try
-            {
-                verdict = notice.Judge(race, remark);
-            }
-            catch (Exception error)
-            {
-                Core.Util.Log.Error($"engineer, {notice.Kind}", error);
-                _open.RemoveAt(i);
-                continue;
-            }
+            var verdict = notice.Judge(race, remark);
             if (verdict is null && race.Now < remark.Clock + remark.Forecast!.Value.Due) continue;
             _open.RemoveAt(i);
             if (verdict is not { } known) continue;
