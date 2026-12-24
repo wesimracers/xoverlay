@@ -14,9 +14,12 @@ internal sealed class SetupEvening
     public readonly MemoryKnowledge Knowledge;
     public readonly StageTime Time = new();
     private readonly Random _random = new(3);
+    private readonly Func<LapsStage, RaceState> _through;
 
-    public SetupEvening(SetupSheet? setup, SessionKind kind = SessionKind.Testing, Sim sim = Sim.IRacing, MemoryKnowledge? knowledge = null, string car = "demogt3")
+    /// <param name="through">What the app sees of it: the stage itself, or what a real reader finds in the memory of the game.</param>
+    public SetupEvening(SetupSheet? setup, SessionKind kind = SessionKind.Testing, Sim sim = Sim.IRacing, MemoryKnowledge? knowledge = null, string car = "demogt3", Func<LapsStage, RaceState>? through = null)
     {
+        _through = through ?? (stage => stage.Race);
         Knowledge = knowledge ?? new MemoryKnowledge();
         Lab = new SetupLab(Knowledge, new StageCars(Facts), RunAtOnce.Instance, Time);
         Stage = new LapsStage(1, kind, sim, at: 0.02, phase: SessionPhase.Racing) { Cockpit = Sit };
@@ -37,7 +40,7 @@ internal sealed class SetupEvening
         {
             Stage.Run(Stage.Step);
             Time.Now = Time.Now.AddSeconds(Stage.Step);
-            Lab.Follow(Stage.Race);
+            Lab.Follow(_through(Stage));
         }
     }
 

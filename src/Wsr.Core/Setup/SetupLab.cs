@@ -292,6 +292,7 @@ public sealed class SetupLab : ITestBench
     {
         _trial = null;
         _test = new TestDrive(this, route, minutes, complaint, where);
+        _reference = _shelf.Entry(route.First.Sheet)?.Setup.Print ?? _reference;
     });
 
     private void DoHere(Action<LabPlace> job) => Do(() =>
@@ -462,9 +463,10 @@ public sealed class SetupLab : ITestBench
         var driven = book.Runs.GroupBy(run => run.Print).ToDictionary(runs => runs.Key, runs => runs.Sum(run => Judge.Counted(run).Count));
         var said = book.Runs.SelectMany(run => run.Feelings.Where(note => note.Words.Length > 0).Select(note => (run.Print, Note: note))).ToLookup(words => words.Print, words => words.Note);
         var test = _test?.View();
-        // As long as the driver has not said how it felt, no new number appears anywhere.
+        // As long as the driver has not said how it felt, no new number appears anywhere. Working them out while he drives would only cost time, unless he asks for it.
         var isAsking = test?.Phase is TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere;
-        var isOld = before.Place != place || (!isAsking && !_isOut && _worked != (book.Runs, setups, _reference));
+        var isSecret = isAsking && _worked.Runs != book.Runs;
+        var isOld = before.Place != place || (!isSecret && _worked != (book.Runs, setups, _reference) && (!_isOut || _worked.Reference != _reference));
         var (reference, results) = isOld ? Results(setups, driven) : (before.Reference, before.Results);
         if (isOld) _worked = (book.Runs, setups, _reference);
         _view = new LabView
@@ -481,12 +483,14 @@ public sealed class SetupLab : ITestBench
     private static Dictionary<int, (int, float)> HabitsIn(IReadOnlyList<TestRun> runs) => runs.Where(run => run.Passes.Count > 0).TakeLast(3).SelectMany(run => run.Passes).Where(pass => !pass.Traffic).GroupBy(pass => pass.Corner)
         .ToDictionary(corner => corner.Key, corner => ((int)Judge.MiddleOf(corner.Select(pass => (double)pass.Gear)), (float)Judge.MiddleOf(corner.Select(pass => (double)pass.BrakePoint).Where(double.IsFinite))));
 
-    /// <summary>All setups with laps against the one the driver chose, else the fixed one of the series, else the one with most laps. The best for a race first.</summary>
+    /// <summary>All setups with laps against one of them. The best for a race first.</summary>
     private (long Reference, IReadOnlyList<SetupResult> Results) Results(IReadOnlyList<ShelfSetup> setups, Dictionary<long, int> laps)
     {
         var driven = setups.Where(setup => laps.GetValueOrDefault(setup.Print) > 0).ToList();
         if (driven.Count == 0) return (0, []);
-        var first = driven.Find(setup => setup.Print == _reference) ?? driven.Find(setup => SetupShelf.OriginOf(setups, setup) == SetupOrigin.Series) ?? driven.MaxBy(setup => laps[setup.Print])!;
+        // The one the driver chose or began his test with, else the fixed one of the series, else the oldest one that he drives a lot: the one with most laps would be another one after every run.
+        var most = driven.Max(setup => laps[setup.Print]);
+        var first = driven.Find(setup => setup.Print == _reference) ?? driven.Find(setup => setup.Told == SetupOrigin.Series) ?? driven.Where(setup => laps[setup.Print] * 2 >= most).MinBy(setup => setup.First)!;
         var results = new List<SetupResult>();
         foreach (var setup in driven.Where(setup => setup != first))
         {

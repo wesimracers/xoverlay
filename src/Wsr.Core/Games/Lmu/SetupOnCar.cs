@@ -11,8 +11,8 @@ namespace Wsr.Core.Games.Lmu;
 internal sealed class SetupOnCar(IWorker worker, Func<double> now)
 {
     private const double WriteSeconds = 3;
-    private const long LargestFile = 256 * 1024;
     private static readonly string[] Kinds = ["Evo", "LMP2", "LMP3", "LMDh", "LMH"];
+    private readonly SavedSetups _saved = new();
     private volatile SetupSheet? _read;
     private double _due = double.NegativeInfinity;
     private bool _driving;
@@ -49,11 +49,9 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     {
         try
         {
-            if (!File.Exists(path) || new FileInfo(path).Length > LargestFile) return;
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var content = new byte[file.Length];
-            file.ReadExactly(content);
-            if (SvmFile.Read(content, "") is { } sheet && Fits(sheet.CarPath, car)) _read = sheet with { CarPath = car };
+            var file = new FileInfo(path);
+            if (!file.Exists || SavedSetups.SheetIn(file) is not { } sheet || !Fits(sheet.CarPath, car)) return;
+            _read = sheet with { CarPath = car, Name = _saved.NameOf(sheet, new DirectoryInfo(Path.Combine(file.DirectoryName!, "Settings"))) };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -83,7 +81,7 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     /// <summary>Fuel and tyre compound do not make another setup.</summary>
     private static bool Same(SetupSheet one, SetupSheet two)
     {
-        if (one.Values.Count != two.Values.Count) return false;
+        if (one.Name != two.Name || one.Values.Count != two.Values.Count) return false;
         foreach (var (key, value) in one.Values)
             if (!SvmFile.IsRaceChoice(key) && (!two.Values.TryGetValue(key, out var other) || other != value)) return false;
         return true;

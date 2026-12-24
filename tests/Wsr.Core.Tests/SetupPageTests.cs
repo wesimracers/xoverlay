@@ -285,7 +285,7 @@ public sealed class SetupPageTests
     {
         var window = new SetupWindow(new SetupLab(new MemoryKnowledge(), new StageCars(), RunAtOnce.Instance));
         Assert.Contains("Get into a car once", window.Text, StringComparison.Ordinal);
-        window = new SetupWindow(Two().Lab).Click("Search settings").Type("bought");
+        window = new SetupWindow(Two().Lab).Search("bought");
         Assert.Contains("The engineer may see them", window.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Start", window.Text, StringComparison.Ordinal);
     }

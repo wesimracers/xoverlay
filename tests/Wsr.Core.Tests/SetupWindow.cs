@@ -72,6 +72,9 @@ internal sealed class SetupWindow : IAppModel, IUiHost
 
     public SetupWindow ScrollUp() => Send(new UiEvent(UiEventKind.Wheel, _width / 2, _height / 2, Wheel: 100000));
 
+    /// <summary>In the search box of the window, whatever stands in it.</summary>
+    public SetupWindow Search(string text) => Click(Find("Find a setting") is null ? "Search settings" : "Find a setting").Type(text);
+
     public SetupWindow Type(string text)
     {
         foreach (var letter in text) Send(new UiEvent(UiEventKind.Letter, Letter: letter));

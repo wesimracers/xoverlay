@@ -115,13 +115,16 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
             var first = namesakes.MinBy(setup => setup.First)!;
             foreach (var setup in namesakes.OrderBy(setup => setup.First))
             {
-                var title = $"{(setup.Name.Length > 0 ? setup.Name : "Setup without a name")}{(setup == first ? "" : Different(first, setup))}";
+                var title = $"{NameOf(setup)}{(setup == first ? "" : Different(first, setup))}";
                 var name = title;
                 for (var number = 2; !taken.Add(name); number++) name = $"{title} ({number})";
                 titles[setup.Print] = name;
             }
         }
         return titles;
+
+        // Nobody says "race dot s t o".
+        static string NameOf(ShelfSetup setup) => setup.Name.Length == 0 ? "Setup without a name" : Path.GetExtension(setup.Name) is ".sto" or ".svm" ? Path.GetFileNameWithoutExtension(setup.Name) : setup.Name;
 
         static string Different(ShelfSetup first, ShelfSetup setup)
         {
@@ -155,7 +158,8 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     public IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to) => ForAi(from).IsRestricted || ForAi(to).IsRestricted ? null
         : [.. SetupDifference.Between(from, to, null).Where(change => !change.SettingId.EndsWith("tyre-pressure", StringComparison.Ordinal))];
 
-    private (IReadOnlyList<ShelfSetup> Setups, ShelfSetup Setup)? Entry(SetupSheet sheet)
+    /// <summary>Where it stands on the shelf, null when it was never on a car.</summary>
+    public (IReadOnlyList<ShelfSetup> Setups, ShelfSetup Setup)? Entry(SetupSheet sheet)
     {
         foreach (var ((_, car), setups) in _cars)
             if (car == sheet.CarPath && Find(setups, sheet) is { } setup) return (setups, setup);
@@ -208,7 +212,7 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     }
 
     /// <summary>Share of the settings that are equal, 0..1. 1 = the same setup.</summary>
-    private static float Alike(SetupSheet one, SetupSheet two)
+    public static float Alike(SetupSheet one, SetupSheet two)
     {
         var (a, b) = (SetupReader.Read(one), SetupReader.Read(two));
         var sameFuel = SetupReader.SameFuel(a, b);

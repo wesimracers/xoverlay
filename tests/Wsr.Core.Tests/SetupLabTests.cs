@@ -61,6 +61,28 @@ public sealed class SetupLabTests
     }
 
     [Fact]
+    public void What_everything_is_compared_with_stays_the_same_from_run_to_run()
+    {
+        var evening = new SetupEvening(Other);
+        evening.Drive(3);
+        evening.Load(Fixed);
+        for (var run = 0; run < 3; run++)
+        {
+            evening.Drive(3);
+            Assert.Equal("race_v3", evening.View.Entry(evening.View.Reference)!.Title);     // the older one, also with fewer laps
+            if (run == 0) evening.Load(Other);
+            if (run == 1) evening.Load(Fixed);
+        }
+        Start(evening, [Complete(evening.View, "race_v3")]);
+        Assert.Equal("fixed", evening.View.Entry(evening.View.Reference)!.Title);           // the test begins with this one
+        evening.Lab.Stop();
+        // The next day the fixed setup of the series is the natural one, however old it is.
+        evening.Load(Fixed with { Origin = SetupOrigin.Series });
+        var tomorrow = new SetupLab(evening.Knowledge, new StageCars(Facts), RunAtOnce.Instance).View;
+        Assert.Equal("fixed", tomorrow.Entry(tomorrow.Reference)!.Title);
+    }
+
+    [Fact]
     public void While_the_driver_is_asked_how_it_felt_no_number_changes_anywhere()
     {
         var evening = new SetupEvening(Fixed);
@@ -183,7 +205,7 @@ public sealed class SetupLabTests
         Assert.Equal(notes.Select(note => note.Words), evening.View.Setups.Single(entry => entry.Title == "race_v3").Said.Select(note => note.Words));
         Assert.Equal(notes.Select(note => note.Words), evening.Lab.ForAi().Said.Select(said => said.Note.Words));
         Assert.All(evening.Lab.ForAi().Said, said => Assert.EndsWith("of unknown origin", said.Setup, StringComparison.Ordinal));
-        Assert.Contains("You said: \"o carro sai de frente", new SetupWindow(evening.Lab).Click("Results").Sentences, StringComparison.Ordinal);
+        Assert.Contains("You said: \"o carro sai de frente", new SetupWindow(evening.Lab).Click("Results").Click("race_v3", right: -42).Sentences, StringComparison.Ordinal);   // the arrow before the name
     }
 
     [Fact]
