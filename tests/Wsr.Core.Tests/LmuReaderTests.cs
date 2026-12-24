@@ -133,25 +133,39 @@ public sealed class LmuReaderTests
         car.Distance = 9;
         game.Step();
         Assert.Equal(5 + (9 / 5000.0), game.Car("Rival").RaceDistance, 0.00001);
-        // The other way round: the distance starts again, and the lap is counted one update later.
-        car.Distance = 4990;
-        game.Step();
+        // The other way round: the distance starts again, and the lap is counted one update later. In between nobody knows where the car is.
+        DriveTo(4990);
+        var known = game.Clock;
         (car.Distance, car.Laps) = (3, 5);
         game.Step();
-        Assert.InRange(game.Car("Rival").RaceDistance, 5.998, 6);
+        Assert.Equal((5 + (double)(4990 / 5000f), known), (game.Car("Rival").RaceDistance, game.Car("Rival").SeenAt));
         car.Laps = 6;
         game.Step();
         Assert.InRange(game.Car("Rival").RaceDistance, 6, 6.002);
         // Counted, but the distance has not started again yet.
-        car.Distance = 4995;
-        game.Step();
+        DriveTo(4995);
         car.Laps = 7;
         game.Step();
         Assert.InRange(game.Car("Rival").RaceDistance, 6.998, 7);
+        // Behind the line the car spins and rolls back over it.
+        car.Distance = 5;
+        game.Step();
+        car.Distance = 4998;
+        game.Step();
+        Assert.Equal(6.9996, game.Car("Rival").RaceDistance, 0.00001);
+
+        void DriveTo(double distance)
+        {
+            foreach (var place in (double[])[2500, distance])
+            {
+                car.Distance = place;
+                game.Step();
+            }
+        }
     }
 
     [Fact]
-    public void In_the_pit_lane_the_distance_stops_below_the_lap()
+    public void In_the_pit_lane_the_distance_stops_below_the_lap_until_it_is_counted()
     {
         var car = Rival(distance: 4950);
         var game = Game(Me(), car);
@@ -162,7 +176,7 @@ public sealed class LmuReaderTests
         // The box lies behind the line: the lap is counted, and the car stands there for the whole stop.
         (car.Laps, car.Speed) = (5, 0);
         for (var i = 0; i < 100; i++) game.Step();
-        Assert.Equal((4, true), (game.Car("Rival").LapsCompleted, game.Car("Rival").LapFraction is > 0.99f and < 1));
+        Assert.Equal(5.0248, game.Car("Rival").RaceDistance, 0.0001);
         (car.Distance, car.Speed) = (200, 16);
         game.Step();
         Assert.Equal(5.04, game.Car("Rival").RaceDistance, 0.0001);
