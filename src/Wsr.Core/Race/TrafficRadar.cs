@@ -20,6 +20,8 @@ public struct TrafficItem
     public float MeetsAt;
     /// <summary>Corner number of that place, 0 when on a straight or unknown.</summary>
     public int MeetsCorner;
+    /// <summary>The place may be named: it is close in time, and today's forecasts have been right often enough.</summary>
+    public bool PlaceSure;
     public HazardKind Hazard;
 }
 
@@ -45,6 +47,10 @@ public sealed class TrafficRadar(RaceState race) : RaceModule(race)
     public float RejoinGap { get; private set; } = float.NaN;
     /// <summary>Seconds the traffic has cost the player so far, an estimate.</summary>
     public float TimeLost { get; private set; }
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

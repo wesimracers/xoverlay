@@ -56,7 +56,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public CommandBus Bus { get; }
     public AppSettings Settings => _store.Master;
     public AppStatus Status { get; private set; } = AppStatus.Empty;
-    public IReadOnlyList<Overlay> Overlays => _parts.AllOverlays;
+    /// <summary>The window's own objects, for names, sizes and previews. Those on the screen belong to the race thread.</summary>
+    public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
 
     public void Save(bool sameStep = false)
@@ -122,6 +123,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
         }
         _store.Commit();
+        _store.ForgetSteps();
     }
 
     /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
@@ -186,6 +188,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var trouble = "";
         foreach (var service in _parts.Services)
         {
+            service.Check();
             var state = service.State;
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
@@ -284,6 +287,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             }
         }
         _parts.Loop.Dispose();
+        _parts.Worker.Dispose();
         _store.Flush();
         _tray.Dispose();
         User32.DestroyWindow(_window);

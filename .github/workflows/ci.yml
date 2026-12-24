@@ -30,7 +30,7 @@ jobs:
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Tests
-        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=minimal"
+        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=normal"
       - name: Build the app as one native file
         run: dotnet publish src/Wsr.App -c Release -o out/app
       - name: What came out

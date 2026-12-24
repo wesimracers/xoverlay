@@ -14,6 +14,12 @@ public static class Placement
     /// <summary>Start positions as shares of a 16:9 picture: the middle stays free, everything sits at the edges.</summary>
     private static readonly Dictionary<string, (Anchor Anchor, float X, float Y)> Start = new()
     {
+        ["now"] = (Anchor.Bottom, 0, 0.16f),
+        ["strategy"] = (Anchor.BottomLeft, 0.01f, 0.24f),
+        ["map"] = (Anchor.TopRight, 0.01f, 0.52f),
+        ["engineer"] = (Anchor.TopLeft, 0.24f, 0.03f),
+        ["chat"] = (Anchor.TopLeft, 0.01f, 0.36f),
+        ["radar"] = (Anchor.Bottom, 0, 0.30f),
         ["relative"] = (Anchor.BottomLeft, 0.01f, 0.02f),
         ["standings"] = (Anchor.TopRight, 0.01f, 0.03f),
         ["fuel"] = (Anchor.BottomLeft, 0.32f, 0.02f),
@@ -27,7 +33,6 @@ public static class Placement
         ["tyres"] = (Anchor.BottomRight, 0.01f, 0.02f),
         ["heart"] = (Anchor.BottomRight, 0.14f, 0.02f),
         ["wind"] = (Anchor.BottomRight, 0.20f, 0.02f),
-        ["chat"] = (Anchor.BottomRight, 0.01f, 0.22f),
     };
 
     public static void PlaceNew(string id, OverlaySettings settings, Box screen, int order)

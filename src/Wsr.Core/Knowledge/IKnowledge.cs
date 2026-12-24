@@ -18,7 +18,10 @@ public interface IKnowledge
 {
     T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument;
 
-    /// <summary>Stores a document. The caller must not change it afterwards.</summary>
+    /// <summary>
+    /// Stores a document. The caller must not change it afterwards. The JSON context needs NumberHandling =
+    /// AllowNamedFloatingPointLiterals, because unknown numbers are NaN; without it this throws at once, not later on the worker.
+    /// </summary>
     void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument;
 }
 
