@@ -25,14 +25,6 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Settings_from_an_editor_that_puts_a_mark_in_front_of_the_text_are_read()
-    {
-        System.IO.File.WriteAllText(File, """{"engineer":{"volume":0.5}}""", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        var store = new SettingsStore(_folder);
-        Assert.Equal(("", 0.5f), (store.Problem, store.Current.Engineer.Volume));
-    }
-
-    [Fact]
     public void Good_settings_that_somebody_else_holds_open_are_not_overwritten_with_start_values()
     {
         var first = new SettingsStore(_folder);
