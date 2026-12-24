@@ -34,8 +34,8 @@ internal sealed class OrderNotice() : Notice("orders")
             if (order.Side == Side.Unsaid) car = ahead >= 0 && race.Pits[ahead].InLane ? ahead : behind;
             if (car >= 0) about = Pitted(race, car, about.Event);
         }
-        // Drinking and a turn have their moment, a gap or the fuel has some time.
-        var lasts = order.When is OrderWhen.CanDrink or OrderWhen.AtTurn ? 4 : 45;
+        // Drinking and a turn have their moment, a gap is another one soon, the rest has some time.
+        var lasts = order.When switch { OrderWhen.CanDrink or OrderWhen.AtTurn => 4, OrderWhen.GapUnder or OrderWhen.GapOver or OrderWhen.RivalPits => 45, _ => 90 };
         Want(race, CallFor(order), lasts, about with { Order = order }, orElse: "order.due", urgency: 1);
     }
 

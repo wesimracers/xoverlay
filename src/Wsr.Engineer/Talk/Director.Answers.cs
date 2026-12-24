@@ -152,7 +152,7 @@ public sealed partial class Director
     {
         if (_answers.Count == 0) return false;
         if (_call is not null || _line.State is LineState.Listening or LineState.Speaking) return true;
-        if (race.Frame.Player.Driving && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
+        if (!_moment.Free && race.Track.Load > 1 && _now - _askedAt < AnswerWithin) return true;
         var (name, subject) = _answers.Dequeue();
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
         if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)

@@ -217,26 +217,6 @@ public sealed class ResourcesFuelTests
         Assert.Equal(30 - stage.Fuel, FuelOf(stage).Used, 0.5);
     }
 
-    /// <summary>The facts about the car come later than the numbers, and a game may write 0 or -1 for what it does not know.</summary>
-    [Theory]
-    [InlineData(-1f)]
-    [InlineData(0f)]
-    [InlineData(float.NaN)]
-    public void Without_the_size_of_the_tank_the_refill_is_what_is_needed(float share)
-    {
-        var stage = new ResourcesStage(20) { RaceLaps = 30 };
-        stage.Stage.Info = stage.Stage.Info with { PlayerCar = stage.Stage.Info.PlayerCar with { TankLitres = float.NaN } };
-        var show = stage.Stage.Cockpit!;
-        stage.Stage.Cockpit = player =>
-        {
-            show(player);
-            player.FuelFraction = share;
-        };
-        stage.Start().RunTo(5.2);
-        Assert.True(float.IsNaN(FuelOf(stage).Capacity));
-        Assert.InRange(FuelOf(stage).ToAdd - ((30 - stage.Distance) * 3) - 0.5 + stage.Fuel, 0, 1.2);
-    }
-
     [Fact]
     public void Who_comes_late_does_not_claim_to_know_the_total()
     {

@@ -11,17 +11,17 @@ internal sealed partial class Blocks
     public void Fuel()
     {
         Sheet.Block("fuel");
-        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save");
+        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "save");
         Put("tank", race.Fuel.Capacity, FactKind.Litres);
     }
 
     public void Energy()
     {
         Sheet.Block("energy");
-        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap");
+        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "save_per_lap");
     }
 
-    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string target, string save)
+    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string save)
     {
         if (!plan.Available) return;
         // Without a lap of today everything rests on earlier sessions.
@@ -39,22 +39,15 @@ internal sealed partial class Blocks
             if (plan.ToAdd > 0)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
-                Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
+                Yes("add_is_a_full_tank_and_not_enough", plan.ToAddIsFullTank);
             }
-            // What a lap may use to get to the end, and how much less than now that is.
-            Put(target, plan.SaveTarget, rate, 2, trust);
-            Put(save, MathF.Round(plan.PerLap, 2) - MathF.Round(plan.SaveTarget, 2), rate, 2, trust);
+            Put(save, plan.SaveTarget, rate, 2, trust);
         }
         Yes("runs_out_first", plan.Limiting && race.Fuel.Available && race.Energy.Available);
     }
 
-    /// <summary>What is short or spare is less than the driver's use varies over the laps to go, or so little that one wide corner decides it.</summary>
-    private bool IsClose(ResourcePlan plan)
-    {
-        const float hardlyAnything = 0.3f;
-        var varies = Math.Max(plan.Noise, 0) * MathF.Sqrt(Math.Max(1, race.Finish.LapsToGo));
-        return MathF.Abs(plan.Margin) < hardlyAnything || MathF.Abs(plan.Margin * plan.PerLap) < varies;
-    }
+    /// <summary>What is short or spare is less than the driver's use varies over the laps to go.</summary>
+    private bool IsClose(ResourcePlan plan) => plan.Margin * plan.PerLap is var margin && MathF.Abs(margin) < Math.Max(plan.Noise, 0) * MathF.Sqrt(Math.Max(1, race.Finish.LapsToGo));
 
     // ---- tyres ----
 
@@ -66,19 +59,16 @@ internal sealed partial class Blocks
         Word("kind", TyreWord(tyres.Mark(race.Me)));
         Number("used", tyres.Laps, FactKind.Laps);
         Yes("new", tyres.Laps == 0 && race.Pits[race.Me].LastStopLap >= 0);
-        const float even = 0.015f;
-        var (worst, most) = (-1, 0f);
+        var worst = -1;
         for (var wheel = 0; wheel < PlayerSample.Wheels; wheel++)
         {
             var tread = Tread(wheel);
             Put(Wheels[wheel] + "_tread", tread, FactKind.Share);
-            if (!tread.IsKnown) continue;
-            most = MathF.Max(most, tread.Value);
-            if (worst < 0 || tread.Value < Tread(worst).Value) worst = wheel;
+            if (tread.IsKnown && (worst < 0 || tread.Value < Tread(worst).Value)) worst = wheel;
         }
         if (worst >= 0)
         {
-            if (most - Tread(worst).Value >= even) Sheet.Word("worst", Wheels[worst]);
+            Sheet.Word("worst", Wheels[worst]);
             Put("worst_tread", Tread(worst), FactKind.Share);
         }
         Put("good_for", tyres.LapsLeft.Value, FactKind.Laps, 0, tyres.LapsLeft.Trust);
