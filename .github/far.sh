@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~Views" 2>&1 | grep -vE "^\s+at (Xunit|System|Microsoft)|^$|^ *Stack Trace" | cut -c1-900 | head -220
+export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~FactsCalls' > out/log.txt 2>&1; grep -vE '^ +(Passed|at) |xUnit.net|^\s*$|^ +(Error Message|Stack Trace):' out/log.txt | cut -c1-700 | head -60; grep -oE 'Passed +Wsr\S+Facts\S+ \[[^]]*\]' out/log.txt | sed 's/.*FactTests.//' | sort | head -80
