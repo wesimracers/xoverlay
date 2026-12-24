@@ -80,7 +80,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -102,6 +102,9 @@ public sealed partial class Director
     /// he may speak of a bought setup that the driver has not opened for the AI.
     /// </summary>
     public bool StaysHere { get; set; }
+
+    /// <summary>What he says at this moment cannot wait: nothing else may sound now. On the race thread.</summary>
+    public bool SaysUrgent => _remark is { Urgency: 0 };
 
     /// <summary>Which setup may be spoken of, see <see cref="PictureRules"/>.</summary>
     public Core.Setup.ISetupShelf? Shelf { get; init; }
@@ -280,7 +283,7 @@ public sealed partial class Director
         return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
 
-    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal);
+    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal) || call.StartsWith("target.", StringComparison.Ordinal);
 
     /// <summary>Says it when this is the moment. True = nothing else may come before it.</summary>
     private bool Try(RaceState race, AppSettings settings, Notice notice, Remark remark)

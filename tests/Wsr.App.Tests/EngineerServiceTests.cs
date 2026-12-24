@@ -178,6 +178,18 @@ public sealed class EngineerServiceTests
         room.Until(() => !room.Service.IsBusy, "the end of it", most: 0.4);
     }
 
+    /// <summary>What a brain was told about it is in the talk that goes along with every question. So another talk begins, and the old one ends like with any other change of who may know what.</summary>
+    [Fact]
+    public void Whoever_forbids_a_bought_lap_again_ends_the_talk_about_it()
+    {
+        using var room = new EngineerRoom { Voice = { SecondsPerWord = 0.5 } };
+        room.Apply(settings => settings.Race.Target.BoughtAllowed = true);
+        room.Service.SayHello();
+        room.Until(() => room.Sound.IsLoud, "he speaks");
+        room.Apply(settings => settings.Race.Target.BoughtAllowed = false);
+        room.Until(() => !room.Service.IsBusy, "the end of it", most: 0.4);
+    }
+
     [Fact]
     public void A_key_counts_from_the_next_second_on_and_is_never_written_down()
     {
@@ -189,7 +201,7 @@ public sealed class EngineerServiceTests
             using var room = new EngineerRoom();
             room.Apply();
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
-            Assert.Contains("With a key", room.Service.State.Text, StringComparison.Ordinal);
+            Assert.Contains("To hear you he needs a key", room.Service.State.Text, StringComparison.Ordinal);
 
             room.Secrets["openai"] = Key;
             room.Service.Check();
@@ -584,6 +596,7 @@ internal sealed class CountedSound : ISoundSystem
     private sealed class Ear(CountedSound owner, IOpenSpeaker speaker) : IOpenSpeaker
     {
         public string Id => speaker.Id;
+        public bool Bluetooth => speaker.Bluetooth;
         public bool Muted => speaker.Muted;
         public int Waiting => speaker.Waiting;
         public (long Samples, double Time) Heard => speaker.Heard;

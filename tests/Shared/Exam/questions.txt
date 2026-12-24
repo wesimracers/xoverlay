@@ -502,7 +502,7 @@ a es     Llevas {limits.track_limit_points} por límites de pista.
 
 # ---- driving ----
 
-[D1] C1 | corner_1.where|corner_1.lost_s
+[D1] C1 | corner_1.where|corner_1.lost_s|corner.where
 look get_driving {"corner":0}
 q en     Where am I losing time?
 q pt     Onde é que eu perco tempo?
@@ -537,6 +537,36 @@ q es     ¿Por qué estoy tan lejos del líder?
 a en     Mostly pace. You've lost {bill_3.lost_by_pace_s} to him that way.
 a pt     Principalmente ritmo. Perdeste {bill_3.lost_by_pace_s} para ele assim.
 a es     Sobre todo por ritmo. Has perdido {bill_3.lost_by_pace_s} con él por eso.
+
+# ---- against the target lap ----
+
+[L1] T1 | against_target.lost_s
+q en     How far am I off the target?
+q pt     A quanto estou da referência?
+q es     ¿A cuánto estoy de la referencia?
+a en     You're {against_target.lost_s} off the target.
+a pt-BR  Você está a {against_target.lost_s} da referência.
+a pt-PT  Estás a {against_target.lost_s} da referência.
+a es     Pierdes {against_target.lost_s} con la referencia.
+
+[L2] T1 | target_corner_1.where|target_corner.where target_corner_1.lost_s|target_corner.lost_s
+look compare_target {"corner":0}
+q en     Where do I lose the most to the target?
+q pt     Onde é que eu perco mais para a referência?
+q es     ¿Dónde pierdo más con la referencia?
+a en     You lose {target_corner_1.lost_s} {target_corner_1.where}. The target carries more speed through the middle.
+a pt-BR  Você perde {target_corner_1.lost_s} {target_corner_1.where}. A referência leva mais velocidade no meio.
+a pt-PT  Perdes {target_corner_1.lost_s} {target_corner_1.where}. A referência leva mais velocidade no meio.
+a es     Pierdes {target_corner_1.lost_s} {target_corner_1.where}. La referencia lleva más velocidad en el centro.
+
+[L3] T1 | target_corner.gear|target_corner.faster_inside_kmh
+look compare_target {"corner":3}
+q en     How does the target take turn three?
+q pt     Como é que a referência faz a curva três?
+q es     ¿Cómo toma la referencia la curva tres?
+a en     The target carries more speed through the middle, in {target_corner.gear}.
+a pt     A referência leva mais velocidade no meio, em {target_corner.gear}.
+a es     La referencia lleva más velocidad en el centro, en {target_corner.gear}.
 
 # ---- orders and the radio ----
 

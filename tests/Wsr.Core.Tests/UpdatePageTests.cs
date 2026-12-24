@@ -125,11 +125,11 @@ public sealed class UpdatePageTests
     // ---- sharing with other Windows users ----
 
     [Fact]
-    public void Whoever_was_let_in_by_somebody_is_offered_that_setup_first()
+    public void Whoever_was_let_in_by_somebody_is_offered_those_settings_first()
     {
         var app = new StandInApp { OtherUsers = [new("1", "Maria"), new("2", "Tom")], SharedBy = [new("1", "Maria")] };
         var stage = new Stage(app, [new FirstRunPage()]);
-        Assert.True(stage.Shows("You can use the setup of Maria, with everything it has learned."));
+        Assert.True(stage.Shows("You can use those of Maria, with everything the app has learned."));
         stage.Click("Next");
         // Maria has not let Tom in, and that is not for this user to change.
         Assert.Equal(["1"], app.Now.With);
