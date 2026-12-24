@@ -295,7 +295,8 @@ public sealed class AfterRacePage : Page
 
     // ---- words ----
 
-    private static string When(DateTimeOffset at)
+    /// <summary>"today 20:14", "yesterday 9:30", "3 Dec 18:00".</summary>
+    internal static string When(DateTimeOffset at)
     {
         var days = (DateTime.Now.Date - at.LocalDateTime.Date).Days;
         return days switch { 0 => $"today {at.LocalDateTime:HH:mm}", 1 => $"yesterday {at.LocalDateTime:HH:mm}", _ => at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMM HH:mm" : "d MMM yyyy") };
