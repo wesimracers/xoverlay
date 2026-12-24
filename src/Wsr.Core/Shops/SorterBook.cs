@@ -49,8 +49,8 @@ public sealed class WaitingBatch
     public string Car = "";
     /// <summary>Code of the track when it is known already, else empty.</summary>
     public string Track = "";
-    /// <summary>The cars it can be, all when empty.</summary>
-    public List<string> Cars = [];
+    /// <summary>The cars and the tracks it can be, by folder and code. All when empty.</summary>
+    public List<string> Cars = [], Tracks = [];
     /// <summary>The words that would name the car and the track, to be learned from the answer. Empty when it is not certain which they are.</summary>
     public string CarWord = "", TrackWord = "";
     /// <summary>Why an answer alone does not help, for the driver. Empty = it does.</summary>
@@ -63,20 +63,30 @@ public sealed class AddOnNote
 {
     /// <summary>The print of all its files when he allowed it. One changed byte, and he is asked again.</summary>
     public string Allowed = "";
-    /// <summary>When it was started the last time, and whether it has ended well.</summary>
+    /// <summary>When it was started the last time.</summary>
     public DateTimeOffset Started;
-    public bool WentWell;
+    /// <summary>It has ended well, or he has stopped it himself: nothing more to do in this week.</summary>
+    public bool IsDone;
     /// <summary>What came out of it, one sentence for the driver.</summary>
     public string Result = "";
 }
 
+/// <summary>Does he want his downloads sorted?</summary>
+public enum SortWish : byte { NotAsked, Yes, No }
+
 /// <summary>Everything the app remembers about downloaded setups. It belongs to one Windows user: his downloads, his documents.</summary>
 public sealed class SorterBook
 {
+    /// <summary>His own word, not one of the settings: those can be shared with other Windows users of this PC.</summary>
+    public SortWish Wish;
     public List<PlacedBatch> Placed = [];
     public List<WaitingBatch> Waiting = [];
     /// <summary>Files in the downloads that have been dealt with, by name, with size and time. Null = never looked, then everything that is there now is old.</summary>
     public Dictionary<string, string>? Seen;
+    /// <summary>The folder in which they were seen: another one is looked at for the first time.</summary>
+    public string SeenIn = "";
+    /// <summary>So many new setups he was told about while he has not decided yet.</summary>
+    public int Offered;
     /// <summary>What a word means in the files of a shop: "gng:pcup" is a folder of a car, or the code of a track.</summary>
     public Dictionary<string, string> CarWords = [], TrackWords = [];
     /// <summary>Cars that iRacing has brought after this version of the app, folder and name.</summary>

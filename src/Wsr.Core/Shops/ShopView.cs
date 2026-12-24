@@ -23,8 +23,9 @@ internal sealed record WaitingView(long Id, IReadOnlyList<string> Files, string 
 
 /// <param name="IsAllowed">The driver has allowed exactly these files.</param>
 /// <param name="WasAllowed">He has allowed an older state of it.</param>
+/// <param name="IsDone">Nothing more to do in this week.</param>
 /// <param name="Said">Its last lines, without login.</param>
-internal sealed record AddOnView(AddOn AddOn, bool IsAllowed, bool WasAllowed, bool HasLogin, bool IsRunning, bool WentWell, string Result, DateTimeOffset Started, IReadOnlyList<string> Said);
+internal sealed record AddOnView(AddOn AddOn, bool IsAllowed, bool WasAllowed, bool HasLogin, bool IsRunning, bool IsDone, string Result, DateTimeOffset Started, IReadOnlyList<string> Said);
 
 /// <summary>What the pages see. Made on the worker and replaced as a whole.</summary>
 internal sealed record ShopView

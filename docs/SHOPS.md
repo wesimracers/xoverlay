@@ -80,11 +80,14 @@ WHILE IT RUNS
 There is no window, and nobody can answer a question. It has low priority and never runs while a game runs: when I start a game, it is stopped at once with everything it has started, and tried again later.
 It must not change anything in its own folder. After one changed byte the app asks me again whether I allow it. What it has to remember goes into a folder of its own below %LocalAppData%.
 It never prints my login and never writes it into a file.
-In Windows PowerShell begin like this:
+In Windows PowerShell begin like this. The second line lets every mistake end with a sentence for me and exit code 1:
 $ErrorActionPreference = 'Stop'
+trap { $_.Exception.Message; exit 1 }
+$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $job = [Console]::In.ReadToEnd() | ConvertFrom-Json
+Give every Invoke-WebRequest the switch -UseBasicParsing. Without it Windows asks a question that nobody can answer.
 
 WHAT I WANT FROM YOU
 All files of the folder, complete, and what you are not sure about. I will try it with: wesimracers.exe --try-shop "C:\path\to\the\folder"

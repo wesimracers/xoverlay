@@ -18,6 +18,8 @@ public static class BlapFile
 {
     private const int DriverIdAt = 12, NameAt = 16, CarAt = 144, TrackAt = 1342, BuildAt = 1406, LapTimeAt = 1460, SectorCountAt = 1468, SectorsAt = 1472, SectorBytes = 32, RowBytes = 28;
     private const int MostSectors = 64, MostRows = 60_000;
+    /// <summary>Metres. The longest road there is has 25 km.</summary>
+    private const float Farthest = 100_000;
 
     /// <param name="Car">The game's name of the car, see <see cref="Model.PlayerCarInfo.Path"/>: "porsche9922cup", "stockcars toyotacamry2022".</param>
     /// <param name="Track">The same for the track, see <see cref="Model.TrackInfo.Path"/>: "interlagos gp".</param>
@@ -53,7 +55,7 @@ public static class BlapFile
         {
             var about = file.Slice(SectorsAt + (sector * SectorBytes), SectorBytes);
             var (from, to, count, takes) = (Number(about, 0), Number(about, 4), BinaryPrimitives.ReadInt32LittleEndian(about[8..]), Number(about, 24));
-            if (!(MathF.Abs(from - until) < 1) || !(to > from) || !(takes > 0) || count < 2 || first + count > MostRows || rows.Length < (first + count) * RowBytes) return null;
+            if (!(MathF.Abs(from - until) < 1) || !(to > from && to < Farthest) || !(takes > 0) || count < 2 || first + count > MostRows || rows.Length < (first + count) * RowBytes) return null;
             for (var row = 0; row < count; row++)
             {
                 var time = Number(rows, (first + row) * RowBytes);

@@ -1,10 +1,8 @@
 namespace Wsr.Core.Settings;
 
-/// <summary>Setups from shops: downloads that find their folder, and add-ons that fetch them.</summary>
+/// <summary>Setups from shops. Whether his downloads are looked at says every Windows user for himself: <see cref="Shops.SorterBook.Wish"/>.</summary>
 public sealed class ShopSettings
 {
-    /// <summary>Put setups from the Windows folder "Downloads" where they belong. Null = he is asked when the first one arrives.</summary>
-    public bool? SortDownloads;
     /// <summary>Names like E_261222 instead of those of the shop.</summary>
     public bool ShortNames;
     /// <summary>The driver's shops, by their ids in setup-shops.txt. Home reminds him of them in every new race week.</summary>

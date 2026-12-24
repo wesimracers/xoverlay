@@ -10,8 +10,8 @@ public sealed partial class SetupPage
 {
     private const string Manual = "https://github.com/wesimracers/xoverlay/blob/HEAD/docs/SHOPS.md";
     private const int MostQuestions = 5, FewPlaced = 6;
-    /// <summary>Seconds. An add-on that he puts into its folder now shows up by itself.</summary>
-    private const double Glance = 3;
+    /// <summary>Seconds. An add-on that he puts into its folder now shows up by itself, and so do the lines of one that runs.</summary>
+    private const double Glance = 1;
     private static string? _textForAi;
     private readonly Dictionary<long, Choices> _choices = [];
     private readonly Dictionary<string, (string Name, string Password)> _logins = [];
@@ -32,7 +32,7 @@ public sealed partial class SetupPage
         {
             using (ui.Card("Setups from shops"))
             {
-                DrawSwitches(ui, app, view);
+                DrawSwitches(ui, app, shops);
                 if (!ui.RowButton("Shops and add-ons", $"{string.Join(", ", SetupShops.All.Select(shop => shop.Name))}. A button for each new race week, and programs that fetch setups.", "Open")) return;
             }
             (shops.OpensPage, ui.GoTo) = (true, "Setup");
@@ -49,35 +49,34 @@ public sealed partial class SetupPage
         using (ui.Card("Downloads"))
         {
             if (!view.HasGame) ui.Paragraph("No folder for setups was found. Start iRacing or Le Mans Ultimate once, then it is there.", UiTheme.Soft);
-            if (view.Offered > 0) DrawOffer(ui, app, view);
-            DrawSwitches(ui, app, view);
-            if (app.Settings.Shops.SortDownloads == true && ui.More() && ui.RowButton("What lies in your downloads already", "The setups and lap files among them get a copy in their folders, too.", "Sort them")) Ask(ui, shops.SortOldOnes);
+            if (shops.Wish == SortWish.NotAsked) DrawOffer(ui, shops, view);
+            else DrawSwitches(ui, app, shops);
+            if (shops.Wish == SortWish.Yes && ui.More() && ui.RowButton("What lies in your downloads already", "The setups and lap files among them get a copy in their folders, too.", "Sort them")) Ask(ui, shops.SortOldOnes);
         }
         DrawPlaced(ui, shops, view);
         DrawMine(ui, app);
         DrawAddOns(ui, app, shops, view);
     }
 
-    private static void DrawSwitches(Ui ui, IAppModel app, ShopView view)
+    private static void DrawSwitches(Ui ui, IAppModel app, ShopDesk shops)
     {
-        var settings = app.Settings.Shops;
-        var sorts = settings.SortDownloads == true;
-        var changed = ui.Toggle("Sort what I download", ref sorts, "New setups and lap files in your Windows folder Downloads get a copy where the game looks for them. The download itself stays, and nothing of yours is overwritten.");
-        if (changed) settings.SortDownloads = sorts;
-        changed |= ui.Toggle("Short names", ref settings.ShortNames, "E_261222_SAFE instead of the name from the shop: E for endurance, R for race, Q for qualifying, W for wet, and the Tuesday of the race week.");
-        if (changed) app.Save();
+        var sorts = shops.Wish == SortWish.Yes;
+        if (ui.Toggle("Sort what I download", ref sorts, "New setups and lap files in your Windows folder Downloads get a copy where the game looks for them. The download itself stays, and nothing of yours is overwritten.")) shops.Sort(sorts ? SortWish.Yes : SortWish.No);
+        if (ui.Toggle("Short names", ref app.Settings.Shops.ShortNames, "E_261222_SAFE instead of the name from the shop: E for endurance, R for race, Q for qualifying, W for wet, and the Tuesday of the race week.")) app.Save();
     }
 
-    /// <summary>The first time something arrives he is asked, here or on Home.</summary>
-    internal static void DrawOffer(Ui ui, IAppModel app, ShopView view)
+    /// <summary>Here and on Home, until he has decided.</summary>
+    internal static void DrawOffer(Ui ui, ShopDesk shops, ShopView view)
     {
-        ui.Paragraph($"{Count(view.Offered, "new setup")} {(view.Offered == 1 ? "is" : "are")} in your downloads. Shall wesimracers put a copy where the game looks for {(view.Offered == 1 ? "it" : "them")}, now and from now on?");
+        ui.Paragraph(view.Offered switch
+        {
+            0 => "When you download setups or lap files, shall wesimracers put a copy where the game looks for them? The download itself stays, and nothing of yours is overwritten.",
+            1 => "1 new setup is in your downloads. Shall wesimracers put a copy where the game looks for it, now and from now on?",
+            var many => $"{many} new setups are in your downloads. Shall wesimracers put a copy where the game looks for them, now and from now on?",
+        });
         ui.Space(4);
         var answer = ui.Buttons(("Yes, sort my setups", ButtonLook.Primary), ("No", ButtonLook.Normal));
-        if (answer < 0) return;
-        app.Settings.Shops.SortDownloads = answer == 0;
-        app.Save();
-        ui.Changed();
+        if (answer >= 0) Ask(ui, () => shops.Sort(answer == 0 ? SortWish.Yes : SortWish.No));
     }
 
     // ---- questions ----
@@ -87,12 +86,12 @@ public sealed partial class SetupPage
         foreach (var answered in _choices.Keys.Where(id => view.Waiting.All(question => question.Id != id)).ToArray()) _choices.Remove(answered);
         foreach (var question in view.Waiting.OrderBy(question => question.Missing.Length > 0).Take(MostQuestions))
             using (ui.Scope(question.Id.ToString())) DrawQuestion(ui, shops, question);
-        if (view.Waiting.Count > MostQuestions) ui.Paragraph($"{Count(view.Waiting.Count - MostQuestions, "more question")} after these.", UiTheme.Soft);
+        if (view.Waiting.Count > MostQuestions && ui.RowButton($"{Count(view.Waiting.Count - MostQuestions, "more question")} after these", "Leave them all, and the files stay in your downloads.", "Leave all of them")) Ask(ui, shops.LeaveAll);
     }
 
     private void DrawQuestion(Ui ui, ShopDesk shops, WaitingView question)
     {
-        const int fewFiles = 3, fewCars = 4;
+        const int fewFiles = 3, few = 4;
         var (these, them) = question.Files.Count == 1 ? ("is this file", "it") : ("are these files", "them");
         var knowsCar = question.Cars.Count == 0;
         var knowsTrack = question.Track.Length > 0;
@@ -107,12 +106,12 @@ public sealed partial class SetupPage
         }
         if (!_choices.TryGetValue(question.Id, out var chosen)) _choices[question.Id] = chosen = new Choices();
         // "Porsche Cup" can be the old or the new one: then one click is enough.
-        if (knowsTrack && !chosen.AllCars && question.Cars.Where(car => car.IsLikely).ToList() is { Count: > 0 and <= fewCars } few)
+        if (knowsCar != knowsTrack && !(knowsCar ? chosen.AllTracks : chosen.AllCars) && (knowsCar ? question.Tracks : question.Cars).Where(one => one.IsLikely).ToList() is { Count: > 0 and <= few } likely)
         {
-            var answer = ui.Buttons([.. few.Select(car => (car.Name, ButtonLook.Normal)), ("Another car", ButtonLook.Quiet), ($"Leave {them}", ButtonLook.Quiet)]);
+            var answer = ui.Buttons([.. likely.Select(one => (one.Name, ButtonLook.Normal)), (knowsCar ? "Another track" : "Another car", ButtonLook.Quiet), ($"Leave {them}", ButtonLook.Quiet)]);
             if (answer < 0) return;
-            if (answer < few.Count) Ask(ui, () => shops.Answer(question.Id, few[answer].Id, ""));
-            else if (answer == few.Count) chosen.AllCars = ui.Changed();
+            if (answer < likely.Count) Ask(ui, () => shops.Answer(question.Id, knowsCar ? "" : likely[answer].Id, knowsCar ? likely[answer].Id : ""));
+            else if (answer == likely.Count) (chosen.AllCars, chosen.AllTracks) = (true, ui.Changed());
             else Ask(ui, () => shops.Leave(question.Id));
             return;
         }
@@ -178,8 +177,15 @@ public sealed partial class SetupPage
             ui.Changed();
         }
         foreach (var shop in SetupShops.All.Where(shop => mine.Contains(shop.Id)))
-            if (ui.RowButton(shop.Name, shop.Program.Length > 0 ? $"{shop.Name} puts its setups in place by itself with {shop.Program}. That works beside this app." : "", "Open its page")) ui.Host.OpenLink(shop.Page);
+            if (ui.RowButton(shop.Name, AboutOf(shop), "Open its page")) ui.Host.OpenLink(shop.Page);
     }
+
+    /// <summary>What he can expect from the shop and what not from us. What its program does we know only from the shop itself.</summary>
+    private static string AboutOf(SetupShop shop) => string.Join(' ', new[]
+    {
+        shop.Program.Length > 0 ? $"{shop.Name} says that {shop.Program} puts its setups in place by itself." : "",
+        shop.ForbidsRobots ? "Its terms forbid other programs to fetch there, so this app asks for no login." : "",
+    }.Where(sentence => sentence.Length > 0));
 
     // ---- add-ons ----
 
@@ -216,7 +222,7 @@ public sealed partial class SetupPage
         if (one.WasAllowed) ui.Paragraph("Its files are not the ones any more that you have allowed.", UiTheme.Warn);
         ui.Notice("This add-on is not part of wesimracers. It can do everything you can do on this PC. Allow it only if you have read it or trust who wrote it.", UiTheme.Warn, Shapes.Warning);
         if (SetupShops.ById(SetupShops.OfAddress(addOn.Address)) is { ForbidsRobots: true } shop) ui.Paragraph($"{shop.Name} forbids programs that fetch by themselves, unless it has allowed yours in writing. Without that you risk your account there.");
-        ui.Paragraph($"It has {Count(addOn.Files, "file")} and starts {addOn.Start} with {addOn.Runs}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
+        ui.Paragraph($"It has {Count(addOn.Files, "file")} and starts {addOn.Start}{(addOn.Runs == "Windows" ? "" : $" with {addOn.Runs}")}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
         ui.Space(4);
         switch (ui.Buttons(("Look at its files", ButtonLook.Normal), ("Allow it", ButtonLook.Normal)))
         {

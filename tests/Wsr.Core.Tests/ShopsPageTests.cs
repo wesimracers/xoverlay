@@ -21,7 +21,6 @@ public sealed class ShopsPageTests : IDisposable
     public ShopsPageTests()
     {
         _app.Settings.General.FirstRunDone = true;
-        _app.Settings.Shops = new ShopSettings { SortDownloads = true };
         _app.Status = new AppStatus { Parts = [new("Setup", Health.Waiting, "Say where your new setups belong.", "Setup")] };
         var lab = new SetupLab(new MemoryKnowledge(), new StageCars(), RunAtOnce.Instance);
         _app.Extras.InsertRange(0, [_shops.Desk, lab, new Manuals.ManualShelf(Path.Combine(_shops.Root, "manuals"), new StageCars(), new Net.DotNetWeb(), () => false, (_, _) => Task.FromResult(Manuals.PdfOutcome.Good))]);
@@ -52,11 +51,10 @@ public sealed class ShopsPageTests : IDisposable
     public void The_first_new_setup_brings_one_question(string answer, bool sorts)
     {
         _shops.Set(sort: null).Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
-        _app.Settings.Shops.SortDownloads = null;
         Assert.True(_stage.Open("Home").Shows("1 new setup is in your downloads. Shall wesimracers put a copy where the game looks for it, now and from now on?"), _stage.Read());
         Click(answer);
         _shops.Pass();
-        Assert.Equal(sorts, _app.Settings.Shops.SortDownloads);
+        Assert.Equal(sorts ? SortWish.Yes : SortWish.No, _shops.Desk.Wish);
         Assert.Equal(sorts ? 1 : 0, _shops.InPlace.Count);
         Assert.False(_stage.Send(default).Shows("Shall wesimracers"));
     }
@@ -131,6 +129,42 @@ public sealed class ShopsPageTests : IDisposable
     }
 
     [Fact]
+    public void As_long_as_he_has_not_decided_the_page_asks_and_shows_no_switch_that_is_off()
+    {
+        _shops.Set(sort: null);
+        Assert.True(Shops().Shows("Yes, sort my setups"), _stage.Read());
+        Assert.False(_stage.Shows("Sort what I download"));
+        Click("No");
+        Assert.False(_shops.Desk.Watches);
+        Assert.True(_stage.Shows("Sort what I download"));
+        Click("Sort what I download");
+        Assert.True(_shops.Desk.Watches);
+    }
+
+    [Fact]
+    public void Many_questions_can_be_left_with_one_click()
+    {
+        for (var i = 0; i < 8; i++) _shops.Download($"Q{i} of a friend.sto", ShopStage.Sto(i), $"https://{i}.example.com").Pass(200);
+        Shops();
+        Assert.Equal(8, _shops.View.Waiting.Count);
+        Click("Leave all of them");
+        Assert.Empty(_shops.View.Waiting);
+        Assert.Empty(_shops.InPlace);
+    }
+
+    [Fact]
+    public void It_is_said_plainly_what_the_app_does_not_do_at_a_shop()
+    {
+        Shops();
+        Click("VRS");
+        Assert.True(_stage.Shows("so this app asks for no login"), _stage.Read());
+        Click("VRS");
+        Click("GO Setups");
+        Assert.False(_stage.Shows("forbid"));
+        Assert.True(_stage.Shows("GO Setups says that GO Fast puts its setups in place by itself."));
+    }
+
+    [Fact]
     public void Files_can_be_left_and_a_missing_folder_is_no_question()
     {
         _shops.Download("Q.sto", ShopStage.Sto(1)).Download("GO3 963 LMDh SPA Q01.svm", ShopStage.Svm("Porsche_963"), ShopStage.Go).Pass();
@@ -169,6 +203,29 @@ public sealed class ShopsPageTests : IDisposable
         Assert.Empty(_shops.Secrets);
         Click("Do not allow it any more");
         Assert.True(_stage.Shows("Allow it"));
+        // Whoever is not trusted any more does not keep a login either.
+        _shops.Desk.KeepLogin("pit-lane", "a", "b");
+        Click("Allow it");
+        Click("Do not allow it any more");
+        Assert.Empty(_shops.Secrets);
+    }
+
+    [Fact]
+    public void What_an_add_on_prints_is_shown_while_it_runs()
+    {
+        Action<string> say = _ => { };
+        _shops.Install("pit-lane", """{ "interface": 1, "name": "Pit Lane Setups", "address": "https://example.com", "start": "fetch.ps1" }""").Program = (_, _, line, stop) =>
+        {
+            say = line;
+            return Task.Delay(Timeout.Infinite, stop).ContinueWith(_ => new AddOnEnd(0), TaskScheduler.Default);
+        };
+        _shops.Desk.Allow("pit-lane", _shops.View.AddOns[0].AddOn.Print);
+        _shops.Pass(5);
+        Shops();
+        Click("Fetch now");
+        say("2 of 9: BMW M4 GT3 EVO at Monza");
+        _stage.Clock += 3;
+        Assert.True(_stage.Send(default).Send(default).Shows("2 of 9: BMW M4 GT3 EVO at Monza"), _stage.Read());
     }
 
     [Fact]
@@ -210,7 +267,7 @@ public sealed class ShopsPageTests : IDisposable
         var work = Directory.CreateDirectory(Path.Combine(_shops.Root, "work")).FullName;
         File.WriteAllText(Path.Combine(work, "files.json"), parts[3][parts[3].IndexOf('[')..(parts[3].LastIndexOf(']') + 1)].Replace("\"wet\": false", "\"wet\": true").Replace("\"safe\": false", "\"safe\": true").Replace("\"fixed\": false", "\"fixed\": true"));
         File.WriteAllBytes(Path.Combine(work, "download1.sto"), ShopStage.Sto(1));
-        var parcel = Assert.Single(AddOn.Results(work, "example", addOn.Address));
+        var parcel = Assert.Single(AddOn.Results(work, "example", addOn.Address, out _));
         Assert.Equal(("Name that the shop gives it.sto", "bmwm4gt3", "MON", new SetupName { Kind = SetupKind.Race, Wet = true, Safe = true, Fixed = true, Weather = new SetupWeather(66, "PARTLY_CLOUD", 56, "S", 7) }), (parcel.Name, parcel.Car, parcel.Track, parcel.Told));
         foreach (var sky in parts[3][(parts[3].IndexOf("sky: ", StringComparison.Ordinal) + 5)..].Split('.')[0].Replace(" or ", ", ").Split(", ")) Assert.NotNull(SetupWeather.Of(60, sky, 50, "N", 5));
 
@@ -289,6 +346,8 @@ public sealed class ShopsPageTests : IDisposable
     [InlineData("VRS_296GT3_Spa_R1.sto", 5, "")]                 // it may be made for rain, and not say it
     [InlineData("VRS_Porsche_911_GT3_R_Monza_R.sto", 1, "")]
     [InlineData("quali and race.sto", 1, "")]
+    [InlineData("R_261222.sto", 5, "")]                          // our own short name for it says nothing about rain either
+    [InlineData("R_261222_dry.sto", 5, "The setup for a dry track is on the car")]
     [InlineData("quick.sto", 1, "")]
     [InlineData("Quebec.sto", 1, "")]
     [InlineData("", 1, "")]
@@ -308,12 +367,14 @@ public sealed class ShopsPageTests : IDisposable
     {
         Assert.Contains(Findings(new LapsStage(1, at: -0.3)), finding => finding == "The qualifying setup is on the car");
         Assert.Empty(Findings(new LapsStage(1, at: -0.3), isFixed: true));
+        // He has changed it in the garage, perhaps filled the tank: then he knows what is on the car.
+        Assert.Empty(Findings(new LapsStage(1, at: -0.3), isChanged: true));
         Assert.Empty(Findings(new LapsStage(1, SessionKind.Practice)));
         Assert.Empty(Findings(LapsStage.Started(1)));
 
-        static List<string> Findings(LapsStage stage, bool isFixed = false)
+        static List<string> Findings(LapsStage stage, bool isFixed = false, bool isChanged = false)
         {
-            stage.Info = stage.Info with { Setup = new SetupSheet("gt3", "Q1.sto", 1, new Dictionary<string, string>()), Rules = new() { FixedSetup = isFixed } };
+            stage.Info = stage.Info with { Setup = new SetupSheet("gt3", "Q1.sto", 1, new Dictionary<string, string>()), Rules = new() { FixedSetup = isFixed }, PlayerCar = stage.Info.PlayerCar with { SetupModified = isChanged } };
             stage.Run(5);
             return [.. new GridCheck(new MemoryKnowledge()).Look(stage.Race, metric: true).OfType<Finding>().Select(finding => finding.Title)];
         }

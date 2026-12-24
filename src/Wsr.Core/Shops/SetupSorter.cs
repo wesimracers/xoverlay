@@ -5,12 +5,12 @@ namespace Wsr.Core.Shops;
 /// <summary>What has become of files that came together.</summary>
 /// <param name="Placed">In place now.</param>
 /// <param name="AlreadyThere">The same setups lay there before.</param>
-/// <param name="Asked">They wait for the driver's answer.</param>
-/// <param name="Damaged">Names of files that are none, or that broke off.</param>
+/// <param name="Asked">They wait: for the driver's answer, or for a folder that the game makes.</param>
+/// <param name="Damaged">Files that are no setups, or that broke off.</param>
 /// <param name="Failed">Windows did not allow something: worth another try later.</param>
-internal sealed record SortResult(IReadOnlyList<PlacedBatch> Placed, int AlreadyThere, int Asked, IReadOnlyList<string> Damaged, bool Failed)
+internal sealed record SortResult(IReadOnlyList<PlacedBatch> Placed, int AlreadyThere, int Asked, int Damaged, bool Failed)
 {
-    public static readonly SortResult Nothing = new([], 0, 0, [], false);
+    public static readonly SortResult Nothing = new([], 0, 0, 0, false);
 }
 
 /// <summary>
@@ -41,31 +41,38 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         /// <summary>Folder in iRacing, in LMU what the file says. Empty = unknown.</summary>
         public string Car { get; init; } = "";
         public SetupTrack? Track { get; init; }
-        /// <summary>The cars it can be, when there are several.</summary>
+        /// <summary>What it can be, when the name leaves several open.</summary>
         public IReadOnlyList<string> Cars { get; init; } = [];
+        public IReadOnlyList<SetupTrack> Tracks { get; init; } = [];
         /// <summary>Words that would name car and track, to be learned from the answer.</summary>
         public string CarWord { get; init; } = "";
         public string TrackWord { get; init; } = "";
         public SetupName Setup { get; init; } = new();
+        /// <summary>Races and words nobody knows in its name.</summary>
+        public IReadOnlyList<string> Beside { get; init; } = [];
         public bool IsClear => Track is not null && Car.Length > 0;
+
+        /// <summary>What it says itself allows this car and this track.</summary>
+        public bool Fits(string car, SetupTrack track) => (Car.Length == 0 ? Cars.Count == 0 || Cars.Contains(car) : Car == car) && (Track is null ? Tracks.Count == 0 || Tracks.Contains(track) : Track == track);
     }
 
     /// <param name="addOn">Who has brought them, empty = the driver's own downloads.</param>
     public SortResult Sort(IReadOnlyList<Parcel> parcels, string addOn = "")
     {
-        var (damaged, items) = (new List<string>(), new List<Item>());
-        foreach (var parcel in parcels)
+        var (damaged, items) = (0, new List<Item>());
+        foreach (var parcel in parcels.Where(parcel => parcel.IsLmu ? places.HasLmu : places.HasIRacing))
         {
-            if (parcel.IsLmu ? !places.HasLmu : !places.HasIRacing) continue;
             if (parcel.Inside() is var (car, track)) items.Add(Understand(parcel, car, track));
-            else damaged.Add(parcel.Name);
+            else damaged++;
         }
         items = [.. items.Select(item => item.IsClear ? item : FromNeighbours(item, items))];
         var (result, homeless) = PutAll(items.Where(item => item.IsClear), addOn);
-        foreach (var item in items.Where(item => !item.IsClear).Concat(homeless)) Ask(item, addOn);
+        var (open, asked) = (items.Where(item => !item.IsClear).Concat(homeless).ToList(), 0);
+        foreach (var item in open)
+            if (Attempt(() => Ask(item, addOn))) asked++;
         // The lap file that tells car and track may be the last one he has clicked.
         if (result.Placed.Count > 0) result = result with { Placed = [.. result.Placed.Concat(LookAgain()).Distinct()] };
-        return result with { Damaged = damaged, Asked = items.Count(item => !item.IsClear) + homeless.Count };
+        return result with { Damaged = damaged, Asked = asked, Failed = result.Failed || asked < open.Count };
     }
 
     /// <summary>Where files would go, one line for each. Nothing is written and nothing is remembered.</summary>
@@ -94,11 +101,15 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var shop = parcel.Shop.Length > 0 ? parcel.Shop : texts.Select(text => NameFacts.Of(text).Shop).FirstOrDefault(found => found.Length > 0) ?? "";
         var facts = texts.Select(text => NameFacts.Of(text, shop, book.NewCars, places.IsUsed, Today)).ToList();
         var unknown = facts.SelectMany(one => one.Unknown).Distinct().ToList();
-        var item = new Item(parcel, shop) { Setup = parcel.Told ?? facts[0].Setup, Car = parcel.IsLmu ? carInside : carInside.Length > 0 ? places.CarFolder(carInside)?.Name ?? carInside : "" };
+        var item = new Item(parcel, shop)
+        {
+            Setup = parcel.Told ?? facts[0].Setup, Beside = facts[0].Beside, Car = parcel.IsLmu ? carInside : carInside.Length > 0 ? places.CarFolder(carInside)?.Name ?? carInside : "",
+            // The name inside a lap file is the game's own, also when this version of the app does not know the track yet.
+            Track = trackInside.Length > 0 ? SetupTracks.In(trackInside) ?? SetupTracks.New(trackInside) : null,
+        };
         if (item.Car.Length == 0) item = FindCar(item, facts, unknown);
-        // The name inside a lap file is the game's own, also when this version of the app does not know the track yet.
-        if (trackInside.Length > 0) return item with { Track = SetupTracks.In(trackInside) ?? SetupTracks.New(trackInside) };
-        return FindTrack(item, facts, unknown);
+        if (item.Track is null) item = FindTrack(item, facts, unknown);
+        return item.IsClear ? item : FromBefore(item);
     }
 
     private Item FindCar(Item item, List<NameFacts> facts, List<string> unknown)
@@ -111,34 +122,49 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
             // "Late Model Stock": each word alone is an ordinary one, all together are a car.
             var together = string.Join(' ', unknown.Where(SetupCars.IsWord));
             if (Learned(book.CarWords, item.Shop, [.. unknown, together]) is { Length: > 0 } known) return item with { Car = known };
-            return item with { CarWord = !facts.Exists(one => one.Track is not null) ? "" : unknown.Count == 1 ? unknown[0] : together.Contains(' ') ? together : "" };
+            return item with { CarWord = !facts.Exists(one => one.Tracks.Count > 0) ? "" : unknown.Count == 1 ? unknown[0] : together.Contains(' ') ? together : "" };
         }
-        IEnumerable<string> possible = said[0].Cars;
-        foreach (var one in said) possible = possible.Intersect(one.Cars);
-        var cars = possible.ToList();
-        // The name of the file and that of its folder contradict each other.
-        if (cars.Count == 0) return item with { Cars = [.. said.SelectMany(one => one.Cars).Distinct()] };
-        if (cars.Count == 1) return item with { Car = cars[0] };
-        var words = said.MinBy(one => one.Cars.Count)!.CarWords;
-        return Learned(book.CarWords, item.Shop, [words]) is { Length: > 0 } learned && cars.Contains(learned) ? item with { Car = learned } : item with { Cars = cars, CarWord = words };
+        var (cars, words) = Open(said.Select(one => (one.Cars, one.CarWords)));
+        if (cars.Count > 1 && words.Length > 0 && Learned(book.CarWords, item.Shop, [words]) is var learned && cars.Contains(learned)) return item with { Car = learned };
+        return cars.Count == 1 ? item with { Car = cars[0] } : item with { Cars = cars, CarWord = words };
     }
 
     private Item FindTrack(Item item, List<NameFacts> facts, List<string> unknown)
     {
-        if (item.Parcel.Track.Length > 0 && (SetupTracks.OfFolder(item.Parcel.Track) ?? SetupTracks.In(item.Parcel.Track)) is { } told) return item with { Track = told };
-        var said = facts.Select(one => one.Track).OfType<SetupTrack>().Distinct().ToList();
-        if (said.Count == 1 && !facts.Exists(one => one.NamesSeveralTracks)) return item with { Track = said[0] };
-        if (said.Count > 0 || facts.Exists(one => one.NamesSeveralTracks)) return item;
-        if (Learned(book.TrackWords, item.Shop, unknown) is { Length: > 0 } known) return item with { Track = TrackOf(known) };
-        // One word that nobody knows, and it cannot be the car: that is what he will tell us about.
-        return item with { TrackWord = unknown.Count == 1 && (item.Parcel.IsLmu || facts.Exists(one => one.Cars.Count > 0)) ? unknown[0] : "" };
+        if (SetupTracks.OfCode(item.Parcel.Track) is { } told) return item with { Track = told };
+        var said = facts.Append(NameFacts.Of(item.Parcel.Track)).Where(one => one.Tracks.Count > 0).ToList();
+        if (said.Count == 0)
+        {
+            if (Learned(book.TrackWords, item.Shop, unknown) is { Length: > 0 } known) return item with { Track = TrackOf(known) };
+            // One word that nobody knows, and it cannot be the car: that is what he will tell us about.
+            return item with { TrackWord = unknown.Count == 1 && (item.Parcel.IsLmu || facts.Exists(one => one.Cars.Count > 0)) ? unknown[0] : "" };
+        }
+        var (tracks, words) = Open(said.Select(one => (one.Tracks, one.TrackWords)));
+        if (tracks.Count > 1 && words.Length > 0 && Learned(book.TrackWords, item.Shop, [words]) is var learned && tracks.FirstOrDefault(track => track.Code == learned) is { } meant) return item with { Track = meant };
+        return tracks.Count == 1 ? item with { Track = tracks[0] } : item with { Tracks = tracks, TrackWord = words };
+    }
+
+    /// <summary>What several texts leave open together, and the words of the one that says the most. When they contradict each other everything is possible, and no word can be learned.</summary>
+    private static (IReadOnlyList<T> Possible, string Words) Open<T>(IEnumerable<(IReadOnlyList<T> Possible, string Words)> said)
+    {
+        var all = said.ToList();
+        var possible = all[0].Possible.Where(one => all.TrueForAll(other => other.Possible.Contains(one))).ToList();
+        return possible.Count > 0 ? (possible, all.MinBy(one => one.Possible.Count).Words) : ([.. all.SelectMany(one => one.Possible).Distinct()], "");
     }
 
     /// <summary>What the driver has said about these words. A word means something else in every shop, and two that mean different things say nothing.</summary>
     private static string Learned(Dictionary<string, string> known, string shop, IEnumerable<string> words) =>
         words.Select(word => known.GetValueOrDefault($"{shop}:{word}") ?? "").Where(meaning => meaning.Length > 0).Distinct().ToList() is [var only] ? only : "";
 
-    private static SetupTrack TrackOf(string code) => SetupTracks.ByCode(code) ?? new SetupTrack(code, code);
+    private static SetupTrack TrackOf(string code) => SetupTracks.OfCode(code) ?? new SetupTrack(code, code);
+
+    /// <summary>The very same setup has found its place before, perhaps because he has said it: nobody is asked twice.</summary>
+    private Item FromBefore(Item item)
+    {
+        var print = item.Parcel.Print;
+        var before = book.Placed.Where(batch => batch.Lmu == item.Parcel.IsLmu && batch.Files.Exists(file => file.Print == print)).Select(batch => (batch.Car, Track: SetupTracks.In(batch.Track))).Distinct().ToList();
+        return before is [var (car, track)] && track is not null && item.Fits(car, track) ? item with { Car = car, Track = track } : item;
+    }
 
     /// <summary>
     /// "Q.sto" says nothing, but it came out of the same zip as a lap file, or from the same shop in the same minute. That counts
@@ -153,9 +179,10 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         if (beside.Exists(other => other.Parcel.Name == parcel.Name && other.Parcel.Print != parcel.Print) || before.Exists(batch => batch.Files.Exists(file => file.Name == parcel.Name && file.Print != parcel.Print))) return item;
         var cars = beside.Select(other => other.Car).Concat(before.Select(batch => batch.Car)).Where(car => car.Length > 0).Distinct().ToList();
         var tracks = beside.Select(other => other.Track).Concat(before.Select(batch => SetupTracks.In(batch.Track))).OfType<SetupTrack>().Distinct().ToList();
-        if (cars.Count != 1 || tracks.Count != 1) return item;
-        // What it says itself must fit to them.
-        if ((item.Car.Length > 0 && item.Car != cars[0]) || (item.Track is not null && item.Track != tracks[0]) || (item.Cars.Count > 0 && !item.Cars.Contains(cars[0]))) return item;
+        if (cars.Count != 1 || tracks.Count != 1 || !item.Fits(cars[0], tracks[0])) return item;
+        // Of the same shop, but the race of the DTM is on another track than that of the others. What lies in one zip belongs together.
+        var known = beside.SelectMany(other => other.Beside).Concat(before.SelectMany(batch => batch.Files).SelectMany(file => NameFacts.Of(SetupName.StemOf(file.Name), parcel.Shop).Beside)).ToHashSet();
+        if (parcel.Bundle == parcel.Shop && item.Beside.Any(word => !known.Contains(word) && !NameWords.CanStandFor(word, tracks[0].Name) && !NameWords.CanStandFor(word, NameOf(cars[0])))) return item;
         return item with { Car = cars[0], Track = tracks[0] };
     }
 
@@ -172,27 +199,40 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
                 homeless.Add(item);
                 continue;
             }
-            try
+            var isNew = !Directory.Exists(folder);
+            if (Attempt(() =>
             {
-                var isNew = !Directory.Exists(folder);
                 if (Put(item, folder) is { } file) Note(placed, item, folder, isNew, file, addOn);
                 else there++;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // Without the message: it names the file, and names of bought setups are written down nowhere.
-                Log.Warn($"putting a setup in place failed: {error.GetType().Name}");
-                failed = true;
-            }
+            })) continue;
+            failed = true;
+            if (isNew) Attempt(() => SetupPlaces.DeleteEmpty(folder));
         }
-        return (new SortResult(placed, there, 0, [], failed), homeless);
+        return (new SortResult(placed, there, 0, 0, failed), homeless);
+    }
+
+    /// <returns>False when Windows has refused, on a full disk for example.</returns>
+    private static bool Attempt(Action job)
+    {
+        try
+        {
+            job();
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Without the message: it names the file, and names of bought setups are written down nowhere.
+            Log.Warn($"putting a setup in place failed: {error.GetType().Name}");
+            return false;
+        }
     }
 
     /// <summary>Null when the game has not made its folder yet, see <see cref="MissingOf"/>.</summary>
     private string? FolderOf(Item item) =>
-        item.Parcel.IsLmu ? places.LmuFolder(item.Track!, NameWords.Of(string.Join(' ', item.Parcel.Around.Prepend(item.Parcel.Name)))) : places.CarFolder(item.Car) is { } car ? SetupPlaces.TrackFolder(car, item.Track!) : null;
+        item.Parcel.IsLmu ? places.LmuFolder(item.Track!, [.. item.Parcel.Around.Prepend(item.Parcel.Name).SelectMany(NameWords.Of)]) : places.CarFolder(item.Car) is { } car ? SetupPlaces.TrackFolder(car, item.Track!) : null;
 
     private string MissingOf(Item item) => item.Parcel.IsLmu ? $"Le Mans Ultimate has no folder for {item.Track!.Name} yet. It makes one when you have been there."
+        : places.IsElsewhere(item.Car) ? $"The folder of the {NameOf(item.Car)} is a link to another place, so nothing is put there."
         : places.CarFolder(item.Car) is null ? $"iRacing has no folder for the {NameOf(item.Car)} yet. It makes one when you start it." : $"The folder {item.Track!.Code} of the {NameOf(item.Car)} is a link to another place, so nothing is put there.";
 
     /// <summary>The driver's own short name, null when he does not want it or when it is not known what the setup is for.</summary>
@@ -204,26 +244,30 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var parcel = item.Parcel;
         var print = parcel.Print;
         var own = ShortNameOf(item);
+        // Our short name has the week in it, so the same setup would come back under another name.
+        if (own is not null && Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.sto").Any(other => SetupPlaces.Read(other) is { } known && Parcel.PrintOf(known) == print)) return null;
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
         var file = new PlacedFile { Name = stem + parcel.Ending, Print = print };
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
         {
             var path = Path.Combine(folder, file.Name);
-            var there = SetupPlaces.Read(path);
-            if (there is not null && Parcel.PrintOf(there) == print) return null;
+            var (there, last) = (SetupPlaces.Read(path), LastAt(folder, file.Name));
+            // One that lies only in the cloud is not opened: then our own list has to say what it is.
+            var printThere = there is null ? last?.File.Print : Parcel.PrintOf(there);
+            if (printThere == print) return null;
             // Ours, and nobody has touched it since: the newer version takes its place, and the old one is kept.
-            if (there is not null && LastAt(folder, file.Name) is var (batch, ours) && ours.Print == Parcel.PrintOf(there) && Now - batch.At > NewVersion)
+            if (there is not null && last is var (batch, ours) && ours.Print == printThere && Now - batch.At > NewVersion)
             {
                 file.Before = ours.Print + parcel.Ending;
                 Directory.CreateDirectory(Path.Combine(store, "replaced"));
-                SetupPlaces.Write(PathOf(file), there, File.GetLastWriteTimeUtc(path));
+                SetupPlaces.Write(PathOf(file), there, File.GetLastWriteTimeUtc(path), replace: true);
                 break;
             }
             // A short name has a date already.
             file.Name = own is not null ? $"{stem}_{number + 1}{parcel.Ending}" : $"{stem}_{time.GetLocalNow():yyMMdd}{(number > 1 ? $"_{number}" : "")}{parcel.Ending}";
         }
         Directory.CreateDirectory(folder);
-        SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written);
+        SetupPlaces.Write(Path.Combine(folder, file.Name), parcel.Content, parcel.Written, replace: file.Before.Length > 0);
         return file;
     }
 
@@ -261,12 +305,18 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         foreach (var file in batch.Files)
         {
             var path = Path.Combine(batch.Folder, file.Name);
-            if (SetupPlaces.Read(path) is not { } there) continue;
-            if (Parcel.PrintOf(there) != file.Print) stayed++;
-            else if (file.Before.Length > 0 && SetupPlaces.Read(PathOf(file)) is { } old) SetupPlaces.Write(path, old, File.GetLastWriteTimeUtc(PathOf(file)));
+            if (book.Placed.SkipWhile(other => other != batch).Skip(1).Where(other => other.Folder == batch.Folder).SelectMany(other => other.Files).FirstOrDefault(other => other.Name == file.Name && other.Before.Length > 0) is { } newer)
+            {
+                // A newer version of ours has its place. When that goes too, this one must not come back.
+                newer.Before = file.Before;
+                continue;
+            }
+            if (!File.Exists(path)) continue;
+            if (SetupPlaces.Read(path) is not { } there || Parcel.PrintOf(there) != file.Print) stayed++;
+            else if (file.Before.Length > 0 && SetupPlaces.Read(PathOf(file)) is { } old) SetupPlaces.Write(path, old, File.GetLastWriteTimeUtc(PathOf(file)), replace: true);
             else SafeFile.Patiently(() => File.Delete(path));
         }
-        if (batch.MadeFolder && Directory.Exists(batch.Folder) && !Directory.EnumerateFileSystemEntries(batch.Folder).Any()) Directory.Delete(batch.Folder);
+        if (batch.MadeFolder) SetupPlaces.DeleteEmpty(batch.Folder);
         foreach (var word in batch.Learned) _ = book.CarWords.Remove(word) | book.TrackWords.Remove(word);
         book.Placed.Remove(batch);
         return stayed;
@@ -277,31 +327,43 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     private void Ask(Item item, string addOn)
     {
         var (parcel, car, track) = (item.Parcel, item.Car, item.Track?.Code ?? "");
-        var batch = book.Waiting.FindLast(other => Now - other.At < Together && (other.Bundle, other.Car, other.Track, other.CarWord, other.TrackWord, other.Lmu, other.AddOn) == (parcel.Bundle, car, track, item.CarWord, item.TrackWord, parcel.IsLmu, addOn));
-        var isTwice = false;
-        for (var i = 0; i < batch?.Files.Count; i++)
-        {
-            if (batch.Files[i] != parcel.Name || SetupPlaces.Read(PathOf(batch, i)) is not { } known) continue;
-            // The same file, clicked once more.
-            if (Parcel.PrintOf(known) == parcel.Print) return;
-            isTwice = true;
-        }
-        if (batch is null || isTwice)
-        {
-            batch = new WaitingBatch { Id = ++book.LastId, Shop = item.Shop, AddOn = addOn, Bundle = parcel.Bundle, Lmu = parcel.IsLmu, Car = car, Track = track, Cars = [.. item.Cars], CarWord = item.CarWord, TrackWord = item.TrackWord };
-            if (item.IsClear) batch.Missing = MissingOf(item);
-            book.Waiting.Add(batch);
-        }
-        batch.At = Now;
+        // The same file, clicked once more: the question is there already.
+        if (book.Waiting.Exists(other => other.Files.IndexOf(parcel.Name) is >= 0 and var at && SetupPlaces.Read(PathOf(other, at)) is { } known && Parcel.PrintOf(known) == parcel.Print)) return;
+        var batch = book.Waiting.FindLast(other => Now - other.At < Together && !other.Files.Contains(parcel.Name) && (other.Bundle, other.Car, other.Track, other.CarWord, other.TrackWord, other.Lmu, other.AddOn) == (parcel.Bundle, car, track, item.CarWord, item.TrackWord, parcel.IsLmu, addOn))
+            ?? new WaitingBatch
+            {
+                Id = ++book.LastId, Shop = item.Shop, AddOn = addOn, Bundle = parcel.Bundle, Lmu = parcel.IsLmu, Car = car, Track = track, Cars = [.. item.Cars], Tracks = [.. item.Tracks.Select(one => one.Code)],
+                CarWord = item.CarWord, TrackWord = item.TrackWord, Missing = item.IsClear ? MissingOf(item) : "",
+            };
+        Directory.CreateDirectory(RoomOf(batch));
+        SetupPlaces.Write(PathOf(batch, batch.Files.Count, parcel.Name), parcel.Content, parcel.Written, replace: true);
+        // Only what lies there is a question.
+        if (!book.Waiting.Contains(batch)) book.Waiting.Add(batch);
         batch.Files.Add(parcel.Name);
-        var path = PathOf(batch, batch.Files.Count - 1);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        SetupPlaces.Write(path, parcel.Content, parcel.Written);
+        batch.At = Now;
     }
 
     private string RoomOf(WaitingBatch batch) => Path.Combine(store, "waiting", batch.Id.ToString());
 
-    private string PathOf(WaitingBatch batch, int file) => Path.Combine(RoomOf(batch), $"{file} {batch.Files[file]}");
+    private string PathOf(WaitingBatch batch, int file, string? name = null) => Path.Combine(RoomOf(batch), $"{file} {name ?? batch.Files[file]}");
+
+    /// <summary>The files of a question with what is known about them.</summary>
+    private List<Item> ItemsOf(WaitingBatch batch)
+    {
+        var items = new List<Item>();
+        for (var i = 0; i < batch.Files.Count; i++)
+        {
+            if (SetupPlaces.Read(PathOf(batch, i)) is not { } content) continue;
+            var parcel = new Parcel(batch.Files[i], content, [], batch.Shop, batch.Bundle, File.GetLastWriteTimeUtc(PathOf(batch, i)));
+            var facts = NameFacts.Of(SetupName.StemOf(parcel.Name), batch.Shop, downloaded: Today);
+            items.Add(new Item(parcel, batch.Shop)
+            {
+                Car = batch.Lmu ? parcel.Inside()?.Car ?? "" : batch.Car, Track = batch.Track.Length > 0 ? TrackOf(batch.Track) : null, Cars = batch.Cars, Tracks = [.. batch.Tracks.Select(TrackOf)],
+                Setup = facts.Setup, Beside = facts.Beside,
+            });
+        }
+        return items;
+    }
 
     /// <summary>The driver has said where the files of a question belong.</summary>
     /// <param name="car">Folder of the car. Not asked when it is known already.</param>
@@ -309,24 +371,18 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     public SortResult Answer(long id, string car, string track)
     {
         if (book.Waiting.Find(batch => batch.Id == id) is not { } batch) return SortResult.Nothing;
-        var result = PutWaiting(batch, batch.Car.Length > 0 ? batch.Car : car, TrackOf(batch.Track.Length > 0 ? batch.Track : track));
+        var result = PutWaiting(batch, ItemsOf(batch).Select(item => item with { Car = item.Car.Length > 0 ? item.Car : car, Track = item.Track ?? TrackOf(track) }));
         if (result.Failed || result.Asked > 0) return result;
         var learned = new List<string>();
-        if (batch.Car.Length == 0) Learn(book.CarWords, batch.Shop, batch.CarWord, car, learned);
-        if (batch.Track.Length == 0) Learn(book.TrackWords, batch.Shop, batch.TrackWord, track, learned);
+        // "Thrustmaster" is a race that is on another track next week: a word that nobody knows is only learned when it can stand for the name.
+        if (batch.Car.Length == 0 && (batch.Cars.Count > 0 || NameWords.CanStandFor(batch.CarWord, NameOf(car)))) Learn(book.CarWords, batch.Shop, batch.CarWord, car, learned);
+        if (batch.Track.Length == 0 && (batch.Tracks.Count > 0 || NameWords.CanStandFor(batch.TrackWord, TrackOf(track).Name))) Learn(book.TrackWords, batch.Shop, batch.TrackWord, track, learned);
         foreach (var placed in result.Placed) placed.Learned.AddRange(learned);
         return result;
     }
 
-    private SortResult PutWaiting(WaitingBatch batch, string car, SetupTrack track)
+    private SortResult PutWaiting(WaitingBatch batch, IEnumerable<Item> items)
     {
-        var items = new List<Item>();
-        for (var i = 0; i < batch.Files.Count; i++)
-        {
-            if (SetupPlaces.Read(PathOf(batch, i)) is not { } content) continue;
-            var parcel = new Parcel(batch.Files[i], content, [], batch.Shop, "", File.GetLastWriteTimeUtc(PathOf(batch, i)));
-            items.Add(new Item(parcel, batch.Shop) { Car = batch.Lmu ? parcel.Inside()?.Car ?? "" : car, Track = track, Setup = NameFacts.Of(SetupName.StemOf(parcel.Name), batch.Shop, downloaded: Today).Setup });
-        }
         var (result, homeless) = PutAll(items, batch.AddOn);
         if (!result.Failed && homeless.Count == 0) Leave(batch.Id);
         return result with { Asked = homeless.Count };
@@ -346,7 +402,13 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     {
         if (book.Waiting.Find(batch => batch.Id == id) is not { } batch) return;
         book.Waiting.Remove(batch);
-        if (Directory.Exists(RoomOf(batch))) SafeFile.Patiently(() => Directory.Delete(RoomOf(batch), recursive: true));
+        if (Directory.Exists(RoomOf(batch))) Attempt(() => SafeFile.Patiently(() => Directory.Delete(RoomOf(batch), recursive: true)));
+    }
+
+    /// <summary>He does not want to answer any question. What only waits for a folder of the game goes on waiting.</summary>
+    public void LeaveAll()
+    {
+        foreach (var batch in book.Waiting.Where(batch => batch.Missing.Length == 0).ToArray()) Leave(batch.Id);
     }
 
     /// <summary>
@@ -359,13 +421,11 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         foreach (var batch in book.Waiting.ToArray())
         {
             if (Now - batch.At > LongestWait) Leave(batch.Id);
-            else if (batch.Missing.Length > 0) placed.AddRange(PutWaiting(batch, batch.Car, TrackOf(batch.Track)).Placed);
+            else if (batch.Missing.Length > 0) placed.AddRange(PutWaiting(batch, ItemsOf(batch)).Placed);
             else if (batch.Bundle.Length > 0 && batch.AddOn.Length == 0 && Now - batch.At < Together)
             {
-                // All files of one question know the same, so the first one speaks for them.
-                var items = batch.Files.Select((name, i) => SetupPlaces.Read(PathOf(batch, i)) is { } content ? new Item(new Parcel(name, content, [], batch.Shop, batch.Bundle, default), batch.Shop) { Car = batch.Car, Track = batch.Track.Length > 0 ? TrackOf(batch.Track) : null, Cars = batch.Cars } : null).OfType<Item>().ToList();
-                var known = items.Select(item => FromNeighbours(item, [])).ToList();
-                if (known.Count > 0 && known.TrueForAll(item => item.IsClear)) placed.AddRange(PutWaiting(batch, known[0].Car, known[0].Track!).Placed);
+                var known = ItemsOf(batch).Select(item => FromNeighbours(item, [])).ToList();
+                if (known.Count > 0 && known.TrueForAll(item => item.IsClear)) placed.AddRange(PutWaiting(batch, known).Placed);
             }
         }
         return placed;

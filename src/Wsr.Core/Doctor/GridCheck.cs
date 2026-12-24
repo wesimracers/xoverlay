@@ -25,8 +25,8 @@ public sealed class GridCheck(IKnowledge knowledge)
         [
             fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null,
             Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: fuel.Margin < 0),
-            // In a series with a fixed setup nobody can choose.
-            race.Info.Setup is { } setup && !race.Info.Rules.FixedSetup ? Checks.SetupOnCar(SetupName.Of(setup.Name), race.Frame.Weather) : null,
+            // In a series with a fixed setup nobody can choose. And who has changed it in the garage, for the tank of a race perhaps, knows what is on his car.
+            race.Info.Setup is { } setup && !race.Info.Rules.FixedSetup && !race.Info.PlayerCar.SetupModified ? Checks.SetupOnCar(SetupName.Of(setup.Name), race.Frame.Weather) : null,
         ];
     }
 

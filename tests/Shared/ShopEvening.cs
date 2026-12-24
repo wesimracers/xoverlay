@@ -88,11 +88,11 @@ internal static class ShopEvening
         foreach (var item in Items) stage.Download(item.Name, item.Content, item.Page);
         Directory.Delete(stage.Own, recursive: true);
         var settings = new SettingsStore(folder);
-        (settings.Master.General.FirstRunDone, settings.Master.Shops) = (true, new ShopSettings { SortDownloads = true, Mine = ["vrs", "go"] });
+        (settings.Master.General.FirstRunDone, settings.Master.Shops) = (true, new ShopSettings { Mine = ["vrs", "go"] });
         settings.Commit();
         settings.Flush();
         // Otherwise all of it is old.
-        new SorterBook { Seen = [] }.Save(folder);
+        new SorterBook { Wish = SortWish.Yes, Seen = [], SeenIn = stage.Downloads }.Save(folder);
     }
 
     private static Item One(string name, string page, string folder = "") => new(name, Setup(name), page, folder.Length > 0 ? [$"{folder}/{name}"] : []);

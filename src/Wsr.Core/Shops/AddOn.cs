@@ -15,7 +15,7 @@ public sealed record AddOn
     /// <summary>Version of what an add-on and the app say to each other.</summary>
     public const int Interface = 1;
     public const string FileName = "shop.json", NotesName = "files.json";
-    private const int MostFiles = 20_000, MostMinutes = 60;
+    private const int MostFiles = 20_000, MostMinutes = 60, LongestText = 120;
     private const long MostBytes = 1L << 30;
 
     /// <summary>The name of its folder.</summary>
@@ -66,8 +66,11 @@ public sealed record AddOn
     {
         if (json.ValueKind != JsonValueKind.Object) return this with { Problem = $"{FileName} must begin with {{ and end with }}." };
         if (Number("interface") is not Interface) return this with { Problem = $"{FileName} needs \"interface\": {Interface}. Another number is for another version of wesimracers." };
-        var addOn = this with { Name = Clean(Text("name")) is { Length: > 0 } name ? name : Id, Address = Text("address"), Start = Text("start"), NeedsLogin = json.TryGetProperty("login", out var login) && login.ValueKind == JsonValueKind.True };
-        if (!Uri.TryCreate(addOn.Address, UriKind.Absolute, out var address) || address.Scheme is not "https") return addOn with { Problem = "\"address\" must be the web page of the shop, beginning with https://." };
+        var addOn = this with { Name = Clean(Text("name")) is { Length: > 0 } name ? name : Id, Address = Clean(Text("address"), LongestText), Start = Clean(Text("start"), LongestText), NeedsLogin = json.TryGetProperty("login", out var login) && login.ValueKind == JsonValueKind.True };
+        // "https://vrs.racing@example.com" is not the page of VRS.
+        if (!Uri.TryCreate(addOn.Address, UriKind.Absolute, out var address) || address.Scheme is not "https" || address.UserInfo.Length > 0) return addOn with { Problem = "\"address\" must be the web page of the shop, beginning with https://." };
+        // The driver reads this name before he allows it. And what stands behind a colon is hidden in another file, where no check would find it.
+        if (addOn.Start != Text("start") || !addOn.Start.All(letter => char.IsLetterOrDigit(letter) || " -_.()/\\".Contains(letter))) return addOn with { Problem = "\"start\" must be a plain file name: letters, digits, spaces and - _ . ( )." };
         if (addOn.Runs.Length == 0) return addOn with { Problem = "\"start\" must name a file that ends with .ps1, .py, .js, .mjs or .exe." };
         var start = Path.GetFullPath(Path.Combine(Folder, addOn.Start));
         if (Path.IsPathRooted(addOn.Start) || !start.StartsWith(Path.GetFullPath(Folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(start)) return addOn with { Problem = "The file named in \"start\" is not in this folder." };
@@ -84,7 +87,7 @@ public sealed record AddOn
     }
 
     /// <summary>What somebody else has written, for one line of ours.</summary>
-    internal static string Clean(string text, int longest = 40) => string.Concat(text.Where(letter => !char.IsControl(letter) && !char.IsSurrogate(letter)).Take(longest)).Trim();
+    internal static string Clean(string text, int longest = 40) => (Parcel.Visible(text) is var line && line.Length > longest ? line[..longest] : line).Trim();
 
     private AddOn WithPrint()
     {
@@ -160,23 +163,31 @@ public sealed record AddOn
     }
 
     /// <summary>What it has left in its folder. Its files go the same way as downloads and are trusted as little.</summary>
-    internal static List<Parcel> Results(string work, string id, string address)
+    /// <param name="isCut">It has brought more than could be read.</param>
+    internal static List<Parcel> Results(string work, string id, string address, out bool isCut)
     {
-        const int most = 1000, deepest = 4;
+        const int deepest = 4;
         var shop = SetupShops.OfAddress(address);
         var told = ReadNotes(Path.Combine(work, NotesName));
         var parcels = new List<Parcel>();
-        foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = deepest, AttributesToSkip = FileAttributes.ReparsePoint }).Take(most))
+        isCut = false;
+        foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = deepest, AttributesToSkip = FileAttributes.ReparsePoint }).Where(file => Parcel.IsWanted(file.Name) || Parcel.IsZip(file.Name)))
         {
+            if (parcels.Count >= Parcel.MostFiles || parcels.Sum(parcel => (long)parcel.Content.Length) > Parcel.LargestSum)
+            {
+                isCut = true;
+                break;
+            }
             var way = Path.GetRelativePath(work, file.FullName).Split('/', '\\');
             var note = told.GetValueOrDefault(string.Join('/', way).ToLowerInvariant());
-            if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (Parcel.IsZip(file.Name))
             {
                 using var zip = file.OpenRead();
-                parcels.AddRange(DownloadBox.Unpack(zip, Path.GetFileNameWithoutExtension(note?.Name is { Length: > 0 } called ? called : file.Name), shop).Select(parcel => parcel with { Car = note?.Car ?? "", Track = note?.Track ?? "" }));
+                parcels.AddRange(DownloadBox.Unpack(zip, Path.GetFileNameWithoutExtension(note?.Name is { Length: > 0 } called ? called : file.Name), shop, out var isPart).Select(parcel => parcel with { Car = note?.Car ?? "", Track = note?.Track ?? "" }));
+                isCut |= isPart;
                 continue;
             }
-            if (!Parcel.IsWanted(file.Name) || SetupPlaces.Read(file.FullName) is not { } content) continue;
+            if (SetupPlaces.Read(file.FullName) is not { } content) continue;
             var name = Parcel.CleanName(note?.Name is { Length: > 0 } better && Parcel.IsWanted(better) ? better : file.Name, fromBrowser: false);
             if (name.Length == 0 || !name.EndsWith(file.Extension, StringComparison.OrdinalIgnoreCase)) continue;
             // What lies in one of its folders belongs together.
@@ -196,9 +207,9 @@ public sealed record AddOn
             if (!File.Exists(path) || new FileInfo(path).Length > Parcel.LargestFile) return notes;
             // As text, because PowerShell writes it in several ways.
             using var json = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            if (json.RootElement.ValueKind == JsonValueKind.Array)
-                foreach (var entry in json.RootElement.EnumerateArray())
-                    if (entry.ValueKind == JsonValueKind.Object && Text(entry, "file") is { Length: > 0 } file) notes[file.Replace('\\', '/').ToLowerInvariant()] = new Note(Text(entry, "car"), Text(entry, "track"), Text(entry, "name"), SetupIn(entry));
+            // And a list with one entry it writes without the brackets.
+            foreach (var entry in json.RootElement.ValueKind == JsonValueKind.Array ? json.RootElement.EnumerateArray() : (IEnumerable<JsonElement>)[json.RootElement])
+                if (entry.ValueKind == JsonValueKind.Object && Text(entry, "file") is { Length: > 0 } file) notes[file.Replace('\\', '/').ToLowerInvariant()] = new Note(Text(entry, "car"), Text(entry, "track"), Text(entry, "name"), SetupIn(entry));
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -206,7 +217,7 @@ public sealed record AddOn
         }
         return notes;
 
-        static string Text(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Clean(value.GetString()!, 120) : "";
+        static string Text(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Clean(value.GetString()!, LongestText) : "";
 
         static bool Yes(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 

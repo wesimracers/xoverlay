@@ -10,7 +10,7 @@ public static class SetupCars
     /// <summary>Words of cars that say nothing without another one: classes, series, ordinary words, and "RAM", which is also Road America.</summary>
     private static readonly FrozenSet<string> Ordinary = ("gt gte gt1 gt2 gt3 gt4 gtp gto lmp1 lmp2 lmp3 lmh lmdh tcr dp cup series racing racecar racer challenge classic academy limited global super pro sprint stock car street late model " +
         "mini truck trucks tour modified legends next gen gen2 gen3 spec track mission performance national nationwide winged non outlaw micro midget dirt road off oil lucas big block silver crown cross formula lights prototype " +
-        "rookie coupe evo hybrid type skip barber indy daytona grand prix outdoors gander euro eagle panther casino conqueror cutlass ram ray r8 v8 v8gp c1 t3").Split(' ').ToFrozenSet();
+        "rookie coupe evo hybrid type indy daytona grand prix outdoors gander euro eagle panther casino conqueror cutlass ram ray r8 v8 v8gp c1 t3").Split(' ').ToFrozenSet();
 
     private static readonly FrozenDictionary<string, Known> Table = NameWords.Table("setup-cars.txt").Select(line => new Known(line[0], line[1], line.Length > 2 ? line[2] : "")).ToFrozenDictionary(car => car.Folder, StringComparer.OrdinalIgnoreCase);
 

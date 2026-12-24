@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
@@ -23,6 +24,7 @@ public interface IAddOnRunner
 public sealed partial class ShopDesk
 {
     private const int MostLines = 200, LongestLine = 300;
+    private const string TooMuch = "A part of it was too much for one time, or damaged.";
     /// <summary>Seconds without a game before one is started: between two races nobody wants a browser in the background. And seconds between two questions whether a game runs, as long as no add-on does.</summary>
     private const double Quiet = 120, Patience = 5;
     private static readonly TimeSpan TryAgain = TimeSpan.FromHours(2), Days = TimeSpan.FromDays(2);
@@ -37,8 +39,8 @@ public sealed partial class ShopDesk
         public string Id => id;
         public CancellationTokenSource Stop { get; } = new();
         public List<string> Said { get; } = [];
-        /// <summary>A game has started: it did nothing wrong and gets another chance.</summary>
-        public volatile bool IsInTheWay;
+        /// <summary>Why it had to stop, when that was not the driver's wish: then it did nothing wrong and gets another chance.</summary>
+        public volatile string? Obstacle;
     }
 
     private volatile Running? _running;
@@ -57,13 +59,17 @@ public sealed partial class ShopDesk
         else if (double.IsNaN(_quietSince)) _quietSince = Clock;
         if (_running is { } running)
         {
-            if (!gameRuns || running.IsInTheWay) return;
-            running.IsInTheWay = true;
-            running.Stop.Cancel();
+            if (gameRuns) Hinder(running, "a game has started");
             return;
         }
         if (gameRuns || !(Clock - _quietSince > Quiet)) return;
         if (_view.AddOns.FirstOrDefault(IsDue) is { } next) Fetch(next.AddOn.Id);
+    }
+
+    private static void Hinder(Running running, string obstacle)
+    {
+        running.Obstacle ??= obstacle;
+        running.Stop.Cancel();
     }
 
     internal FetchTime TimeOf(AddOn addOn) => _settings.Fetch.GetValueOrDefault(addOn.Id) ?? new FetchTime { Day = addOn.Day, Hour = addOn.Hour };
@@ -75,13 +81,14 @@ public sealed partial class ShopDesk
         var now = _time.GetLocalNow();
         var due = AddOn.LastDue(when.Day, when.Hour, now);
         // After a failure, without internet for example, it is tried again for two days.
-        return one.Started < due || (!one.WentWell && now - one.Started > TryAgain && now - due < Days);
+        return one.Started < due || (!one.IsDone && now - one.Started > TryAgain && now - due < Days);
     }
 
-    /// <summary>The page is open: a folder that he has just put there is read. Looking costs next to nothing, reading all files of them again would not.</summary>
+    /// <summary>The page is open: a folder that he has just put there is read, and he sees what the one that runs has printed. Looking costs next to nothing, reading all files of them again would not.</summary>
     internal void LookForNewAddOns() => _worker.Run(() =>
     {
         if (StateOfFolders() != _foldersRead) Do(ReadAddOns);
+        else if (_running is not null) Publish();
     });
 
     private string StateOfFolders()
@@ -128,12 +135,14 @@ public sealed partial class ShopDesk
         Save();
     });
 
+    /// <summary>Whom he does not trust any more keeps no login either.</summary>
     internal void Forbid(string id)
     {
         if (_running is { } running && running.Id == id) running.Stop.Cancel();
         Do(() =>
         {
             NoteOf(id).Allowed = "";
+            WriteLogin(id, null, null);
             Save();
         });
     }
@@ -183,7 +192,7 @@ public sealed partial class ShopDesk
     {
         var work = Path.Combine(_own, "shops-work");
         var note = NoteOf(addOn.Id);
-        (note.Started, note.WentWell) = (_time.GetLocalNow(), false);
+        (note.Started, note.IsDone) = (_time.GetLocalNow(), false);
         AddOnEnd end;
         try
         {
@@ -191,7 +200,8 @@ public sealed partial class ShopDesk
         }
         catch (OperationCanceledException)
         {
-            end = new AddOnEnd(-1, running.IsInTheWay ? $"It was stopped, because a game has started.{(TimeOf(addOn).On ? " It goes on later." : "")}" : "You have stopped it.");
+            end = new AddOnEnd(-1, running.Obstacle is { } obstacle ? $"It was stopped, because {obstacle}.{(TimeOf(addOn).On ? " It goes on later." : "")}" : "You have stopped it.");
+            note.IsDone = running.Obstacle is null;
         }
         catch (Exception error)
         {
@@ -214,11 +224,12 @@ public sealed partial class ShopDesk
         Empty(work);
         Directory.CreateDirectory(work);
         var input = AddOn.Input(RaceWeek.ToPrepare(_time.GetUtcNow()), work, _places.Cars().Where(car => car.IsUsed).Select(car => (car.Folder, _sorter.NameOf(car.Folder))), Driven().Select(SetupTracks.In).OfType<SetupTrack>().Distinct(), login);
+        var secrets = login is var (name, password) ? FormsOf(name, password) : [];
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(addOn.Minutes), _time);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, stop);
         try
         {
-            return await _runner.RunAsync(addOn, work, input, line => hear(WithoutLogin(line, login)), both.Token).ConfigureAwait(false);
+            return await _runner.RunAsync(addOn, work, input, line => hear(secrets.Aggregate(line, (rest, secret) => rest.Replace(secret, "***", StringComparison.OrdinalIgnoreCase))), both.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested)
         {
@@ -247,9 +258,10 @@ public sealed partial class ShopDesk
         if (end.Code != 0) say(end.Problem.Length > 0 ? end.Problem : $"It has ended with code {end.Code}, so it did not work.");
         else
         {
-            foreach (var other in new DirectoryInfo(work).EnumerateFiles().Where(file => !Parcel.IsWanted(file.Name) && file.Extension != ".zip" && file.Name != AddOn.NotesName)) say($"{other.Name}: ignored, because it is no setup, no lap file and no zip.");
-            var parcels = AddOn.Results(work, addOn.Id, addOn.Address);
+            foreach (var other in new DirectoryInfo(work).EnumerateFiles().Where(file => !Parcel.IsWanted(file.Name) && !Parcel.IsZip(file.Name) && file.Name != AddOn.NotesName)) say($"{other.Name}: ignored, because it is no setup, no lap file and no zip.");
+            var parcels = AddOn.Results(work, addOn.Id, addOn.Address, out var isCut);
             foreach (var line in _sorter.Preview(parcels)) say(line);
+            if (isCut) say(TooMuch);
             say(parcels.Count == 0 ? "It has brought nothing." : $"{Count(parcels.Count, "file")}. Nothing was put in place, this was only a try.");
         }
         Empty(work);
@@ -259,7 +271,7 @@ public sealed partial class ShopDesk
     private void Finish(AddOn addOn, AddOnNote note, Running running, string work, AddOnEnd end)
     {
         // With the next quiet moment it is due again.
-        if (running.IsInTheWay) note.Started = default;
+        if (running.Obstacle is not null) note.Started = default;
         note.Result = end.Problem;
         if (end is { Problem.Length: 0, Code: not 0 })
         {
@@ -271,12 +283,12 @@ public sealed partial class ShopDesk
         }
         else if (end.Problem.Length == 0)
         {
-            var result = _sorter.Sort(AddOn.Results(work, addOn.Id, addOn.Address), addOn.Name);
+            var result = _sorter.Sort(AddOn.Results(work, addOn.Id, addOn.Address, out var isCut), addOn.Name);
             var files = result.Placed.Sum(batch => batch.Files.Count);
-            var parts = new[] { files > 0 ? $"{files} new in place" : "", result.AlreadyThere > 0 ? $"{result.AlreadyThere} there already" : "", result.Asked > 0 ? $"{result.Asked} wait for your answer" : "", result.Damaged.Count > 0 ? $"{result.Damaged.Count} damaged" : "" };
-            note.Result = parts.All(part => part.Length == 0) ? "It found nothing for this week." : $"{string.Join(", ", parts.Where(part => part.Length > 0))}.";
-            note.WentWell = !result.Failed;
-            Tell(result);
+            var parts = new[] { files > 0 ? $"{files} new in place" : "", result.AlreadyThere > 0 ? $"{result.AlreadyThere} there already" : "", result.Asked > 0 ? $"{result.Asked} wait for your answer" : "", result.Damaged > 0 ? $"{result.Damaged} damaged" : "" };
+            note.Result = parts.All(part => part.Length == 0) ? "It found nothing for this week." : $"{string.Join(", ", parts.Where(part => part.Length > 0))}.{(isCut ? $" {TooMuch}" : "")}";
+            note.IsDone = !result.Failed;
+            Take(result);
         }
         Save();
         try
@@ -303,14 +315,12 @@ public sealed partial class ShopDesk
         }
     }
 
-    /// <summary>Whatever a program writes about the login, it is not shown and not kept.</summary>
-    private static string WithoutLogin(string line, (string Name, string Password)? login)
+    /// <summary>Whatever a program writes about the login, it is not shown and not kept: not as it is, and not as it stands in an address, in JSON or in the head of a request.</summary>
+    private static List<string> FormsOf(string name, string password)
     {
         const int shortest = 3;
-        if (login is not var (name, password)) return line;
-        foreach (var secret in new[] { password, name }.Where(secret => secret.Length >= shortest))
-            foreach (var written in new[] { secret, Uri.EscapeDataString(secret), JavaScriptEncoder.Default.Encode(secret) }) line = line.Replace(written, "***", StringComparison.OrdinalIgnoreCase);
-        return line;
+        return [.. new[] { $"{name}:{password}", password, name }.Where(secret => secret.Length >= shortest).SelectMany(secret => (string[])
+            [secret, Uri.EscapeDataString(secret), Uri.EscapeDataString(secret).Replace("%20", "+", StringComparison.Ordinal), JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(secret), JavaScriptEncoder.Default.Encode(secret), Convert.ToBase64String(Encoding.UTF8.GetBytes(secret))]).Distinct()];
     }
 
     private IReadOnlyList<AddOnView> ViewOfAddOns() => [.. _addOns.Select(addOn =>
@@ -319,9 +329,12 @@ public sealed partial class ShopDesk
         IReadOnlyList<string> said = [];
         if (running is not null)
             lock (running.Said) said = [.. running.Said.TakeLast(6)];
-        return new AddOnView(addOn, addOn.Print.Length > 0 && note.Allowed == addOn.Print, note.Allowed.Length > 0, _secrets.Has($"shop:{addOn.Id}:password"), running is not null, note.WentWell, note.Result, note.Started, said);
+        return new AddOnView(addOn, addOn.Print.Length > 0 && note.Allowed == addOn.Print, note.Allowed.Length > 0, _secrets.Has($"shop:{addOn.Id}:password"), running is not null, note.IsDone, note.Result, note.Started, said);
     })];
 
     /// <summary>The app ends: nothing of a foreign program may be left.</summary>
-    public void Dispose() => _running?.Stop.Cancel();
+    public void Dispose()
+    {
+        if (_running is { } running) Hinder(running, "wesimracers was closed");
+    }
 }

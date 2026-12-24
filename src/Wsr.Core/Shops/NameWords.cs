@@ -7,10 +7,13 @@ namespace Wsr.Core.Shops;
 internal static class NameWords
 {
     /// <summary>One name that the cutting would take apart: before it, and after it.</summary>
-    private static readonly (string Written, string Word)[] Together = [("992.1", "9921"), ("992.2", "9922")], Again = [(" mx 5 ", " mx5 "), (" m hybrid ", " mhybrid ")];
+    private static readonly (string Written, string Word)[] Together = [("992.1", "9921"), ("992.2", "9922")], Again = [(" mx 5 ", " mx5 "), (" m hybrid ", " mhybrid "), (" skip barber ", " skipbarber ")];
+    /// <summary>No file on a disk has a longer name. The folders in a zip can, and each word more costs time.</summary>
+    private const int Longest = 150;
 
     public static string[] Of(string text)
     {
+        if (text.Length > Longest) text = text[..Longest];
         var plain = new StringBuilder(text.Length + 2);
         foreach (var letter in $" {text} ")
         {
@@ -27,6 +30,15 @@ internal static class NameWords
             if (!char.IsAsciiLetterOrDigit(plain[i])) plain[i] = ' ';
         foreach (var (written, word) in Again) plain.Replace(written, word);
         return plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>"hung" can stand for "Hungaroring" and "mgt4" for "BMW M4 GT4": its letters come in the same order there.</summary>
+    public static bool CanStandFor(string word, string name)
+    {
+        var (letters, at) = (string.Concat(Of(word)), 0);
+        foreach (var letter in string.Concat(Of(name)))
+            if (at < letters.Length && letter == letters[at]) at++;
+        return letters.Length > 0 && at == letters.Length;
     }
 
     /// <summary>The facts in one of our tables: one array of columns for each line.</summary>

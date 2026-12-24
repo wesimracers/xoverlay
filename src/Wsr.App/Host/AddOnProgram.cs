@@ -12,7 +12,8 @@ namespace Wsr.App.Host;
 /// </summary>
 internal sealed class AddOnProgram : IAddOnRunner
 {
-    private const int LongestLine = 2000;
+    /// <summary>Letters, and milliseconds for the last lines after the end: a program that got away before it was in the box may hold on to them.</summary>
+    private const int LongestLine = 2000, LongestGoodbye = 3000;
 
     public async Task<AddOnEnd> RunAsync(AddOn addOn, string work, byte[] input, Action<string> line, CancellationToken stop)
     {
@@ -40,17 +41,17 @@ internal sealed class AddOnProgram : IAddOnRunner
             using var box = new Job();
             process.Start();
             Put(process, box);
-            var reading = Task.WhenAll(ReadAsync(process.StandardOutput, Hear), ReadAsync(process.StandardError, Hear));
+            // Nobody waits for the giving: a program that never reads its input would let us wait with it, and no game could stop it.
+            var talking = Task.WhenAll(Task.Run(() => GiveAsync(process, input), CancellationToken.None), ReadAsync(process.StandardOutput, Hear), ReadAsync(process.StandardError, Hear));
             try
             {
-                await GiveAsync(process, input).ConfigureAwait(false);
                 await process.WaitForExitAsync(stop).ConfigureAwait(false);
             }
             finally
             {
                 // What it has started may still hold on to its output, and would let us wait for ever.
                 box.Dispose();
-                await reading.ConfigureAwait(false);
+                await Task.WhenAny(talking, Task.Delay(LongestGoodbye, CancellationToken.None)).ConfigureAwait(false);
             }
         }
         catch (Win32Exception)
@@ -72,9 +73,12 @@ internal sealed class AddOnProgram : IAddOnRunner
         {
             box.Add(process.Handle);
         }
-        catch (Win32Exception) when (process.HasExited)
+        catch (Win32Exception)
         {
-            // It was quicker than we are.
+            // It was quicker than we are. Otherwise nobody could stop it, so it does not run at all.
+            if (process.HasExited) return;
+            process.Kill();
+            throw;
         }
     }
 
@@ -85,7 +89,7 @@ internal sealed class AddOnProgram : IAddOnRunner
             await process.StandardInput.BaseStream.WriteAsync(input).ConfigureAwait(false);
             process.StandardInput.Close();
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or ObjectDisposedException)
         {
             // It has ended without reading it. Its exit code says more.
         }
@@ -95,14 +99,21 @@ internal sealed class AddOnProgram : IAddOnRunner
     private static async Task ReadAsync(StreamReader from, Action<string> line)
     {
         var (room, text) = (new char[1024], new StringBuilder());
-        for (int count; (count = await from.ReadAsync(room).ConfigureAwait(false)) > 0;)
-            foreach (var letter in room[..count])
-            {
-                if (letter != '\n' && text.Length < LongestLine) text.Append(letter);
-                if (letter != '\n' || text.Length == 0) continue;
-                line(text.ToString().TrimEnd());
-                text.Clear();
-            }
+        try
+        {
+            for (int count; (count = await from.ReadAsync(room).ConfigureAwait(false)) > 0;)
+                foreach (var letter in room[..count])
+                {
+                    if (letter != '\n' && text.Length < LongestLine) text.Append(letter);
+                    if (letter != '\n' || text.Length == 0) continue;
+                    line(text.ToString().TrimEnd());
+                    text.Clear();
+                }
+        }
+        catch (Exception error) when (error is IOException or ObjectDisposedException)
+        {
+            // Nobody waits for it any more.
+        }
         if (text.Length > 0) line(text.ToString().TrimEnd());
     }
 

@@ -32,8 +32,9 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
         foreach (var car in Empty) Directory.CreateDirectory(Path.Combine(Setups, car));
         foreach (var track in (string[])["Monza", "Lemans", "Circuit Of The Americas", "Silverstone", "Silverstone_International", "Silverstone_National", "Silverstonewec", "Daytonarc", "Showroom"]) Directory.CreateDirectory(Path.Combine(Lmu, track));
         Directory.CreateDirectory(Downloads);
-        Settings = new ShopSettings { SortDownloads = true };
+        Settings = new ShopSettings();
         Desk = Start();
+        Desk.Sort(SortWish.Yes);
         // What lay there before the app came is old.
         Pass(2);
     }
@@ -51,19 +52,22 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     public bool GameRuns { get; set; }
 
     /// <summary>The app is started once more: only what was written to the disk is known.</summary>
-    public ShopDesk Start()
+    /// <param name="downloads">Another folder than before.</param>
+    public ShopDesk Start(string? downloads = null)
     {
         Directory.CreateDirectory(Own);
-        var desk = new ShopDesk(Own, Setups, () => Lmu, Downloads, RunAtOnce.Instance, this, this, this) { Driven = () => ["Road America", "Autodromo Nazionale Monza"] };
+        var desk = new ShopDesk(Own, Setups, () => Lmu, downloads ?? Downloads, RunAtOnce.Instance, this, this, this) { Driven = () => ["Road America", "Autodromo Nazionale Monza"] };
         desk.Told += (title, text) => Told.Add($"{title}: {text}");
         desk.Apply(Settings);
         return Desk = desk;
     }
 
     /// <summary>The driver changes something on the page.</summary>
+    /// <param name="sort">Null = he was never asked.</param>
     public ShopStage Set(bool? sort = true, bool shortNames = false)
     {
-        Desk.Apply(Settings = new ShopSettings { SortDownloads = sort, ShortNames = shortNames });
+        Desk.Apply(Settings = new ShopSettings { ShortNames = shortNames });
+        Desk.Sort(sort switch { null => SortWish.NotAsked, true => SortWish.Yes, false => SortWish.No });
         return this;
     }
 
@@ -186,7 +190,7 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     public static ShopStage InUse(StandInApp app, string folder)
     {
         var stage = new ShopStage(folder) { Now = DateTimeOffset.UtcNow.AddMinutes(-20) };
-        app.Settings.Shops = new ShopSettings { SortDownloads = true, Mine = ["vrs", "go"] };
+        app.Settings.Shops = new ShopSettings { Mine = ["vrs", "go"] };
         foreach (var kind in (string[])["Q1", "R1", "R1_Full"]) stage.Download($"VRS_26S4AB_296GT3_RoadAmerica_{kind}.sto", Sto(kind.Length));
         stage.Pass(200).Download("GO3 720S LMGT3 MON Endu R02.svm", Svm("McLaren_720S_LMGT3_Evo"), Go).Pass(200);
         stage.Download("25S1W10-GnG-PCUP-Suzuka-Race.sto", Sto(7), Unknown).Download("25S1W10-GnG-PCUP-Suzuka-Q-Safe.sto", Sto(8), Unknown).Pass(200);

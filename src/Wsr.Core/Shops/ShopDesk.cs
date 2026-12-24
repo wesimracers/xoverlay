@@ -13,8 +13,10 @@ namespace Wsr.Core.Shops;
 /// </summary>
 public sealed partial class ShopDesk : IDisposable
 {
-    /// <summary>Seconds. A browser needs a moment to finish a file, and people click several.</summary>
-    private const double Settled = 3;
+    /// <summary>Seconds. A browser needs a moment to finish a file, and people click several: they are told once, when nothing more has come for a while.</summary>
+    private const double Settled = 3, Calm = 15;
+    /// <summary>Bytes of setups that are sorted in one go, when something has piled up over the years.</summary>
+    private const int MostAtOnce = 60 << 20;
     private readonly string _own;
     private readonly IWorker _worker;
     private readonly ISecretStore _secrets;
@@ -26,11 +28,16 @@ public sealed partial class ShopDesk : IDisposable
     private readonly DownloadBox _downloads;
     private volatile ShopView _view = ShopView.Empty;
     private volatile ShopSettings _settings = new();
+    private volatile SortWish _wish;
     private volatile string _problem = "";
     private volatile int _offered;
-    /// <summary>Steady seconds at which to look into the downloads, infinite = nothing has happened there.</summary>
-    private double _lookAt = double.PositiveInfinity;
+    /// <summary>Steady seconds at which to look into the downloads, and at which to tell what came of it. Infinite = nothing has happened.</summary>
+    private double _lookAt = double.PositiveInfinity, _tellAt = double.PositiveInfinity;
     private volatile bool _isLooking;
+    /// <summary>What he has not been told yet: what was put in place, how much lay there before, and from which question on. On the worker.</summary>
+    private readonly List<PlacedBatch> _news = [];
+    private int _thereBefore;
+    private long _toldUntil;
     private RaceInfo? _seen;
 
     /// <param name="own">The folder of this Windows user: what is remembered here is about his downloads.</param>
@@ -40,6 +47,7 @@ public sealed partial class ShopDesk : IDisposable
     {
         (_own, _worker, _secrets, _runner, _time) = (own, worker, secrets, runner, time ?? TimeProvider.System);
         _book = SorterBook.Load(own);
+        (_wish, _toldUntil) = (_book.Wish, _book.LastId);
         _places = new SetupPlaces(iRacing, lmu);
         _sorter = new SetupSorter(_book, _places, Path.Combine(own, "shops-files"), _time);
         _downloads = new DownloadBox(downloads, _book, _time);
@@ -54,7 +62,7 @@ public sealed partial class ShopDesk : IDisposable
     internal ShopView View => _view;
 
     /// <summary>Somebody has to look whether files arrive in the downloads.</summary>
-    public bool Watches => _settings.SortDownloads != false;
+    public bool Watches => _wish != SortWish.No;
 
     /// <summary>One sentence for the start page when there is something to say, else null. It names no setups and no cars: it also stands in problem reports.</summary>
     public (Health Health, string Text)? State => _view switch
@@ -73,13 +81,24 @@ public sealed partial class ShopDesk : IDisposable
     public void Apply(ShopSettings settings)
     {
         var isStart = _view == ShopView.Empty;
-        var before = _settings;
         _settings = settings;
         _sorter.ShortNames = settings.ShortNames;
-        if (settings.SortDownloads == false) _offered = 0;
-        // What has arrived while the app was closed, or while it was not wanted.
-        else if (double.IsPositiveInfinity(_lookAt) && (isStart || before.SortDownloads != settings.SortDownloads)) _lookAt = Clock;
+        // What has arrived while the app was closed.
+        if (isStart) _lookAt = Clock;
         Do(isStart ? ReadAddOns : () => { });
+    }
+
+    /// <summary>The driver says whether he wants his downloads sorted.</summary>
+    internal void Sort(SortWish wish)
+    {
+        _wish = wish;
+        // What has arrived while it was not wanted.
+        _lookAt = Clock;
+        Do(() =>
+        {
+            (_book.Wish, _book.Offered, _offered) = (wish, 0, 0);
+            Save();
+        });
     }
 
     /// <summary>Something has changed in the downloads. Any thread.</summary>
@@ -91,7 +110,13 @@ public sealed partial class ShopDesk : IDisposable
     public void Check(bool drives, Func<bool> gameRuns)
     {
         CheckAddOns(gameRuns);
-        if (drives || !Watches || _isLooking || Clock < Volatile.Read(ref _lookAt)) return;
+        if (drives) return;
+        if (Clock >= Volatile.Read(ref _tellAt))
+        {
+            _tellAt = double.PositiveInfinity;
+            _worker.Run(TellNews);
+        }
+        if (!Watches || _isLooking || Clock < Volatile.Read(ref _lookAt)) return;
         (_isLooking, _lookAt) = (true, double.PositiveInfinity);
         Do(LookIntoDownloads);
     }
@@ -147,25 +172,8 @@ public sealed partial class ShopDesk : IDisposable
     {
         try
         {
-            var (found, more) = _downloads.Look(inPortions: _settings.SortDownloads == true);
-            if (more) DownloadsChanged();
-            if (_settings.SortDownloads is null)
-            {
-                var before = _offered;
-                _offered = found.Sum(download => download.Parcels.Count);
-                foreach (var download in found.Where(download => download.Parcels.Count == 0)) _downloads.Done(download);
-                if (_offered > before && !more) Told?.Invoke("New setups", $"{Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
-                Save();
-                return;
-            }
-            _offered = 0;
-            var again = _sorter.LookAgain();
-            var result = _sorter.Sort([.. found.SelectMany(download => download.Parcels)]);
-            result = result with { Placed = [.. again.Concat(result.Placed).Distinct()] };
-            if (!result.Failed)
-                foreach (var download in found) _downloads.Done(download);
-            Save();
-            Tell(result);
+            if (_wish == SortWish.Yes) SortNew();
+            else CountNew();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -178,12 +186,76 @@ public sealed partial class ShopDesk : IDisposable
         }
     }
 
-    private void Tell(SortResult result)
+    /// <summary>He has not decided yet: he is told how many there are, and nothing is touched.</summary>
+    private void CountNew()
     {
-        _problem = result.Failed ? "Windows did not allow a setup to be put in place. It is tried again with the next download."
-            : result.Damaged.Count > 0 ? $"{Count(result.Damaged.Count, "download")} {(result.Damaged.Count == 1 ? "is" : "are")} damaged or no setup at all. Download {(result.Damaged.Count == 1 ? "it" : "them")} again." : "";
-        if (result.Placed.Count > 0) Told?.Invoke(result.Placed.Count == 1 ? "In place" : $"In place for {result.Placed.Count} cars and tracks", string.Join(" ", result.Placed.Take(2).Select(batch => ViewOf(batch).Sentence)));
-        else if (result.Asked > 0) Told?.Invoke("Which car and track?", $"{Count(result.Asked, "new file")} {(result.Asked == 1 ? "does" : "do")} not say where {(result.Asked == 1 ? "it belongs" : "they belong")}. Click here to answer.");
+        var offered = 0;
+        foreach (var download in _downloads.Look())
+            if (download.Parcels.Count == 0) _downloads.Done(download);
+            else offered += download.Parcels.Count;
+        _offered = offered;
+        if (_downloads.HasMore) DownloadsChanged();
+        else _book.Offered = Math.Min(_book.Offered, offered);
+        if (offered > _book.Offered) TellSoon();
+        Save();
+    }
+
+    private void SortNew()
+    {
+        var (found, bytes) = (new List<Download>(), 0L);
+        foreach (var download in _downloads.Look())
+        {
+            found.Add(download);
+            bytes += download.Parcels.Sum(parcel => (long)parcel.Content.Length);
+            if (bytes > MostAtOnce) break;
+        }
+        if (_downloads.HasMore || bytes > MostAtOnce) DownloadsChanged();
+        // Before the first start of a game there is no place for them, and they stay new until then.
+        if (_places.HasIRacing || _places.HasLmu)
+        {
+            var again = _sorter.LookAgain();
+            var result = _sorter.Sort([.. found.SelectMany(download => download.Parcels)]);
+            Take(result with { Placed = [.. again.Concat(result.Placed).Distinct()] }, isCut: found.Exists(download => download.IsCut));
+            if (!result.Failed)
+                foreach (var download in found) _downloads.Done(download);
+        }
+        Save();
+    }
+
+    /// <summary>Notes what the page and the driver have to hear about it.</summary>
+    /// <param name="isCut">A zip held more than could be read.</param>
+    private void Take(SortResult result, bool isCut = false)
+    {
+        _problem = result.Failed ? "Windows did not allow a setup to be put in place. It is tried again with the next download." : string.Join(' ', new[]
+        {
+            result.Damaged > 0 ? $"{Count(result.Damaged, "download")} {(result.Damaged == 1 ? "is" : "are")} damaged or no setup at all. Download {(result.Damaged == 1 ? "it" : "them")} again." : "",
+            isCut ? "A zip is damaged, locked with a password or too large, so not all of its setups are in place." : "",
+        }.Where(sentence => sentence.Length > 0));
+        _news.AddRange(result.Placed.Except(_news));
+        _thereBefore += result.AlreadyThere;
+        if (result.Placed.Count + result.AlreadyThere + result.Asked > 0) TellSoon();
+    }
+
+    private void TellSoon() => Volatile.Write(ref _tellAt, Clock + Calm);
+
+    /// <summary>One message for everything that has come in one visit to a shop.</summary>
+    private void TellNews()
+    {
+        // What he has undone meanwhile is none.
+        var placed = _news.Where(_book.Placed.Contains).Select(batch => ViewOf(batch).Sentence).ToList();
+        var questions = _book.Waiting.Where(batch => batch.Id > _toldUntil).ToList();
+        var asked = questions.Where(question => question.Missing.Length == 0).Sum(question => question.Files.Count);
+        var missing = questions.Find(question => question.Missing.Length > 0)?.Missing ?? "";
+        if (_offered > _book.Offered) Told?.Invoke("New setups", $"{Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
+        else if (asked > 0) Told?.Invoke("Which car and track?", $"{Count(asked, "new file")} {(asked == 1 ? "does" : "do")} not say where {(asked == 1 ? "it belongs" : "they belong")}. Click here to answer.{(placed.Count > 0 ? $" {placed[0]}" : "")}");
+        else if (placed.Count > 0) Told?.Invoke(placed.Count == 1 ? "In place" : $"In place for {placed.Count} cars and tracks", string.Join(' ', placed.Take(2)));
+        else if (missing.Length > 0) Told?.Invoke("Waiting for the game", missing);
+        else if (_thereBefore > 0) Told?.Invoke("There already", $"{Count(_thereBefore, "file")} {(_thereBefore == 1 ? "lies in its folder" : "lie in their folders")} already.");
+        (_thereBefore, _toldUntil) = (0, _book.LastId);
+        _news.Clear();
+        if (_book.Offered == _offered) return;
+        _book.Offered = _offered;
+        Save();
     }
 
     // ---- what the pages ask for, on the window thread ----
@@ -191,10 +263,13 @@ public sealed partial class ShopDesk : IDisposable
     /// <summary>He wants to see the part for shops when the page Setup is drawn the next time.</summary>
     public bool OpensPage { get; set; }
 
+    /// <summary>Whether he wants his downloads sorted.</summary>
+    internal SortWish Wish => _wish;
+
     /// <summary>The page was opened: what lies in the folders may have changed.</summary>
     internal void Look()
     {
-        if (Watches) _lookAt = Math.Min(_lookAt, Clock);
+        _lookAt = Math.Min(_lookAt, Clock);
         Do(ReadAddOns);
     }
 
@@ -205,12 +280,12 @@ public sealed partial class ShopDesk : IDisposable
         Do(_downloads.Forget);
     }
 
+    /// <summary>He sees on the page where they go, so nobody has to tell him.</summary>
     internal void Answer(long id, string car, string track) => Do(() =>
     {
         var result = _sorter.Answer(id, car, track);
+        _problem = result.Failed ? "Windows did not allow that. Is the disk full?" : result.Asked > 0 ? "That folder is a link to another place, so nothing is put there." : "";
         Save();
-        if (result.Failed) Tell(result);
-        else if (result.Asked > 0) _problem = "That folder is a link to another place, so nothing is put there.";
     });
 
     internal void Leave(long id) => Do(() =>
@@ -219,12 +294,18 @@ public sealed partial class ShopDesk : IDisposable
         Save();
     });
 
+    internal void LeaveAll() => Do(() =>
+    {
+        _sorter.LeaveAll();
+        Save();
+    });
+
     internal void TakeBack(long id) => Do(() =>
     {
         try
         {
             var stayed = _sorter.TakeBack(id);
-            _problem = stayed > 0 ? $"{Count(stayed, "file")} stayed, because you have changed {(stayed == 1 ? "it" : "them")} since." : "";
+            _problem = stayed > 0 ? $"{Count(stayed, "file")} stayed: you have changed {(stayed == 1 ? "it" : "them")} since, or Windows cannot open {(stayed == 1 ? "it" : "them")}." : "";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -301,8 +382,8 @@ public sealed partial class ShopDesk : IDisposable
         return [.. _book.Waiting.AsEnumerable().Reverse().Select(batch =>
         {
             IReadOnlyList<Candidate> cars = batch.Lmu || batch.Car.Length > 0 ? [] : [.. used.Select(car => new Candidate(car.Folder, _sorter.NameOf(car.Folder), batch.Cars.Count > 0 ? batch.Cars.Contains(car.Folder) : car.IsUsed)).OrderBy(car => !car.IsLikely).ThenBy(car => car.Name, StringComparer.OrdinalIgnoreCase)];
-            var places = batch.Track.Length > 0 ? [] : batch.Lmu ? [.. tracks.Where(track => inLmu.Any(known => known.Code == track.Id)).Select(track => track with { IsLikely = true })] : tracks;
-            return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu ? NameOf(true, batch.Car) : batch.Car.Length > 0 ? NameOf(false, batch.Car) : "", cars, SetupTracks.ByCode(batch.Track)?.Name ?? batch.Track, places, batch.Missing);
+            IReadOnlyList<Candidate> places = batch.Track.Length > 0 ? [] : [.. tracks.Where(track => !batch.Lmu || inLmu.Any(known => known.Code == track.Id)).Select(track => track with { IsLikely = batch.Tracks.Count > 0 ? batch.Tracks.Contains(track.Id) : batch.Lmu || track.IsLikely }).OrderBy(track => !track.IsLikely)];
+            return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu ? NameOf(true, batch.Car) : batch.Car.Length > 0 ? NameOf(false, batch.Car) : "", cars, SetupTracks.OfCode(batch.Track)?.Name ?? batch.Track, places, batch.Missing);
         })];
     }
 

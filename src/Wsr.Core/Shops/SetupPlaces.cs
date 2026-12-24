@@ -23,6 +23,9 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
     /// <summary>The folder of a car as it is written on the disk. Null when iRacing has not made it yet, or when it leads somewhere else.</summary>
     public DirectoryInfo? CarFolder(string car) => HasIRacing ? Folders(iRacing).FirstOrDefault(folder => folder.Name.Equals(car, StringComparison.OrdinalIgnoreCase)) : null;
 
+    /// <summary>The folder of a car leads somewhere else.</summary>
+    public bool IsElsewhere(string car) => new DirectoryInfo(Path.Combine(iRacing, car)) is { Exists: true, LinkTarget: not null };
+
     /// <summary>
     /// The folder for a track. One that is there already wins: by its code first, then by a name that says only this track, then
     /// a short code of the driver's own in which laps of this track lie. The one written to last when there are several.
@@ -72,14 +75,27 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
         }
     }
 
-    /// <summary>Beside its place first and then in one step, so that no game ever sees half a file.</summary>
-    public static void Write(string path, byte[] content, DateTime written)
+    /// <summary>Beside its place first and then in one step, so that no game ever sees half a file. When the disk refuses, nothing stays behind.</summary>
+    /// <param name="replace">False: when another program was quicker, its file stays.</param>
+    public static void Write(string path, byte[] content, DateTime written, bool replace = false)
     {
         var fresh = $"{path}.new";
-        File.WriteAllBytes(fresh, content);
-        // iRacing's list shows this date.
-        File.SetLastWriteTimeUtc(fresh, written);
-        SafeFile.Patiently(() => File.Move(fresh, path, overwrite: true));
+        try
+        {
+            File.WriteAllBytes(fresh, content);
+            // iRacing's list shows this date.
+            File.SetLastWriteTimeUtc(fresh, written);
+            SafeFile.Patiently(() => File.Move(fresh, path, replace));
+        }
+        finally
+        {
+            File.Delete(fresh);
+        }
+    }
+
+    public static void DeleteEmpty(string folder)
+    {
+        if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
 
     /// <summary>It does not lie on this PC (OneDrive): opening it would fetch it.</summary>

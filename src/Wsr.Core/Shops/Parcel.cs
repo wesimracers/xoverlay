@@ -1,8 +1,9 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Games.Lmu;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Shops;
 
@@ -15,6 +16,8 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
 {
     /// <summary>Real ones have 3 KB for a setup, 160 KB for one of LMU and half a megabyte for a lap of the Nordschleife.</summary>
     public const int LargestFile = 4 << 20;
+    /// <summary>In one zip, or in all that an add-on brings: enough for a whole season, and never so much that it fills the memory.</summary>
+    public const int MostFiles = 2000, LargestSum = 120 << 20;
     private const int LongestName = 100;
     private static readonly string[] Endings = [".sto", ".blap", ".olap", ".svm"];
 
@@ -28,9 +31,11 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
 
     public static bool IsWanted(string file) => Endings.Contains(Path.GetExtension(file).ToLowerInvariant());
 
+    public static bool IsZip(string file) => file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// A name that is safe on the disk, whoever has written it: only the last part of a path, no signs that Windows does not
-    /// allow, no name of a device, not endless. Empty when nothing is left.
+    /// allow or that nobody can see, no name of a device, not endless. Empty when nothing is left.
     /// </summary>
     /// <param name="fromBrowser">Then "name (1).sto" is the second download of "name.sto" and gets its name back.</param>
     public static string CleanName(string raw, bool fromBrowser)
@@ -39,23 +44,41 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
         var point = name.LastIndexOf('.');
         if (point < 0) return "";
         var ending = name[point..].ToLowerInvariant();
-        var stem = string.Concat(name[..point].Where(letter => !char.IsControl(letter) && !char.IsSurrogate(letter) && !"<>:\"|?*".Contains(letter)));
+        var stem = Visible(name[..point].Where(letter => !"<>:\"|?*".Contains(letter)));
         if (fromBrowser && stem.EndsWith(')') && stem.LastIndexOf('(') is > 0 and var open && stem[(open + 1)..^1] is { Length: 1 or 2 } number && number.All(char.IsAsciiDigit)) stem = stem[..open];
         stem = stem.Trim(' ', '.');
         if (stem.Length > LongestName) stem = stem[..LongestName].TrimEnd(' ', '.');
-        var device = stem.Split('.')[0].TrimEnd().ToLowerInvariant();
-        if (device is "con" or "prn" or "aux" or "nul" or "conin$" or "conout$" || (device.Length == 4 && device[..3] is "com" or "lpt" && !char.IsAsciiLetter(device[3]))) stem = $"_{stem}";
+        if (IsDevice(stem.Split('.')[0].TrimEnd())) stem = $"_{stem}";
         return stem.Length == 0 ? "" : stem + ending;
     }
 
+    /// <summary>Windows keeps this name for itself: no file and no folder can have it.</summary>
+    internal static bool IsDevice(string name) => name.ToLowerInvariant() is "con" or "prn" or "aux" or "nul" or "conin$" or "conout$" || (name.Length == 4 && name[..3].ToLowerInvariant() is "com" or "lpt" && !char.IsAsciiLetter(name[3]));
+
+    /// <summary>Without signs that nobody can see. One of them turns the letters behind it around, so that a name reads like another one.</summary>
+    internal static string Visible(IEnumerable<char> text) =>
+        string.Concat(text.Where(letter => char.GetUnicodeCategory(letter) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.Surrogate or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)));
+
     /// <summary>What the file itself says about where it belongs. Null when it is damaged or something else with this ending.</summary>
     /// <returns>The car as the game writes it and the game's name of the track, empty where the file does not say it.</returns>
-    public (string Car, string Track)? Inside() => Ending switch
+    public (string Car, string Track)? Inside()
     {
-        ".sto" => IsWholeSetup(Content) ? ("", "") : null,
-        ".svm" => SvmFile.Read(Content, "") is { CarPath.Length: > 0 } sheet ? (sheet.CarPath, "") : null,
-        _ => BlapFile.Read(AsBestLap(Content)) is var (head, _) ? (head.Car, head.Track) : null,
-    };
+        try
+        {
+            return Ending switch
+            {
+                ".sto" => IsWholeSetup(Content) ? ("", "") : null,
+                ".svm" => SvmFile.Read(Content, "") is { CarPath.Length: > 0 } sheet ? (sheet.CarPath, "") : null,
+                _ => BlapFile.Read(AsBestLap(Content)) is var (head, _) ? (head.Car, head.Track) : null,
+            };
+        }
+        catch (Exception error)
+        {
+            // Anybody can send such a file. Whatever is wrong with it, the others have to go on.
+            Log.Warn($"a file with the ending {Ending} cannot be read: {error.GetType().Name}");
+            return null;
+        }
+    }
 
     /// <summary>The number by which the same setup is known again. A shop puts a mark behind it that is another one with every download, and notes do not change how it drives.</summary>
     public string Print => PrintOf(Content);

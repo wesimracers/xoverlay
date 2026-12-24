@@ -26,6 +26,50 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
+    public void One_message_for_one_visit_and_none_a_second_time()
+    {
+        _stage.Set(sort: null);
+        for (var i = 0; i < 4; i++) _stage.Download($"VRS_296GT3_Monza_R{i}.sto", ShopStage.Sto(i)).Pass(8);
+        Assert.Empty(_stage.Told);
+        _stage.Pass(30);
+        Assert.Equal("New setups: 4 setups in your downloads. Click here if wesimracers shall put them in place.", Assert.Single(_stage.Told));
+        // The app is started the next day, and he has not answered yet: he has read it.
+        _stage.Start();
+        _stage.Pass(60);
+        Assert.Equal((1, 4), (_stage.Told.Count, _stage.View.Offered));
+        _stage.Set(sort: true).Pass(60);
+        Assert.Equal("In place: 4 setups for the Ferrari 296 GT3 at Monza are in place (MON).", _stage.Told[^1]);
+        // Whoever clicks something that he has already wants to know that it was seen.
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(1)).Pass(60);
+        Assert.Equal((3, "There already: 1 file lies in its folder already."), (_stage.Told.Count, _stage.Told[^1]));
+    }
+
+    [Fact]
+    public void Short_names_do_not_put_the_same_setup_there_once_more_a_week_later()
+    {
+        _stage.Set(shortNames: true).Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass(300);
+        _stage.Now = _stage.Now.AddDays(7);
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(1, mark: 2)).Pass(300);
+        Assert.Equal(["ferrari296gt3/MON/R_261222.sto"], _stage.InPlace);
+    }
+
+    /// <summary>Two Windows users can share their settings. Whose downloads are looked at is still a question for each of them.</summary>
+    [Fact]
+    public void The_yes_of_one_windows_user_does_not_count_for_the_downloads_of_another()
+    {
+        var son = Directory.CreateDirectory(Path.Combine(_stage.Root, "son")).FullName;
+        var downloads = Directory.CreateDirectory(Path.Combine(son, "Downloads")).FullName;
+        using var desk = new ShopDesk(son, _stage.Setups, () => "", downloads, Util.RunAtOnce.Instance, _stage, _stage, _stage);
+        desk.Apply(_stage.Settings);
+        for (var i = 0; i < 20; i++, _stage.Now = _stage.Now.AddSeconds(1)) desk.Check(false, () => false);
+        File.WriteAllBytes(Path.Combine(downloads, "VRS_296GT3_Monza_R1.sto"), ShopStage.Sto(1));
+        desk.DownloadsChanged();
+        for (var i = 0; i < 20; i++, _stage.Now = _stage.Now.AddSeconds(1)) desk.Check(false, () => false);
+        Assert.Empty(_stage.InPlace);
+        Assert.Equal(1, desk.View.Offered);
+    }
+
+    [Fact]
     public void Off_means_off()
     {
         Assert.False(_stage.Set(sort: false).Desk.Watches);
@@ -46,6 +90,44 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.Empty(_stage.InPlace);
         _stage.Desk.SortOldOnes();
         Assert.Single(_stage.Pass().InPlace);
+    }
+
+    /// <summary>Downloads on a drive that is not connected, or that he has moved to another place: old files stay old.</summary>
+    [Fact]
+    public void Old_files_do_not_become_new_when_their_folder_was_away()
+    {
+        File.WriteAllBytes(Path.Combine(_stage.Downloads, "VRS_296GT3_Monza_R1.sto"), ShopStage.Sto(1));
+        File.Delete(SorterBook.PathIn(_stage.Own));
+        for (var times = 0; times < 2; times++)
+        {
+            Directory.Move(_stage.Downloads, $"{_stage.Downloads} away");
+            _stage.Start();
+            _stage.Desk.DownloadsChanged();
+            _stage.Pass(20);
+            Directory.Move($"{_stage.Downloads} away", _stage.Downloads);
+            _stage.Desk.DownloadsChanged();
+            Assert.Empty(_stage.Pass(20).InPlace);
+            Assert.Empty(_stage.View.Waiting);
+        }
+        Assert.Single(_stage.Download("VRS_296GT3_Spa_R1.sto", ShopStage.Sto(2)).Pass().InPlace);
+        // Another folder that is full already.
+        var other = Directory.CreateDirectory(Path.Combine(_stage.Root, "other downloads")).FullName;
+        File.WriteAllBytes(Path.Combine(other, "VRS_296GT3_Fuji_R1.sto"), ShopStage.Sto(3));
+        _stage.Start(other);
+        Assert.Single(_stage.Pass(20).InPlace);
+    }
+
+    [Fact]
+    public void What_has_piled_up_is_sorted_with_the_oldest_first_so_the_newest_has_the_date()
+    {
+        foreach (var (name, seed, days) in new[] { ("VRS_296GT3_Monza_R1 (1).sto", 2, -3), ("VRS_296GT3_Monza_R1.sto", 1, -80) })
+        {
+            File.WriteAllBytes(Path.Combine(_stage.Downloads, name), ShopStage.Sto(seed));
+            File.SetLastWriteTimeUtc(Path.Combine(_stage.Downloads, name), _stage.Now.UtcDateTime.AddDays(days));
+        }
+        _stage.Desk.SortOldOnes();
+        Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto", "ferrari296gt3/MON/VRS_296GT3_Monza_R1_261224.sto"], _stage.Pass().InPlace);
+        Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "VRS_296GT3_Monza_R1.sto")));
     }
 
     [Fact]
@@ -334,6 +416,8 @@ public sealed class ShopsDeskTests : IDisposable
             line("signing in as driver@example.com with pässword\"1");
             line("https://example.com/login?user=driver%40example.com&pw=p%C3%A4ssword%221");
             line(input);
+            line("Authorization: Basic " + Convert.ToBase64String("driver@example.com:pässword\"1"u8));
+            line("{\"key\": \"pässword\\\"1\"}");
             return Task.FromResult(new AddOnEnd(3));
         };
         var log = new List<string>();
@@ -347,7 +431,7 @@ public sealed class ShopsDeskTests : IDisposable
         Util.Log.Written -= listen;
         Assert.StartsWith("It did not work: ", One.Result);
         lock (log) Assert.DoesNotContain(log, line => line.Contains("example.com") || line.Contains("ssword"));
-        foreach (var text in Directory.EnumerateFiles(_stage.Own, "*", SearchOption.AllDirectories).Select(File.ReadAllText).Append(One.Result).Concat(One.Said)) Assert.DoesNotMatch("driver@|driver%40|driver\\\\u0040|p.{1,8}ssword", text);
+        foreach (var text in Directory.EnumerateFiles(_stage.Own, "*", SearchOption.AllDirectories).Select(File.ReadAllText).Append(One.Result).Concat(One.Said)) Assert.DoesNotMatch("driver@|driver%40|driver\\\\u0040|p.{1,8}ssword|ZHJpdmVy", text);
     }
 
     [Fact]
@@ -365,6 +449,35 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.Equal(2, _stage.Pass(4000).Starts);
         _stage.Now = new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero);
         Assert.Equal(2, _stage.Pass(8000).Starts);
+    }
+
+    [Fact]
+    public void One_that_he_has_stopped_does_not_come_back_by_itself_in_this_week()
+    {
+        _stage.Program = (_, _, _, stop) => Task.Delay(Timeout.Infinite, stop).ContinueWith<AddOnEnd>(_ => throw new OperationCanceledException(), TaskScheduler.Default);
+        _stage.Now = new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
+        Ready().Pass(130);
+        _stage.Desk.StopFetching();
+        Until(() => !One.IsRunning);
+        Assert.Equal("You have stopped it.", One.Result);
+        Assert.Equal(1, _stage.Pass(9000).Starts);
+        _stage.Now = _stage.Now.AddDays(7);
+        Assert.Equal(2, _stage.Pass(200).Starts);
+        _stage.Desk.StopFetching();
+        Until(() => !One.IsRunning);
+    }
+
+    [Fact]
+    public void One_that_brings_far_too_much_does_not_fill_the_memory()
+    {
+        _stage.Program = (work, _, _, _) =>
+        {
+            for (var i = 0; i < 150; i++) File.WriteAllBytes(Path.Combine(work, $"VRS_296GT3_Monza_R{i:000}.sto"), [.. ShopStage.Sto(i), .. new byte[2_000_000]]);
+            return Task.FromResult(new AddOnEnd(0));
+        };
+        Ready().Pass(1).Desk.Fetch(Id);
+        Assert.InRange(_stage.InPlace.Count, 50, 149);
+        Assert.Contains("too much for one time", One.Result);
     }
 
     [Fact]
@@ -427,6 +540,9 @@ public sealed class ShopsDeskTests : IDisposable
     [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "fetch.bat" }""", "\"start\" must name a file that ends with .ps1, .py, .js, .mjs or .exe.")]
     [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "../other/fetch.ps1" }""", "The file named in \"start\" is not in this folder.")]
     [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "missing.py" }""", "The file named in \"start\" is not in this folder.")]
+    [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "shop.json:fetch.ps1" }""", "\"start\" must be a plain file name: letters, digits, spaces and - _ . ( ).")]
+    [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "fetch\u202E1sp.exe" }""", "\"start\" must be a plain file name: letters, digits, spaces and - _ . ( ).")]
+    [InlineData("""{ "interface": 1, "address": "https://vrs.racing@example.com/x", "start": "fetch.ps1" }""", "\"address\" must be the web page of the shop, beginning with https://.")]
     [InlineData("""{ "interface": 1, "address": "https://example.com", "start": "fetch.ps1", "day": "Dienstag" }""", "\"day\" must be a day of the week in English, \"Tuesday\".")]
     public void What_is_wrong_with_an_add_on_is_said_in_one_sentence(string json, string problem)
     {

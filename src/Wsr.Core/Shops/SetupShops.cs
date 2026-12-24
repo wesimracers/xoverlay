@@ -51,7 +51,8 @@ public static class SetupShops
             {
                 if (!line.StartsWith(kind, StringComparison.OrdinalIgnoreCase)) continue;
                 var place = line[kind.Length..].Trim();
-                if (place.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && Path.IsPathFullyQualified(place)) zip = place;
+                // Never one on another machine: only asking there would hand over his Windows login.
+                if (Parcel.IsZip(place) && Path.IsPathFullyQualified(place) && place[1] is not ('/' or '\\' or '?')) zip = place;
                 else if (Uri.TryCreate(place, UriKind.Absolute, out var address) && OfSite(address.Host) is { Length: > 0 } shop) return (shop, "");
             }
         return ("", zip);

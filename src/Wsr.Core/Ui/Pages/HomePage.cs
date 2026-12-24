@@ -50,7 +50,7 @@ public sealed class HomePage : Page
         var isNewWeek = mine.Count > 0 && shops.IsNewWeek;
         if (view.Offered == 0 && asks == 0 && fresh.Count == 0 && !isNewWeek) return;
         using var card = ui.Card("Setups");
-        if (view.Offered > 0) SetupPage.DrawOffer(ui, app, view);
+        if (view.Offered > 0) SetupPage.DrawOffer(ui, shops, view);
         if (asks > 0 && ui.RowButton(asks == 1 ? "One new file does not say where it belongs" : $"{asks} new files do not say where they belong", "One answer is enough for all that came together.", "Answer", ButtonLook.Primary)) (shops.OpensPage, ui.GoTo) = (true, "Setup");
         foreach (var placed in fresh) SetupPage.DrawBatch(ui, shops, placed, placed.Sentence);
         if (!isNewWeek) return;
