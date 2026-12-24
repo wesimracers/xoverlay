@@ -14,7 +14,11 @@ public enum PlateStyle : byte
 /// <summary>How a class is shown.</summary>
 /// <param name="Code">At most four letters, for example "GT3".</param>
 /// <param name="Notches">1 for the fastest class of the session, up to 4: the second cue beside the colour.</param>
-public readonly record struct ClassPlate(string Code, Rgba Plate, Rgba Ink, int Notches);
+public readonly record struct ClassPlate(string Code, Rgba Plate, Rgba Ink, int Notches)
+{
+    /// <summary>For a sentence. "Behind P2" would be behind the second one in the race.</summary>
+    public string Word => Code switch { "P2" => "LMP2", "P2P" => "LMP2 PRO", "P3" => "LMP3", "P3P" => "LMP3 PRO", _ => Code };
+}
 
 /// <summary>Class colours and short names.</summary>
 public static class ClassPlates
