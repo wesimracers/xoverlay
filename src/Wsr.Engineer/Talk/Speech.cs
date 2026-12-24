@@ -55,9 +55,6 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     /// <summary>The voice had said something wrong or left it out, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
-    /// <summary>It cannot wait, and only another one of its kind or the button may cut it off.</summary>
-    public bool IsUrgent { get; init; }
-
     /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
     public bool HasRoom { get; init; } = true;
     public bool HasIntroduced { get; set; }

@@ -26,7 +26,14 @@ public readonly record struct Crossover
 /// <param name="From">Session time.</param>
 /// <param name="Chance">0..1.</param>
 /// <param name="Rain">Expected strength 0..1, NaN when unknown.</param>
-public readonly record struct RainPoint(double From, double To, float Chance, float Rain, bool FromDriver);
+public readonly record struct RainPoint(double From, double To, float Chance, float Rain, bool FromDriver)
+{
+    /// <summary>Seconds a period of rain is taken to last when the driver has said no end.</summary>
+    public const double Assumed = 1800;
+
+    /// <summary>False when nobody has said when it ends: whoever speaks of it must not make one up.</summary>
+    public bool HasEnd => !FromDriver || Math.Abs(To - From - Assumed) > 0.5;
+}
 
 /// <summary>
 /// What the weather does and what it means for the tyres. A driver on wets feels nothing of a drying track: his lap times stay

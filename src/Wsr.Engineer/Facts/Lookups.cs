@@ -35,16 +35,16 @@ public static class Lookups
 
     /// <summary>
     /// Call it on the race thread; everything is read before it returns. Only for a plan the strategist needs a moment more, and
-    /// for that nobody has to wait there. A question that makes no sense gets a sheet that says so.
+    /// for that nobody has to wait there. A question that makes no sense gets a sheet that says so. It never throws.
     /// </summary>
-    public static Task<FactSheet> AnswerAsync(ToolCall call, RaceState race, PictureRules rules, CancellationToken stop)
+    public static async Task<FactSheet> AnswerAsync(ToolCall call, RaceState race, PictureRules rules, CancellationToken stop)
     {
         var blocks = new Blocks(race, rules);
         try
         {
             if (!AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked)) asked = default;
-            if (call.Name == "test_plan") return blocks.PlanAsync(Number(asked, "stop_in_laps", 0), asked.Text("tyres"), Number(asked, "fuel", -1), stop);
-            Answer(call.Name, asked, blocks);
+            if (call.Name == "test_plan") await blocks.PlanAsync(Number(asked, "stop_in_laps", 0), asked.Text("tyres"), Number(asked, "fuel", -1), stop).ConfigureAwait(false);
+            else Answer(call.Name, asked, blocks);
         }
         catch (Exception error)
         {
@@ -52,7 +52,7 @@ public static class Lookups
             blocks = new Blocks(race, rules);
             blocks.Problem("did_not_work", "This look-up did not work. Answer from the race picture.");
         }
-        return Task.FromResult(blocks.Sheet);
+        return blocks.Sheet;
     }
 
     private static void Answer(string name, JsonElement asked, Blocks blocks)

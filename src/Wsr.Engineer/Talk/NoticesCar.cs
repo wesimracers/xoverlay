@@ -6,16 +6,22 @@ using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
-/// <summary>Flags that change what he has to do. A local yellow and a blue flag are on the screen: he sees them sooner than anybody can say it.</summary>
+/// <summary>
+/// Flags that change what he has to do. A local yellow and a blue flag are on the screen: he sees them sooner than anybody can say it.
+/// After the last one, once: the time to the winner of his class and what cost him the most of it, or how clearly he has won.
+/// </summary>
 internal sealed class FlagNotice() : Notice("flags")
 {
+    private const double BillIsNews = 150;
     private TrackFlags _seen;
+    /// <summary>When he heard of the end of his race, NaN before that and when the bill has been told.</summary>
+    private double _overAt;
 
     public override bool Counts => false;
-    public override bool GameSaysIt(Remark remark) => remark.Call is not ("flag.last-lap" or "flag.finish");
+    public override bool GameSaysIt(Remark remark) => remark.Call is not ("flag.last-lap" or "flag.finish" or "race.bill");
     public override bool AnyWords => false;
 
-    public override void Reset() => _seen = TrackFlags.None;
+    public override void Reset() => (_seen, _overAt) = (TrackFlags.None, double.NaN);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -33,10 +39,16 @@ internal sealed class FlagNotice() : Notice("flags")
         var flags = race.Frame.Flags;
         var fresh = flags & ~_seen;
         _seen = flags;
+        if (race.Now - _overAt < BillIsNews && Waits is null && OtherOnTheBill(race) is >= 0 and var other && race.Laps[other].Finished) Want(race, "race.bill", BillIsNews, new(other));
         if (!IsRacing(race)) return;
         if ((fresh & TrackFlags.Red) != 0) Want(race, "flag.red", 10);
         else if ((fresh & TrackFlags.OneToGreen) != 0) Want(race, "flag.green-next", 20);
     }
+
+    /// <summary>The winner, or the second when he has won himself.</summary>
+    private static int OtherOnTheBill(RaceState race) => race.Standings.Mine is not { } mine ? -1 : mine.Rows is [{ Car: var first }, ..] && first != race.Me ? first : mine.Rows is [_, { Car: var second }, ..] ? second : -1;
+
+    protected override void Over(RaceState race, Remark remark) => _overAt = remark.Call == "flag.finish" ? race.Now : remark.Call == "race.bill" ? double.NaN : _overAt;
 }
 
 /// <summary>A penalty when it is given, once more before the pits as long as it is not served, and when it is done.</summary>
