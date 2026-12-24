@@ -305,6 +305,26 @@ say = tyre dry=slicks | tyre wet=pneus de chuva | tyre soft=macios | tyre medium
   | time=punição de tempo / penalização de tempo | pit speeding=por excesso de velocidade nos boxes / por excesso de velocidade nas boxes | track limits=por limites de pista | contact=por contato / por contacto | jump start=por queimar a largada / por falsa partida
   | too much energy=por gasto excessivo de energia | left=esquerda | right=direita | incident points=por pontos de incidente | black flag=bandeira preta
 
+# The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
+# name goes. What is missing here is never said, the list on the card has it.
+setting = rear-wing=a asa traseira | front-wing=a asa dianteira | rear-flap=o flap da asa traseira | dive-planes=os canards | wing-gurney=o gurney da asa | deck-gurney=o gurney da tampa | downforce-trim=o pacote aerodinâmico
+  | front-ride-height=a altura dianteira | rear-ride-height=a altura traseira | front-pushrod=o pushrod dianteiro | rear-pushrod=o pushrod traseiro | front-heave-spring=a terceira mola dianteira | rear-heave-spring=a terceira mola traseira
+  | front-heave-perch=o assento da terceira mola dianteira | rear-heave-perch=o assento da terceira mola traseira | front-roll-spring=a mola de rolagem dianteira | front-bar=a barra dianteira | rear-bar=a barra traseira
+  | front-bar-size=o diâmetro da barra dianteira | rear-bar-size=o diâmetro da barra traseira | diff-preload=a pré-carga do diferencial | front-diff-preload=a pré-carga do diferencial dianteiro | diff-ramps=as rampas do diferencial
+  | diff-coast=o diferencial na desaceleração | diff-drive=o diferencial na aceleração | diff-plates=os discos do diferencial | front-spring=as molas dianteiras | rear-spring=as molas traseiras | front-perch=o assento das molas dianteiras
+  | rear-perch=o assento das molas traseiras | front-torsion-bar=as barras de torção dianteiras | rear-torsion-bar=as barras de torção traseiras | front-torsion-turns=as voltas das barras de torção dianteiras
+  | rear-torsion-turns=as voltas das barras de torção traseiras | front-bump-gap=a folga do batente dianteiro | rear-bump-gap=a folga do batente traseiro | front-packer=os calços dianteiros | rear-packer=os calços traseiros
+  | front-slow-bump=a compressão lenta dianteira | rear-slow-bump=a compressão lenta traseira | front-fast-bump=a compressão rápida dianteira | rear-fast-bump=a compressão rápida traseira | front-slow-rebound=o retorno lento dianteiro
+  | rear-slow-rebound=o retorno lento traseiro | front-fast-rebound=o retorno rápido dianteiro | rear-fast-rebound=o retorno rápido traseiro | front-slow-damping=o amortecimento lento dianteiro | rear-slow-damping=o amortecimento lento traseiro
+  | front-fast-damping=o amortecimento rápido dianteiro | rear-fast-damping=o amortecimento rápido traseiro | front-camber=a cambagem dianteira / o camber dianteiro | rear-camber=a cambagem traseira / o camber traseiro
+  | front-toe=a convergência dianteira | rear-toe=a convergência traseira | caster=o cáster / o caster | brake-bias=o balanço de freio / a repartição de travagem | brake-bias-target=o alvo do balanço de freio / o alvo da repartição de travagem
+  | brake-bias-migration=a migração de freio / a migração de travagem | brake-pressure=a força do freio / a força do travão | brake-pads=as pastilhas de freio / as pastilhas de travão | front-brake-duct=os dutos de freio dianteiros / as condutas de travão dianteiras
+  | rear-brake-duct=os dutos de freio traseiros / as condutas de travão traseiras | traction-control=o controle de tração / o controlo de tração | traction-control-gain=o ganho do controle de tração / o ganho do controlo de tração
+  | traction-control-slip=o escorregamento do controle de tração / o escorregamento do controlo de tração | abs=o ABS | throttle-shape=o mapa do acelerador | engine-map=o mapa do motor | engine-braking=o freio motor / o travão-motor
+  | steering-lock=o ângulo do volante | track-bar=a barra Panhard | fuel=o combustível | tyres=os pneus
+way = raise=aumentar _ | lower=diminuir _ | stiffen=endurecer _ | soften=amolecer _ | increase=aumentar _ | reduce=diminuir _ | forward=levar _ mais pra frente / levar _ mais para a frente | rearward=levar _ mais pra trás / levar _ mais para trás
+  | up=subir _ | down=baixar _ | rear-wing raise=colocar mais asa atrás / pôr mais asa atrás | rear-wing lower=tirar um pouco de asa atrás | front-wing raise=colocar mais asa na frente / pôr mais asa à frente | front-wing lower=tirar um pouco de asa na frente / tirar um pouco de asa à frente
+
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
 spell = / volta=por volta | vs=contra | aprox=cerca de | max=máximo | etc=e assim por diante

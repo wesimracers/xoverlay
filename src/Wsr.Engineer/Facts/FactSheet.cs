@@ -24,6 +24,8 @@ public enum FactKind : byte
     Word, Name, Setting, NotReported,
     /// <summary>A place on the lap, see <see cref="Fact.Where"/>.</summary>
     Where,
+    /// <summary>A setting of the garage by its id, "front-bar", or what to do with it, "front-bar: soften". The driver hears it in his language.</summary>
+    Change,
 }
 
 /// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
@@ -89,6 +91,10 @@ public sealed class FactSheet(Units units, bool sendNames)
     public FactSheet Word(string key, string word) => Keep(key, FactKind.Word, float.NaN, word);
 
     public FactSheet Setting(string key, string value) => Keep(key, FactKind.Setting, float.NaN, value);
+
+    /// <param name="setting">See <see cref="Core.Setup.SettingFacts.Id"/>.</param>
+    /// <param name="way">One of the list "way" in Words/Data: "soften". Empty = only its name.</param>
+    public FactSheet Change(string key, string setting, string way = "") => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
 
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
     public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;

@@ -288,6 +288,22 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | drive through=drive-through | stop and go=stop and go | time=time penalty | pit speeding=for speeding in the pit lane | track limits=for track limits | contact=for contact | jump start=for a jump start
   | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
 
+# The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
+# name goes. What is missing here is never said, the list on the card has it.
+setting = rear-wing=the rear wing | front-wing=the front wing | rear-flap=the wing flap | dive-planes=the dive planes | wing-gurney=the wing gurney | deck-gurney=the deck gurney | downforce-trim=the downforce trim
+  | front-ride-height=the front ride height | rear-ride-height=the rear ride height | front-pushrod=the front pushrod | rear-pushrod=the rear pushrod | front-heave-spring=the front heave spring | rear-heave-spring=the rear third spring
+  | front-heave-perch=the front heave perch | rear-heave-perch=the rear third perch | front-roll-spring=the front roll spring | front-bar=the front bar | rear-bar=the rear bar | front-bar-size=the front bar size | rear-bar-size=the rear bar size
+  | diff-preload=the diff preload | front-diff-preload=the front diff preload | diff-ramps=the diff ramps | diff-coast=the coast side of the diff | diff-drive=the power side of the diff | diff-plates=the friction plates
+  | front-spring=the front springs | rear-spring=the rear springs | front-perch=the front perches | rear-perch=the rear perches | front-torsion-bar=the front torsion bars | rear-torsion-bar=the rear torsion bars
+  | front-torsion-turns=the front torsion bar turns | rear-torsion-turns=the rear torsion bar turns | front-bump-gap=the front bump rubber gap | rear-bump-gap=the rear bump rubber gap | front-packer=the front packers | rear-packer=the rear packers
+  | front-slow-bump=the front slow bump | rear-slow-bump=the rear slow bump | front-fast-bump=the front fast bump | rear-fast-bump=the rear fast bump | front-slow-rebound=the front slow rebound | rear-slow-rebound=the rear slow rebound
+  | front-fast-rebound=the front fast rebound | rear-fast-rebound=the rear fast rebound | front-slow-damping=the front slow damping | rear-slow-damping=the rear slow damping | front-fast-damping=the front fast damping | rear-fast-damping=the rear fast damping
+  | front-camber=the front camber | rear-camber=the rear camber | front-toe=the front toe | rear-toe=the rear toe | caster=the caster | brake-bias=the brake bias | brake-bias-target=the brake bias target | brake-bias-migration=the brake migration
+  | brake-pressure=the brake pressure | brake-pads=the brake pads | front-brake-duct=the front brake ducts | rear-brake-duct=the rear brake ducts | traction-control=the traction control | traction-control-gain=the traction control gain
+  | traction-control-slip=the traction control slip | abs=the ABS | throttle-shape=the throttle map | engine-map=the engine map | engine-braking=the engine braking | steering-lock=the steering lock | track-bar=the track bar | fuel=the fuel | tyres=the tyres
+way = raise=raise _ | lower=lower _ | stiffen=stiffen _ | soften=soften _ | increase=increase _ | reduce=reduce _ | forward=move _ forward | rearward=move _ rearward | up=turn _ up | down=turn _ down
+  | rear-wing raise=add some rear wing | rear-wing lower=take off some rear wing | front-wing raise=add some front wing | front-wing lower=take off some front wing
+
 # Short forms in writing. The units only after a number.
 short-unit = s | sec | secs | l | gal | km / h | kmh | mph | m | km | mm | min | mins | h | x | c | f | ° c | ° f | ° | pct | %
 spell = / lap=a lap | vs=against | approx=about | avg=average | max=maximum | etc=and so on

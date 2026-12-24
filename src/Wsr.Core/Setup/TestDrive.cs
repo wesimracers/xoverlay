@@ -19,7 +19,7 @@ public enum TestPhase : byte
 }
 
 /// <summary>A question that splits the two most likely causes of a complaint.</summary>
-internal sealed record EitherOr(string Question, string First, FeelingPhase FirstPhase, string Second, FeelingPhase SecondPhase)
+public sealed record EitherOr(string Question, string First, FeelingPhase FirstPhase, string Second, FeelingPhase SecondPhase)
 {
     /// <summary>Null when the driver has already said where, or when there is nothing to split.</summary>
     public static EitherOr? For(Feeling complaint, FeelingPhase phase) => phase != FeelingPhase.Everywhere ? null : complaint switch
@@ -43,12 +43,17 @@ internal sealed record EitherOr(string Question, string First, FeelingPhase Firs
 /// <param name="Next">What the button for the next step does now, empty when it does nothing that has to be explained.</param>
 /// <param name="Found">Only once the driver has said how it felt.</param>
 /// <param name="LapNote">Why the last lap did not count, empty when it did.</param>
+/// <param name="IsOtherSetup">It did not count because another setup was on the car than the one that was asked for.</param>
 /// <param name="EndsAt">Steady seconds at which his time is over.</param>
 /// <param name="Results">Of the contenders that are not asked about now.</param>
 internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, int At, TestPhase Phase, int Laps, int Wanted, bool Loaded, IReadOnlyList<(SettingChange Change, bool Done)> ToDo, IReadOnlyList<SettingChange> Also,
-    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
+    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool IsOtherSetup, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
 {
     public Contender Now => Runs[At];
+    /// <summary>The question of <see cref="TestPhase.AskWhere"/>, null at any other time.</summary>
+    public EitherOr? Either { get; init; }
+    /// <summary>What became of the complaint itself: comes and goes with Found, null when it cannot be measured or when there is none.</summary>
+    public Evidence? Felt { get; init; }
 }
 
 /// <summary>What a test needs from the lab.</summary>
@@ -63,6 +68,8 @@ internal interface ITestBench
     /// <summary>What is on the car. As long as the game does not show it: the one that was asked for, because the driver says so.</summary>
     ShelfSetup OnCar(Contender asked);
     Evidence Compare(ShelfSetup first, ShelfSetup second);
+    /// <summary>The same for the complaint itself, null when it cannot be measured. It is known many laps before the lap time is.</summary>
+    Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase);
     /// <summary>How bad a complaint is in the runs with a setup, as far as it can be measured. NaN when it cannot.</summary>
     float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup);
     /// <summary>The same change on another setup, null when it is at its end there.</summary>
@@ -108,8 +115,9 @@ internal sealed class TestDrive
     private double _phaseSince;
     private FeelingPhase _where;
     private Feeling? _answer;
-    private Evidence? _found;
+    private Evidence? _found, _felt;
     private string _lapNote = "";
+    private bool _isOtherSetup;
 
     /// <param name="complaint">What the driver wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</param>
     public TestDrive(ITestBench bench, Route route, int minutes, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
@@ -156,14 +164,14 @@ internal sealed class TestDrive
         if (isOld || (_phase == TestPhase.Load && _runs.Count == 1 && _bench.ShowsSetups))
         {
             // Rolling out the last run is fine, going out again like that is not.
-            if (_wentOut) _lapNote = isOld ? "still the setup from before" : "another setup is on the car";
+            if (_wentOut) (_lapNote, _isOtherSetup) = (isOld ? "still the setup from before" : "another setup is on the car", true);
             return;
         }
         if (_phase == TestPhase.Load) To(TestPhase.Drive);
         // He has turned something in the middle of the run: that is another setup, and it needs laps of its own.
         if (_laps > 0 && _driven[Now].Print != onCar.Print) _laps = 0;
         _driven[Now] = onCar;
-        _lapNote = why;
+        (_lapNote, _isOtherSetup) = (why, false);
         if (why.Length == 0 && ++_laps >= _wanted) EndRun();
     }
 
@@ -246,6 +254,7 @@ internal sealed class TestDrive
     {
         var trial = OnTrial!;
         _found = _driven.TryGetValue(_first, out var first) ? _bench.Compare(first, _driven[trial]) : Evidence.Nothing(Measure.LapTime);
+        _felt = first is null ? null : _bench.Compare(first, _driven[trial], _complaint, _where);
         _results.RemoveAll(result => result.Who == trial);
         _results.Add((trial, _found));
         if (_answer is { } answer) _bench.Check(answer, _where, Now == trial ? _found : _found with { Gain = -_found.Gain });
@@ -341,7 +350,7 @@ internal sealed class TestDrive
     private void Begin(Contender who)
     {
         _runs.Add(who);
-        (_laps, _answer, _found, _lapNote, _wentOut, _saysLoaded) = (0, null, null, "", false, false);
+        (_laps, _answer, _found, _lapNote, _isOtherSetup, _wentOut, _saysLoaded) = (0, null, null, "", false, false, false);
         _toDo = _bench.ShowsSetups ? Wanted(_bench.OnCar(who).Sheet) : Route.ToDo(who, Before, _first);
         To(IsLoaded() ? TestPhase.Drive : TestPhase.Load);
     }
@@ -407,6 +416,9 @@ internal sealed class TestDrive
         };
         IReadOnlyList<Contender> runs = IsDone ? [.. _runs] : [.. _runs, .. Now != _first ? new[] { _first } : [], .. Route.ThereAndBack(_turns, _first)];
         return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
-            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results]);
+            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, _isOtherSetup, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results])
+        {
+            Either = _phase == TestPhase.AskWhere ? where : null, Felt = _phase == TestPhase.Choose ? _felt : null,
+        };
     }
 }

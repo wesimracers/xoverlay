@@ -77,7 +77,7 @@ internal static class Matching
             FactKind.Where => said.Kind == FactKind.Corner ? fact.Where.Turn > 0 : said.Kind == FactKind.Percent && fact.Where.Kind == Core.Race.PlaceKind.Share,
             FactKind.Place or FactKind.LapNumber or FactKind.Corner or FactKind.Sector or FactKind.Gear => said.Kind == fact.Kind,
             FactKind.Setting => said.Kind is null or FactKind.Setting or FactKind.Millimetres or FactKind.Celsius,
-            FactKind.Word or FactKind.Name or FactKind.NotReported => false,
+            FactKind.Word or FactKind.Name or FactKind.Change or FactKind.NotReported => false,
             _ => said.Kind is null || said.Kind == fact.Kind,
         };
     }

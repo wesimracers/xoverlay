@@ -114,7 +114,7 @@ internal static class Recipes
 
     /// <summary>A screw that is turned until this end of the car stands so high. Null when there is none.</summary>
     private static SettingChange? AimAt(SetupSheet sheet, SetupLine height, float number) => ScrewOf(sheet, EndOf(height.Meaning.Id)) is not { } screw ? null
-        : new SettingChange(screw.Path, SettingNames.NameOf(screw.Meaning.Id), screw.Meaning.Id, screw.Text, $"until the {EndOf(height.Meaning.Id)} ride height shows {number.ToString("F" + height.Decimals, CultureInfo.InvariantCulture)} {height.Unit}", float.NaN, IsReading: false) { Until = (height.Meaning.Id, number) };
+        : new SettingChange(screw.Path, SettingNames.NameOf(screw.Meaning.Id), screw.Meaning.Id, screw.Text, $"until the {EndOf(height.Meaning.Id)} ride height shows {number.ToString("F" + height.Decimals, CultureInfo.InvariantCulture)} {height.Unit}", float.NaN, IsReading: false) { Area = Area.RideHeight, Until = (height.Meaning.Id, number) };
 
     private static string EndOf(string id) => id.StartsWith("front", StringComparison.Ordinal) ? "front" : "rear";
 
