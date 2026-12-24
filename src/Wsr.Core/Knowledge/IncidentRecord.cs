@@ -9,12 +9,11 @@ namespace Wsr.Core.Knowledge;
 public sealed record IncidentRecord
 {
     public DateTimeOffset At { get; init; }
-    /// <summary>When and where it began, not when the game counted it.</summary>
     public double SessionTime { get; init; }
     public SessionKind Session { get; init; }
     public int Lap { get; init; }
-    /// <summary>To show or say it: <see cref="Race.TrackModel.PlaceAt"/>.</summary>
     public float Fraction { get; init; }
+    public int Corner { get; init; }
     /// <summary>Nothing happened, but nearly.</summary>
     public bool CloseCall { get; init; }
     /// <summary>-1 when the game has no points (LMU, rFactor 2).</summary>
@@ -22,17 +21,12 @@ public sealed record IncidentRecord
     public IncidentCause Cause { get; init; }
     public string Car { get; init; } = "";
     public string GameBuild { get; init; } = "";
-    /// <summary>Number of the session on this track in this class: the same number = the same session.</summary>
-    public int Visit { get; init; }
-    /// <summary>What was special at that moment: bit n is set for the <see cref="Condition"/> with the number n.</summary>
-    public int Conditions { get; init; }
 
     public float Wetness { get; init; }
     public float TrackTemp { get; init; } = float.NaN;
     public float HeadWind { get; init; } = float.NaN;
     public float SideWind { get; init; } = float.NaN;
-    /// <summary>Laps on these tyres before the running one, -1 when unknown.</summary>
-    public int TyreLaps { get; init; } = -1;
+    public int TyreLaps { get; init; }
     public float Tread { get; init; } = float.NaN;
     public TyreKind Tyre { get; init; }
     public float Fuel { get; init; } = float.NaN;
@@ -41,15 +35,15 @@ public sealed record IncidentRecord
     public float Speed { get; init; } = float.NaN;
     public float Throttle { get; init; } = float.NaN;
     public float Brake { get; init; } = float.NaN;
-    /// <summary>Largest rear slip angle from three seconds before until it was over, degrees.</summary>
+    /// <summary>Largest rear slip angle in the seconds before, degrees.</summary>
     public float PeakSlide { get; init; } = float.NaN;
     public bool OnKerb { get; init; }
     /// <summary>The floor touched the ground.</summary>
     public bool Bottomed { get; init; }
-    /// <summary>Seconds to the nearest car on the track ahead and behind.</summary>
+    /// <summary>Seconds to the nearest car ahead and behind.</summary>
     public float GapAhead { get; init; } = float.NaN;
     public float GapBehind { get; init; } = float.NaN;
-    /// <summary>What happened from ten seconds before until it was over, in order: "kerb", "lift", "slide", "off track".</summary>
+    /// <summary>What happened in the ten seconds before, in order: "kerb", "lift", "slide".</summary>
     public IReadOnlyList<string> Chain { get; init; } = [];
 }
 
@@ -57,18 +51,8 @@ public sealed record IncidentRecord
 public enum Condition : byte { None, Wet, Damp, ColdTrack, HotTrack, HeadWind, TailWind, SideWind, WornTyres, ColdTyres, HeavyFuel, CloseTraffic, LateInStint, Kerb, FloorContact }
 
 /// <summary>A place where things keep happening to this driver.</summary>
-/// <param name="Fraction">To show or say it: <see cref="Race.TrackModel.PlaceAt"/>.</param>
 /// <param name="Count">Incidents plus close calls within the spot.</param>
 /// <param name="Sessions">In how many different sessions.</param>
 /// <param name="ByChance">Chance that a cluster like this is pure luck, 0..1. Above 0.05 it is only "happened here before".</param>
-/// <param name="Strength">How many times more often it happens under this condition than without it, a careful estimate. NaN without a condition.</param>
-public sealed record HotSpot(float Fraction, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength)
-{
-    /// <summary>How many of <see cref="Count"/> happened under the condition, and the share of the driver's other passes here that had it too: "4 of 6, normally 1 of 5".</summary>
-    public int With { get; init; }
-    public float Usual { get; init; } = float.NaN;
-    /// <summary>Enough cases to call the condition a strong pattern. Otherwise it is a possible one, never a cause.</summary>
-    public bool Strong { get; init; }
-    /// <summary>A hot spot. Anything less only "happened here before".</summary>
-    public bool Proven => ByChance < 0.05f && Count >= 3 && Sessions >= 2;
-}
+/// <param name="Strength">How many times more often it happens under this condition than without it, NaN without a condition.</param>
+public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength);

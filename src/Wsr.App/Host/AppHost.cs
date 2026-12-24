@@ -17,7 +17,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 {
     public const string WindowClass = "wesimracers.host";
     private const uint TrayMessage = User32.WM_APP + 1, PostMessageId = User32.WM_APP + 2;
-    public const uint OpenMessage = User32.WM_APP + 3;
+    public const uint OpenMessage = User32.WM_APP + 3, QuitMessage = User32.WM_APP + 4;
     private const nuint StatusTimer = 7;
     private static AppHost? _instance;
     private readonly ConcurrentQueue<Action> _posts = new();
@@ -29,17 +29,22 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Tray _tray;
     private readonly Parts _parts;
     private readonly Shell _shell;
+    private readonly bool _demo;
     private int _savedMark;
+    private bool _arranging, _hidden;
+    private string _pastProblem = "";
 
-    public AppHost(string folder, bool demo)
+    public AppHost(Folders folders, bool demo)
     {
         _instance = this;
-        _store = new SettingsStore(folder);
+        _demo = demo;
+        Folders = folders;
+        _store = new SettingsStore(folders.Data);
         Bus = new CommandBus();
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = Parts.Create(this, folder, demo);
+        _parts = new Parts(this, folders.Data, folders.Own, demo);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -53,6 +58,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _parts.Overlays.Clicked += Bus.Send;
     }
 
+    public Folders Folders { get; }
     public CommandBus Bus { get; }
     public AppSettings Settings => _store.Master;
     public AppStatus Status { get; private set; } = AppStatus.Empty;
@@ -146,18 +152,32 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             case CommandKind.OpenSettings: Post(OpenSettings); return true;
             case CommandKind.Quit: Post(() => User32.PostQuitMessage(0)); return true;
-            case CommandKind.EditLayout: _parts.Loop.Post(() => _parts.Overlays.Editing = !_parts.Overlays.Editing); return true;
+            case CommandKind.EditLayout: Post(() => Arrange(!_arranging, command.Argument)); return true;
             case CommandKind.ToggleOverlay:
                 _parts.Loop.Post(() => _parts.Overlays.Toggle(command.Argument));
                 return true;
             case CommandKind.SwitchLayout:
                 Post(() => SwitchLayout(command.Argument));
                 return true;
-            case CommandKind.ToggleAllOverlays:
-                _parts.Loop.Post(() => _parts.Overlays.Hidden = !_parts.Overlays.Hidden);
-                return true;
+            case CommandKind.ToggleAllOverlays: Post(() => Hide(!_hidden)); return true;
             default: return false;
         }
+    }
+
+    private void Arrange(bool on, string layout)
+    {
+        _arranging = on;
+        _parts.Loop.Post(() => _parts.Overlays.Edit(on, layout));
+        Status = Status with { Arranging = on };
+        MainWindow.Current?.Refresh();
+    }
+
+    private void Hide(bool hidden)
+    {
+        _hidden = hidden;
+        _parts.Loop.Post(() => _parts.Overlays.Hidden = hidden);
+        Status = Status with { Hidden = hidden };
+        MainWindow.Current?.Refresh();
     }
 
     private void OpenSettings()
@@ -181,23 +201,31 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void UpdateStatus()
     {
         _store.Flush();
+        // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
+        if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
         var loop = _parts.Loop.Status;
+        // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
+        if (_arranging && loop.Moving && !_demo) Arrange(false, "");
         _usage.Measure();
+        _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
         foreach (var service in _parts.Services)
         {
             service.Check();
             var state = service.State;
-            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text));
+            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
+        var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
+        if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
-            Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = loop.Problem.Length > 0 ? loop.Problem : _store.Problem, Track = loop.Track, Session = loop.Session, Car = loop.Car,
-            CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
+            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, trouble.Length > 0 ? $"wesimracers: {trouble}" : loop.Connected ? $"wesimracers: {Status.Game}" : "wesimracers: waiting for a game");
@@ -250,6 +278,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case OpenMessage:
                 OpenSettings();
                 return true;
+            case QuitMessage:
+                User32.PostQuitMessage(0);
+                return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
                 OpenSettings();
                 return true;
@@ -287,8 +318,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             }
         }
         _parts.Loop.Dispose();
-        _parts.Worker.Dispose();
-        _store.Flush();
+        _parts.Dispose();
+        _store.Flush(last: true);
         _tray.Dispose();
         User32.DestroyWindow(_window);
         _instance = null;

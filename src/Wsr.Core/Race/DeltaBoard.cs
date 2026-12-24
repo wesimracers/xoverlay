@@ -1,26 +1,7 @@
-using System.Runtime.InteropServices;
-using System.Text.Json.Serialization;
-using Wsr.Core.Knowledge;
-using Wsr.Core.Model;
-
 namespace Wsr.Core.Race;
 
 /// <summary>Which lap the player is compared with.</summary>
 public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest }
-
-/// <summary>The driver's fastest lap here in this car: seconds since the line at equal steps of the lap.</summary>
-internal sealed record BestLapDocument(float[] Seconds) : KnowledgeDocument;
-
-/// <summary>One race of the driver, lap by lap: seconds since the green flag, litres left, tyres. Laps nobody saw are NaN and '\0'.</summary>
-/// <param name="Length">Minutes, or laps when the race had no clock (negative).</param>
-internal sealed record RaceLine(DateTimeOffset At, float Length, float[] Seconds, float[] Fuel, string Tyres);
-
-internal sealed record RaceLineDocument(RaceLine[] Races) : KnowledgeDocument;
-
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
-[JsonSerializable(typeof(BestLapDocument))]
-[JsonSerializable(typeof(RaceLineDocument))]
-internal sealed partial class DeltaJson : JsonSerializerContext;
 
 /// <summary>
 /// How the running lap compares with a reference lap at the same place. The reference is a lap of the driver, stored by
@@ -28,215 +9,23 @@ internal sealed partial class DeltaJson : JsonSerializerContext;
 /// </summary>
 public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 {
-    /// <summary>Equal pieces of the lap, about 13 metres: in between it is a straight line.</summary>
-    private const int Cells = 400;
-    /// <summary>The trend looks at the last fiftieth of the lap, about two seconds.</summary>
-    private const int TrendCells = 8;
-    private const int KeptRaces = 5;
-    /// <summary>Length and share of wet laps may differ by this much between two races that are compared.</summary>
-    private const float SameKind = 0.1f;
-
-    private readonly Trace _best = new(), _allTime = new(), _last = new();
-    /// <summary>The running lap, and the finished one that waits until the lap book knows whether it counts.</summary>
-    private float[] _running = new float[Cells + 1], _done = new float[Cells + 1];
-    private int _next;
-    private float _place;
-    private double _seenAt, _began, _doneAt;
-    private bool _newAllTime;
-
-    private readonly List<float> _seconds = new(64), _fuel = new(64);
-    private readonly List<char> _tyres = new(64);
-    private RaceLine[] _races = [];
-    private DateTimeOffset _startedAt;
-    /// <summary>Minutes, or minus the number of laps when there is no clock. NaN outside of races.</summary>
-    private float _length;
-    private int _lapsSeen;
-
     /// <summary>Seconds, negative = faster than the reference. NaN until a clean reference lap exists.</summary>
-    public float Against(DeltaAgainst reference) => IsRunning ? (float)(_seenAt - _began) - SecondsAt(reference, _place) : float.NaN;
-
+    public float Against(DeltaAgainst reference) => float.NaN;
     /// <summary>How that delta moves now, seconds per second.</summary>
-    public float Trend(DeltaAgainst reference)
-    {
-        if (!IsRunning || _next < 2) return float.NaN;
-        var (to, from) = (_next - 1, Math.Max(0, _next - 1 - TrendCells));
-        var mine = _running[to] - _running[from];
-        return (mine - SecondsAt(reference, to / (float)Cells) + SecondsAt(reference, from / (float)Cells)) / mine;
-    }
-
+    public float Trend(DeltaAgainst reference) => float.NaN;
     /// <summary>Seconds ahead (+) of or behind (-) the driver's last race of the same length on this track in this car, at the same lap.</summary>
     public Reading AgainstLastRace { get; private set; } = Reading.Unknown;
     /// <summary>When that race was, null when there is none to compare with.</summary>
     public DateTimeOffset? LastRaceAt { get; private set; }
 
     /// <summary>Lap time this lap will become if the rest is driven like the session best.</summary>
-    public float PredictedLap => _best.LapTime + Against(DeltaAgainst.SessionBest);
-
-    /// <summary>The lap began at the line, nothing of it is missing, and it is no lap out of or into the pits.</summary>
-    private bool IsRunning => _next > 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && (Race.Laps[Race.Me].RunningMarks & LapMarks.Out) == 0;
+    public float PredictedLap { get; private set; } = float.NaN;
 
     public override void Reset()
     {
-        foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last]) trace.LapTime = float.NaN;
-        (_next, _place, _seenAt, _began, _doneAt, _newAllTime) = (0, float.NaN, double.NaN, double.NaN, double.NaN, false);
-        _seconds.Clear();
-        _fuel.Clear();
-        _tyres.Clear();
-        (_races, _length, _lapsSeen, AgainstLastRace, LastRaceAt) = ([], float.NaN, 0, Reading.Unknown, null);
     }
-
-    public override void Begin()
-    {
-        _startedAt = DateTimeOffset.Now;
-        if (Info.Track.Key.Length == 0 || Info.PlayerCar.Path.Length == 0) return;
-        if (Race.Knowledge.Load(KeyOf("best-lap"), DeltaJson.Default.BestLapDocument) is { Seconds.Length: Cells + 1 } best) _allTime.Take(best.Seconds, best.Seconds[Cells]);
-        _races = Race.Knowledge.Load(KeyOf("race-line"), DeltaJson.Default.RaceLineDocument)?.Races ?? [];
-    }
-
-    public override void Store()
-    {
-        if (Info.Track.Key.Length == 0 || Info.PlayerCar.Path.Length == 0) return;
-        if (_newAllTime) Race.Knowledge.Save(KeyOf("best-lap"), new BestLapDocument(Array.ConvertAll(_allTime.Seconds, static time => MathF.Round(time, 3))) { GameBuild = Info.GameBuild }, DeltaJson.Default.BestLapDocument);
-        // A race that ended early says nothing about the next one.
-        if (_seconds.Count == 0 || !((_length > 0 ? _seconds[^1] / 60 / _length : _seconds.Count / -_length) > 0.5f)) return;
-        var races = new List<RaceLine>(_races);
-        while (races.Count(IsSameLength) >= KeptRaces) races.RemoveAt(races.FindIndex(IsSameLength));
-        races.Add(new RaceLine(_startedAt, _length, [.. _seconds], [.. _fuel], new string([.. _tyres])));
-        Race.Knowledge.Save(KeyOf("race-line"), new RaceLineDocument([.. races]) { GameBuild = Info.GameBuild }, DeltaJson.Default.RaceLineDocument);
-    }
-
-    private KnowledgeKey KeyOf(string topic) => new(topic, Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
 
     public override void Update()
     {
-        var me = Race.Me;
-        if (me < 0) return;
-        Follow(Frame.Cars[me]);
-        if (!double.IsNaN(_doneAt)) Settle(me);
-        TakeLaps(me);
     }
-
-    // ---- the running lap ----
-
-    /// <summary>Notes the moment at every border of a piece. Whatever is not one steady way forward by the driver himself ends the lap for us.</summary>
-    private void Follow(in CarSample sample)
-    {
-        if (sample.InWorld && sample.SeenAt == _seenAt) return;
-        var (from, since) = (_place, _seenAt);
-        (_place, _seenAt) = sample.InWorld && Frame.Player.Driving ? (sample.LapFraction, sample.SeenAt) : (float.NaN, double.NaN);
-        var (way, elapsed) = (_place - from, _seenAt - since);
-        if (way < -0.5f) way += 1;
-        if (!(way is >= 0 and < 0.1f && elapsed is > 0 and < 2))
-        {
-            // Standing, the place can go back by a hair.
-            if (!(way is > -0.001f and < 0 && elapsed is > 0 and < 2)) _next = 0;
-            return;
-        }
-        var start = from * (double)Cells;
-        var end = start + (way * (double)Cells);
-        for (var border = (int)Math.Floor(start) + 1; border <= end; border++)
-        {
-            var at = since + (elapsed * (border - start) / (end - start));
-            if (border % Cells == 0) CrossLine(at);
-            else if (_next > 0 && border % Cells == _next) _running[_next++] = (float)(at - _began);
-        }
-    }
-
-    private void CrossLine(double at)
-    {
-        if (_next == Cells)
-        {
-            _running[Cells] = (float)(at - _began);
-            (_running, _done, _doneAt) = (_done, _running, at);
-        }
-        (_running[0], _next, _began) = (0, 1, at);
-    }
-
-    /// <summary>The lap book says some seconds after the line whether the lap counts.</summary>
-    private void Settle(int me)
-    {
-        const double longest = 12;
-        if (Race.Laps[me].All is not [.., var lap] || Math.Abs(lap.EndedAt - _doneAt) > 0.5)
-        {
-            if (Frame.SessionTime - _doneAt > longest) _doneAt = double.NaN;
-            return;
-        }
-        _doneAt = double.NaN;
-        if ((lap.Marks & LapRecord.Explained) != 0 || !(MathF.Abs(lap.Time - _done[Cells]) < 0.5f)) return;
-        _last.Take(_done, lap.Time);
-        if (!(lap.Time >= _best.LapTime)) _best.Take(_done, lap.Time);
-        if (lap.Time >= _allTime.LapTime) return;
-        _allTime.Take(_done, lap.Time);
-        _newAllTime = true;
-    }
-
-    private float SecondsAt(DeltaAgainst reference, float place)
-    {
-        if (reference == DeltaAgainst.ClassBest)
-        {
-            var cells = Race.Curves.BestLapCells(Info.Driver(Race.Me)?.ClassId ?? -1);
-            if (cells.IsEmpty) return float.NaN;
-            var (whole, seconds) = ((int)(place * cells.Length), 0f);
-            for (var i = 0; i < whole && i < cells.Length; i++) seconds += cells[i];
-            return whole >= cells.Length ? seconds : seconds + (cells[whole] * ((place * cells.Length) - whole));
-        }
-        var trace = reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
-        if (float.IsNaN(trace.LapTime)) return float.NaN;
-        var cell = Math.Min((int)(place * Cells), Cells - 1);
-        return trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));
-    }
-
-    private sealed class Trace
-    {
-        public readonly float[] Seconds = new float[Cells + 1];
-        public float LapTime = float.NaN;
-
-        public void Take(float[] seconds, float lapTime)
-        {
-            seconds.CopyTo(Seconds, 0);
-            LapTime = lapTime;
-        }
-    }
-
-    // ---- the last race ----
-
-    private bool IsSameLength(RaceLine other) => MathF.Abs((other.Length / _length) - 1) <= SameKind;
-
-    private void TakeLaps(int me)
-    {
-        var laps = Race.Laps[me].All;
-        if (laps.Length == _lapsSeen || !Race.Session.IsRace) return;
-        _length = Race.Session.TimeLimit > 0 ? (float)(Race.Session.TimeLimit / 60) : Frame.LapLimit > 0 ? -Frame.LapLimit : float.NaN;
-        foreach (ref readonly var lap in laps[Math.Min(_lapsSeen, laps.Length)..])
-        {
-            while (_seconds.Count < lap.Number - 1) AddLap(float.NaN, float.NaN, '\0');
-            if (_seconds.Count == lap.Number - 1) AddLap((float)(lap.EndedAt - Race.Session.GreenAt), lap.FuelLeft, lap.Tyre);
-        }
-        _lapsSeen = laps.Length;
-        Compare();
-    }
-
-    private void AddLap(float seconds, float fuel, char tyre)
-    {
-        _seconds.Add(MathF.Round(seconds, 2));
-        _fuel.Add(MathF.Round(fuel, 1));
-        _tyres.Add(tyre);
-    }
-
-    /// <summary>The newest race of the same length that had about as many laps on wet tyres up to this lap.</summary>
-    private void Compare()
-    {
-        (AgainstLastRace, LastRaceAt) = (Reading.Unknown, null);
-        var laps = _seconds.Count;
-        for (var i = _races.Length - 1; i >= 0 && laps > 0; i--)
-        {
-            var other = _races[i];
-            if (!IsSameLength(other) || other.Seconds.Length < laps || other.Tyres.Length < laps) continue;
-            if (MathF.Abs(WetShare(other.Tyres.AsSpan(0, laps)) - WetShare(CollectionsMarshal.AsSpan(_tyres))) > SameKind) continue;
-            (AgainstLastRace, LastRaceAt) = (Reading.Measured(other.Seconds[laps - 1] - _seconds[laps - 1]), other.At);
-            return;
-        }
-    }
-
-    private static float WetShare(ReadOnlySpan<char> tyres) => tyres.Count('W') / (float)tyres.Length;
 }
