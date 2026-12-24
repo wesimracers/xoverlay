@@ -194,7 +194,7 @@ public sealed class ChatPage : Page
         if (Switch(ui, view, ChatPlatform.Twitch, "Twitch", "Your chat, or that of another channel.", ref chat.Twitch)) app.Save();
         if (!chat.Twitch || view.TwitchClosed) return;
         var signedIn = view.Kept.Contains(TwitchAccount.Secret);
-        if (signedIn && ui.TextBox("Channel", ref chat.TwitchChannel, "Your own", "Empty = the channel of the one who signed in.", most: 60)) app.Save();
+        if (signedIn && ui.TextBox("Channel", ref chat.TwitchChannel, "Your own", "Empty: your own.", most: 60)) app.Save();
         // When the login has ended, the first line says so.
         if (signedIn && view.TwitchNeedsLogin && !NeedsYou(view, ChatPlatform.Twitch)) ui.Notice("Twitch has to allow what you have switched on since the last sign-in.", UiTheme.Warn, Shapes.Info);
         SignIn(ui, desk, view, ChatPlatform.Twitch, view.TwitchNeedsLogin, signedIn ? TwitchAccount.Secret : "");

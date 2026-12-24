@@ -233,7 +233,7 @@ public sealed class SetupPageTests
         Assert.DoesNotContain("Where is", window.Text, StringComparison.Ordinal);
         window.Click("Setups");
         Assert.Contains("All 4 in Season 3", window.Text, StringComparison.Ordinal);
-        Assert.Contains("All 3 others", window.Text, StringComparison.Ordinal);
+        Assert.Contains("The other 3", window.Text, StringComparison.Ordinal);
         window.Click("Not said yet").Click("Bought");
         Assert.Equal(4, evening.View.Setups.Count(entry => entry.Setup is { Told: SetupOrigin.Bought, Name: var name } && name.StartsWith("Season 3", StringComparison.Ordinal)));
         Assert.Equal(3, evening.View.Setups.Count(entry => entry.Setup.Told == SetupOrigin.Unknown));
