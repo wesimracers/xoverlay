@@ -575,12 +575,16 @@ public sealed class SetupTestDriveTests
             tried++;
             Assert.Equal(stops && tried == 3, test.StopChanging);
             Press(test, Worse);
+            // The way back after the third one needs no laps any more: it only has to go on the car.
+            Assert.Equal(stops && tried == 3, test.IsDone);
+            if (test.IsDone) Assert.Equal((false, 1), (test.View().Loaded, test.View().ToDo.Count));
             _bench.Load(test, _first.Sheet);
+            if (test.IsDone) break;
             Run(test, 3);
             Press(test, Same);
             Press(test, Worse);
         }
-        Assert.Equal(stops, test.IsDone);
+        Assert.Equal((stops, stops), (test.IsDone, test.View().Loaded));
         Assert.Equal(stops, test.View().StopChanging);
     }
 

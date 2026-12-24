@@ -565,6 +565,11 @@ pt-BR any  O teste acabou. A última mudança ainda está no carro. | O teste ac
 pt-PT any  O teste acabou. A última mudança ainda está no carro. | O teste acabou. A última mudança ainda está no carro, por isso tira-a ou guarda-a.
 es-ES any  La prueba terminó. El último cambio sigue en el coche. | La prueba terminó. El último cambio sigue en el coche, así que quítalo o guárdalo.
 es-419 any  La prueba terminó. El último cambio sigue en el auto. | La prueba terminó. El último cambio sigue en el auto, así que quítalo o guárdalo.
+? test.cause=driving test.put_back=yes
+en    any  Good. The list is on your screen. | Good. The list is on your screen. Then drive some laps, and I look at the corners.
+pt-BR any  Boa. A lista está na sua tela. | Boa. A lista está na sua tela. Depois dá umas voltas, que eu olho as curvas.
+pt-PT any  Boa. A lista está no teu ecrã. | Boa. A lista está no teu ecrã. Depois dá umas voltas, que eu olho para as curvas.
+es    any  Bien. La lista está en tu pantalla. | Bien. La lista está en tu pantalla. Luego da unas vueltas, y yo miro las curvas.
 ? test.cause=driving
 en    any  Good. The test is over. Now we look at the driving. | Good. The test is over. Now drive some laps, and I look at the corners.
 pt-BR any  Boa. O teste acabou. Agora dá umas voltas, que eu olho as curvas.

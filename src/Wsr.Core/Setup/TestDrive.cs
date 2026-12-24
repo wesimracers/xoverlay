@@ -403,7 +403,8 @@ internal sealed class TestDrive
     /// <summary>On to the next run: back to the first setup when something new was driven, else whoever has the next turn.</summary>
     private void GoOn()
     {
-        if (StopChanging) _turns.Clear();
+        // Nothing helps: the way back only has to go on the car, laps with it would tell nothing new.
+        if (StopChanging) (_isAway, _turns) = (false, []);
         // What there is no time for goes, the last ones first. One comparison is always begun: without it the evening would have been for nothing.
         var (back, least) = (_isAway ? 1 : 0, _isAway || _results.Count > 0 ? 0 : 1);
         while (_turns.Count > least && (back + (2 * _turns.Count)) * TestPlanner.RunSeconds(_bench.LapSeconds, _wanted) > _endsAt + _slack - _bench.Clock) _turns.RemoveAt(_turns.Count - 1);

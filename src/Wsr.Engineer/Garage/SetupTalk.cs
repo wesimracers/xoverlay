@@ -256,8 +256,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         {
             case TestPhase.Load when !drives: TellToDo(test); break;
             case TestPhase.Load or TestPhase.Drive when drives: WatchLaps(race, test); break;
-            // "Stop changing the car": with the first setup on it again the test is over.
-            case TestPhase.Drive when test is { StopChanging: true, IsWayBack: true }: Finish(test); break;
             case TestPhase.Drive: TellReady(test); break;
             case TestPhase.Ask when drives:
                 if (Once(Told.Enough)) SayNow("test.enough", Sheet(), 2);
@@ -274,8 +272,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     private void TellToDo(TestForAi test)
     {
-        // Where the way back is the end of it, he was told with the reason.
-        if (!Once(Told.ToDo) || test.StopChanging) return;
+        if (!Once(Told.ToDo)) return;
         if (test.IsWayBack) Say(("test.back", _hasAgreed ? Sheet().Word("agreed", "yes") : Sheet()));
         else if (test.IsWhole) Say("test.load");
         else Say(("test.change", test.IsAgain ? Sheet().Word("again", "yes") : Sheet().ToDo(test.ToDo)));
@@ -364,25 +361,20 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         return facts;
     }
 
-    private void Finish(TestForAi test)
-    {
-        lab.Stop();
-        if (Once(Told.End)) TellEnd(test);
-    }
-
     /// <summary>What he keeps and how sure that is, and that it has to go on the car again when the last run was the way back.</summary>
     private void TellEnd(TestForAi test)
     {
         // Null: he has kept something on a restricted setup, and nobody here knows what.
         var hasKept = test.Kept is null or { Count: > 0 };
+        var isDriving = test is { StopChanging: true, IsLastKept: false };
         var facts = Sheet();
-        if (test.StopChanging) facts.Word("cause", "driving");
+        if (isDriving) facts.Word("cause", "driving").Word("put_back", test.IsOnCar ? "no" : "yes");
         if (test.Tried.Count > 0) facts.Word("tried", "yes").Word("kept", !hasKept ? "no" : test.IsLastKept ? "last" : "before");
         // How sure it is that this one is better, its own result says.
         var stays = test.IsLastKept ? test.Tried[^1] : test.Tried.LastOrDefault(tried => tried.Changes is [var main, ..] && test.Kept?.Any(change => change.SettingId == main.SettingId) == true);
         if (hasKept && stays is { Found.Gain: > 0 }) facts.Found(stays.Found, WorthDriving);
         List<(string, FactSheet)> lines = [("test.done", facts)];
-        if (hasKept && !test.StopChanging) lines.Add(("test.save", test.IsOnCar ? Sheet() : Sheet().Word("put_back", "yes")));
+        if (hasKept) lines.Add(("test.save", test.IsOnCar || isDriving ? Sheet() : Sheet().Word("put_back", "yes")));
         var (right, asked) = (_lab.Scores.Sum(score => score.Right), _lab.Scores.Sum(score => score.Asked));
         if (!_toldTrust && asked >= 10 && right * 3 >= asked * 2)
         {

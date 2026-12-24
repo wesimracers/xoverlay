@@ -61,10 +61,14 @@ public sealed class SetupPageTests
         evening.Drive(3);
         Press(evening, window, Worse);
         Assert.Contains("Likely better", window.Text, StringComparison.Ordinal);
-        window.Click("Keep it");
+        // The old one is on the car now, so "keep it" would be a riddle.
+        window.Click("The new version");
         while (evening.View.Test!.Phase != TestPhase.Done) Press(evening, window, Next);
         Assert.Contains("Go on with race_v3", window.Wait().Text, StringComparison.Ordinal);
         Assert.Contains("Rear spring", window.Text, StringComparison.Ordinal);
+        Assert.Contains("Put this on the car again. Then save it under a new name.", window.Text, StringComparison.Ordinal);
+        evening.Load(Race);
+        Assert.Contains("It is on the car. Then save it under a new name.", window.Wait().Text, StringComparison.Ordinal);
         window.Click("Plan the next test");
         Assert.Null(evening.View.Test);
         Assert.Contains("0.", window.Click("Results").Text, StringComparison.Ordinal);

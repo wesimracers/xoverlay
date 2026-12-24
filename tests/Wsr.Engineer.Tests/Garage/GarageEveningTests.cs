@@ -44,6 +44,13 @@ public sealed class GarageEveningTests
         return phases;
     }
 
+    /// <summary>He has said so, and what the driver keeps is on the car, whichever run was the last one.</summary>
+    private static void AssertOver(GarageStage stage, GarageDriver driver, string what = "")
+    {
+        Assert.True(driver.Calls.Contains("test.done"), what + driver.Talk);
+        Assert.True(stage.Lab.ForAi().Test is { Phase: TestPhase.Done, IsOnCar: true }, $"{what}\n{driver.Talk}\nOn the car at the end: {stage.Lab.ForAi().Test}");
+    }
+
     // ---- from the first question to the last word ----
 
     [Theory]
@@ -62,7 +69,8 @@ public sealed class GarageEveningTests
         driver.Evening(100);
         var calls = driver.Calls.ToList();
         Assert.Equal(["setup.open", "setup.complaint", "test.when", "setup.origin", "setup.first", "setup.offer", "test.first-run"], calls.Take(7));
-        Assert.Equal("test.done", calls[^1]);
+        AssertOver(stage, driver);
+        Assert.Equal("test.save", calls[^1]);
         Assert.True(GarageStage.NumberOf(stage.Values[Wing]) < 7, driver.Talk);
         // First he feels, then he hears times.
         Assert.DoesNotContain(FactsBeforeTheFeeling(stage, phases), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path.StartsWith("test.better", StringComparison.Ordinal) || fact.Path.StartsWith("test.worse", StringComparison.Ordinal));
@@ -107,7 +115,7 @@ public sealed class GarageEveningTests
         Assert.Contains("test.wrong", driver.Calls);
         // The rear bar that nobody has asked for is seen and said once.
         Assert.Single(driver.Calls, call => call == "test.also");
-        Assert.Equal("test.done", driver.Calls.Last());
+        AssertOver(stage, driver);
     }
 
     [Fact]
@@ -117,7 +125,7 @@ public sealed class GarageEveningTests
         var stage = Garage(WantsSoftBar);
         var driver = new GarageDriver(stage) { Minutes = 45, Trouble = new() { [3] = "more" } };
         driver.Evening(90);
-        Assert.Equal("test.done", driver.Calls.Last());
+        AssertOver(stage, driver);
         Assert.Contains("Rear anti-roll bar 4 -> 3", driver.Talk, StringComparison.Ordinal);
         Assert.Equal("3", stage.Values[rearBar]);
     }
@@ -147,7 +155,7 @@ public sealed class GarageEveningTests
         var driver = new GarageDriver(stage) { Minutes = 200, Wrong = 0 };
         driver.Evening(280);
         Assert.Single(driver.Calls, call => call == "test.stop-changing");
-        Assert.Equal("test.done", driver.Calls.Last());
+        AssertOver(stage, driver);
         // The last one is off the car again.
         Assert.DoesNotContain(driver.Talk.Split('\n').SkipWhile(line => !line.Contains("leave the car alone", StringComparison.Ordinal)), line => line.Contains("I'd", StringComparison.Ordinal) && !line.Contains("leave the car alone", StringComparison.Ordinal));
     }
@@ -219,7 +227,7 @@ public sealed class GarageEveningTests
         };
         var driver = new GarageDriver(stage) { Origin = origin, Minutes = 60 };
         driver.Evening(110);
-        Assert.Equal("test.done", driver.Calls.Last());
+        AssertOver(stage, driver);
         Assert.True(seen.Count > 10);
         var said = string.Join('\n', stage.Line.Heard.Select(heard => heard.Text));
         var facts = string.Join('\n', stage.Line.Heard.SelectMany(heard => heard.Call.Line!.Facts).Select(fact => $"{fact.Path} {fact.Text}"));
@@ -308,7 +316,7 @@ public sealed class GarageEveningTests
                 };
                 driver.Evening(minutes + 100);
                 var what = $"evening {seed}: {language} {sim} {(speaks ? "words" : "buttons")} {minutes} minutes\n{driver.Talk}";
-                Assert.True(driver.Calls.LastOrDefault() is "test.done" or "setup.later" or "setup.none" or "setup.no-time", what);
+                if (driver.Calls.LastOrDefault() is not ("setup.later" or "setup.none" or "setup.no-time")) AssertOver(stage, driver, what);
                 Assert.DoesNotContain(FactsBeforeTheFeeling(stage, phases), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
                 foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1)))
                     Assert.False(before.Text == now.Text && now.From - before.Until < 60, $"\"{now.Text}\" twice\n{what}");
