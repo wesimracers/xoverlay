@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=after size=1180x1400,860x1400; dotnet run --project tools/Wsr.Lab -c Release --no-build -- bill demo:busy
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" | grep -v "Passed Wsr" | head -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build
