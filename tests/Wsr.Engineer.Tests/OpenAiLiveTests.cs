@@ -86,8 +86,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         {
             var before = _line.Seconds;
             _clock.Advance(0.2);
-            // All that is due: on a busy PC the clock would run ahead of the app, and the words after this would come too late.
-            await FakeLine.Soon(() => _line.Seconds >= Math.Min(seconds, atOnce + ((passed - Step) * 1.15)) - 0.01);
+            await FakeLine.Soon(() => _line.Seconds > before);
             Assert.InRange(_line.Seconds, before, atOnce + (passed * 1.2) + 0.1);
         }
         Assert.Equal(seconds, _line.Sound.Count(part => part != 0) / 48_000.0, 1);

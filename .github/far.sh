@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build 2>&1 | tail -40
+dotnet publish src/Wsr.App -c Release -o o -p:IlcGenerateMapFile=true 2>&1 | grep -E "error|warning" | head; stat -c "%s bytes as it is" o/wesimracers.exe; mkdir -p out/map; find src/Wsr.App/obj -name "*.map*" -exec cp {} out/map/ \;; grep -rlE "JsonSerializerContext" src --include=*.cs | grep -v /obj/ | xargs grep -lE "\[JsonSerializable" | xargs perl -0pi -e "s/\[JsonSourceGenerationOptions\(/[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata, /g"; rm -rf src/Wsr.App/obj/Release/net10.0-windows/win-x64/native o; dotnet publish src/Wsr.App -c Release -o o 2>&1 | grep -E "error|warning" | head -5; stat -c "%s bytes with JSON descriptions only" o/wesimracers.exe
