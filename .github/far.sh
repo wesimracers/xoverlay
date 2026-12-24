@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~FactsPlans' > out/log.txt 2>&1; grep -vE '^ +(Passed|at) |xUnit.net|^\s*$|^ +(Error Message|Stack Trace):' out/log.txt | cut -c1-1500 | head -40
+dotnet build wesimracers.slnx -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build 2>&1 | grep -E "\[FAIL\]|Failed!|Passed!" | cut -c1-200; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build 2>&1 | grep -E "\[FAIL\]|Failed!|Passed!|Expected|Actual|Range" | cut -c1-200 | head -40

@@ -161,18 +161,16 @@ internal sealed partial class Blocks
         Hinge(option.Hinge, "better_if");
     }
 
-    /// <summary>The plans of before the race, with their laps as they are now and without the stops he has made.</summary>
+    /// <summary>The plans of before the race, with their laps as they are now.</summary>
     private void Agreed()
     {
-        var made = Math.Max(0, race.Pits[race.Me].Count);
         foreach (var (letter, plan) in race.Strategy.Letters)
         {
-            if (plan.Stops.Count < made) continue; // he has stopped more often than this
-            Sheet.Block($"plan_{char.ToLowerInvariant(letter)}").Add("stops_left", plan.Stops.Count - made, FactKind.Count, 0, Trust.Estimated);
-            if (made < plan.Stops.Count)
+            Sheet.Block($"plan_{char.ToLowerInvariant(letter)}").Add("stops", plan.Stops.Count, FactKind.Count, 0, Trust.Estimated);
+            if (plan.Stops is [var first, ..])
             {
-                Sheet.Add("next_stop_on_lap", plan.Stops[made].Lap, FactKind.LapNumber, 0, Trust.Estimated);
-                Sheet.Word("tyres", TyreWord(plan.Stops[made].Tyres) ?? "keep");
+                Sheet.Add("first_stop_on_lap", first.Lap, FactKind.LapNumber, 0, Trust.Estimated);
+                Sheet.Word("tyres", TyreWord(first.Tyres) ?? "keep");
             }
             Put("costs", plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
         }

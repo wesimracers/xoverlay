@@ -274,13 +274,12 @@ internal sealed partial class Blocks
     private void StopFor(string call)
     {
         Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane) return;
         // Whoever cannot do another lap after this one comes in, whatever the plan says.
         var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);
         var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        const float littleLater = 0.05f; // the laps to go may be up to a second old
-        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
+        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 
@@ -487,21 +486,20 @@ internal sealed partial class Blocks
     private void Letter()
     {
         Sheet.Block("plan");
-        if (race.Strategy.Plan is not { } plan || !HasMe || race.Pits[race.Me].Count is not (>= 0 and var made)) return;
+        if (race.Strategy.Plan is not { } plan) return;
         foreach (var (letter, agreed) in race.Strategy.Letters)
         {
-            if (!IsSameIdea(agreed.Stops, made, plan.Stops)) continue;
+            if (!ReferenceEquals(agreed, plan) && !IsSameIdea(agreed, plan)) continue;
             Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
             return;
         }
     }
 
-    /// <summary>The plans of before the race hold every stop, the one we follow only those still to come.</summary>
-    private static bool IsSameIdea(IReadOnlyList<PlannedStop> agreed, int made, IReadOnlyList<PlannedStop> left)
+    private static bool IsSameIdea(StopOption one, StopOption other)
     {
-        if (agreed.Count != made + left.Count) return false;
-        for (var i = 0; i < left.Count; i++)
-            if (TyreMark.KindOf(agreed[made + i].Tyres) != TyreMark.KindOf(left[i].Tyres)) return false;
+        if (one.Stops.Count != other.Stops.Count) return false;
+        for (var i = 0; i < one.Stops.Count; i++)
+            if (TyreMark.KindOf(one.Stops[i].Tyres) != TyreMark.KindOf(other.Stops[i].Tyres)) return false;
         return true;
     }
 }

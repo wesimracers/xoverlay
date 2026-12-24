@@ -69,8 +69,8 @@ public sealed partial class SentenceCheck
     private List<Found<Claim>> ClaimsOf(List<Item> clause)
     {
         var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
-        return Longest(clause, _lexicon.Claims, null).FindAll(claim => claim.Meaning != Claim.None && !subjects.Exists(match => match.To - match.From > claim.To - claim.From
-            && match.From <= claim.From && match.To >= claim.To && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0));
+        return Longest(clause, _lexicon.Claims, null).FindAll(claim => claim.Meaning != Claim.None && !subjects.Exists(match => match.To - match.From > claim.To - claim.From && match.From <= claim.From && match.To >= claim.To
+            && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0));
     }
 
     private bool Proves(Claim claim, Subject cars) => _facts.Entries.Exists(entry => (entry.Proves & claim) != 0 && Concerns(entry, claim, cars));
@@ -95,10 +95,8 @@ public sealed partial class SentenceCheck
         };
     }
 
-    /// <summary>With no car named, traffic does not speak for the rivals.</summary>
-    private bool Concerns(FactEntry entry, Claim claim, Subject cars) => (claim & AboutOneCar) != 0
-        ? (entry.Cars & cars) != 0 || (cars == 0 && !(_facts.HasRivals && (entry.Cars & Subject.Road) != 0))
-        : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
+    private static bool Concerns(FactEntry entry, Claim claim, Subject cars) =>
+        (claim & AboutOneCar) != 0 ? cars == 0 || (entry.Cars & cars) != 0 : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
 
     /// <summary>Turns "faster" into who is faster, and "you are gaining" into what the gap does. None when it claims nothing of that kind.</summary>
     private Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view, List<Item> clause)
@@ -108,7 +106,7 @@ public sealed partial class SentenceCheck
         {
             case Claim.FasterNow or Claim.SlowerNow:
                 // Against his own laps, in one corner, or a tyre: that is checked by its number or its own word.
-                if ((view.Own & (Meaning.WhichLap & ~Subject.Pace | Subject.Track | Subject.Lost | Subject.Gained)) != 0 || (view.OwnCars == 0 && view.About.HasFlag(Subject.Tyres))) return Claim.None;
+                if ((view.Own & (Meaning.WhichLap & ~Subject.Pace | Subject.Track | Subject.Lost | Subject.Gained)) != 0 || (view.About.HasFlag(Subject.Tyres) && view.OwnCars == 0)) return Claim.None;
                 if (actor == Actor.Nobody) return cars == 0 ? Claim.None : claim == Claim.FasterNow ? Claim.HimFaster : Claim.MeFaster;
                 return actor == Actor.Me == (claim == Claim.FasterNow) ? Claim.MeFaster : Claim.HimFaster;
             case Claim.Gaining or Claim.Losing:
