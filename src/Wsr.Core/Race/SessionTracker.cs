@@ -5,12 +5,10 @@ namespace Wsr.Core.Race;
 /// <summary>Which session is running, how far it is, and when it starts over.</summary>
 public sealed class SessionTracker(RaceState race) : RaceModule(race)
 {
-    /// <summary>Seconds without a frame after which nobody knows what happened meanwhile.</summary>
-    private const double Hole = 3;
-    private double _settledAt, _seenAt;
+    private double _settledAt;
     private Steady<bool> _neutral;
     private int _leader = -1, _leaderLaps;
-    private bool _watching, _late, _greenTold, _lastLapTold, _endTold, _wasAway;
+    private bool _watching, _late, _greenTold, _lastLapTold, _endTold;
 
     public SessionKind Kind { get; private set; }
     public SessionPhase Phase { get; private set; }
@@ -37,11 +35,11 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
 
     public override void Reset()
     {
-        (_settledAt, _seenAt) = (Race.Now + RaceState.SettleSeconds, double.NaN);
+        _settledAt = Race.Now + RaceState.SettleSeconds;
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader) = (default, -1);
-        _watching = _late = _greenTold = _lastLapTold = _endTold = _wasAway = false;
+        _watching = _late = _greenTold = _lastLapTold = _endTold = false;
     }
 
     public override void Begin() => Race.Events.Add(RaceEventKind.SessionStarted);
@@ -51,7 +49,6 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit) = (session.Kind, session.Name, session.TimeLimit);
         Phase = Frame.Phase;
         TimeLeft = Math.Max(0, Frame.TimeRemaining);
-        (_wasAway, _seenAt) = (Frame.SessionTime - _seenAt > Hole, Frame.SessionTime);
         if (!_watching && Phase != SessionPhase.Unknown)
         {
             (_watching, _late, _endTold) = (true, Racing, Phase >= SessionPhase.Checkered);
@@ -59,8 +56,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         }
         if (IsRace && Racing && double.IsNaN(GreenAt))
         {
-            // While a game loads, a race that is long under way can look like one before the start. The flag may also have fallen while nobody looked.
-            _late = _late || LapsAreDone() || _wasAway;
+            // While a game loads, a race that is long under way can look like one before the start.
+            _late = _late || LapsAreDone();
             if (!_late) GreenAt = Frame.SessionTime;
             else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
         }
@@ -111,8 +108,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     /// <summary>
     /// LMU says it for every car. iRacing shows the flag some seconds before the leader is at the line, so his crossing counts:
     /// a car that crosses the line before him has another lap to go. A leader who has just begun a lap when the flag appears
-    /// has won already: it came with him, or the game stood still. So has one who is anywhere but before the line when somebody
-    /// looks again: the flag and he came while nobody looked.
+    /// has won already: it came with him, or the game stood still.
     /// </summary>
     private void LookForWinner()
     {
@@ -128,17 +124,16 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             }
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (_wasAway ? 0.9f : 0.3f)) WonAt = LineOf(first);
+        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < 0.3f) WonAt = LineOf(first);
         // Compared with the leader of the frame before: position and lap count may change a moment apart.
         else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
     }
 
-    /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago. While nobody looked: worked out from where it is now.</summary>
+    /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago.</summary>
     private double LineOf(int car)
     {
         if (Race.Passed(car, 0, out var at)) return at;
-        if (_wasAway) return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
         var since = Race.Laps[car].RunningSince;
         return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }
