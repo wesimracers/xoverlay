@@ -1,0 +1,147 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>
+/// One kind of thing he says on his own. It watches the race for a reason to speak and knows when the reason is gone; whether and when it
+/// is said is decided by the <see cref="Director"/>. A kind has one remark at a time: what is newer takes the place of what still waits.
+/// </summary>
+internal abstract class Notice(string kind)
+{
+    /// <summary>Its word in <see cref="EngineerSettings.SilentKinds"/> and in the log: "last-chances".</summary>
+    public string Kind { get; } = kind;
+    /// <summary>False for what the driver must hear: box, penalties, the end of the fuel, his own orders.</summary>
+    public virtual bool MayBeSilenced(Remark remark) => true;
+    /// <summary>The lowest talk level at which something so urgent of this kind is said.</summary>
+    public virtual TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : urgency == 3 ? TalkLevel.Normal : TalkLevel.Talkative;
+    /// <summary>It uses up his share of calls.</summary>
+    public virtual bool Counts => true;
+    /// <summary>Also when the driver is not in the car.</summary>
+    public virtual bool InGarage => false;
+    /// <summary>LMU's race director says it too.</summary>
+    public virtual bool GameSaysIt => false;
+    /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
+    public virtual bool IsAboutTraffic => false;
+    /// <summary>The AI may find its own words for it.</summary>
+    public virtual bool AnyWords => true;
+    /// <summary>A new kind of forecast that must earn its first word.</summary>
+    public virtual bool StartsSilent => false;
+    /// <summary>Seconds between two looks, 0 = every frame.</summary>
+    public virtual double Every => 0.25;
+
+    /// <summary>What waits to be said, or is being said.</summary>
+    public Remark? Waits { get; private set; }
+
+    /// <summary>Kept by the director. Lead = seconds from his decision to the first sound.</summary>
+    internal CallLog Log { get; set; } = null!;
+    internal float Lead { get; set; }
+    internal double NextLook { get; set; }
+    internal int Faults { get; set; }
+
+    /// <summary>Another session: nothing has been said yet.</summary>
+    public virtual void Reset()
+    {
+    }
+
+    /// <summary>Everything that happens, once.</summary>
+    public virtual void Hear(RaceState race, in RaceEvent happened)
+    {
+    }
+
+    /// <summary>Is there something to say, and is it still true? Allocates nothing as long as nothing changes.</summary>
+    public virtual void Look(RaceState race)
+    {
+    }
+
+    /// <summary>The remark was heard, or its time has passed without a quiet place. Either way it is not to be said again.</summary>
+    protected virtual void Over(RaceState race, Remark remark)
+    {
+    }
+
+    /// <summary>Has the forecast come true? Null = nobody can tell yet.</summary>
+    public virtual bool? Judge(RaceState race, Remark remark) => null;
+
+    /// <summary>There is a reason to say this. As long as the same thing waits, asking again changes nothing.</summary>
+    /// <param name="lasts">Seconds after which it is old news.</param>
+    /// <param name="orElse">A plainer call, for the case that a fact for this one is missing.</param>
+    /// <param name="latest">For what cannot wait: seconds until it must begin, whatever the driver does.</param>
+    /// <param name="forecast">It says something that will be right or wrong.</param>
+    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null)
+    {
+        var subject = about ?? new CallSubject(-1);
+        if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number) return;
+        Drop("something newer took its place");
+        var (lap, place) = race.Me < 0 ? (-1, float.NaN) : (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.LapFraction);
+        Waits = new Remark
+        {
+            Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = lap, Place = race.Track.PlaceAt(place), Subject = subject, Urgency = Phrases.Find(call).Urgency,
+            Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast,
+        };
+        Log.Add(this, Waits);
+    }
+
+    /// <summary>The reason is gone. What is being said just now goes on.</summary>
+    public void Drop(string why = "not true any more")
+    {
+        if (Waits is not { Fate: Fate.Waits } gone) return;
+        (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
+    }
+
+    /// <summary>The director has done with it.</summary>
+    public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
+    {
+        (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
+        if (ReferenceEquals(Waits, remark)) Waits = null;
+        Over(race, remark);
+    }
+
+    // ---- what several kinds need to know ----
+
+    protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
+
+    /// <summary>The race is on and the driver is still in it.</summary>
+    protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
+
+    /// <summary>Seconds until the driver gets to this place of the lap.</summary>
+    protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;
+
+    /// <summary>The car so many places in front (-) or behind (+) in the class, -1 when there is none.</summary>
+    protected static int Neighbour(RaceState race, int step)
+    {
+        if (race.Standings.Mine is not { } mine) return -1;
+        var rows = mine.Rows;
+        for (var i = 0; i < rows.Length; i++)
+            if (rows[i].Car == race.Me) return (uint)(i + step) < (uint)rows.Length ? rows[i + step].Car : -1;
+        return -1;
+    }
+
+    /// <summary>Seconds between the driver and a car of his class in the race, NaN when they are on different laps or nobody knows.</summary>
+    protected static float GapTo(RaceState race, int car)
+    {
+        if (!race.Standings.TryRow(car, out var his) || !race.Standings.TryRow(race.Me, out var mine) || his.LapsDown != mine.LapsDown) return float.NaN;
+        return MathF.Abs((float.IsNaN(his.GapToLeader) ? 0 : his.GapToLeader) - (float.IsNaN(mine.GapToLeader) ? 0 : mine.GapToLeader));
+    }
+
+    /// <summary>The row of a car in the list of who is near on the road.</summary>
+    protected static bool TryRoad(RaceState race, int car, out RelativeRow row)
+    {
+        foreach (ref readonly var candidate in race.Relative.Ahead)
+            if (candidate.Car == car)
+            {
+                row = candidate;
+                return true;
+            }
+        foreach (ref readonly var candidate in race.Relative.Behind)
+            if (candidate.Car == car)
+            {
+                row = candidate;
+                return true;
+            }
+        row = default;
+        return false;
+    }
+}
