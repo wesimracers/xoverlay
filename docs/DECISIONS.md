@@ -13,7 +13,6 @@ What was decided, why, and how we know. Newest things go to the end.
 | Colours never stand alone; there is a second set for colour-blind drivers. Alerts blink at most twice a second | About one man in twelve cannot tell red from green well. Faster blinking can be dangerous for some people |
 | Relative: a gap is the time the car behind needs for the distance, by its own pace at this part of the lap | The game's own numbers are wrong between classes |
 | Standings: the game's times at the line, always for the same lap of both cars. After a stop or a spin live until the next line | Otherwise the gap jumps when one car has begun its next lap and the other has not, and stays wrong for up to a lap after a stop |
-| Places follow the road in iRacing, for overlay, map, pages and voice alike; who is less than a car length ahead has not passed yet | iRacing changes places only at the line: whoever stops behind it would read for most of a lap that he still leads |
 | Unknown is `--`, an estimate has `~` | A wrong number is worse than none |
 | A new session is recognised by the reader itself, not by the game's counter | In a recorded three-hour race the game froze for nine seconds and its counter started again |
 | Voices never think. What is said is written first, checked against the race, and only then spoken | A voice that thinks by itself says numbers before anybody can check them |
