@@ -31,7 +31,6 @@ internal sealed class RecordingService : IAppService
     }
 
     public string Name => "Recording";
-    public string Page => "General";
 
     public ServiceState State
     {

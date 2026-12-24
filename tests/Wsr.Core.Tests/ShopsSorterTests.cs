@@ -221,6 +221,25 @@ public sealed class ShopsSorterTests : IDisposable
         Assert.Empty(Directory.GetFiles(elsewhere));
     }
 
+    /// <summary>Anybody can write "//his-server/x" into a lap file as its car. Windows would greet that server with the driver's name and sign-in.</summary>
+    [Fact]
+    public void A_car_that_is_the_way_to_another_place_is_not_even_looked_at()
+    {
+        var elsewhere = Directory.CreateTempSubdirectory("w").FullName;
+        try
+        {
+            var link = Path.Combine(elsewhere, "l");
+            Directory.CreateSymbolicLink(link, _stage.Root);
+            _stage.Download("x.blap", ShopStage.Lap(link.Replace('\\', '/'), @"monza\full")).Pass();
+            Assert.Empty(_stage.InPlace);
+            Assert.StartsWith("iRacing has no folder for the ", Assert.Single(_stage.View.Waiting).Missing, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(elsewhere, recursive: true);
+        }
+    }
+
     // ---- nothing is lost ----
 
     [Fact]
@@ -232,17 +251,23 @@ public sealed class ShopsSorterTests : IDisposable
         Assert.Single(_stage.View.Placed);
     }
 
+    /// <summary>Setups are only ever added: he may have the old one on the car, or in a note.</summary>
     [Fact]
-    public void A_newer_version_takes_the_place_of_ours_and_the_old_one_comes_back_with_undo()
+    public void A_newer_version_is_put_beside_the_old_one_and_undo_takes_away_only_what_it_says()
     {
-        const string place = "ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto";
+        const string place = "ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto", newer = "ferrari296gt3/MON/VRS_296GT3_Monza_R1_261227.sto";
         _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
         _stage.Now = _stage.Now.AddDays(3);
         _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(2)).Pass();
-        Assert.Equal([place], _stage.InPlace);
-        Assert.Equal(ShopStage.Sto(2), File.ReadAllBytes(Path.Combine(_stage.Setups, place)));
-        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.Equal([place, newer], _stage.InPlace);
         Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(_stage.Setups, place)));
+        Assert.Equal(ShopStage.Sto(2), File.ReadAllBytes(Path.Combine(_stage.Setups, newer)));
+        // A week later he clicks the newer one once more: it is there already, under the name with the date.
+        _stage.Now = _stage.Now.AddDays(7);
+        _stage.Download("VRS_296GT3_Monza_R1 (2).sto", ShopStage.Sto(2, mark: 9)).Pass();
+        Assert.Equal([place, newer], _stage.InPlace);
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.Equal([place], _stage.InPlace);
         _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
         Assert.Empty(_stage.InPlace);
         Assert.True(Directory.Exists(Path.Combine(_stage.Setups, "ferrari296gt3", "MON")), "The folder was his.");
@@ -286,6 +311,18 @@ public sealed class ShopsSorterTests : IDisposable
         while (_stage.View.Placed.Count > 0) _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
         Assert.Equal([$"ferrari296gt3/MON/{name}"], _stage.InPlace);
         Assert.Equal(ShopStage.Sto(99), File.ReadAllBytes(path));
+    }
+
+    /// <summary>For the car it is still the same setup, but what he has written into it is his.</summary>
+    [Fact]
+    public void A_setup_with_notes_of_his_own_stays_when_the_rest_is_taken_back()
+    {
+        _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass(6);
+        _stage.Download("VRS_296GT3_Monza_Q1.sto", ShopStage.Sto(2)).Pass();
+        File.WriteAllBytes(Path.Combine(_stage.Setups, "ferrari296gt3", "MON", "VRS_296GT3_Monza_R1.sto"), ShopStage.Sto(1, notes: "TC 4 on old tyres"));
+        _stage.Desk.TakeBack(Assert.Single(_stage.View.Placed).Id);
+        Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto"], _stage.InPlace);
+        Assert.StartsWith("1 file stayed", _stage.View.Problem, StringComparison.Ordinal);
     }
 
     [Fact]

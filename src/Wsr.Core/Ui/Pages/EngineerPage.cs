@@ -93,7 +93,7 @@ public sealed class EngineerPage : Page
     private static bool DrawWarning(Ui ui, EngineerSettings engineer)
     {
         if (engineer.WarningAccepted >= WarningVersion || ui.Filter.Length > 0) return false;
-        using var card = ui.Card("Before you race with him");
+        using var card = ui.Card("Before you race with it");
         ui.Paragraph(WarningText);
         ui.Space(6);
         if (!ui.Button("I understand", ButtonLook.Primary)) return false;
@@ -101,14 +101,11 @@ public sealed class EngineerPage : Page
         return true;
     }
 
-    public const string WarningText = "With a key the engineer is an AI, and his voice may be one too. He reads, calculates and talks. He never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI "
-        + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using him in official races is your own decision.";
-
-    internal const string FirstKey = "Give him a brain",
-        WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs a key for ChatGPT, Gemini or Grok.";
+    public const string WarningText = "The engineer is an AI, and so is its voice. It reads, calculates and talks. It never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI "
+        + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using it in official races is your own decision.";
 
     /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
-    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell him the names of drivers", ref engineer.SendNames,
+    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell it the names of drivers", ref engineer.SendNames,
         "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
 
     // ---- keys ----
@@ -119,7 +116,7 @@ public sealed class EngineerPage : Page
         var plan = app.Service<IPlanSignIn>();
         var known = AiService.All.Where(service => secrets.Has(service.Id)).ToArray();
         var first = known.Length == 0 && !plan.SignedIn;
-        using var card = ui.Card(first ? FirstKey : "His brain", first ? WithoutKey : "");
+        using var card = ui.Card(first ? "Give it a brain" : "Its brain", first ? "Without a key it reads out facts with a Windows voice: free and without internet." : "");
         if (!first && app.Service<IEngineerDesk>().Crew.Missing is { Length: > 0 } missing) ui.Notice(missing, UiTheme.Warn, Shapes.Info);
         foreach (var service in known)
         {
@@ -137,7 +134,7 @@ public sealed class EngineerPage : Page
             }
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
-        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Listening and its voice need a key.", 220, out var end))
+        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Its voice needs a key.", 220, out var end))
         {
             var manage = ui.LinkAt(end.X, end.Y, end.Height, "Manage usage", out var open);
             if (open) ui.Host.OpenLink("https://chatgpt.com/settings/usage");
@@ -159,11 +156,11 @@ public sealed class EngineerPage : Page
         return changed;
     }
 
-    // ---- how he talks ----
+    // ---- how it talks ----
 
     private static bool DrawManner(Ui ui, IAppModel app, EngineerSettings engineer)
     {
-        using var card = ui.Card("How he talks");
+        using var card = ui.Card("How it talks");
         var changed = ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], VoiceCost(engineer));
         // Another company does not know them.
         if (changed) (engineer.Voice.Model, engineer.VoiceName) = ("", "");
@@ -186,7 +183,7 @@ public sealed class EngineerPage : Page
             engineer.Volume = volume / 100f;
             changed = true;
         }
-        if (ui.Button("Let me hear him", icon: Shapes.Play)) app.Service<IEngineerDesk>().SayHello();
+        if (ui.Button("Let me hear it", icon: Shapes.Play)) app.Service<IEngineerDesk>().SayHello();
         return changed;
     }
 
@@ -222,7 +219,7 @@ public sealed class EngineerPage : Page
         var (session, month) = app.Service<IEngineerDesk>().Spent;
         using var card = ui.Card("Cost", "You pay the AI company directly, nothing to us.");
         var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, Ui.OrNow(SessionLimits, engineer.SessionLimit, "$0.##"), $"This session: ${session:F2}");
-        changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, Ui.OrNow(MonthLimits, engineer.MonthlyLimit, "$0.##"), $"This month: ${month:F2}. At the limit he goes on with fixed sentences and the Windows voice.");
+        changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, Ui.OrNow(MonthLimits, engineer.MonthlyLimit, "$0.##"), $"This month: ${month:F2}. At the limit it goes on with fixed sentences and the Windows voice.");
         if (ui.Filter.Length == 0 && ui.More("What it costs"))
             ui.Document("- An answer while you drive: less than one cent. A long talk about strategy or setup: a few cents.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
                 + "- Live voice of ChatGPT: about 30 cents for the same race, about $2.25 when it stays connected all the time.\n- Once for every voice you choose: the sentences that cannot wait, like \"Box this lap\". About 3 cents with Gemini or Grok, 12 with ChatGPT.\n- With a ChatGPT plan thinking costs nothing extra.\nPrices of December 2026. The amounts above are counted by this app; the bill of the company is what counts.");

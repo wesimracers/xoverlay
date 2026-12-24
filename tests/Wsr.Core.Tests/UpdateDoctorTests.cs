@@ -108,7 +108,7 @@ public sealed class UpdateDoctorTests
         Assert.Empty(CheckUp.Of([() => Checks.SharedData("", null)]).Findings);
         Assert.False(CheckUp.Of([() => Checks.SharedData("The setup that you shared is gone.", null)]).Ready);
         var hint = CheckUp.Of([() => Checks.SharedData("", new Version(1, 5, 0))]);
-        Assert.Equal((true, "Somebody who shares your settings has version 1.5.0"), (hint.Ready, Assert.Single(hint.Findings).Title));
+        Assert.Equal((true, "Somebody who shares your setup has version 1.5.0"), (hint.Ready, Assert.Single(hint.Findings).Title));
     }
 
     [Fact]
@@ -270,9 +270,33 @@ public sealed class UpdateDoctorTests
     }
 
     [Theory]
-    [InlineData(@"Could not find 'C:\Users\Max Muster\AppData\x.json'.", @"Could not find 'C:\Users\~\AppData\x.json'.")]
-    [InlineData(@"Access to 'C:\Users\Max' is denied.", @"Access to 'C:\Users\~")]
-    [InlineData("copy C:\\users\\O'Neil\\a to D:\\Users\\Kim\\b\nnext line", "copy C:\\users\\~\\a to D:\\Users\\~\\b\nnext line")]
-    [InlineData(@"D:\Games\iRacing", @"D:\Games\iRacing")]
-    public void Names_of_Windows_users_never_reach_the_log(string text, string expected) => Assert.Equal(expected, Log.Clean(text));
+    [InlineData(@"Could not find 'C:\Users\Max Muster\AppData\x.json'.", @"Could not find '~\x.json'.")]
+    [InlineData(@"Access to 'C:\Users\Max' is denied.", "Access to '~' is denied.")]
+    [InlineData(@"Access to the path 'D:\Max Muster\Documents\iRacing\telemetry\x.ibt' is denied.", @"Access to the path '~\x.ibt' is denied.")]
+    [InlineData(@"The network path '\\PC-OF-MAX\races\x.wsr' was not found.", @"The network path '~\x.wsr' was not found.")]
+    [InlineData(@"Could not copy 'C:\Users\O'Neil\a.txt' to 'D:\Kim\b.txt'.", @"Could not copy '~\b.txt'.")]
+    [InlineData("copy C:\\users\\O'Neil\\a to D:\\Kim\\b\nnext line", "copy ~\nnext line")]
+    [InlineData("The operation has timed out: 10 s.", "The operation has timed out: 10 s.")]
+    public void Names_of_people_in_folders_never_reach_the_log(string text, string expected) => Assert.Equal(expected, Log.Clean(text));
+
+    /// <summary>Lists have names as their keys: files he has downloaded, controllers, cars. The message about a damaged one would repeat them.</summary>
+    [Fact]
+    public void What_stands_in_a_damaged_file_never_reaches_the_log()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-log").FullName;
+        var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        Log.Written += lines.Enqueue;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "shops.json"), """{ "Seen": { "Bought Setup of Max.sto": { "x": 1 } } }""");
+            Wsr.Core.Shops.SorterBook.Load(folder);
+        }
+        finally
+        {
+            Log.Written -= lines.Enqueue;
+            Directory.Delete(folder, recursive: true);
+        }
+        Assert.Contains(lines, line => line.Contains("reading shops.json: JsonException: line 1", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Max", StringComparison.Ordinal));
+    }
 }

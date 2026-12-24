@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Wsr.App.Native;
+using Wsr.App.Windows;
 using Wsr.Core.Settings;
 using Wsr.Core.Update;
 using Wsr.Core.Util;
@@ -180,6 +181,8 @@ internal static class Setup
             Installation.Usual.Remove();
             if (deleteData)
             {
+                // The keys that he has typed in must not go on working for the others.
+                DataHome.Logins(new SecretStore(own)).Leave();
                 if (DataHome.People(DataHome.Shared) is not null) Folders.Leave(DataHome.Shared, DataHome.Me);
                 // The app that has just ended may still hold its log for a moment.
                 if (Directory.Exists(own)) SafeFile.Patiently(() => Directory.Delete(own, recursive: true));

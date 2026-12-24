@@ -17,7 +17,7 @@ You do not have to read this. Start the app, answer a few short questions and dr
 
 ## Start
 
-Download `wesimracers.exe` and start it. It asks whether to install itself for your Windows account; no administrator rights are needed. You can also just run it from where it is. With an empty file `portable.txt` beside it, everything it keeps stays in that folder too, for example on a stick.
+Download `wesimracers.exe` and start it. It asks whether to install itself for your Windows account; no administrator rights are needed. You can also keep it in a folder, for example on a stick.
 
 | Game | What it needs |
 |---|---|
@@ -27,11 +27,11 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
-**You used Overlay Manager or InputForge?** The first start finds their settings and offers to bring them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
+**You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock. Click its sign to open the window, right-click it to quit.
+The app lives beside the clock. Click its sign to open the window.
 
 ## Reading the numbers
 
@@ -46,8 +46,6 @@ The app lives beside the Windows clock. Click its sign to open the window, right
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
 | `!` beside a name | You marked this driver |
-| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` and `SAVE` say why, too |
-| `NET ~P5` | Your place once everybody has made his stops |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
@@ -57,7 +55,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
+*Move overlays on screen* shows all of them with example numbers: drag them, pull a corner to change the size. A click on a name shows what can be changed. Tables have columns you can switch on, move and rename.
 
 | Overlay | It answers |
 |---|---|
@@ -84,7 +82,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
+**Every game keeps its own places.** Le Mans Ultimate begins with a copy of your places in iRacing; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
 
 **Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
@@ -92,9 +90,11 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Ask: gap ahead".
+Give a wheel button the job *Talk to the engineer*. Hold it and speak, let go, hear the answer. A short tap answers his last question with yes.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Without any key** he works too, with a Windows voice and without internet. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more, and calls what you must know.
+
+**With a key** he understands free speech and thinks along. Paste it on the page *Engineer*; the app sees whose it is.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Good things to try:
 - "What did I miss?" after a stop, "What was that?" after a moment.
 - *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
 
-**In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm*, the app sets it, and he says "set" only when the game shows it.
+**In the pits (iRacing):** he proposes fuel and tyres, you press *Yes, do that*, the app sets it, and he says "set" only when the game shows it.
 
 He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
 
@@ -127,9 +127,9 @@ He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin
 
 Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
 
-**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
+**A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
-**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
+**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Yes, do that* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 
@@ -137,7 +137,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where the setup on your car comes from; for older ones one answer counts for a whole folder. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. Nothing of yours is overwritten, *Undo* takes everything back, and what lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
 
 **On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
 
@@ -194,14 +194,14 @@ The pulse comes from the app Pulsoid.
 
 ## Sharing a PC
 
-Several Windows accounts can share their settings and laps: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
 
 ## When something is wrong
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause.
-- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or press *Save the last minute*. Then the moment can be looked at.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.
