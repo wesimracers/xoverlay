@@ -409,10 +409,10 @@ public sealed class SetupLabTests
         var evening = new SetupEvening(Fixed);
         evening.Drive(1);
         var race = evening.Stage.Race;
-        for (var i = 0; i < 100; i++) evening.Lab.Follow(race);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++) evening.Lab.Follow(race);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Garbage.AssertNone(() => Garbage.Of(() =>
+        {
+            for (var i = 0; i < 1000; i++) evening.Lab.Follow(race);
+        }));
     }
 
     [Fact]
