@@ -419,6 +419,28 @@ public abstract class WebContract : IDisposable
         await Fault(WebFaultKind.Closed, async () => await live.SendAsync(new byte[1], binary: true, Limit));
     }
 
+    [Fact]
+    public async Task Dropping_a_live_connection_says_no_goodbye()
+    {
+        var goodbye = new TaskCompletionSource<bool>();
+        using var server = new TestServer(async visitor =>
+        {
+            using var live = await visitor.AcceptLiveAsync();
+            try
+            {
+                goodbye.SetResult((await live.ReceiveAsync(new byte[100], default)).MessageType == WebSocketMessageType.Close);
+            }
+            catch (WebSocketException)
+            {
+                goodbye.SetResult(false);
+            }
+        });
+        var live = await Web.ConnectAsync(server.Address("ws"), [], Limit);
+        await live.DropAsync();
+        Assert.False(await goodbye.Task.WaitAsync(Limit));
+        Assert.Equal(LiveMessageKind.Closed, (await live.ReceiveAsync(Limit)).Kind);
+    }
+
     private async Task<string> TextOf(WebAnswer answer) => Encoding.UTF8.GetString((await answer.ReadAllAsync(Limit)).Span);
 
     private static async Task<WebFault> Fault(WebFaultKind kind, Func<Task> action)

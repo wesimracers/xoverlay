@@ -96,6 +96,12 @@ public abstract class LiveSocket : ILiveSocket
         GC.SuppressFinalize(this);
     }
 
+    public ValueTask DropAsync()
+    {
+        HangUp();
+        return ValueTask.CompletedTask;
+    }
+
     private Task InOrder(Func<Task> next)
     {
         lock (_order) return _lastSent = After(_lastSent, next);
