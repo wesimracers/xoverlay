@@ -42,8 +42,9 @@ public sealed class AlertsOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
+        Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false,
         // Little fuel is nothing for rivals who watch the stream.
-        Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false, Audience = Audience.NotRivals,
+        Audience = Audience.NotRivals,
         Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
     };
 
@@ -172,8 +173,8 @@ public sealed class AlertsOverlay : Overlay
                 list.Stroke(new Box(0, 0, list.Width, CardHeight(style)), Rgba.White, Math.Max(1, style.Unit / 2));
                 break;
             case "hazard":
-                Card(style, list, theme.Panel, theme.Key, amber, _hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" },
-                    Format.Line(buffer, $"{Format.Number(number, Math.Max(1, _hazard.Seconds))} s"));
+                var danger = _hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" };
+                Card(style, list, theme.Panel, theme.Key, amber, danger, Format.Line(buffer, $"{Format.Number(number, Math.Max(1, _hazard.Seconds))} s"));
                 break;
             case "closing": Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", Format.Line(buffer, $"{Format.Number(number, _gap, 1)} s")); break;
             case "caution":
@@ -187,8 +188,8 @@ public sealed class AlertsOverlay : Overlay
             case "blue": Blue(race, style, list, lit); break;
             case "last-lap": Card(style, list, theme.FlagWhite, theme.Panel, lit ? theme.Panel : theme.FlagWhite, "LAST LAP", ""); break;
             case "fuel":
-                var scarce = Scarce(race);
-                Card(style, list, theme.Panel, theme.Key, amber, scarce.Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Format.Line(buffer, $"{Format.Number(number, scarce.LapsLeft, 1)} laps"));
+                var (what, laps) = (Scarce(race).Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Scarce(race).LapsLeft);
+                Card(style, list, theme.Panel, theme.Key, amber, what, Format.Line(buffer, $"{Format.Number(number, laps, 1)} laps"));
                 break;
         }
     }

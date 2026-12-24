@@ -15,7 +15,8 @@ public sealed class DeltaOverlay : Overlay
         Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24),
         Options =
         [
-            new ChoiceOption("against", "Compare with", "", "session", [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class")]),
+            new ChoiceOption("against", "Compare with", "", "session",
+                [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class")]),
             new NumberOption("range", "Full bar at", "", 1, 0.25f, 5, 0.25f, "s"),
             new SwitchOption("lap", "The lap time it will be", "If you drive the rest like the lap you compare with.", false),
             new SwitchOption("last-race", "You against your last race here", "In races of the same length: how far ahead of it you are at the same lap.", false),

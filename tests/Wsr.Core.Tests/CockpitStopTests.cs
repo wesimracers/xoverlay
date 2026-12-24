@@ -111,8 +111,8 @@ public sealed class CockpitStopTests
                 Seen.Add(Stage.Race.Pits.Mine);
                 var car = Stage.Cars[0];
                 player.Speed = car.Stands ? 0 : (float)(LapsStage.Length / car.LapTime / car.Slower) * (car.OnPitRoad ? Lane : 1);
-                (player.PitRequest, player.PitFuelRequest, player.PitServiceActive, player.InPitStall, player.StallStatus) = (Wishes, 40, car.Stands && Status < PitStallStatus.Complete, car.Stands, Status);
-                (player.FuelLitres, player.OptionalRepairSeconds) = (Fuel, Optional);
+                (player.PitRequest, player.PitFuelRequest, player.FuelLitres, player.OptionalRepairSeconds) = (Wishes, 40, Fuel, Optional);
+                (player.PitServiceActive, player.InPitStall, player.StallStatus) = (car.Stands && Status < PitStallStatus.Complete, car.Stands, Status);
             };
         }
 

@@ -102,9 +102,11 @@ internal sealed class CockpitStage
 
     // ---- pictures ----
 
-    public static OverlayStyle Dress(Overlay overlay, RaceInfo info, float valuePixels = 15, OverlaySettings? settings = null, LookSettings? look = null) => new(overlay.Spec, settings ?? new(), look ?? new(), info, Fonts, valuePixels);
+    public static OverlayStyle Dress(Overlay overlay, RaceInfo info, float valuePixels = 15, OverlaySettings? settings = null, LookSettings? look = null) =>
+        new(overlay.Spec, settings ?? new(), look ?? new(), info, Fonts, valuePixels);
 
-    public DisplayList Draw(Overlay overlay, float valuePixels = 15, OverlaySettings? settings = null, LookSettings? look = null) => Draw(overlay, Dress(overlay, Info, valuePixels, settings, look), new DisplayList());
+    public DisplayList Draw(Overlay overlay, float valuePixels = 15, OverlaySettings? settings = null, LookSettings? look = null) =>
+        Draw(overlay, Dress(overlay, Info, valuePixels, settings, look), new DisplayList());
 
     public DisplayList Draw(Overlay overlay, OverlayStyle style, DisplayList list)
     {
@@ -174,7 +176,8 @@ internal sealed class CockpitStage
         return stage.Run(5).Calm().Topic(NowTopic.None);
     }
 
-    private static NowTopic Of(NowKind kind, int car = -1, int count = 0, float seconds = float.NaN, Place place = default, float value = float.NaN, float before = float.NaN, Trust trust = Trust.Measured) => new(kind, car, count, seconds, place, value, before, trust);
+    private static NowTopic Of(NowKind kind, int car = -1, int count = 0, float seconds = float.NaN, Place place = default, float value = float.NaN, float before = float.NaN,
+        Trust trust = Trust.Measured) => new(kind, car, count, seconds, place, value, before, trust);
 
     /// <summary>Every topic of the Now panel and every state of its other lines.</summary>
     public static IEnumerable<(string Title, CockpitStage Stage)> Moments()
@@ -183,7 +186,8 @@ internal sealed class CockpitStage
         yield return ("Only the quiet line", At().Plan(Hold, Window));
         yield return ("Faster cars, the engineer speaks", At().Topic(Of(NowKind.FasterBehind, 0, 2, 8, Turn9, 1)).Plan(Hold, Window).Says("Two GTPs, eight seconds.", tap: "say again"));
         yield return ("Mixed group, place not sure", At().Topic(Of(NowKind.FasterBehind, 0, 12, 11, default, 2)).Plan(Hold, Window));
-        yield return ("Slower cars at a named corner", At().Topic(Of(NowKind.SlowerAhead, 9, 3, 6, Named, 1)).Plan(new(GoalKind.Push, GoalReason.CarBehindIsAThreat, 8, 3, 2, float.NaN, 4), new NextMark(NextKind.RivalStop, 25, 27, 8)));
+        yield return ("Slower cars at a named corner", At().Topic(Of(NowKind.SlowerAhead, 9, 3, 6, Named, 1))
+            .Plan(new(GoalKind.Push, GoalReason.CarBehindIsAThreat, 8, 3, 2, float.NaN, 4), new NextMark(NextKind.RivalStop, 25, 27, 8)));
         yield return ("Now", At().Topic(Of(NowKind.FasterBehind, 5, 1, 0, Turn9, 1)));
         yield return ("Slippery", At().Topic(Of(NowKind.Slippery, -1, 5, 12, Turn5, 0.6f)).Plan(new(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 8, 0.12f, 4), Window));
         yield return ("Fight", At().Topic(Of(NowKind.Fight, 8, 0, 0.8f, Turn5, 4, 0)).Plan(Hold, new NextMark(NextKind.LastLap, 41, 41, -1)));
@@ -195,12 +199,14 @@ internal sealed class CockpitStage
         yield return ("Stop window", At().Topic(Of(NowKind.StopWindow, -1, 0, float.NaN, default, 29, 24)).Plan(Hold, Window));
         yield return ("Box this lap", At().Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 62)).Plan((24, 29), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, 'D')] }).Plan(Hold, Window));
         yield return ("Box this lap, LMU", At(Sim.LeMansUltimate).Topic(Of(NowKind.BoxThisLap, 7, 0, 25, default, 62, 88)).Says("Box this lap. Box.", tap: "confirm"));
-        yield return ("Drive-through", At(Sim.LeMansUltimate, frame => Punish(frame, PenaltyKind.DriveThrough, PenaltyReason.PitSpeeding)).Topic(Of(NowKind.Penalty, 7, 1)).Plan(Hold, Window).Says(tap: "what was that"));
+        yield return ("Drive-through", At(Sim.LeMansUltimate, frame => Punish(frame, PenaltyKind.DriveThrough, PenaltyReason.PitSpeeding)).Topic(Of(NowKind.Penalty, 7, 1))
+            .Plan(Hold, Window).Says(tap: "what was that"));
         yield return ("Stop and go", At(Sim.LeMansUltimate, frame => Punish(frame, PenaltyKind.StopAndGo, PenaltyReason.TrackLimits)).Topic(Of(NowKind.Penalty, 7, 2, value: 10)));
         yield return ("Repair flag", At(Sim.IRacing, frame => frame.Cars[7].Flags |= CarFlags.Repair).Topic(Of(NowKind.Penalty, 7)));
         yield return ("Cut", At(Sim.IRacing, frame => frame.Cars[7].Flags |= CarFlags.Warning).Topic(Of(NowKind.Penalty, 7)));
         foreach (var metres in (float[])[85, 40, 15])
-            yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres)).Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window).Says("Copy.", tap: "say again"));
+            yield return ($"Pit lane, {metres} m", At().Topic(Of(NowKind.PitLane, 7, value: metres))
+                .Stop(OwnStop.None with { Step = StopStep.In, ToBox = metres, ToBrake = (metres - 30) / 16 }).Plan(Hold, Window).Says("Copy.", tap: "say again"));
         yield return ("Too far left", At(Sim.IRacing, frame => frame.Player.StallStatus = PitStallStatus.TooFarLeft).Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Misplaced }));
         yield return ("The crew works", At().Topic(Of(NowKind.PitLane, 7, value: 14)).Stop(OwnStop.None with { Step = StopStep.Work, WorkLeft = 14 }).Says("You are fighting the car in P four."));
         yield return ("Go", At().Topic(Of(NowKind.PitLane, 7)).Stop(OwnStop.None with { Step = StopStep.Go, Enough = true }));
@@ -220,7 +226,12 @@ internal sealed class CockpitStage
     /// <summary>Every state of the small overlays around the wheel.</summary>
     public static IEnumerable<(string Title, Overlay Overlay, CockpitStage Stage, OverlaySettings? Settings)> Signs()
     {
-        foreach (var (title, flags) in ((string, TrackFlags)[])[("Red", TrackFlags.Red), ("Caution", TrackFlags.Caution), ("Green next lap", TrackFlags.Caution | TrackFlags.OneToGreen), ("Yellow", TrackFlags.Yellow), ("Debris", TrackFlags.Debris), ("Blue", TrackFlags.Blue)])
+        (string, TrackFlags)[] all =
+        [
+            ("Red", TrackFlags.Red), ("Caution", TrackFlags.Caution), ("Green next lap", TrackFlags.Caution | TrackFlags.OneToGreen), ("Yellow", TrackFlags.Yellow),
+            ("Debris", TrackFlags.Debris), ("Blue", TrackFlags.Blue),
+        ];
+        foreach (var (title, flags) in all)
             yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 95) { Game = frame => frame.Flags = flags }.Run(1), null);
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
@@ -240,7 +251,7 @@ internal sealed class CockpitStage
             yield return ("Delta with everything", new DeltaOverlay(), new CockpitStage(seconds: seconds), new OverlaySettings { Options = { ["lap"] = "on", ["last-race"] = "on" } });
         yield return ("Inputs", new InputsOverlay(), new CockpitStage(seconds: 160), null);
         foreach (var from in (float[])[0, 40, 170, 250])
-            yield return ($"Wind from {from}", new WindOverlay(), At(Sim.IRacing, frame => (frame.Weather.WindFrom, frame.Weather.WindSpeed) = (frame.Player.Heading + float.DegreesToRadians(from), from == 0 ? 9 : 4)), null);
+            yield return ($"Wind from {from}", new WindOverlay(), At(Sim.IRacing, frame => Blow(frame, from, from == 0 ? 9 : 4)), null);
         yield return ("Wind in one line", new WindOverlay(), At(), new OverlaySettings { Options = { ["look"] = "line" } });
         yield return ("Heart, for comparison", new HeartOverlay(), With(At(), context => context.Heart = new HeartRate(142, context.Race.Now)), null);
     }
@@ -264,7 +275,8 @@ internal sealed class CockpitStage
     {
         frame.Player.Beside = side;
         var (mine, other) = (frame.Cars[7], frame.Cars[2]);
-        (other.LapFraction, other.LapsCompleted, other.Spot, other.OnPitRoad, other.Speed) = (mine.LapFraction + (metres / DemoTrack.Default.Length), mine.LapsCompleted, TrackSpot.OnTrack, false, frame.Player.Speed);
+        (other.LapFraction, other.LapsCompleted, other.Spot) = (mine.LapFraction + (metres / DemoTrack.Default.Length), mine.LapsCompleted, TrackSpot.OnTrack);
+        (other.OnPitRoad, other.Speed) = (false, frame.Player.Speed);
         frame.Cars[2] = other;
     }
 
@@ -295,6 +307,9 @@ internal sealed class CockpitStage
             frame.Cars[2].Speed -= slower;
         };
     }
+
+    /// <summary>Wind from so many degrees clockwise from straight ahead, metres per second.</summary>
+    public static void Blow(Frame frame, float degrees, float speed) => (frame.Weather.WindFrom, frame.Weather.WindSpeed) = (frame.Player.Heading + float.DegreesToRadians(degrees), speed);
 
     private static void InLane(Frame frame, float speed) => (frame.Cars[7].OnPitRoad, frame.Cars[7].Spot, frame.Player.PitLimiter, frame.Player.Speed) = (true, TrackSpot.PitLane, true, speed);
 

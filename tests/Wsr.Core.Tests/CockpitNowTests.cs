@@ -19,7 +19,10 @@ public sealed class CockpitNowTests
         const double formation = 12, laps = 162;
         var stage = new LapsStage(cars.Length + 1, at: -0.3);
         for (var i = 0; i < cars.Length; i++)
-            (stage.Cars[i + 1].Distance, stage.Cars[i + 1].LapTime) = (stage.Cars[0].Distance + cars[i].Ahead - ((formation + laps) * ((1 / LapOf(cars[i].Class)) - (1 / LapOf(Mine)))), LapOf(cars[i].Class));
+        {
+            var lapTime = LapOf(cars[i].Class);
+            (stage.Cars[i + 1].Distance, stage.Cars[i + 1].LapTime) = (stage.Cars[0].Distance + cars[i].Ahead - ((formation + laps) * ((1 / lapTime) - (1 / LapOf(Mine)))), lapTime);
+        }
         stage.Info = stage.Info with
         {
             Drivers = [.. Enumerable.Range(0, cars.Length + 1).Select(i => (Index: i, Class: i == 0 ? Mine : cars[i - 1].Class)).Select(car => new DriverEntry
@@ -65,7 +68,7 @@ public sealed class CockpitNowTests
             shown.Add(Now(stage));
             changes.Add(stage.Time);
         });
-        Assert.Equal([NowKind.None, NowKind.FasterBehind, NowKind.None], shown.Select(topic => topic.Kind).Aggregate(new List<NowKind>(), (kinds, kind) => kinds.Count > 0 && kinds[^1] == kind ? kinds : [.. kinds, kind]));
+        Assert.Equal([NowKind.None, NowKind.FasterBehind, NowKind.None], shown.Select(topic => topic.Kind).Where((kind, i) => i == 0 || kind != shown[i - 1].Kind));
         var seconds = shown.Where(topic => topic.Kind == NowKind.FasterBehind).Select(topic => topic.Seconds).ToList();
         Assert.Equal(12, seconds[0]);
         Assert.InRange(seconds[^1], 0, 1);

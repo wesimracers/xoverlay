@@ -159,11 +159,14 @@ public sealed class CockpitPictureTests
     public void Any_name_and_any_class_fits(Sim sim)
     {
         string[] names = ["", "W", "\u5C71\u7530 \u592A\u90CE", "Maximilian-Alexander von und zu Hohenstein-Wittelsbach III", "\u0410\u043B\u0435\u043A\u0441\u0435\u0439 \U0001F3CE", "|||"];
-        var stage = new CockpitStage(sim, 90, info => info with { Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = names[i % names.Length], ClassName = i % 2 == 0 ? "" : names[^(1 + (i % 5))] })] });
+        var stage = new CockpitStage(sim, 90, info => info with
+        {
+            Drivers = [.. info.Drivers.Select((driver, i) => driver is null ? null : driver with { Name = names[i % names.Length], ClassName = i % 2 == 0 ? "" : names[^(1 + (i % 5))] })],
+        });
+        var topic = NowTopic.None with { Kind = NowKind.FasterBehind, Count = 12, Seconds = 11, Place = new Place(PlaceKind.StraightAfterTurn, 19, "", 0.6f), Value = 1 };
         for (var car = 0; car < stage.Info.Drivers.Count; car++)
         {
-            var list = stage.Topic(NowTopic.None with { Kind = NowKind.FasterBehind, Car = car, Count = 12, Seconds = 11, Place = new Place(PlaceKind.StraightAfterTurn, 19, "", 0.6f), Value = 1 }).Draw(new NowOverlay());
-            Assert.Empty(CockpitStage.CutOff(list));
+            Assert.Empty(CockpitStage.CutOff(stage.Topic(topic with { Car = car }).Draw(new NowOverlay())));
             stage.Game = frame => frame.Flags = TrackFlags.Blue;
             Assert.Empty(CockpitStage.CutOff(stage.Run(0.4).Draw(new AlertsOverlay())));
         }

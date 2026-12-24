@@ -160,7 +160,8 @@ public sealed partial class PitBook
     private void WatchWork(int me, PlayerSample player, in CarSample sample)
     {
         // Who repairs, serves a penalty or hands the car over has a good reason to stand.
-        _spoiled |= player.RepairSeconds > 0 || player.OptionalRepairSeconds > 0 || (sample.Flags & CarFlags.Black) != 0 || (Info.Driver(me) is { } driver && _driver is not null && driver.Name != _driver.Name);
+        _spoiled |= player.RepairSeconds > 0 || player.OptionalRepairSeconds > 0 || (sample.Flags & CarFlags.Black) != 0
+            || (Info.Driver(me) is { } driver && _driver is not null && driver.Name != _driver.Name);
         var begun = BitOperations.PopCount((uint)_changed);
         if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
         if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
@@ -172,7 +173,8 @@ public sealed partial class PitBook
         if (CrewAtWork) return HasEnough(player) ? StopStep.Go : StopStep.Work;
         if (stands && player.StallStatus is >= PitStallStatus.TooFarLeft and <= PitStallStatus.BadAngle) return StopStep.Misplaced;
         // Who was towed to his box, or starts the race from it, is sent away only when the crew has done something.
-        if (stands && (_worked ? _drove || Race.Session.Racing : _drove && player.StallStatus == PitStallStatus.Complete)) return player.OptionalRepairSeconds > 0 ? StopStep.Optional : StopStep.Go;
+        if (stands && (_worked ? _drove || Race.Session.Racing : _drove && player.StallStatus == PitStallStatus.Complete))
+            return player.OptionalRepairSeconds > 0 ? StopStep.Optional : StopStep.Go;
         if (_worked || !_drove || _toBox < -Past) return stands ? StopStep.None : StopStep.Out;
         return StopStep.In;
     }
@@ -205,7 +207,8 @@ public sealed partial class PitBook
     private const float TankSeconds = 40;
 
     /// <summary>Seconds for two tyres in iRacing.</summary>
-    private float PairSeconds => _driver?.CarPath is { } path && (path.Contains("gt4", StringComparison.OrdinalIgnoreCase) || path.Contains("tcr", StringComparison.OrdinalIgnoreCase)) ? 17.5f : 10;
+    private float PairSeconds =>
+        _driver?.CarPath is { } path && (path.Contains("gt4", StringComparison.OrdinalIgnoreCase) || path.Contains("tcr", StringComparison.OrdinalIgnoreCase)) ? 17.5f : 10;
 
     /// <summary>
     /// What this stop has cost more than a clean one. A clean one is what a quarter of the class has done today, or the way at the

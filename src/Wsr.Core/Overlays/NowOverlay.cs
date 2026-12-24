@@ -105,7 +105,9 @@ public sealed class NowOverlay : Overlay
                 Sign(style, list, line, plate.Plate, plate.Ink, topic.Kind == NowKind.FasterBehind ? Shapes.TriangleDown : Shapes.TriangleUp);
                 // "P2" would look like a place in the race.
                 var cars = topic.Value > 1 ? "CARS" : Format.Line(third, $"{(plate.Code.StartsWith('P') && plate.Code is [_, '2' or '3', ..] ? "LM" : "")}{plate.Code}");
-                Headline(style, list, line, topic.Count > 1 ? Format.Line(first, $"{topic.Count} {cars}") : cars, topic.Kind == NowKind.FasterBehind ? "behind" : "ahead", topic.Seconds < 1 ? "now" : Format.Line(second, $"{seconds} s"), ShortPlace(fourth, topic.Place));
+                var who = topic.Count > 1 ? Format.Line(first, $"{topic.Count} {cars}") : cars;
+                var soon = topic.Seconds < 1 ? "now" : Format.Line(second, $"{seconds} s");
+                Headline(style, list, line, who, topic.Kind == NowKind.FasterBehind ? "behind" : "ahead", soon, ShortPlace(fourth, topic.Place));
                 return topic.Place is { Turn: 0, Name.Length: > 0 } ? Format.Line(detail, $"at {topic.Place.Name}") : "";
             case NowKind.Slippery:
                 Sign(style, list, line, theme.PanelAlt, theme.Caution, Shapes.Warning);
@@ -114,7 +116,8 @@ public sealed class NowOverlay : Overlay
             case NowKind.Fight or NowKind.NotYourRace:
                 Sign(style, list, line, theme.PanelAlt, topic.Kind == NowKind.Fight ? theme.Key : theme.Label, isAhead ? Shapes.TriangleUp : Shapes.TriangleDown);
                 seconds = Format.Number(number, MathF.Abs(topic.Seconds), 1);
-                Headline(style, list, line, float.IsNaN(topic.Value) ? "RIVAL" : Format.Line(first, $"P{(int)topic.Value}"), isAhead ? "ahead" : "behind", Format.Line(second, $"{seconds} s"), "", quiet: topic.Kind == NowKind.NotYourRace);
+                var rival = float.IsNaN(topic.Value) ? "RIVAL" : Format.Line(first, $"P{(int)topic.Value}");
+                Headline(style, list, line, rival, isAhead ? "ahead" : "behind", Format.Line(second, $"{seconds} s"), "", quiet: topic.Kind == NowKind.NotYourRace);
                 if (topic.Kind == NowKind.NotYourRace) return Format.Line(detail, $"{LapsApart(third, (int)topic.Before)}, not your race");
                 return LongPlace(third, topic.Place) is { IsEmpty: false } where ? Format.Line(detail, $"you are quicker {where}") : "";
             case NowKind.Changed:
@@ -152,14 +155,15 @@ public sealed class NowOverlay : Overlay
         var note = race.Status.LastPenalty(topic.Car);
         Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
         var stand = float.IsNaN(topic.Value) ? "" : Format.Line(buffer, $"{Format.Number(number, topic.Value)} s");
-        Instruct(style, list, line, theme.Critical, Rgba.White, Shapes.Warning, note.Kind switch { PenaltyKind.DriveThrough => "DRIVE-THROUGH", PenaltyKind.StopAndGo => "STOP AND GO", _ => "PENALTY" }, stand);
+        var order = note.Kind switch { PenaltyKind.DriveThrough => "DRIVE-THROUGH", PenaltyKind.StopAndGo => "STOP AND GO", _ => "PENALTY" };
+        Instruct(style, list, line, theme.Critical, Rgba.White, Shapes.Warning, order, stand);
         var reason = note.Reason switch
         {
-            PenaltyReason.PitSpeeding => "for speeding in the pits", PenaltyReason.TrackLimits => "for track limits", PenaltyReason.Contact => "for a contact", PenaltyReason.JumpStart => "for a jump start",
-            PenaltyReason.Energy => "for too much energy", _ => "to serve",
+            PenaltyReason.PitSpeeding => "for speeding in the pits", PenaltyReason.TrackLimits => "for track limits", PenaltyReason.Contact => "for a contact",
+            PenaltyReason.JumpStart => "for a jump start", PenaltyReason.Energy => "for too much energy", _ => "to serve",
         };
         // In the lane with a penalty the game does not explain, he may have to stand in his box.
-        if (race.Pits.Mine is { Step: StopStep.In, ToBox: var metres } && note.Kind != PenaltyKind.DriveThrough && metres >= 0) return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
+        if (note.Kind != PenaltyKind.DriveThrough && race.Pits.Mine is { Step: StopStep.In, ToBox: >= 0 and var metres }) return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
         return topic.Count > 1 ? Format.Line(detail, $"{reason}, {topic.Count} to serve") : reason;
     }
 
@@ -178,8 +182,8 @@ public sealed class NowOverlay : Overlay
             case StopStep.Misplaced:
                 var (word, how) = race.Frame.Player.StallStatus switch
                 {
-                    PitStallStatus.TooFarLeft => ("TOO FAR LEFT", "move right"), PitStallStatus.TooFarRight => ("TOO FAR RIGHT", "move left"), PitStallStatus.TooFarForward => ("TOO FAR FORWARD", "back up"),
-                    PitStallStatus.TooFarBack => ("NOT THERE YET", "pull forward"), _ => ("CROOKED", "straighten the car"),
+                    PitStallStatus.TooFarLeft => ("TOO FAR LEFT", "move right"), PitStallStatus.TooFarRight => ("TOO FAR RIGHT", "move left"),
+                    PitStallStatus.TooFarForward => ("TOO FAR FORWARD", "back up"), PitStallStatus.TooFarBack => ("NOT THERE YET", "pull forward"), _ => ("CROOKED", "straighten the car"),
                 };
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Warning, word, "");
                 return how;
@@ -196,12 +200,14 @@ public sealed class NowOverlay : Overlay
             default:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
                 Headline(style, list, line, "EXIT", "", metres, "");
-                return race.Info.Track.PitSpeedLimit > 0 ? Format.Line(detail, $"{(int)MathF.Round(style.Units.Speed(race.Info.Track.PitSpeedLimit))} {style.Units.SpeedUnit} up to the line") : "";
+                var limit = MathF.Round(style.Units.Speed(race.Info.Track.PitSpeedLimit));
+                return limit > 0 ? Format.Line(detail, $"{(int)limit} {style.Units.SpeedUnit} up to the line") : "";
         }
     }
 
     /// <summary>What the driver has to do now fills the whole line.</summary>
-    private static void Instruct(OverlayStyle style, DisplayList list, Box line, Rgba fill, Rgba ink, int sign, scoped ReadOnlySpan<char> text, scoped ReadOnlySpan<char> number, Rgba? tint = null)
+    private static void Instruct(OverlayStyle style, DisplayList list, Box line, Rgba fill, Rgba ink, int sign, scoped ReadOnlySpan<char> text, scoped ReadOnlySpan<char> number,
+        Rgba? tint = null)
     {
         list.Fill(line, fill);
         if (fill == Rgba.Black) list.Stroke(line, Rgba.White, Math.Max(1, style.Unit / 2));
@@ -223,7 +229,8 @@ public sealed class NowOverlay : Overlay
     }
 
     /// <summary>The large word with a small one behind it, the number at the right edge and the place it is about before that.</summary>
-    private static void Headline(OverlayStyle style, DisplayList list, Box line, scoped ReadOnlySpan<char> word, scoped ReadOnlySpan<char> small, scoped ReadOnlySpan<char> number, scoped ReadOnlySpan<char> place, bool quiet = false)
+    private static void Headline(OverlayStyle style, DisplayList list, Box line, scoped ReadOnlySpan<char> word, scoped ReadOnlySpan<char> small, scoped ReadOnlySpan<char> number,
+        scoped ReadOnlySpan<char> place, bool quiet = false)
     {
         var theme = style.Theme;
         var ink = quiet ? theme.Text : theme.Key;
@@ -273,7 +280,8 @@ public sealed class NowOverlay : Overlay
     // ---- places ----
 
     /// <summary>"T9". Names are too long for the top line.</summary>
-    private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) => place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";
+    private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) =>
+        place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";
 
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
@@ -377,8 +385,10 @@ public sealed class NowOverlay : Overlay
                 return Format.Line(buffer, $"P{place} is {(goal.Reason == GoalReason.CarAheadIsInReach ? "in reach" : "coming")}");
             case GoalKind.Hold when goal.Reason == GoalReason.PointsNearlyGone: return "one contact is a penalty";
             case GoalKind.Hold:
-                if (!float.IsNaN(goal.Ahead) && !float.IsNaN(goal.Behind)) return Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s / {Format.Number(two, goal.Behind)} s");
-                return !float.IsNaN(goal.Ahead) ? Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s ahead") : !float.IsNaN(goal.Behind) ? Format.Line(buffer, $"{Format.Number(one, goal.Behind)} s behind") : "";
+                var (ahead, behind) = (!float.IsNaN(goal.Ahead), !float.IsNaN(goal.Behind));
+                if (ahead && behind) return Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s / {Format.Number(two, goal.Behind)} s");
+                if (ahead) return Format.Line(buffer, $"{Format.Number(one, goal.Ahead)} s ahead");
+                return behind ? Format.Line(buffer, $"{Format.Number(one, goal.Behind)} s behind") : "";
             default: return "";
         }
     }
@@ -386,12 +396,15 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> Next(Span<char> buffer, RaceState race, in NextMark next)
     {
         if (next.LastLap <= 0) return "";
+        if (next.Kind == NextKind.StopWindow && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
+        if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Frame.Cars[next.Car].ClassPosition is > 0 and var place)
+            return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
         var what = next.Kind switch
         {
-            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun", _ => "stops",
+            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun",
+            _ => "a rival stops",
         };
-        if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Frame.Cars[next.Car].ClassPosition is > 0 and var place) return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
-        return next.Kind == NextKind.StopWindow && next.FirstLap <= race.Frame.PlayerCar.Lap ? Format.Line(buffer, $"window until L{next.LastLap}") : Format.Line(buffer, $"L{next.FirstLap} {what}");
+        return Format.Line(buffer, $"L{next.FirstLap} {what}");
     }
 
     // ---- what it remembers ----
@@ -422,7 +435,10 @@ public sealed class NowOverlay : Overlay
         var car = -1;
         for (var i = 0; i < race.Info.Drivers.Count; i++)
             if (race.Info.Driver(i) is { IsPaceCar: false } driver && driver.ClassId != mine?.ClassId && (car < 0 || driver.ClassSpeed > race.Info.Driver(car)!.ClassSpeed)) car = i;
-        var isFaster = !(race.Info.Driver(car)?.ClassSpeed < mine?.ClassSpeed);
-        return NowTopic.None with { Kind = isFaster ? NowKind.FasterBehind : NowKind.SlowerAhead, Car = car, Count = 2, Seconds = 8, Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated };
+        return NowTopic.None with
+        {
+            Kind = race.Info.Driver(car)?.ClassSpeed < mine?.ClassSpeed ? NowKind.SlowerAhead : NowKind.FasterBehind, Car = car, Count = 2, Seconds = 8,
+            Place = new Place(PlaceKind.Turn, 9, "", float.NaN), Value = 1, Trust = Trust.Estimated,
+        };
     }
 }
