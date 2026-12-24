@@ -21,7 +21,7 @@ public sealed class PagesTests
     // A few laps of a small field are enough here and ready at once.
     static PagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
 
-    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage()];
+    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
 
     private static StandInApp App(Action<StandInApp>? prepare = null)
     {
@@ -117,6 +117,18 @@ public sealed class PagesTests
         Assert.True(stage.Click("Odd").Shows("The page Odd has a fault. Everything else still works."));
         Assert.True(stage.Click("Find a setting").Type("fuel").Shows("Left over at the finish"));
         Assert.True(stage.Click("Race").Shows("Shift light"));
+    }
+
+    [Fact]
+    public void A_wheel_button_for_a_deleted_layout_does_not_switch_off_the_automatic_choice()
+    {
+        var app = App(app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night", When = { Game = Sim.IRacing } }));
+        app.Settings.FixedLayout = "Gone";
+        Assert.Equal("Night", app.Settings.LayoutFor(Sim.IRacing, SessionKind.Race, "", "")?.Name);
+        Assert.False(Open("Overlays", app).Shows("was switched on by hand"));
+        app.Settings.FixedLayout = "Night";
+        Assert.Equal("Night", app.Settings.LayoutFor(Sim.RFactor2, SessionKind.Race, "", "")?.Name);
+        Assert.True(Open("Overlays", app).Shows("Night was switched on by hand"));
     }
 
     [Fact]
@@ -227,6 +239,22 @@ public sealed class PagesTests
         Assert.Equal("closing,-yellow", app.Settings.Overlays["kinds"].Options["order"]);
         stage.Key(UiKey.F, ctrl: true).Key(UiKey.A, ctrl: true).Type("no such thing");
         Assert.True(stage.Shows("Nothing found."));
+    }
+
+    // ---- quiet ----
+
+    /// <summary>The import brings "Hide temporarily" along, so he must be able to change his mind.</summary>
+    [Fact]
+    public void With_more_monitors_the_driver_says_where_pop_ups_go()
+    {
+        Screen Side(string id, int x, int width) => new(2, id, new Box(x, 0, width, 1080), new Box(x, 0, width, 1080), false, 1, 0.3f);
+        var app = App(app => app.Settings.Shield.MovePopupsToOtherMonitor = false);
+        Assert.True(Open("Quiet", app).Shows("Hides them until you stop."));
+        app.Screens = [app.Screens[0], Side("left", -1280, 1280), Side("right", 1920, 1920)];
+        var stage = Open("Quiet", app).Click("Hidden until you stop").Click("To the right one, 1920 x 1080");
+        Assert.Equal((true, "right"), (app.Settings.Shield.MovePopupsToOtherMonitor, app.Settings.Shield.OtherMonitor));
+        app.Screens = [app.Screens[0], app.Screens[1]];
+        Assert.True(stage.Send(default).Shows("To another monitor"));
     }
 
     // ---- home ----
@@ -598,6 +626,8 @@ public sealed class PagesTests
         Assert.True(app.Secrets.ContainsKey("xai"));
         stage.Click("Remove");
         Assert.Empty(app.Secrets);
+        app.Secrets["xai"] = "x";
+        Assert.False(stage.Send(default).Shows("Remove"));
     }
 
     [Fact]
@@ -766,11 +796,13 @@ public sealed class PagesTests
             var app = New(app => app.Folders = [Path.Combine(folder, "nowhere"), folder]);
             var stage = new Stage(app, Pages()).Click("Bring them along");
             Assert.True(stage.Shows("Your old setup is here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
-            Assert.Equal((2f, false, "Racing", 7L), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile, Assert.Single(app.Marks).DriverId));
+            Assert.Equal((2f, false, "Racing"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
             Assert.Equal(files, Directory.GetFiles(folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText));
             stage.Click("Undo");
             Assert.Equal((0.5f, true, "Default"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
+            Assert.Empty(app.Marks);
             stage.Click("Bring them along").Click("Next");
+            Assert.Equal(7, Assert.Single(app.Marks).DriverId);
             Assert.True(stage.Wait().Shows("Pick your overlays"));
         }
         finally

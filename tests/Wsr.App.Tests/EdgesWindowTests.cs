@@ -123,6 +123,22 @@ public sealed unsafe partial class EdgesWindowTests
         Assert.Equal("abc" + new string('x', 17), page.Name);
     });
 
+    /// <summary>The game came to the front while he was dragging, so the button went up over there.</summary>
+    [Fact]
+    public void A_slider_does_not_follow_a_mouse_whose_button_is_up() => OnWindowThread(page =>
+    {
+        const nuint leftButton = 1;
+        var place = page.PlaceOf("Number");
+        Mouse(User32.WM_LBUTTONDOWN, leftButton, place.Width / 4);
+        Mouse(User32.WM_MOUSEMOVE, leftButton, place.Width / 2);
+        var chosen = page.Number;
+        Assert.InRange(chosen, 1, 99);
+        Mouse(User32.WM_MOUSEMOVE, 0, place.Width / 8);
+        Assert.Equal(chosen, page.Number);
+
+        void Mouse(uint message, nuint buttons, int x) => User32.SendMessage(page.Window, message, buttons, ((place.Y + (place.Height / 2)) << 16) | (place.X + x));
+    });
+
     [Fact]
     public void Shift_and_Tab_go_back_even_when_Shift_was_let_go_before_the_window_got_to_it() => OnWindowThread(page =>
     {
@@ -218,6 +234,7 @@ public sealed unsafe partial class EdgesWindowTests
         private Ui? _ui;
 
         public string Name = "", Key = "", Typing = "";
+        public int Number;
 
         public override string Title => "Test";
         public override int Icon => Shapes.Check;
@@ -229,6 +246,7 @@ public sealed unsafe partial class EdgesWindowTests
         public override void Draw(Ui ui, IAppModel app)
         {
             _ui = ui;
+            ui.Slider("Number", ref Number, 0, 100);
             Typing = "";
             ui.TextBox("Name", ref Name, most: 20);
             if (ui.Focused == ui.Id("Name")) Typing = "Name";
@@ -253,10 +271,17 @@ public sealed unsafe partial class EdgesWindowTests
         /// <summary>Presses something on the page by its name.</summary>
         public void Click(string name)
         {
+            _ui!.Act(new UiAction(Find(name).Id, UiActionKind.Press));
+            MainWindow.Current!.Refresh();
+        }
+
+        public Box PlaceOf(string name) => Find(name).Box;
+
+        private UiNode Find(string name)
+        {
             _ui!.Nodes = [];
             MainWindow.Current!.Refresh();
-            _ui.Act(new UiAction(Assert.Single(_ui.Nodes, node => node.Name == name).Id, UiActionKind.Press));
-            MainWindow.Current.Refresh();
+            return Assert.Single(_ui.Nodes, node => node.Name == name);
         }
     }
 

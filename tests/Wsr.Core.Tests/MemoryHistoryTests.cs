@@ -21,6 +21,9 @@ public sealed class MemoryHistoryTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
+    /// <summary>All files but those of what was learned about tracks and cars: a session that is erased leaves them.</summary>
+    private string[] FilesOfSessions() => [.. Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Where(file => !file.StartsWith(Path.Combine(_folder, "knowledge"), StringComparison.Ordinal))];
+
     [Fact]
     public void After_a_session_there_is_an_entry_with_result_conditions_and_people()
     {
@@ -286,7 +289,7 @@ public sealed class MemoryHistoryTests : IDisposable
         else page.Erase(Assert.Single(page.Sessions));
         evening.Race.End();
         Assert.Empty(page.Sessions);
-        Assert.Empty(Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories));
+        Assert.Empty(FilesOfSessions());
         evening.Run(260);                           // he goes back into the race after all: the rest of it counts
         evening.Race.End();
         var entry = Assert.Single(evening.Memory.History.All);
@@ -373,7 +376,7 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.True(evening.Memory.IsRecorded(evening.Memory.History.All[0]));
         evening.Memory.Erase(evening.Memory.History.All[0]);
         Assert.Empty(evening.Memory.History.All);
-        Assert.Equal([Path.Combine(_folder, "drivers.json")], Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories));
+        Assert.Equal([Path.Combine(_folder, "drivers.json")], FilesOfSessions());
     }
 
     [Fact]
@@ -405,7 +408,9 @@ public sealed class MemoryHistoryTests : IDisposable
         evening.Memory.Knowledge.Save(new("pace", Sim.IRacing), new Learned([1], []), LearnedJson.Default.Learned);
         evening.Memory.EraseAll();
         Assert.Empty(evening.Memory.History.All);
-        Assert.Equal(["drivers.json", "pace.json"], Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Equal(["drivers.json"], FilesOfSessions().Select(Path.GetFileName));
+        // The demo race has taught the track, too.
+        Assert.Contains("pace.json", Directory.EnumerateFiles(Path.Combine(_folder, "knowledge"), "*", SearchOption.AllDirectories).Select(Path.GetFileName));
     }
 
     [Fact]

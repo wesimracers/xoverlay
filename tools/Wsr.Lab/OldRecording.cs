@@ -10,7 +10,10 @@ namespace Wsr.Lab;
 internal sealed class OldRecording(string path)
 {
     private RaceInfo _info = RaceInfo.Empty;
-    private int _driversHash;
+    private int _driversHash, _points = -1;
+
+    /// <summary>What the old app showed on the screen at the moment of the frame that was handed out last.</summary>
+    public JsonElement Shown { get; private set; }
 
     public IEnumerable<(Frame Frame, RaceInfo Info)> Read()
     {
@@ -25,10 +28,22 @@ internal sealed class OldRecording(string path)
             foreach (var sample in block.RootElement.GetProperty("samples").EnumerateArray())
             {
                 Fill(frame, sample, ++tick);
+                ReportPoints(frame);
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
+                // The oldest recordings leave out in the facts which car is the player's.
+                if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
+                Shown = sample.TryGetProperty("_widgets", out var shown) ? shown : default;
                 yield return (frame, _info);
             }
         }
+    }
+
+    /// <summary>The real reader tells every incident. What it was is shown for a sixtieth of a second: here it is hardly ever caught.</summary>
+    private void ReportPoints(Frame frame)
+    {
+        var points = frame.Player.Incidents;
+        if (_points >= 0 && points > _points) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, points - _points));
+        _points = points;
     }
 
     private void UpdateInfo(JsonElement meta)
@@ -62,13 +77,15 @@ internal sealed class OldRecording(string path)
         _info = new RaceInfo
         {
             Sim = Sim.IRacing, Version = _info.Version + 1, Drivers = drivers, Sessions = sessions,
-            Track = new TrackInfo { Key = $"iracing-{(int)Loose(weekend, "TrackID")}", Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
+            Track = new TrackInfo { Key = $"iracing-{(int)Loose(weekend, "TrackID")}", Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430,
+                PitSpeedLimit = float.TryParse(Text(weekend, "TrackPitSpeedLimit").Split(' ')[0], out var limit) ? limit / 3.6f : float.NaN, PitStallFraction = Loose(driverInfo, "DriverPitTrkPct") is >= 0 and var stall ? (float)stall : float.NaN,
+            },
             PlayerCar = new PlayerCarInfo { Path = me < 0 ? "" : drivers[me]?.CarPath ?? "", Name = me < 0 ? "" : drivers[me]?.CarName ?? "" },
         };
     }
 
     private static string ClassOf(string name, string path) =>
-        name.Contains("GTP", StringComparison.OrdinalIgnoreCase) || path.Contains("963", StringComparison.Ordinal) || path.Contains("cadillacvseries", StringComparison.Ordinal) || path.Contains("arx06", StringComparison.Ordinal) || path.Contains("hybridv8", StringComparison.Ordinal) || path.Contains("valkyrie", StringComparison.Ordinal) || path.Contains("499p", StringComparison.Ordinal) ? "GTP"
+        name.Contains("GTP", StringComparison.OrdinalIgnoreCase) || path.Contains("963", StringComparison.Ordinal) || path.Contains("cadillacvseries", StringComparison.Ordinal) || path.Contains("arx06", StringComparison.Ordinal) || path.Contains("bmwlmdh", StringComparison.Ordinal) || path.Contains("valkyrie", StringComparison.Ordinal) || path.Contains("499p", StringComparison.Ordinal) ? "GTP"
         : path.Contains("p217", StringComparison.Ordinal) ? "LMP2" : path.Contains("p320", StringComparison.Ordinal) ? "LMP3" : path.Contains("gt4", StringComparison.Ordinal) ? "GT4" : path.Contains("gt3", StringComparison.Ordinal) ? "GT3" : name;
 
     private static string Text(JsonElement parent, string name) => parent.TryGetProperty(name, out var value) ? value.ToString() : "";
@@ -84,7 +101,7 @@ internal sealed class OldRecording(string path)
         frame.SessionIndex = Int(s, "SessionNum");
         frame.Phase = Int(s, "SessionState") switch { 1 => SessionPhase.Garage, 2 => SessionPhase.WarmUp, 3 => SessionPhase.Formation, 4 => SessionPhase.Racing, 5 => SessionPhase.Checkered, 6 => SessionPhase.CoolDown, _ => SessionPhase.Unknown };
         var left = Double(s, "SessionTimeRemain");
-        frame.TimeRemaining = left is > 0 and < 604000 && frame.Phase == SessionPhase.Racing ? left : double.NaN;
+        frame.TimeRemaining = left is >= 0 and < 604000 && frame.Phase == SessionPhase.Racing ? left : double.NaN;
         var laps = Int(s, "SessionLapsTotal");
         frame.LapLimit = laps is > 0 and < 32767 ? laps : -1;
         var flags = (uint)s.GetProperty("SessionFlags").GetInt64();
@@ -125,8 +142,10 @@ internal sealed class OldRecording(string path)
         player.Driving = Bool(s, "IsOnTrack");
         player.InGarage = Bool(s, "IsInGarage");
         player.Speed = Single(s, "Speed");
-        player.FuelLitres = Single(s, "FuelLevel");
-        player.FuelFraction = Single(s, "FuelLevelPct");
+        // Without a driver in the car the game writes 0 litres.
+        var seesTank = player.Driving || Bool(s, "PlayerCarInPitStall");
+        player.FuelLitres = seesTank ? Single(s, "FuelLevel") : float.NaN;
+        player.FuelFraction = seesTank ? Single(s, "FuelLevelPct") : float.NaN;
         player.FuelUseKgPerHour = Single(s, "FuelUsePerHour");
         player.Incidents = Int(s, "PlayerCarMyIncidentCount");
         player.TeamIncidents = Int(s, "PlayerCarTeamIncidentCount");

@@ -135,6 +135,7 @@ public sealed class ManualsTests : IDisposable
         });
         await Look(shelf, InFerrari);
         Assert.Empty(shelf.All);
+        Assert.Equal(["manuals.json", "manuals.json.bak"], Directory.GetFiles(_folder).Select(Path.GetFileName).Order());
 
         // Back in the garage it begins again at once, without asking for the page a second time.
         _drives = false;
@@ -253,14 +254,17 @@ public sealed class ManualsTests : IDisposable
     [Theory]
     [InlineData("Ferrari 296 GT3", "ferrari296gt3", NewFerrari)]
     [InlineData("Aston Martin Valkyrie", "newvalkyrie", Files + "2027/01/Valkyrie-V1.pdf")]
+    [InlineData("Lamborghini Temerario GT3", "lamborghinitemerariogt3", Files + "2027/02/Temerario.pdf")]
     [InlineData("Ferrari 296 GT3 Evo", "ferrari296gt3evo", "")]
     [InlineData("SRX", "newsrx", "")]
     public void A_new_car_finds_its_manual_by_name_but_never_that_of_a_similar_car(string name, string path, string address)
     {
         var links = ManualPage.Links(Link(Files + "2024/06/Ferrari-296-Challenge.pdf", "Ferrari 296 Challenge") + Link(Ferrari, "Ferrari 296 GT3") + Link(NewFerrari, "Ferrari 296 GT3")
             + Link(Files + "2027/01/Valkyrie-V1.pdf", "Aston Martin Valkyrie AMR&#8209;LMH &amp; GTP") + Link(Files + "2024/03/SRX_Manual_V3.pdf", "SRX")
-            + Link("https://example.com/Aston-Martin.pdf", "Aston Martin Valkyrie") + "<a href=\"https://www.iracing.com/shop/\">Shop</a><a href=\"broken");
-        Assert.Equal(5, links.Count);
+            + Link("https://example.com/Aston-Martin.pdf", "Aston Martin Valkyrie")
+            + Link(Files + "2027/02/Temerario.pdf", "Lamborghini <strong>Temerario GT3</strong>") + $"<a href=\"{Files}2027/02/Temerario.pdf\">Download</a>"
+            + "<a href=\"https://www.iracing.com/shop/\">Shop</a><a href=\"broken");
+        Assert.Equal(6, links.Count);
         Assert.Equal(address, ManualPage.For(links, Cars.Find(path)?.ManualUrl ?? "", name));
         // Whatever it is called: the user has chosen this one himself.
         Assert.Equal("https://example.com/Ferrari-296-GT3-V9.pdf", ManualPage.For(links, "https://example.com/Ferrari-296-GT3-V9.pdf", name));
@@ -287,12 +291,17 @@ public sealed class ManualsTests : IDisposable
         File.WriteAllBytes(guide, Manual("1 to 10"));
         File.WriteAllBytes(scan, new ManualsPdfMaker().Pages("").Done());
         Assert.Equal("", await shelf.AddAsync(guide, "Porsche 963"));
+        // Pressed twice, then the same guide for another car, then another guide with the same name.
+        Assert.Equal("", await shelf.AddAsync(guide, "Porsche 963"));
+        Assert.Equal("", await shelf.AddAsync(guide, "BMW M Hybrid V8"));
+        File.WriteAllBytes(guide, Manual("1 to 12"));
         Assert.Equal("", await shelf.AddAsync(guide, "Porsche 963"));
         Assert.Equal("This PDF has no readable text.", await shelf.AddAsync(scan, "Porsche 963"));
         Assert.StartsWith("The file could not be copied.", await shelf.AddAsync(Path.Combine(own, "gone.pdf"), "Porsche 963"), StringComparison.Ordinal);
-        Assert.Equal([("Porsche 963", "My guide.pdf", ""), ("Porsche 963", "My guide (2).pdf", "")], shelf.All.Select(manual => (manual.Car, manual.File, manual.Address)));
+        Assert.Equal([("Porsche 963", "My guide.pdf", ""), ("BMW M Hybrid V8", "My guide.pdf", ""), ("Porsche 963", "My guide (2).pdf", "")],
+            shelf.All.Select(manual => (manual.Car, manual.File, manual.Address)));
         Assert.Equal(2, Directory.GetFiles(_folder, "*.pdf").Length);
-        Assert.Equal(2, Shelf().All.Count);
+        Assert.Equal(3, Shelf().All.Count);
         Assert.Empty(_web.Calls);
     }
 
