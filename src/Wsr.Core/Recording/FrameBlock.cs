@@ -170,8 +170,6 @@ internal sealed class FrameBlock
     public bool IsRead => _next == Frames;
     /// <summary>Our clock and the session time at the frame that is read next, NaN when there is none.</summary>
     public double NextClock => IsRead ? double.NaN : ClockAt(_next);
-    /// <summary>Our clock at the one after that, NaN when it is not in this block.</summary>
-    public double LaterClock => _next + 1 < Frames ? ClockAt(_next + 1) : double.NaN;
     public double NextSessionTime => IsRead ? double.NaN : SessionTimeAt(_next);
 
     private double ClockAt(int frame) => (_clock + _own[(frame * _counts.OwnColumns) + 1]) / 1e6;
@@ -179,10 +177,9 @@ internal sealed class FrameBlock
     private double SessionTimeAt(int frame) => _own[frame * _counts.OwnColumns] is var time and not Unknown ? (_session + time) / 1e6 : double.NaN;
 
     /// <summary>Fills the frame with the next one of this block.</summary>
-    /// <param name="whole">False = it is passed over: only what the game reported and the driver's mark are right. That takes a quarter of the time.</param>
-    public void Read(Frame frame, bool whole = true)
+    public void Read(Frame frame)
     {
-        if (whole) frame.Clear();
+        frame.Clear();
         frame.SessionId = SessionId;
         for (; _nextChange < _changes.Count && _changes[_nextChange].Frame == _next; _nextChange++) _rare[_changes[_nextChange].Field] = _changes[_nextChange].Value;
         var row = _own.AsSpan(_next * _counts.OwnColumns, _counts.OwnColumns);
@@ -206,7 +203,6 @@ internal sealed class FrameBlock
                 _cars.AsSpan(_nextRow, _counts.CarColumns).CopyTo(last);
                 _nextRow += _counts.CarColumns;
             }
-            if (!whole) continue;
             ref var sample = ref frame.Cars[car];
             sample.SeenAt = last[0] switch { Unknown => double.NaN, SeenNow => frame.SessionTime, _ => (_session + last[0]) / 1e6 };
             var fields = new Reader(_rare.AsSpan(_counts.CarAt + (car * _counts.CarRare), _counts.CarRare), last[CarTimes..]);

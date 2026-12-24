@@ -4,6 +4,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -44,7 +45,11 @@ public sealed partial class Director
     private readonly WeatherNotice _weather = new();
     private readonly GarageNotice _garage = new();
     private readonly PitCardNotice _card;
+    /// <summary>The talk about the setup, and about the race that is over. Null when nobody keeps the setups.</summary>
+    private readonly GarageDesk? _desk;
     private readonly Moment _moment = new();
+    /// <summary>Kinds the driver does not want to hear in this session.</summary>
+    private readonly HashSet<string> _off = [];
     private RaceState? _race;
     private int _epoch = -1;
     private long _event;
@@ -68,15 +73,16 @@ public sealed partial class Director
     /// <summary>Why he has stopped himself, null when he has not.</summary>
     private string? _stopped;
 
-    public Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings)
+    /// <param name="desk">Setup work and the talk after a race. Belongs to this director alone.</param>
+    public Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings, GarageDesk? desk = null)
     {
-        (_line, _pits, _settings) = (line, pits, settings);
+        (_line, _pits, _settings, _desk) = (line, pits, settings, desk);
         _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)));
         _notices =
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -116,6 +122,7 @@ public sealed partial class Director
         _moment.Look(race, settings.Engineer);
         if (!_moment.InBox) _toldInBox = 0;
         if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
+        _garage.HasToWait = _desk?.IsAtWork(race) == true;
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
@@ -138,6 +145,7 @@ public sealed partial class Director
         }
         Calls.Begin(race);
         _moment.Reset();
+        _off.Clear();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
         // What he is saying just now belongs to nobody any more.
         (_for, _remark) = (null, null);
@@ -228,7 +236,7 @@ public sealed partial class Director
         {
             var notice = _notices[i];
             if (notice.Waits is not { Fate: Fate.Waits } remark) continue;
-            if (Veto(race, notice, remark, settings.Engineer) is { } never) KeepBack(race, settings, notice, remark, never);
+            if (Veto(notice, remark, settings.Engineer, race.Frame.Sim) is { } never) KeepBack(race, settings, notice, remark, never);
             else if (_now > remark.Until) KeepBack(race, settings, notice, remark, remark.Why.Length > 0 ? remark.Why : NoPlace);
             else
             {
@@ -268,16 +276,19 @@ public sealed partial class Director
     }
 
     /// <summary>Why this will not be said in this session, null when it may.</summary>
-    private string? Veto(RaceState race, Notice notice, Remark remark, EngineerSettings settings)
+    private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
     {
         // "Tell me when he pits": the order and the news are the same sentence.
         if (_spokenOf is { Remark: { } before } && before.Call == remark.Call && before.Subject.Car == remark.Subject.Car && _now - _spokenOf.At < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
-        if (settings.LeaveFlagsToGame && race.Frame.Sim == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
+        if (_desk?.KeepsTimesBack == true && TellsTimes(remark.Call)) return "a setup test was running: first he feels, then he hears times";
+        if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
-        if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
+        if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
+
+    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal);
 
     /// <summary>Says it when this is the moment. True = nothing else may come before it.</summary>
     private bool Try(RaceState race, AppSettings settings, Notice notice, Remark remark)
@@ -355,7 +366,7 @@ public sealed partial class Director
     private Call? Sentence(RaceState race, AppSettings settings, string name, in CallSubject subject, float room, Call? before)
     {
         if (subject.Order is { Words.Length: > 0 } order && name == "order.due") return new Call(name, NoFacts, Line: new Line(name, 1, order.Words, [], _time.Seconds(order.Words)));
-        var sheet = name switch
+        var sheet = subject.Facts ?? name switch
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
@@ -432,6 +443,8 @@ public sealed partial class Director
         }
         if (!spoken.Whole)
         {
+            // The driver has something else in mind now: the rest of a longer answer is of no interest any more.
+            if (_for is null) _answers.Clear();
             if (_stopped is null) _cut = (_for, _remark, _now, took - _lead);
             WasCut(race, spoken.Text, _stopped ?? (spoken.Text.Length == 0 ? "the voice did not come" : "the driver cut him off"));
             return;

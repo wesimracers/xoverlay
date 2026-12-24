@@ -1,4 +1,7 @@
 set -o pipefail
 mkdir -p out
-for m in 11 12 13 14 15; do echo "=== mutation $m"; git checkout -q src 2>/dev/null; cp mut.txt /tmp/mut.py; python3 /tmp/mut.py . $m || continue
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter 'FullyQualifiedName!~DayOneSearch' 2>&1 | grep 'error\|^  Failed\|Passed:' | cut -c1-200 | head -30; done
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-400
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -v "^\s*at " | cut -c1-600
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" > out.txt 2>&1
+grep -v "^\s*at \|^\s*Passed \|xUnit.net\|^\s*$" out.txt | cut -c1-900
+grep "Passed .*\[[0-9.]* s\]\|Passed .*\[[0-9]* m" out.txt | sed "s/.*Tests\.//" | sort -t"[" -k2 -rn | head -40

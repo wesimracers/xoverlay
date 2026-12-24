@@ -3,7 +3,6 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Review;
@@ -72,7 +71,6 @@ internal static class PageSheet
     [
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
-        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
@@ -89,6 +87,11 @@ internal static class PageSheet
             return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
+        ("overlays-games", at => Open(at, "Overlays", app =>
+        {
+            app.Settings.Meet(Sim.IRacing);
+            app.Settings.Meet(Sim.LeMansUltimate);
+        }).Click("Places in iRacing")),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {
@@ -110,6 +113,8 @@ internal static class PageSheet
         ("after-out", at => After(at, ReviewStage.Out())),
         ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
         ("after-first", at => After(at)),
+        ("after-asked", at => Asked(Open(at, "After the race")).ScrollTo("And my second stop, was it slow?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 1)),
+        ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -153,11 +158,7 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app =>
-        {
-            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
-            app.Settings.Recording.OldTelemetry = true;
-        })),
+        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -168,7 +169,6 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
-        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -192,7 +192,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
+            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
         });
     }
 
@@ -208,6 +208,15 @@ internal static class PageSheet
         foreach (var race in races) memory.History.Add(race);
         app.Extras.Insert(0, memory);
     });
+
+    /// <summary>The engineer has written about the race, has answered one question and thinks about the next.</summary>
+    private static Stage Asked(Stage stage)
+    {
+        stage.App.Missing = "";
+        stage.App.Answers.Add(new("Where did I lose the most against car 10?", "Pace cost you 78 seconds against him, most of it in turn 10. In the pit lane you won 12 back."));
+        stage.App.Answers.Add(new("And my second stop, was it slow?", ""));
+        return stage.Send(default);
+    }
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {

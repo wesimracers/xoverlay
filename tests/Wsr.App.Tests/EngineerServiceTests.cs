@@ -3,12 +3,15 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Wsr.App.Host;
 using Wsr.App.Sound;
+using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
@@ -95,6 +98,52 @@ public sealed class EngineerServiceTests
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "fuel")));
         room.Until(() => room.Voice.Spoken.Count == 1, "a word");
         Assert.StartsWith("There is no game running.", room.Voice.Spoken.Single(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The whole way through the app: button, microphone, somebody who hears him, the race thread, a voice.</summary>
+    [Theory]
+    [InlineData(false, "Radio check.", "Loud and clear.")]
+    [InlineData(false, "How much fuel do we have?", "There is no game running.")]
+    [InlineData(true, "What's my position?", "P ")]
+    public void What_he_says_with_the_button_held_is_answered_without_a_brain(bool isLive, string said, string answer)
+    {
+        using var room = Hearing(isLive, said);
+        room.Press(held: 500);
+        room.Until(() => room.Voice.Spoken.Any(text => text.Contains(answer, StringComparison.Ordinal)), "his answer");
+        room.Until(() => room.Screen.Card is { Speaker: "ENGINEER", Text.Length: > 0 }, "the same on the card");
+        Assert.DoesNotContain(room.Web.Calls, call => call.Address.EndsWith("/responses", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_harder_question_goes_to_the_brain_and_the_app_fills_in_its_number()
+    {
+        using var room = Hearing(isLive: true, "Is it worth it to push harder than now?");
+        room.Web.On("https://api.grok.com/v1/responses", _ => FakeWeb.Reply(200, """
+            data: {"type":"response.output_text.delta","delta":"No. You are on lap {session.lap} and nobody ","output_index":0}
+
+            data: {"type":"response.output_text.delta","delta":"is near.","output_index":0}
+
+            data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","id":"m","role":"assistant","content":[{"type":"output_text","text":"No. You are on lap {session.lap} and nobody is near."}]}],"usage":{"input_tokens":50,"output_tokens":9,"total_tokens":59}}}
+
+
+            """));
+        room.Press(held: 500);
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("No. You are on lap ", StringComparison.Ordinal)), "his answer");
+        Assert.DoesNotContain(room.Voice.Spoken, text => text.Contains('{'));
+        Assert.Contains("Is it worth it to push harder than now?", FakeWeb.BodyOf(room.Web.Calls.Single(call => call.Address.EndsWith("/responses", StringComparison.Ordinal))), StringComparison.Ordinal);
+    }
+
+    /// <summary>xAI hears and thinks, Windows speaks.</summary>
+    private static EngineerRoom Hearing(bool isLive, string said)
+    {
+        var room = new EngineerRoom(isLive);
+        room.Secrets["xai"] = Key;
+        room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
+        var ears = room.Web.Live("wss://api.grok.com/v1/stt");
+        ears.Arrive("""{"type":"transcript.created"}""");
+        ears.Arrive($$"""{"type":"transcript.done","text":"{{said}}","duration":0.5}""");
+        room.Apply(settings => settings.Engineer.Voice.Provider = "windows");
+        return room;
     }
 
     [Fact]
@@ -195,6 +244,88 @@ public sealed class EngineerServiceTests
         Assert.False(room.Service.Crew.Quick.Length > 0);
     }
 
+    // ---- the garage ----
+
+    [Fact]
+    public void In_the_garage_the_buttons_for_tests_answer_him_and_the_card_says_what_they_mean()
+    {
+        using var room = new EngineerRoom(isLive: true, inGarage: true);
+        foreach (var command in (CommandKind[])[CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore, CommandKind.NextTestStep])
+            room.Settings.Buttons.Always.Add(new Mapping { Input = $"Joy:wheel:{command}", Action = new() { Kind = ActionKind.App, Command = new AppCommand(command).ToString() } });
+        // Before he asks something they are for the setup lab.
+        room.Apply();
+        Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("Testing today?", StringComparison.Ordinal)), "his question", most: 25);
+        room.Until(() => room.Screen.Card is { Proposal: "45 minutes", Keys: [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, "what the buttons mean");
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
+        room.Until(() => room.Screen.Card.Proposal == "60 minutes", "a quarter of an hour more");
+        room.Until(() => !room.Service.IsBusy, "silence");
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.Confirm)));
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("What bothers you most", StringComparison.Ordinal)), "the next question");
+        room.Until(() => !room.Service.IsBusy, "silence again");
+        room.Service.Handle(new AppCommand(CommandKind.Dismiss));
+        room.Until(() => room.Screen.Card.Keys.Count == 0, "no question any more");
+        Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
+        Assert.Empty(room.Race.Faults);
+    }
+
+    private static SessionRecord Practice(string folder)
+    {
+        var session = new SessionRecord { Id = "261224-101500", At = DateTimeOffset.Now.AddMinutes(-40), Minutes = 35, Sim = Sim.IRacing, Kind = SessionKind.Practice, Track = "Demo Park", TrackKey = "demo", Car = "Demo GT3", CarPath = "demogt3", Laps = 14, BestLap = 109.6f, Numbers = ["Demo Park/261224-101500.json"] };
+        Directory.CreateDirectory(Path.Combine(folder, "summaries", "Demo Park"));
+        File.WriteAllText(Path.Combine(folder, "summaries", session.Numbers[0]), """{"pace":{"bestSeconds":109.6,"typicalSeconds":110.4,"spreadSeconds":0.4,"bestSectorsTogetherSeconds":109.2,"fuelPerLapLitres":3.02},"corners":[{"fraction":0.4,"place":"turn 5","passes":12,"typicalLossSeconds":0.21}]}""");
+        return session;
+    }
+
+    [Fact]
+    public void After_a_session_a_text_stands_beside_its_numbers_also_without_the_engineer_and_never_while_he_drives()
+    {
+        using var room = new EngineerRoom { Drives = true };
+        var text = Path.Combine(room.Folder, "summaries", "Demo Park", "261224-101500.txt");
+        room.Memory.History.Add(Practice(room.Folder));
+        room.Apply(settings => settings.Engineer.On = false);
+        room.Service.Check();
+        Assert.False(File.Exists(text));
+        room.Drives = false;
+        room.Until(() =>
+        {
+            room.Service.Check();
+            return File.Exists(text);
+        }, "the text");
+        Assert.Contains("On a usual lap you lose most in turn 5: 0.2 s.", File.ReadAllText(text), StringComparison.Ordinal);
+        Assert.Empty(room.Web.Calls);
+    }
+
+    [Fact]
+    public void A_question_about_an_old_session_is_answered_by_the_brain_with_its_numbers()
+    {
+        using var room = new EngineerRoom();
+        room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
+        room.Web.On("https://api.grok.com/v1/responses", _ => FakeWeb.Reply(200, """
+            data: {"type":"response.output_text.delta","delta":"Your best was {pace.best_time}.","output_index":0}
+
+            data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","id":"m","role":"assistant","content":[{"type":"output_text","text":"Your best was {pace.best_time}."}]}],"usage":{"input_tokens":50,"output_tokens":9,"total_tokens":59}}}
+
+
+            """));
+        IRaceQuestions desk = room.Service;
+        var session = Practice(room.Folder);
+        room.Memory.History.Add(session);
+        Assert.StartsWith("Switch your engineer on", desk.Missing, StringComparison.Ordinal);
+        room.Apply();
+        Assert.StartsWith("With a key", desk.Missing, StringComparison.Ordinal);
+        desk.Ask(session, "How quick was I?");
+        Assert.Empty(desk.About(session.Id));
+        room.Secrets["xai"] = Key;
+        room.Service.Check();
+        Assert.Equal("", desk.Missing);
+        desk.Ask(session, "How quick was I?");
+        room.Until(() => desk.About(session.Id) is [{ Answer.Length: > 0 }], "his answer");
+        Assert.Equal(new RaceAnswer("How quick was I?", "Your best was 1:49.6."), desk.About(session.Id)[0]);
+        room.Drives = true;
+        Assert.StartsWith("He answers when", desk.Missing, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_touch_of_the_talk_button_that_means_nothing_else_marks_the_moment()
     {
@@ -211,10 +342,12 @@ internal sealed class EngineerRoom : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-engineer-").FullName;
     private EngineerService? _service;
+    private RaceMemory? _memory;
+    private readonly SetupLab _lab = new(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance);
 
-    public EngineerRoom(bool isLive = false)
+    public EngineerRoom(bool isLive = false, bool inGarage = false)
     {
-        Race = new RaceThread(isLive);
+        Race = new RaceThread(isLive, inGarage ? _lab.Follow : null);
         Screen = new OverlayContext(Race.State);
         Settings.Engineer.WarningAccepted = EngineerPage.WarningVersion;
         var keys = new Keys(Secrets);
@@ -231,10 +364,14 @@ internal sealed class EngineerRoom : IDisposable
     public EngineerLogins Logins { get; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
+    public bool Drives { get; set; }
+    public string Folder => _folder;
+    public RaceMemory Memory => _memory ??= new RaceMemory(_folder, RunAtOnce.Instance);
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
+        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives,
     }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
@@ -259,6 +396,7 @@ internal sealed class EngineerRoom : IDisposable
     public void Dispose()
     {
         _service?.Dispose();
+        _memory?.Dispose();
         Race.Dispose();
         try
         {
@@ -299,10 +437,14 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private readonly Thread _thread;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
+    private readonly Action<RaceState>? _garage;
+    private RaceInfo? _testing;
     private int _asked, _follows;
 
-    public RaceThread(bool isLive)
+    /// <param name="garage">He stands in the garage of a test session, and this watches too.</param>
+    public RaceThread(bool isLive, Action<RaceState>? garage = null)
     {
+        _garage = garage;
         if (isLive) _race = new RaceSimulator(DemoScript.Dry);
         _thread = new Thread(Run) { IsBackground = true };
         _thread.Start();
@@ -335,7 +477,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private void Run()
     {
         const double frame = 1 / 60.0;
-        _race?.RunUntil(200, 0.5, _frame, _ => State.Update(_frame, _race.Info));
+        if (_garage is null) _race?.RunUntil(200, 0.5, _frame, _ => State.Update(_frame, _race.Info));
         while (!_stop)
         {
             _wake.WaitOne(_race is null ? 1000 : (int)(frame * 1000));
@@ -345,8 +487,10 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
                 if (_race is null) continue;
                 _race.Step(frame, _frame);
                 _frame.Clock = Clock;
-                State.Update(_frame, _race.Info);
+                if (_garage is not null) (_frame.Player.Driving, _frame.Player.InGarage) = (false, true);
+                State.Update(_frame, _garage is null ? _race.Info : _testing ??= InGarage(_race.Info));
                 Frames++;
+                _garage?.Invoke(State);
                 _follower?.Invoke(State);
             }
             catch (Exception error)
@@ -355,6 +499,12 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
             }
         }
     }
+
+    private static RaceInfo InGarage(RaceInfo info) => info with
+    {
+        Sessions = [new SessionItem(0, SessionKind.Testing, "Testing", 7200, -1)], EventKey = "", Setup = new SetupSheet("demogt3", "mine", 1, new Dictionary<string, string> { ["Chassis/FrontBrakes/ArbBlades"] = "4", ["Chassis/Rear/RearWingAngle"] = "7 degrees" }),
+        PlayerCar = info.PlayerCar with { Path = "demogt3" },
+    };
 
     public void Dispose()
     {
