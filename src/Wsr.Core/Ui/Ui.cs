@@ -142,9 +142,6 @@ public sealed partial class Ui
     /// <summary>This press followed another one at the same place at once. It was meant for what stood there before: do nothing with it that cannot be taken back.</summary>
     public bool Doubled { get; private set; }
 
-    /// <summary>The mouse button is up, and this window may not have heard of it: another one was in front at that moment.</summary>
-    public void LetGo() => _active = 0;
-
     public void WakeIn(double seconds) => WakeAt = Math.Min(WakeAt, Host.Clock + seconds);
 
     // ---- identity and touch ----
