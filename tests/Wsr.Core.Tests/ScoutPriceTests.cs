@@ -1,0 +1,186 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Tests;
+
+public sealed class ScoutPriceTests
+{
+    private const int Gtp = 1, Gt3 = 3, Slow = 4, Places = TrafficPrices.Places;
+    /// <summary>A class so slow that the prototypes meet it on every other lap: many passes in a short race.</summary>
+    private static readonly DemoClass Slower = DemoScript.Gt3 with { Name = "SLOW", CarPath = "demoslow", Id = Slow, TopSpeed = 58, Grip = 11, Power = 210 };
+    /// <summary>Four dear places, everywhere else nothing.</summary>
+    private static readonly float[] Cost = [.. Enumerable.Range(0, Places).Select(place => place switch { 2 => 0.5f, 7 => 0.3f, 12 => 0.6f, 16 => 0.4f, _ => 0f })];
+    private static readonly DemoScript Race = DemoScript.Dry with { Field = [(DemoScript.Gtp, 14), (DemoScript.Gt3, 14)], Player = 20, PassCost = Cost, Seed = 3 };
+    private static readonly DemoScript Short = Race with { Field = [(DemoScript.Gtp, 12), (Slower, 12)], Player = 15 };
+
+    /// <param name="every">Only every so many frames reach the race state.</param>
+    private static (RaceState Race, RaceSimulator Truth) Play(DemoScript script, double until, double step = 0.5, int every = 1, IKnowledge? knowledge = null, Func<RaceInfo, RaceInfo>? facts = null, Action<RaceState, RaceSimulator, Frame>? each = null, Action<Frame>? spoil = null)
+    {
+        var race = new RaceState(knowledge ?? NoKnowledge.Instance);
+        var simulator = new RaceSimulator(script);
+        var info = simulator.Info with { GameBuild = "2026.12.16.02" };
+        if (facts is not null) info = facts(info);
+        var count = 0;
+        simulator.RunUntil(until, step, new Frame(), frame =>
+        {
+            if (++count % every != 0) return;
+            spoil?.Invoke(frame);
+            race.Update(frame, info);
+            each?.Invoke(race, simulator, frame);
+        });
+        return (race, simulator);
+    }
+
+    private static float At(RaceState race, int mine, int other, int place) => race.Prices.Price(mine, other, (place + 0.5f) / Places).Value;
+
+    /// <summary>Forty minutes, for all tests that only look at the result. Told = what the laps of each car have lost, as a lap book would read it.</summary>
+    private static readonly Lazy<(RaceState Race, RaceSimulator Truth, double[] Told, ScoutTests.Shelf Shelf)> FortyMinutes = new(() =>
+    {
+        var (shelf, told, before) = (new ScoutTests.Shelf(), new double[28], new float[28]);
+        var (race, truth) = Play(Race, 2460, knowledge: shelf, each: (race, simulator, frame) =>
+        {
+            for (var car = 0; car < 28; car++)
+            {
+                // The lap book reads it when the lap ends, one frame before the next lap begins to count.
+                if (race.Passed(car, 0, out _)) told[car] += before[car];
+                before[car] = race.Prices.OnThisLap(car);
+                if (simulator.Passes.Count == 0) Assert.Equal(0, before[car]);
+            }
+        });
+        race.Keep();
+        race.Keep();        // the game closed, then the app: nothing counts twice
+        return (race, truth, told, shelf);
+    });
+
+    [Fact]
+    public void Planted_prices_are_found_within_a_tenth_after_forty_minutes()
+    {
+        var (race, truth, _, _) = FortyMinutes.Value;
+        Assert.InRange(race.Prices.Known, truth.Passes.Count - 15, truth.Passes.Count);
+        for (var place = 0; place < Places; place++)
+        {
+            Assert.Equal(Trust.Estimated, race.Prices.Price(Gt3, Gtp, (place + 0.5f) / Places).Trust);
+            Assert.InRange(At(race, Gt3, Gtp, place), Cost[place] - 0.1f, Cost[place] + 0.1f);
+            Assert.InRange(At(race, Gtp, Gt3, place), (Cost[place] * RaceSimulator.PassingShare) - 0.1f, (Cost[place] * RaceSimulator.PassingShare) + 0.1f);
+        }
+    }
+
+    private static readonly Lazy<RaceState> TwentyMinutes = new(() => Play(Short, 1200, 0.1).Race);
+
+    /// <summary>LMU and rFactor 2 measure cars five times per second, our old recordings have two readings per second.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate, 1)]
+    [InlineData(Sim.RFactor2, 1)]
+    [InlineData(Sim.IRacing, 5)]
+    public void The_same_race_gives_the_same_prices_at_any_rate(Sim sim, int every)
+    {
+        var race = Play(Short with { Sim = sim }, 1200, 0.1, every).Race;
+        for (var place = 0; place < Places; place++)
+        {
+            Assert.Equal(At(TwentyMinutes.Value, Slow, Gtp, place), At(race, Slow, Gtp, place), 0.03f);
+            Assert.Equal(At(TwentyMinutes.Value, Gtp, Slow, place), At(race, Gtp, Slow, place), 0.03f);
+        }
+    }
+
+    [Fact]
+    public void What_the_laps_have_lost_adds_up_to_the_truth()
+    {
+        var (_, truth, told, _) = FortyMinutes.Value;
+        var real = truth.Passes.GroupBy(pass => pass.Slower).ToDictionary(car => car.Key, car => car.Sum(pass => pass.CostSlower));
+        for (var car = 14; car < 28; car++) Assert.InRange(told[car], (real[car] * 0.75) - 0.5, (real[car] * 1.25) + 0.7);
+        Assert.InRange(told.Skip(14).Sum(), real.Values.Sum() * 0.85, real.Values.Sum() * 1.15);
+    }
+
+    [Fact]
+    public void Cars_of_the_own_class_are_no_traffic()
+    {
+        var (race, _) = Play(Race with { Field = [(DemoScript.Gt3, 21)] }, 500);
+        Assert.Equal(0, race.Prices.Known);
+        Assert.All(Enumerable.Range(0, 21), car => Assert.Equal(0, race.Prices.OnThisLap(car)));
+    }
+
+    [Fact]
+    public void The_cheapest_place_is_a_whole_cheap_stretch_and_not_one_lucky_place()
+    {
+        // Everywhere dear but between 40% and 55% of the lap, and at one lonely place.
+        var (race, _) = Play(Short with { PassCost = [.. Enumerable.Range(0, Places).Select(place => place is 8 or 9 or 10 or 17 ? 0f : 0.45f)] }, 1200);
+        Assert.Equal(9.5f / Places, race.Prices.Cheapest(Slow, Gtp), 0.001f);
+        Assert.True(float.IsNaN(race.Prices.Cheapest(Slow, Gt3)));
+    }
+
+    [Fact]
+    public void With_fewer_than_ten_passes_there_is_no_price()
+    {
+        var (race, truth) = Play(Short with { Field = [(DemoScript.Gtp, 1), (Slower, 2)], Player = 0 }, 1200);
+        Assert.InRange(race.Prices.Known, 5, 9);
+        Assert.Equal(truth.Passes.Count, race.Prices.Known);
+        for (var place = 0; place < Places; place++) Assert.False(race.Prices.Price(Slow, Gtp, (place + 0.5f) / Places).IsKnown);
+        Assert.False(race.Prices.Price(Slow, Gtp, float.NaN).IsKnown);
+        Assert.True(float.IsNaN(race.Prices.Cheapest(Slow, Gtp)));
+    }
+
+    [Fact]
+    public void Rain_is_not_traffic()
+    {
+        // Within a minute the whole track becomes 17% slower. Without a look at the field a lap would seem to lose five seconds and more.
+        var free = Short with { PassCost = [0f], Weather = [new(0, 1, 0), new(700, 2, 0.1f), new(730, 3, 0.2f), new(760, 4, 0.3f)], Plants = [new(PlantKind.ChangesTyres, 0, 9999, -1)] };
+        var worst = 0f;
+        Play(free, 1000, each: (race, _, frame) =>
+        {
+            for (var car = 0; car < 24 && frame.SessionTime > 700; car++) worst = Math.Max(worst, race.Prices.OnThisLap(car));
+        });
+        Assert.InRange(worst, 0, 1.5f);
+    }
+
+    [Fact]
+    public void Cars_in_the_pits_and_cars_that_stand_are_no_traffic()
+    {
+        var (race, _) = Play(Short with { PassCost = [] }, 500, spoil: frame =>
+        {
+            for (var car = 12; car < 24; car++)
+                frame.Cars[car] = car % 2 == 0 ? frame.Cars[car] with { Spot = TrackSpot.PitLane, OnPitRoad = true } : frame.Cars[car] with { LapFraction = car / 30f, Speed = 0 };
+        });
+        Assert.Equal(0, race.Prices.Known);
+    }
+
+    [Fact]
+    public void Prices_are_known_on_the_first_lap_of_the_next_race_here_until_the_game_changes()
+    {
+        var (first, _, _, shelf) = FortyMinutes.Value;
+        RaceState Next(string build = "2026.12.16.02", string track = "demo-park", DemoScript? script = null, double until = 70) =>
+            Play(script ?? Race with { Seed = 9 }, until, knowledge: shelf, facts: info => info with { GameBuild = build, Track = info.Track with { Key = track } }).Race;
+        var second = Next();
+        Assert.Equal(first.Prices.Known, second.Prices.Known);
+        for (var place = 0; place < Places; place++) Assert.Equal(At(first, Gt3, Gtp, place), At(second, Gt3, Gtp, place), 0.002f);
+        Assert.InRange(second.Prices.Price(Gt3, Gtp, second.Prices.Cheapest(Gt3, Gtp)).Value, -0.05f, 0.05f);
+        Assert.Equal(0, Next(track: "elsewhere").Prices.Known);
+        Assert.Equal(0, Next(build: "2027.03.09.01").Prices.Known);
+        // A race without prototypes learns its own prices and leaves theirs alone.
+        var others = Next(script: Race with { Field = [(DemoScript.Lmp2, 4), (Slower, 8)], Player = 0 }, until: 500);
+        Assert.True(others.Prices.Known > first.Prices.Known);
+        others.Keep();
+        Assert.Equal(others.Prices.Known, Next().Prices.Known);
+        Assert.Equal(At(first, Gt3, Gtp, 12), At(Next(), Gt3, Gtp, 12), 0.002f);
+    }
+
+    [Fact]
+    public void Somebody_who_comes_in_the_place_of_another_starts_without_a_loss()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(Short with { PassCost = [0.5f] });
+        var (frame, car) = (new Frame(), -1);
+        while (car < 0)
+        {
+            simulator.Step(0.5, frame);
+            race.Update(frame, simulator.Info);
+            for (var i = 12; i < 24; i++)
+                if (race.Prices.OnThisLap(i) > 0.3f) car = i;
+        }
+        var drivers = simulator.Info.Drivers.ToArray();
+        drivers[car] = drivers[car]! with { EntryId = 999 };
+        race.Update(frame, simulator.Info with { Version = 2, Drivers = drivers });
+        Assert.Equal(0, race.Prices.OnThisLap(car));
+    }
+}

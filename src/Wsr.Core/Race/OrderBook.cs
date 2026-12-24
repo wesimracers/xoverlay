@@ -1,29 +1,28 @@
 namespace Wsr.Core.Race;
 
-/// <summary>When the driver wants to be told something. A fixed list, so that the PC can watch for it without any AI.</summary>
-public enum OrderWhen : byte
+/// <summary>Things the driver asked to be told. A fixed list, so that the PC can watch them without any AI.</summary>
+public enum OrderKind : byte
 {
-    /// <summary>Value in laps, a lap number, laps or minutes.</summary>
-    EveryLaps, OnLap, InLaps, InMinutes,
-    /// <summary>The gap to the car on <see cref="Order.Side"/> falls below or grows above so many seconds.</summary>
-    GapUnder, GapOver,
-    /// <summary>Fuel for fewer laps than this.</summary>
+    None,
+    /// <summary>Value = seconds.</summary>
+    GapAheadUnder, GapBehindUnder,
+    /// <summary>Every lap for Laps laps, at most ten.</summary>
+    GapAheadEveryLap, GapBehindEveryLap,
+    /// <summary>Value = lap number.</summary>
+    OnLap,
+    /// <summary>Value = minutes.</summary>
+    InMinutes,
+    WhenItRains,
+    /// <summary>Value = laps of fuel left.</summary>
     FuelUnder,
-    RainStarts, RivalPits, LastLap,
-    /// <summary>At this corner, by its official number.</summary>
+    /// <summary>Value = official turn number.</summary>
     AtTurn,
     /// <summary>At the start of a straight of six seconds or more with nobody within 1.5 seconds.</summary>
-    CanDrink,
+    WhenICanDrink,
 }
 
-/// <summary>Which car the driver spoke of. Unsaid: ask back, or take the one the engineer spoke of last.</summary>
-public enum Side : byte { Unsaid, Ahead, Behind, Leader }
-
-/// <summary>Something to say later, checked on this PC.</summary>
-/// <param name="Topic">What to say then, as in <see cref="Util.CommandKind.QuickAsk"/>: "fuel", "gap-ahead". Empty = only the reminder itself.</param>
-/// <param name="ForLaps">Ends after so many laps, 0 = when it has fired or the driver stops it.</param>
-/// <param name="Words">The reminder in the driver's own words. Empty = the normal sentence for its kind.</param>
-public sealed record Order(OrderWhen When, float Value = 0, string Topic = "", Side Side = Side.Unsaid, int ForLaps = 0, string Words = "");
+/// <param name="Words">What to say when it happens, in the driver's own words; empty = the normal sentence for its kind.</param>
+public sealed record Order(OrderKind Kind, float Value = float.NaN, int Laps = 1, string Words = "");
 
 /// <summary>The driver's open orders. Each ends after it has fired, after its laps, or at the flag. It works without AI and without internet.</summary>
 public sealed class OrderBook(RaceState race) : RaceModule(race)
