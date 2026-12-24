@@ -8,9 +8,9 @@ public readonly record struct RejoinForecast
     /// <summary>Class position after the stop, 0 when unknown.</summary>
     public int ClassPosition { get; init; }
     public int CarAhead { get; init; }
+    public float GapAhead { get; init; }
     /// <summary>Cars of the same class as <see cref="CarAhead"/> that follow each other within 1.5 seconds and begin with it: "behind 4 GT3". 0 = not counted.</summary>
     public int TrainAhead { get; init; }
-    public float GapAhead { get; init; }
     public int CarBehind { get; init; }
     public float GapBehind { get; init; }
     /// <summary>Seconds lost to traffic in the first three laps out, an estimate.</summary>
@@ -120,9 +120,10 @@ public sealed partial class StrategyDesk : RaceModule
     private readonly StrategyBrain _brain = new();
     private readonly StrategySaving _saving;
     private AgreedPlan[] _agreed = [];
+    private GoalWish _wish;
     private double _nextLook, _lastRun;
     private long _seen;
-    private int _lap, _total, _safe, _yellows;
+    private int _lap, _total, _safe, _yellows, _made, _stopLap;
     private bool _due, _running, _begun;
 
     public StrategyDesk(RaceState race) : base(race)
@@ -135,9 +136,13 @@ public sealed partial class StrategyDesk : RaceModule
 
     /// <summary>Total time a full stop costs under green, learned for this track.</summary>
     public Reading PitLoss { get; private set; } = Reading.Unknown;
-    /// <summary>Best option first. Empty until the race has enough data.</summary>
+    /// <summary>Best option first, for every idea (how many stops, wet or dry) only its best one. Empty until the race has enough data.</summary>
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
-    /// <summary>The plan we stand by, one of <see cref="Options"/>. Replaced only by one that is better by more than 2 s with a chance of at least 70%, so advice does not jump from lap to lap. Null until there is one.</summary>
+    /// <summary>
+    /// The plan we stand by. Replaced only by one that is better by more than 2 s with a chance of at least 70%, so advice does not
+    /// jump from lap to lap. A stop leaves it in the frame in which it is counted (<see cref="CarPits.Count"/>), without waiting
+    /// for the next look: else everybody who reads it would call the driver in once more. One of <see cref="Options"/>. Null until there is one.
+    /// </summary>
     public StopOption? Plan { get; private set; }
     /// <summary>First and last lap of the stop window in which every lap costs less than two seconds more than the best. (0, 0) when no stop is needed, (-1, -1) while unknown.</summary>
     public (int First, int Last) Window { get; private set; } = (-1, -1);
@@ -156,7 +161,7 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<NextMark> Next { get; private set; } = [];
     /// <summary>
     /// Plan A, B and C as agreed before the race, with all their stops: those made already on the laps on which they were made, the
-    /// others where they fit best now. The letter stays with the idea while its laps move.
+    /// others where they fit best now. The letter stays with the idea while its laps move, see <see cref="LetterOf"/>.
     /// </summary>
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
@@ -167,6 +172,31 @@ public sealed partial class StrategyDesk : RaceModule
     public float LitreWorth { get; private set; } = float.NaN;
     /// <summary>What the newest plan was made from, as JSON of a few kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
     public byte[] Reasons => _input is null ? [] : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput);
+
+    /// <summary>
+    /// The letter of the idea that a plan follows: as many stops in the whole race, and from now on on the same kinds of tyres.
+    /// '\0' when it is none of those agreed on. The one answer for screen and voice.
+    /// </summary>
+    /// <param name="made">Real stops so far, see <see cref="CarPits.Count"/>: a plan holds only those that are still to come.</param>
+    public static char LetterOf(StopOption plan, IReadOnlyList<(char Letter, StopOption Plan)> letters, int made)
+    {
+        // A stop that keeps the tyres fits to any kind, but only when no other idea says exactly the same.
+        for (var exact = 1; exact >= 0; exact--)
+        {
+            for (var i = 0; i < letters.Count; i++)
+            {
+                var agreed = letters[i].Plan.Stops;
+                var same = made >= 0 && agreed.Count == made + plan.Stops.Count;
+                for (var stop = 0; same && stop < plan.Stops.Count; stop++)
+                {
+                    var (one, other) = (Model.TyreMark.KindOf(agreed[made + stop].Tyres), Model.TyreMark.KindOf(plan.Stops[stop].Tyres));
+                    same = one == other || (exact == 0 && (one == Model.TyreKind.Unknown || other == Model.TyreKind.Unknown));
+                }
+                if (same) return letters[i].Letter;
+            }
+        }
+        return '\0';
+    }
 
     /// <summary>Forecast for two cars of any class, over the given number of laps.</summary>
     public CatchForecast Catch(int chaser, int target, int laps = 10) => _field.Catch(chaser, target, laps);
@@ -196,9 +226,9 @@ public sealed partial class StrategyDesk : RaceModule
         _field.Reset();
         _saving.Reset();
         _sun.Clear();
-        (_agreed, _input, _nextLook, _lastRun, _seen) = ([], null, 0, 0, Race.Events.LastNumber);
-        (_lap, _total, _safe, _yellows, _due, _running, _begun) = (-1, -1, -1, 0, false, false, false);
-        (PitLoss, Saving, Letters) = (Reading.Unknown, null, []);
+        (_agreed, _input, _nextLook, _lastRun, _seen, _sunSeen) = ([], null, 0, 0, Race.Events.LastNumber, double.NegativeInfinity);
+        (_lap, _total, _safe, _yellows, _made, _stopLap, _due, _running, _begun) = (-1, -1, -1, 0, -1, -1, false, false, false);
+        (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
         Take(new StrategyAnswer());
     }
 
@@ -222,17 +252,36 @@ public sealed partial class StrategyDesk : RaceModule
         Listen();
         var me = Race.Me;
         if (me >= 0 && Race.Pits[me] is { InLane: true, Standing: true }) _pits.Watch(Frame.Player.FuelLitres, Frame.SessionTime);
+        _field.Lifts.Watch();
         if (Race.Now >= _nextLook)
         {
             _nextLook = Race.Now + LookEvery;
             _pits.FindCrew();
-            if (me >= 0) _pits.CompareWithClass(Info.Driver(me)?.ClassId ?? -1);
             PitLoss = me >= 0 && (Race.Fuel.Available || Info.PlayerCar.TankLitres > 0) ? new Reading(_pits.Loss(_pits.FullStop), _pits.Trust) : Reading.Unknown;
             _field.Look();
             WatchSun();
             if (Race.Finish.LapsTotal != _total || Race.Finish.LapsTotalSafe != _safe) (_total, _safe, _due) = (Race.Finish.LapsTotal, Race.Finish.LapsTotalSafe, true);
         }
+        if (me < 0) return;
+        CountStops(Race.Pits[me]);
         Think(me);
+    }
+
+    /// <summary>A stop that is made leaves the plan at once, or it would call him in again on the lap out: the next run comes only when he is out of the lane.</summary>
+    private void CountStops(CarPits pits)
+    {
+        var isMade = pits.Count >= 0 ? pits.Count > _made && _made >= 0 : pits.LastStopLap > _stopLap;
+        (_made, _stopLap) = (pits.Count, pits.LastStopLap);
+        if (!isMade || Plan is not { Stops.Count: > 0 } plan) return;
+        var options = new StopOption[Options.Count];
+        for (var i = 0; i < options.Length; i++)
+        {
+            options[i] = Options[i] with { Stops = [.. Options[i].Stops.Skip(1)] };
+            if (ReferenceEquals(Options[i], plan)) Plan = options[i];
+        }
+        (Options, Window, Doors) = (options, Plan.Stops.Count == 0 ? (0, 0) : (-1, -1), []);
+        _field.OwnStops = [.. _field.OwnStops?.Skip(1) ?? []];
+        Next = [.. Next.Where(mark => mark.Kind is not (NextKind.StopWindow or NextKind.PlannedStop))];
     }
 
     /// <summary>What has happened since the last frame, and is it a reason to think again?</summary>
@@ -245,8 +294,7 @@ public sealed partial class StrategyDesk : RaceModule
             {
                 case RaceEventKind.PitExited when Race.Pits[news.Car].Stops is [.., var stop] && stop.StandSeconds.Equals(news.Before):
                     var stops = Race.Pits[news.Car].Stops;
-                    _pits.TakeStop(news.Car, stop);
-                    _field.TakeStop(news.Car, stop, stop.Lap - (stops.Length > 1 ? stops[^2].Lap : 0));
+                    _pits.TakeStop(news.Car, stop, _field.TakeStop(news.Car, stop, stop.Lap - (stops.Length > 1 ? stops[^2].Lap : 0)));
                     _due |= isMine || Race.SameClass(news.Car, Race.Me);
                     break;
                 case RaceEventKind.LapCompleted:
@@ -264,11 +312,10 @@ public sealed partial class StrategyDesk : RaceModule
         }
     }
 
-    /// <summary>Once per lap at the line, and when something important has happened. Not in the pit lane: the stop that is going on is still in the plan until the car is out.</summary>
+    /// <summary>Once per lap at the line, and when something important has happened. Not before the car is out of the pits and its stop is counted: until then that stop is still in the plan.</summary>
     private void Think(int me)
     {
-        if (me < 0) return;
-        if (Race.Pits[me].InLane && Race.Session is { IsRace: true, Racing: true }) return;
+        if (Race.Pits[me] is { InLane: true } or { Visiting: true } && Race.Session is { IsRace: true, Racing: true }) return;
         if (Race.Laps[me].Finished)
         {
             if (Plan is not null) Take(new StrategyAnswer());
@@ -300,11 +347,13 @@ public sealed partial class StrategyDesk : RaceModule
         // Outside of races there is only the plan for the race to come.
         var isRace = Race.Session is { IsRace: true };
         (Options, Plan, Window) = isRace ? (answer.Options, answer.Plan, answer.Window) : ([], null, (-1, -1));
+        _wish = answer.Wish;
         (Rejoin, FreeTyres, Goal, LitreWorth, PlaceChances) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.LitreWorth, answer.PlaceChances) : ([], 0, PaceGoal.None, float.NaN, []);
         Doors = isRace ? answer.Doors : [];
         if (answer.Letters.Count > 0 || !_begun) Letters = answer.Letters;
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
-        _field.OwnStops = isRace ? answer.StopsToCome : float.NaN;
+        _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;
+        if (answer.Plan is { Stops: [var stop, ..] }) _field.TakesTyres = stop.Tyres != Model.TyreMark.Unknown;
         Saving = isRace ? _saving.BillOf(answer) : null;
         Next = isRace && answer.Plan is not null ? ComingUp() : [];
         if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var first, ..] ? first.Lap : float.NaN);

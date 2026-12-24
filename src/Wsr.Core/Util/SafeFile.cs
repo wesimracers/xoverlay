@@ -13,8 +13,11 @@ public static class SafeFile
             file.Write(content);
             file.Flush(flushToDisk: true);
         }
-        if (keepOld && File.Exists(path)) File.Replace(fresh, path, path + ".bak", ignoreMetadataErrors: true);
-        else File.Move(fresh, path, overwrite: true);
+        Patiently(() =>
+        {
+            if (keepOld && File.Exists(path)) File.Replace(fresh, path, path + ".bak", ignoreMetadataErrors: true);
+            else File.Move(fresh, path, overwrite: true);
+        });
     }
 
     /// <summary>Reads the file, or its last good version when <paramref name="read"/> cannot make sense of it. Null when neither works.</summary>
@@ -24,7 +27,10 @@ public static class SafeFile
         {
             try
             {
-                if (File.Exists(candidate) && read(File.ReadAllBytes(candidate)) is { } value) return value;
+                if (!File.Exists(candidate)) continue;
+                byte[] content = [];
+                Patiently(() => content = File.ReadAllBytes(candidate));
+                if (read(content) is { } value) return value;
             }
             catch (Exception error)
             {
@@ -32,5 +38,23 @@ public static class SafeFile
             }
         }
         return null;
+    }
+
+    /// <summary>Tries again for two seconds. A virus scanner, a backup or the app of another Windows user may have the file open just now.</summary>
+    public static void Patiently(Action work)
+    {
+        const int patienceMs = 2000;
+        for (var started = Environment.TickCount64; ;)
+        {
+            try
+            {
+                work();
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException && Environment.TickCount64 - started < patienceMs)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

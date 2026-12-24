@@ -21,7 +21,7 @@ internal sealed class StrategyReport
     private readonly List<(int Off, float Gap)> _exits = [];
     private readonly List<(double Gone, int Place, int Net, float[] Chances, int End, int Cars)> _places = [];
     private readonly List<string> _plans = [];
-    private int _changes, _stints, _goals;
+    private int _changes, _stints, _goals, _laps, _saving;
     private double _goalHours;
 
     public static int Run(string[] races, int[] cars, bool shows, bool obeys)
@@ -34,7 +34,11 @@ internal sealed class StrategyReport
             var film = Film.Of(name);
             Console.WriteLine($"## {Path.GetFileName(name)[..Math.Min(12, Path.GetFileName(name).Length)]}: {film.Minutes:F0} minutes, {film.CarCount} cars");
             int[] players = cars.Length > 0 ? cars : [film.Player];
-            foreach (var car in players) report.Play(film, car, isFirst: car == players[0], shows);
+            foreach (var car in players)
+            {
+                film.Learn(car);
+                report.Play(film, car, isFirst: car == players[0], shows);
+            }
             report.Print(film);
         }
         return 0;
@@ -46,7 +50,7 @@ internal sealed class StrategyReport
         var (seen, told, quarter, before) = (0L, 0L, 0, (StopOption?)null);
         var exits = new List<(int Lap, RejoinForecast Said)>();
         var asked = new List<(double Gone, int Place, int Net, float[] Chances)>();
-        var (goal, line, outAt, scored) = (GoalKind.None, "", double.NegativeInfinity, -1);
+        var (goal, line, scored, counted) = (GoalKind.None, "", -1, 0);
         var (end, cars, far) = (0, 0, new double[Frame.MaxCars]);
         film.Play(race, me, frame =>
         {
@@ -65,20 +69,20 @@ internal sealed class StrategyReport
             while (race.Events.TryNext(ref seen, out var news))
             {
                 if (news.Kind == RaceEventKind.LapCompleted && isFirst && race.Session.IsRace) NoteForecasts(race, news.Car, news.Lap);
-                if (news.Kind != RaceEventKind.PitExited || news.Car != me || !(news.Before >= 2)) continue;
-                // A plan without the stop that was just made is the same plan.
-                (_stints, before, outAt) = (_stints + 1, null, race.Frame.SessionTime);
             }
             if (!race.Session.IsRace || race.Me < 0 || race.Session.Phase != SessionPhase.Racing) return;
             var plan = race.Strategy.Plan;
+            // A plan without the stop that was just made is the same plan.
+            if (race.Pits[me].Count > counted) (_stints, counted, before) = (_stints + 1, race.Pits[me].Count, null);
             if (plan is not null && before is not null && !ReferenceEquals(plan, before) && !race.Pits[me].InLane && IsChange(before, plan, frame.PlayerCar.Lap))
             {
                 _changes++;
                 if (shows) Console.WriteLine($"CHANGE car {me} L{frame.PlayerCar.Lap} [{string.Join(" ", before.Stops.Select(stop => $"L{stop.Lap}"))} save {before.Save:F2}] to [{string.Join(" ", plan.Stops.Select(stop => $"L{stop.Lap}"))} save {plan.Save:F2}] total {race.Finish.LapsTotal}/{race.Finish.LapsTotalOther}/{race.Finish.LapsTotalSafe} cert {race.Finish.Certainty:F2} use {race.Fuel.PerLap:F2} left {race.Fuel.LapsLeft:F1} wet {frame.Weather.Wetness} {race.Tyres.Kind(me)} options {string.Join(" ", race.Strategy.Options.Select(option => $"{option.Stops.Count}@{(option.Stops.Count > 0 ? option.Stops[0].Lap : 0)}+{option.Cost:F1}({option.Chance:P0})"))}");
             }
-            if (!race.Pits[me].InLane && frame.SessionTime - outAt > 10) before = plan;
+            if (!race.Pits[me].InLane) before = plan;
             if (race.Strategy.Goal.Kind != goal)
             {
+                if (shows) Console.WriteLine($"GOAL car {me} L{frame.PlayerCar.Lap} {goal}>{race.Strategy.Goal.Kind} {race.Strategy.Goal.Reason} {race.Strategy.Goal.Ahead:F0}/{race.Strategy.Goal.Behind:F0}");
                 goal = race.Strategy.Goal.Kind;
                 _goals++;
             }
@@ -115,6 +119,7 @@ internal sealed class StrategyReport
 
     private void NoteForecasts(RaceState race, int car, int lap)
     {
+        if (race.SameClass(car, race.Me) && car != race.Me) (_laps, _saving) = (_laps + 1, _saving + (race.Strategy.PlanOf(car).SavingFuel ? 1 : 0));
         if (race.Strategy.PlanOf(car) is { Trust: not Trust.Unknown } plan) _stops.Add(new(car, lap, plan.LapsUntilStop, plan.StopSoon, plan.Trust));
         if (lap < 3) return;
         foreach (var table in race.Standings.Classes)
@@ -159,6 +164,7 @@ internal sealed class StrategyReport
         foreach (var words in _plans) Console.WriteLine(words);
         PrintGaps(race, line);
         PrintStops(race, film);
+        Console.WriteLine($"rivals said to be saving fuel: {_saving} of {_laps} laps, {race.Track.Corners.Count} corners known");
         Console.WriteLine($"own plan: {_changes} changes in {_stints + 1} stints; how hard to drive: {_goals} changes in {_goalHours:F1} hours with a word");
         if (_exits.Count > 0)
             Console.WriteLine($"after a stop: {_exits.Count} times, {_exits.Average(exit => Math.Abs(exit.Off)):F2} places off, gap ahead off by {Middle(_exits.Select(exit => Math.Abs(exit.Gap))):F1} s in the middle, within 2 s {Share(_exits.Count(exit => Math.Abs(exit.Gap) < 2), _exits.Count)}; said loss against time in the lane {Middle(_losses.Select(loss => loss.Loss - loss.Real)):+0.0;-0.0}");
@@ -186,7 +192,7 @@ internal sealed class StrategyReport
                 if (!line.TryGetValue((said.Chaser, said.Lap + laps), out var mine) || !line.TryGetValue((said.Target, said.Lap + laps), out var his)) continue;
                 var gap = mine - his;
                 var lap = race.Pace[said.Chaser].Typical;
-                errors.Add((gap - said.Said.Expected) / lap * 100);
+                if (!double.IsNaN(gap - said.Said.Expected + lap)) errors.Add((gap - said.Said.Expected) / lap * 100);
                 if (gap >= said.Said.Low && gap <= said.Said.High) inside++;
                 all.Add((said.Said.Chance, gap < 0));
             }
@@ -273,11 +279,14 @@ internal sealed class Film
         var film = new Film();
         DemoScript? script = name switch
         {
-            "dry" => DemoScript.Dry, "together" => DemoScript.Dry with { RaceSeconds = 6000, TyresBesideFuel = true }, "two" => DemoScript.Dry with { RaceSeconds = 6000 }, "busy" => DemoScript.Busy, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins, "lmu" => DemoScript.Dry with { Sim = Sim.LeMansUltimate }, "long" => DemoScript.Dry with { RaceSeconds = 9600 },
-            "traffic" => DemoScript.Busy with { RaceSeconds = 5400, PassCost = [0.4f, 0.1f, 0.3f, 0, 0.2f] }, _ => null,
+            "dry" => DemoScript.Dry, "long" => DemoScript.Dry with { RaceSeconds = 9600 }, "two" => DemoScript.Dry with { RaceSeconds = 6000 }, "together" => DemoScript.Dry with { RaceSeconds = 6000, TyresBesideFuel = true },
+            "busy" => DemoScript.Busy, "traffic" => DemoScript.Busy with { RaceSeconds = 5400, PassCost = [0.4f, 0.1f, 0.3f, 0, 0.2f] }, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins,
+            "lmu" => DemoScript.Dry with { Sim = Sim.LeMansUltimate }, _ => null,
         };
         if (script is not null)
         {
+            // As in the real game: four tyres take 20 s, and the crew needs a moment to begin and to end.
+            if (script.Sim == Sim.IRacing) script = script with { TyreSeconds = 20, SeriesTag = script.TyresBesideFuel ? "IMSA" : "", Plants = [.. script.Plants, new Plant(PlantKind.LateLaunch, 0, float.MaxValue, Strength: 1.3f)] };
             (film._script, film.Player, film.RaceSeconds, film.CarCount) = (script, script.Player, script.RaceSeconds, script.Field.Sum(group => group.Cars));
             film.Play(new RaceState(NoKnowledge.Instance), script.Player, film.Keep);
             return film;
@@ -324,7 +333,19 @@ internal sealed class Film
         CarCount = Math.Max(CarCount, frame.CarCount);
         var facts = new Frame();
         Copy(frame, facts);
-        _frames.Add((facts, frame.Cars.AsSpan(0, frame.CarCount).ToArray(), info));
+        var cars = frame.Cars.AsSpan(0, frame.CarCount).ToArray();
+        if (_script is null && _frames.Count > 0) AddSpeeds(cars, _frames[^1].Cars, frame.SessionTime - _frames[^1].Facts.SessionTime, info.Track.LengthMetres);
+        _frames.Add((facts, cars, info));
+    }
+
+    /// <summary>The recordings do not hold the speed of other cars.</summary>
+    private static void AddSpeeds(CarSample[] cars, CarSample[] before, double seconds, float metres)
+    {
+        for (var car = 0; car < Math.Min(cars.Length, before.Length); car++)
+        {
+            var way = cars[car].LapFraction - before[car].LapFraction;
+            if (cars[car].InWorld && before[car].InWorld && seconds is > 0.2 and < 2) cars[car].Speed = (float)((way - Math.Floor(way)) * metres / seconds) is < 120 and var speed ? speed : float.NaN;
+        }
     }
 
     /// <summary>Everything but the cars.</summary>
@@ -334,6 +355,15 @@ internal sealed class Film
             (from.Sim, from.Known, from.Tick, from.SessionTime, from.Clock, from.SessionId, from.SessionIndex, from.Phase, from.TimeRemaining, from.LapLimit, from.Flags, from.PlayerIndex, from.CarCount, from.Weather);
         (to.Player.Driving, to.Player.FuelLitres, to.Player.FuelFraction, to.Player.Speed, to.Player.InPitStall, to.Player.PitServiceActive, to.Player.PitRequest, to.Player.Incidents) =
             (from.Player.Driving, from.Player.FuelLitres, from.Player.FuelFraction, from.Player.Speed, from.Player.InPitStall, from.Player.PitServiceActive, from.Player.PitRequest, from.Player.Incidents);
+    }
+
+    /// <summary>An invented race driven before with the same car: then its crew is known, and the pit lane.</summary>
+    public void Learn(int me)
+    {
+        if (_script is null || !Obeys) return;
+        var race = new RaceState(Knowledge);
+        Play(race, me, _ => { });
+        race.Keep();
     }
 
     private void FindStops()
@@ -360,11 +390,16 @@ internal sealed class Film
         if (_script is not null)
         {
             var simulator = new RaceSimulator(_script with { Player = me });
-            _simulated = simulator.Info;
-            var rest = 0f;
+            var (rest, told) = (0f, RaceInfo.Empty);
             simulator.RunUntil(_script.Formation + _script.RaceSeconds + 200, 0.5, frame, one =>
             {
-                race.Update(one, simulator.Info);
+                if (!ReferenceEquals(told, simulator.Info))
+                {
+                    // LMU tells how long the crew takes.
+                    told = simulator.Info;
+                    _simulated = told.Sim == Sim.LeMansUltimate ? told with { PitTimes = new PitTimes { LitresPerSecond = 2.18f, EnergyPerSecond = 2.18f / told.PlayerCar.TankLitres, FourTyres = _script.TyreSeconds, TwoTyres = 4.5f } } : told;
+                }
+                race.Update(one, _simulated!);
                 each(one);
                 if (Obeys && race.Strategy.Plan is { } plan && !race.Pits[me].InLane)
                 {

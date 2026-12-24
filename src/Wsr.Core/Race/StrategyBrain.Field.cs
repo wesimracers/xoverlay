@@ -7,6 +7,8 @@ internal sealed partial class StrategyBrain
 {
     /// <summary>Laps after the stop for which the traffic is counted, and the seconds that two cars of a train are apart at most.</summary>
     private const int LapsOut = 3;
+    /// <summary>A stop so few laps away leads to a place that is as good as measured.</summary>
+    private const int Near = 3;
     private const float Train = 1.5f;
     /// <summary>Seconds a pass costs where nobody has measured it: passing a slower class, being passed by a faster one.</summary>
     private const float Passing = 0.3f, BeingPassed = 0.25f;
@@ -18,33 +20,37 @@ internal sealed partial class StrategyBrain
 
     // ---- where a stop leads to ----
 
-    /// <summary>Plays every stop of the next laps: my way through the lane, everybody else going on at his own pace and making his own stop.</summary>
-    private void LookAtExits()
+    /// <summary>
+    /// Plays a stop on each of the next laps: my way through the lane, everybody else going on at his own pace and making his own stop.
+    /// </summary>
+    /// <param name="count">Stops still to make, that one included: who comes in once more later fills less now and is out sooner.</param>
+    private RejoinForecast[] ExitsWith(int count)
     {
-        var problem = _worlds[0].Problem;
-        var laps = _worlds[0].Laps;
-        if (_in.Cars.Length == 0 || laps < 1) return;
+        if (_exits.TryGetValue(count, out var known)) return known;
+        var (_, problem, laps, _) = _worlds[0];
+        if (_in.Cars.Length == 0 || laps < 1) return _exits[count] = [];
         var buffer = new Stop[64];
-        var most = Math.Min(LapsAhead, Math.Min(problem.Range + 1, laps));
-        var count = _fewest;
-        _rejoin = new RejoinForecast[most];
-        _traffic = new float[most];
-        for (var first = 0; first < most; first++)
+        var exits = new RejoinForecast[Math.Min(LapsAhead, Math.Min(problem.Range + 1, laps))];
+        for (var first = 0; first < exits.Length; first++)
         {
-            var found = _worlds[0].Planner.Best(Math.Max(1, count), first, laps, buffer);
-            if (found < 0) found = _worlds[0].Planner.Best(Math.Max(1, count) + 1, first, laps, buffer);
+            var found = _worlds[0].Planner.Best(count, first, laps, buffer);
+            if (found < 0) found = _worlds[0].Planner.Best(count + 1, first, laps, buffer);
             // Nothing to fill any more: whoever comes in all the same gets a drop.
             var stop = found > 0 ? buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
-            var loss = problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0);
-            _rejoin[first] = ExitAfter(first, loss);
-            _traffic[first] = float.IsNaN(_rejoin[first].TrafficCost) ? 0 : _rejoin[first].TrafficCost;
+            // The same work as in the plan.
+            if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(planned) };
+            exits[first] = ExitAfter(first, problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0));
         }
+        return _exits[count] = exits;
     }
+
+    /// <summary>Seconds lost to traffic after the first of so many stops. What is said for later laps is less and less true.</summary>
+    private float TrafficAfter(int count, int first) => first >= 0 && ExitsWith(count) is var exits && first < exits.Length && exits[first].TrafficCost is > 0 and var cost ? cost * MathF.Pow(TrafficHolds, first) : 0;
 
     private RejoinForecast ExitAfter(int laps, float loss)
     {
         var mine = _in.Lap - 1 + laps + (_in.ExitAfterLine ? 1 : 0) + _in.Exit;
-        var seconds = ((mine - (_in.Lap - 1 + _in.Share)) * _in.Pace) + loss;
+        var seconds = ((mine - (_in.Lap - 1 + _in.Share)) * _in.Pace) + loss - _in.WayOut;
         var place = 1;
         var road = new List<(float Laps, StrategyCar Car)>();
         foreach (var car in _in.Cars)
@@ -68,7 +74,7 @@ internal sealed partial class StrategyBrain
         {
             ClassPosition = place, CarAhead = next < 0 ? -1 : first.Car.Car, GapAhead = next < 0 ? float.NaN : first.Laps * _in.Pace, TrainAhead = train,
             CarBehind = last < 0 ? -1 : road[last].Car.Car, GapBehind = last < 0 ? float.NaN : -road[last].Laps * road[last].Car.Pace, TrafficCost = TrafficOf(road), PitLoss = loss,
-            Trust = _in.LaneKnown && laps < Apart ? Trust.Measured : Trust.Estimated,
+            Trust = _in.LaneKnown && laps < Near ? Trust.Measured : Trust.Estimated,
         };
     }
 
@@ -147,13 +153,16 @@ internal sealed partial class StrategyBrain
 
     /// <summary>
     /// Push when a car can take the place or can be caught within fifteen laps, everybody's stops counted; save when that wins a stop or
-    /// reaches the flag, else hold. A word stays for two laps: only a real danger breaks that, or a plan that does not ask for saving any more.
+    /// reaches the flag, else hold. A word stays for two laps and changes only when the reason for the new one has lasted for two: only a
+    /// real danger breaks that, or a plan that does not ask for saving any more.
     /// </summary>
-    private PaceGoal GoalOf(StopOption? plan, Idea? idea)
+    private (PaceGoal Goal, GoalWish Wish) GoalOf(StopOption? plan, Idea? idea)
     {
-        const float likely = 0.1f, danger = 0.3f;
+        // What stands stays until its reason is clearly gone.
+        const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
         const int longest = 15, shortest = 2, few = 4;
-        if (plan is null || idea is null || !_in.GoalPossible) return PaceGoal.None;
+        if (plan is null || idea is null || !_in.GoalPossible) return (PaceGoal.None, default);
+        var before = _in.Goal;
         var laps = Math.Clamp(_worlds[0].Laps + 1, 1, longest);
         var usual = StrategyClass.Of(_in.ClassName);
         var (ahead, behind, rival, chance, isBehind) = (float.NaN, float.NaN, -1, 0f, false);
@@ -167,11 +176,11 @@ internal sealed partial class StrategyBrain
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
         }
         var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= few ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
-        if (chance >= likely) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
-        else if (idea.Save > 0) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
-        var before = _in.Goal;
-        if (before.Kind == goal.Kind) return goal with { SinceLap = before.SinceLap };
-        var mayChange = before.Kind == GoalKind.None || _in.Lap - before.SinceLap >= shortest || (goal.Kind == GoalKind.Push && chance >= danger) || (before.Kind == GoalKind.Save && plan.Save == 0);
-        return mayChange ? goal : before with { Ahead = ahead, Behind = behind };
+        if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
+        else if (idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving)) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
+        var wish = _in.Wish.Kind == goal.Kind ? _in.Wish : new GoalWish(goal.Kind, _in.Lap);
+        if (before.Kind == goal.Kind) return (goal with { SinceLap = before.SinceLap }, wish);
+        var mayChange = before.Kind == GoalKind.None || (goal.Kind == GoalKind.Push && chance >= danger) || (before.Kind == GoalKind.Save && plan.Save == 0) || (_in.Lap - before.SinceLap >= shortest && wish.SinceLap < _in.Lap);
+        return (mayChange ? goal : before with { Ahead = ahead, Behind = behind }, wish);
     }
 }

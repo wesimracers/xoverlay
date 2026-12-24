@@ -12,10 +12,16 @@ public sealed partial class StrategyDesk
     /// <summary>The word for how hard to drive needs a race of an hour, a third of it gone, ten laps, and five clean laps of everybody it is about.</summary>
     private const float ShortestRace = 3600;
     private const int GoalFromLap = 10, CleanLaps = 5;
+    private const float OutOfReach = 60;
     private const int LapsAhead = 15;
     private const float SureEnough = 0.7f;
 
+    /// <summary>Seconds after which the comparison of wet and dry tyres is surely the one for the tyres of now.</summary>
+    private const double OldComparison = 8;
+
     private StrategyInput? _input;
+    private TyreKind _kind;
+    private double _kindSince;
 
     /// <summary>Null as long as fuel, pace or the length of the race are unknown.</summary>
     private StrategyInput? LookAround()
@@ -32,6 +38,10 @@ public sealed partial class StrategyDesk
         var gone = Race.Session.TimeGone / Race.Session.TimeLimit is >= 0 and var share ? share : lap / (double)lengths[0].Laps;
         var fade = Race.Tyres.Fade;
         var (entry, exit) = (Race.Track.PitEntry, Race.Track.PitExit);
+        // Just after a change of tyres the comparison is still the one of the old kind.
+        var (other, kind) = (Race.Weather.Crossover, Race.Tyres.Kind(me));
+        if (kind != _kind) (_kind, _kindSince) = (kind, Race.Now);
+        var isAsked = isRacing && other.Active && Race.Now - _kindSince > OldComparison;
         var input = new StrategyInput
         {
             Lap = lap, Share = isRacing ? ShareOf(me, car.LapFraction) : 0, Exit = ShareOf(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
@@ -40,13 +50,13 @@ public sealed partial class StrategyDesk
             TyreAge = isRacing ? Math.Max(0, Race.Tyres.Laps >= 0 ? Race.Tyres.Laps : Race.Pits[me].StintLaps) : 0, TyreLife = Race.Tyres.LapsLeft.Value, NewTyreLife = LifeOfNewTyres(),
             Fade = fade.IsKnown ? fade.Value : StrategyClass.Of(StrategyClass.NameOf(driver)).Fade * pace / 95, FadeKnown = fade.IsKnown,
             Tyre = Race.Tyres.Mark(me), Dry = MarkOf(TyreKind.Dry, driver.ClassId), Wet = 'W', Sets = Frame.Player.TyreSetsLeft,
-            Gain = isRacing && Race.Weather.Crossover is { Active: true } other ? other.Gain : float.NaN, GainTrend = Race.Weather.Crossover.GainTrend is var trend && float.IsNaN(trend) ? 0 : trend, Rain = RainOf(pace),
-            IsChanging = isRacing && (Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter || Race.Tyres.Kind(me) == TyreKind.Wet), IsDrying = Race.Weather.Track == TrackTrend.Drying, Wetness = Frame.Weather.Wetness,
-            Crew = _pits.Crew, Drive = _pits.Drive, Extra = _pits.Extra, Late = _pits.Stand(_pits.FullStop) - _pits.Crew.Stand(_pits.FullStop), LaneKnown = _pits.Trust == Trust.Measured,
+            Gain = isAsked ? other.Gain : float.NaN, GainTrend = float.IsNaN(other.GainTrend) ? 0 : other.GainTrend, Rain = RainOf(pace),
+            IsChanging = isRacing && (Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter || kind == TyreKind.Wet), IsDrying = Race.Weather.Track == TrackTrend.Drying, Wetness = Frame.Weather.Wetness,
+            Crew = _pits.Crew, Drive = _pits.Drive, Extra = _pits.Extra, WayOut = _pits.WayOut, Late = _pits.Stand(_pits.FullStop) - _pits.Crew.Stand(_pits.FullStop), LaneKnown = _pits.Trust == Trust.Measured,
             Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing,
             Cars = isRacing && car.LapsCompleted >= 1 ? Others(me) : [], Prices = isRacing ? Prices(driver.ClassId) : [],
             Standing = isRacing && Plan is { } plan ? [.. plan.Stops] : null, StandingSave = Plan?.Save ?? 0, Agreed = _agreed, Made = isRacing ? StopsMade(me) : [],
-            Goal = Goal, PointsLeft = Race.Incidents.Left,
+            Goal = Goal, Wish = _wish, PointsLeft = Race.Incidents.Left,
         };
         return input with { GoalPossible = GoalIsPossible(input, me) };
     }
@@ -171,7 +181,10 @@ public sealed partial class StrategyDesk
             if (car.NetGap > 0 && car.NetGap < gapAhead) (ahead, gapAhead) = (car.Car, car.NetGap);
             if (car.NetGap <= 0 && -car.NetGap < gapBehind) (behind, gapBehind) = (car.Car, -car.NetGap);
         }
-        return (ahead < 0 || Race.Pace[ahead].CleanLaps >= CleanLaps) && (behind < 0 || Race.Pace[behind].CleanLaps >= CleanLaps);
+        // How fast somebody is who is a minute away makes no difference.
+        return IsKnown(ahead, gapAhead) && IsKnown(behind, gapBehind);
+
+        bool IsKnown(int car, float gap) => car < 0 || gap > OutOfReach || Race.Pace[car].CleanLaps >= CleanLaps;
     }
 
     // ---- what comes next ----
@@ -223,11 +236,13 @@ public sealed partial class StrategyDesk
     private const double SunEvery = 60, SunWay = 180;
     /// <summary>Where it stood in the last ten minutes, once a minute.</summary>
     private readonly Queue<(double At, float Height, float From)> _sun = new(12);
+    private double _sunSeen = double.NegativeInfinity;
 
     private void WatchSun()
     {
         var weather = Frame.Weather;
-        if (float.IsNaN(weather.SunHeight) || float.IsNaN(weather.SunFrom) || (_sun.Count > 0 && Race.Now - _sun.Last().At < SunEvery)) return;
+        if (float.IsNaN(weather.SunHeight) || float.IsNaN(weather.SunFrom) || Race.Now - _sunSeen < SunEvery) return;
+        _sunSeen = Race.Now;
         if (_sun.Count > 10) _sun.Dequeue();
         _sun.Enqueue((Race.Now, weather.SunHeight, weather.SunFrom));
     }

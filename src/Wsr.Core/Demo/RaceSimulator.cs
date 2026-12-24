@@ -9,7 +9,7 @@ namespace Wsr.Core.Demo;
 /// </summary>
 public sealed partial class RaceSimulator
 {
-    private const float PitEntry = 0.955f, PitExit = 0.035f, BoxFrom = 0.999f, PitSpeed = 22f, FuelPerSecond = 2.18f, TyreSeconds = 12f;
+    private const float PitEntry = 0.955f, PitExit = 0.035f, BoxFrom = 0.999f, PitSpeed = 22f, FuelPerSecond = 2.18f;
     private static readonly float[] Sectors = [0, 0.33f, 0.66f];
     private readonly DemoScript _script;
     private readonly DemoTrack _track;
@@ -229,7 +229,7 @@ public sealed partial class RaceSimulator
         if (!float.IsNaN(Planted(PlantKind.SlowApproach, car))) _happened.Add(new Happening(PlantKind.SlowApproach, car.Index, _time, BoxFrom));
         if (car.Serving) return car.Penalty;
         var fuel = Math.Max(2, FuelWanted(car) / FuelPerSecond);
-        var tyres = NewTyres(car, weather) ? TyreSeconds : 0;
+        var tyres = NewTyres(car, weather) ? _script.TyreSeconds : 0;
         var seconds = (_script.TyresBesideFuel ? Math.Max(fuel, tyres) : fuel + tyres) + car.Repair;
         car.Filling = FuelWanted(car, seconds);
         return seconds;
@@ -364,7 +364,8 @@ public sealed partial class RaceSimulator
             return;
         }
         _measuredAt = _time;
-        var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
+        // Laps first, then who was at the line earlier: a car that was lapped may come home before the second.
+        var order = _cars.OrderByDescending(car => car.Finished ? car.FinishDistance : car.Distance).ThenBy(car => car.FinishOrder).ToArray();
         var leader = order[0];
         var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
@@ -593,7 +594,7 @@ public sealed partial class RaceSimulator
             Sessions = [new SessionItem(0, SessionKind.Race, "RACE", _script.RaceSeconds > 0 ? _script.RaceSeconds : double.NaN, _script.RaceLaps > 0 ? _script.RaceLaps : -1)],
             Drivers = drivers,
             PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName, RedlineRpm = 9000, ShiftRpm = 8700, TankLitres = mine.Tank, FuelKgPerLitre = 0.745f, ForwardGears = 7, SetupName = "demo.sto", TyreMarks = iRacing ? ['D', 'W'] : ['M', 'W'] },
-            Rules = new EventRules { IncidentPenaltyAt = _script.IncidentPenaltyAt, IncidentPenaltyEvery = 10, FastRepairs = 1, SeriesTag = iRacing ? "IMSA" : "" },
+            Rules = new EventRules { IncidentPenaltyAt = _script.IncidentPenaltyAt, IncidentPenaltyEvery = 10, FastRepairs = 1, SeriesTag = iRacing ? _script.SeriesTag : "" },
         };
     }
 

@@ -5,11 +5,12 @@ using Wsr.Core.Model;
 
 namespace Wsr.Core.Race;
 
-/// <summary>What the pit lane of a track takes: seconds from line to line without standing, and what a stop costs beyond the time in the lane.</summary>
-internal sealed record LaneNote(float Drive, float Extra, int Stops) : KnowledgeDocument;
+/// <summary>What the pit lane of a track takes: seconds from line to line without standing, and what the laps before and after it cost.</summary>
+internal sealed record LaneNote(float Drive, float WayIn, float WayOut, int Stops) : KnowledgeDocument;
 
 /// <summary>How the crew of a car works under one set of rules, seen at the driver's own stops.</summary>
-internal sealed record CrewRule(string Tag, bool Official, float LitresPerSecond, float FourTyres, bool Together);
+/// <param name="Late">Seconds the car stands longer than the work should take: this driver, and what our numbers leave out. Below 0 when they are too high.</param>
+internal sealed record CrewRule(string Tag, bool Official, float LitresPerSecond, float FourTyres, bool Together, float Late);
 
 internal sealed record CrewNote(CrewRule[] Rules) : KnowledgeDocument;
 
@@ -34,30 +35,43 @@ internal sealed class StrategyPits(RaceState race)
     private static readonly (string[] Names, float Fill, float Four)[] Crews =
         [(["gt4"], 45, 35), (["tcr", "ctsv"], 48, 40), (["gte", "rsr", "c8r"], 34, 20), (["mx5", "gr86", "clio"], 60, 40), (["optima"], 48, 40), (["m2"], 40, 40), ([""], 40, 20)];
     private const float SlowFill = 120, QuickTyres = 7;
-    /// <summary>Seconds: standing before the crew begins and after it has finished in iRacing, the way through a usual lane with braking and starting, the same for a car that does not stop, and what a stop costs beyond that.</summary>
-    private const float StartAndLeave = 1.3f, UsualDrive = 28, BrakeAndLaunch = 2, UsualExtra = 2;
+    /// <summary>
+    /// Seconds: standing before the crew begins and after it has finished in iRacing; a usual lane with braking and starting, and what
+    /// these two take; what the way in costs and the lap out on cold tyres, seen in recorded races; the road beside a usual lane.
+    /// </summary>
+    private const float StartAndLeave = 1.3f, UsualDrive = 30, BrakeAndLaunch = 2, UsualWayIn = 2.2f, UsualWayOut = 4.1f, UsualRoad = 7;
     /// <summary>A stop that took longer had another reason than fuel and tyres.</summary>
-    private const float LongestStand = 75, ShortestFull = 15;
+    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8;
     private const int Kept = 200, KnownFrom = 2;
 
-    private readonly List<float> _drives = [], _extras = [];
+    private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
     private readonly Dictionary<int, List<float>> _stands = [];
     private LaneNote? _before;
     private CrewNote _crews = new([]);
     private CrewRule? _rule;
     private string _car = "";
+    private RaceInfo? _info;
+    private int _me = -1;
+    private bool _hasNews;
     private float _low, _flowFrom, _flowUntil;
     private double _flowSince, _flowEnd;
 
-    /// <summary>Seconds from the pit entry to the exit without standing, and what a stop costs on top of its time in the lane: slower laps in and out, less the piece of road beside the lane.</summary>
+    /// <summary>Seconds from the pit entry to the exit without standing.</summary>
     public float Drive { get; private set; } = UsualDrive;
-    public float Extra { get; private set; } = UsualExtra;
+    /// <summary>What the lap in and the lap out cost, each against a normal one.</summary>
+    public float WayIn { get; private set; } = UsualWayIn;
+    public float WayOut { get; private set; } = UsualWayOut;
+    /// <summary>What a stop costs beside the time in the lane, the road that the car does not drive meanwhile taken off.</summary>
+    public float Extra => WayIn + WayOut - Road(race.Me);
     /// <summary>Real stops behind these numbers, those of earlier races too.</summary>
     public int Known { get; private set; }
     /// <summary>How long the crew of the player's car needs for everything.</summary>
     public PitTimes Crew { get; private set; } = new();
     /// <summary>What nobody plans: seconds a stop takes longer than the work.</summary>
-    private float Late(in StopWork work) => race.Frame.Sim == Sim.IRacing ? StartAndLeave : 1 + (work.Litres > 0 ? Crew.FuelDelay / 2 : 0) + (work.Tyres > 0 ? Crew.TyreDelay / 2 : 0);
+    private float Late(in StopWork work) => _rule?.Late ?? (race.Frame.Sim == Sim.IRacing ? StartAndLeave : 1 + (work.Litres > 0 ? Crew.FuelDelay / 2 : 0) + (work.Tyres > 0 ? Crew.TyreDelay / 2 : 0));
+
+    /// <summary>Seconds a car takes for the road beside the pit lane.</summary>
+    private float Road(int car) => car >= 0 && race.Curves.Seconds(car, race.Track.PitEntry, race.Track.PitExit).Value is > 0 and < 40 and var seconds ? seconds : UsualRoad;
 
     public float Stand(in StopWork work) => Crew.Stand(work) + Late(work);
 
@@ -67,16 +81,17 @@ internal sealed class StrategyPits(RaceState race)
     /// <summary>A tank that is nearly empty, and four tyres.</summary>
     public StopWork FullStop => new(0.95f * (race.Info.PlayerCar.TankLitres > 0 ? race.Info.PlayerCar.TankLitres : race.Fuel.Capacity > 0 ? race.Fuel.Capacity : 0), race.Energy.Available ? 0.95f : 0, 4);
 
-    /// <summary>Middle of the time the cars of a class stand at a normal stop, NaN before the third one.</summary>
+    /// <summary>Middle of the time the cars of a class stand when they need a full tank, NaN before the third one.</summary>
     public float UsualStand(int classId) => _stands.TryGetValue(classId, out var stands) && stands.Count >= 3 ? Middle(stands) : float.NaN;
 
     public void Reset()
     {
         _drives.Clear();
-        _extras.Clear();
+        _waysIn.Clear();
+        _waysOut.Clear();
         _stands.Clear();
-        (_before, _crews, _rule, _car) = (null, new([]), null, "");
-        (Drive, Extra, Known, Crew) = (UsualDrive, UsualExtra, 0, new());
+        (_before, _crews, _rule, _car, _info, _me, _hasNews) = (null, new([]), null, "", null, -1, false);
+        (Drive, WayIn, WayOut, Known, Crew) = (UsualDrive, UsualWayIn, UsualWayOut, 0, new());
         ForgetFlow();
     }
 
@@ -89,25 +104,29 @@ internal sealed class StrategyPits(RaceState race)
 
     public void Store()
     {
-        if (_drives.Count > 0 && race.Info.Track.Key.Length > 0) race.Knowledge.Save(LaneKey, new LaneNote(Drive, Extra, Known) { GameBuild = race.Info.GameBuild }, StrategyJson.Default.LaneNote);
+        if (_drives.Count > 0 && race.Info.Track.Key.Length > 0) race.Knowledge.Save(LaneKey, new LaneNote(Drive, WayIn, WayOut, Known) { GameBuild = race.Info.GameBuild }, StrategyJson.Default.LaneNote);
     }
 
     private KnowledgeKey LaneKey => new("pit-loss", race.Info.Sim, race.Info.Track.Key);
 
     private KnowledgeKey CrewKey => new("pit-crew", race.Info.Sim, "", _car);
 
-    /// <summary>The player's car or the rules have become known.</summary>
+    /// <summary>How the crew works, thought over again when the car, the rules or the stops of the class have changed.</summary>
     public void FindCrew()
     {
+        if (ReferenceEquals(race.Info, _info) && race.Me == _me && !_hasNews) return;
+        (_info, _me, _hasNews) = (race.Info, race.Me, false);
         if (race.Info.PlayerCar.Path.Length == 0 && _car.Length == 0) return;
         if (race.Info.PlayerCar.Path is { Length: > 0 } car && car != _car)
         {
             _car = car;
             _crews = race.Knowledge.Load(CrewKey, StrategyJson.Default.CrewNote) is { } note && !GameUpdate.Between(race.Info.Sim, note.GameBuild, race.Info.GameBuild) ? note : new([]);
-            _rule = Array.Find(_crews.Rules, IsNow);
         }
+        _rule = Array.Find(_crews.Rules, IsNow);
         Crew = race.Info.PitTimes ?? Usual();
-        if (race.Info.PitTimes is null && _rule is { } rule) Crew = Crew with { LitresPerSecond = rule.LitresPerSecond, TwoTyres = Crew.TwoTyres * rule.FourTyres / Crew.FourTyres, FourTyres = rule.FourTyres, TyresBesideFuel = rule.Together };
+        if (race.Info.PitTimes is not null) return;
+        if (_rule is { } rule) Crew = Crew with { LitresPerSecond = rule.LitresPerSecond, TwoTyres = Crew.TwoTyres * rule.FourTyres / Crew.FourTyres, FourTyres = rule.FourTyres, TyresBesideFuel = rule.Together };
+        else if (race.Frame.Sim == Sim.IRacing) CompareWithClass();
     }
 
     private bool IsNow(CrewRule rule) => rule.Tag == race.Info.Rules.SeriesTag && rule.Official == race.Info.Rules.Official;
@@ -132,24 +151,30 @@ internal sealed class StrategyPits(RaceState race)
     // ---- learning ----
 
     /// <summary>A car has left the pits after a real stop.</summary>
-    public void TakeStop(int car, in PitStop stop)
+    /// <param name="wasFull">It came in with an empty tank and needs a whole one: near the end of a race everybody takes only what is missing.</param>
+    public void TakeStop(int car, in PitStop stop, bool wasFull)
     {
         if (stop.DriveThrough || !(stop.StandSeconds < LongestStand) || !(stop.LaneSeconds > stop.StandSeconds)) return;
         Note(_drives, stop.LaneSeconds - stop.StandSeconds);
-        if (stop.StandSeconds >= ShortestFull && race.Info.Driver(car) is { } driver)
+        if (wasFull && stop.StandSeconds >= ShortestFull && race.Info.Driver(car) is { } driver)
         {
             if (!_stands.TryGetValue(driver.ClassId, out var stands)) _stands[driver.ClassId] = stands = [];
             Note(stands, stop.StandSeconds);
+            _hasNews = true;
         }
         if (car == race.Me) LearnCrew(stop);
         Weigh();
     }
 
-    /// <summary>The first lap after a stop is in the book: what have the laps in and out cost against normal ones?</summary>
+    /// <summary>
+    /// The first lap after a stop is in the book: what have the laps in and out cost against normal ones? Up to the pit exit that decides
+    /// where a car comes back; the rest is lost afterwards on cold tyres.
+    /// </summary>
     public void TakeOutLap(int car)
     {
         var laps = race.Laps[car].All;
-        if (laps.IsEmpty || race.Pits[car].Stops is not [.., var stop] || stop.DriveThrough || stop.Neutralised || !(stop.StandSeconds < LongestStand) || !(race.Pace[car].Typical > 0)) return;
+        var usual = race.Pace[car].Typical;
+        if (laps.IsEmpty || race.Pits[car].Stops is not [.., var stop] || stop.DriveThrough || stop.Neutralised || !(stop.StandSeconds < LongestStand) || !(usual > 0)) return;
         // With the line in the lane they are two laps, else only one.
         var (time, count) = (0f, 0);
         for (var i = laps.Length - 1; i >= 0 && laps[i].Number >= stop.Lap; i--)
@@ -159,9 +184,13 @@ internal sealed class StrategyPits(RaceState race)
             (time, count) = (time + laps[i].Time, count + 1);
         }
         if (count is 0 or > 2 || (count == 1 && (laps[^1].Marks & LapMarks.In) == 0) || TyreMark.KindOf(stop.TyreBefore) != TyreMark.KindOf(stop.TyreAfter)) return;
-        var extra = time - (count * race.Pace[car].Typical) - stop.LaneSeconds;
-        if (extra is < -25 or > 25) return;
-        Note(_extras, extra);
+        var toTheExit = race.Curves.Seconds(car, 0, race.Track.PitExit).Value + ((count - 1) * usual);
+        var road = Road(car);
+        var wayIn = (float)(stop.EnteredAt + stop.LaneSeconds - (laps[^count].EndedAt - laps[^count].Time)) - toTheExit - stop.LaneSeconds + road;
+        var wayOut = time - (count * usual) - stop.LaneSeconds + road - wayIn;
+        if (wayIn is not (> -15 and < 15) || wayOut is not (> -15 and < 15)) return;
+        Note(_waysIn, wayIn);
+        Note(_waysOut, wayOut);
         Weigh();
     }
 
@@ -177,7 +206,8 @@ internal sealed class StrategyPits(RaceState race)
         var way = race.Track.PitExit - entry;
         var lane = (way - MathF.Floor(way)) * race.Track.Length / race.Info.Track.PitSpeedLimit;
         var usual = _before?.Drive ?? (lane is > 5 and < 90 ? lane + BrakeAndLaunch : UsualDrive);
-        (Drive, Extra) = (Blend(_drives, usual, _before is null ? 1 : 2), Blend(_extras, _before?.Extra ?? UsualExtra, _before is null ? 1 : 3));
+        Drive = Blend(_drives, usual, _before is null ? 1 : 2);
+        (WayIn, WayOut) = (Blend(_waysIn, _before?.WayIn ?? UsualWayIn, _before is null ? 1 : 3), Blend(_waysOut, _before?.WayOut ?? UsualWayOut, _before is null ? 1 : 3));
         Known = Math.Min(Kept, (_before?.Stops ?? 0) + _drives.Count);
     }
 
@@ -211,23 +241,32 @@ internal sealed class StrategyPits(RaceState race)
     private void LearnCrew(in PitStop stop)
     {
         var rate = (_flowUntil - _flowFrom) / (float)(_flowEnd - _flowSince);
-        var (fuel, work) = (0f, stop.StandSeconds - (stop.WaitSeconds > 0 ? stop.WaitSeconds : 0) - 0.5f);
         var measured = _flowEnd - _flowSince > 5 && rate is > 0.3f and < 12;
         ForgetFlow();
-        if (race.Info.PitTimes is not null || race.Frame.Player.RepairNeeded || _car.Length == 0) return;
-        var now = new CrewRule(race.Info.Rules.SeriesTag, race.Info.Rules.Official, measured ? rate : Crew.LitresPerSecond, Crew.FourTyres, Crew.TyresBesideFuel);
-        if (stop.FuelAdded > 0) fuel = Crew.FuelHose + (stop.FuelAdded / now.LitresPerSecond);
+        if (race.Frame.Player.RepairNeeded || _car.Length == 0) return;
+        var work = stop.StandSeconds - (stop.WaitSeconds > 0 ? stop.WaitSeconds : 0) - 0.5f;
+        var now = new CrewRule(race.Info.Rules.SeriesTag, race.Info.Rules.Official, measured ? rate : Crew.LitresPerSecond, Crew.FourTyres, Crew.TyresBesideFuel, _rule?.Late ?? StartAndLeave);
+        var fuel = stop.FuelAdded > 0 ? Crew.FuelHose + (stop.FuelAdded / now.LitresPerSecond) : 0;
         var wheels = BitOperations.PopCount((uint)race.Pits.TyresChanged);
-        if (stop.NewTyres && wheels is 0 or > 2 && work - fuel is var idle and > -2)
+        // In iRacing the crew's list says what was done. Without it, new tyres are only a guess from the time the car stood: nothing to learn from.
+        var isSeen = race.Frame.Sim != Sim.IRacing || race.Pits.SeesCrew;
+        if (isSeen && stop.NewTyres && wheels is 0 or > 2 && race.Info.PitTimes is null && work - fuel is var idle and > -2)
         {
             var (beside, after) = (MathF.Abs(idle - Math.Max(0, now.FourTyres - fuel)), MathF.Abs(idle - now.FourTyres));
             now = now with { Together = beside < after };
             if (Math.Min(beside, after) > 2 && idle is > 3 and < 60) now = now with { FourTyres = now.Together ? fuel + idle : idle };
         }
-        else if (!measured) return;
-        _rule = now;
+        else if (!measured && !isSeen) return;
+        // What is left over is his own: stopping on the marks, waking up when the crew is done. Half of it comes from what was known before.
+        if (isSeen)
+        {
+            var done = new StopWork(Math.Max(0, stop.FuelAdded), stop.EnergyAdded > 0 ? stop.EnergyAdded / 100 : 0, !stop.NewTyres ? 0 : wheels is 1 or 2 ? 2 : 4);
+            var late = stop.StandSeconds - (Crew with { LitresPerSecond = now.LitresPerSecond, FourTyres = now.FourTyres, TyresBesideFuel = now.Together }).Stand(done);
+            now = now with { Late = Math.Clamp((now.Late + late) / 2, -LongestLate / 2, LongestLate) };
+        }
         _crews = new CrewNote([.. _crews.Rules.Where(rule => !IsNow(rule)), now]) { GameBuild = race.Info.GameBuild };
         race.Knowledge.Save(CrewKey, _crews, StrategyJson.Default.CrewNote);
+        _hasNews = true;
         FindCrew();
     }
 
@@ -235,9 +274,9 @@ internal sealed class StrategyPits(RaceState race)
     /// Before the driver has stopped himself, the full stops of his class tell whether tyres and fuel go together: under one rule a
     /// GT3 stands 41 s, under the other 61 s.
     /// </summary>
-    public void CompareWithClass(int classId)
+    private void CompareWithClass()
     {
-        if (_rule is not null || race.Info.PitTimes is not null || race.Frame.Sim != Sim.IRacing || !_stands.TryGetValue(classId, out var stands) || stands.Count < 4) return;
+        if (race.Info.Driver(race.Me) is not { } driver || !_stands.TryGetValue(driver.ClassId, out var stands) || stands.Count < 4) return;
         var (seen, work) = (Middle(stands), FullStop);
         var (beside, after) = ((Crew with { TyresBesideFuel = true }).Stand(work) + StartAndLeave, (Crew with { TyresBesideFuel = false }).Stand(work) + StartAndLeave);
         if (Math.Min(MathF.Abs(seen - beside), MathF.Abs(seen - after)) < 5) Crew = Crew with { TyresBesideFuel = MathF.Abs(seen - beside) < MathF.Abs(seen - after) };

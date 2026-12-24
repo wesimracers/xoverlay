@@ -30,6 +30,8 @@ internal sealed record ClassPrice(int Class, float[] Seconds);
 /// <summary>A plan agreed on before the race: how many stops, and the kind of tyre at each ('D', 'W', or '-' for no new ones).</summary>
 internal sealed record AgreedPlan(char Letter, string Kinds);
 
+internal readonly record struct GoalWish(GoalKind Kind, int SinceLap);
+
 /// <summary>Rain on its way, in laps from now: how likely, and between when and when it begins.</summary>
 internal readonly record struct RainAhead(float Chance, float Earliest, float Latest);
 
@@ -82,8 +84,10 @@ internal sealed record StrategyInput
     public bool IsDrying { get; init; }
 
     public PitTimes Crew { get; init; } = new();
+    /// <summary>Seconds through the lane, and what the laps in and out cost beside that. The part that is lost after the pit exit does not change where the car comes back.</summary>
     public float Drive { get; init; }
     public float Extra { get; init; }
+    public float WayOut { get; init; }
     public float Late { get; init; }
     public bool LaneKnown { get; init; }
     /// <summary>Full-course yellows per hour, 0 where the rules have none; one is running now.</summary>
@@ -100,6 +104,8 @@ internal sealed record StrategyInput
     public PlannedStop[] Made { get; init; } = [];
     public PaceGoal Goal { get; init; } = PaceGoal.None;
     public bool GoalPossible { get; init; }
+    /// <summary>The word that was wished for last time, and since which lap: a new one is said only when it is wished for on two laps.</summary>
+    public GoalWish Wish { get; init; }
     public int PointsLeft { get; init; } = -1;
 }
 
@@ -114,10 +120,11 @@ internal sealed record StrategyAnswer
     public float LitreWorth { get; init; } = float.NaN;
     /// <summary>Seconds one more stop costs.</summary>
     public float ExtraStop { get; init; } = float.NaN;
-    /// <summary>Seconds the player still loses in the pits.</summary>
-    public float StopsToCome { get; init; } = float.NaN;
+    /// <summary>Seconds that every stop of the plan costs.</summary>
+    public IReadOnlyList<float> StopSeconds { get; init; } = [];
     public IReadOnlyList<Door> Doors { get; init; } = [];
     public PaceGoal Goal { get; init; } = PaceGoal.None;
+    public GoalWish Wish { get; init; }
     public IReadOnlyList<float> PlaceChances { get; init; } = [];
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; init; } = [];
 }

@@ -35,8 +35,12 @@ internal sealed record StintProblem
     /// <summary>What a lap on the fitted kind and on the other kind of tyre costs more than on the better one, lap by lap; the last one holds for the rest. Null when there is no question.</summary>
     public float[]? OnMine { get; init; }
     public float[]? OnOther { get; init; }
-    /// <summary>Worth of waiting one lap with the stop, because a full-course yellow may come.</summary>
+    /// <summary>
+    /// What it is worth to have the first stop still ahead: a full-course yellow may come, or it gets clear which tyres are the right ones. For
+    /// the first lap, and at most.
+    /// </summary>
     public float Waiting { get; init; }
+    public float WaitingMost { get; init; }
 
     /// <summary>A tyre past its life costs a second at once and then more with every lap.</summary>
     private const float WornOut = 1, WornMore = 0.15f, WornMost = 4;
@@ -71,10 +75,10 @@ internal sealed record StintProblem
                 if (stop.Tyres >= 0) (age, isNew, kind) = (0, true, stop.Tyres);
             }
             if (range == 0) return float.PositiveInfinity;
-            cost += AgeCost(age, isNew) + LoadCost(lap, range, kind) - (next == 0 && stops.Length > 0 ? Waiting : 0);
+            cost += AgeCost(age, isNew) + LoadCost(lap, range, kind);
             (range, age) = (range - 1, age + 1);
         }
-        return cost;
+        return stops.Length > 0 && Waiting > 0 ? cost - (WaitingMost * (1 - MathF.Exp(-stops[0].After * Waiting / WaitingMost))) : cost;
     }
 }
 

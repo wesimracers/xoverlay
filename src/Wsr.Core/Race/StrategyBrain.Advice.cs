@@ -91,14 +91,15 @@ internal sealed partial class StrategyBrain
         return (_in.Lap + first, _in.Lap + last);
     }
 
-    /// <summary>Seconds in the pits still to come.</summary>
-    private static float StopsOf(Idea plan)
+    /// <summary>What every stop costs.</summary>
+    private static float[] SecondsOf(Idea plan)
     {
-        var (seconds, range, driven) = (0f, plan.Worlds[0].Problem.Range, 0);
-        foreach (var stop in plan.Likely)
+        var (seconds, range, driven) = (new float[plan.Likely.Length], plan.Worlds[0].Problem.Range, 0);
+        for (var i = 0; i < seconds.Length; i++)
         {
+            var stop = plan.Likely[i];
             range -= stop.After - driven;
-            seconds += plan.Worlds[0].Problem.StopCost(Math.Max(0, stop.Range - range), stop.Tyres >= 0);
+            seconds[i] = plan.Worlds[0].Problem.StopCost(Math.Max(0, stop.Range - range), stop.Tyres >= 0);
             (range, driven) = (stop.Range, stop.After);
         }
         return seconds;

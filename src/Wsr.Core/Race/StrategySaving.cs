@@ -105,18 +105,9 @@ internal sealed class StrategySaving(RaceState race)
     /// <summary>The longest straights first, the same metres before each corner behind them.</summary>
     private (float Metres, IReadOnlyList<int> At) LiftFor(float perLap)
     {
+        var straights = Straight.Of(race.Track, ShortestStraight, Straights);
+        if (straights.Length == 0) return (float.NaN, []);
         var litres = race.Energy.Limiting ? perLap * race.Fuel.PerLap / race.Energy.PerLap : perLap;
-        var corners = race.Track.Corners;
-        var straights = new List<(float Metres, int Corner)>();
-        for (var i = 0; i < corners.Count; i++)
-        {
-            if (!corners[i].Slows) continue;
-            var before = corners[(i + corners.Count - 1) % corners.Count];
-            var way = corners[i].BrakingStart - before.Exit;
-            if ((way - MathF.Floor(way)) * race.Track.Length is >= ShortestStraight and var metres) straights.Add((metres, corners[i].Number));
-        }
-        if (straights.Count == 0) return (float.NaN, []);
-        int[] at = [.. straights.OrderByDescending(straight => straight.Metres).Take(Straights).Select(straight => straight.Corner)];
-        return (Math.Min(LongestLift, litres / LitresPerMetre / at.Length), at);
+        return (Math.Min(LongestLift, litres / LitresPerMetre / straights.Length), [.. straights.Select(straight => straight.Corner)]);
     }
 }
