@@ -11,7 +11,11 @@ public enum TargetCause : byte { None, BrakesLater, BrakesLess, CarriesSpeed, Th
 /// <param name="Lost">Seconds, positive = the target is faster here.</param>
 /// <param name="Worth">Of that, what is more than the driver loses everywhere: a full tank and old tyres cost time in every corner, a mistake only in one.</param>
 /// <param name="Passes">How many clean passes it rests on.</param>
-public sealed record TargetCorner(Corner Corner, float Lost, float Worth, float BrakesLater, float SlowestFaster, float ThrottleEarlier, sbyte Gear, sbyte HisGear, TargetCause Cause, int Passes);
+public sealed record TargetCorner(Corner Corner, float Lost, float Worth, float BrakesLater, float SlowestFaster, float ThrottleEarlier, sbyte Gear, sbyte HisGear, TargetCause Cause, int Passes)
+{
+    /// <summary>The driver's lap with the pass that is typical here, in the same form as the target: for the graph of both. Null = not known.</summary>
+    public TargetLap? Mine { get; init; }
+}
 
 public enum CueKind : byte { None, Brake, Throttle }
 
@@ -35,7 +39,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     /// <summary>In driving order. Empty until there are clean passes to compare.</summary>
     public IReadOnlyList<TargetCorner> Corners { get; private set; } = [];
 
-    /// <summary>The next braking or throttle point worth a sound, None on most of the lap.</summary>
+    /// <summary>The next braking or throttle point worth a sound, however far away. It stays until its moment is over. None when no cue comes at all.</summary>
     public TargetCue Next { get; private set; } = TargetCue.None;
 
     /// <summary>On the race thread, by whoever keeps the laps.</summary>

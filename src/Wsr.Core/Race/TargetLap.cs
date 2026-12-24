@@ -21,6 +21,8 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
     public string Driver { get; init; } = "";
     /// <summary>The day of the game's version it was driven with, null when unknown. Cars change with updates.</summary>
     public DateOnly? Build { get; init; }
+    /// <summary>It may not be his to pass on, see <see cref="TargetChoice.Bought"/>: viewers do not get to see it either.</summary>
+    public bool Bought { get; init; }
     /// <summary>Metres beside the middle of the road, positive to the left. Empty when nobody measured it.</summary>
     public float[] Side { get; init; } = [];
 

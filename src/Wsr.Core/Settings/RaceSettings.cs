@@ -13,9 +13,6 @@ public sealed class OwnRule
     public bool HoldsAt(string track) => Track.Length == 0 || Track == track;
 }
 
-/// <summary>What is heard before a corner.</summary>
-public enum CueSound : byte { Off, Brake, BrakeAndThrottle }
-
 /// <summary>Where the sound asks him to brake: a little later each time he manages it, or at once where the target brakes.</summary>
 public enum CuePace : byte { StepByStep, LikeTheTarget }
 
@@ -24,7 +21,14 @@ public sealed class TargetSettings
 {
     /// <summary>Empty = the fastest lap file that fits, otherwise his own best lap. "off" = none. Anything else: <see cref="Race.TargetChoice.Id"/>.</summary>
     public string Lap = "";
-    public CueSound Sound = CueSound.Off;
+    /// <summary>Ticks that lead to the braking point.</summary>
+    public bool Sound;
+    /// <summary>A tone also where the foot goes down again. Counts only with <see cref="Sound"/>.</summary>
+    public bool ThrottleSound;
+    /// <summary>0..1.</summary>
+    public float Volume = 0.5f;
+    /// <summary>Milliseconds that wireless headphones need after Windows has handed over the sound: it comes so much earlier.</summary>
+    public int HeadsetDelay;
     public CuePace Pace = CuePace.StepByStep;
     /// <summary>Only in the corners that cost him most, so that he works on something and is not led by the hand. Off = everywhere.</summary>
     public bool OnlyTheWorst = true;
