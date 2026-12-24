@@ -8,7 +8,8 @@ namespace Wsr.App.Net;
 /// <summary>
 /// The internet through Windows itself: its proxy settings, its certificates, HTTP/2 and compression where the other side
 /// offers them. No thread of ours waits for anything, so without a call or a live connection nothing is running. One for
-/// the whole app, because calls to the same address then share a connection.
+/// the whole app, because calls to the same address then share a connection. Dispose it last: Windows does not end the
+/// calls that are still running then.
 /// </summary>
 internal sealed class WinHttpWeb : IWeb, IDisposable
 {

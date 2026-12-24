@@ -10,7 +10,7 @@ public readonly record struct LivePiece(LiveMessageKind Kind, ReadOnlyMemory<byt
 /// </summary>
 public abstract class LiveSocket : ILiveSocket
 {
-    /// <summary>For one try to open it. Two of them are over before the 15 seconds of the chat services are.</summary>
+    /// <summary>For one try to open it. Callers give up after about 15 seconds, so there is time for two.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(7);
     private const int MostBytes = 64 << 20;
     private static readonly TimeSpan Farewell = TimeSpan.FromSeconds(1);

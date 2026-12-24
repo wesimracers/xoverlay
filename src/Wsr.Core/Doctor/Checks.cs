@@ -70,8 +70,8 @@ public static class Checks
         .Where(part => part.Health is Health.Attention or Health.Broken)
         .Select(part => new Finding(true, $"{part.Name}: {(part.Health == Health.Broken ? "not working" : "please look")}", part.Text, part.Page));
 
-    /// <param name="problem">Why the saved sign-ins and keys cannot be read, for the user. Empty = they can.</param>
-    public static Finding? Logins(string problem) => problem.Length == 0 ? null : new(true, "Your sign-ins are gone", problem);
+    /// <param name="problem">Why sign-ins and keys cannot be read or saved, for the user. Empty = all is well.</param>
+    public static Finding? Logins(string problem) => problem.Length == 0 ? null : new(true, "Trouble with your sign-ins", problem);
 
     public static Finding? Update(UpdateState update) => update is not { Step: UpdateStep.Found, News: { } news } ? null
         : new(false, $"Version {news.Version} is out", "It can wait until after the race.", "Help and updates");

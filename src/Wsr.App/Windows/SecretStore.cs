@@ -20,9 +20,6 @@ internal sealed class SecretStore : ISecretStore
 
     public SecretStore(string folder)
     {
-        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
-        const uint withoutHeap = 1;
-        Kernel32.WerSetFlags(withoutHeap);
         _path = Path.Combine(folder, "secrets.dat");
         if (File.Exists(_path)) Open();
     }

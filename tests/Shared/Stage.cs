@@ -102,6 +102,7 @@ internal sealed class Stage : IUiHost
     }
 
     public StandInApp App { get; }
+    public Ui Ui => _ui;
     public FontSet Fonts { get; }
     public int Width { get; }
     public int Height { get; }

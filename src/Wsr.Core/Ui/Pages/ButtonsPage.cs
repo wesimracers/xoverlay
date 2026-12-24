@@ -232,6 +232,7 @@ public sealed partial class ButtonsPage : Page
         var lit = line.On && _lit.Exists(acting => acting.Always == always && lines[acting.Index].Layer == line.Layer && lines[acting.Index].Input == line.Input);
         var open = row with { Width = row.Width - _ui.Px(58) };
         var touch = _ui.Interact(HashCode.Combine(_ui.Id("line"), always, index), open);
+        _ui.Describe(HashCode.Combine(_ui.Id("line"), always, index), UiRole.Button, $"{name} {place}: {job}. {problem}", open);
         if (lit) _ui.List.Fill(row, UiTheme.Accent.WithAlpha(0.16f), _ui.Px(5));
         else if (touch.Hover) _ui.List.Fill(row, UiTheme.Hover, _ui.Px(5));
         else _ui.List.Fill(new Box(row.X, row.Bottom - 1, row.Width, 1), UiTheme.Border.WithAlpha(0.5f));
@@ -250,7 +251,7 @@ public sealed partial class ButtonsPage : Page
         else _ui.List.Text(rest, line.Note, _ui.Small, UiTheme.Soft);
 
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
-        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), line.On))
+        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), $"{name} on", line.On))
         {
             line.On = !line.On;
             _app.Save();
@@ -260,10 +261,11 @@ public sealed partial class ButtonsPage : Page
     }
 
     /// <summary>A switch without colour: in a long list every line is on, and that is nothing special.</summary>
-    private bool Switched(Box box, int id, bool on)
+    private bool Switched(Box box, int id, string name, bool on)
     {
         var place = new Box(box.X, box.Y + ((box.Height - _ui.Px(18)) / 2), box.Width, _ui.Px(18));
         var touch = _ui.Interact(id, place.Inset(-_ui.Px(5)));
+        _ui.Describe(id, UiRole.Switch, name, place, on: on);
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
         var (radius, knob) = (place.Height / 2f, place.Height - _ui.Px(6));
         if (on) _ui.List.Fill(place, touch.Hover ? UiTheme.InputBorder : UiTheme.InputBorder.Mix(UiTheme.Card, 0.5f), radius);
@@ -357,6 +359,7 @@ public sealed partial class ButtonsPage : Page
             if (x > 0 && x + width > line.Width) (line, x) = (_ui.Take(_ui.Px(38)), 0);
             var chip = new Box(line.X + x, line.Y + _ui.Px(3), width, _ui.Px(32));
             var touch = _ui.Interact(HashCode.Combine(_ui.Id(name), i), chip);
+            _ui.Describe(HashCode.Combine(_ui.Id(name), i), UiRole.Switch, titles[i], chip, on: chosen);
             _ui.List.Fill(chip, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
             if (touch.Focused) _ui.List.Stroke(chip.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
             _ui.List.Text(chip, titles[i], chosen ? _ui.BodyBold : _ui.Body, chosen ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
