@@ -119,7 +119,10 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     protected abstract void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls);
 
     /// <summary>An answer exactly as the service made it.</summary>
-    protected abstract void WriteWhole(Utf8JsonWriter json, JsonElement raw);
+    protected virtual void WriteWhole(Utf8JsonWriter json, JsonElement raw)
+    {
+        foreach (var part in raw.EnumerateArray()) part.WriteTo(json);
+    }
 
     protected abstract void WriteBetween(Utf8JsonWriter json, Between between);
 
@@ -202,6 +205,23 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         WriteBetween(json, between);
     }
 
+    /// <summary>Look-ups in the form that all but Claude want.</summary>
+    protected static void WriteTools(Utf8JsonWriter json, IReadOnlyList<ToolSpec> tools)
+    {
+        json.WriteStartArray("tools");
+        foreach (var tool in tools)
+        {
+            json.WriteStartObject();
+            json.WriteString("type", "function");
+            json.WriteString("name", tool.Name);
+            json.WriteString("description", tool.Description);
+            json.WritePropertyName("parameters");
+            tool.Schema.WriteTo(json);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
     protected static bool HasText(string text) => !string.IsNullOrWhiteSpace(text);
 
     /// <summary>Hidden thinking counts as part of the answer. Only what is used is paid.</summary>
@@ -234,11 +254,10 @@ internal sealed class Between
     ];
 }
 
-/// <summary>One part of an answer: what it was at its start, and the texts and lists that have grown since.</summary>
+/// <summary>One part of an answer: what it was at its start, and the texts that have grown since.</summary>
 internal sealed class GrowingPart(JsonElement start)
 {
     private readonly Dictionary<string, StringBuilder> _texts = [];
-    private readonly Dictionary<string, List<JsonElement>> _lists = [];
 
     public JsonElement Start => start;
     public string Kind { get; } = start.Text("type");
@@ -249,25 +268,19 @@ internal sealed class GrowingPart(JsonElement start)
         text.Append(by);
     }
 
-    public void Grow(string name, JsonElement by)
-    {
-        if (!_lists.TryGetValue(name, out var list)) _lists[name] = list = [.. start.List(name)];
-        list.Add(by);
-    }
-
     public string TextOf(string name) => _texts.TryGetValue(name, out var text) ? text.ToString() : start.Text(name);
 
     /// <summary>The input of a look-up, which is JSON and not text.</summary>
     public string InputOf(string name) =>
         _texts.TryGetValue(name, out var text) ? AiJson.ObjectOrEmpty(text.ToString()) : start.At(name) is { ValueKind: JsonValueKind.Object } whole ? whole.GetRawText() : "{}";
 
-    /// <summary>The part as it came, with its grown texts and lists complete.</summary>
+    /// <summary>The part as it came, with its grown texts complete.</summary>
     /// <param name="input">What the service calls the input of a look-up.</param>
     public void Write(Utf8JsonWriter json, string input)
     {
         json.WriteStartObject();
         foreach (var property in start.EnumerateObject())
-            if (property.Name != input && !_texts.ContainsKey(property.Name) && !_lists.ContainsKey(property.Name)) property.WriteTo(json);
+            if (property.Name != input && !_texts.ContainsKey(property.Name)) property.WriteTo(json);
         if (_texts.ContainsKey(input) || start.At(input).ValueKind != JsonValueKind.Undefined)
         {
             json.WritePropertyName(input);
@@ -275,12 +288,6 @@ internal sealed class GrowingPart(JsonElement start)
         }
         foreach (var (name, text) in _texts)
             if (name != input) json.WriteString(name, text.ToString());
-        foreach (var (name, list) in _lists)
-        {
-            json.WriteStartArray(name);
-            foreach (var element in list) element.WriteTo(json);
-            json.WriteEndArray();
-        }
         json.WriteEndObject();
     }
 }

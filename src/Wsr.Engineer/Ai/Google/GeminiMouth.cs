@@ -52,17 +52,15 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
 
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
-        if (MouthParts.Speakable(text) is not { Length: > 0 } words) yield break;
+        if (Spoken.Only(text) is not { Length: > 0 } words) yield break;
         if (model.Length == 0) model = Usual;
         if (voice.Length == 0) voice = Voices[0].Name;
         // About fifteen letters a second and 25 tokens of sound: what it costs when it is cut off before Google has counted.
         var usage = new AiUsage("google", model, FreshTokens: words.Length / 4, AudioOutTokens: words.Length * 25 / 15, Guessed: true);
-        var taken = false;
+        using var answer = await AskAsync(words, model, voice, language, usage, stop);
         var whole = false;
         try
         {
-            using var answer = await AskAsync(words, model, voice, language, stop);
-            taken = true;
             var samples = new WholeSamples();
             await foreach (var entry in _account.EntriesAsync(answer, stop))
             {
@@ -83,12 +81,12 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
         }
         finally
         {
-            if (taken) _account.Bill(usage);
+            _account.Bill(usage);
         }
         if (!whole) throw AiFaults.New(AiErrorKind.Network, "google", "cut_off");
     }
 
-    private async Task<WebAnswer> AskAsync(string words, string model, string voice, string language, CancellationToken stop)
+    private async Task<WebAnswer> AskAsync(string words, string model, string voice, string language, AiUsage usage, CancellationToken stop)
     {
         var key = await _account.KeyAsync(stop);
         try
@@ -100,6 +98,12 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
             var answer = await _account.SendAsync(Call(""), stop);
             _guesses = true;
             return answer;
+        }
+        catch (OperationCanceledException)
+        {
+            // Interrupted before the first sound: Google was already at work.
+            _account.Bill(usage);
+            throw;
         }
 
         WebCall Call(string language) => new("POST", GeminiBrain.Home + "/interactions?alt=sse")

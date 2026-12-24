@@ -45,7 +45,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         new("openai-plan", "ChatGPT", AiAccess.SignIn, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Uses your ChatGPT plan and costs nothing extra. It thinks, but it cannot hear or speak."),
         new("anthropic", "Anthropic", AiAccess.Key, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Claude thinks, but it cannot hear or speak."),
         new("google", "Google", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true,
-            "Only from 18 years on. With a free key the limits are small and people at Google may read what you say. In the EU, the UK and Switzerland you need a paid key."),
+            "Only from 18 years on. With a free key the limits are small, the models for deep questions are missing and people at Google may read what you say. In the EU, the UK and Switzerland you need a paid key."),
         new("xai", "xAI", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true, ""),
         new("windows", "Windows", AiAccess.Free, Thinks: false, Hears: false, SpeaksLive: false, SpeaksClips: true, "Costs nothing and works without internet."),
     ];

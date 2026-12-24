@@ -56,29 +56,13 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
         }
         if (request.Tools.Count > 0)
         {
-            json.WriteStartArray("tools");
-            foreach (var tool in request.Tools)
-            {
-                json.WriteStartObject();
-                json.WriteString("type", "function");
-                json.WriteString("name", tool.Name);
-                json.WriteString("description", tool.Description);
-                json.WritePropertyName("parameters");
-                tool.Schema.WriteTo(json);
-                json.WriteEndObject();
-            }
-            json.WriteEndArray();
+            WriteTools(json, request.Tools);
             if (!request.MayLookUp) json.WriteString("tool_choice", "none");
         }
         json.WriteStartArray("input");
         WriteMessage(json, "system", $"{request.Rules}\n\n{Marks}");
         history();
         json.WriteEndArray();
-    }
-
-    protected override void WriteWhole(Utf8JsonWriter json, JsonElement raw)
-    {
-        foreach (var item in raw.EnumerateArray()) item.WriteTo(json);
     }
 
     /// <summary>Its look-ups are left out here and come as data: whether Grok accepts look-ups it has not made itself is not documented.</summary>

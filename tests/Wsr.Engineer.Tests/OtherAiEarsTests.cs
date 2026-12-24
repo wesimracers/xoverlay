@@ -51,22 +51,24 @@ public sealed class OtherAiEarsTests
         Assert.Equal([new AiUsage("google", "gemini-transcribe-live-1", Seconds: 3210 / 32_000.0)], _till.Usages);
     }
 
-    [Fact]
-    public async Task The_last_words_may_come_after_Google_has_said_that_it_is_done()
+    [Theory]
+    [InlineData("""{"interimInputTranscription":{"text":"Can I make it"}}""", """{"generationComplete":true}""", """{"turnComplete":true}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""")]
+    [InlineData("""{"interimInputTranscription":{"text":"Can I make it"}}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""", """{"generationComplete":true}""")]
+    [InlineData("""{"generationComplete":true}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""", """{"turnComplete":true}""")]
+    public async Task The_last_words_may_come_after_Google_has_said_that_it_is_done(params string[] messages)
     {
         var line = _web.Live(GoogleLine);
         line.Arrive("""{"setupComplete":{}}""");
-        await using var hearing = await GoogleEars().OpenAsync("", "en", [], default);
+        await using var hearing = await GoogleEars(patience: 600).OpenAsync("", "en", [], default);
         hearing.Send(Sound);
-        line.Arrive("""{"serverContent":{"interimInputTranscription":{"text":"Can I make it"}}}""");
         var text = hearing.FinishAsync(default);
         for (var i = 0; i < 4; i++) await line.Sent();
 
-        line.Arrive("""{"serverContent":{"generationComplete":true}}""");
-        line.Arrive("""{"serverContent":{"turnComplete":true}}""");
-        await Task.Delay(50);
-        Assert.False(text.IsCompleted);
-        line.Arrive("""{"serverContent":{"inputTranscription":{"text":"Can I make it to the end?"}}}""");
+        foreach (var message in messages)
+        {
+            line.Arrive($$"""{"serverContent":{{message}}}""");
+            await Task.Delay(10);
+        }
 
         Assert.Equal("Can I make it to the end?", await text);
     }
@@ -90,6 +92,24 @@ public sealed class OtherAiEarsTests
             Assert.Equal("¿Cuánto falta para la parada?", await text);
         }
         Assert.Equal([new AiUsage("xai", "grok-stt", Seconds: 0.2)], _till.Usages);
+    }
+
+    [Fact]
+    public async Task Names_with_any_letters_do_not_make_the_engineer_deaf()
+    {
+        string[] names = ["Łukasz Żółć", "山田 太郎", "", "\ud83d", "🏁", "J.\u202EP. O'Neil-\r\nMüller | <b>"];
+        var google = _web.Live(GoogleLine);
+        google.Arrive("""{"setupComplete":{}}""");
+        var xai = _web.Live(XAiLine);
+        xai.Arrive("""{"type":"transcript.created"}""");
+
+        await using var first = await GoogleEars().OpenAsync("", "en", names, default);
+        await using var second = await XAiEars().OpenAsync("", "en", names, default);
+
+        Assert.Contains("""
+            "customVocabulary":["Łukasz Żółć","山田 太郎","J.P. O'Neil- Müller b"]
+            """, await google.Sent(), StringComparison.Ordinal);
+        Assert.EndsWith("&keyterm=%C5%81ukasz%20%C5%BB%C3%B3%C5%82%C4%87&keyterm=%E5%B1%B1%E7%94%B0%20%E5%A4%AA%E9%83%8E&keyterm=J.P.%20O%27Neil-%20M%C3%BCller%20b", xai.Address, StringComparison.Ordinal);
     }
 
     [Fact]

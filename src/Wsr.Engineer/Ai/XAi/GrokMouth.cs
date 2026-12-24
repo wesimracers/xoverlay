@@ -53,7 +53,7 @@ internal sealed class GrokMouth(IWeb web, ICredentials credentials, ISpending sp
 
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
-        if (MouthParts.Speakable(text) is not { Length: > 0 } words) yield break;
+        if (Spoken.Only(text) is not { Length: > 0 } words) yield break;
         var (line, message) = await BeginAsync(AddressOf(voice, language), words, stop);
         var samples = new WholeSamples();
         var whole = false;

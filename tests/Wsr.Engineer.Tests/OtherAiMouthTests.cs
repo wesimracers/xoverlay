@@ -20,14 +20,14 @@ public sealed class OtherAiMouthTests
         _web.On(GoogleCall, _ => OtherAi.Stream(
             """{"index":0,"step":{"type":"model_output"},"event_type":"step.start"}""", GoogleSound([1, 2, 3]), GoogleSound([4]), GoogleSound([5, 6]), Done, "[DONE]"));
 
-        var pieces = await ListenAsync(new GeminiMouth(_web, new OtherAiKeys(), _till), "Box this lap. Fuel <only>.", "Kore", "pt-BR");
+        var pieces = await ListenAsync(new GeminiMouth(_web, new OtherAiKeys(), _till), "Box this lap 🏁. Fuel <only>, 25 °C + 2.", "Kore", "pt-BR");
 
         // Never half a sample, or everything after it would be noise.
         Assert.All(pieces, piece => Assert.Equal(0, piece.Length % 2));
         Assert.Equal([1, 2, 3, 4, 5, 6], pieces.SelectMany(piece => piece));
         var body = JsonElement.Parse(_web.Calls.Single().Body.Span);
         Assert.Equal("gemini-3.8-flash-lite-tts", body.GetProperty("model").GetString());
-        Assert.Equal("Box this lap. Fuel only.", body.GetProperty("input")[0].GetProperty("content")[0].GetProperty("text").GetString());
+        Assert.Equal("Box this lap . Fuel only, 25 °C + 2.", body.GetProperty("input")[0].GetProperty("content")[0].GetProperty("text").GetString());
         Assert.Equal("""{"speech_config":[{"voice":"Kore","language":"pt-BR"}]}""", body.GetProperty("generation_config").GetRawText());
         Assert.Equal([new AiUsage("google", "gemini-3.8-flash-lite-tts", FreshTokens: 9, AudioOutTokens: 50)], _till.Usages);
     }
@@ -167,6 +167,23 @@ public sealed class OtherAiMouthTests
     }
 
     [Fact]
+    public async Task A_sentence_interrupted_before_its_first_sound_is_paid_all_the_same()
+    {
+        _web.Live(XAiLine);
+
+        foreach (var mouth in new ITextToSpeech[] { new GeminiMouth(new Deaf(), new OtherAiKeys(), _till), new GrokMouth(_web, new OtherAiKeys(), _till) })
+        {
+            using var stop = new CancellationTokenSource(30);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            {
+                await foreach (var _ in mouth.SpeakAsync("Box this lap.", "", "", "en", stop.Token)) { }
+            });
+        }
+
+        Assert.Equal([("google", true), ("xai", false)], _till.Usages.Select(usage => (usage.Provider, usage.Guessed)));
+    }
+
+    [Fact]
     public async Task An_unused_line_closes_by_itself()
     {
         var line = _web.Live(XAiLine);
@@ -213,5 +230,17 @@ public sealed class OtherAiMouthTests
         var pieces = new List<byte[]>();
         await foreach (var piece in mouth.SpeakAsync(text, "", voice, language, default)) pieces.Add(piece.ToArray());
         return pieces;
+    }
+
+    /// <summary>A service that takes the call and says nothing.</summary>
+    private sealed class Deaf : IWeb
+    {
+        public async Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop)
+        {
+            await Task.Delay(Timeout.Infinite, stop);
+            throw new InvalidOperationException();
+        }
+
+        public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => throw new NotSupportedException();
     }
 }

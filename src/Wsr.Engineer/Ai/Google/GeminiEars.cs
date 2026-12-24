@@ -75,7 +75,7 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
         if (language.Length > 0) json.WriteStringValue(language == "en" ? "en-US" : language);
         json.WriteEndArray();
         json.WriteStartArray("customVocabulary");
-        foreach (var word in words.Take(1000)) json.WriteStringValue(word);
+        foreach (var word in words.Select(Spoken.Only).Where(word => word.Length > 0).Take(1000)) json.WriteStringValue(word);
         json.WriteEndArray();
         json.WriteString("mode", "VERBATIM");
         json.WriteEndObject();
@@ -95,7 +95,7 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
 
         /// <summary>
         /// A preliminary text replaces the one before, a final one is added. Google does not promise that the last text comes
-        /// before the sign that all is done, so as long as it is only preliminary this goes on listening.
+        /// before the signs that all is done, so this listens on as long as the text is only preliminary.
         /// </summary>
         protected override bool Hear(JsonElement message)
         {
@@ -106,8 +106,9 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
                 _certain.Add(final.Trim());
                 _latest = "";
             }
-            _over |= AllSent && (content.At("generationComplete").ValueKind == JsonValueKind.True || content.At("turnComplete").ValueKind == JsonValueKind.True);
-            return _over && _latest.Length == 0;
+            var last = content.At("turnComplete").ValueKind == JsonValueKind.True;
+            _over |= AllSent && (last || content.At("generationComplete").ValueKind == JsonValueKind.True);
+            return _over && _latest.Length == 0 && (last || _certain.Count > 0);
         }
 
         protected override ReadOnlyMemory<byte>? Wrap(ReadOnlyMemory<byte> pcm) => AiJson.Write(json =>
