@@ -1,0 +1,549 @@
+using System.Reflection;
+using System.Text;
+using Wsr.Core.Demo;
+using Wsr.Core.Games;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Recording;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Tests;
+
+public sealed class MemoryRecordingTests : IDisposable
+{
+    private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 3 };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
+    [Fact]
+    public void Every_field_of_a_frame_comes_back()
+    {
+        var frame = new Frame { SessionId = 5, Tick = 77, Clock = 1000.25, SessionTime = 812.5, TimeRemaining = 100, ReplayTime = 40.5, CarCount = 3, ReportCount = 2, PlayerIndex = 1 };
+        var random = new Random(3);
+        FillUnset(frame, random);
+        for (var car = 0; car < frame.CarCount; car++)
+        {
+            object sample = CarSample.Unknown;
+            FillUnset(sample, random);
+            frame.Cars[car] = (CarSample)sample with { SeenAt = car == 0 ? frame.SessionTime : 812.3 };
+        }
+        for (var i = 0; i < frame.ReportCount; i++) frame.Reports[i] = new GameReport(GameReportKind.PenaltyGiven, i + 1, i + 2, 2.5f, IncidentCause.CarContact, PenaltyKind.StopAndGo, PenaltyReason.PitSpeeding);
+        frame.Player.CurrentLapTime = 33.5f;
+        var given = Describe(frame);
+        Assert.DoesNotContain(given, field => field.Value is float.NaN or double.NaN);
+
+        var block = new FrameBlock();
+        block.Write(frame);
+        var stored = Describe(frame);
+        var back = new Frame();
+        Unpacked(block).Read(back);
+
+        Assert.Equal(stored, Describe(back));       // to the last bit what the race state got
+        foreach (var (name, value) in given)
+        {
+            // Rounding is part of the format: small against every number here, which are all between 0.1 and 100.
+            var (before, after) = (Convert.ToDouble(value), Convert.ToDouble(stored[name]));
+            var coarse = name.Contains("Rpm", StringComparison.Ordinal) ? 32 : name.Contains("SuspensionForce", StringComparison.Ordinal) ? 2 : 0.51;
+            Assert.True(Math.Abs(before - after) <= coarse, $"{name}: {before} became {after}");
+        }
+    }
+
+    [Fact]
+    public void The_numbers_that_matter_are_rounded_finer_than_anybody_can_see()
+    {
+        var frame = new Frame { SessionId = 1, SessionTime = 5000.0166667, Clock = 90000.123456789, CarCount = 1, PlayerIndex = 0 };
+        frame.Cars[0] = CarSample.Unknown with { LapFraction = 0.98765432f, SeenAt = 5000.0166667, SimTimeAtPosition = 101.23456f, LastLap = 101.32934f, Speed = 71.2345f };
+        (frame.Player.FuelLitres, frame.Player.Speed, frame.Player.Steering, frame.Player.SideSpeed, frame.Player.YawRate) = (43.21098f, 71.23456f, -1.234567f, -0.123456f, 0.234567f);
+        new FrameBlock().Write(frame);
+        Assert.Equal(5000.0166667, frame.SessionTime, 1e-6);
+        Assert.Equal(frame.SessionTime, frame.Cars[0].SeenAt);
+        Assert.Equal(0.98765432, frame.Cars[0].LapFraction, 1e-6);
+        Assert.Equal(101.32934f, frame.Cars[0].LastLap);
+        Assert.Equal(43.21098, frame.Player.FuelLitres, 0.001);
+        Assert.Equal(71.23456, frame.Player.Speed, 0.005);
+        Assert.Equal(-1.234567, frame.Player.Steering, 0.0002);
+        Assert.Equal(-0.123456, frame.Player.SideSpeed, 0.001);
+        Assert.Equal(0.234567, frame.Player.YawRate, 0.0002);
+    }
+
+    [Fact]
+    public void A_car_just_before_the_line_stays_before_it()
+    {
+        var frame = new Frame { SessionId = 1, SessionTime = 10, Clock = 10, CarCount = 1 };
+        frame.Cars[0] = CarSample.Unknown with { Spot = TrackSpot.OnTrack, LapsCompleted = 4, LapFraction = 0.99999994f, SeenAt = 10 };
+        new FrameBlock().Write(frame);
+        Assert.InRange(frame.Cars[0].RaceDistance, 4.99999, 4.9999999);
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void A_replay_comes_to_exactly_the_same_results(Sim sim)
+    {
+        var live = new Live(_folder, Small with { Sim = sim });
+        var seen = new List<string>();
+        live.Run(200, 0.1, () => seen.Add(Results(live.Race)));
+        live.End();
+
+        using var replay = new ReplayReader(OnlyFile());
+        var i = 0;
+        var race = Play(replay, race => Assert.Equal(seen[i++], Results(race)));
+        Assert.Equal(seen.Count, i);
+        Assert.Equal((sim, "demo-park", 0), (replay.Sim, race.Info.Track.Key, replay.Damaged));
+        Assert.True(race.Curves.CellTimes(1).Length > 0);
+        Assert.Equal(live.Race.Curves.CellTimes(1), race.Curves.CellTimes(1));
+    }
+
+    [Fact]
+    public void A_race_state_can_be_brought_up_to_date_in_slices_and_then_goes_on_live()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(190, 0.1);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        var (race, frame, slices) = (new RaceState(NoKnowledge.Instance), new Frame(), 1);
+        while (!replay.Feed(race, frame, atMost: TimeSpan.FromMilliseconds(2))) slices++;
+        Assert.InRange(slices, 5, 1000);
+        Assert.Equal(live.Race.Now, race.Now);
+
+        // The first race state never stopped, the second one was rebuilt: from here on both get the same.
+        live.Simulator.RunUntil(205, 0.1, live.Frame, _ =>
+        {
+            new FrameBlock().Write(live.Frame);
+            live.Race.Update(live.Frame, live.Simulator.Info);
+            race.Update(live.Frame, live.Simulator.Info);
+            Assert.Equal(Results(live.Race), Results(race));
+        });
+        Assert.True(race.Curves.CellTimes(1).Length > 0);
+    }
+
+    [Fact]
+    public void A_jump_lands_exactly_at_the_moment_also_backwards()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(100, 0.1);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        foreach (var moment in (double[])[73.25, 20, 20.05, 99, 0])
+        {
+            var frame = new Frame();
+            replay.JumpTo(moment);
+            Assert.Equal(ReadResult.Fresh, replay.Read(frame));
+            Assert.InRange(frame.SessionTime, moment, moment + 0.1001);
+            Assert.Equal("demo-park", replay.Info.Track.Key);
+        }
+        replay.JumpTo(5000);
+        Assert.Equal(ReadResult.NoGame, replay.Read(new Frame()));
+    }
+
+    [Fact]
+    public void Leaving_frames_out_loses_no_report_of_the_game()
+    {
+        var live = new Live(_folder, Small with { Incidents = [new(40, 2, IncidentCause.WallContact), new(40.35f, 4, IncidentCause.CarContact), new(77, 1, IncidentCause.OffTrack)] });
+        live.Run(100, 0.05);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile()) { Step = 0.5 };
+        var (frame, reports, frames) = (new Frame(), new List<GameReport>(), 0);
+        while (replay.Read(frame) == ReadResult.Fresh)
+        {
+            frames++;
+            reports.AddRange(frame.Reports[..frame.ReportCount]);
+        }
+        Assert.InRange(frames, 195, 205);
+        Assert.Equal([2f, 4f, 1f], reports.Select(report => report.Value));
+    }
+
+    [Fact]
+    public void After_a_crash_everything_but_the_last_seconds_can_be_read()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(100, 0.1);        // no End: the app has crashed
+        var cut = Path.Combine(_folder, "cut.wsr");
+        var bytes = File.ReadAllBytes(OnlyFile());
+        File.WriteAllBytes(cut, bytes[..^500]);
+        using var replay = new ReplayReader(cut);
+        Assert.InRange(Play(replay).Now, 88, 97);
+        live.Recorder.Dispose();
+    }
+
+    [Fact]
+    public void A_damaged_piece_costs_its_five_seconds_and_nothing_else()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(100, 0.1);
+        live.End();
+        var file = OnlyFile();
+        var bytes = File.ReadAllBytes(file);
+        for (var i = 0; i < 20; i++) bytes[(bytes.Length / 2) + i] ^= 0x5A;
+        File.WriteAllBytes(file, bytes);
+        using var replay = new ReplayReader(file);
+        var frames = 0;
+        var end = Play(replay, _ => frames++).Now;
+        Assert.Equal(1, replay.Damaged);
+        Assert.InRange(end, 99.8, 100.2);
+        Assert.InRange(frames, 945, 955);
+    }
+
+    [Fact]
+    public void A_file_that_is_no_recording_is_refused_in_plain_words()
+    {
+        Directory.CreateDirectory(_folder);
+        var file = Path.Combine(_folder, "letter.wsr");
+        File.WriteAllText(file, "Dear driver, this is a letter.");
+        Assert.Contains("not a recording", Assert.Throws<InvalidDataException>(() => new ReplayReader(file)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_was_learned_earlier_is_in_the_recording()
+    {
+        var store = new OneFact();
+        var live = new Live(_folder, Small, store);
+        live.Race.Settings = new() { FuelLaps = 9 };
+        live.Run(70, 0.1, () =>
+        {
+            if (live.Race.Now is > 10 and < 10.05) store.Asked = live.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing, "demo-park"), KnowledgeJsonForTests.Default.Fact);
+        });
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        Assert.Equal(9, Play(replay).Settings.FuelLaps);
+        Assert.Equal(store.Asked, replay.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing, "demo-park"), KnowledgeJsonForTests.Default.Fact));
+        Assert.Null(replay.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing, "elsewhere"), KnowledgeJsonForTests.Default.Fact));
+    }
+
+    [Fact]
+    public void A_copy_for_others_has_no_name_no_id_and_no_setup()
+    {
+        var live = new Live(_folder, Small, new OneFact());
+        var secret = live.Simulator.Info with
+        {
+            Setup = new SetupSheet("demogtp", "bought by Andre.sto", 3, new Dictionary<string, string> { ["Chassis/Wing"] = "SECRET 7" }),
+            PlayerCar = live.Simulator.Info.PlayerCar with { SetupName = "bought by Andre.sto" },
+        };
+        live.Run(70, 0.1, info: secret);
+        live.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing), KnowledgeJsonForTests.Default.Fact);
+        live.End();
+        var copy = Path.Combine(_folder, "copy.wsr");
+        var original = OnlyFile();
+        Nameless.Copy(original, copy);
+
+        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "Andre", "SECRET", "word of the driver"];
+        Assert.All(forbidden, word => Assert.Contains(word, AllText(original), StringComparison.Ordinal));
+        Assert.All(forbidden, word => Assert.DoesNotContain(word, AllText(copy), StringComparison.Ordinal));
+        using var replay = new ReplayReader(copy);
+        var race = Play(replay);
+        Assert.Equal(("Driver 2", "GTP", "10"), (race.Info.Driver(1)!.Name, race.Info.Driver(1)!.ClassName, race.Info.Driver(1)!.CarNumber));
+    }
+
+    [Fact]
+    public void A_second_driver_in_the_same_car_stays_somebody_else_without_a_name()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(20, 0.1);
+        var drivers = live.Simulator.Info.Drivers.ToArray();
+        drivers[3] = drivers[3]! with { Name = "Second driver", DriverId = 4711 };
+        live.Run(40, 0.1, info: live.Simulator.Info with { Version = 2, Drivers = drivers });
+        var report = Path.Combine(_folder, "report.wsr");
+        live.Recorder.Save(report, 120, nameless: true);
+        using var replay = new ReplayReader(report);
+        var names = new HashSet<string>();
+        var race = Play(replay, race => names.Add(race.Info.Driver(3)?.Name ?? ""));
+        Assert.Equal(["Driver 4", "Driver 13"], names);
+        Assert.Equal(4, race.Info.Driver(3)!.EntryId);
+        live.Recorder.Dispose();
+    }
+
+    [Fact]
+    public void Nothing_is_allocated_while_the_race_runs()
+    {
+        using var recorder = new Recorder(_folder, RunAtOnce.Instance);
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(Small);
+        var frame = new Frame();
+        var framesWithGarbage = 0;
+        for (var i = 0; i < 1500; i++)
+        {
+            simulator.Step(1 / 60.0, frame);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            recorder.Before(race, frame, simulator.Info);
+            recorder.After(race);
+            if (i > 600 && GC.GetAllocatedBytesForCurrentThread() > before) framesWithGarbage++;
+        }
+        Assert.InRange(framesWithGarbage, 0, 3);        // only when a block is handed over, every five seconds
+    }
+
+    [Fact]
+    public void A_worker_that_is_stuck_costs_frames_but_the_race_never_waits()
+    {
+        var worker = new Later();
+        var live = new Live(_folder, Small, worker: worker);
+        live.Run(60, 0.1);
+        worker.Finish();
+        live.Run(80, 0.1);
+        worker.Finish();
+        live.Run(100, 0.1);
+        live.End();
+        worker.Finish();
+        using var replay = new ReplayReader(OnlyFile());
+        var frames = 0;
+        var race = Play(replay, _ => frames++);
+        Assert.InRange(frames, 650, 750);           // half a minute lies ready, then a gap, then everything again
+        Assert.InRange(race.Now, 99.9, 100.1);
+    }
+
+    [Fact]
+    public void Every_session_gets_its_own_file_and_a_session_without_driving_none()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(70, 0.1);
+        live.Frame.SessionId = 99;
+        live.Take(live.Simulator.Info with { SessionId = 99 });
+        Assert.EndsWith("_race.wsr", Path.GetFileName(OnlyFile()), StringComparison.Ordinal);
+        live.Frame.Player.Driving = false;
+        for (var i = 0; i < 800; i++)
+        {
+            live.Frame.Clock += 0.1;
+            live.Take(live.Simulator.Info with { SessionId = 99 });
+        }
+        Assert.Equal(2, Directory.GetFiles(_folder).Length);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        Assert.InRange(Play(replay).Now, 69.9, 70.1);
+    }
+
+    [Fact]
+    public void A_recording_started_by_hand_begins_with_the_last_two_minutes()
+    {
+        var live = new Live(_folder, Small) { On = false };
+        live.Run(200, 0.1);
+        Assert.Empty(RecordingFolder.All(_folder));
+        live.Recorder.SetByHand(true);
+        live.Run(230, 0.1);
+        live.Recorder.SetByHand(false);
+        live.Run(240, 0.1);
+        using var replay = new ReplayReader(OnlyFile());
+        double first = 0, last = 0;
+        Play(replay, race => (first, last) = (first == 0 ? race.Now : first, race.Now));
+        Assert.InRange(first, 70, 85);
+        Assert.InRange(last, 225, 236);
+        Assert.Equal("", live.Recorder.Status.File);
+    }
+
+    [Fact]
+    public void A_disk_that_refuses_stops_the_recording_and_nothing_else()
+    {
+        File.WriteAllText(_folder, "a file where the folder should be");
+        try
+        {
+            var live = new Live(_folder, Small);
+            live.Run(70, 0.1);
+            Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
+            var report = Path.Combine(Path.GetTempPath(), $"{Path.GetFileName(_folder)}.wsr");
+            live.Recorder.Save(report, 60, nameless: true);
+            using (var replay = new ReplayReader(report)) Assert.InRange(Play(replay).Now, 69.9, 70.1);
+            File.Delete(report);
+        }
+        finally
+        {
+            File.Delete(_folder);
+        }
+    }
+
+    [Fact]
+    public void The_oldest_recordings_go_first_and_marked_ones_last()
+    {
+        Directory.CreateDirectory(_folder);
+        foreach (var name in (string[])["261201-100000_a_marked", "261202-100000_b", "261203-100000_c", "261204-100000_d"]) File.WriteAllBytes(Path.Combine(_folder, name + ".wsr"), new byte[1000]);
+        string[] Left() => [.. Directory.GetFiles(_folder).Select(file => Path.GetFileName(file)[14..15]).Order()];
+        Assert.True(RecordingFolder.MakeRoom(_folder, 4000));
+        Assert.Equal(["a", "b", "c", "d"], Left());
+        Assert.True(RecordingFolder.MakeRoom(_folder, 2500, inUse: Path.Combine(_folder, "261202-100000_b.wsr")));
+        Assert.Equal(["a", "b"], Left());
+        Assert.False(RecordingFolder.MakeRoom(_folder, 500, inUse: Path.Combine(_folder, "261202-100000_b.wsr")));
+        Assert.Equal(["b"], Left());
+    }
+
+    [Fact]
+    public void In_real_time_frames_come_when_they_came_in_the_race()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(100, 0.1);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile()) { RealTime = true };
+        replay.JumpTo(60);
+        var frame = new Frame();
+        Assert.Equal(ReadResult.Fresh, replay.Read(frame));
+        Assert.InRange(frame.SessionTime, 60, 60.11);
+        Assert.Equal(ReadResult.Nothing, replay.Read(frame));
+        Thread.Sleep(120);
+        Assert.Equal(ReadResult.Fresh, replay.Read(frame));
+    }
+
+    // ---- helpers ----
+
+    private string OnlyFile() => Assert.Single(RecordingFolder.All(_folder)).FullName;
+
+    private static RaceState Play(ReplayReader replay, Action<RaceState>? each = null)
+    {
+        var race = new RaceState(replay.Knowledge);
+        Assert.True(replay.Feed(race, new Frame(), each: each));
+        return race;
+    }
+
+    private static string AllText(string file)
+    {
+        using var stream = File.OpenRead(file);
+        var text = new StringBuilder();
+        foreach (var place in RecordingFile.Parts(stream))
+            if (place.Kind != PartKind.Frames) text.Append(Encoding.UTF8.GetString(RecordingFile.TextOf(RecordingFile.Read(stream, place))));
+        return text.ToString();
+    }
+
+    private static FrameBlock Unpacked(FrameBlock block)
+    {
+        var numbers = new NumberBuffer();
+        block.Put(numbers);
+        var packed = numbers.Pack().ToArray();
+        numbers.Unpack(new MemoryStream(packed));
+        var back = new FrameBlock();
+        back.Take(numbers);
+        return back;
+    }
+
+    /// <summary>What the race state shows, as text: enough numbers to notice the smallest difference.</summary>
+    private static string Results(RaceState race)
+    {
+        var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
+        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
+        for (var car = 0; car < race.Frame.CarCount; car++)
+            if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
+        return text.ToString();
+    }
+
+    /// <summary>Every number field that still has its start value gets one of its own, also inside arrays.</summary>
+    private static void FillUnset(object target, Random random)
+    {
+        foreach (var field in target.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var value = field.GetValue(target);
+            switch (value)
+            {
+                case float number when float.IsNaN(number): field.SetValue(target, field.Name == "LapFraction" ? 0.25f + (random.NextSingle() / 2) : 0.1f + (100 * random.NextSingle())); break;
+                case float[] numbers: for (var i = 0; i < numbers.Length; i++) numbers[i] = 0.1f + (100 * random.NextSingle()); break;
+                case Splits: field.SetValue(target, new Splits(30 * random.NextSingle(), 30 * random.NextSingle())); break;
+                case GroundKind[] grounds: Array.Fill(grounds, GroundKind.Gravel); break;
+                case PlayerSample player: FillUnset(player, random); break;
+                case WeatherSample or MachineSample:
+                    FillUnset(value, random);
+                    field.SetValue(target, value);
+                    break;
+                case bool: field.SetValue(target, true); break;
+                case Enum: field.SetValue(target, Enum.ToObject(field.FieldType, 1)); break;
+                case int and (-1 or 0): field.SetValue(target, random.Next(1, 90)); break;
+                case sbyte: field.SetValue(target, (sbyte)random.Next(1, 90)); break;
+                case byte: field.SetValue(target, (byte)random.Next(1, 7)); break;
+                case char: field.SetValue(target, 'S'); break;
+            }
+        }
+    }
+
+    /// <summary>Name and value of everything in a frame.</summary>
+    private static SortedDictionary<string, object> Describe(Frame frame)
+    {
+        var all = new SortedDictionary<string, object>(StringComparer.Ordinal);
+        Add("", frame);
+        return all;
+
+        void Add(string path, object value)
+        {
+            if (value is Array { Length: Frame.MaxCars or Frame.MaxReports } entries)
+            {
+                for (var i = 0; i < (entries.Length == Frame.MaxCars ? frame.CarCount : frame.ReportCount); i++) Add($"{path}[{i}]", entries.GetValue(i)!);
+                return;
+            }
+            if (value is Array numbers)
+            {
+                for (var i = 0; i < numbers.Length; i++) Add($"{path}[{i}]", numbers.GetValue(i)!);
+                return;
+            }
+            var type = value.GetType();
+            if (type.IsPrimitive || type.IsEnum)
+            {
+                all[path] = type.IsEnum ? Convert.ToInt64(value) : value is bool or char ? Convert.ToInt32(value) : value;
+                return;
+            }
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance)) Add($"{path}.{field.Name}", field.GetValue(value)!);
+            if (type != typeof(Splits) && type != typeof(GameReport)) return;
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) Add($"{path}.{property.Name}", property.GetValue(value)!);
+        }
+    }
+
+    /// <summary>Holds every job until it is told to do them.</summary>
+    private sealed class Later : IWorker
+    {
+        private readonly Queue<Action> _jobs = new();
+        public void Run(Action job) => _jobs.Enqueue(job);
+        public void Finish()
+        {
+            while (_jobs.TryDequeue(out var job)) job();
+        }
+    }
+
+    private sealed class OneFact : IKnowledge
+    {
+        public Fact? Asked;
+        public T? Load<T>(KnowledgeKey key, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : KnowledgeDocument => new Fact("a word of the driver", float.NaN) as T;
+        public void Save<T>(KnowledgeKey key, T document, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : KnowledgeDocument { }
+    }
+
+    /// <summary>What the race loop does, with an invented race.</summary>
+    private sealed class Live
+    {
+        public Live(string folder, DemoScript script, IKnowledge? store = null, IWorker? worker = null)
+        {
+            Recorder = new Recorder(folder, worker ?? RunAtOnce.Instance);
+            Recorder.Set(on: true, mostBytes: 1 << 30);
+            Knowledge = Recorder.Listen(store ?? NoKnowledge.Instance);
+            Race = new RaceState(Knowledge);
+            Race.Ending += _ => Recorder.End();
+            Simulator = new RaceSimulator(script);
+        }
+
+        public bool On { init => Recorder.Set(value, 1 << 30); }
+        public Recorder Recorder { get; }
+        public IKnowledge Knowledge { get; }
+        public RaceState Race { get; }
+        public RaceSimulator Simulator { get; }
+        public Frame Frame { get; } = new();
+
+        public void Run(double until, double step, Action? each = null, RaceInfo? info = null)
+        {
+            Simulator.RunUntil(until, step, Frame, _ =>
+            {
+                Take(info ?? Simulator.Info);
+                each?.Invoke();
+            });
+        }
+
+        public void Take(RaceInfo info)
+        {
+            Recorder.Before(Race, Frame, info);
+            Race.Update(Frame, info);
+            Recorder.After(Race);
+        }
+
+        public void End() => Race.End();
+    }
+}
+
+public sealed record Fact(string Words, float Number) : KnowledgeDocument;
+
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals, WriteIndented = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(Fact))]
+internal sealed partial class KnowledgeJsonForTests : System.Text.Json.Serialization.JsonSerializerContext;
