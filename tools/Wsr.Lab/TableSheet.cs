@@ -58,6 +58,45 @@ internal static class TableSheet
         return 0;
     }
 
+    /// <summary>What the tables cost while a full field races: time for one picture, and how much of the window changes per look.</summary>
+    public static int Costs()
+    {
+        const int looks = 240;
+        foreach (var sim in (Sim[])[Sim.IRacing, Sim.LeMansUltimate])
+        {
+            var race = new RaceState(NoKnowledge.Instance);
+            var simulator = new RaceSimulator(DemoScript.Busy with { Player = 45, Sim = sim });
+            var (frame, context, fonts) = (new Frame(), new OverlayContext(race), new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
+            simulator.RunUntil(600, 0.5, frame, now => race.Update(now, simulator.Info));
+            var tables = AllOverlays.Create().Where(overlay => Tables.Contains(overlay.Spec.Id)).Select(overlay => (Overlay: overlay, Style: new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 19), Now: new DisplayList(), Before: new DisplayList())).ToArray();
+            var (time, boxes, pixels, paints) = (new double[tables.Length], new int[tables.Length], new double[tables.Length], new int[tables.Length]);
+            var changed = new DirtyRegion();
+            for (var look = 0; look < looks; look++)
+            {
+                simulator.RunUntil(simulator.Time + 0.5, 0.1, frame, now => race.Update(now, simulator.Info));
+                for (var i = 0; i < tables.Length; i++)
+                {
+                    var (overlay, style, now, before) = tables[i];
+                    var (width, height) = overlay.Measure(context, style);
+                    var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                    now.Begin(width, height, style.Background);
+                    overlay.Compose(context, style, now);
+                    if (look >= looks / 2) time[i] += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds;
+                    changed.Compare(before, now);
+                    (tables[i].Now, tables[i].Before) = (before, now);
+                    if (look < looks / 2 || changed.IsEmpty) continue;
+                    boxes[i] += changed.Count;
+                    pixels[i] += (double)changed.Area / width / height;
+                    paints[i]++;
+                }
+            }
+            Console.WriteLine($"{sim}: every half second for a minute");
+            for (var i = 0; i < tables.Length; i++)
+                Console.WriteLine($"  {tables[i].Overlay.Spec.Id,-10} {time[i] / looks * 2,6:F1} us a picture, painted in {paints[i] * 200 / looks,3}% of the looks, {boxes[i] * 2.0 / looks,5:F1} boxes and {pixels[i] * 200 / looks,5:F1}% of the window per look");
+        }
+        return 0;
+    }
+
     private static OverlayContext Play(DemoScript script, double seconds, Func<RaceInfo, RaceInfo>? change = null, Func<Frame, bool>? stopWhen = null)
     {
         var race = new RaceState(NoKnowledge.Instance);
