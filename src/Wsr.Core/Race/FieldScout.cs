@@ -99,7 +99,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
 
     /// <summary>
     /// In driving order. Only in races: elsewhere whole groups slow down at the same place to cool their tyres. Not where a car
-    /// stands or a yellow is out: that is a hazard. A stretch ends when the newest three cars were normal again.
+    /// stands or a yellow is out: that is a hazard. A stretch ends when the newest three cars were as quick as usual, and after
+    /// two minutes in which nobody could show how it is.
     /// </summary>
     public ReadOnlySpan<SlipperyStretch> Slippery => _slippery.AsSpan(0, _slipperyCount);
 
