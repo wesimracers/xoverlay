@@ -11,6 +11,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Tests;
 
@@ -33,7 +34,8 @@ public sealed class DayOneHostTests : IDisposable
         {
             before.Apply(new AppSettings());
             var (race, frame) = (new RaceState(before.Recorder.Listen(before.Knowledge)), new Frame());
-            for (var clock = Clock; game.Time < 300; clock += 0.1)
+            // Since then the PC was restarted: its clock begins again, that of the race goes on.
+            for (var clock = Clock + 5000; game.Time < 300; clock += 0.1)
             {
                 game.Fill(frame, 0.1);
                 frame.Clock = clock;
@@ -55,6 +57,8 @@ public sealed class DayOneHostTests : IDisposable
         loop.Start();
         Wait(() => loop.Status.Note.StartsWith("Back after a restart: ", StringComparison.Ordinal) && overlay.Last is { IsPast: false, Time: > 300, Laps: >= 2 }, "the race is back");
         Assert.True(loop.Status.WorstStepMs < 1000, $"One step took {loop.Status.WorstStepMs} ms.");
+        Assert.InRange(((IRaceAccess)loop).Clock - overlay.Last!.Clock, -0.1, 2);
+        Assert.InRange(overlay.Last.Clock - Clock, 5290, 5400);
 
         game.Replay = new ReplayMoment(game.Info.EventKey, 200, 5);
         Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5 }, "the replay is followed");
@@ -118,7 +122,7 @@ public sealed class DayOneHostTests : IDisposable
         }
     }
 
-    private sealed record Seen(bool IsPast, double Time, int Laps, int Pointed);
+    private sealed record Seen(bool IsPast, double Time, double Clock, int Laps, int Pointed);
 
     /// <summary>Remembers what it was given to show.</summary>
     private sealed class Watching : Overlay
@@ -136,7 +140,7 @@ public sealed class DayOneHostTests : IDisposable
         {
             var race = context.Race;
             Painted++;
-            _last = new Seen(race.IsPast, race.Frame.SessionTime, race.Laps[race.Me].All.Length, context.Pointed.Car);
+            _last = new Seen(race.IsPast, race.Frame.SessionTime, race.Now, race.Laps[race.Me].All.Length, context.Pointed.Car);
         }
     }
 
