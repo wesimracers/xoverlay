@@ -1,3 +1,5 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; rm -rf out/*; dotnet publish tools/Wsr.Lab -c Release -p:RunAnalyzers=false -o out/lab --nologo -v q 2>&1 | grep -E "error|warn" | head; for s in busy dry drying rain lmu rf2 G2 H1 H2 L1 L2 S3 N1; do dotnet out/lab/Wsr.Lab.dll picture scene=$s show=picture > out/pic-$s.txt 2>&1; done; dotnet out/lab/Wsr.Lab.dll exam > out/exam.txt 2>&1; echo "exit $?"; wc -c out/pic-*.txt | tail -1
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30
+dotnet test wesimracers.slnx -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$|MethodBaseInvoker" | cut -c1-500 | tail -60
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "warning|error" | sort -u | head; ls -l out/app | head -5; ./out/app/wesimracers.exe --hello; echo "hello: $?"; rm -rf out/app; true

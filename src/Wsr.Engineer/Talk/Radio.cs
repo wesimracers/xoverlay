@@ -197,10 +197,16 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private async Task ShortenAsync()
     {
         _shortening = true;
-        var story = _story;
-        var summary = await _thinker.SummariseAsync(story, _gone.Token);
-        _shortening = false;
-        // Not in the middle of an answer: it would go into the old one.
-        if (_story == story && _question is null) _story = story.Shortened(summary);
+        try
+        {
+            var story = _story;
+            var summary = await _thinker.SummariseAsync(story, _gone.Token);
+            // Not in the middle of an answer: it would go into the old one.
+            if (_story == story && _question is null) _story = story.Shortened(summary);
+        }
+        finally
+        {
+            _shortening = false;
+        }
     }
 }
