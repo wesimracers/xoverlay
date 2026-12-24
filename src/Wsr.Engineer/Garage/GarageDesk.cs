@@ -10,23 +10,25 @@ using Notice = Wsr.Engineer.Talk.Notice;
 namespace Wsr.Engineer.Garage;
 
 /// <summary>
-/// The engineer when the car stands: setup work, and the talk about the race that is over. The director asks it first when the driver says
-/// something or presses a button, and speaks what it has to say like everything else. Belongs to one director, on the race thread.
+/// The engineer when the car stands: setup work, the talk about the race that is over, and the manual of the car. The director asks it first
+/// when the driver says something or presses a button, and speaks what it has to say like everything else. Belongs to one director, on the race thread.
 /// </summary>
 public sealed class GarageDesk
 {
     private readonly SetupTalk _setup;
     private readonly RaceTalk _race;
+    private readonly ManualTalk _manual;
     private readonly GarageLookups _lookups;
 
     /// <param name="manual">The text of a car's manual, empty when there is none. On the worker.</param>
     /// <param name="archive">The sessions that are over. Null: he does not talk about races.</param>
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
-        (_setup, _race) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings));
+        var textOf = manual ?? (static _ => "");
+        (_setup, _race, _manual) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings), new ManualTalk(textOf, settings));
         // One thing at a time: while they test a setup he does not teach how to drive.
-        Notices = [_race, _setup, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];
-        _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, manual ?? (static _ => ""), archive);
+        Notices = [_race, _setup, _manual, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];
+        _lookups = new GarageLookups(lab, cars ?? NoCars.Instance, textOf, _manual.Show, archive);
         Knows = Knowledge.Everything with
         {
             Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],
@@ -46,8 +48,8 @@ public sealed class GarageDesk
 
     internal IReadOnlyList<Notice> Notices { get; }
 
-    /// <summary>What stands on the card beside his words. For the screen of this PC only.</summary>
-    public GarageCard Card => _setup.Card;
+    /// <summary>What stands on the card beside his words, a new one only when something has changed. For the screen of this PC only.</summary>
+    public GarageCard Card => _manual.Card ?? _setup.Card;
 
     /// <summary>The four buttons for tests answer a question of his now, and the lab does not get them. Any thread.</summary>
     public bool TakesButtons => _setup.TakesButtons;
@@ -72,10 +74,19 @@ public sealed class GarageDesk
 
     internal bool Take(GarageWords words, RaceState race, bool canThink)
     {
-        if (words.Any(Says.Manual)) _lookups.AskedForManual = race.Now;
+        if (words.Any(Says.Manual))
+        {
+            _lookups.AskedForManual = race.Now;
+            if (canThink) return false;
+            _manual.Answer(words.Text, race);
+            return true;
+        }
         return _setup.Take(words, race, canThink) || _race.Take(words, race, canThink);
     }
 
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>
     internal bool TakeAnything(RaceState race, bool isForBrain) => _race.TakeAnything(race, isForBrain);
+
+    /// <summary>The text about a session is ready.</summary>
+    public void HasWritten() => _race.HasWritten = true;
 }

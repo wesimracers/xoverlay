@@ -19,8 +19,8 @@ public interface IPastRaces
     /// <summary>The whole record, null until it has been read.</summary>
     SessionRecord? Open(string id);
 
-    /// <summary>What the engineer has written about it, empty when he has not, or when it is still being read.</summary>
-    string SummaryOf(SessionRecord session);
+    /// <summary>What the engineer has written about it, empty when he has not. Null until it has been read.</summary>
+    string? SummaryOf(SessionRecord session);
 
     /// <summary>Who is there right now, null without a game.</summary>
     SessionRecord? Running { get; }
@@ -61,18 +61,19 @@ public sealed class RacesPage : Page
     private string _chosen = "", _sure = "", _number = "", _track = "", _car = "";
     private bool _races = true, _everybody, _allMarks, _waiting;
     private volatile Copy _copy;
+    private readonly SessionWords _words = new();
 
     private enum Copy : byte { None, Running, Ready, Failed }
 
     public override string Title => "Races";
     public override int Icon => Shapes.Trophy;
-    public override double RefreshEvery => _waiting || _copy == Copy.Running ? 0.2 : 2;
+    public override double RefreshEvery => _waiting || _words.Waits || _copy == Copy.Running ? 0.2 : 2;
 
     public override void Draw(Ui ui, IAppModel app)
     {
         var memory = app.Service<IPastRaces>();
         _waiting = false;
-        ui.PageTitle("Races", "Every session you drove, and who was there. All of it stays on this PC.");
+        ui.PageTitle("Races", "Every session you drove, and who was there. The files stay on this PC. An AI only gets the numbers it needs for a summary or a question.");
         foreach (var problem in (string[])[memory.Recording.Problem, memory.Marks.Problem])
             if (problem.Length > 0) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
         if (!app.Settings.Recording.On) ui.Notice("The data of your races is not kept now. Only moments you mark and recordings you start by hand stay here. You can change that under General.", UiTheme.Soft, Shapes.Info);
@@ -128,6 +129,14 @@ public sealed class RacesPage : Page
             var line = ui.Take(ui.Px(28));
             ui.LinkAt(line.X, line.Y, line.Height, "Where the time went", out var asked);
             if (asked) (ui.Kept<AfterRacePage.Wish>().Race, ui.GoTo) = (session.Id, AfterRacePage.Name);
+        }
+        if (_chosen != Now && _words.Has(app, session))
+        {
+            ui.Space(8);
+            ui.Heading2("Your engineer");
+            ui.Space(4);
+            _words.Draw(ui, app, session);
+            ui.Space(6);
         }
         ui.Space(8);
         ui.Heading2(_chosen == Now ? "Who is there" : "Who was there");

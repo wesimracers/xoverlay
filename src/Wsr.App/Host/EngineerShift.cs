@@ -1,3 +1,4 @@
+using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -6,6 +7,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
@@ -19,8 +21,15 @@ internal sealed record EngineerSurroundings
     public required IWorker Worker { get; init; }
     /// <summary>The folder of this Windows user alone: for the notes the driver has spoken for himself, and for the sentences that cannot wait.</summary>
     public required string Folder { get; init; }
-    /// <summary>Knows which setup is a bought one. Null: every setup that is not a fixed one counts as bought.</summary>
-    public ISetupShelf? Shelf { get; init; }
+    /// <summary>Knows which setup is a bought one, plans tests and compares.</summary>
+    public required SetupLab Lab { get; init; }
+    public required ICarLibrary Cars { get; init; }
+    /// <summary>The text of a car's manual, empty when there is none. On the worker.</summary>
+    public required Func<CarOfManual, string> Manual { get; init; }
+    /// <summary>The sessions that are over.</summary>
+    public required IRaceArchive Races { get; init; }
+    /// <summary>Any thread.</summary>
+    public required Func<bool> Drives { get; init; }
     /// <summary>Changes the settings on the thread they belong to, and saves them.</summary>
     public required Action<Action<AppSettings>> Change { get; init; }
     /// <summary>For the other parts of the app. Any thread.</summary>
@@ -38,6 +47,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     private readonly Action<string> _newSession;
     private readonly Radio _radio;
     private readonly PitDesk _pits;
+    private readonly GarageDesk _garage;
     private readonly Director _director;
     private volatile bool _mayTalk, _ended;
     private ITextToSpeech? _mouth;
@@ -48,14 +58,16 @@ internal sealed class EngineerShift : IAsyncDisposable
     private EngineerCard? _said;
     private IReadOnlyList<string>? _proof;
     private PitProposal? _proposal;
+    private GarageCard _beside = GarageCard.Empty;
 
     /// <param name="newSession">Gets a name for every event that begins, always the same for the same one. On the race thread.</param>
     public EngineerShift(EngineerSurroundings with, ISpeaker speaker, IMicrophone microphone, RadioSetup setup, Func<AppSettings> settings, Action<string> newSession)
     {
         (_with, _settings, _newSession) = (with, settings, newSession);
-        _radio = new Radio(speaker, microphone, with.Race, setup);
+        _garage = new GarageDesk(with.Lab, settings, with.Cars, with.Manual, with.Races);
+        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows });
         _pits = new PitDesk(with.Pits, () => with.Race.Clock);
-        _director = new Director(_radio, _pits, settings) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Shelf };
+        _director = new Director(_radio, _pits, settings, _garage) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Lab.Shelf };
         _radio.Direct = _director.Handle;
         _radio.IsForHimself = () => _director.ListensForNote;
         _radio.Noted += (sound, rate) => OnRaceThread(_ => _director.KeepNote(sound, rate));
@@ -102,16 +114,19 @@ internal sealed class EngineerShift : IAsyncDisposable
     /// <summary>Somebody else shall listen, think or speak.</summary>
     public void Use(RadioSetup setup)
     {
-        _radio.Use(setup);
+        _radio.Use(setup with { Knows = _garage.Knows });
         Tell(setup);
     }
+
+    /// <summary>The text about a session is ready. Any thread.</summary>
+    public void HasWritten() => OnRaceThread(_ => _garage.HasWritten());
 
     private void Tell(RadioSetup setup)
     {
         var parts = setup.Parts;
         Take(parts.Mouth.Part);
         var thinks = parts.Quick.Part is not null || parts.Deep.Part is not null;
-        OnRaceThread(_ => (_director.CanThink, _director.StaysHere) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks)));
+        OnRaceThread(_ => (_director.CanThink, _director.StaysHere, _garage.Hears) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks), setup.Line is not null));
     }
 
     /// <summary>Some mouths keep a line open for the next sentence. The one that is not needed any more hangs up.</summary>
@@ -147,7 +162,11 @@ internal sealed class EngineerShift : IAsyncDisposable
                 return true;
             case CommandKind.Talk:
                 if (command.Released) _radio.Up();
-                else _radio.Down();
+                else
+                {
+                    OnRaceThread(_director.BeginsToSpeak);
+                    _radio.Down();
+                }
                 return true;
             case CommandKind.Dismiss:
                 // What waits on the card for a yes or a no is meant first.
@@ -158,6 +177,10 @@ internal sealed class EngineerShift : IAsyncDisposable
                 {
                     if (!_director.Handle(command, race) && command.Kind == CommandKind.QuickAsk) _radio.Tell(race.Live ? "radio.unknown" : "radio.no-game");
                 });
+                return true;
+            // While he asks something about the plan for a test. All other presses are for the setup lab.
+            case CommandKind.NextTestStep or CommandKind.BetterThanBefore or CommandKind.SameAsBefore or CommandKind.WorseThanBefore when _mayTalk && _garage.TakesButtons:
+                OnRaceThread(race => _director.Handle(command, race));
                 return true;
             case CommandKind.Mark:
                 // The recorder and the chat want it too.
@@ -205,11 +228,15 @@ internal sealed class EngineerShift : IAsyncDisposable
 
     private void ShowCard(RaceState race)
     {
-        var (said, proof, proposal) = (_radio.Card, _director.Proof, _pits.State == PitDeskState.Waiting ? _pits.Proposal : null);
-        if (_ended || (ReferenceEquals(said, _said) && ReferenceEquals(proof, _proof) && ReferenceEquals(proposal, _proposal))) return;
-        (_said, _proof, _proposal) = (said, proof, proposal);
+        var (said, proof, proposal, beside) = (_radio.Card, _director.Proof, _pits.State == PitDeskState.Waiting ? _pits.Proposal : null, _garage.Card);
+        if (_ended || (ReferenceEquals(said, _said) && ReferenceEquals(proof, _proof) && ReferenceEquals(proposal, _proposal) && ReferenceEquals(beside, _beside))) return;
+        (_said, _proof, _proposal, _beside) = (said, proof, proposal, beside);
         var look = _settings().Look;
-        _with.Screen.Card = said with { Proof = proof, Proposal = proposal is null ? "" : PitDesk.Describe(proposal.Order, race.Info.PlayerCar.TyreMarks, new Units(look.MetricUnits, look.Celsius)) };
+        _with.Screen.Card = said with
+        {
+            Proof = proof, Proposal = proposal is null ? beside.Proposal : PitDesk.Describe(proposal.Order, race.Info.PlayerCar.TyreMarks, new Units(look.MetricUnits, look.Celsius)),
+            Steps = beside.Steps, Title = beside.Title, Keys = beside.Keys, Passage = beside.Passage,
+        };
     }
 
     private void OnRaceThread(Action<RaceState> work) => _ = _with.Race.AskAsync(race =>

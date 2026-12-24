@@ -5,7 +5,6 @@ using Wsr.Core.Settings;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
-using Notice = Wsr.Engineer.Talk.Notice;
 
 namespace Wsr.Engineer.Garage;
 
@@ -13,10 +12,10 @@ namespace Wsr.Engineer.Garage;
 /// The talk after a race. In the garage he asks "how was it?" first, and tells what the numbers say when the driver has answered, or has asked
 /// himself: the place, where the time went, and the one thing for next time. For whoever has no microphone he tells it without being asked.
 /// </summary>
-internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings) : Notice("debrief")
+internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings) : GarageNotice("debrief")
 {
-    /// <summary>Seconds: until he has got out of the car and the entry of the race is written; and how long his question stays open.</summary>
-    private const double Settled = 12, StaysOpen = 90;
+    /// <summary>Seconds: until he has got out of the car and the entry of the race is written; how long his question stays open; and how long there is something to tell.</summary>
+    private const double Settled = 12, StaysOpen = 90, InPeace = 600;
     /// <summary>Laps. After a crash in the first corner nobody wants to talk about the race.</summary>
     private const int EnoughLaps = 3;
     /// <summary>Minutes in which a brain gets the race that is over beside the picture of now.</summary>
@@ -31,14 +30,14 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
 
     public bool Hears { get; set; }
 
+    /// <summary>The text about a session is ready. He says once where it is: after that the driver knows.</summary>
+    public bool HasWritten { get; set; }
+    private bool _hasToldWhere;
+
     /// <summary>He has asked how it was, and the driver has not answered yet.</summary>
     public bool IsAsking(RaceState race) => race.Now - _askedAt < StaysOpen;
 
-    public override bool InGarage => true;
-    public override bool Counts => false;
-    public override bool AnyWords => false;
     public override double Every => 1;
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
 
     public override void Reset() => (_outSince, _askedAt, _overAt, _nextLook, _asked, _isLooking, _story) = (double.NaN, double.NegativeInfinity, double.NegativeInfinity, 0, false, false, null);
 
@@ -52,6 +51,11 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
             return;
         }
         if (double.IsNaN(_outSince)) _outSince = race.Now;
+        if (HasWritten && !_hasToldWhere && Waits is null && _next.Count == 0 && !IsAsking(race))
+        {
+            _hasToldWhere = true;
+            Say(race, "summary.ready", Empty, InPeace, urgency: 4);
+        }
         if (_asked || archive is null || race.Me < 0 || !race.Session.IsRace || race.Now - _outSince < Settled || race.Frame.Player.InReplay) return;
         if (!IsOver(race) || race.Laps[race.Me].All.Length < EnoughLaps || race.Now < _nextLook) return;
         _nextLook = race.Now + 10;
@@ -108,22 +112,18 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
             _asked = true;
             if (isAsked)
             {
-                if (story is null) Say(race, "debrief.none", Empty);
+                if (story is null) Say(race, "debrief.none", Empty, InPeace);
                 else Tell(story, isOld: !isNow);
             }
             else if (Hears)
             {
                 _askedAt = race.Now;
-                Say(race, "debrief.ask", Empty, urgency: 3);
+                Say(race, "debrief.ask", Empty, InPeace, urgency: 3);
             }
             else Tell(story!, isOld: false);
-            if (Waits is null && _next.TryDequeue(out var first)) Say(race, first.Call, first.Facts);
+            if (Waits is null && _next.TryDequeue(out var first)) Say(race, first.Call, first.Facts, InPeace);
         }, () => _isLooking = false);
     }
-
-    private long _number;
-
-    private void Say(RaceState race, string call, FactSheet facts, int urgency = 1) => Want(race, call, 600, new CallSubject(-1, Event: new RaceEvent { Number = ++_number }) { Facts = facts }, urgency: urgency);
 
     /// <summary>Two or three sentences: more than that he asks for. The gap to the winner only when he has not heard it after the flag.</summary>
     private void Tell(FactSheet story, bool isOld)
@@ -138,7 +138,7 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Fate == Fate.CutOff) _next.Clear();
-        else if (_next.TryDequeue(out var next)) Say(race, next.Call, next.Facts);
+        else if (_next.TryDequeue(out var next)) Say(race, next.Call, next.Facts, InPeace);
     }
 
     /// <summary>For a brain, beside the picture of now: the race that has just ended.</summary>

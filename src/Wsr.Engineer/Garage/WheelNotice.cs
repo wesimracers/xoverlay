@@ -16,8 +16,8 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
     private const float TooLong = 0.3f, Gone = 0.1f;
     /// <summary>Of the last five passes, how often; laps until he says it again, and until he gives up on a corner.</summary>
     private const int Often = 3, Of = 5, LapsBetween = 4, GivesUp = 12;
-    /// <summary>Seconds after the end of the corner in which it is still that corner.</summary>
-    private const float RightAfter = 4;
+    /// <summary>Seconds after the end of the corner in which he begins to look for a quiet place, and until he has found one: a second later comes the next corner, but he still knows which one is meant.</summary>
+    private const float RightAfter = 4, StillFresh = 12;
 
     private readonly Dictionary<int, List<(float Seconds, float Degrees)>> _passes = [];
     /// <summary>The corner he works on, 0 = none, and whether he has told it by now.</summary>
@@ -69,7 +69,7 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
         if (race.Track.CornerBefore(race.Frame.PlayerCar.LapFraction)?.Number != corner || race.Track.SecondsSinceExit is not (>= 0 and < RightAfter) || race.Track.Load > 1) return;
         var facts = new FactSheet(default, sendNames: false).Block("wheel");
         if (_tellsPraise == 0) facts.Add("over", _degrees * (MathF.PI / 180), FactKind.Angle).Where("where", PlaceOfCorner(race, corner));
-        Want(race, _tellsPraise > 0 ? "wheel.better" : "wheel.too-much", RightAfter + 2, new CallSubject(-1, Event: new RaceEvent { Number = corner }) { Facts = facts }, urgency: 3, tries: true);
+        Want(race, _tellsPraise > 0 ? "wheel.better" : "wheel.too-much", StillFresh, new CallSubject(-1, Event: new RaceEvent { Number = corner }) { Facts = facts }, urgency: 3, tries: true);
     }
 
     protected override void Over(RaceState race, Remark remark)

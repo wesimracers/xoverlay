@@ -20,6 +20,9 @@ public interface IRaceArchive
     /// <summary>With everything in them, the newest first, without the one that still goes on.</summary>
     IReadOnlyList<SessionRecord> Newest(int count);
 
+    /// <summary>Its entry stays as it is. After a flag the others still come home, and that changes places and gaps.</summary>
+    bool IsSettled(SessionRecord session);
+
     /// <summary>Its numbers as they stand in the file, null when there are none.</summary>
     string? NumbersOf(SessionRecord session);
 
@@ -80,7 +83,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     public bool Keeps => _keep;
 
     /// <summary>Without the one that is running: it has an entry too, but until the driver has finished only for the case that the PC fails.</summary>
-    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
+    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !IsRunning(session))] : History.All;
     bool IPastRaces.IsComplete => History.IsComplete;
     SessionRecord? IPastRaces.Open(string id) => History.Open(id);
     RecorderStatus IPastRaces.Recording => Recorder.Status;
@@ -302,11 +305,17 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     // ---- the text that somebody has written about a session: beside its numbers, with the same name ----
 
-    private readonly ConcurrentDictionary<string, string> _texts = new();
+    /// <summary>By the id of the session. Null = still being read, empty = there is none.</summary>
+    private readonly ConcurrentDictionary<string, string?> _texts = new();
 
     int IRaceArchive.Version => History.Version;
 
-    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _race is not { Live: true } || _hasResult || !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))];
+    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session))];
+
+    public bool IsSettled(SessionRecord session) => !IsRunning(session) || (_hasResult && _race!.Now - _homeSince > FlagFor);
+
+    /// <summary>The game shows this one.</summary>
+    private bool IsRunning(SessionRecord session) => _race is { Live: true } && session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex);
 
     public string? RecordingOf(SessionRecord session) => session.Recordings.Select(name => Path.Combine(Recorder.Folder, Path.GetFileName(name))).LastOrDefault(File.Exists);
 
@@ -323,17 +332,22 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         }
     }
 
-    /// <summary>What was written about it, empty when nothing was, or when it is still being read. Any thread.</summary>
-    public string SummaryOf(SessionRecord session)
+    public string? SummaryOf(SessionRecord session)
     {
         if (session.Numbers.Count == 0) return "";
-        if (_texts.TryGetValue(session.Id, out var known)) return known;
-        _texts[session.Id] = "";
-        _worker.Run(() =>
+        if (_texts.TryAdd(session.Id, null)) _worker.Run(() =>
         {
-            if (File.Exists(TextFileOf(session))) _texts[session.Id] = File.ReadAllText(TextFileOf(session));
+            var text = "";
+            try
+            {
+                if (File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
+            }
+            finally
+            {
+                _texts.TryUpdate(session.Id, text, null);
+            }
         });
-        return "";
+        return _texts.GetValueOrDefault(session.Id);
     }
 
     public bool HasSummary(SessionRecord session) => session.Numbers.Count > 0 && File.Exists(TextFileOf(session));

@@ -38,7 +38,8 @@ internal sealed partial class SetupTalk
     private int _longer;
     /// <summary>What he would try, for the card of this PC: values of a restricted setup may stand in it.</summary>
     private IReadOnlyList<CardStep> _ideas = [];
-    private IReadOnlyList<string> _manual = [];
+    /// <summary>What the manual of the car changes first, and then.</summary>
+    private string _manual = "";
     private bool _opened, _isPlanning;
 
     /// <summary>What the driver has told outside of a test, and when: in the garage he comes back to it.</summary>
@@ -71,12 +72,11 @@ internal sealed partial class SetupTalk
     }
 
     /// <summary>One of the buttons for tests, or that for "yes", is on the wheel.</summary>
-    private static bool HasButtons(AppSettings settings)
-    {
-        var buttons = settings.Buttons;
-        return buttons.Always.Concat(buttons.Profiles.SelectMany(profile => profile.Mappings)).Any(mapping => mapping.On
-            && AppCommand.Parse(mapping.Action.Command).Kind is CommandKind.Confirm or CommandKind.NextTestStep or CommandKind.BetterThanBefore or CommandKind.WorseThanBefore);
-    }
+    private static bool HasButtons(AppSettings settings) =>
+        Assigned(settings).Overlaps([CommandKind.Confirm, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.WorseThanBefore]);
+
+    private static HashSet<CommandKind> Assigned(AppSettings settings) =>
+        [.. settings.Buttons.Always.Concat(settings.Buttons.Profiles.SelectMany(profile => profile.Mappings)).Where(mapping => mapping.On).Select(mapping => AppCommand.Parse(mapping.Action.Command).Kind)];
 
     /// <summary>Asks for the next thing that is missing. When nothing is, he says what he would do.</summary>
     private void GoOn(RaceState race, bool isNew = false)
@@ -142,7 +142,7 @@ internal sealed partial class SetupTalk
         if (!_plan.Setups && turns is [{ Changes: [var first, ..] }, ..]) facts.Change("change", first).Add("changes", turns.Count, FactKind.Count);
         Ask(race, Asks.Offer, _plan.Setups ? "setup.compare" : "setup.offer", facts);
         _ideas = ideas;
-        _manual = _plan.Setups || _lab.ManualOrder.Count == 0 ? [] : [$"Order of the manual: {string.Join(", ", _lab.ManualOrder.Take(3).Select(id => id.Replace('-', ' ')))}"];
+        _manual = _plan.Setups ? "" : string.Join(", ", _lab.ManualOrder.Take(3).Select(id => id.Replace('-', ' ')));
     }
 
     /// <summary>What a plan tries. Every second run is the way back.</summary>

@@ -165,6 +165,11 @@ public sealed class GarageRaceTests : IDisposable
     {
         Race();
         var writer = new SummaryWriter(_memory, RunAtOnce.Instance);
+        // The others are still coming home: gaps and places are not certain yet.
+        writer.Look(_settings, Nobody, drives: false);
+        Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
+        Run(200);
+        writer = new SummaryWriter(_memory, RunAtOnce.Instance);
         writer.Look(_settings, Nobody, drives: true);
         Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
         writer.Look(_settings, Nobody, drives: false);
@@ -175,7 +180,7 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Contains("Demo Park", ((Wsr.Core.Ui.Pages.IPastRaces)_memory).SummaryOf(session), StringComparison.Ordinal);
         _memory.Erase(session);
         Assert.Empty(Directory.EnumerateFiles(folder));
-        Assert.Empty(_memory.SummaryOf(session));
+        Assert.Equal("", _memory.SummaryOf(session));
     }
 
     [Fact]
@@ -183,6 +188,7 @@ public sealed class GarageRaceTests : IDisposable
     {
         _settings.SetupLab.Summaries = false;
         Race();
+        Run(200);
         new SummaryWriter(_memory, RunAtOnce.Instance).Look(_settings, Nobody, drives: false);
         Assert.False(_memory.HasSummary(_memory.Newest(1)[0]));
     }

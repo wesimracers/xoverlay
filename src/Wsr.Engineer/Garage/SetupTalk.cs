@@ -6,7 +6,6 @@ using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
-using Notice = Wsr.Engineer.Talk.Notice;
 using Verdict = Wsr.Core.Setup.Verdict;
 
 namespace Wsr.Engineer.Garage;
@@ -17,7 +16,7 @@ namespace Wsr.Engineer.Garage;
 /// answered with words or with the buttons for tests, so all of it works without any AI. Belongs to the race thread.
 /// <para>This file: what he says and when. SetupTalk.Plan.cs: the plan. SetupTalk.Answers.cs: what the driver answers.</para>
 /// </summary>
-internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : Notice("setup")
+internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : GarageNotice("setup")
 {
     // Seconds.
     /// <summary>Until he has sat down in the garage; how long a question stays open there; how long he may think about how it felt before he is asked again.</summary>
@@ -45,7 +44,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private enum Told : ushort { Nothing = 0, ToDo = 1, Ready = 2, Also = 4, Wrong = 8, Enough = 0x10, Feeling = 0x20, Where = 0x40, Result = 0x80, End = 0x100, Again = 0x200 }
 
     private readonly Queue<(string Call, FactSheet Facts, int Urgency, double Lasts)> _next = new();
-    private long _number;
 
     // The lab as it was looked at last, and what the race thread knows of him.
     private object? _news;
@@ -87,12 +85,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>His last clicks in the cockpit brought nothing.</summary>
     public bool ClicksDoNotHelp => _lab.ClicksDoNotHelp;
 
-    public override bool InGarage => true;
-    public override bool Counts => false;
-    public override bool AnyWords => false;
     /// <summary>He has begun it himself, or it answers what the driver does.</summary>
     public override bool MayBeSilenced(Remark remark) => remark.Call is "setup.open" or "feel.data";
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
 
     public override void Reset()
     {
@@ -114,7 +108,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
         if (!drives && race.Now - _outSince > Settled) Begin(race);
-        if (Waits is null && _next.TryDequeue(out var next)) Want(race, next.Call, next.Lasts, new CallSubject(-1, Event: new RaceEvent { Number = ++_number }) { Facts = next.Facts }, urgency: next.Urgency);
+        if (Waits is null && _next.TryDequeue(out var next)) Say(race, next.Call, next.Facts, next.Lasts, next.Urgency);
         ShowCard();
     }
 
@@ -361,20 +355,21 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (ReferenceEquals(_shownFor.News, _news) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
         _shownFor = (_news, _asks, _plan.Minutes, _ideas);
         _takesButtons = _asks is Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Something;
+        const CommandKind better = CommandKind.BetterThanBefore, same = CommandKind.SameAsBefore, worse = CommandKind.WorseThanBefore, next = CommandKind.NextTestStep;
         Card = _asks switch
         {
-            Asks.Time => new GarageCard([], "", Minutes(PlannedMinutes), [("Feels better", "Longer"), ("Feels worse", "Shorter")]),
-            Asks.Complaint => new GarageCard([], "", "", [("Feels better", "The front"), ("Feels worse", "The rear"), ("Feels the same", "Nothing special")]),
-            Asks.Where when EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere) is { } either => new GarageCard([], "", "", [("Feels better", either.First), ("Feels worse", either.Second), ("Next test step", "I cannot tell")]),
-            Asks.Origin => new GarageCard([], "", "", [("Feels better", "My own"), ("Feels worse", "Bought"), ("Next test step", "Decide later")]),
-            Asks.Offer => new GarageCard(_ideas, "WORTH TRYING", _plan.Sure is null ? $"Quick test, {Minutes(_plan.Minutes)}" : "", _plan.Sure is null ? [] : [("Feels better", "Quick tests"), ("Feels worse", "One, properly")]) { Proof = _manual },
+            Asks.Time => new GarageCard([], "", Minutes(PlannedMinutes), Keys((better, "Longer"), (worse, "Shorter"))),
+            Asks.Complaint => new GarageCard([], "", "", Keys((better, "The front"), (worse, "The rear"), (same, "Nothing special"))),
+            Asks.Where when EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere) is { } either => new GarageCard([], "", "", Keys((better, either.First), (worse, either.Second), (next, "I cannot tell"))),
+            Asks.Origin => new GarageCard([], "", "", Keys((better, "My own"), (worse, "Bought"), (next, "Decide later"))),
+            Asks.Offer => new GarageCard(_ideas, _manual.Length == 0 ? "WORTH TRYING" : $"WORTH TRYING, by the manual: {_manual}", $"Quick tests, {Minutes(_plan.Minutes)}", _plan.Sure is null ? [] : Keys((worse, "One of them, properly"))),
             Asks.Something => GarageCard.Empty with { Proposal = "Plan a test" },
             _ => _test switch
             {
-                { Phase: TestPhase.Load } => new GarageCard(lab.Steps, "TO DO", "", _lab.OnCar is null ? [("Next test step", "It is on the car")] : []),
-                { Phase: TestPhase.Ask } => new GarageCard([], "", "", [("Feels better", "Better"), ("Feels the same", "The same"), ("Feels worse", "Worse"), ("Next test step", "I cannot tell")]),
-                { Phase: TestPhase.AskWhere, Either: { } either } => new GarageCard([], "", "", [("Feels better", either.First), ("Feels worse", either.Second), ("Next test step", "I cannot tell")]),
-                { Phase: TestPhase.Choose } => new GarageCard([], "", "", [("Feels better", "Keep it"), ("Feels the same", "Once more"), ("Feels worse", "Go back")]),
+                { Phase: TestPhase.Load } => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, "It is on the car")) : []),
+                { Phase: TestPhase.Ask } => new GarageCard([], "", "", Keys((better, "Better"), (same, "The same"), (worse, "Worse"), (next, "I cannot tell"))),
+                { Phase: TestPhase.AskWhere, Either: { } either } => new GarageCard([], "", "", Keys((better, either.First), (worse, either.Second), (next, "I cannot tell"))),
+                { Phase: TestPhase.Choose } => new GarageCard([], "", "", Keys((better, "Keep it"), (same, "Once more"), (worse, "Go back"))),
                 _ => GarageCard.Empty,
             },
         };
@@ -382,15 +377,24 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         static string Minutes(int minutes) => $"{minutes} minutes";
     }
 
+    /// <summary>What his buttons mean now, by their names on the page Buttons. One that he has not put on his wheel would only take room.</summary>
+    private List<(string, string)> Keys(params ReadOnlySpan<(CommandKind Button, string Meaning)> all)
+    {
+        var (assigned, keys) = (Assigned(settings()), new List<(string, string)>(all.Length));
+        foreach (var (button, meaning) in all)
+            if (assigned.Contains(button)) keys.Add((button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" }, meaning));
+        return keys;
+    }
+
     private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas) _shownFor = (new object(), Asks.Nothing, 0, []);
 }
 
 /// <summary>What stands on the engineer's card beside his words while he works on the setup. For the screen of this PC only: the list may hold values of a restricted setup.</summary>
-/// <param name="Title">Of the list.</param>
+/// <param name="Title">Of the list or the passage, empty when the list is something to do.</param>
 /// <param name="Proposal">What "yes" does now.</param>
 /// <param name="Keys">What the buttons for tests mean now, by their names on the page Buttons.</param>
-public sealed record GarageCard(IReadOnlyList<CardStep> Steps, string Title, string Proposal, IReadOnlyList<(string Button, string Meaning)> Keys)
+/// <param name="Passage">From the manual.</param>
+public sealed record GarageCard(IReadOnlyList<CardStep> Steps, string Title, string Proposal, IReadOnlyList<(string Button, string Meaning)> Keys, string Passage = "")
 {
     public static readonly GarageCard Empty = new([], "", "", []);
-    public IReadOnlyList<string> Proof { get; init; } = [];
 }

@@ -23,9 +23,13 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     /// <summary>Four looks a second at a race that is over are enough for gaps, laps and stops.</summary>
     private const double Step = 0.25;
 
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120), KeepsOpen = TimeSpan.FromMinutes(10);
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly SemaphoreSlim _one = new(1);
-    private Opened? _open;
+    private volatile CancellationTokenSource? _stop;
+    private volatile Opened? _open;
+    private long _usedAt;
 
     /// <summary>A race that was read again, with what was said about it so far.</summary>
     private sealed record Opened(SessionRecord Session, FactSheet Facts, string? Numbers, RaceState Race, bool IsRecorded) : IRaceAccess
@@ -44,8 +48,13 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     internal static ToolSpec PartOfIt { get; } = Lookups.Tool(PartName, "A race that is over: its result and where the time went, or its laps, stops and rivals. Not for the race that is running.",
         Lookups.Text("race", "the_last_one, or a part of the name of the track"), Lookups.Choice("about", "", "result", "laps", "stops", "rivals"), ("from_lap", "integer", "Only for laps.", []), ("count", "integer", "1 to 12", []));
 
-    /// <summary>The recording is large, and nobody needs it any more: he drives, or the page is closed.</summary>
-    public void Forget() => _open = null;
+    /// <summary>Call it now and then: a race that was read again is large, and nobody needs it when he drives or has asked nothing for a while. A question that is open ends without an answer when he drives.</summary>
+    public void Tidy(bool drives)
+    {
+        if (drives) _stop?.CancelSoon();
+        else if (_stop is not null || _clock.GetElapsedTime(_usedAt) < KeepsOpen) return;
+        _open = null;
+    }
 
     /// <summary>"How was this race?" from fixed sentences, as something to read. Any thread but that of the race.</summary>
     public string Tell(SessionRecord session, RadioSetup setup)
@@ -56,24 +65,29 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         return string.Join(' ', new[] { "debrief.result", "race.bill", "debrief.next" }.Select(call => phrases.Say(call, facts)?.Text).OfType<string>().Select(text => CardText.Of(text, language)));
     }
 
-    /// <summary>What a brain answers to a question about it, checked like everything he says. Empty when there is nothing the race shows.</summary>
+    /// <summary>What a brain answers to a question about it, checked like everything he says. The race is over, so he may take his time.</summary>
     /// <exception cref="AiException">The services do not work.</exception>
-    public async Task<string> AskAsync(SessionRecord session, string question, RadioSetup setup, CancellationToken stop)
+    /// <exception cref="OperationCanceledException">The driver has begun to drive, or nobody answered.</exception>
+    public async Task<string> AskAsync(SessionRecord session, string question, RadioSetup setup)
     {
-        await _one.WaitAsync(stop).ConfigureAwait(false);
+        await _one.WaitAsync().ConfigureAwait(false);
+        using var stop = new CancellationTokenSource(Patience, _clock);
+        _stop = stop;
         try
         {
-            if (_open is not { } race || race.Session.Id != session.Id) _open = race = await Task.Run(() => Open(session, setup.Rules, stop), stop).ConfigureAwait(false);
+            if (_open is not { } race || race.Session.Id != session.Id) _open = race = await Task.Run(() => Open(session, setup.Rules, stop.Token), stop.Token).ConfigureAwait(false);
             var language = Languages.Parse(setup.Settings.Language);
             var known = race;
-            var knows = new Knowledge((_, _) => Picture(known), race.IsRecorded ? [PartOfIt, .. Lookups.All] : [PartOfIt], (call, state, rules, end) => call.Name == PartName ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true };
+            var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All] : [PartOfIt],
+                (call, state, rules, end) => IsOurs(call) ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true };
             var said = new StringBuilder();
-            var thinker = new Thinker(setup with { Knows = knows }, race, static (_, _) => false, new SpeakingTime(language), _clock);
-            await thinker.AnswerAsync(new Inquiry(race.Story, question, sentence => said.Append(said.Length > 0 ? " " : "").Append(CardText.Of(sentence.Text, language)), static () => { }, static (_, _) => { }, stop)).ConfigureAwait(false);
-            return said.ToString();
+            var thinker = new Thinker(setup with { Knows = knows }, known, static (_, _) => false, new SpeakingTime(language), _clock);
+            await thinker.AnswerAsync(new Inquiry(known.Story, question, sentence => said.Append(said.Length > 0 ? " " : "").Append(CardText.Of(sentence.Text, language)), static () => { }, static (_, _) => { }, stop.Token)).ConfigureAwait(false);
+            return said.Length > 0 ? said.ToString() : new Phrases(language, setup.Settings.Character, new SpeakingTime(language)).Say("radio.unknown", new FactSheet(default, sendNames: false))?.Text ?? "";
         }
         finally
         {
+            (_stop, _usedAt) = (null, _clock.GetTimestamp());
             _one.Release();
         }
     }
@@ -98,6 +112,8 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
                 var race = new RaceState(replay.Knowledge);
                 var frame = new Frame();
                 while (!replay.Feed(race, frame, atMost: TimeSpan.FromMilliseconds(200))) stop.ThrowIfCancellationRequested();
+                // Nobody sits in the car: he has time for a long answer.
+                race.GoSilent();
                 return new Opened(session, facts, numbers, race, IsRecorded: race.Info.Drivers.Count > 0);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)

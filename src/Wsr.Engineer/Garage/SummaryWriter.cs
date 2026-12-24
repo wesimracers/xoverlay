@@ -24,19 +24,24 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     private static readonly string[] Parts = ["good", "time", "trouble", "next", "learned"];
     /// <summary>Sentences in one part, and entries that are looked at.</summary>
     private const int MostInPart = 3, Newest = 5;
-    private static readonly TimeSpan Fresh = TimeSpan.FromDays(1), Patience = TimeSpan.FromSeconds(120), LooksAgain = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Fresh = TimeSpan.FromDays(1), Patience = TimeSpan.FromSeconds(120), LooksAgain = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    /// <summary>Those that could not be written: once is enough.</summary>
+    /// <summary>Those that could not be written: once is enough. Only on the worker.</summary>
     private readonly HashSet<string> _failed = [];
     private CancellationTokenSource? _stop;
-    private int _busy, _seen = -1;
+    private int _busy;
+    /// <summary>The version of the archive he has looked at, and when. Written again as soon as there may be something new.</summary>
+    private volatile int _seen = -1;
     private long _lookedAt;
 
-    /// <summary>A new text is there. On another thread.</summary>
+    /// <summary>A new text is there. On the worker.</summary>
     public event Action<SessionRecord>? Written;
 
-    /// <summary>Call it now and then: it looks for a session of the last day without a text and begins to write. One that was cut off, because he drives again or the app was closed, is written later.</summary>
+    /// <summary>
+    /// Call it now and then: it looks for a session of the last day without a text and begins to write. What was cut off, because he drives
+    /// again or the app was closed, is written later.
+    /// </summary>
     /// <param name="deep">Who writes. Without a part: the fixed sentences.</param>
     public void Look(AppSettings settings, Chosen<IBrain> deep, bool drives)
     {
@@ -46,41 +51,65 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             return;
         }
         var version = archive.Version;
-        if (version == _seen && _clock.GetElapsedTime(_lookedAt) < LooksAgain || Interlocked.Exchange(ref _busy, 1) == 1) return;
+        if ((version == _seen && _clock.GetElapsedTime(_lookedAt) < LooksAgain) || Interlocked.Exchange(ref _busy, 1) == 1) return;
         (_seen, _lookedAt) = (version, _clock.GetTimestamp());
-        var stop = _stop = new CancellationTokenSource(Patience, _clock);
+        var stop = _stop = new CancellationTokenSource();
         worker.Run(() =>
         {
-            var now = _clock.GetUtcNow();
-            var session = archive.Newest(Newest).FirstOrDefault(session => session.Numbers.Count > 0 && now - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && !archive.HasSummary(session));
-            if (session is null || archive.NumbersOf(session) is not { } numbers) _busy = 0;
-            else _ = WriteAsync(session, numbers, settings, deep, stop.Token);
+            var isWriting = false;
+            try
+            {
+                foreach (var session in archive.Newest(Newest).Where(IsWanted))
+                {
+                    if (archive.NumbersOf(session) is not { } numbers) continue;
+                    isWriting = true;
+                    _ = WriteAsync(session, numbers, settings, deep, stop.Token);
+                    return;
+                }
+            }
+            finally
+            {
+                if (!isWriting) _busy = 0;
+            }
         });
     }
 
+    private bool IsWanted(SessionRecord session) =>
+        session.Numbers.Count > 0 && _clock.GetUtcNow() - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && archive.IsSettled(session) && !archive.HasSummary(session);
+
     private async Task WriteAsync(SessionRecord session, string numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
     {
+        string? text = null;
+        Exception? fault = null;
         try
         {
-            var text = await TextAsync(session, numbers, settings, deep, stop).ConfigureAwait(false);
-            worker.Run(() =>
-            {
-                archive.KeepSummary(session, text);
-                // Perhaps there is another one.
-                (_busy, _seen) = (0, -1);
-                Written?.Invoke(session);
-            });
+            text = await TextAsync(session, numbers, settings, deep, stop).ConfigureAwait(false);
         }
         catch (Exception error)
         {
-            // He drives again: later.
-            if (error is not OperationCanceledException) Log.Error("summary of a session", error);
-            worker.Run(() =>
-            {
-                if (error is not OperationCanceledException) _failed.Add(session.Id);
-                (_busy, _seen) = (0, -1);
-            });
+            fault = error;
         }
+        worker.Run(() =>
+        {
+            try
+            {
+                if (text is not null) archive.KeepSummary(session, text);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                fault = error;
+            }
+            // When he drives again it is tried once more later.
+            if (fault is not (null or OperationCanceledException))
+            {
+                Log.Error("summary of a session", fault);
+                _failed.Add(session.Id);
+            }
+            // Perhaps there is another one without a text.
+            if (fault is null) _seen = -1;
+            _busy = 0;
+            if (fault is null) Written?.Invoke(session);
+        });
     }
 
     /// <summary>The whole text, ready for the file.</summary>
@@ -90,7 +119,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         var facts = RaceStory.Of(session, numbers, new Units(settings.Look.MetricUnits, settings.Look.Celsius));
         var tests = TestsOf(session);
         var parts = Parts.ToDictionary(part => part, _ => new List<string>());
-        if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, language, parts, stop).ConfigureAwait(false);
+        if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, language, parts, _clock, stop).ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
         var phrases = new Phrases(language, settings.Engineer.Character, new SpeakingTime(language));
         foreach (var part in Parts)
@@ -173,19 +202,22 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     // ---- with one ----
 
     /// <summary>Every sentence that rests on the facts goes into its part. What is wrong is left out: nobody is waiting, and the fixed sentences fill the gap.</summary>
-    private static async Task AskAsync(Chosen<IBrain> deep, SessionRecord session, FactSheet facts, IReadOnlyList<FactSheet> tests, EngineerSettings settings, Language language, Dictionary<string, List<string>> parts, CancellationToken stop)
+    private static async Task AskAsync(Chosen<IBrain> deep, SessionRecord session, FactSheet facts, IReadOnlyList<FactSheet> tests, EngineerSettings settings, Language language, Dictionary<string, List<string>> parts, TimeProvider clock, CancellationToken stop)
     {
         foreach (var (number, test) in tests.Index())
             foreach (var fact in test.Facts) facts.Take(fact with { Path = $"test_{number + 1}{fact.Path[4..]}" });
         var written = new StringBuilder();
+        using var patience = new CancellationTokenSource(Patience, clock);
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, patience.Token);
         try
         {
-            await foreach (var news in deep.Part!.RunAsync(new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false), stop).ConfigureAwait(false))
+            await foreach (var news in deep.Part!.RunAsync(new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false), end.Token).ConfigureAwait(false))
                 if (news is BrainText { Delta: var words }) written.Append(words);
         }
-        catch (AiException)
+        catch (Exception error) when (error is AiException || (error is OperationCanceledException && !stop.IsCancellationRequested))
         {
-            // The limit is reached, or nobody is there: what has come is checked like everything else.
+            // The limit is reached, or nobody answers. What has come is checked like everything else, up to its last whole sentence.
+            written.Length = written.ToString().LastIndexOfAny(['.', '!', '?']) + 1;
         }
         var part = "";
         foreach (var line in written.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

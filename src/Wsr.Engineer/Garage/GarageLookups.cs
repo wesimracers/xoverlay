@@ -8,6 +8,8 @@ using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+using Measure = Wsr.Core.Setup.Measure;
 
 namespace Wsr.Engineer.Garage;
 
@@ -15,7 +17,8 @@ namespace Wsr.Engineer.Garage;
 /// What a brain gets to know about the setup, a running test and the manual. The lab has put away everything of a restricted setup before it
 /// comes here. The text of a manual leaves this PC only when the driver has asked what the manual says.
 /// </summary>
-internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual, IRaceArchive? archive)
+/// <param name="show">Puts the passage that was found on the driver's screen.</param>
+internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfManual, string> manual, Action<ManualSection> show, IRaceArchive? archive)
 {
     private const string SetupName = "get_setup", ManualName = "read_manual";
     private const int MostResults = 6, MostIdeas = 5, MostFelt = 6, LongestSection = 1400;
@@ -41,9 +44,9 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         PastRaceTalk.PartOfIt,
     ];
 
-    public static Feeling FeelingOf(string name) => Array.Find(Complaints, one => one.Name == Plain(name)).Feeling is var feeling && Array.Exists(Complaints, one => one.Name == Plain(name)) ? feeling : Feeling.Good;
+    public static Feeling FeelingOf(string name) => Array.Find(Complaints, one => one.Name == Plain(name)) is { Name: not null } known ? known.Feeling : Feeling.Good;
 
-    public static FeelingPhase PhaseOf(string name) => Array.Find(Phases, one => one.Name == Plain(name)) is { Name.Length: > 0 } known ? known.Phase : FeelingPhase.Everywhere;
+    public static FeelingPhase PhaseOf(string name) => Array.Find(Phases, one => one.Name == Plain(name)) is { Name: not null } known ? known.Phase : FeelingPhase.Everywhere;
 
     public static IEnumerable<string> FeelingNames => Complaints.Select(one => one.Name);
     public static IEnumerable<string> PhaseNames => Phases.Select(one => one.Name);
@@ -183,13 +186,14 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             sheet.Word("text", "there is no manual for this car");
             return;
         }
-        var found = ManualText.Find(text, about);
+        // The brain translates what he has asked for.
+        var found = ManualTalk.Passages(text, about, Language.English);
         if (found.Count == 0) sheet.Word("text", "the manual says nothing about that");
+        else if (!ManualTalk.IsAboutPressure(found[0])) show(found[0]);
         foreach (var (number, section) in found.Index())
         {
             sheet.Block(number == 0 ? "manual" : $"manual_{number + 1}").Add("page", section.Page, FactKind.Count).Read("title", section.Title, 60);
-            // Nobody here gives advice on tyre pressures, not even with the words of the manual.
-            if (section.Title.Contains("PRESSURE", StringComparison.OrdinalIgnoreCase)) sheet.Word("text", "about tyre pressures: only tell him the page");
+            if (ManualTalk.IsAboutPressure(section)) sheet.Word("text", "about tyre pressures: only tell him the page");
             else Section(sheet, section, number == 0 ? "manual" : $"manual_{number + 1}");
         }
     }

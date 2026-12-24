@@ -13,10 +13,12 @@ public sealed class GarageWheelTests
     private static GarageStage Practice(Func<int, bool> does, SessionKind kind = SessionKind.Practice)
     {
         var stage = new GarageStage(GarageSetups.Gt3(), kind: kind, set: settings => settings.Engineer.TalkLevel = Wsr.Core.Settings.TalkLevel.Normal);
+        IReadOnlyList<CornerPass> planted = [];
         stage.Modules = race =>
         {
-            if (race.Driving.LastPasses.Count == 0 || !float.IsNaN(race.Driving.LastPasses[0].FrontOverSlip)) return;
-            Planted.Set(race.Driving, nameof(DrivingAnalysis.LastPasses), (IReadOnlyList<CornerPass>)[.. race.Driving.LastPasses.Select(pass => pass.Corner == Hairpin && does(pass.Lap) ? pass with { FrontOverSlip = 0.6f, FrontOverAngle = 3 } : pass with { FrontOverSlip = 0 })]);
+            if (race.Driving.LastPasses.Count == 0 || ReferenceEquals(race.Driving.LastPasses, planted)) return;
+            planted = [.. race.Driving.LastPasses.Select(pass => pass.Corner == Hairpin && does(pass.Lap) ? pass with { FrontOverSlip = 0.6f, FrontOverAngle = 3 } : pass with { FrontOverSlip = 0 })];
+            Planted.Set(race.Driving, nameof(DrivingAnalysis.LastPasses), planted);
         };
         stage.GoOut();
         return stage;

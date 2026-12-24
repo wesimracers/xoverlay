@@ -93,7 +93,7 @@ internal static class Rules
             - So never write a number yourself, neither in digits nor in words, and no unit behind the brackets. Places on the track are values too: {"{corner_1.where}"} becomes "in turn five".
 
             Truth
-            - Only what stands in the data. "corner_1" is where he usually loses most against his own best laps. "bill" is the time between him and the car named there: "most" made most of it, "back" worked against it. It says where the time went, never why.
+            - Only what stands in the data. "corner_1" is where he usually loses most against his own best laps. "bill" is the time to the winner of his class, or to the second when he has won, and where he lost most of it; the block with the car's number has every line. It says where the time went, never why.
             - Do not calculate, estimate or guess. No advice about tyre pressures. Never flattery.
             """;
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
+using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -50,6 +51,8 @@ internal sealed class GarageStage
     {
         Values = setup;
         Settings.Engineer.On = true;
+        foreach (var command in new[] { CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore, CommandKind.Confirm })
+            Settings.Buttons.Always.Add(new Mapping { Input = $"Joy:wheel:{command}", Action = new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(command).ToString() } });
         set?.Invoke(Settings);
         Shelf = shelf ?? new GarageShelf();
         Lab = new SetupLab(Shelf, cars ?? NoCars.Instance, RunAtOnce.Instance, _clock);
@@ -211,7 +214,7 @@ internal sealed class GarageStage
     private SetupSheet Sheet(Sim sim, string car)
     {
         var sheet = new SetupSheet(car, "evening", _updates, new Dictionary<string, string>(Values));
-        return sim != Sim.LeMansUltimate ? sheet : sheet;
+        return sheet;
     }
 
     /// <summary>What the driver says into the button, as a recogniser writes it. True when the engineer took it without a brain.</summary>

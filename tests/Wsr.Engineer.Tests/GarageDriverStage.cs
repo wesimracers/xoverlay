@@ -82,11 +82,10 @@ internal sealed class GarageDriver(GarageStage stage)
         var text = new StringBuilder();
         if (card.Steps.Count > 0)
         {
-            text.Append($"{card.Title}: ").AppendJoin("; ", card.Steps.Select(step => $"{(step.Done == true ? "[x]" : "[ ]")} {step.Text}{(step.From.Length > 0 ? $" {step.From} ->" : "")} {step.To}"));
+            text.Append($"{(card.Title.Length > 0 ? card.Title : "TO DO")}: ").AppendJoin("; ", card.Steps.Select(step => $"{(step.Done == true ? "[x]" : "[ ]")} {step.Text}{(step.From.Length > 0 ? $" {step.From} ->" : "")} {step.To}"));
         }
         if (card.Proposal.Length > 0) text.Append($" | yes = {card.Proposal}");
         if (card.Keys.Count > 0 && ByButtons) text.Append(" | ").AppendJoin(", ", card.Keys.Select(key => $"{key.Button} = {key.Meaning}"));
-        foreach (var line in card.Proof) text.Append($" | {line}");
         if (text.ToString() == _card) return;
         _card = text.ToString();
         if (_card.Length > 0) Note($"            [card] {_card}");
