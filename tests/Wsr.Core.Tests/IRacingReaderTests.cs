@@ -54,12 +54,10 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        foreach (var overlay in AllOverlays.Create())
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
-            // These are empty as long as there is nothing to say.
-            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
+            Assert.True(read.Count > 3);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
