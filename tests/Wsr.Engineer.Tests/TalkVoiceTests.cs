@@ -115,6 +115,8 @@ public sealed class TalkVoiceTests
 
             // The next evening everything is there already.
             var next = new TalkStage(prepare: stage => stage.Store = new ClipStore(folder, RunAtOnce.Instance));
+            // The sound of a text carries its number.
+            next.Texts.AddRange(stage.Texts);
             next.Radio.InCar = true;
             Rest(next, 2);
             Go(next);
