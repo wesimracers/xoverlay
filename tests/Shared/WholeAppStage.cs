@@ -206,7 +206,7 @@ internal sealed class StandInPhones : IStreamPages
     public bool? CoverNow => false;
     public string PhoneAddress => "http://192.168.178.20:8765/wall/k7qm2xh9pd";
     public string DoorAddress => "http://192.168.178.20:8765/door/w3rt9kcvhb";
-    public string DoorSays => "RACING. Free at about 21:48. Short break in 9 min.";
+    public IReadOnlyList<string> DoorSays => ["RACING", "Free at about 15:05 tomorrow", "Short break in 118 min"];
     public void NewPhoneCode() { }
     public void NewDoorCode() { }
     public void TestCover() { }

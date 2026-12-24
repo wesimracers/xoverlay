@@ -45,7 +45,7 @@ public sealed class WebPages
     private readonly GarageGuard _guard = new();
     private readonly DoorSign _door = new();
     private volatile StreamSettings _settings = new();
-    private volatile string _doorSays = "";
+    private volatile IReadOnlyList<string> _doorSays = [];
     private double _doorAsked = double.NegativeInfinity;
     private FontSet? _fonts;
     private OverlayContext? _example;
@@ -67,10 +67,10 @@ public sealed class WebPages
     }
 
     /// <summary>Pages open right now.</summary>
-    public int Open => Volatile.Read(ref _open) + (DoorSays.Length > 0 ? 1 : 0);
+    public int Open => Volatile.Read(ref _open) + (DoorSays.Count > 0 ? 1 : 0);
 
     /// <summary>What the sign on the door says at the moment. Empty = no phone shows it.</summary>
-    public string DoorSays => _clock() - Volatile.Read(ref _doorAsked) < SignIsGone ? _doorSays : "";
+    public IReadOnlyList<string> DoorSays => _clock() - Volatile.Read(ref _doorAsked) < SignIsGone ? _doorSays : [];
 
     /// <summary>What viewers see at the moment: true = the cover, false = the game, null = no page with the cover is open. For the settings page.</summary>
     public bool? CoverNow => Volatile.Read(ref _coversOpen) == 0 ? null : Volatile.Read(ref _covered);
@@ -158,7 +158,7 @@ public sealed class WebPages
             var words = await saying.Task.WaitAsync(TimeSpan.FromSeconds(5), stop).ConfigureAwait(false);
             // Only our own words, so nothing in them has to be escaped.
             await stream.WriteAsync(Encoding.UTF8.GetBytes($$"""{"page":"{{_doorPage.Version}}","words":["{{string.Join("\",\"", words)}}"]}"""), stop).ConfigureAwait(false);
-            _doorSays = $"{string.Join(". ", words)}.";
+            _doorSays = words;
             Volatile.Write(ref _doorAsked, _clock());
         }
         catch (TimeoutException)

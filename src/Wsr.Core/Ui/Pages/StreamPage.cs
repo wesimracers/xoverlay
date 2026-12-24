@@ -20,8 +20,8 @@ public interface IStreamPages
     /// <summary>The address for the phone on the door, with a code of its own. Empty while the sign is off or cannot be reached.</summary>
     string DoorAddress { get; }
 
-    /// <summary>What it says there: "RACING. Free at about 21:48. Short break in 9 min." Empty = no phone shows it.</summary>
-    string DoorSays { get; }
+    /// <summary>What it says there: "RACING", "Free at about 21:48", "Short break in 9 min". Empty = no phone shows it.</summary>
+    IReadOnlyList<string> DoorSays { get; }
 
     /// <summary>Phones with the old one see nothing any more.</summary>
     void NewPhoneCode();
@@ -146,8 +146,9 @@ public sealed class StreamPage : Page
         if (ui.Toggle("Door sign", ref stream.Door, "An old phone on your door tells everybody at home whether you are racing, and when you are free. No names, no race data.")) app.Save();
         if (!stream.Door) return;
         DrawCode(ui, pages.DoorAddress, pages.NewDoorCode);
-        var (words, color) = pages.DoorSays is { Length: > 0 } says ? (says, UiTheme.Good) : ("No phone shows it", UiTheme.Warn);
-        ui.Value("Right now", words, color);
+        var says = pages.DoorSays;
+        if (says.Count == 0) ui.Value("Right now", "No phone shows it", UiTheme.Warn);
+        else ui.Value("Right now", says[0], UiTheme.Good, string.Join(' ', says.Skip(1).Select(line => $"{line}.")));
     }
 
     /// <summary>The QR code, and beside it what to do with it. Nothing while there is no address.</summary>

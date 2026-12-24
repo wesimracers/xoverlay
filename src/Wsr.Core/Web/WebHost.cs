@@ -52,7 +52,7 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
 
     public string DoorAddress => _doorAddress;
 
-    public string DoorSays => _pages?.DoorSays ?? "";
+    public IReadOnlyList<string> DoorSays => _pages?.DoorSays ?? [];
 
     public bool? CoverNow => _pages?.CoverNow;
 

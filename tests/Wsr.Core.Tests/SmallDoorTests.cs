@@ -111,10 +111,10 @@ public sealed class SmallDoorTests
     public async Task The_phone_gets_nothing_but_the_words_of_the_sign()
     {
         using var stage = new WebStage(new StreamSettings { Door = true }, WebStage.Race()) { DoorCode = "w3rt9" };
-        Assert.Equal("", stage.Pages.DoorSays);
+        Assert.Empty(stage.Pages.DoorSays);
         var letter = await Letter(stage);
         Assert.Matches("""^\{"page":"[0-9a-f]{12}","words":\["RACING"(,"Free at about \d\d:\d\d")?(,"Short break (now|in \d+ min)")?\]\}$""", letter);
-        Assert.StartsWith("RACING.", stage.Pages.DoorSays, StringComparison.Ordinal);
+        Assert.Equal("RACING", stage.Pages.DoorSays[0]);
         Assert.Equal(1, stage.Pages.Open);
         var page = Encoding.UTF8.GetString(stage.Ask("/door/w3rt9", Home).Body.Span);
         for (var car = 0; car < Frame.MaxCars; car++)

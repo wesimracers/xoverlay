@@ -90,7 +90,7 @@ public sealed class WebStreamPageTests
         public bool? CoverNow => null;
         public string PhoneAddress => "http://192.168.178.120:9000/wall/k7qm2xh9pd";
         public string DoorAddress => "http://192.168.178.120:9000/door/w3rt9kcvhb";
-        public string DoorSays => "RACING. Free at about 21:48. Short break in 9 min.";
+        public IReadOnlyList<string> DoorSays => ["RACING", "Free at about 21:48", "Short break in 9 min"];
         public double Clock => 0;
 
         public IEnumerable<string> Offered => Texts.Where(text => text.StartsWith('+'));
