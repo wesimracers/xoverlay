@@ -12,25 +12,32 @@ public sealed class SectionNotes
     private const int Sections = 20, FewestLaps = 4;
     /// <summary>Seconds. By then most cars have three new laps.</summary>
     private const double Every = 240;
-    private readonly Dictionary<int, (float[] Lost, int Looks)> _cars = [];
+    private static readonly (float[] Lost, int Looks, int Laps) Nobody = ([], 0, 0);
+    private readonly Dictionary<int, (float[] Lost, int Looks, int Laps)> _cars = [];
     private double _next;
-    private int _epoch = -1;
+    private int _epoch = -1, _laps;
 
     public void Follow(RaceState race)
     {
         if (race.Epoch != _epoch)
         {
             _cars.Clear();
-            (_epoch, _next) = (race.Epoch, 0);
+            (_epoch, _next, _laps) = (race.Epoch, 0, FewestLaps - 1);
         }
-        if (race.Now < _next || race.Me < 0 || !race.Session.Racing || race.Session.Neutralised || race.Laps[race.Me].All.Length < FewestLaps || race.Info.Driver(race.Me) is not { } driver) return;
-        _next = race.Now + Every;
+        if (race.Now < _next || race.Me < 0 || race.Session is not { IsRace: true, Racing: true, Neutralised: false } || race.Info.Driver(race.Me) is not { } driver) return;
+        // Only new laps of both count. Who has gone home would else be compared with everything that came after him.
+        var mine = race.Laps[race.Me].All.Length;
+        if (mine <= _laps) return;
+        (_next, _laps) = (race.Now + Every, mine);
         foreach (var other in race.Info.Drivers)
         {
-            if (other is null || other.ClassId != driver.ClassId || other.CarIndex == race.Me || Between(race, race.Me, other.CarIndex) is not { Length: > 0 } lost) continue;
-            var known = _cars.GetValueOrDefault(other.CarIndex, ([], 0));
+            if (other is null || other.ClassId != driver.ClassId || other.CarIndex == race.Me) continue;
+            var (known, laps) = (_cars.GetValueOrDefault(other.CarIndex, Nobody), race.Laps[other.CarIndex].All.Length);
+            // Somebody else has this index now.
+            if (laps < known.Laps && _cars.Remove(other.CarIndex)) known = Nobody;
+            if (laps == known.Laps || Between(race, race.Me, other.CarIndex) is not { Length: > 0 } lost) continue;
             for (var i = 0; i < known.Lost.Length; i++) lost[i] += known.Lost[i];
-            _cars[other.CarIndex] = (lost, known.Looks + 1);
+            _cars[other.CarIndex] = (lost, known.Looks + 1, laps);
         }
     }
 

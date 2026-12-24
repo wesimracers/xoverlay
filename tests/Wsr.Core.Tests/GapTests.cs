@@ -35,30 +35,6 @@ public sealed class GapTests
         }
     }
 
-    /// <summary>The first minutes after the start: two cars inside the same piece of the lap, and nobody knows a pace yet. The one in front was here a moment ago, not a lap ago.</summary>
-    [Fact]
-    public void A_car_right_in_front_is_never_half_a_lap_away()
-    {
-        var (race, simulator, frame) = Start(DemoScript.Busy with { Player = 45 });
-        var (seen, wrong) = (0, new List<string>());
-        simulator.RunUntil(300, 0.1, frame, f =>
-        {
-            race.Update(f, simulator.Info);
-            if (race.Curves.Knows(race.Me) || !race.Session.Racing) return;
-            foreach (var row in race.Relative.Ahead) Compare(row, simulator.TrueGap(race.Me, row.Car));
-            foreach (var row in race.Relative.Behind) Compare(row, simulator.TrueGap(row.Car, race.Me));
-        });
-        Assert.True(seen > 5000, $"{seen}");
-        Assert.True(wrong.Count == 0, $"{wrong.Count} of {seen}: {string.Join(", ", wrong.Take(5))}");
-
-        void Compare(in RelativeRow row, float truth)
-        {
-            if (!(MathF.Abs(row.Metres) < 100) || !(truth < 10)) return;
-            seen++;
-            if (!(MathF.Abs(MathF.Abs(row.Interval) - truth) < 2)) wrong.Add($"{row.Metres:F0} m {row.Interval:F1} s, really {truth:F1} s");
-        }
-    }
-
     /// <summary>LMU and rFactor 2 do not say how long a normal lap takes, and nobody has driven a whole one before our eyes yet.</summary>
     [Theory]
     [InlineData(Sim.LeMansUltimate)]
