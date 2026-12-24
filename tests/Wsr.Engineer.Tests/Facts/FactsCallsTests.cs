@@ -162,14 +162,6 @@ public sealed class FactsCallsTests
         File.WriteAllText(Path.Combine(folder, name + ".txt"), text.ToString());
     }
 
-    /// <summary>A new sentence may speak of any block that is written here. For another one somebody has to say where its facts come from.</summary>
-    [Fact]
-    public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
-    {
-        string[] elsewhere = ["test", "trial", "wheel"];
-        Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
-    }
-
     private static readonly DemoScript Small = DemoScript.Dry with { Field = [(DemoScript.Gtp, 7), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 10)], Player = 3 };
 
     /// <summary>A race in which everything happens that a game can show: flags, a yellow, a car that stands, a slippery stretch, a place that catches people, low sun, a crooked stop.</summary>

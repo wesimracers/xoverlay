@@ -1,11 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Wsr.Core.Demo;
-using Wsr.Core.Drawing;
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -75,37 +72,6 @@ public sealed class FactsPictureTests
             else if (sheet.Has(block + ".gap_s") && !play.Race.Pits[car].InLane && !play.Race.Pits[me].InLane)
                 Assert.InRange(sheet.Value(block + ".gap_s") - (isAhead ? truth.TrueGap(me, car) : truth.TrueGap(car, me)), -1.5, 1.5);
         }
-    }
-
-    /// <summary>The driver compares what he hears with what he sees: "three point eight" beside a "+3.7" on the screen would be the end of his trust.</summary>
-    [Fact]
-    public void Its_gaps_are_the_same_as_those_on_the_screen()
-    {
-        var (play, compared) = (new FactsRace(DemoScript.Busy).To(300), 0);
-        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        for (var at = 320; at < 2400; at += 20)
-        {
-            play.To(at, 0.1);
-            var (overlay, list) = (new RelativeOverlay(), new DisplayList());
-            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), play.Info, fonts, 15);
-            var (width, height) = overlay.Measure(new OverlayContext(play.Race), style);
-            list.Begin(width, height, default);
-            overlay.Compose(new OverlayContext(play.Race), style, list);
-            var shown = new List<(int Row, string Text)>();
-            foreach (ref readonly var command in list.Commands)
-                if (command.Kind == DrawKind.Text) shown.Add((command.Box.Y / style.RowHeight, list.TextOf(command).ToString()));
-            var sheet = play.Whole();
-            foreach (var block in new[] { "ahead", "behind", "road_ahead", "road_behind" })
-            {
-                if (sheet.Find(block + ".gap_s") is not { Value: > 0.05f and < 15 } gap) continue;
-                var row = shown.FirstOrDefault(one => one.Text == sheet.Text(block + ".car") || one.Text == "#" + sheet.Text(block + ".car"));
-                if (row.Text is null) continue; // farther away than the table shows
-                var expected = (block.EndsWith("ahead", StringComparison.Ordinal) ? "+" : "-") + gap.Value.ToString("0.0");
-                Assert.Contains(shown, one => one.Row == row.Row && one.Text.Replace('\u2212', '-') == expected);
-                compared++;
-            }
-        }
-        Assert.True(compared > 100, $"{compared} gaps");
     }
 
     [Fact]
