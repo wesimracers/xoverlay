@@ -255,6 +255,8 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Hears("box this");
         await CatchesUp(seconds);
         await _line.Hears(" lap");
+        // Our clock is not real: without this it could run on before the word has arrived.
+        while ((await Next<LiveHeard>()).Text != "box this lap") { }
         await Pass(1);
         Assert.Equal("box this lap", (await Next<LiveQuestion>()).Text);
     }
