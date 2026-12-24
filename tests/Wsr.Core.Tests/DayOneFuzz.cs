@@ -41,8 +41,8 @@ public sealed class DayOneFuzz(ITestOutputHelper output)
         output.WriteLine($"{good} good, {bad.Count} bad");
         foreach (var line in Wide.Say()) output.WriteLine(line);
         foreach (var (line, count) in notes.OrderByDescending(pair => pair.Value)) output.WriteLine($"  {count} x {line}");
+        foreach (var line in details.Where(line => !line.Contains("laps  \n")).Take(12)) output.WriteLine(line);
         foreach (var line in bad.Take(40)) output.WriteLine(line);
-        foreach (var line in details.Take(24)) output.WriteLine(line);
         Assert.Empty(bad);
 
         static string Bare(string line) => string.Concat(line.Select(letter => char.IsDigit(letter) ? '#' : letter)).Replace("##", "#").Replace("##", "#");

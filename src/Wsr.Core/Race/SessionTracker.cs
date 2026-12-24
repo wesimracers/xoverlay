@@ -32,6 +32,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public bool SawStart => !_late && !double.IsNaN(GreenAt);
     /// <summary>Session time at which the winner of the race finished, NaN before. Whoever crosses the line after him has finished too, see <see cref="CarLaps.Finished"/>.</summary>
     public double WonAt { get; private set; } = double.NaN;
+    /// <summary>Laps of the winner when he finished while nobody looked: whoever has as many has finished too. -1 otherwise, then <see cref="WonAt"/> is exact.</summary>
+    internal int WonLaps { get; private set; } = -1;
     /// <summary>Full length of the session in seconds, NaN when it is limited by laps only.</summary>
     public double TimeLimit { get; private set; } = double.NaN;
     /// <summary>Seconds right before this frame that nobody has seen: the app was started again, or the game stood still for a while. 0 in all other frames.</summary>
@@ -42,7 +44,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         (_settledAt, _seenAt) = (Race.Now + RaceState.SettleSeconds, double.NaN);
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
-        (_neutral, _leader, Away) = (default, -1, 0);
+        (_neutral, _leader, Away, WonLaps) = (default, -1, 0, -1);
         _watching = _late = _greenTold = _lastLapTold = _endTold = false;
     }
 
@@ -141,7 +143,11 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     private double LineOf(int car)
     {
         if (Race.Passed(car, 0, out var at)) return at;
-        if (Away > 0) return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
+        if (Away > 0)
+        {
+            WonLaps = Frame.Cars[car].LapsCompleted;
+            return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
+        }
         var since = Race.Laps[car].RunningSince;
         return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }
