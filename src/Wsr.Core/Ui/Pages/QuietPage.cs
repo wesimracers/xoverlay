@@ -8,8 +8,7 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What may disturb a race, what disturbed the last one, and how to stop it where it starts.</summary>
 public sealed class QuietPage : Page
 {
-    /// <summary>These are always there, so nobody has to see them in the list.</summary>
-    private static readonly string[] Ours = ["iRacingSim64DX11", "Le Mans Ultimate", "rFactor2"];
+    private string _newApp = "";
 
     public override string Title => "Quiet";
     public override int Icon => Shapes.Shield;
@@ -18,24 +17,22 @@ public sealed class QuietPage : Page
     public override void Draw(Ui ui, IAppModel app)
     {
         var settings = app.Settings.Shield;
-        const string help = "Other programs stay away while the game is in front. Everything goes back to its place when you stop.";
-        var changed = ui.PageSwitch("Quiet while racing", "Keep other programs quiet", ref settings.On, help);
-        ui.Paragraph(help, UiTheme.Soft);
-        ui.Space();
-        if (settings.On)
+        ui.PageTitle("Quiet while racing", "Other programs stay away while the game is in front. Everything goes back to its place when you stop.");
+        var changed = false;
+        using (ui.Card())
         {
-            using (ui.Card())
+            changed |= ui.Toggle("Keep other programs quiet", ref settings.On);
+            if (settings.On)
             {
                 var screens = app.Service<IDesktop>().Screens;
                 changed |= ui.Toggle("Take pop-up windows away", ref settings.CatchPopups, screens.Count > 1 ? "" : "Hides them until you stop.");
                 if (settings.CatchPopups && screens.Count > 1) changed |= DrawTarget(ui, settings, screens);
                 changed |= ui.Toggle("Give the keyboard back to the game", ref settings.ReturnFocus, "When another program takes it without your doing.");
                 changed |= ui.Toggle("Nobody may come to the front", ref settings.BlockAll, "Not even the programs you allowed below.");
-                changed |= DrawGames(ui, settings);
             }
-            DrawInterruptions(ui, app, settings, ref changed);
-            DrawAllowed(ui, settings, ref changed);
         }
+        DrawInterruptions(ui, app, settings, ref changed);
+        DrawAllowed(ui, settings, ref changed);
         using (ui.Card("What stays as it is"))
         {
             ui.Paragraph("Questions of Windows about security, passwords and administrator rights are never suppressed. If one appears during a race, the list above says so, and what usually causes it.");
@@ -43,19 +40,6 @@ public sealed class QuietPage : Page
             if (ui.Button("Open notification settings")) ui.Host.OpenLink("ms-settings:notifications");
         }
         if (changed) app.Save(ui.SameStep);
-    }
-
-    /// <summary>Quiet works for games too that this app has no overlays for.</summary>
-    private static bool DrawGames(Ui ui, ShieldSettings settings)
-    {
-        if (!ui.More("Other games")) return false;
-        var changed = false;
-        foreach (var game in settings.Games.Where(game => !Ours.Contains(game, StringComparer.OrdinalIgnoreCase)).ToArray())
-            if (ui.RowRemove(game switch { "acs" => "Assetto Corsa", "acs_x86" => "Assetto Corsa, 32 bit", "AssettoCorsaEVO" => "Assetto Corsa EVO", _ => game }, $"{game}.exe")) changed |= settings.Games.Remove(game);
-        if (!ui.Button("Add a game") || Path.GetFileNameWithoutExtension(ui.Host.PickFile("Which game needs quiet too?", "Programs|*.exe")) is not { Length: > 0 } added) return changed;
-        if (settings.Games.Contains(added, StringComparer.OrdinalIgnoreCase)) return changed;
-        settings.Games.Add(added);
-        return true;
     }
 
     /// <summary>Where caught windows go. A monitor that is not connected now counts as any other one.</summary>
@@ -84,9 +68,8 @@ public sealed class QuietPage : Page
                 var item = list[i];
                 using (ui.Scope($"{item.Program}{item.Result}"))
                 {
-                    var (title, help) = ($"{item.Program}  {(item.Times > 1 ? $"{item.Times} times" : "")}", $"{Words(item.Result)} at {item.Last:HH:mm}. {InterruptionAdvice.For(item.Program, item.Result)}");
-                    if (item.Path.Length == 0) ui.Value(title, "", help: help);
-                    else if (ui.RowButton(title, help, "Allow"))
+                    if (ui.Row($"{item.Program}  {(item.Times > 1 ? $"{item.Times} times" : "")}", $"{Words(item.Result)} at {item.Last:HH:mm}. {InterruptionAdvice.For(item.Program, item.Result)}", 84, out var control)
+                        && item.Path.Length > 0 && ui.ButtonAt(control.Inset(0, (control.Height - ui.Px(32)) / 2), "Allow"))
                     {
                         settings.AllowedApps.Add(new AllowedApp { Name = item.Program, Process = item.Program, Path = item.Path });
                         changed = true;
@@ -96,7 +79,7 @@ public sealed class QuietPage : Page
         }
     }
 
-    private static void DrawAllowed(Ui ui, ShieldSettings settings, ref bool changed)
+    private void DrawAllowed(Ui ui, ShieldSettings settings, ref bool changed)
     {
         using (ui.Card("Always welcome", "These programs may appear and take the keyboard while you race."))
         {
@@ -105,15 +88,17 @@ public sealed class QuietPage : Page
                 var allowed = settings.AllowedApps[i];
                 using (ui.Scope(i.ToString()))
                 {
-                    if (!ui.RowButton(allowed.Name.Length > 0 ? allowed.Name : allowed.Process, allowed.Path, "Remove")) continue;
+                    if (!ui.Row(allowed.Name.Length > 0 ? allowed.Name : allowed.Process, allowed.Path, 92, out var control) || !ui.ButtonAt(control.Inset(0, (control.Height - ui.Px(32)) / 2), "Remove")) continue;
                     settings.AllowedApps.RemoveAt(i);
                     changed = true;
                     break;
                 }
             }
-            if (!ui.Button("Add a program") || ui.Host.PickFile("Which program is always welcome?", "Programs|*.exe") is not { Length: > 0 } added) return;
-            var name = Path.GetFileNameWithoutExtension(added);
-            settings.AllowedApps.Add(new AllowedApp { Name = name, Process = name, Path = added });
+            if (!ui.Button("Add a program")) return;
+            _newApp = ui.Host.PickFile("Which program is always welcome?", "Programs|*.exe") ?? "";
+            if (_newApp.Length == 0) return;
+            var name = Path.GetFileNameWithoutExtension(_newApp);
+            settings.AllowedApps.Add(new AllowedApp { Name = name, Process = name, Path = _newApp });
             changed = true;
         }
     }

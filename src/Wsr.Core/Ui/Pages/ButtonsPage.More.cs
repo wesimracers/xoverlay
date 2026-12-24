@@ -1,13 +1,15 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup.Cars;
 
 namespace Wsr.Core.Ui.Pages;
 
 /// <summary>Everything a driver needs once or never: profiles, controllers, timing, the import from InputForge.</summary>
 public sealed partial class ButtonsPage
 {
+    private static readonly (SessionKind Kind, string Title)[] SessionNames = [(SessionKind.Testing, "Testing"), (SessionKind.Practice, "Practice"), (SessionKind.Qualifying, "Qualifying"), (SessionKind.WarmUp, "Warm-up"), (SessionKind.Race, "Race")];
+
     private IReadOnlyList<string> _notes = [];
     private bool _profileOpen;
     /// <summary>Id of the controller that is being looked for.</summary>
@@ -21,7 +23,7 @@ public sealed partial class ButtonsPage
         var shown = Shown;
         using var card = _ui.Card("Profiles");
         var names = Settings.Profiles.Select(profile => profile.Name == _now.Profile ? $"{profile.Name}  (in use)" : profile.Name).ToArray();
-        if (_ui.Chips("profiles", names, i => Settings.Profiles[i] == shown) is >= 0 and var picked) _shownProfile = Settings.Profiles[picked].Name;
+        if (Chips("profiles", names, i => Settings.Profiles[i] == shown) is >= 0 and var picked) _shownProfile = Settings.Profiles[picked].Name;
         _ui.Paragraph(RuleOf(shown), UiTheme.Soft);
         _ui.Space(4);
         var canUse = ProfileChooser.IsManual(shown) && shown.Name != _now.Profile;
@@ -39,10 +41,15 @@ public sealed partial class ButtonsPage
         if (_profileOpen) DrawProfileSettings(shown);
     }
 
-    private string RuleOf(ButtonProfile profile) => ProfileChooser.IsManual(profile) ? "Used when no other profile fits. A button can switch to it too."
-        : $"Switches on by itself {WhenRows.InWords(profile.When, NameOfCar)}. Presses keys only while the game is in front.";
-
-    private string NameOfCar(string car) => _app.Service<CarLibrary>().Find(car)?.Name ?? car;
+    private static string RuleOf(ButtonProfile profile)
+    {
+        if (ProfileChooser.IsManual(profile)) return "Used when no other profile fits. A button can switch to it too.";
+        var parts = new List<string>();
+        parts.Add($"in {ButtonWords.GameName(profile.When.Game, "every game")}");
+        if (profile.When.Sessions.Count > 0) parts.Add($"only for {string.Join(" and ", SessionNames.Where(session => profile.When.Sessions.Contains(session.Kind)).Select(session => session.Title.ToLowerInvariant()))}");
+        if (profile.When.Cars.Count > 0) parts.Add($"only with {string.Join(" or ", profile.When.Cars)}");
+        return $"Switches on by itself {string.Join(", ", parts)}. Presses keys only while the game is in front.";
+    }
 
     private void AddProfile(ButtonProfile profile)
     {
@@ -65,12 +72,30 @@ public sealed partial class ButtonsPage
     {
         _ui.Divider();
         using var scope = _ui.Scope(profile.Name);
-        var name = profile.Name;
+        var (name, when, changed) = (profile.Name, profile.When, false);
         if (_ui.TextBox("Name", ref name, most: 40) && name.Trim().Length > 0) Rename(profile, FreeName(name.Trim(), profile));
-        var now = _now.Situation;
-        if (WhenRows.Draw(_ui, profile.When, ProfileChooser.IsManual(profile) ? "None, by hand only" : "Any game", [(now.Car, now.CarName.Length > 0 ? now.CarName : now.Car), (now.Class, $"All {now.Class}")], NameOfCar)) _app.Save();
-        _ui.Space(8);
-        var pressed = Settings.Profiles.Count > 1 ? _ui.Buttons(("Copy this profile", ButtonLook.Normal), ("Remove this profile", ButtonLook.Normal)) : _ui.Buttons(("Copy this profile", ButtonLook.Normal));
+        changed |= _ui.Choice("Game", ref when.Game, [(Sim.None, ProfileChooser.IsManual(profile) ? "None, by hand only" : "Every game"), .. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(game => (game, ButtonWords.GameName(game, "")))], "The profile switches on by itself in this game.");
+        _ui.List.Text(_ui.Take(_ui.Px(28)), "Only in these sessions (none chosen = all)", _ui.Body, UiTheme.Strong);
+        if (Chips("sessions", [.. SessionNames.Select(session => session.Title)], i => when.Sessions.Contains(SessionNames[i].Kind)) is >= 0 and var session)
+        {
+            if (!when.Sessions.Remove(SessionNames[session].Kind)) when.Sessions.Add(SessionNames[session].Kind);
+            changed = true;
+        }
+        // A car or class is taken from the running game: nobody knows how the game writes it.
+        var cars = when.Cars.Concat(((string[])[_now.Situation.Car, _now.Situation.Class]).Where(car => car.Length > 0)).Distinct().ToArray();
+        if (cars.Length > 0)
+        {
+            _ui.List.Text(_ui.Take(_ui.Px(28)), "Only with these cars or classes (none chosen = all)", _ui.Body, UiTheme.Strong);
+            if (Chips("cars", [.. cars.Select(car => car == _now.Situation.Car && _now.Situation.CarName.Length > 0 ? _now.Situation.CarName : car)], i => when.Cars.Contains(cars[i])) is >= 0 and var car)
+            {
+                if (!when.Cars.Remove(cars[car])) when.Cars.Add(cars[car]);
+                changed = true;
+            }
+        }
+        else _ui.Paragraph("To bind it to a car, open this page while you sit in the car.", UiTheme.Soft, _ui.Small);
+        if (changed) _app.Save();
+        _ui.Space(4);
+        var pressed = Settings.Profiles.Count > 1 ? _ui.Buttons(("Copy this profile", ButtonLook.Normal), ("Remove this profile", ButtonLook.Danger)) : _ui.Buttons(("Copy this profile", ButtonLook.Normal));
         switch (pressed)
         {
             case 0: AddProfile(new ButtonProfile { Name = $"{profile.Name} copy", Mappings = [.. profile.Mappings.Select(Copy)] }); break;
@@ -117,7 +142,7 @@ public sealed partial class ButtonsPage
             var row = _ui.Take(_ui.Px(40));
             DrawLamp(new Box(row.X + _ui.Px(12), row.Y, _ui.Px(10), row.Height), IsLit(controller.Entry.Id), 10);
             _ui.List.Text(Box.FromEdges(row.X + _ui.Px(34), row.Y, row.Right - _ui.Px(90), row.Bottom), controller.Entry.Name, _ui.Body, UiTheme.Text);
-            _ui.List.Text(row, "Not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
+            _ui.List.Text(row, "not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
         }
     }
 
@@ -140,8 +165,8 @@ public sealed partial class ButtonsPage
         var info = new Box(row.X + _ui.Px(278), row.Y, row.Width - _ui.Px(278), row.Height);
         if (connected)
         {
-            _ui.Pill(info, "Connected", UiTheme.Good);
-            _ui.List.Text(info, used == 1 ? "1 job" : $"{used} jobs", _ui.Small, UiTheme.Soft);
+            _ui.Pill(info, "connected", UiTheme.Good);
+            _ui.List.Text(info, used == 1 ? "has one job" : $"has {used} jobs", _ui.Small, UiTheme.Soft);
             return;
         }
         var button = asked ? "Cancel" : "Find it";
@@ -172,13 +197,6 @@ public sealed partial class ButtonsPage
         if (_ui.Slider("Shortest key press", ref hold, 20, 150, 5, "ms", "A click of a knob is shorter than a game can see. The key is held this long. Longer is safer, shorter lets you turn faster."))
         {
             Settings.TapMilliseconds = (int)hold;
-            _app.Save(_ui.SameStep);
-        }
-        float held = Settings.LongPressMilliseconds;
-        if (Settings.Profiles.SelectMany(profile => profile.Mappings).Concat(Settings.Always).Any(line => line.When == Trigger.LongPress)
-            && _ui.Slider("Long press", ref held, 200, 2000, 50, "ms", "Hold a button for this long and it does its long job."))
-        {
-            Settings.LongPressMilliseconds = (int)held;
             _app.Save(_ui.SameStep);
         }
         if (_ui.Filter.Length > 0) return;
