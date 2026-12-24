@@ -28,7 +28,11 @@ public sealed class DotNetWeb : IWeb, IDisposable
         }, stop).ConfigureAwait(false);
     }
 
-    public async Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop)
+    public TimeSpan LivePatience { get; init; } = LiveSocket.Patience;
+
+    public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => LiveSocket.OpenAsync(() => OpenLiveAsync(address, headers, stop));
+
+    private async Task<ILiveSocket> OpenLiveAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop)
     {
         WebRules.Check(headers);
         var target = WebRules.Address(address);
@@ -37,7 +41,7 @@ public sealed class DotNetWeb : IWeb, IDisposable
         socket.Options.CollectHttpResponseDetails = true;
         try
         {
-            return await Within(TimeSpan.FromSeconds(30), WebFaultKind.NoConnection, async limit =>
+            return await Within(LivePatience, WebFaultKind.NoConnection, async limit =>
             {
                 await socket.ConnectAsync(target, limit).ConfigureAwait(false);
                 return new Live(socket);

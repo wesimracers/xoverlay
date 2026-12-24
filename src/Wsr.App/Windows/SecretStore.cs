@@ -20,26 +20,11 @@ internal sealed class SecretStore : ISecretStore
 
     public SecretStore(string folder)
     {
+        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
+        const uint withoutHeap = 1;
+        Kernel32.WerSetFlags(withoutHeap);
         _path = Path.Combine(folder, "secrets.dat");
-        if (!File.Exists(_path)) return;
-        try
-        {
-            byte[] locked = [];
-            SafeFile.Patiently(() => locked = File.ReadAllBytes(_path));
-            if (Crypt32.Unlock(locked, Purpose) is { } plain)
-            {
-                _secrets = JsonSerializer.Deserialize(plain, SecretsJson.Default.DictionaryStringString) ?? [];
-                CryptographicOperations.ZeroMemory(plain);
-                return;
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            Log.Error("reading logins", error);
-        }
-        _unreadable = true;
-        Problem = "Your saved logins and keys cannot be opened. They belong to another PC or another Windows user, or the file is damaged. Please sign in again.";
-        Log.Warn("secrets.dat cannot be opened by this user on this PC");
+        if (File.Exists(_path)) Open();
     }
 
     private static ReadOnlySpan<byte> Purpose => "wesimracers logins 1"u8;
@@ -55,15 +40,48 @@ internal sealed class SecretStore : ISecretStore
     {
         lock (_writing)
         {
+            // Perhaps another program only held the file when the app started.
+            if (_unreadable && !_unsaved && File.Exists(_path)) Open();
             var next = new Dictionary<string, string>(_secrets);
             if (string.IsNullOrEmpty(value)) next.Remove(name);
             else next[name] = value;
             if (!_unsaved && next.Count == _secrets.Count && next.GetValueOrDefault(name) == _secrets.GetValueOrDefault(name)) return;
             _secrets = next;
             _unsaved = true;
-            Save(next);
+            try
+            {
+                Save(next);
+            }
+            catch
+            {
+                Problem = "Your newest login or key could not be saved. It works until you close wesimracers. Is the disk full?";
+                throw;
+            }
             (_unsaved, _unreadable, Problem) = (false, false, "");
         }
+    }
+
+    private void Open()
+    {
+        try
+        {
+            byte[] locked = [];
+            SafeFile.Patiently(() => locked = File.ReadAllBytes(_path));
+            if (Crypt32.Unlock(locked, Purpose) is { } plain)
+            {
+                _secrets = JsonSerializer.Deserialize(plain, SecretsJson.Default.DictionaryStringString) ?? [];
+                CryptographicOperations.ZeroMemory(plain);
+                (_unreadable, Problem) = (false, "");
+                return;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Error("reading logins", error);
+        }
+        _unreadable = true;
+        Problem = "Your saved logins and keys cannot be opened. They belong to another PC or another Windows user, or the file is damaged. Please sign in again.";
+        Log.Warn("secrets.dat cannot be opened by this user on this PC");
     }
 
     private void Save(Dictionary<string, string> secrets)
@@ -85,7 +103,7 @@ internal sealed class SecretStore : ISecretStore
             using var file = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
             file.Flush(flushToDisk: true);
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Another program is reading it just now. It is saved all the same, and Windows writes its journal within seconds.
         }

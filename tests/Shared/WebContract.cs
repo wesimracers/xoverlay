@@ -11,7 +11,9 @@ public abstract class WebContract : IDisposable
     private const string Chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", Plain = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
     private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(30));
 
-    protected abstract IWeb Web { get; }
+    protected IWeb Web => field ??= Make(LiveSocket.Patience);
+
+    protected abstract IWeb Make(TimeSpan livePatience);
 
     /// <summary>Ends a test that hangs.</summary>
     protected CancellationToken Limit => _limit.Token;
@@ -179,23 +181,58 @@ public abstract class WebContract : IDisposable
     }
 
     [Fact]
-    public async Task An_answer_that_breaks_off_is_a_fault_and_not_a_short_answer()
+    public async Task The_next_call_goes_through_the_same_connection()
+    {
+        var visitors = 0;
+        using var server = new TestServer(async visitor =>
+        {
+            visitors++;
+            do
+                await visitor.WriteAsync("HTTP/1.1 200 OK\r\n" + (visitor.Path == "/pieces" ? "Transfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n" : "Content-Length: 2\r\n\r\nok"));
+            while (await visitor.ReadHeadAsync());
+        });
+        foreach (var path in (string[])["/", "/pieces", "/"])
+        {
+            using (var answer = await Web.SendAsync(WebCall.Get(server.Address("http") + path), Limit)) Assert.Equal("ok", await TextOf(answer));
+            // Windows takes a connection back a moment after it was let go.
+            await Task.Delay(50);
+        }
+        Assert.Equal(1, visitors);
+    }
+
+    [Fact]
+    public async Task A_question_after_a_long_silence_works_although_the_server_has_closed_the_connection()
     {
         using var server = new TestServer(async visitor =>
         {
-            await visitor.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nonly this");
-            if (visitor.Path == "/plug") visitor.PullPlug();
+            var question = await visitor.ReadBodyAsync();
+            await visitor.WriteAsync($"HTTP/1.1 200 OK\r\nContent-Length: {question.Length}\r\n\r\n{question}");
         });
-        foreach (var path in (string[])["/", "/plug"])
+        foreach (var question in (string[])["gap?", "fuel?", "tyres?"])
         {
-            // With the plug pulled, Windows may drop even the beginning of the answer.
-            var fault = await Assert.ThrowsAsync<WebFault>(async () =>
-            {
-                using var answer = await Web.SendAsync(WebCall.Get(server.Address("http") + path), Limit);
-                await TextOf(answer);
-            });
-            Assert.True(fault.Kind is WebFaultKind.Closed || (path == "/plug" && fault.Kind == WebFaultKind.NoConnection), $"{path}: {fault.Kind} {fault.Message}");
+            using (var answer = await Web.SendAsync(new WebCall("POST", server.Address("http")) { Body = Encoding.UTF8.GetBytes(question) }, Limit)) Assert.Equal(question, await TextOf(answer));
+            await Task.Delay(50);
         }
+    }
+
+    [Theory]
+    [InlineData("Content-Length: 1000\r\n\r\nonly this", false)]
+    [InlineData("Content-Length: 1000\r\n\r\nonly this", true)]
+    [InlineData("Transfer-Encoding: chunked\r\n\r\n9\r\nonly this\r\n", false)]
+    public async Task An_answer_that_breaks_off_is_a_fault_and_not_a_short_answer(string beginning, bool plugPulled)
+    {
+        using var server = new TestServer(async visitor =>
+        {
+            await visitor.WriteAsync("HTTP/1.1 200 OK\r\n" + beginning);
+            if (plugPulled) visitor.PullPlug();
+        });
+        var fault = await Assert.ThrowsAsync<WebFault>(async () =>
+        {
+            using var answer = await Web.SendAsync(WebCall.Get(server.Address("http")), Limit);
+            await TextOf(answer);
+        });
+        // With the plug pulled, Windows may drop even the beginning of the answer.
+        Assert.True(fault.Kind is WebFaultKind.Closed || (plugPulled && fault.Kind == WebFaultKind.NoConnection), $"{fault.Kind} {fault.Message}");
     }
 
     [Fact]
@@ -330,6 +367,28 @@ public abstract class WebContract : IDisposable
     }
 
     [Fact]
+    public async Task A_live_connection_nobody_answers_is_tried_once_more_and_then_given_up()
+    {
+        int late = 0, never = 0;
+        var web = Make(TimeSpan.FromMilliseconds(500));
+        using var end = web as IDisposable;
+        using var second = new TestServer(visitor => Interlocked.Increment(ref late) == 2 ? Echo(visitor) : visitor.UntilGoneAsync());
+        using var silent = new TestServer(visitor =>
+        {
+            Interlocked.Increment(ref never);
+            return visitor.UntilGoneAsync();
+        });
+        var fault = Fault(WebFaultKind.Timeout, () => web.ConnectAsync(silent.Address("ws"), [], Limit));
+        await using (var live = await web.ConnectAsync(second.Address("ws"), [], Limit))
+        {
+            await live.SendAsync("at last"u8.ToArray(), binary: false, Limit);
+            Assert.Equal("at last", Encoding.UTF8.GetString((await live.ReceiveAsync(Limit)).Data.Span));
+        }
+        await fault;
+        Assert.Equal((2, 2), (late, never));
+    }
+
+    [Fact]
     public async Task A_stopped_wait_loses_neither_the_connection_nor_a_message()
     {
         using var server = new TestServer(Echo);
@@ -358,6 +417,28 @@ public abstract class WebContract : IDisposable
         Assert.Equal(LiveMessageKind.Closed, (await waiting).Kind);
         Assert.Equal(WebSocketCloseStatus.NormalClosure, await ended.Task.WaitAsync(Limit));
         await Fault(WebFaultKind.Closed, async () => await live.SendAsync(new byte[1], binary: true, Limit));
+    }
+
+    [Fact]
+    public async Task Dropping_a_live_connection_says_no_goodbye()
+    {
+        var goodbye = new TaskCompletionSource<bool>();
+        using var server = new TestServer(async visitor =>
+        {
+            using var live = await visitor.AcceptLiveAsync();
+            try
+            {
+                goodbye.SetResult((await live.ReceiveAsync(new byte[100], default)).MessageType == WebSocketMessageType.Close);
+            }
+            catch (WebSocketException)
+            {
+                goodbye.SetResult(false);
+            }
+        });
+        var live = await Web.ConnectAsync(server.Address("ws"), [], Limit);
+        await live.DropAsync();
+        Assert.False(await goodbye.Task.WaitAsync(Limit));
+        Assert.Equal(LiveMessageKind.Closed, (await live.ReceiveAsync(Limit)).Kind);
     }
 
     private async Task<string> TextOf(WebAnswer answer) => Encoding.UTF8.GetString((await answer.ReadAllAsync(Limit)).Span);

@@ -65,6 +65,27 @@ public sealed unsafe partial class EdgesWindowTests
     });
 
     [Fact]
+    public void Something_like_a_key_in_the_wrong_box_is_noticed_but_nobody_claims_to_know() => OnWindowThread(page =>
+    {
+        page.Open("Name");
+        WindowsDesktop.WriteClipboard(page.Window, "sk-abcdefgh123456789");
+        User32.SendMessage(page.Field, User32.WM_PASTE, 0, 0);
+        Assert.StartsWith("That looks like a key.", page.Message, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void Whoever_pastes_a_key_and_presses_Enter_at_once_still_gets_the_offer_to_clear_the_clipboard() => OnWindowThread(page =>
+    {
+        page.Open("Key");
+        WindowsDesktop.WriteClipboard(page.Window, "sk-proj-0123456789abcdef");
+        User32.SendMessage(page.Field, User32.WM_PASTE, 0, 0);
+        page.Press(Enter);
+        Assert.StartsWith("Key saved. ", page.Message, StringComparison.Ordinal);
+        page.Click("Clear it");
+        Assert.Equal("", WindowsDesktop.ReadClipboard(page.Window));
+    });
+
+    [Fact]
     public void Something_copied_after_the_key_is_not_cleared_with_it() => OnWindowThread(page =>
     {
         page.Open("Key");
@@ -101,6 +122,35 @@ public sealed unsafe partial class EdgesWindowTests
         page.Press(Enter);
         Assert.Equal("abc" + new string('x', 17), page.Name);
     });
+
+    [Fact]
+    public void Shift_and_Tab_go_back_even_when_Shift_was_let_go_before_the_window_got_to_it() => OnWindowThread(page =>
+    {
+        const int shift = 0x10, down = 0x80;
+        page.Open("Key");
+        // What the messages say so far. The real key is up.
+        var keys = stackalloc byte[256];
+        keys[shift] = down;
+        Assert.NotEqual(0, SetKeyboardState(keys));
+        page.Press(Tab);
+        Assert.Equal("Name", page.Typing);
+    });
+
+    [Fact]
+    public void The_pointer_over_an_open_box_is_the_one_for_text() => OnWindowThread(page =>
+    {
+        const int inside = 1, textPointer = 32513;
+        page.Open("Name");
+        User32.SendMessage(page.Window, User32.WM_MOUSELEAVE, 0, 0);
+        User32.SendMessage(page.Field, User32.WM_SETCURSOR, (nuint)page.Field, inside);
+        Assert.Equal(User32.LoadCursor(0, textPointer), GetCursor());
+    });
+
+    [LibraryImport("user32")]
+    private static partial int SetKeyboardState(byte* keys);
+
+    [LibraryImport("user32")]
+    private static partial nint GetCursor();
 
     [Fact]
     public void While_the_page_scrolls_the_field_never_draws_outside_of_it() => OnWindowThread(page =>
@@ -182,7 +232,7 @@ public sealed unsafe partial class EdgesWindowTests
             Typing = "";
             ui.TextBox("Name", ref Name, most: 20);
             if (ui.Focused == ui.Id("Name")) Typing = "Name";
-            ui.TextBox("Key", ref Key, secret: true);
+            if (ui.TextBox("Key", ref Key, secret: true)) ui.Toast("Key saved.");
             if (ui.Focused == ui.Id("Key")) Typing = "Key";
         }
 
