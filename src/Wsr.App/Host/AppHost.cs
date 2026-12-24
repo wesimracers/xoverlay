@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
-using Wsr.Core.Buttons;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Shops;
@@ -33,7 +32,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Shell _shell;
     private readonly bool _demo;
     private int _savedMark;
-    private bool _arranging, _hidden, _ended, _windowWasOpen;
+    private bool _arranging, _hidden, _ended;
     private string _pastProblem = "";
 
     public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
@@ -181,9 +180,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         MainWindow.Current?.Refresh();
     }
 
-    private string PlacesInWords() => _parts.Overlays.Layout is { } layout ? $"the layout {layout.Name}" : Settings.SamePlaces || Settings.Places.Count == 0 ? ""
-        : ButtonWords.GameName(Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame, "");
-
     private void Hide(bool hidden)
     {
         _hidden = hidden;
@@ -216,19 +212,11 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
         if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
         var loop = _parts.Loop.Status;
-        // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race. A game that has closed leaves its last moment behind.
-        if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
+        // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
+        if (_arranging && loop.Moving && !_demo) Arrange(false, "");
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
-        var isOpen = MainWindow.Current is not null;
-        if (_windowWasOpen && !isOpen)
-        {
-            // Nobody finds "Done moving" any more: overlays with frames and examples would stay on the desktop.
-            if (_arranging) Arrange(false, "");
-            if (!loop.Connected) TellWhereItIs();
-        }
-        _windowWasOpen = isOpen;
         // From now on what is moved in this game moves only here.
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
@@ -248,25 +236,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
-            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");
     }
 
-    /// <summary>Whoever closes the window for the first time may think that this was all, or look in vain for a way to end the program.</summary>
-    private void TellWhereItIs()
-    {
-        const string note = "beside-the-clock";
-        if (Settings.General.NotesRead.Contains(note)) return;
-        Tell("wesimracers waits for your game", "Its sign is beside the Windows clock, perhaps behind the small arrow. Click it to open the window, right-click it to quit.");
-        Settings.General.NotesRead.Add(note);
-        Save(sameStep: true);
-    }
-
     private void OpenMenu()
     {
-        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Quiet while racing off", "", "Quit"]))
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Protection off", "", "Quit"]))
         {
             case 1: OpenSettings(); break;
             case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;

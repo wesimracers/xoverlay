@@ -312,7 +312,7 @@ internal sealed class SessionText(ICarLibrary cars)
         _facts = mine is null ? null : cars.Find(mine.CarPath);
         Keep(ref _car, car with
         {
-            Path = mine?.CarPath ?? "", Name = mine?.CarName ?? "", TankLitres = (float)(tank * share), Wheelbase = _facts?.Wheelbase ?? float.NaN, SetupPassedTech = passed != 0,
+            Path = mine?.CarPath ?? "", Name = mine?.CarName ?? "", TankLitres = (float)(tank * share), WholeTankLitres = (float)tank, Wheelbase = _facts?.Wheelbase ?? float.NaN, SetupPassedTech = passed != 0,
         });
         if (_setup is not null && (_setup.CarPath != _car.Path || _setup.Name != _car.SetupName || _setup.Origin != _origin)) Keep(ref _setup, _setup with { CarPath = _car.Path, Name = _car.SetupName, Origin = _origin });
     }

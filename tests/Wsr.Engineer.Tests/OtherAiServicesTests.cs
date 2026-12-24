@@ -38,8 +38,8 @@ public sealed class OtherAiServicesTests
 
         Assert.Equal("windows", parts.Voice.Part!.Provider);
         Assert.Equal("", parts.Voice.Missing);
-        Assert.Equal("To answer you, the engineer needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.", parts.Missing);
-        Assert.Equal("To hear you, the engineer needs a key for ChatGPT, Gemini or Grok.", parts.Ears.Missing);
+        Assert.Equal("To answer you, the engineer needs a key for OpenAI, Anthropic, Google or xAI, or a ChatGPT sign-in.", parts.Missing);
+        Assert.Equal("To hear you, the engineer needs a key for OpenAI, Google or xAI.", parts.Ears.Missing);
     }
 
     [Theory]

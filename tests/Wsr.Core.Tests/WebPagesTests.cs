@@ -66,28 +66,32 @@ public sealed class WebPagesTests
     public async Task Viewers_cannot_tell_how_much_fuel_the_driver_has(Sim game)
     {
         var script = DemoScript.Busy with { Sim = game, Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 5)], Player = 2 };
-        // The clock of this PC is on one of the pictures: when its minute changes on the way, only the second look says something.
-        var (full, light) = (await LettersAsync(false), await LettersAsync(true));
-        if (!full.SequenceEqual(light)) (full, light) = (await LettersAsync(false), await LettersAsync(true));
-        Assert.Equal(full, light);
-
-        async Task<List<string>> LettersAsync(bool isLight)
+        var (full, empty) = (Race(static _ => { }), Race(SaveFuel));
+        for (var i = 0; i < AllOverlays.Create().Count; i++)
         {
-            var race = new RaceState(NoKnowledge.Instance);
-            var simulator = new RaceSimulator(script);
+            if (AllOverlays.Create()[i].Spec.Audience == Audience.DriverOnly) continue;
+            var (one, other) = (await LetterOf(full, i), await LetterOf(empty, i));
+            // One of them shows the time of day, which may have jumped to the next minute just now.
+            if (one != other) (one, other) = (await LetterOf(full, i), await LetterOf(empty, i));
+            Assert.Equal(one, other);
+        }
+
+        RaceState Race(Action<PlayerSample> change)
+        {
+            var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script));
             simulator.RunUntil(330, 1 / 5.0, new Frame(), frame =>
             {
-                if (isLight) SaveFuel(frame.Player);
+                change(frame.Player);
                 race.Update(frame, simulator.Info);
             });
-            var letters = new List<string>();
-            foreach (var overlay in AllOverlays.Create())
-            {
-                if (overlay.Spec.Audience == Audience.DriverOnly) continue;
-                using var stage = new WebStage(new StreamSettings { HideStrategy = true, Page = Showing(overlay) }, new OverlayContext(race), overlay);
-                letters.Add(await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}")));
-            }
-            return letters;
+            return race;
+        }
+
+        static async Task<string> LetterOf(RaceState race, int which)
+        {
+            var overlay = AllOverlays.Create()[which];
+            using var stage = new WebStage(new StreamSettings { HideStrategy = true, Page = Showing(overlay) }, new OverlayContext(race), overlay);
+            return await stage.LetterFor(stage.Open($"/overlay/{overlay.Spec.Id}"));
         }
 
         static void SaveFuel(PlayerSample player)

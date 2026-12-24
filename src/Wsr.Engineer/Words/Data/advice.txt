@@ -82,6 +82,19 @@ pt-PT tough Poupa combustível. Saltamos uma paragem. | Poupa combustível, toda
 es    calm  Ahorra combustible. Nos evita una parada. | Ahorra combustible ahora. Nadie te amenaza, y nos evita una parada.
 es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora, nadie te amenaza. Nos evita una parada.
 es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, en cada vuelta. Con eso nos saltamos una parada.
+? goal.why=reaches_flag goal.save_total_l
+en    calm  Save {goal.save_total_l} to the flag. | Save {goal.save_total_l} to the flag. Then we need no other stop.
+en    warm  Save {goal.save_total_l}, then we reach the flag. | Save {goal.save_total_l} to the flag, and we need no other stop.
+en    tough Save {goal.save_total_l}, or we stop again. | Save {goal.save_total_l} to the flag. Otherwise we have to stop again.
+pt-BR calm  Economiza {goal.save_total_l} até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada. Assim a gente chega sem parar.
+pt-BR warm  Economiza {goal.save_total_l}, aí vamos até a bandeirada. | Economiza {goal.save_total_l} até a bandeirada, aí a gente chega sem parar.
+pt-BR tough Economiza {goal.save_total_l}, senão paramos de novo. | Economiza {goal.save_total_l} até a bandeirada. Senão a gente vai ter que parar de novo.
+pt-PT calm  Poupa {goal.save_total_l} até ao fim. | Poupa {goal.save_total_l} até ao fim. Assim não paramos outra vez.
+pt-PT warm  Poupa {goal.save_total_l}, e vamos até ao fim. | Poupa {goal.save_total_l} até ao fim, e não paramos outra vez.
+pt-PT tough Poupa {goal.save_total_l}, senão paramos outra vez. | Poupa {goal.save_total_l} até ao fim. Senão temos de parar outra vez.
+es    calm  Ahorra {goal.save_total_l} hasta la bandera. | Ahorra {goal.save_total_l} hasta la bandera. Así no paramos otra vez.
+es    warm  Ahorra {goal.save_total_l} y vamos hasta la bandera. | Ahorra {goal.save_total_l} hasta la bandera, y no paramos otra vez.
+es    tough Ahorra {goal.save_total_l}, o paramos otra vez. | Ahorra {goal.save_total_l} hasta la bandera. Si no, hay que parar otra vez.
 ? goal.why=reaches_flag
 en    calm  Save fuel, so we reach the flag. | Save fuel now. That way we reach the flag without another stop.
 en    warm  Save fuel, then we reach the flag. | Save fuel now, or we need another stop.

@@ -26,18 +26,6 @@ public sealed class OverlaysPage : Page
 
     public static string MoveText(AppStatus status) => status.Arranging ? "Done moving" : "Move overlays on screen";
 
-    /// <summary>The button was pressed.</summary>
-    /// <param name="what">See <see cref="CommandKind.EditLayout"/>.</param>
-    public static void Move(Ui ui, IAppModel app, string what = "")
-    {
-        if (app.Status is { Moving: true, Arranging: false }) ui.Toast("Stop the car first. Overlays cannot be moved while you drive");
-        else app.Do(new AppCommand(CommandKind.EditLayout, what));
-    }
-
-    /// <param name="any">At least one overlay is on.</param>
-    public static string MoveHelp(AppStatus status, bool any) => !any ? "All overlays are off. Switch on first what you want to see."
-        : $"Drag every overlay to where you want it{(status.ArrangedFor.Length > 0 ? $" in {status.ArrangedFor}" : "")}. They snap to edges and to each other; hold Alt to stop that.";
-
     /// <summary>One overlay as it is in one layout, null = the normal one, and in one game.</summary>
     private sealed class Edited(IAppModel app, LayoutSettings? layout, Sim game, OverlaySpec spec)
     {
@@ -110,8 +98,8 @@ public sealed class OverlaysPage : Page
         var text = MoveText(app.Status);
         var width = ui.ButtonWidth(text, -1);
         if (ui.ButtonAt(new Box(head.Right - width, head.Y + ui.Px(3), width, ui.Px(34)), text, ButtonLook.Primary))
-            Move(ui, app, layout?.Name ?? AppCommand.PlacesOf(game));
-        if (app.Status.Arranging) ui.Notice(MoveHelp(app.Status, app.Overlays.Any(overlay => app.Settings.Overlay(overlay.Spec, layout, game).On)), UiTheme.Accent, Shapes.Info);
+            app.Do(new AppCommand(CommandKind.EditLayout, layout?.Name ?? AppCommand.PlacesOf(game)));
+        if (app.Status.Arranging) ui.Notice("Drag every overlay to where you want it. They snap to edges and to each other; hold Alt to stop that.", UiTheme.Accent, Shapes.Info);
         if (app.Overlays.Count == 0) return;
 
         var room = ui.Rest;
@@ -559,7 +547,7 @@ public sealed class OverlaysPage : Page
     {
         using (ui.Card())
         {
-            if (ui.Button(MoveText(app.Status))) Move(ui, app);
+            if (ui.Button(MoveText(app.Status))) app.Do(new AppCommand(CommandKind.EditLayout));
             if (ui.Button(OwnLayout))
             {
                 AddLayout(app);

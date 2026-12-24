@@ -71,8 +71,8 @@ public static class ButtonWords
         }
     }
 
-    /// <summary>Most drivers only ever have one layer and need not know about others.</summary>
-    private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (number {action.Layer})" : "";
+    /// <summary>Most drivers only ever have one layer and need not know the word.</summary>
+    private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (layer {action.Layer})" : "";
 
     /// <param name="other">For everything that is none of our games.</param>
     public static string GameName(Sim game, string other) => game switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => other };
@@ -101,7 +101,7 @@ public static class ButtonWords
         return
         [
             new(new(CommandKind.Talk), engineer, "Talk to the engineer"),
-            new(new(CommandKind.Confirm), engineer, "Confirm"),
+            new(new(CommandKind.Confirm), engineer, "Yes, do that"),
             new(new(CommandKind.Dismiss), engineer, "No, leave it"),
             new(new(CommandKind.RepeatLast), engineer, "Say it again"),
             new(new(CommandKind.ProveIt), engineer, "Why? Show the numbers"),
@@ -124,8 +124,8 @@ public static class ButtonWords
             new(new(CommandKind.WorseThanBefore), tests, "Feels worse"),
             new(new(CommandKind.ToggleBrakingSound), target, "Braking sound on or off"),
             new(new(CommandKind.ToggleButtons), app, "Buttons on or off"),
-            new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
-            new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),
+            new(new(CommandKind.ProtectionOff), app, "Pop-up protection off"),
+            new(new(CommandKind.ProtectionOn), app, "Pop-up protection on"),
             new(new(CommandKind.SaveEvidence), app, "Save the last minute"),
             new(new(CommandKind.StartRecording), app, "Start recording"),
             new(new(CommandKind.StopRecording), app, "Stop recording"),
