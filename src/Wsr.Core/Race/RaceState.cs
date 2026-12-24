@@ -223,7 +223,9 @@ public sealed class RaceState
 
     private void TakeInfo(RaceInfo info)
     {
+        var isNewForecast = info.Forecast.Count > 0 && !ReferenceEquals(info.Forecast, Info.Forecast);
         Info = info;
+        if (isNewForecast) Guard("forecast", () => Weather.Take(info.Forecast));
         for (var car = 0; car < Frame.MaxCars; car++)
         {
             // A car that drops out keeps its history: it may come back. Only another entry in its place ends it.
