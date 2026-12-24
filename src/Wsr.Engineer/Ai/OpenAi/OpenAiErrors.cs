@@ -13,7 +13,6 @@ internal static class OpenAiErrors
     public static readonly AiError OwnLimit = new(AiErrorKind.LimitReached, "own_limit", "Your own spending limit is reached. You can raise it in the engineer settings.", null, false);
     public static readonly AiError NoConnection = new(AiErrorKind.Network, "network", "No connection to OpenAI. Please check your internet connection.", null, true);
     public static readonly AiError CutOff = new(AiErrorKind.Network, "cut_off", "The connection to OpenAI broke off in the middle.", null, true);
-    public static readonly AiError TooSlow = new(AiErrorKind.Timeout, "timeout", "OpenAI took too long to answer.", null, true);
     public static readonly AiError Unreadable = new(AiErrorKind.Unknown, "unreadable", "OpenAI answered something this app cannot read. Please try again.", null, true);
     public static readonly AiError SignInAgain = new(AiErrorKind.SignInNeeded, "sign_in", "Your ChatGPT sign-in has ended. Please sign in again.", null, false);
     public static readonly AiError NoKey = new(AiErrorKind.BadKey, "no_key", "There is no OpenAI key yet, or it holds a character that cannot be part of one. Copy it again into the settings.", null, false);
@@ -57,10 +56,10 @@ internal static class OpenAiErrors
         return new AiError(known.Kind, said.Param.Length > 0 ? $"{code} {said.Param}" : code, known.Text, known.Retryable ? wait : null, known.Retryable);
     }
 
-    public static AiError From(IOException error, bool plan = false) => error is not WebFault fault ? CutOff : fault.Kind switch
+    public static AiError From(WebFault fault, bool plan = false) => fault.Kind switch
     {
         WebFaultKind.Refused => From(Read(System.Text.Encoding.UTF8.GetBytes(fault.Answer)), fault.Status, plan),
-        WebFaultKind.Timeout => TooSlow,
+        WebFaultKind.Timeout => new(AiErrorKind.Timeout, "timeout", "OpenAI took too long to answer.", null, true),
         WebFaultKind.Certificate => new(AiErrorKind.Network, "certificate", "The connection to OpenAI is not safe. Check the date and time of this PC, and programs that filter the internet.", null, false),
         WebFaultKind.Closed => CutOff,
         _ => NoConnection,

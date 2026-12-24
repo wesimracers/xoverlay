@@ -53,6 +53,8 @@ public sealed record OverlaySpec
     public bool WorksWithoutGame { get; init; }
     /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
     public (int Width, int Height) FreeSize { get; init; }
+    /// <summary>Another start size while an option has this value: a strip needs another room than a map.</summary>
+    public (string Option, string Value, int Width, int Height) OtherSize { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>
@@ -60,4 +62,8 @@ public sealed record OverlaySpec
     public Audience Audience { get; init; }
     public IReadOnlyList<ColumnSpec> Columns { get; init; } = [];
     public IReadOnlyList<OptionSpec> Options { get; init; } = [];
+
+    /// <summary><see cref="FreeSize"/> or <see cref="OtherSize"/>, as the driver has chosen.</summary>
+    public (int Width, int Height) StartSize(IReadOnlyDictionary<string, string> options) =>
+        OtherSize.Option is { } option && options.GetValueOrDefault(option) == OtherSize.Value ? (OtherSize.Width, OtherSize.Height) : FreeSize;
 }
