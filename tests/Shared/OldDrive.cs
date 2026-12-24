@@ -15,14 +15,12 @@ internal static class OldDrive
         race.Info with { GameBuild = build, Track = race.Info.Track with { Key = "iracing-900" }, Sessions = [new(0, SessionKind.Practice, "PRACTICE", 3600, -1), new(1, SessionKind.Race, "RACE", 3600, -1), new(2, SessionKind.Qualifying, "QUALIFY", 3600, -1)] };
 
     /// <param name="watch">Somebody who sits beside him and sees the running game.</param>
-    /// <param name="driver">His number at iRacing.</param>
-    public static void Write(string path, int laps, DateTimeOffset at, string build = "2026.12.16.02", int seed = 1, int session = 0, Action<Frame, RaceInfo>? watch = null, long driver = 1000)
+    public static void Write(string path, int laps, DateTimeOffset at, string build = "2026.12.16.02", int seed = 1, int session = 0, Action<Frame, RaceInfo>? watch = null)
     {
         var (race, frame) = (new RaceSimulator(Script(seed)), new Frame());
         var game = new FakeIRacing(1, "Lat", "Lon", "LFodometer") { LapMetres = Park.Length };
         race.Step(1 / 60.0, frame);
         var info = Facts(race, build);
-        info = info with { Drivers = [.. info.Drivers.OfType<DriverEntry>().Select(entry => entry with { DriverId = driver + entry.CarIndex })] };
         using var file = new FakeIbt(path, game, FakeIRacing.Describe(info, frame, 0, session: session).Replace("2026.12.16.02", build, StringComparison.Ordinal), at);
         // He sat in the car for a while: in the first seconds nothing counts.
         var begin = (Session: frame.SessionTime, Seen: frame.PlayerCar.SeenAt);

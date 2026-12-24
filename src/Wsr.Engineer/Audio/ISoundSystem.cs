@@ -24,9 +24,6 @@ public interface IOpenSpeaker : IDisposable
 {
     string Id { get; }
 
-    /// <summary>What goes through the air this way is heard long after Windows says so.</summary>
-    bool Bluetooth { get; }
-
     /// <summary>The user has turned this app down to nothing in the volume mixer of Windows, which remembers that.</summary>
     bool Muted { get; }
 

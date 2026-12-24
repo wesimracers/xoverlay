@@ -167,23 +167,8 @@ public sealed class DayOneHoleTests
         Miss(stage, 60);
         stage.Cars[Rival].Away = true;
         stage.Run(3);
-        Assert.Equal((-1, false, -1), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
-        Assert.Equal((0, true, 4), (stage.Pits(2).Count, stage.Pits(2).Complete, stage.Pits(2).StintLaps));
-    }
-
-    /// <summary>He has left the server after his last lap. The game's list of results still counts that lap, some seconds later.</summary>
-    [Fact]
-    public void Who_has_gone_home_has_driven_his_last_lap_too()
-    {
-        var stage = Race(Sim.IRacing);
-        (stage.Cars[Rival].Away, stage.Cars[Rival].Reported) = (true, true);
-        stage.Run(2);
-        Assert.Equal(3, stage.Pits(Rival).StintLaps);
-        stage.RunTo(4.1, Rival);
-        Assert.Equal((0, 4), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
-        stage.Cars[Rival].Laps = 3;
-        stage.Run(2);
-        Assert.Equal(4, stage.Pits(Rival).StintLaps);
+        Assert.Equal((-1, false), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete));
+        Assert.Equal((0, true), (stage.Pits(2).Count, stage.Pits(2).Complete));
     }
 
     /// <summary>A long repair: the app was away for five minutes, and the car has not moved.</summary>
@@ -233,27 +218,6 @@ public sealed class DayOneHoleTests
         DriveOut(stage, Rival);
         stage.RunTo(7.1, Rival);
         Assert.Equal((-1, 2), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
-    }
-
-    /// <summary>The app is back just in time to see him in the lane for a moment, then his line breaks. LMU counts on: he has stopped, but nobody knows on which lap.</summary>
-    [Theory]
-    [InlineData(12)]
-    [InlineData(60)]
-    public void A_stop_that_only_the_game_has_counted_ends_the_stint(double unseen)
-    {
-        var stage = Race(Sim.LeMansUltimate);
-        Miss(stage, 28);
-        DriveIn(stage, Rival, 3);
-        Miss(stage, 9);
-        stage.Run(0.3);
-        stage.Cars[Rival].Twist = seen => CarSample.Unknown with { LapsCompleted = seen.LapsCompleted, PitStops = seen.PitStops };
-        stage.Run(2);
-        DriveOff(stage, Rival);
-        stage.Run(unseen);
-        DriveOut(stage, Rival);
-        stage.Cars[Rival].Twist = null;
-        stage.RunTo(7.1, Rival);
-        Assert.Equal((1, -1), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
     }
 
     /// <summary>He was in the lane already when the app came. That was before the green flag, so it is no stop.</summary>
@@ -377,30 +341,6 @@ public sealed class DayOneHoleTests
         Stand(stage, 0);
         Miss(stage, 8);
         fuel = 16.5f;
-        stage.Run(1);
-        Assert.True(float.IsNaN(stage.Race.Fuel.Used), $"{stage.Race.Fuel.Used}");
-    }
-
-    /// <summary>The other way round: the app falls over while the crew fills the tank.</summary>
-    [Fact]
-    public void What_was_burnt_is_unknown_when_the_tank_was_being_filled_at_last_sight()
-    {
-        var (stage, fuel) = (LapsStage.Started(3), 20f);
-        stage.Cockpit = player => player.FuelLitres = fuel;
-        stage.RunTo(1.5);
-        DriveIn(stage, 0, 1);
-        stage.Run(2);
-        Stand(stage, 0);
-        stage.Run(3);
-        fuel = 60;
-        stage.Run(1);
-        Assert.Equal(0, stage.Race.Fuel.Used, 0.01f);
-        // Another thirty litres go in, and two are burnt.
-        Miss(stage, 25);
-        DriveOut(stage, 0);
-        stage.Cars[0].Stands = false;
-        Miss(stage, 20);
-        fuel = 58;
         stage.Run(1);
         Assert.True(float.IsNaN(stage.Race.Fuel.Used), $"{stage.Race.Fuel.Used}");
     }

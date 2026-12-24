@@ -1,14 +1,14 @@
-# Shops: id | name | words in the names of their files | their web sites | page with the setups of the week | their own program, which puts files in place by itself.
-# "^" = only as the first word, "#" = with a number behind it. Read on 24 December 2026 on their own pages.
-vrs | VRS | vrs | vrs.racing virtualracingschool.com | https://app.vrs.racing/#/DataPacks | VRS One
-go | GO Setups | ^go ^go# | gosetups.gg gopaddock.gg gofast.gg | https://gosetups.gg/setups/iracing/ | GO Fast
-cda | Coach Dave | cda cda# | coachdaveacademy.com | https://coachdaveacademy.com/iracing-setups/ | Delta
-gng | Grid-and-Go | gng | grid-and-go.com | https://app.grid-and-go.com | the program of Garage 61
-hymo | HYMO | hymo | hymosetups.com | https://www.hymosetups.com/setups/iracing | its Auto Installer
-titan | Track Titan | tracktitan | tracktitan.io | https://app.tracktitan.io/setups/iRacing | its own program
-p1doks | P1Doks | p1doks | p1doks.com | https://p1doks.com | Setup Sync
-majors | Majors Garage | majorsgarage | majorsgarage.com | https://majorsgarage.com/search | Uplink
-apex | Apex Racing Academy | ^ara | apexracingac.com | https://app.apexracingac.com | Apex Paddock
-srs | Sim Racing Setups | ^srs ^jlopez | simracingsetup.com | https://simracingsetup.com/setups/iracing/ | its installer
-pure | Pure Driving School | | puredrivingschool.com | https://puredrivingschool.com |
-garage61 | Garage 61 | garage61 | garage61.net | https://garage61.net | its own program
+# Shops: id | name | words in the names of their files | their web sites | page with the setups of the week | what they say about a program of their own | "no robots" = their terms forbid programs that fetch by themselves, unless they have allowed it in writing.
+# "^" = only as the first word, "#" = with a number behind it. Read on 24 December 2026, on their own pages or in the copy that a search engine keeps of them.
+vrs | VRS | vrs | vrs.racing virtualracingschool.com | https://app.vrs.racing/#/DataPacks | VRS One, its own program, fetches your setups | no robots
+go | GO Setups | ^go ^go# | gosetups.gg gopaddock.gg gofast.gg | https://gosetups.gg/setups/iracing/ | GO Fast, its own program, puts your setups in place |
+cda | Coach Dave | cda cda# | coachdaveacademy.com | https://coachdaveacademy.com/iracing-setups/ | Delta, its own program, puts your setups in place |
+gng | Grid-and-Go | gng | grid-and-go.com | https://app.grid-and-go.com | your setups come through the program of Garage 61 |
+hymo | HYMO | hymo | hymosetups.com | https://www.hymosetups.com/setups/iracing | its own Auto Installer puts your setups in place |
+titan | Track Titan | tracktitan | tracktitan.io | https://app.tracktitan.io/setups/iRacing | its own program puts your setups in place |
+p1doks | P1Doks | p1doks | p1doks.com | https://p1doks.com | Setup Sync, its own program, puts your setups in place | no robots
+majors | Majors Garage | majorsgarage | majorsgarage.com | https://majorsgarage.com/search | Uplink, its own program, puts your setups in place with one click |
+apex | Apex Racing Academy | ^ara | apexracingac.com | https://app.apexracingac.com | Apex Paddock, its own program, puts your setups in place | no robots
+srs | Sim Racing Setups | ^srs ^jlopez | simracingsetup.com | https://simracingsetup.com/setups/iracing/ | its own installer puts your setups in place |
+pure | Pure Driving School | | puredrivingschool.com | https://puredrivingschool.com | |
+garage61 | Garage 61 | garage61 | garage61.net | https://garage61.net | its own program puts your setups in place |
