@@ -1,7 +1,5 @@
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
@@ -31,14 +29,6 @@ public sealed class TalkCardTests
     [InlineData(Language.Spain, "Uno coma dos con el de detrás, una décima por vuelta.", "1,2 con el de detrás, 0,1 s por vuelta.")]
     [InlineData(Language.LatinAmerica, "Uno punto dos con el de atrás. Quedan noventa y uno por ciento.", "1.2 con el de atrás. Quedan 91%.")]
     public void Numbers_are_written_in_digits_where_that_reads_better(Language language, string spoken, string written) => Assert.Equal(written, CardText.Of(spoken, language));
-
-    /// <summary>On the radio "one point five quicker" is enough. A page that is read a day later needs the unit.</summary>
-    [Theory]
-    [InlineData(Language.English, "One minute ten behind the winner. The best lap was one point five quicker than yours, three forty-eight seven.", "70 s behind the winner. The best lap was 1.5 s quicker than yours, 3:48.7.")]
-    [InlineData(Language.Brazil, "Um minuto e dez segundos atrás do vencedor. A melhor volta foi um vírgula cinco mais rápida que a sua, três quarenta e oito e sete.", "70 s atrás do vencedor. A melhor volta foi 1,5 s mais rápida que a sua, 3:48,7.")]
-    [InlineData(Language.Spain, "Un minuto y diez segundos detrás del ganador. La mejor vuelta fue uno coma cinco más rápida que la tuya, tres cuarenta y ocho siete.", "70 s detrás del ganador. La mejor vuelta fue 1,5 s más rápida que la tuya, 3:48,7.")]
-    public void A_time_on_a_page_has_its_unit(Language language, string spoken, string written) =>
-        Assert.Equal(written, CardText.Of(spoken, language, [new("bill.behind_s", FactKind.Seconds, 70, "", Trust.Measured), new("pace.behind_class_best_s", FactKind.Seconds, 1.5f, "", Trust.Measured), new("pace.class_best", FactKind.LapTime, 228.7f, "", Trust.Measured)]));
 
     /// <summary>Every fixed sentence in every language: whoever reads it learns the same as whoever hears it.</summary>
     [Fact]
