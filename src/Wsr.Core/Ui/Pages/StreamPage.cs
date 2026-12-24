@@ -148,7 +148,7 @@ public sealed class StreamPage : Page
         DrawCode(ui, pages.DoorAddress, pages.NewDoorCode);
         var says = pages.DoorSays;
         if (says.Count == 0) ui.Value("Right now", "No phone shows it", UiTheme.Warn);
-        else ui.Value("Right now", says[0], UiTheme.Good, string.Join(' ', says.Skip(1).Select(line => $"{line}.")));
+        else ui.Value("Right now", says[0], help: string.Join(' ', says.Skip(1).Select(line => $"{line}.")));
     }
 
     /// <summary>The QR code, and beside it what to do with it. Nothing while there is no address.</summary>

@@ -34,9 +34,8 @@ public sealed class QuietRaceTests : IDisposable
         Assert.NotEqual(InterruptionResult.Refused, stranger.Result);
         running.WaitForExit(12000);
         guard.Check();
-        var window = User32.FindWindow("Static", "Please read this now");
-        Pump(() => User32.IsWindowVisible(window), 3);
-        Assert.True(User32.IsWindowVisible(window));
+        Pump(() => Shows("WsrFakePopup"), 3);
+        Assert.True(Shows("WsrFakePopup"));
         FocusTimeout(ref after);
         Assert.Equal(before, after);
         Assert.False(File.Exists(Path.Combine(_folder, "quiet.json")));
@@ -52,10 +51,9 @@ public sealed class QuietRaceTests : IDisposable
         var running = Start(game, "game 8");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = tool, Arguments = "popup 30" }, problem => Assert.Equal("", problem));
-        nint window = 0;
-        Pump(() => (window = User32.FindWindow("Static", "Please read this now")) != 0, 6);
+        Pump(() => Shows("WsrFakeTool"), 6);
         Pump(() => false, 1);
-        Assert.True(User32.IsWindowVisible(window));
+        Assert.True(Shows("WsrFakeTool"));
         Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
     });
 
@@ -69,10 +67,9 @@ public sealed class QuietRaceTests : IDisposable
         var running = Start(game, "game 12");
         Pump(() => Foreground() == running.Id, 4);
         Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = starter, Arguments = $"starter \"{tool}\" popup 30 4" }, problem => Assert.Equal("", problem));
-        nint window = 0;
-        Pump(() => (window = User32.FindWindow("Static", "Please read this now")) != 0, 9);
+        Pump(() => Shows("WsrFakeTool"), 9);
         Pump(() => false, 1);
-        Assert.True(User32.IsWindowVisible(window));
+        Assert.True(Shows("WsrFakeTool"));
         Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
         // Whoever comes later without having been asked for goes away as before.
         Start(Copy("WsrFakePopup"), "popup 30");
@@ -94,6 +91,9 @@ public sealed class QuietRaceTests : IDisposable
         _started.Add(process);
         return process;
     }
+
+    /// <summary>It has a window that can be seen. Not asked by title: the tests of the updates open one with the same words at the same time.</summary>
+    private static bool Shows(string program) => Process.GetProcessesByName(program).Any(process => process.MainWindowHandle != 0);
 
     private static int Foreground()
     {
