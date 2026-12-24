@@ -130,8 +130,6 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
             Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : share > 0 ? Level / share : float.NaN;
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
-            // Somebody has filled it while nobody looked: what was burnt before is not known.
-            else if (Race.Session.Away > 0 && _level < Level) Used = float.NaN;
         }
         // In the garage the driver changes the filling himself. Out on the track it may be a teammate who burns it.
         _level = Frame.Player.Driving || !Race.Pits[_me].InLane ? Level : float.NaN;

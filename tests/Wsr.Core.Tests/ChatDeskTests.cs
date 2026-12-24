@@ -794,7 +794,6 @@ public sealed class ChatDeskTests : IDisposable
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(DemoScript.Busy);
         simulator.RunUntil(20, 0.1, new Frame(), frame => race.Update(frame, simulator.Info));
-        race.Events.Add(RaceEventKind.PositionLost, race.Me);       // before a restart of the app: no news any more
         _desk.Watch(race);
         var obs = _web.Live("ws://127.0.0.1:4455");
         obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");

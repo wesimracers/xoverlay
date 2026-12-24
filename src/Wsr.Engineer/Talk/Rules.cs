@@ -11,7 +11,7 @@ namespace Wsr.Engineer.Talk;
 internal static class Rules
 {
     /// <summary>Added to the conversation whenever it changes.</summary>
-    public const string Driving = "He is driving now. One sentence, twelve words at most, the answer first. A second one only when it changes what he should do now.",
+    public const string Driving = "He is driving now and has three seconds for you: one sentence of about eight words, the answer first. A second one only when it changes what he should do now.",
         Standing = "He is standing now, in the garage or out of the car. Up to five short sentences. You may ask him one question back.";
 
     /// <summary>After an answer that did not pass the check. What was wrong with it stands in the data, because names may be in it.</summary>
@@ -51,7 +51,6 @@ internal static class Rules
 
             Truth
             - Only what stands in the data or in a look-up, always the newest. Do not calculate, estimate or guess: whatever has to be worked out, the look-ups work out.
-            - What is listed under "estimated" is an estimate: say so. What is listed under "old" was measured some time ago: say so. What is listed under "not_reported" the game does not tell: say that.
             - Something is not there at all: say that you do not know. That is a good answer.
             - When he is wrong, say what the data shows.
 
