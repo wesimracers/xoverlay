@@ -240,8 +240,8 @@ public sealed class StandingsBoard : RaceModule
         var finished = Race.Laps[car].Finished;
         if (finished && Race.Laps[car].All is [.., var last] && last.EndedAt > Race.Session.WonAt - 2)
         {
-            // The game goes on counting after the flag, but that is no part of the race. Of a finish that nobody saw the time is only worked out.
-            (entry.Distance, entry.LapFraction, entry.SeenAt) = (last.Number, 0, (last.Marks & LapMarks.Incomplete) == 0 ? last.EndedAt : double.NaN);
+            // The game goes on counting after the flag, but that is no part of the race.
+            (entry.Distance, entry.LapFraction, entry.SeenAt) = (last.Number, 0, last.EndedAt);
             if (sample.LapsCompleted > last.Number) return;
         }
         else if (!sample.InWorld)
