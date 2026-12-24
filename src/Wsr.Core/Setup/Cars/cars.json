@@ -207,8 +207,8 @@
       "class": "Hypercar", "like": "lmu",
       "settings": {
         "rear-wing {}-heave-spring": { "unit": "" }, "{}-ride-height": { "unit": "cm", "step": 0.1, "checked": true }, "diff-preload": { "step": 5 },
-        "diff-coast": { "unit": "%", "step": 5, "higher": "more", "effect": "Locking when you are off the throttle. A higher number locks harder: calmer on entry, less rotation." },
-        "diff-drive": { "unit": "%", "step": 5, "higher": "more", "effect": "Locking on the throttle. A higher number locks harder." }, "brake-bias": {},
+        "diff-coast": { "name": "Differential coast side", "unit": "%", "step": 5, "higher": "more", "effect": "Locking when you are off the throttle. A higher number locks harder: calmer on entry, less rotation." },
+        "diff-drive": { "name": "Differential power side", "unit": "%", "step": 5, "higher": "more", "effect": "Locking on the throttle. A higher number locks harder." }, "brake-bias": {},
         "brake-bias-migration": { "unit": "%", "step": 0.5, "balance": "???", "effect": "How far the bias wanders while you brake. F means towards the front." }
       },
       "cockpit": ["brake-bias", "brake-bias-migration", "traction-control", "traction-control-gain", "traction-control-slip"],

@@ -38,8 +38,8 @@ public sealed record SettingFacts(string Id, string Name, Direction Amount, Bala
     /// <summary>What is special about it on this car, empty when nothing is.</summary>
     public string Note { get; init; } = "";
     /// <summary>
-    /// The numbers were read on the page of the manual or in the game, not only taken over from somewhere, and no later
-    /// update is known to have changed them. False = say "probably". Directions need no such mark: a doubtful one is Unknown.
+    /// The numbers were read in the official manual, in the game or in its release notes, not only taken over from somewhere,
+    /// and no later update is known to have changed them. False = say "probably". Directions need no such mark: a doubtful one is Unknown.
     /// </summary>
     public bool Checked { get; init; }
 }

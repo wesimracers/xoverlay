@@ -27,7 +27,7 @@ public sealed class ManualsTests : IDisposable
 
     private static async Task Look(ManualShelf shelf, PlayerCarInfo car, Sim sim = Sim.IRacing)
     {
-        shelf.Drives(sim, car);
+        shelf.Drives(sim, car.Path, car.Name);
         await shelf.Work;
     }
 

@@ -62,14 +62,16 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
     /// <summary>The last job. The next one waits for it, so that a look and an added PDF never meet.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The user has this car. Call it as often as you like: something only happens when a look is due.</summary>
-    public void Drives(Sim sim, PlayerCarInfo car)
+    /// <summary>The user has this car. Call it as often as you like, for example every second: something only happens when a look is due.</summary>
+    /// <param name="carPath">As the game writes it, for the car library.</param>
+    /// <param name="carName">What the game shows, for cars we do not know yet.</param>
+    public void Drives(Sim sim, string carPath, string carName)
     {
-        var facts = cars.Find(car.Path);
-        var (name, known) = (facts?.Name ?? car.Name, facts?.ManualUrl ?? "");
+        var facts = cars.Find(carPath);
+        var (name, known) = (facts?.Name ?? carName, facts?.ManualUrl ?? "");
         // Only iRacing publishes manuals. For the cars of others the user can write an address into his own car file.
         if (name.Length == 0 || (sim != Sim.IRacing && known.Length == 0) || !IsDue(_state.NextLook.GetValueOrDefault(name)) || !mayWork()) return;
-        if (Interlocked.Exchange(ref _looking, 1) == 0) InTurn(() => LookAsync(name, known, car.Name));
+        if (Interlocked.Exchange(ref _looking, 1) == 0) InTurn(() => LookAsync(name, known, carName));
     }
 
     /// <summary>Copies a PDF of the user into the folder. Returns what is wrong with it in one sentence, empty when it was added.</summary>
