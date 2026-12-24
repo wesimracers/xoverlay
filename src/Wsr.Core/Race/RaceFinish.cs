@@ -167,12 +167,7 @@ public sealed class RaceFinish : RaceModule
         // Until then nothing changes, or he would seem to need another lap.
         if ((left == 0 || first.Distance >= limit) && first.Distance % 1 * first.Pace < JustOver) return;
         LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out _) - first.Distance);
-        if (!(mine.Pace > 0))
-        {
-            // The number of laps still holds. How long they take nobody knows without a pace: the last number would stand still.
-            SecondsToGo = float.NaN;
-            return;
-        }
+        if (!(mine.Pace > 0)) return;
         Play(first, mine, Leader == me, left, limit);
         Choose(least: Math.Max((int)Math.Floor(mine.Distance), 0) + 1);
         Certainty *= (float)Math.Exp(-Repairs * (LapsTotal - mine.Distance));

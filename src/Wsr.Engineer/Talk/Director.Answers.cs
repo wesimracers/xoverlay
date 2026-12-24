@@ -164,8 +164,6 @@ public sealed partial class Director
             return false;
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
-        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race.
-        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && subject.Event.Kind == RaceEventKind.None ? race.OnScreen : race;
         try
         {
             if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
@@ -174,7 +172,7 @@ public sealed partial class Director
                 _answers.Enqueue(("missed.stops", subject));
                 if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
             }
-            if (Sentence(shown, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
+            if (Sentence(race, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
         }
         catch (Exception error)
         {
@@ -303,7 +301,7 @@ public sealed partial class Director
     {
         if (!notice.Forget(remark))
         {
-            race.Orders.Mute(notice.Kind);
+            _off.Add(notice.Kind);
             if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
         }
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
@@ -347,7 +345,7 @@ public sealed partial class Director
         }
     }
 
-    private static (double, double, int) Here(RaceState race) => (race.Now, race.Frame.SessionTime, race.Frame.PlayerCar.ClassPosition);
+    private static (double, double, int) Here(RaceState race) => (race.Now, race.Frame.SessionTime, race.Standings.PlaceOf(race.Me));
 
     /// <summary>Once per second: his place now and then, a fight that begins or ends, and the note he has left for this track.</summary>
     private void KeepAnEye(RaceState race)
@@ -379,7 +377,7 @@ public sealed partial class Director
     private RaceEvent SinceWhen(RaceState race)
     {
         var since = _now - _backAt < 2 * Missed ? _away : _placesNoted == 0 ? Here(race) : _places[_placesNoted <= _places.Length ? 0 : _placesNoted % _places.Length];
-        var place = race.Me < 0 ? 0 : race.Frame.PlayerCar.ClassPosition;
+        var place = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
         return new RaceEvent(0, place > since.Item3 ? RaceEventKind.PositionLost : RaceEventKind.PositionGained, since.Item1, since.Item2, race.Me, -1, place, since.Item3, -1, float.NaN);
     }
 
