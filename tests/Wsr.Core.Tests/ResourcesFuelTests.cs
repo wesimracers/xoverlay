@@ -171,6 +171,27 @@ public sealed class ResourcesFuelTests
     }
 
     [Fact]
+    public void Fuel_taken_out_in_the_garage_is_not_used_up()
+    {
+        // LMU goes on telling the level while the driver sits in front of the setup screen.
+        var stage = new ResourcesStage(90, sim: Sim.LeMansUltimate, kind: SessionKind.Practice).Start();
+        stage.Stage.Cars[0].Stands = true;
+        var show = stage.Stage.Cockpit!;
+        stage.Stage.Cockpit = player =>
+        {
+            show(player);
+            player.Driving = false;
+        };
+        stage.Stage.Run(5);
+        stage.Fuel = 30;
+        stage.Stage.Run(5);
+        stage.Stage.Cockpit = show;
+        stage.Stage.Cars[0].Stands = false;
+        stage.RunTo(1.2);
+        Assert.Equal(30 - stage.Fuel, FuelOf(stage).Used, 0.5);
+    }
+
+    [Fact]
     public void Who_comes_late_does_not_claim_to_know_the_total()
     {
         var stage = new ResourcesStage(40);

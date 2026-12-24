@@ -7,7 +7,7 @@ return args switch
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
-    ["fuel", .. var recordings] when recordings.Length > 0 => FuelReport.Run(recordings),
+    ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     _ => Usage(),
 };
@@ -20,7 +20,7 @@ static int Usage()
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
-    Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     return 2;
 }

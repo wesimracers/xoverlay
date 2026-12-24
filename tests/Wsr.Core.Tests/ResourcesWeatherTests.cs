@@ -58,6 +58,7 @@ public sealed class ResourcesWeatherTests
         var proven = words.First(word => word.Crossover is { Better: TyreKind.Dry, Trust: Trust.Measured });
         Assert.InRange(proven.At, 420, 490);
         Assert.InRange(proven.Crossover.Gain, 1.5f, 3.2f);
+        Assert.True(proven.Crossover.GainTrend > 0);
         Assert.DoesNotContain(words, word => word.At > call.At && word.Crossover.Better != TyreKind.Dry);
         // Before that they say the truth too: still slower.
         Assert.Contains(words, word => word.At < 420 && word.Crossover is { Better: TyreKind.Wet, Gain: < 0 });

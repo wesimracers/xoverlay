@@ -1,3 +1,5 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -143,6 +145,34 @@ public sealed class ResourcesTyreTests
         Array.Fill(stage.Tread, 0.56f);
         stage.RunTo(18);
         Assert.Equal(2, stage.Stage.Count(RaceEventKind.TyresAging));
+    }
+
+    /// <summary>The same race in two games: LMU shows the tread all the time, iRacing only at stops. After the first stop both say the same.</summary>
+    [Fact]
+    public void In_a_whole_race_the_estimate_follows_the_truth()
+    {
+        var script = new DemoScript
+        {
+            Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+            Field = [(DemoScript.Gtp, 2)], Formation = 10, RaceSeconds = 1300, FuelAtStart = 0.5f, Player = 1, Seed = 31,
+        };
+        var (guess, truth) = (new RaceState(NoKnowledge.Instance), new RaceState(NoKnowledge.Instance));
+        var (iRacing, lmu) = (new RaceSimulator(script), new RaceSimulator(script with { Sim = Sim.LeMansUltimate }));
+        var (one, two) = (new Frame(), new Frame());
+        var (worst, checks) = (0f, 0);
+        while (iRacing.Time < 1300)
+        {
+            iRacing.Step(0.2, one);
+            guess.Update(one, iRacing.Info);
+            lmu.Step(0.2, two);
+            truth.Update(two, lmu.Info);
+            if (guess.Pits[1].Stops.Length == 0 || guess.Pits[1].InLane) continue;
+            Assert.Equal(Trust.Measured, truth.Tyres.Tread(Wheel.LeftFront).Trust);
+            (worst, checks) = (Math.Max(worst, MathF.Abs(guess.Tyres.Tread(Wheel.LeftFront).Value - truth.Tyres.Tread(Wheel.LeftFront).Value)), checks + 1);
+        }
+        Assert.True(checks > 1000 && worst < 0.01f, $"{checks} checks, worst {worst:P1}");
+        Assert.Equal(0.006, guess.Tyres.WearPerLap(Wheel.LeftFront).Value, 0.0004);
+        Assert.Equal(0.006, truth.Tyres.WearPerLap(Wheel.LeftFront).Value, 0.0004);
     }
 
     // ---- the compound of every car ----

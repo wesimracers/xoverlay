@@ -7,24 +7,25 @@ namespace Wsr.Lab;
 
 /// <summary>
 /// Plays a recorded race and compares what the app said about fuel, tyres and wet or dry with what happened afterwards.
-/// Twice: as a stranger to track and car, and again with what the first time has taught it. Prints no names.
+/// Twice: as a stranger to track and car, and again with what the first time has taught it. With from=3000 the app joins the
+/// race at that session time. Prints no names.
 /// </summary>
 internal static class FuelReport
 {
     private readonly record struct Claim(double Distance, float Level, float LapsLeft, int LapsKnown);
 
-    public static int Run(string[] paths)
+    public static int Run(string[] paths, double from)
     {
         var knowledge = new Notebook();
         foreach (var title in new[] { "first time on this track in this car", "the same race again, with what was learned" })
         {
             Console.WriteLine($"== {title}");
-            Play(paths, knowledge);
+            Play(paths, from, knowledge);
         }
         return 0;
     }
 
-    private static void Play(string[] paths, Notebook knowledge)
+    private static void Play(string[] paths, double from, Notebook knowledge)
     {
         var race = new RaceState(knowledge);
         var (claims, tyres, said) = (new List<Claim>(), new TyreWatch(), new WeatherWatch());
@@ -36,6 +37,7 @@ internal static class FuelReport
                 // The last block of a recording can already name the next event.
                 if (track.Length == 0) track = info.Track.Key;
                 if (info.Track.Key != track) break;
+                if (frame.SessionTime < from) continue;
                 tyres.Before(race);
                 race.Update(frame, info);
                 if (race.Me < 0 || race.Session is not { IsRace: true, Racing: true }) continue;

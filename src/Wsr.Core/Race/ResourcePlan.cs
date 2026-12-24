@@ -123,7 +123,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
         }
-        _level = Level;
+        // In the garage the driver changes the filling himself.
+        _level = Frame.Player.Driving ? Level : float.NaN;
         Learn(Race.Laps[_me].All, Race.Settings);
         Plan(Race.Settings);
     }
