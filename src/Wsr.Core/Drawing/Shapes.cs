@@ -4,7 +4,7 @@ namespace Wsr.Core.Drawing;
 public static class Shapes
 {
     private const float Pen = 2f;
-    private static readonly List<Shape> All = [];
+    private static readonly List<Shape> All = new(64);
 
     public static readonly int
         ArrowUp = Filled("M12 2 L20 20 L12 15.5 L4 20 Z"),
@@ -49,15 +49,19 @@ public static class Shapes
 
     public static Shape ById(int id) => All[id];
 
-    private static int Filled(string path)
-    {
-        All.Add(new Shape(path));
-        return All.Count - 1;
-    }
+    /// <summary>Adds a filled picture of one's own. Call it once, from a static field.</summary>
+    public static int Add(string path) => Filled(path);
 
-    private static int Stroked(string path)
+    private static int Filled(string path) => Add(new Shape(path));
+
+    private static int Stroked(string path) => Add(new Shape(path, Pen));
+
+    private static int Add(Shape shape)
     {
-        All.Add(new Shape(path, Pen));
-        return All.Count - 1;
+        lock (All)
+        {
+            All.Add(shape);
+            return All.Count - 1;
+        }
     }
 }

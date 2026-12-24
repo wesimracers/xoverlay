@@ -1,0 +1,98 @@
+# How wesimracers is built
+
+One small Windows program, about 2 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
+This page is the contract between all parts. Read it before writing code.
+
+## What matters, in this order
+
+1. **Never disturb the race.** No frozen frame, no stolen focus, no crash. If something fails, that one thing goes quiet and says so in the settings screen.
+2. **Never show a wrong number.** Unknown is shown as unknown, an estimate as an estimate, an old value as old.
+3. **Light.** Goal: 0.2% processor and 40 MB with everything on. A part that is switched off costs nothing: no thread, no timer, no window.
+4. **Simple to use, pretty to look at.**
+
+## Hard rules
+
+- Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
+- Games are only read. The single exception is iRacing's pit request, sent through its official commands after the driver pressed Confirm. Never pedals, steering, in-car controls or game memory. LMU's online services and web interface are never contacted.
+- Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
+- Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
+- Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
+- The AI only reads. It cannot press buttons, change settings, send chat or start programs.
+- The driver decides; the engineer advises. No tyre pressure advice.
+
+## Projects
+
+| Project | Runs on | Contains |
+|---|---|---|
+| `Wsr.Core` | anything | Everything that can be thought through without Windows: data model, game formats, race calculations, overlays, settings pages, buttons, setups, learning |
+| `Wsr.Engineer` | anything | The talking engineer: AI services, facts, what to say and when |
+| `Wsr.App` | Windows | Windows, input devices, sound, shared memory, tray, service, start-up |
+| `Wsr.Lab` | anything | Tools for us: simulated races, pictures of overlays and pages, accuracy reports |
+
+`Core` knows nobody. `Engineer` knows `Core`. `App` knows both. No packages: everything needed is in .NET or written here.
+
+## How data flows
+
+```
+game memory --> IGameReader --> Frame + RaceInfo --> RaceState (21 modules) --> overlays --> display list --> changed rectangles --> window
+                                                          |
+                                                          +--> engineer (asks questions on the race thread)
+                                                          +--> recorder, knowledge store (background thread)
+```
+
+- **Frame**: one reading in the same units for every game. Reused, never kept.
+- **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
+- **RaceState**: everything worked out from it. One instance, one thread.
+- **Overlay**: turns the race state into a list of drawing commands, complete every time. Comparing it with the previous list gives the few rectangles to paint.
+
+## Threads
+
+| Thread | Does | Rule |
+|---|---|---|
+| Race | waits for the game, updates the race state, paints overlays, runs questions from others | never waits for anything else, allocates nothing on ordinary frames |
+| Window | settings screens, tray | may allocate; talks to the race thread only by posting |
+| Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
+| Sound | exists only while somebody talks | |
+| Network | ordinary async code | every call has a time limit |
+
+Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
+
+## Units and signs
+
+Metres, seconds, metres per second, radians in the model (degrees only where a name says so), litres, kilograms, Celsius, fractions 0..1.
+Left is positive for steering, yaw rate and lateral acceleration. Forward is positive. Wind is where it comes **from**, clockwise from north.
+Unknown floats are `NaN`, unknown indexes and counts are `-1`. Lap fractions run from 0 at the line to just under 1.
+Gaps on the road: positive = ahead of the player, negative = behind. Differences in lap time: negative = faster.
+Tyre and wheel order: left front, right front, left rear, right rear; zones left, middle, right seen from behind the car.
+
+## Writing code here
+
+- Small files with one job, sealed classes, clear names. A reader should understand a file without opening others.
+- Comments say why, or what a caller must know. Never what the next line does. Plain English, no jargon.
+- No abstraction without two real uses. No settings nobody asked for. No dead code, no "for later".
+- The compiler is strict: warnings are errors, code must stay fit for ahead-of-time compilation (no reflection, no dynamic code; JSON through generated contexts).
+- On the race thread: `Span`, `stackalloc`, `TryFormat`; no LINQ, no lambdas that capture, no string building.
+- Numbers format the same everywhere: the whole app runs without cultures.
+- Catch exceptions only where something sensible can be done: at the edge of a thread, a module, a file or a service. Then log once and carry on without that part.
+- Every rule that is easy to get wrong has a test with a name that reads like a sentence. Tests run without Windows, without a game, without internet and without private recordings.
+
+## Folders of the user
+
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept.
+
+## Overlays
+
+- Four text sizes: label, value, key number, hero. One key number per overlay.
+- Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
+- The size never changes while driving. Windows are created once and stay.
+- All overlays share one clock of 30 steps per second; each paints on a divisor of it.
+- Tables hold still while the driver brakes or turns hard.
+
+## The engineer
+
+- Code calculates and notices; the AI explains and chooses words.
+- Numbers reach the AI only through a `FactSheet`, which remembers them. Every sentence is checked against it before it is spoken.
+- Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
+- Without a key or internet it still speaks: fixed sentences, local voice.
+- It speaks after corners, never over braking, short sentences, and prefers silence.

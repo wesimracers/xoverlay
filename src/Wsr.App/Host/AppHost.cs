@@ -1,0 +1,264 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using Wsr.App.Native;
+using Wsr.App.Windows;
+using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui;
+using Wsr.Core.Util;
+
+namespace Wsr.App.Host;
+
+/// <summary>
+/// Puts the parts together and owns the window thread: tray, settings window, saving. Everything else runs elsewhere and
+/// talks to it by posting.
+/// </summary>
+internal sealed unsafe class AppHost : IAppModel, IDisposable
+{
+    public const string WindowClass = "wesimracers.host";
+    private const uint TrayMessage = User32.WM_APP + 1, PostMessageId = User32.WM_APP + 2;
+    public const uint OpenMessage = User32.WM_APP + 3;
+    private const nuint StatusTimer = 7;
+    private static AppHost? _instance;
+    private readonly ConcurrentQueue<Action> _posts = new();
+    private readonly SettingsStore _store;
+    private readonly Dictionary<Type, object> _services = [];
+    private readonly Usage _usage = new();
+    private readonly uint _taskbarCreated;
+    private readonly nint _window;
+    private readonly Tray _tray;
+    private readonly Parts _parts;
+    private readonly Shell _shell;
+    private int _savedMark;
+
+    public AppHost(string folder)
+    {
+        _instance = this;
+        _store = new SettingsStore(folder);
+        Bus = new CommandBus();
+        _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
+        _window = CreateWindow();
+        _tray = new Tray(_window, TrayMessage);
+        _parts = Parts.Create(this, folder);
+        _shell = new Shell(_parts.Pages);
+        PlaceNewOverlays();
+        _store.Changed += Apply;
+        Bus.Add(HandleOwn);
+        foreach (var service in _parts.Services) Bus.Add(service.Handle);
+        _parts.Overlays.Moved += (id, place, screen) => Post(() => SavePlace(id, place, screen));
+        _parts.Overlays.Clicked += Bus.Send;
+    }
+
+    public CommandBus Bus { get; }
+    public AppSettings Settings => _store.Master;
+    public AppStatus Status { get; private set; } = AppStatus.Empty;
+    public IReadOnlyList<Overlay> Overlays => _parts.AllOverlays;
+    public bool FirstStart => _store.IsNew;
+
+    public void Save(bool sameStep = false)
+    {
+        _savedMark++;
+        _store.Commit(sameStep);
+    }
+
+    public void Undo() => _store.Undo();
+
+    public void Do(AppCommand command) => Bus.Send(command);
+
+    public T Service<T>() where T : class => (T)_services[typeof(T)];
+
+    /// <summary>Offers a part of the app to the pages under one of its interfaces.</summary>
+    public void Offer<T>(T service) where T : class => _services[typeof(T)] = service;
+
+    /// <summary>Runs something on the window thread soon.</summary>
+    public void Post(Action action)
+    {
+        _posts.Enqueue(action);
+        User32.PostMessage(_window, PostMessageId, 0, 0);
+    }
+
+    public int Run(bool openWindow)
+    {
+        _tray.Show();
+        _parts.Loop.Start();
+        Apply(_store.Current);
+        User32.SetTimer(_window, StatusTimer, 1000, 0);
+        if (openWindow) OpenSettings();
+        while (User32.GetMessage(out var message, 0, 0, 0) > 0)
+        {
+            User32.TranslateMessage(message);
+            User32.DispatchMessage(message);
+        }
+        return 0;
+    }
+
+    private void Apply(AppSettings settings)
+    {
+        _parts.Loop.Post(() => _parts.Overlays.Apply(settings));
+        foreach (var service in _parts.Services)
+        {
+            try
+            {
+                service.Apply(settings);
+            }
+            catch (Exception error)
+            {
+                Log.Error($"starting {service.Name}", error);
+            }
+        }
+        MainWindow.Current?.Refresh();
+    }
+
+    private void PlaceNewOverlays()
+    {
+        var screen = Screens.Primary().Area;
+        for (var i = 0; i < Overlays.Count; i++)
+        {
+            var settings = Settings.Overlay(Overlays[i].Spec);
+            if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
+        }
+        _store.Commit();
+    }
+
+    private void SavePlace(string id, Core.Drawing.Box place, Core.Drawing.Box screen)
+    {
+        if (!Settings.Overlays.TryGetValue(id, out var settings)) return;
+        Placement.Store(settings, place, screen);
+        Save();
+    }
+
+    private bool HandleOwn(AppCommand command)
+    {
+        switch (command.Kind)
+        {
+            case CommandKind.OpenSettings: Post(OpenSettings); return true;
+            case CommandKind.Quit: Post(() => User32.PostQuitMessage(0)); return true;
+            case CommandKind.EditLayout: _parts.Loop.Post(() => _parts.Overlays.Editing = !_parts.Overlays.Editing); return true;
+            case CommandKind.ToggleOverlay:
+                Post(() =>
+                {
+                    if (!Settings.Overlays.TryGetValue(command.Argument, out var overlay)) return;
+                    overlay.On = !overlay.On;
+                    Save();
+                });
+                return true;
+            case CommandKind.ToggleAllOverlays:
+                _parts.Loop.Post(() => _parts.Overlays.Hidden = !_parts.Overlays.Hidden);
+                return true;
+            default: return false;
+        }
+    }
+
+    private void OpenSettings() => MainWindow.Open(_shell, this, _tray.AppIcon);
+
+    private void UpdateStatus()
+    {
+        var loop = _parts.Loop.Status;
+        _usage.Measure();
+        _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        var parts = new List<PartStatus>(_parts.Services.Count);
+        var trouble = "";
+        foreach (var service in _parts.Services)
+        {
+            var state = service.State;
+            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text));
+            if (state.Health == ServiceHealth.Broken) trouble = state.Text;
+        }
+        Status = new AppStatus
+        {
+            Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
+            Connected = loop.Connected, Problem = loop.Problem, Track = loop.Track, Session = loop.Session, Car = loop.Car,
+            CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+        };
+        var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
+        _tray.Update(look, trouble.Length > 0 ? $"wesimracers: {trouble}" : loop.Connected ? $"wesimracers: {Status.Game}" : "wesimracers: waiting for a game");
+    }
+
+    private void OpenMenu()
+    {
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "", "Protection off", "", "Quit"]))
+        {
+            case 1: OpenSettings(); break;
+            case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
+            case 3: Do(new AppCommand(CommandKind.EditLayout)); break;
+            case 5: Do(new AppCommand(CommandKind.ProtectionOff)); break;
+            case 7: Do(new AppCommand(CommandKind.Quit)); break;
+        }
+    }
+
+    private static nint CreateWindow()
+    {
+        fixed (char* name = WindowClass)
+        {
+            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
+            User32.RegisterClassEx(type);
+        }
+        return User32.CreateWindowEx(0, WindowClass, "wesimracers host", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint Handler(nint handle, uint message, nuint w, nint l)
+    {
+        try
+        {
+            if (_instance is { _tray: not null } host && host.Receive(message, w, l)) return message == User32.WM_QUERYENDSESSION ? 1 : 0;
+        }
+        catch (Exception error)
+        {
+            Log.Error("host window", error);
+        }
+        return User32.DefWindowProc(handle, message, w, l);
+    }
+
+    private bool Receive(uint message, nuint w, nint l)
+    {
+        switch (message)
+        {
+            case PostMessageId:
+                while (_posts.TryDequeue(out var action)) action();
+                return true;
+            case OpenMessage:
+                OpenSettings();
+                return true;
+            case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
+                OpenSettings();
+                return true;
+            case TrayMessage when (uint)l is User32.WM_RBUTTONUP:
+                OpenMenu();
+                return true;
+            case TrayMessage: return true;
+            case User32.WM_TIMER when w == StatusTimer:
+                UpdateStatus();
+                return true;
+            case User32.WM_DISPLAYCHANGE:
+                Apply(_store.Current);
+                return true;
+            case User32.WM_ENDSESSION when w != 0:
+                User32.PostQuitMessage(0);
+                return true;
+        }
+        if (message != _taskbarCreated) return false;
+        _tray.Show();
+        return true;
+    }
+
+    public void Dispose()
+    {
+        MainWindow.Current?.Dispose();
+        foreach (var service in _parts.Services)
+        {
+            try
+            {
+                service.Dispose();
+            }
+            catch (Exception error)
+            {
+                Log.Error($"stopping {service.Name}", error);
+            }
+        }
+        _parts.Loop.Dispose();
+        _tray.Dispose();
+        User32.DestroyWindow(_window);
+        _instance = null;
+    }
+}

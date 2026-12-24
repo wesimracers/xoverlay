@@ -1,0 +1,216 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Wsr.App.Native;
+using Wsr.Core.Games;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Util;
+using Wsr.Engineer.Talk;
+
+namespace Wsr.App.Host;
+
+/// <summary>What the loop is doing, for the settings screen.</summary>
+internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs)
+{
+    public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
+}
+
+/// <summary>Follows every frame on the race thread: recorder, engineer triggers, protection. Must be quick.</summary>
+internal delegate void FrameWatcher(RaceState race);
+
+/// <summary>
+/// The race thread. It sleeps until the game has news, a window needs attention or somebody asks something. Then it reads
+/// the game, updates the race state and lets the overlays paint. Without a game it wakes once a second.
+/// </summary>
+internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+{
+    private const uint WaitWithGame = 16, WaitInMenu = 100, WaitWithoutGame = 1000;
+    private readonly Thread _thread;
+    private readonly AutoResetEvent _wake = new(false);
+    private readonly ConcurrentQueue<Action> _posts = new();
+    private readonly IReadOnlyList<IGameReader> _readers;
+    private readonly Frame[] _frames = [new(), new()];
+    private readonly RaceState _race;
+    private readonly OverlayHost _overlays;
+    private readonly List<FrameWatcher> _watchers = [];
+    private IGameReader? _reader;
+    private volatile bool _stop;
+    private volatile TalkMoment _moment = TalkMoment.None;
+    private volatile LoopStatus _status = LoopStatus.Idle;
+    private int _turn;
+    private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
+    private double _nextSearch, _nextStatus;
+    private long _framesSeen;
+    private double _worstStep;
+
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, OverlayHost overlays)
+    {
+        _readers = readers;
+        _overlays = overlays;
+        _race = new RaceState(knowledge);
+        _overlays.Attach(_race);
+        (_pumpStep, _searchStep, _frameStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _overlays.Step(Clock));
+        _thread = new Thread(Run) { Name = "race", IsBackground = true };
+    }
+
+    public TalkMoment Moment => _moment;
+    public LoopStatus Status => _status;
+
+    public void Start() => _thread.Start();
+
+    /// <summary>Only before <see cref="Start"/>.</summary>
+    public void Watch(FrameWatcher watcher) => _watchers.Add(watcher);
+
+    /// <summary>Runs something on the race thread soon.</summary>
+    public void Post(Action action)
+    {
+        _posts.Enqueue(action);
+        _wake.Set();
+    }
+
+    public Task<T> AskAsync<T>(Func<RaceState, T> question)
+    {
+        var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            try
+            {
+                answer.SetResult(question(_race));
+            }
+            catch (Exception error)
+            {
+                answer.SetException(error);
+            }
+        });
+        return answer.Task;
+    }
+
+    private static double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+
+    private void Run()
+    {
+        while (!_stop)
+        {
+            Wait();
+            var started = Clock;
+            Try("messages", _pumpStep);
+            while (_posts.TryDequeue(out var action)) Try("post", action);
+            if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
+            if (_reader is not null) Try("frame", _frameStep);
+            Try("overlays", _overlayStep);
+            _worstStep = Math.Max(_worstStep, Clock - started);
+            if (started >= _nextStatus) Publish(started);
+        }
+        Try("closing overlays", _overlays.Dispose);
+    }
+
+    private void Wait()
+    {
+        var handles = stackalloc nint[2];
+        handles[0] = _wake.SafeWaitHandle.DangerousGetHandle();
+        var news = _reader?.NewsEvent ?? 0;
+        handles[1] = news;
+        var time = _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
+        User32.MsgWaitForMultipleObjectsEx(news == 0 ? 1u : 2u, handles, Math.Min(time, _overlays.WaitAtMost), User32.QS_ALLINPUT, User32.MWMO_INPUTAVAILABLE);
+    }
+
+    private static void PumpMessages()
+    {
+        while (User32.PeekMessage(out var message, 0, 0, 0, User32.PM_REMOVE))
+        {
+            User32.TranslateMessage(message);
+            User32.DispatchMessage(message);
+        }
+    }
+
+    private void FindGame()
+    {
+        _nextSearch = Clock + 1;
+        foreach (var reader in _readers)
+        {
+            if (reader.Read(_frames[_turn]) == ReadResult.NoGame) continue;
+            _reader = reader;
+            Log.Info($"connected to {reader.Sim}");
+            return;
+        }
+    }
+
+    private void Step()
+    {
+        var frame = _frames[_turn];
+        switch (_reader!.Read(frame))
+        {
+            case ReadResult.NoGame:
+                Log.Info($"{_reader.Sim} has closed");
+                _reader = null;
+                _race.Reset();
+                _moment = TalkMoment.None;
+                return;
+            case ReadResult.Nothing:
+                return;
+        }
+        frame.Clock = Clock;
+        _race.Update(frame, _reader.Info);
+        _turn ^= 1;
+        _framesSeen++;
+        _moment = MomentOf(_race);
+        foreach (var watcher in _watchers)
+        {
+            try
+            {
+                watcher(_race);
+            }
+            catch (Exception error)
+            {
+                Log.Error("watcher", error);
+            }
+        }
+    }
+
+    private static TalkMoment MomentOf(RaceState race)
+    {
+        var frame = race.Frame;
+        var player = frame.Player;
+        var me = race.Me;
+        var track = race.Track;
+        var free = !player.Driving || player.InPitStall || (me >= 0 && frame.Cars[me].OnPitRoad) || race.Session.Neutralised;
+        var fighting = Near(race.Relative.Ahead) || Near(race.Relative.Behind);
+        return new TalkMoment(frame.Clock, true, player.Driving, free, track.Busy, track.SecondsToBraking, track.SecondsSinceExit, fighting,
+            me >= 0 ? frame.Cars[me].Lap : -1, me >= 0 ? frame.Cars[me].LapFraction : float.NaN);
+    }
+
+    private static bool Near(ReadOnlySpan<RelativeRow> rows) => rows.Length > 0 && MathF.Abs(rows[0].Interval) < 1.5f && rows[0].Role is RelativeRole.Rival or RelativeRole.FasterClass;
+
+    private void Publish(double now)
+    {
+        _nextStatus = now + 1;
+        var info = _race.Info;
+        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, _reader?.Problem ?? "", info.Track.Name, _race.Session.Name,
+            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000);
+        _framesSeen = 0;
+        _worstStep = 0;
+    }
+
+    /// <summary>One broken part must never take the others down.</summary>
+    private static void Try(string what, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error)
+        {
+            Log.Error(what, error);
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop = true;
+        _wake.Set();
+        if (_thread.IsAlive) _thread.Join(3000);
+        foreach (var reader in _readers) reader.Dispose();
+        _wake.Dispose();
+    }
+}

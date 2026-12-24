@@ -24,11 +24,14 @@ internal sealed unsafe class OverlayWindow : IDisposable
     private const uint LWA_ALPHA = 2, ULW_ALPHA = 2;
     private static readonly Dictionary<nint, OverlayWindow> Open = [];
     private static bool _registered;
+    private readonly bool _clickThrough;
     private Dib _picture;
+    private (int X, int Y)? _grip;
 
     public OverlayWindow(string title, Box place, Glass glass, bool clickThrough, bool passive)
     {
         Register();
+        _clickThrough = clickThrough;
         Glass = glass;
         Place = place;
         _picture = new Dib(place.Width, place.Height);
@@ -51,6 +54,12 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public Box Place { get; private set; }
     public Surface Surface => _picture.Surface;
     public bool Visible { get; private set; }
+    /// <summary>The driver arranges overlays: the window can be dragged.</summary>
+    public bool Movable { get; private set; }
+    /// <summary>While dragging: a proposed place goes in, the place to use comes out (snapping).</summary>
+    public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
+    public Action<OverlayWindow>? Dropped { get; set; }
+    public Action<OverlayWindow, int, int>? Clicked { get; set; }
     /// <summary>Windows' answers to the two optional requests; 0 means accepted.</summary>
     public int PassiveResult { get; }
     public int GlassResult { get; }
@@ -75,6 +84,44 @@ internal sealed unsafe class OverlayWindow : IDisposable
         }
         Place = place;
         User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOSENDCHANGING);
+    }
+
+    /// <summary>Switches between "clicks go to the game" and "can be dragged".</summary>
+    public void SetMovable(bool movable)
+    {
+        if (Movable == movable) return;
+        Movable = movable;
+        _grip = null;
+        if (!_clickThrough) return;
+        const int exStyle = -20;
+        var style = User32.GetWindowLongPtr(Handle, exStyle);
+        User32.SetWindowLongPtr(Handle, exStyle, movable ? style & ~(nint)User32.WS_EX_TRANSPARENT : style | (nint)User32.WS_EX_TRANSPARENT);
+    }
+
+    private void MouseDown(nint l)
+    {
+        if (!Movable)
+        {
+            Clicked?.Invoke(this, (short)l, (short)(l >> 16));
+            return;
+        }
+        _grip = ((short)l, (short)(l >> 16));
+        User32.SetCapture(Handle);
+    }
+
+    private void MouseMove()
+    {
+        if (_grip is not { } grip || !User32.GetCursorPos(out var at)) return;
+        var place = Place with { X = at.X - grip.X, Y = at.Y - grip.Y };
+        Move(Dragging?.Invoke(this, place) ?? place);
+    }
+
+    private void MouseUp()
+    {
+        if (_grip is null) return;
+        _grip = null;
+        User32.ReleaseCapture();
+        Dropped?.Invoke(this);
     }
 
     /// <summary>Copies the changed rectangles of the picture to the screen.</summary>
@@ -123,6 +170,13 @@ internal sealed unsafe class OverlayWindow : IDisposable
         const int noActivate = 3;
         try
         {
+            if (message is User32.WM_LBUTTONDOWN or User32.WM_LBUTTONUP or User32.WM_MOUSEMOVE && Open.TryGetValue(handle, out var touched))
+            {
+                if (message == User32.WM_LBUTTONDOWN) touched.MouseDown(l);
+                else if (message == User32.WM_LBUTTONUP) touched.MouseUp();
+                else touched.MouseMove();
+                return 0;
+            }
             switch (message)
             {
                 case User32.WM_MOUSEACTIVATE: return noActivate;

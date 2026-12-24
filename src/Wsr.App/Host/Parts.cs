@@ -1,0 +1,20 @@
+using Wsr.Core.Games;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Overlays;
+using Wsr.Core.Ui;
+
+namespace Wsr.App.Host;
+
+/// <summary>The one place that lists everything the app consists of. A new game, overlay, page or service is added here.</summary>
+internal sealed record Parts(RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<Overlay> AllOverlays, IReadOnlyList<Page> Pages, IReadOnlyList<IAppService> Services)
+{
+    public static Parts Create(AppHost app, string folder)
+    {
+        IReadOnlyList<Overlay> overlays = [];
+        IReadOnlyList<IGameReader> readers = [];
+        var host = new OverlayHost(overlays);
+        var loop = new RaceLoop(readers, NoKnowledge.Instance, host);
+        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage()];
+        return new Parts(loop, host, overlays, pages, []);
+    }
+}

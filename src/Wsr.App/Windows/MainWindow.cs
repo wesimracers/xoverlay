@@ -1,0 +1,252 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Wsr.App.Native;
+using Wsr.Core.Drawing;
+using Wsr.Core.Ui;
+using Wsr.Core.Util;
+
+namespace Wsr.App.Windows;
+
+/// <summary>
+/// The settings window: turns Windows messages into events for the pages and paints what changed. It exists only while
+/// it is open; closing it gives its memory back. Everything runs on the window thread.
+/// </summary>
+internal sealed unsafe class MainWindow : IUiHost, IDisposable
+{
+    private const string ClassName = "wesimracers.window";
+    private const nuint WakeTimer = 1;
+    private static MainWindow? _open;
+    private static bool _registered;
+    private readonly Shell _shell;
+    private readonly IAppModel _app;
+    private readonly FontSet _fonts;
+    private readonly Ui _ui;
+    private readonly DirtyRegion _dirty = new();
+    private DisplayList _now = new(), _shown = new();
+    private Dib? _picture;
+    private bool _tracking, _drawing;
+
+    private MainWindow(Shell shell, IAppModel app)
+    {
+        (_shell, _app) = (shell, app);
+        _fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        Register();
+        var screen = Screens.Primary();
+        int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
+        var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
+        var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);
+        _open = this;
+        Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
+        if (Handle == 0) throw new InvalidOperationException("Windows refused to open the settings window.");
+        const int darkTitle = 20, captionColor = 35, borderColor = 34;
+        Dwm.DwmSetWindowAttribute(Handle, darkTitle, 1, sizeof(int));
+        Dwm.DwmSetWindowAttribute(Handle, captionColor, ColorRef(UiTheme.Side), sizeof(int));
+        Dwm.DwmSetWindowAttribute(Handle, borderColor, ColorRef(UiTheme.Border), sizeof(int));
+        _ui = new Ui(_fonts, this, User32.GetDpiForWindow(Handle) / 96f);
+        Resize();
+        Draw(default);
+        User32.ShowWindow(Handle, 1);
+        User32.SetForegroundWindow(Handle);
+    }
+
+    public nint Handle { get; private set; }
+    public double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    public static MainWindow? Current => _open;
+
+    public static void Open(Shell shell, IAppModel app, nint icon)
+    {
+        if (_open is { } window)
+        {
+            User32.ShowWindow(window.Handle, 9);
+            User32.SetForegroundWindow(window.Handle);
+            return;
+        }
+        window = new MainWindow(shell, app);
+        const uint setIcon = 0x80;
+        User32.SendMessage(window.Handle, setIcon, 0, icon);
+        User32.SendMessage(window.Handle, setIcon, 1, icon);
+    }
+
+    /// <summary>Something outside changed: draw again.</summary>
+    public void Refresh() => Draw(default);
+
+    public string ReadClipboard() => WindowsDesktop.ReadClipboard(Handle);
+    public void WriteClipboard(string text) => WindowsDesktop.WriteClipboard(Handle, text);
+    public void OpenLink(string address) => WindowsDesktop.OpenLink(address);
+    public string? PickFile(string title, string filter) => WindowsDesktop.PickFile(Handle, title, filter);
+    public string? PickFolder(string title) => WindowsDesktop.PickFolder(Handle, title);
+
+    private static int ColorRef(Rgba color) => color.R | (color.G << 8) | (color.B << 16);
+
+    private void Resize()
+    {
+        User32.GetClientRect(Handle, out var area);
+        if (area.Width <= 0 || area.Height <= 0) return;
+        if (_picture is { } old && old.Surface.Width == area.Width && old.Surface.Height == area.Height) return;
+        _picture?.Dispose();
+        _picture = new Dib(area.Width, area.Height);
+        _shown = new DisplayList();
+    }
+
+    private void Draw(UiEvent happened)
+    {
+        if (_picture is not { } picture || _drawing) return;
+        _drawing = true;
+        try
+        {
+            const int mostPasses = 5;
+            for (var pass = 0; pass < mostPasses; pass++)
+            {
+                _shell.Draw(_ui, _app, _now, picture.Surface.Width, picture.Surface.Height, happened);
+                happened = default;
+                if (!_ui.Again) break;
+            }
+        }
+        catch (Exception error)
+        {
+            Log.Error($"page {_shell.Current.Title}", error);
+            return;
+        }
+        finally
+        {
+            _drawing = false;
+        }
+        _dirty.Compare(_shown, _now);
+        Painter.Paint(picture.Surface, _now, _fonts, _dirty.Boxes);
+        if (!_dirty.IsEmpty)
+        {
+            var dc = User32.GetDC(Handle);
+            foreach (var box in _dirty.Boxes) Gdi32.BitBlt(dc, box.X, box.Y, box.Width, box.Height, picture.Dc, box.X, box.Y, Gdi32.SRCCOPY);
+            User32.ReleaseDC(Handle, dc);
+        }
+        (_now, _shown) = (_shown, _now);
+        var wait = Math.Min(_ui.WakeAt - Clock, _shell.RefreshEvery);
+        if (double.IsPositiveInfinity(wait)) User32.KillTimer(Handle, WakeTimer);
+        else User32.SetTimer(Handle, WakeTimer, (uint)Math.Clamp(wait * 1000, 15, 60000), 0);
+    }
+
+    private static void Register()
+    {
+        if (_registered) return;
+        fixed (char* name = ClassName)
+        {
+            const uint doubleClicks = 8;
+            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Style = doubleClicks, Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
+            if (User32.RegisterClassEx(type) == 0) throw new InvalidOperationException("Windows refused the settings window type.");
+        }
+        _registered = true;
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint Handler(nint handle, uint message, nuint w, nint l)
+    {
+        try
+        {
+            if (_open is { _ui: not null } window && window.Handle == handle && window.Receive(message, w, l) is { } answer) return answer;
+        }
+        catch (Exception error)
+        {
+            Log.Error("settings window", error);
+        }
+        return User32.DefWindowProc(handle, message, w, l);
+    }
+
+    private nint? Receive(uint message, nuint w, nint l)
+    {
+        var (x, y) = ((int)(short)l, (int)(short)(l >> 16));
+        switch (message)
+        {
+            case User32.WM_ERASEBKGND: return 1;
+            case User32.WM_PAINT:
+                var dc = User32.BeginPaint(Handle, out var paint);
+                if (_picture is { } picture) Gdi32.BitBlt(dc, paint.Area.Left, paint.Area.Top, paint.Area.Width, paint.Area.Height, picture.Dc, paint.Area.Left, paint.Area.Top, Gdi32.SRCCOPY);
+                User32.EndPaint(Handle, paint);
+                return 0;
+            case User32.WM_SIZE:
+                Resize();
+                Draw(default);
+                return 0;
+            case User32.WM_GETMINMAXINFO:
+                ref var limits = ref *(MinMax*)l;
+                limits.MinTrack = new Point32 { X = (int)(860 * _ui.Scale), Y = (int)(560 * _ui.Scale) };
+                return 0;
+            case User32.WM_DPICHANGED:
+                _ui.SetScale((ushort)w / 96f);
+                var wish = *(Rect32*)l;
+                User32.SetWindowPos(Handle, 0, wish.Left, wish.Top, wish.Width, wish.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
+                Draw(default);
+                return 0;
+            case User32.WM_MOUSEMOVE:
+                TrackLeaving();
+                Draw(new UiEvent(UiEventKind.Move, x, y));
+                return 0;
+            case User32.WM_MOUSELEAVE:
+                _tracking = false;
+                Draw(new UiEvent(UiEventKind.Leave));
+                return 0;
+            case User32.WM_LBUTTONDOWN:
+                User32.SetCapture(Handle);
+                Draw(new UiEvent(UiEventKind.Down, x, y, Shift: Pressed(0x10), Ctrl: Pressed(0x11)));
+                return 0;
+            case User32.WM_LBUTTONDBLCLK:
+                Draw(new UiEvent(UiEventKind.DoubleClick, x, y));
+                return 0;
+            case User32.WM_LBUTTONUP:
+                User32.ReleaseCapture();
+                Draw(new UiEvent(UiEventKind.Up, x, y));
+                return 0;
+            case User32.WM_MOUSEWHEEL:
+                var at = new Point32 { X = x, Y = y };
+                User32.ScreenToClient(Handle, ref at);
+                Draw(new UiEvent(UiEventKind.Wheel, at.X, at.Y, (short)(w >> 16)));
+                return 0;
+            case User32.WM_KEYDOWN or User32.WM_SYSKEYDOWN when KeyOf((int)w) is { } key and not UiKey.None:
+                Draw(new UiEvent(UiEventKind.Key, Key: key, Shift: Pressed(0x10), Ctrl: Pressed(0x11), Alt: message == User32.WM_SYSKEYDOWN));
+                return message == User32.WM_KEYDOWN ? 0 : null;
+            case User32.WM_CHAR when w >= 32:
+                Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
+                return 0;
+            case User32.WM_TIMER:
+                Draw(default);
+                return 0;
+            case User32.WM_SETCURSOR when (l & 0xFFFF) == 1:
+                User32.SetCursor(User32.LoadCursor(0, _ui.Cursor switch { UiCursor.Hand => 32649, UiCursor.Text => 32513, UiCursor.Move => 32646, UiCursor.SizeColumn => 32644, _ => 32512 }));
+                return 1;
+            case User32.WM_DESTROY:
+                Release();
+                return 0;
+        }
+        return null;
+    }
+
+    private void TrackLeaving()
+    {
+        if (_tracking) return;
+        const uint leave = 2;
+        var track = new TrackMouse { Size = (uint)sizeof(TrackMouse), Flags = leave, Window = Handle };
+        _tracking = User32.TrackMouseEvent(ref track) != 0;
+    }
+
+    private static bool Pressed(int key) => User32.GetAsyncKeyState(key) < 0;
+
+    private static UiKey KeyOf(int key) => key switch
+    {
+        0x09 => UiKey.Tab, 0x0D => UiKey.Enter, 0x1B => UiKey.Escape, 0x20 => UiKey.Space, 0x25 => UiKey.Left, 0x26 => UiKey.Up, 0x27 => UiKey.Right, 0x28 => UiKey.Down,
+        0x24 => UiKey.Home, 0x23 => UiKey.End, 0x21 => UiKey.PageUp, 0x22 => UiKey.PageDown, 0x08 => UiKey.Backspace, 0x2E => UiKey.Delete, 0x74 => UiKey.F5,
+        'A' => UiKey.A, 'C' => UiKey.C, 'F' => UiKey.F, 'K' => UiKey.K, 'V' => UiKey.V, 'X' => UiKey.X, 'Y' => UiKey.Y, 'Z' => UiKey.Z,
+        _ => UiKey.None,
+    };
+
+    private void Release()
+    {
+        Handle = 0;
+        _open = null;
+        _picture?.Dispose();
+        _picture = null;
+    }
+
+    public void Dispose()
+    {
+        if (Handle != 0) User32.DestroyWindow(Handle);
+    }
+}

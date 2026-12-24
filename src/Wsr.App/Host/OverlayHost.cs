@@ -1,0 +1,266 @@
+using System.Diagnostics;
+using Wsr.App.Native;
+using Wsr.App.Windows;
+using Wsr.Core.Drawing;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+
+namespace Wsr.App.Host;
+
+/// <summary>What one overlay costs, for the debug page.</summary>
+internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSecond, int PaintsPerSecond, int PixelsPerSecond);
+
+/// <summary>
+/// Shows the overlays. Everything runs on the race thread. One clock of 30 steps per second drives all of them; each one
+/// paints on a divisor of it, only what changed, in one batch. Windows are created once per session and stay.
+/// </summary>
+internal sealed class OverlayHost : IDisposable
+{
+    private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
+    private const double BudgetSeconds = 0.0015;
+    private readonly List<Item> _items = [];
+    private readonly FontSet _fonts;
+    private readonly GdiFontSource _systemFonts = new();
+    private readonly DirtyRegion _dirty = new();
+    private AppSettings _settings = new();
+    private List<ScreenInfo> _screens = [];
+    private long _lastStep;
+    private int _first;
+    private double _nextCost;
+    private bool _editing;
+
+    public OverlayHost(IEnumerable<Overlay> overlays)
+    {
+        _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
+        foreach (var overlay in overlays) _items.Add(new Item(overlay));
+    }
+
+    /// <summary>Raised on the race thread after the driver moved an overlay: id, its new place, and the screen it is on.</summary>
+    public event Action<string, Box, Box>? Moved;
+
+    /// <summary>Raised on the race thread when a click on an overlay means something.</summary>
+    public event Action<AppCommand>? Clicked;
+
+    public OverlayContext Context { get; private set; } = null!;
+
+    /// <summary>Longest time in milliseconds the race thread may sleep.</summary>
+    public uint WaitAtMost => _items.Exists(item => item.Window is { Visible: true }) ? 33u : uint.MaxValue;
+
+    public IReadOnlyList<OverlayCost> Costs { get; private set; } = [];
+
+    /// <summary>1 = normal, higher = every overlay paints that many times less often (processor limit reached).</summary>
+    public int Slower { get; set; } = 1;
+
+    public void Attach(RaceState race) => Context = new OverlayContext(race);
+
+    /// <summary>All overlays off for the moment, by button or tray.</summary>
+    public bool Hidden { get; set; }
+
+    public bool Editing
+    {
+        get => _editing;
+        set
+        {
+            _editing = value;
+            Context.Editing = value;
+            foreach (var item in _items) item.Window?.SetMovable(value);
+        }
+    }
+
+    public void Apply(AppSettings settings)
+    {
+        _settings = settings;
+        _screens = Screens.All();
+        foreach (var item in _items)
+        {
+            item.Settings = settings.Overlays.GetValueOrDefault(item.Overlay.Spec.Id) ?? new OverlaySettings();
+            var scale = ScaleAt(item.Settings.X, item.Settings.Y);
+            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, _fonts, scale);
+            var (width, height) = item.Overlay.Measure(item.Style);
+            if (item.Settings.Width > 0) width = item.Settings.Width;
+            if (item.Settings.Height > 0) height = item.Settings.Height;
+            item.Place = Placement.KeepVisible(Placement.Resolve(item.Settings, Math.Max(8, width), Math.Max(4, height)), [.. _screens.Select(screen => screen.Area)]);
+            item.Errors = 0;
+            item.Rebuild(settings.Look);
+        }
+    }
+
+    private float ScaleAt(int x, int y)
+    {
+        foreach (var screen in _screens)
+            if (screen.Area.Contains(x, y)) return screen.Scale;
+        return _screens.Count > 0 ? _screens[0].Scale : 1;
+    }
+
+    public void Step(double clock)
+    {
+        var step = (long)(clock * StepsPerSecond);
+        if (step == _lastStep) return;
+        _lastStep = step;
+        var started = Stopwatch.GetTimestamp();
+        for (var i = 0; i < _items.Count; i++)
+        {
+            var item = _items[(_first + i) % _items.Count];
+            var visible = ShouldShow(item);
+            if (!visible)
+            {
+                item.Window?.Show(false);
+                continue;
+            }
+            item.EnsureWindow(this, _settings.Look);
+            var every = Math.Max(1, StepsPerSecond / Math.Max(1, item.Overlay.Spec.Rate)) * Slower;
+            var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
+            if (!due && item.Window!.Visible) continue;
+            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && Context.Race.Track.Busy && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
+            Paint(item, step);
+            if (Stopwatch.GetElapsedTime(started).TotalSeconds < BudgetSeconds) continue;
+            _first = (_first + i + 1) % _items.Count;
+            break;
+        }
+        if (clock >= _nextCost) CountCosts(clock);
+    }
+
+    private bool ShouldShow(Item item)
+    {
+        if (!item.Settings.On || item.Errors >= ErrorsBeforeOff) return false;
+        if (_editing) return true;
+        if (Hidden) return false;
+        var race = Context.Race;
+        var player = race.Frame.Player;
+        if (race.Me < 0 || !item.Overlay.HasData(Context)) return false;
+        if (_settings.Look.HideInPitBox && player.InPitStall) return false;
+        return player.Driving && !player.InReplay ? true : item.Settings.ShowInGarage && !player.InReplay;
+    }
+
+    private void Paint(Item item, long step)
+    {
+        var started = Stopwatch.GetTimestamp();
+        item.LastPaint = step;
+        var window = item.Window!;
+        var (now, before) = item.NextLists();
+        now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
+        try
+        {
+            item.Overlay.Compose(Context, item.Style, now);
+        }
+        catch (Exception error)
+        {
+            item.Errors++;
+            Log.Error($"overlay {item.Overlay.Spec.Id}", error);
+            if (item.Errors < ErrorsBeforeOff) return;
+            Log.Warn($"overlay {item.Overlay.Spec.Id} was switched off after repeated errors");
+            window.Show(false);
+            return;
+        }
+        if (_editing) DrawEditFrame(now, item);
+        if (item.Fresh) _dirty.Clear();
+        if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
+        else _dirty.Compare(before, now);
+        item.Fresh = false;
+        if (!_dirty.IsEmpty)
+        {
+            Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+            window.Present(_dirty.Boxes);
+            item.Pixels += (int)_dirty.Area;
+            item.Paints++;
+        }
+        window.Show(true);
+        item.Ticks += Stopwatch.GetTimestamp() - started;
+    }
+
+    private static void DrawEditFrame(DisplayList list, Item item)
+    {
+        var theme = item.Style.Theme;
+        list.Stroke(new Box(0, 0, list.Width, list.Height), theme.Caution, 2);
+        var width = (int)item.Style.Label.Measure(item.Overlay.Spec.Title) + (2 * item.Style.Unit);
+        var tag = new Box(0, 0, Math.Min(width, list.Width), item.Style.HeaderHeight);
+        list.Fill(tag, theme.Caution);
+        list.Text(tag, item.Overlay.Spec.Title, item.Style.Label, theme.Panel, TextAlign.Center);
+    }
+
+    private void CountCosts(double clock)
+    {
+        _nextCost = clock + 1;
+        Costs = [.. _items.Where(item => item.Paints > 0 || item.Ticks > 0).Select(item => new OverlayCost(item.Overlay.Spec.Id, item.Ticks * 1e6 / Stopwatch.Frequency, item.Paints, item.Pixels))];
+        foreach (var item in _items) (item.Ticks, item.Paints, item.Pixels) = (0, 0, 0);
+    }
+
+    private Box SnapWhileDragging(OverlayWindow window, Box place)
+    {
+        if ((User32.GetAsyncKeyState(0x12) & 0x8000) != 0) return place;
+        var screen = _screens.Find(candidate => candidate.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary();
+        return Placement.Snap(place, screen.Area, [.. _items.Where(item => item.Window is { Visible: true } other && other != window).Select(item => item.Place)]);
+    }
+
+    private void Drop(Item item, Box place)
+    {
+        var screen = _screens.Find(candidate => candidate.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary();
+        item.Place = place;
+        Moved?.Invoke(item.Overlay.Spec.Id, place, screen.Area);
+    }
+
+    public void Dispose()
+    {
+        foreach (var item in _items) item.Dispose();
+        _systemFonts.Dispose();
+    }
+
+    private sealed class Item(Overlay overlay) : IDisposable
+    {
+        private DisplayList _now = new(), _before = new();
+        private (Glass Glass, bool ClickThrough, bool Passive) _kind;
+
+        public Overlay Overlay { get; } = overlay;
+        public OverlaySettings Settings = new();
+        public OverlayStyle Style = null!;
+        public OverlayWindow? Window;
+        public Box Place;
+        public long LastPaint;
+        public bool Fresh = true;
+        public int Errors, Paints, Pixels;
+        public long Ticks;
+
+        public (DisplayList Now, DisplayList Before) NextLists()
+        {
+            (_now, _before) = (_before, _now);
+            return (_now, _before);
+        }
+
+        public void Rebuild(LookSettings look)
+        {
+            Fresh = true;
+            LastPaint = 0;
+            if (Window is null) return;
+            if (KindFor(look) != _kind) Dispose();
+            else Window.Move(Place);
+        }
+
+        private (Glass, bool, bool) KindFor(LookSettings look) =>
+            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough, look.PassiveWindows);
+
+        public void EnsureWindow(OverlayHost host, LookSettings look)
+        {
+            if (Window is not null) return;
+            _kind = KindFor(look);
+            Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
+            {
+                Dragging = host.SnapWhileDragging,
+                Dropped = window => host.Drop(this, window.Place),
+                Clicked = (_, x, y) =>
+                {
+                    if (Overlay.Click(host.Context, Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
+                },
+            };
+            Window.SetMovable(host.Editing);
+            Fresh = true;
+        }
+
+        public void Dispose()
+        {
+            Window?.Dispose();
+            Window = null;
+        }
+    }
+}
