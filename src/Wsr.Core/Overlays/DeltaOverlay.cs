@@ -30,6 +30,7 @@ public sealed class DeltaOverlay : Overlay
         var race = context.Race;
         var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, _ => DeltaAgainst.SessionBest };
         var bar = new Box(0, 0, list.Width, style.Size.Height);
+        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step);
         var line = new Box(2 * style.Unit, bar.Bottom, list.Width - (4 * style.Unit), style.RowHeight);
         if (style.Switch("lap"))

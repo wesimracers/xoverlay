@@ -169,6 +169,24 @@ public sealed class CockpitPictureTests
         }
     }
 
+    /// <summary>White letters over a white sky are no letters: whatever is written has something dark or coloured of ours behind it.</summary>
+    [Fact]
+    public void A_see_through_overlay_can_be_read_over_a_bright_sky()
+    {
+        foreach (var (title, overlay, stage, settings) in All())
+        {
+            var list = stage.Draw(overlay, 15, new OverlaySettings { SeeThrough = true, Options = settings?.Options ?? [] });
+            Assert.Equal(0, list.Background.A);
+            var grounds = new List<Box>();
+            foreach (var command in list.Commands.ToArray())
+            {
+                if (command.Kind == DrawKind.Fill) grounds.Add(command.Box);
+                var middle = new Box(command.Box.X + (command.Box.Width / 2), command.Box.Y + (command.Box.Height / 2), 1, 1);
+                if (command.Kind == DrawKind.Text) Assert.True(grounds.Exists(ground => ground.Intersect(middle) == middle), $"{title}: {list.TextOf(command)}");
+            }
+        }
+    }
+
     /// <summary>What rivals could read on the stream: the plan is only for the driver, a nearly empty tank not for them.</summary>
     [Fact]
     public void The_plan_stays_with_the_driver()
