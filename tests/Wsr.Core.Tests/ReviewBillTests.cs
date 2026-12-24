@@ -20,13 +20,13 @@ public sealed class ReviewBillTests
         var script = kind switch
         {
             "lmu" => DemoScript.Dry with { Sim = Sim.LeMansUltimate, Seed = 5, PassCost = [0.1f, 0.3f] },
-            "drying" => DemoScript.Drying with { Weather = [new(0, 5, 0.3f), new(400, 4, 0.1f), new(700, 3, 0), new(900, 2, 0), new(1200, 1, 0)] },
+            "drying" => DemoScript.Drying with { Weather = [new(0, 5, 0.3f), new(250, 4, 0.1f), new(450, 3, 0), new(600, 2, 0), new(800, 1, 0)] },
             _ => DemoScript.Dry,
         };
-        var simulator = new RaceSimulator(script with { RaceSeconds = 1300, FuelAtStart = 0.35f });
+        var simulator = new RaceSimulator(script with { RaceSeconds = 900, FuelAtStart = 0.25f });
         var race = new RaceState(NoKnowledge.Instance);
         var frame = new Frame();
-        simulator.RunUntil(1520, 0.2, frame, _ => race.Update(frame, simulator.Info));
+        simulator.RunUntil(1130, 0.25, frame, _ => race.Update(frame, simulator.Info));
         var cars = Enumerable.Range(0, simulator.CarCount).Select(car => BillCar.Of(race, car)).ToArray();
         var pairs = 0;
         for (var mine = 0; mine < cars.Length; mine++)
@@ -242,8 +242,29 @@ public sealed class ReviewBillTests
         Assert.Empty(RaceBills.PlacesIn(track, sections));
         (sections[16], sections[18]) = (0.3f, 0.2f);
         Assert.Equal([0.825f, 0.925f], RaceBills.PlacesIn(track, sections).Select(place => place.Fraction));
+        // Whoever was faster on the whole wants to know where he won, not where the little rest was lost.
+        float[] won = [.. sections.Select(lost => -lost)];
+        won[3] = 0.15f;
+        Assert.Equal([0.825f, 0.925f], RaceBills.PlacesIn(track, won).Select(place => place.Fraction));
         Assert.Empty(RaceBills.PlacesIn(track, []));
         Assert.Empty(RaceBills.PlacesIn(track, [float.NaN, float.NaN]));
+    }
+
+    /// <summary>One car takes some seconds more in one piece of the lap, but only in the first half of the race: its last laps are as good as those of the other.</summary>
+    [Fact]
+    public void Where_on_the_lap_is_about_the_whole_race_and_not_about_the_last_laps()
+    {
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 2)], Player = 1, RaceSeconds = 1500, Formation = 20, Noise = 0, Plants = [new Plant(PlantKind.SlowPlace, 0, 750, Car: 1, Place: 0.4f, Length: 0.1f, Strength: 0.2f)] });
+        var (race, frame, notes) = (new RaceState(NoKnowledge.Instance), new Frame(), new SectionNotes());
+        simulator.RunUntil(1400, 0.25, frame, _ =>
+        {
+            race.Update(frame, simulator.Info);
+            notes.Follow(race);
+        });
+        var whole = RaceBills.Of(race, 1, _ => 0, notes)()[0];
+        var last = RaceBills.Of(race, 1, _ => 0)()[0];
+        Assert.InRange(whole.Sections[8] + whole.Sections[9] - last.Sections[8] - last.Sections[9], 0.6f, 2);
+        Assert.InRange(whole.Sections.Take(8).Sum() - last.Sections.Take(8).Sum(), -0.2f, 0.2f);
     }
 
     private static RaceBill Between(Drive mine, Drive theirs)

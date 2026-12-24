@@ -185,6 +185,16 @@ public sealed class ReviewPageTests : IDisposable
     }
 
     [Fact]
+    public void Until_the_race_thread_has_looked_nothing_wrong_is_shown()
+    {
+        var preparation = new StandInPreparation(null);
+        var stage = Open("Before the race", app => app.Extras.Add(preparation));
+        Assert.False(stage.Shows("This PC is ready."));
+        preparation.Now = ReviewStage.Grid();
+        Assert.True(stage.Send(default).Shows("Ready."));
+    }
+
+    [Fact]
     public void Something_wrong_with_the_pc_comes_before_everything_else()
     {
         var stage = Before(ReviewStage.Practice(), app => app.Extras.Insert(0, new StandInDesk
@@ -279,7 +289,7 @@ public sealed class ReviewPageTests : IDisposable
     [Fact]
     public void Rules_that_cannot_work_are_not_offered()
     {
-        var parked = Before(null);
+        var parked = Before(Preparation.Empty);
         Assert.True(parked.Shows("Calm until lap 10"));
         Assert.False(parked.Shows("Leave room at turn 1"));
         Assert.True(parked.Shows("Rules for a turn or for your stop belong to a track."));
@@ -330,7 +340,7 @@ public sealed class ReviewPageTests : IDisposable
         Func<Stage>[] scenes =
         [
             () => After([ReviewStage.Race()], null, width, height, scale), () => After([ReviewStage.Won()], null, width, height, scale), () => After([ReviewStage.Out()], null, width, height, scale),
-            () => After([], null, width, height, scale), () => Before(ReviewStage.Practice(), null, width, height, scale), () => Before(ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules(), width, height, scale), () => Before(null, null, width, height, scale),
+            () => After([], null, width, height, scale), () => Before(ReviewStage.Practice(), null, width, height, scale), () => Before(ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules(), width, height, scale), () => Before(Preparation.Empty, null, width, height, scale),
         ];
         foreach (var scene in scenes)
         {
