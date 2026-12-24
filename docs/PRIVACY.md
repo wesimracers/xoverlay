@@ -10,6 +10,9 @@
 | Driver names | The same AI service | Only while *Tell it the names of drivers* is on. Off: car numbers |
 | Your voice | The service that listens for you | Only while you hold the talk button |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
+| New files in your Windows folder *Downloads* | Stay on your PC. The app looks for setups and lap files among them and gives your game a copy when you want that. Of the place they came from it keeps the name of the shop, never the address | While the app runs and you are not driving. Can be switched off: *Setup*, *Shops* |
+| Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs | Only when you enter them for an add-on |
+| What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
 | Your setup | The AI service you chose | Only when you talk about setups. Never a bought setup, unless you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |

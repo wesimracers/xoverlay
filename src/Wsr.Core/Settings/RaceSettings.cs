@@ -13,6 +13,29 @@ public sealed class OwnRule
     public bool HoldsAt(string track) => Track.Length == 0 || Track == track;
 }
 
+/// <summary>Where the sound asks him to brake: a little later each time he manages it, or at once where the target brakes.</summary>
+public enum CuePace : byte { StepByStep, LikeTheTarget }
+
+/// <summary>Driving against another lap.</summary>
+public sealed class TargetSettings
+{
+    /// <summary>Empty = the fastest lap file that fits, otherwise his own best lap. "off" = none. Anything else: <see cref="Race.TargetChoice.Id"/>.</summary>
+    public string Lap = "";
+    /// <summary>Ticks that lead to the braking point.</summary>
+    public bool Sound;
+    /// <summary>A tone also where the foot goes down again. Counts only with <see cref="Sound"/>.</summary>
+    public bool ThrottleSound;
+    /// <summary>0..1.</summary>
+    public float Volume = 0.5f;
+    /// <summary>Milliseconds that wireless headphones need after Windows has handed over the sound: it comes so much earlier.</summary>
+    public int HeadsetDelay;
+    public CuePace Pace = CuePace.StepByStep;
+    /// <summary>Only in the corners that cost him most, so that he works on something and is not led by the hand. Off = everywhere.</summary>
+    public bool OnlyTheWorst = true;
+    /// <summary>He has read the rules of whoever sold the lap: what is found with it may go to an AI.</summary>
+    public bool BoughtAllowed;
+}
+
 /// <summary>The driver's own choices for the calculations. The race state gets a fresh copy after every change.</summary>
 public sealed class RaceSettings
 {
@@ -26,10 +49,9 @@ public sealed class RaceSettings
     public float MostFuelPerLap = 50;
     /// <summary>The closing alert: the gap ahead is below ClosingGap seconds and shrinks by ClosingRate seconds per second for ClosingTime seconds.</summary>
     public float ClosingRate = 0.8f, ClosingGap = 5, ClosingTime = 2;
-    /// <summary>Gaps in the standings of iRacing: false = as the game measures them at the line, once per lap. True = measured all the time; on the line both say the same.</summary>
-    public bool LiveGaps;
     /// <summary>Read rain forecast and pit-stop times from the page LMU serves on this PC, at most twice per session, only in the garage.</summary>
     public bool LmuLocalPage;
+    public TargetSettings Target = new();
     /// <summary>At most four.</summary>
     public List<OwnRule> OwnRules = [];
     /// <summary>Shift points the driver set, by car path.</summary>

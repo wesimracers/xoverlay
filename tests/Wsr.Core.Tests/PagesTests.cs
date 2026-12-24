@@ -149,14 +149,6 @@ public sealed class PagesTests
     }
 
     [Fact]
-    public void Gaps_in_the_standings_can_be_live()
-    {
-        var app = App();
-        Open("Race", app).ScrollTo("As they are now", 600, 400).Click("As they are now");
-        Assert.True(app.Settings.Race.LiveGaps);
-    }
-
-    [Fact]
     public void A_wheel_button_for_a_deleted_layout_does_not_switch_off_the_automatic_choice()
     {
         var app = App(app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night", When = { Game = Sim.IRacing } }));

@@ -1,0 +1,147 @@
+# Folders for the setups of a track: code | name | words by which it is recognised | codes that Coach Dave and GO Setups use in the names of their files.
+# The first code is the one for a new folder, the others are known too. The words stand without spaces, accents and capitals. "~" = part of other names too, so it gives way to them.
+# "?" = in the name of a setup it can mean this track too, so the driver is asked. The games' own names for their tracks are not meant like that.
+# They come from the names that iRacing and LMU use, and from the names of real setup files.
+ADE | Adelaide | adelaide
+ALG | Algarve | algarve portimao | alg ptm
+ARA | Aragon | aragon motorland
+ATL | Road Atlanta | roadatlanta petitlemans ratlanta roatlanta plm atlanta? | roa
+ATS | Atlanta | atlanta echopark
+AUT | Auto Club | autoclub california fontana
+BAH | Bahrain | bahrain sakhir | bah bic brn
+BAR | Barber | barber
+BARC | Barcelona | barcelona catalunya catalonia montmelo barca | bar
+BAT | Bathurst | bathurst mountpanorama
+BEL | Belle Isle | belleisle detroit
+BEN | The Bend | thebend tailembend
+BRH | Brands Hatch | brandshatch brands
+BRI | Bristol | bristol
+BUL | The Bullring | bullring
+CAD | Cadwell Park | cadwell
+CDL | Cedar Lake | cedarlake
+CHA | Charlotte | charlotte
+CHB | Chili Bowl | chilibowl
+CHD | Charlotte Dirt Track | charlottedirt dirttrackatcharlotte
+CHI | Chicago | chicago chicagostreet
+CHL | Chicagoland | chicagoland chicago?
+COL | LA Coliseum | coliseum
+CNC | Concord | concord
+COR | Coronado | coronado
+COTA | Circuit of the Americas | cota cotantl circuitoftheamericas americas austin | cot cotn
+CRA | Crandon | crandon
+DAR | Darlington | darlington
+DAY | Daytona | daytona
+DON | Donington Park | donington
+DOV | Dover | dover
+ELD | Eldora | eldora
+FAI | Fairbury | fairbury
+FFL | Five Flags | fiveflags
+FIR | Firebird | firebird wildhorse
+FUJ | Fuji | fuji | fuj
+GAT | Gateway | gateway worldwidetechnology wwtr
+HEL | Hell | hell lankebanen
+HIC | Hickory | hickory
+HOC | Hockenheim | hockenheim
+HOM | Homestead | homestead homesteadmiami miami?
+HUN | Hungaroring | hungaroring hungary
+HUS | Huset's | husets
+I55 | I-55 Raceway | i55 federatedauto pevely
+IMO | Imola | imola enzoedinoferrari dinoferrari | imo
+IND | Indianapolis | indianapolis indy~
+INT | Interlagos | interlagos carlospace saopaulo | itg itlgs
+IOW | Iowa | iowa
+IRP | Indianapolis Raceway Park | irp lucasoilindianapolis indianapolisracewaypark
+IRW | Irwindale | irwindale
+JER | Jerez | jerez
+KAN | Kansas | kansas
+KEN | Kentucky | kentucky
+KER | Kern | kernraceway kern harvick
+KNO | Knockhill | knockhill
+KNX | Knoxville | knoxville
+KOK | Kokomo | kokomo
+LAN | Langley | langley
+LAS | Las Vegas | lasvegas vegas
+LBC | Long Beach | longbeach
+LED | Ledenon | ledenon
+LER | Lernerville | lernerville
+LGS LAG | Laguna Seca | lagunaseca laguna weathertechraceway
+LIM | Limaland | limaland
+LIN | Lincoln | lincoln
+LMS | Le Mans | lemans lasarthe heuresdumans lm24 | lms
+LNR | Lanier | lanier
+LRP | Lime Rock | limerock
+LUC | Lucas Oil Speedway | lucasoilspeedway wheatland
+MAG | Magny-Cours | magnycours nevers
+MEX | Mexico City | mexicocity mexico hermanosrodriguez
+MGC | Montreal | montreal gillesvilleneuve
+MIA | Miami | miami
+MIC | Michigan | michigan
+MID | Mid-Ohio | midohio
+MIL | Milwaukee | milwaukee
+MIS | Misano | misano
+MLB | Millbridge | millbridge
+MON | Monza | monza | mon
+MOS | Mosport | mosport canadiantire ctmp
+MOT | Motegi | motegi twinring
+MRV | Martinsville | martinsville
+MUG | Mugello | mugello
+MWH | Mount Washington | mountwashington mtwashington
+MYR | Myrtle Beach | myrtlebeach
+NAS | Nashville Superspeedway | nashvillesuperspeedway nashvilless nashville?
+NAV | Navarra | navarra
+NFG | Nashville Fairgrounds | nashvillefairgrounds nashville
+NHA | New Hampshire | newhampshire loudon
+NJM | New Jersey | newjersey
+NORD NURBc | Nordschleife | nordschleife nords nurburgringcombined nurburgringgesamtstrecke gesamtstrecke nurburgring24h nuerburgring24h nbr24h n24 nec nls vln nurburgring? nuerburgring? nurb?
+NSM | New Smyrna | newsmyrna
+NURB NUR | Nurburgring | nurburgring~ nuerburgring~ nurb~ nurburgringgp nuerburgringgp nurbgp nurburgringgrandprix nuerburgringgrandprix
+NWI | North Wilkesboro | northwilkesboro wilkesboro
+OKY | Okayama | okayama
+ORA | Oran Park | oranpark oran
+OSCH | Oschersleben | oschersleben
+OSW | Oswego | oswego
+OUT | Oulton Park | oulton oulten
+OXF | Oxford Plains | oxfordplains oxford
+PHI | Phillip Island | phillipisland
+PHO | Phoenix | phoenix
+POC | Pocono | pocono
+POR | Portland | portland
+PRI | Paul Ricard | paulricard ricard castellet | par
+PRO | Port Royal | portroyal
+QAT | Qatar | qatar lusail losail | qtr
+RBR | Red Bull Ring | redbullring spielberg rbr
+RIC | Richmond | richmond
+ROA | Road America | roadamerica
+ROC | Rockingham | rockingham
+RUD | Rudskogen | rudskogen
+SAC | Sachsenring | sachsenring
+SAN | Sandown | sandown
+SBO | South Boston | southboston
+SEB | Sebring | sebring | sbr
+SIL | Silverstone | silverstone | sil
+SLI | Slinger | slinger
+SNE | Snetterton | snetterton setterton
+SNM | Southern National | southernnational
+SON | Sonoma | sonoma
+SPA | Spa | spa francorchamps spafrancorchamps
+SSP | iRacing Superspeedway | iracingss iracingsuperspeedway
+STA | Stafford | stafford
+STP | St. Petersburg | stpetersburg stpete saintpetersburg
+SUM | Summit Point | summitpoint summit
+SUZ | Suzuka | suzuka | suz
+TAG TAL | Talladega | talladega
+TEX | Texas | texas
+THO | Thompson | thompson
+THR | Thruxton | thruxton
+TSU | Tsukuba | tsukuba
+USA | USA International | usainternational lakeland
+VIR | Virginia | virginia vir
+VOL | Volusia | volusia
+WGB WGI WAT | Watkins Glen | watkinsglen watkins theglen glen wgb wgi
+WEE | Weedsport | weedsport
+WGR | Williams Grove | williamsgrove
+WIL | Willow Springs | willowsprings willow
+WIN | Winton | winton
+WWM | Wild West | wildwest
+ZAN | Zandvoort | zandvoort
+ZOL | Zolder | zolder
