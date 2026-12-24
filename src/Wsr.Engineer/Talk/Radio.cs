@@ -1,0 +1,213 @@
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Util;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Audio;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>
+/// The radio between the driver and his engineer: the talk button, what was understood, the answer, and every word that is said.
+/// All of it happens on one loop, one step after the other. So there is never more than one voice, a press of the button is
+/// always the last word, and it is known what was really heard. Everybody else only posts something here and goes on.
+/// <para>Radio.Button.cs listens, Radio.Answer.cs finds the answer, Radio.Voice.cs speaks.</para>
+/// </summary>
+public sealed partial class Radio : IVoiceLine, IAsyncDisposable
+{
+    /// <summary>In seconds: a line that costs money while it is open stays so long after the last word, because the next question often comes at once.</summary>
+    private const double KeepLine = 10, KeepLineAfterDriving = 600;
+    /// <summary>Who stays connected does not knock at a closed door every second.</summary>
+    private const double PauseAfterLoss = 30;
+
+    private readonly ISpeaker _speaker;
+    private readonly IMicrophone _microphone;
+    private readonly IRaceAccess _race;
+    private readonly TimeProvider _clock;
+    private readonly SynchronizationContext _loop;
+    private readonly long _born;
+    private readonly CancellationTokenSource _gone = new();
+
+    // For everybody.
+    private volatile bool _busy, _inCar;
+    private volatile LineState _state;
+    private volatile Spoken? _last;
+    private volatile EngineerCard _card = EngineerCard.Empty;
+    /// <summary>Calls that were handed in and are not over yet.</summary>
+    private int _asked;
+
+    // From here on only the loop.
+    private RadioSetup _setup;
+    private Language _language;
+    private SpeakingTime _time;
+    private Phrases _phrases;
+    private Clips _clips;
+    private Thinker _thinker;
+    private Story _story = new();
+    private bool _shortening;
+    private double _quietSince, _droveAt = double.NegativeInfinity, _lineLostAt = double.NegativeInfinity;
+
+    public Radio(ISpeaker speaker, IMicrophone microphone, IRaceAccess race, RadioSetup setup, TimeProvider? clock = null, SynchronizationContext? loop = null)
+    {
+        (_speaker, _microphone, _race, _clock, _loop) = (speaker, microphone, race, clock ?? TimeProvider.System, loop ?? new OneByOne());
+        _born = _clock.GetTimestamp();
+        (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(setup);
+    }
+
+    /// <summary>Answers what needs no brain, <see cref="Director.Handle(Heard, RaceState)"/>. On the race thread.</summary>
+    public Func<Heard, RaceState, bool> Direct { get; set; } = static (_, _) => false;
+
+    /// <summary>What the driver says next is a note for himself: nobody listens but the recorder.</summary>
+    public Func<bool> IsForHimself { get; set; } = static () => false;
+
+    /// <summary>The note he has spoken, with its sample rate.</summary>
+    public event Action<ReadOnlyMemory<byte>, int>? Noted;
+
+    /// <summary>The talk button was only touched.</summary>
+    public event Action? Tapped;
+
+    /// <summary>There is something new on the card. On the loop.</summary>
+    public event Action? Changed;
+
+    /// <summary>The driver brakes or turns hard: an answer waits a moment before it begins. Any thread.</summary>
+    public bool Busy { get => _busy; set => _busy = value; }
+
+    /// <summary>The driver is in the car. Any thread.</summary>
+    public bool InCar { get => _inCar; set => _inCar = value; }
+
+    public LineState State => _state != LineState.Silent ? _state : Volatile.Read(ref _asked) > 0 ? LineState.Speaking : LineState.Silent;
+
+    public Spoken? Last => _last;
+
+    /// <summary>What was understood, what he says, or what keeps him from it.</summary>
+    public EngineerCard Card => _card;
+
+    /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
+    public AiError? VoiceFault { get; private set; }
+
+    /// <summary>Somebody else shall listen, think or speak, or in another way. Whatever he is doing ends.</summary>
+    public void Use(RadioSetup setup) => Post(() =>
+    {
+        Quieten();
+        (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(setup);
+        _moment = null;
+        Settle();
+    });
+
+    /// <summary>Another practice or race: he starts with a fresh story.</summary>
+    public void NewSession() => Post(() =>
+    {
+        _story = new Story();
+        if (_link is not null) _link.EndsSoon = true;
+    });
+
+    /// <summary>Once per second: closes what costs money and nobody needs.</summary>
+    public void Tick() => Post(() =>
+    {
+        if (_inCar) _droveAt = Now;
+        if (_state != LineState.Silent) return;
+        var stays = _setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving;
+        if (_link is { } link && (link.EndsSoon || (link.Voice.Traits.BillsWhileOpen && !stays && Now - _quietSince > KeepLine))) CloseLine();
+        else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { Traits.BillsWhileOpen: true } voice) Go(async () =>
+        {
+            var names = await _race.AskAsync(Names, _gone.Token);
+            if (_link is null && _setup.Line == voice) OpenLine(voice, names);
+        });
+        if (_story.IsLong && !_shortening) Go(ShortenAsync);
+    });
+
+    /// <summary>Silent at once, nothing left open. What a service still has to be told is told in the background.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            Quieten();
+            _gone.CancelSoon();
+            ended.TrySetResult();
+        });
+        if (!_gone.IsCancellationRequested) await ended.Task;
+        await _closing;
+    }
+
+    private double Now => _clock.GetElapsedTime(_born).TotalSeconds;
+
+    private (RadioSetup, Language, SpeakingTime, Phrases, Clips, Thinker) Prepare(RadioSetup setup)
+    {
+        var language = Languages.Parse(setup.Settings.Language);
+        var time = new SpeakingTime(language);
+        var phrases = new Phrases(language, setup.Settings.Character, time);
+        return (setup, language, time, phrases, new Clips(setup, time, _clock), new Thinker(setup, _race, (heard, race) => Direct(heard, race), time, _clock));
+    }
+
+    private void Post(Action work) => _loop.Post(_ =>
+    {
+        if (!_gone.IsCancellationRequested) work();
+    }, null);
+
+    /// <summary>Starts something that goes on by itself. A fault in it ends there, and not in the app.</summary>
+    private static async void Go(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception error)
+        {
+            Log.Error("engineer", error);
+        }
+    }
+
+    private Task Wait(double seconds) => Task.Delay(TimeSpan.FromSeconds(seconds), _clock, _gone.Token);
+
+    /// <summary>The end of everything that is going on.</summary>
+    private void Quieten()
+    {
+        if (_press is { } press) End(press);
+        Interrupt();
+        GiveUp();
+        _prepared?.Stop.CancelSoon();
+        _prepared = null;
+        CloseLine();
+    }
+
+    /// <summary>What he is doing now follows from what there is. Called after every change of that.</summary>
+    private void Settle()
+    {
+        var state = _press is not null ? LineState.Listening : _onAir is not null ? LineState.Speaking : _question is not null ? LineState.Thinking : LineState.Silent;
+        if (state == LineState.Silent && _state != LineState.Silent) _quietSince = Now;
+        _state = state;
+        VoiceFault = _clips.Fault;
+        Renew(_card with { Listening = state == LineState.Listening, Thinking = state == LineState.Thinking });
+    }
+
+    /// <param name="who">Empty = a note of the app.</param>
+    private void Show(string text, string who) => Renew(_card with { Text = who == Engineer ? CardText.Of(text, _language) : text, Speaker = who, Clock = _race.Clock });
+
+    private void Renew(EngineerCard card)
+    {
+        if (card == _card) return;
+        _card = card;
+        Changed?.Invoke();
+    }
+
+    private async Task ShortenAsync()
+    {
+        _shortening = true;
+        try
+        {
+            var story = _story;
+            var summary = await _thinker.SummariseAsync(story, _gone.Token);
+            // Not in the middle of an answer: it would go into the old one.
+            if (_story == story && _question is null) _story = story.Shortened(summary);
+        }
+        finally
+        {
+            _shortening = false;
+        }
+    }
+}

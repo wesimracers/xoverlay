@@ -1,0 +1,53 @@
+using System.Runtime.CompilerServices;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Facts;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>Who listens, thinks and speaks, and how. When the driver changes something, a new one takes its place as a whole.</summary>
+/// <param name="Windows">Speaks when the chosen voice is late or does not work.</param>
+public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, EngineerSettings Settings, PictureRules Rules)
+{
+    /// <summary>Where the brains get their facts from. Tests bring their own.</summary>
+    public Knowledge Knows { get; init; } = Knowledge.Everything;
+
+    /// <summary>False when the driver's own limit is reached: then no line stays open for the next question.</summary>
+    public Func<bool> MaySpend { get; init; } = static () => true;
+
+    /// <summary>Hears the driver and speaks the answers. Null when nobody can hear him.</summary>
+    public ILiveVoice? Line { get; init; } = Parts.Voice.Part is { } voice and not CascadeVoice ? voice
+        : Parts.Ears.Part is not { } ears ? null
+        : Parts.Voice.Part ?? new CascadeVoice(ears, Parts.Ears.Model, new Nobody());
+
+    /// <summary>He speaks. Otherwise his words only stand on the screen.</summary>
+    public bool Speaks => Parts.Mouth.Part is not null;
+
+    public bool WindowsSpeaks => Parts.Mouth.Part?.Provider == Windows.Provider;
+
+    /// <summary>For a driver who only reads.</summary>
+    private sealed class Nobody : ITextToSpeech
+    {
+        public string Provider => "none";
+        public int SampleRate => 24_000;
+        public IReadOnlyList<VoiceInfo> Voices => [];
+        public bool Exact => true;
+        public TimeSpan LeadTime => TimeSpan.Zero;
+
+        public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+}
+
+/// <param name="Picture">The situation in about a page. On the race thread.</param>
+/// <param name="LookUps">What a brain can ask, always the same list in the same order.</param>
+/// <param name="LookUpAsync">Called on the race thread, may end elsewhere.</param>
+public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps,
+    Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
+{
+    public static readonly Knowledge Everything = new(RacePicture.Whole, Lookups.All, Lookups.AnswerAsync);
+}
