@@ -135,6 +135,10 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. Nothing of yours is overwritten, *Undo* takes everything back, and what lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+
+**On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
+
 **Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
 
 He gives no advice on tyre pressures.
