@@ -82,12 +82,12 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await FakeLine.Soon(() => _line.Seconds >= atOnce);
         await Task.Delay(20);
         Assert.InRange(_line.Seconds, atOnce, atOnce + 0.1);
-        while (_line.Seconds < seconds)
+        for (var passed = 0.2; _line.Seconds < seconds; passed += 0.2)
         {
             var before = _line.Seconds;
             _clock.Advance(0.2);
             await FakeLine.Soon(() => _line.Seconds > before);
-            Assert.InRange(_line.Seconds - before, 0, 0.35);
+            Assert.InRange(_line.Seconds, before, atOnce + (passed * 1.2) + 0.1);
         }
         Assert.Equal(seconds, _line.Sound.Count(part => part != 0) / 48_000.0, 1);
     }
