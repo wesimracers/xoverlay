@@ -40,11 +40,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private long _framesSeen;
     private double _worstStep;
 
-    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, OverlayHost overlays)
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays)
     {
         _readers = readers;
         _overlays = overlays;
-        _race = new RaceState(knowledge);
+        _race = new RaceState(knowledge, worker);
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };

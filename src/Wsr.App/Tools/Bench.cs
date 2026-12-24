@@ -55,7 +55,7 @@ internal static unsafe partial class Bench
         for (var i = 0; i < count; i++)
         {
             var glass = i switch { 10 => Glass.Bitmap, 11 => Glass.Layered, _ => Glass.Solid };
-            windows.Add(new OverlayWindow($"bench {i}", new Box(10 + (i % 4 * (width + 10)), 10 + (i / 4 * (height + 10)), width, height), glass, clickThrough: i == 9, passive: false));
+            windows.Add(new OverlayWindow($"bench {i}", new Box(10 + (i % 4 * (width + 10)), 10 + (i / 4 * (height + 10)), width, height), glass, clickThrough: i is 9 or 10, passive: false));
             lists[i] = (new DisplayList(), new DisplayList());
         }
         Line($"alpha bitmap attribute: 0x{windows[10].GlassResult:X8}");

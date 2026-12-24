@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Race;
 
@@ -16,10 +18,13 @@ public sealed class RaceState
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
     private readonly long[] _entries = new long[Frame.MaxCars];
+    private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
+    private readonly IWorker _worker;
     private long _sessionId;
 
-    public RaceState(IKnowledge knowledge)
+    public RaceState(IKnowledge knowledge, IWorker? worker = null)
     {
+        _worker = worker ?? RunAtOnce.Instance;
         Knowledge = knowledge;
         _modules =
         [
@@ -109,7 +114,51 @@ public sealed class RaceState
         }
         Session.Update();
         if (Session.Settling) return;
-        for (var i = 1; i < _modules.Length; i++) _modules[i].Update();
+        while (_finished.TryDequeue(out var done))
+            if (done.Epoch == Epoch) Guard("result", done.Take);
+        Each(static module => module.Update(), from: 1);
+    }
+
+    /// <summary>One broken module goes quiet and is written to the log; the others carry on.</summary>
+    private void Each(Action<RaceModule> step, int from = 0)
+    {
+        for (var i = from; i < _modules.Length; i++)
+        {
+            try
+            {
+                step(_modules[i]);
+            }
+            catch (Exception error)
+            {
+                Log.Error(_modules[i].GetType().Name, error);
+            }
+        }
+    }
+
+    private static void Guard(string name, Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception error)
+        {
+            Log.Error(name, error);
+        }
+    }
+
+    /// <summary>
+    /// Works something out on the background thread. <paramref name="work"/> gets only copies, never this state or a frame.
+    /// <paramref name="take"/> runs here on the race thread before the next frame, or never when the session changed meanwhile.
+    /// </summary>
+    public void InBackground<T>(Func<T> work, Action<T> take)
+    {
+        var epoch = Epoch;
+        _worker.Run(() =>
+        {
+            var result = work();
+            _finished.Enqueue((epoch, () => take(result)));
+        });
     }
 
     private void TakeInfo(RaceInfo info)
@@ -121,7 +170,8 @@ public sealed class RaceState
             if (info.Driver(car) is not { } driver || driver.EntryId == _entries[car]) continue;
             _entries[car] = driver.EntryId;
             _now[car] = (float.NaN, double.NaN);
-            foreach (var module in _modules) module.Forget(car);
+            var gone = car;
+            Each(module => module.Forget(gone));
         }
     }
 
@@ -154,11 +204,11 @@ public sealed class RaceState
 
     public void Reset()
     {
-        if (Epoch > 0) Ending?.Invoke(this);
+        if (Epoch > 0 && Ending is { } ending) Guard("end of session", () => ending(this));
         Epoch++;
         Info = RaceInfo.Empty;
         Array.Clear(_entries);
         Array.Fill(_now, (float.NaN, double.NaN));
-        foreach (var module in _modules) module.Reset();
+        Each(static module => module.Reset());
     }
 }
