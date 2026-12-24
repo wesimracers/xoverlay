@@ -6,6 +6,7 @@ return args switch
     ["ui", var output] => UiSheet.Run(output, 1f),
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
     ["gaps", var recording] => GapReport.Run(recording),
+    ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
@@ -19,6 +20,7 @@ static int Usage()
     Console.WriteLine("wsr-lab fonts <folder with ttf files> <output.png>");
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
+    Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");

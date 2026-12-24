@@ -1,3 +1,5 @@
+using Wsr.Core.Model;
+
 namespace Wsr.Core.Race;
 
 /// <summary>The one thing most worth knowing about a car. Higher value = more important.</summary>
@@ -23,28 +25,215 @@ public enum CarStatus : byte
     Disqualified,
 }
 
-/// <summary>State of every car: penalties, pits, trouble. Also turns changes into events.</summary>
-public sealed class CarStatusBoard(RaceState race) : RaceModule(race)
-{
-    private readonly CarStatus[] _status = new CarStatus[Model.Frame.MaxCars];
+/// <summary>The newest penalty of a car. Only LMU says kind and reason; iRacing just shows the black flag.</summary>
+/// <param name="At">Session time at which it was given, NaN when the car has had none since we came.</param>
+public readonly record struct PenaltyNote(PenaltyKind Kind, PenaltyReason Reason, double At, bool Served);
 
-    public CarStatus this[int car] => _status[car];
+/// <summary>State of every car: penalties, pits, trouble. Also turns changes into events.</summary>
+public sealed class CarStatusBoard : RaceModule
+{
+    /// <summary>Seconds. In recorded races cars blinked out of the world for up to 5 s, two in three minutes, and came back.</summary>
+    private const double GoneAfter = 10, RetiredAfter = 120, StoppedAfter = 2, OffAfter = 0.5, PaceWindow = 4, SameStory = 3;
+    private const float Underway = 15;
+    private readonly State[] _cars = new State[Frame.MaxCars];
+
+    public CarStatusBoard(RaceState race) : base(race) => Reset();
+
+    public CarStatus this[int car] => _cars[car].Status;
 
     /// <summary>Seconds the car has been in this state.</summary>
-    public float Since(int car) => float.NaN;
+    public float Since(int car) => (float)(Frame.SessionTime - _cars[car].At);
 
     /// <summary>
     /// Incident points of a car. Measured only where the game publishes them; for iRacing rivals an estimate from
-    /// off-tracks and sudden stops, and marked as one.
+    /// off-tracks, sudden stops and damage, and marked as one. LMU has no points: the number of contacts it reported.
     /// </summary>
-    public Reading Incidents(int car) => Reading.Unknown;
+    public Reading Incidents(int car)
+    {
+        var points = car == Race.Me && Frame.Player.Incidents >= 0 ? Frame.Player.Incidents : Frame.Cars[car].Incidents;
+        if (points >= 0) return Reading.Measured(points);
+        if (Frame.Sim == Sim.IRacing) return Reading.Estimated(_cars[car].Guess);
+        if (Frame.Sim != Sim.LeMansUltimate) return Reading.Unknown;
+        return Race.Session is { IsRace: true, SawStart: false } ? Reading.Estimated(_cars[car].Contacts) : Reading.Measured(_cars[car].Contacts);
+    }
 
     /// <summary>Penalties this session, given minus served, -1 when unknown.</summary>
-    public int OpenPenalties(int car) => -1;
+    public int OpenPenalties(int car) => _cars[car].Penalties;
 
-    public override void Reset() => Array.Clear(_status);
+    public PenaltyNote LastPenalty(int car) => _cars[car].Note;
+
+    public override void Reset() => Array.Fill(_cars, State.New);
+
+    public override void Forget(int car) => _cars[car] = State.New;
 
     public override void Update()
     {
+        for (var i = 0; i < Frame.ReportCount; i++) Take(Frame.Reports[i]);
+        for (var car = 0; car < Frame.MaxCars; car++)
+        {
+            if (Info.Driver(car) is not { IsPaceCar: false, IsSpectator: false }) continue;
+            ref readonly var sample = ref Frame.Cars[car];
+            ref var state = ref _cars[car];
+            Watch(car, ref state, sample);
+            var status = Judge(car, state, sample);
+            if (status != state.Status || double.IsNaN(state.At)) (state.Status, state.At) = (status, Frame.SessionTime);
+            state.Known = true;
+        }
+    }
+
+    private CarStatus Judge(int car, in State state, in CarSample sample)
+    {
+        var (laps, pits) = (Race.Laps[car], Race.Pits[car]);
+        var away = Frame.SessionTime - state.AwayFrom;
+        if (state.Disqualified) return CarStatus.Disqualified;
+        if (laps.Finished) return CarStatus.Finished;
+        if (state.Out || (away > GoneAfter && Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing })) return CarStatus.Gone;
+        // It blinks: that is no news about the car. In practice a car that stays away is in the garage.
+        if (!sample.InWorld) return away < GoneAfter ? state.Status : CarStatus.None;
+        if (state.Penalties > 0) return CarStatus.Penalty;
+        if ((sample.Flags & CarFlags.Repair) != 0) return CarStatus.MustRepair;
+        if ((sample.Flags & CarFlags.Warning) != 0) return CarStatus.CutWarning;
+        if (state.Stopped) return CarStatus.Stopped;
+        if (pits.InLane) return pits.Standing || sample.Spot == TrackSpot.PitStall ? CarStatus.InPitBox : CarStatus.InPitLane;
+        if (laps.Off >= OffAfter) return CarStatus.OffTrack;
+        if (state.Slow) return CarStatus.Slow;
+        return (laps.RunningMarks & LapMarks.Out) != 0 ? CarStatus.OutLap : CarStatus.None;
+    }
+
+    private void Watch(int car, ref State state, in CarSample sample)
+    {
+        var now = Frame.SessionTime;
+        var running = Race.Session is { Phase: SessionPhase.Racing } or { IsRace: false, Phase: < SessionPhase.Checkered } && !Race.Laps[car].Finished;
+        var disqualified = sample.Outcome == CarOutcome.Disqualified || (sample.Flags & CarFlags.Disqualified) != 0;
+        if (disqualified && !state.Disqualified && state.Known) Give(car, ref state, false, PenaltyKind.Disqualified, PenaltyReason.Unknown, float.NaN);
+        state.Disqualified |= disqualified;
+        var back = now - state.AwayFrom > SameStory;
+        if (sample.InWorld) state.AwayFrom = double.NaN;
+        else if (double.IsNaN(state.AwayFrom)) state.AwayFrom = now;
+        WatchRetirement(car, ref state, sample, running);
+        if (!sample.InWorld) return;
+
+        WatchPenalties(car, ref state, sample, back);
+        state.Ran |= running && !Race.Pits[car].InLane;
+        WatchStop(car, ref state, sample, running);
+        WatchPace(car, ref state, sample, running);
+
+        var off = Race.Laps[car].Off >= OffAfter;
+        var broken = (sample.Flags & CarFlags.Repair) != 0;
+        if (running && off && !state.Off) Blame(ref state, 1);
+        if (running && broken && !state.Broken && state.Known) Blame(ref state, 4);
+        (state.Off, state.Broken) = (off, broken);
+    }
+
+    private void WatchRetirement(int car, ref State state, in CarSample sample, bool running)
+    {
+        var retired = sample.Outcome == CarOutcome.Retired;
+        if (state.Out && sample.InWorld && !retired)
+        {
+            state.Out = false;
+            Race.Events.Add(RaceEventKind.BackUnderway, car);
+        }
+        // Who was never seen driving has not retired but not started, and the end of the race is no retirement.
+        if (state.Out || !Race.Session.IsRace || !(retired || (running && state.Ran && Frame.SessionTime - state.AwayFrom > RetiredAfter))) return;
+        state.Out = true;
+        if (state.Known) Race.Events.Add(RaceEventKind.Retired, car);
+    }
+
+    private void WatchStop(int car, ref State state, in CarSample sample, bool running)
+    {
+        var pits = Race.Pits[car];
+        if (pits.InLane) state.Stopped = false;
+        else if (state.Stopped)
+        {
+            var moved = MathF.Abs(sample.LapFraction - state.StopPlace);
+            if (Math.Min(moved, 1 - moved) * (Race.Track.Length > 0 ? Race.Track.Length : 5000) < Underway) return;
+            state.Stopped = false;
+            Race.Events.Add(RaceEventKind.BackUnderway, car);
+        }
+        // After a standing start everybody stands, and under a red flag again.
+        else if (running && pits.Still >= StoppedAfter && !(Race.Session.TimeGone < 8) && (Frame.Flags & TrackFlags.Red) == 0)
+        {
+            (state.Stopped, state.StopPlace) = (true, sample.LapFraction);
+            Blame(ref state, 2);
+            Race.Events.Add(RaceEventKind.CarStopped, car);
+        }
+    }
+
+    /// <summary>Compares the last four seconds with what the car usually needs for the same piece of track. On its way into and out of the pits it is slow for a good reason.</summary>
+    private void WatchPace(int car, ref State state, in CarSample sample, bool running)
+    {
+        if (!running || sample.OnPitRoad || sample.Spot is not (TrackSpot.OnTrack or TrackSpot.OffTrack) || sample.SeenAt - Race.Pits[car].LeftAt < 20 || Race.Session.Neutralised || sample.LapsCompleted < 1)
+        {
+            (state.Slow, state.PaceAt) = (false, double.NaN);
+            return;
+        }
+        var elapsed = sample.SeenAt - state.PaceAt;
+        if (elapsed < PaceWindow) return;
+        if (elapsed < PaceWindow * 2 && Race.Curves.Seconds(car, state.PaceFrom, sample.LapFraction) is { IsKnown: true } usual) state.Slow = elapsed > usual.Value * (state.Slow ? 1.15 : 1.4);
+        (state.PaceFrom, state.PaceAt) = (sample.LapFraction, sample.SeenAt);
+    }
+
+    /// <summary>LMU and rFactor 2 count the open penalties, iRacing shows the black flag until the penalty is served.</summary>
+    private void WatchPenalties(int car, ref State state, in CarSample sample, bool back)
+    {
+        var open = sample.PenaltyCount >= 0 ? sample.PenaltyCount : Frame.Sim == Sim.IRacing ? (sample.Flags & CarFlags.Black) != 0 ? 1 : 0 : -1;
+        // iRacing takes the flag away when the driver leaves and after the race: that is not a served penalty.
+        var before = back || state.Penalties < 0 || Race.Laps[car].Finished ? open : state.Penalties;
+        state.Penalties = open;
+        for (var i = before; i < open; i++) Give(car, ref state, false, PenaltyKind.Unknown, PenaltyReason.Unknown, float.NaN);
+        for (var i = open; i < before; i++) Serve(car, ref state, false);
+    }
+
+    private void Take(in GameReport report)
+    {
+        if ((uint)report.Car >= (uint)_cars.Length) return;
+        ref var state = ref _cars[report.Car];
+        if (report.Kind == GameReportKind.PenaltyGiven) Give(report.Car, ref state, true, report.Penalty, report.Reason, report.Value);
+        else if (report.Kind == GameReportKind.PenaltyServed) Serve(report.Car, ref state, true);
+        else if (report.Kind == GameReportKind.Contact)
+        {
+            // Two cars that rub along each other report it again and again.
+            if (!(Frame.SessionTime - state.ContactAt < SameStory)) state.Contacts++;
+            state.ContactAt = Frame.SessionTime;
+        }
+    }
+
+    /// <summary>The text and the counter of the game tell the same story a moment apart: one penalty, one event.</summary>
+    private void Give(int car, ref State state, bool byText, PenaltyKind kind, PenaltyReason reason, float seconds)
+    {
+        var again = Frame.SessionTime - state.GivenAt < SameStory && state.GivenByText != byText;
+        if (byText || !again) state.Note = new PenaltyNote(kind, reason, Frame.SessionTime, false);
+        (state.GivenAt, state.GivenByText) = (again ? double.NaN : Frame.SessionTime, byText);
+        if (!again) Race.Events.Add(RaceEventKind.PenaltyGiven, car, value: seconds);
+    }
+
+    private void Serve(int car, ref State state, bool byText)
+    {
+        var again = Frame.SessionTime - state.ServedAt < SameStory && state.ServedByText != byText;
+        state.Note = state.Note with { Served = true };
+        (state.ServedAt, state.ServedByText) = (again ? double.NaN : Frame.SessionTime, byText);
+        if (!again) Race.Events.Add(RaceEventKind.PenaltyServed, car);
+    }
+
+    /// <summary>iRacing counts what happens in a row as its worst part: off the track, then a contact = 4, not 5.</summary>
+    private void Blame(ref State state, int points)
+    {
+        var row = Frame.SessionTime - state.BlamedAt < 10;
+        var worst = row ? Math.Max(points, state.Blamed) : points;
+        state.Guess += worst - (row ? state.Blamed : 0);
+        (state.Blamed, state.BlamedAt) = (worst, Frame.SessionTime);
+    }
+
+    private struct State
+    {
+        public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, GivenAt = double.NaN, ServedAt = double.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Penalties = -1, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
+
+        /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired.</summary>
+        public bool Known, Ran, Out, Disqualified, Stopped, Slow, Off, Broken, GivenByText, ServedByText;
+        public CarStatus Status;
+        public double At, AwayFrom, PaceAt, GivenAt, ServedAt, BlamedAt, ContactAt;
+        public float StopPlace, PaceFrom, Guess;
+        public int Penalties, Blamed, Contacts;
+        public PenaltyNote Note;
     }
 }
