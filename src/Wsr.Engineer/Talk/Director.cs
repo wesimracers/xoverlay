@@ -129,6 +129,11 @@ public sealed partial class Director
 
     private void Begin(RaceState race)
     {
+        if (!ReferenceEquals(_race, race))
+        {
+            race.Ending += Calls.Store;
+            race.Kept += Calls.Store;
+        }
         (_race, _epoch, _event) = (race, race.Epoch, race.Events.LastNumber);
         foreach (var notice in _notices)
         {
@@ -140,8 +145,6 @@ public sealed partial class Director
         _moment.Reset();
         _off.Clear();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
-        // What he is saying just now belongs to nobody any more.
-        (_for, _remark) = (null, null);
         ForgetAnswers();
     }
 
@@ -200,7 +203,7 @@ public sealed partial class Director
     /// <summary>One kind that goes wrong again and again is quiet for the rest of the session. The others go on.</summary>
     private static void Fail(Notice notice, Exception error)
     {
-        Log.Error($"director, {notice.Kind}", error);
+        Log.Error($"engineer, {notice.Kind}", error);
         notice.Faults++;
         notice.Drop("something went wrong in the app");
     }
@@ -293,10 +296,8 @@ public sealed partial class Director
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
         if (float.IsNaN(room))
         {
-            // When it is not the place that is wrong but the situation, something else may be right in it: a word about this fight.
-            var situation = _moment.Why.Length > 0;
-            remark.Why = situation ? _moment.Why : NoPlace;
-            return urgent || (!situation && Await(race, settings, notice, remark));
+            remark.Why = _moment.Why.Length > 0 ? _moment.Why : NoPlace;
+            return urgent || Await(race, settings, notice, remark);
         }
         if (Make(race, settings, notice, remark, room - _lead) is not { Line: { } line } call)
         {
@@ -314,6 +315,7 @@ public sealed partial class Director
     /// <summary>Its place comes later. Shortly before, the voice may make the sentence ready.</summary>
     private bool Await(RaceState race, AppSettings settings, Notice notice, Remark remark)
     {
+        if (_moment.Shut) return false;
         var next = _moment.Next(remark.Needs + _lead);
         if (!(next.StartsIn < SoonIs)) return false;
         if (_now >= remark.NotBefore && next.StartsIn > 1)
@@ -335,7 +337,7 @@ public sealed partial class Director
     /// <summary>The sentence for this room, with the facts of this moment. What was made before is kept as long as it is still right. Null when a fact is missing.</summary>
     private Call? Make(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
     {
-        var most = remark.Again ? 0 : _moment.Free ? room : _moment.Traffic ? 0 : Math.Min(room, Longest);
+        var most = remark.Again || _moment.Traffic ? 0 : _moment.Free ? room : Math.Min(room, Longest);
         var made = Sentence(race, settings, remark.Call, remark.Subject, most, remark.Made) ?? (remark.OrElse.Length > 0 ? Sentence(race, settings, remark.OrElse, remark.Subject, most, remark.Made) : null);
         if (made is null) return null;
         return remark.Made = made with { Room = Math.Max(0, room), Until = remark.Until, Free = notice.AnyWords && remark.Urgency > 2, Note = remark.Call == "note.play" ? _garage.Note : null };
@@ -348,11 +350,8 @@ public sealed partial class Director
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
-            "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
             // What the game has taken, not what would be right by now.
             "pit.set" when _pits.Proposal is { } set => set.Facts,
-            // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
-            "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
             _ => Facts(name, race, Rules(settings), subject),
         };
@@ -449,7 +448,7 @@ public sealed partial class Director
         notice.Close(race, remark, fate, text, why);
         if (fate != Fate.Said) return;
         _spokenOf = (notice, remark);
-        if ((remark.Subject.Event.Kind, remark.Subject.Event.Number) == (_puzzle.Kind, _puzzle.Number)) _puzzle = default;
+        if (remark.Subject.Event.Number == _puzzle.Number) _puzzle = default;
         if (remark.Call == "note.ask") _noteAsked = _now;
     }
 

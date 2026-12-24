@@ -118,13 +118,7 @@ en    any  Go, go, go.
 pt    any  Vai, vai, vai.
 es    any  Vamos, vamos, vamos.
 
-[stop.out] 2
-? me.place me.net_place
-en    any  Out in {me.place}, net {me.net_place}. | Out in {me.place}, but {me.net_place} once everybody has stopped.
-pt-BR any  Saiu em {me.place}, {me.net_place} com as paradas. | Saiu em {me.place}, mas {me.net_place} contando todas as paradas.
-pt-PT any  Saíste em {me.place}, {me.net_place} com as paragens. | Saíste em {me.place}, mas {me.net_place} contando todas as paragens.
-es    any  Sales {me.place}, {me.net_place} con las paradas. | Sales {me.place}, pero {me.net_place} contando todas las paradas.
-? me.place
+[stop.out] 2 me.place
 en    calm  Out in {me.place}. | Out in {me.place}. {behind.gap_s} to the car behind.
 en    warm  You're out in {me.place}. Settle in. | You're out in {me.place}. {behind.gap_s} to the car behind, find your rhythm.
 en    tough Out in {me.place}. Go to work. | Out in {me.place}. {behind.gap_s} to the car behind. Go to work.

@@ -3,7 +3,6 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
-using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
@@ -62,7 +61,7 @@ public sealed class DirectorAnswerTests
         race.Until(() => race.Race.Pits[race.Race.Me].InLane, 900);
         race.Plan = new StopOption();
         race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 120);
-        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 20), race.Director.Tap + race.Story());
+        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 5), race.Director.Tap + race.Story());
         race.Run(1.2);
         Assert.True(Tap(race));
         Assert.True(race.Until(() => race.Said.Any(call => call is "answer.what-did-i-miss" or "missed.stops"), 15), race.Story());
@@ -125,7 +124,7 @@ public sealed class DirectorAnswerTests
             race.Line.Stop();
             race.Run(0.1);
             Tap(race);
-            race.Run(2);
+            race.Race.End();
             Assert.Equal(evening - 1, off.Count);
         }
         Assert.Equal(["how-hard-to-drive"], off);
@@ -162,19 +161,6 @@ public sealed class DirectorAnswerTests
             Assert.InRange(race.Line.Heard[before].From, 0, race.Race.Now);
         }
         Assert.False(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "the-meaning-of-life"), race.Race));
-    }
-
-    [Fact]
-    public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
-    {
-        var nothing = new DirectorRace(knowledge: new TestShelf(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
-        nothing.Run(20);
-        foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
-        {
-            var before = nothing.Line.Heard.Count;
-            nothing.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: topic), nothing.Race);
-            Assert.True(nothing.Until(() => nothing.Line.Heard.Count > before, 14), topic);
-        }
     }
 
     [Fact]

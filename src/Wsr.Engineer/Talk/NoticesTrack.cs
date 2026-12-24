@@ -86,8 +86,7 @@ internal sealed class GripNotice() : Notice("slippery-places")
             if (!(stretch.Since > _told) || !IsRacing(race)) continue;
             there = true;
             var (seconds, place) = (SecondsTo(race, stretch.From), race.Track.PlaceAt(stretch.From));
-            // Was he there after it began? Then he has felt it himself.
-            if (!(seconds > Earliest) || !HasName(place) || race.Now + seconds - LapTime(race) > stretch.Since) continue;
+            if (!(seconds > Earliest) || !HasName(place)) continue;
             Want(race, "grip.low", Math.Min(NewsFor, seconds - (Earliest / 2)), new(-1, place), forecast: new(300, Low: stretch.From));
             return;
         }
@@ -231,19 +230,18 @@ internal sealed class TyreNotice() : Notice("tyres")
 internal sealed class WeatherNotice() : Notice("weather")
 {
     /// <summary>One shower is one piece of news: it brings rain, a wet track and wet tyres within minutes.</summary>
-    private const double OneStory = 240, SoonIs = 900, AfterTheStart = 300, AskAgain = 600;
+    private const double OneStory = 240, SoonIs = 900, AfterTheStart = 300;
     private const float Likely = 0.5f, Play = 300;
-    /// <summary>When he has spoken of the weather, and for which session time he has told rain.</summary>
-    private double _toldAt, _rainAt;
+    private double _toldAt, _forecast;
     private TrackTrend _trend;
-    private double _nextAsk;
+    private bool _asked;
 
     /// <summary>Somebody can understand a forecast he reads aloud.</summary>
     public bool CanListen { get; set; }
 
     public override TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : TalkLevel.Normal;
 
-    public override void Reset() => (_toldAt, _rainAt, _trend, _nextAsk) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, 0);
+    public override void Reset() => (_toldAt, _forecast, _trend, _asked) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, false);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -254,14 +252,16 @@ internal sealed class WeatherNotice() : Notice("weather")
 
     public override void Look(RaceState race)
     {
-        if (race.Me < 0 || Waits is not null) return;
-        var (trend, before) = (race.Weather.Track, _trend);
-        if (trend != TrackTrend.Unknown) _trend = trend;
-        if (trend is TrackTrend.Drying or TrackTrend.GettingWetter && trend != before && before != TrackTrend.Unknown && race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1)
-            Want(race, trend == TrackTrend.Drying ? "track.drying" : "track.wetter", 120);
-        // A game may renew its forecast every minute: it is the same rain.
-        else if (RainIn(race) is > 0 and < (float)SoonIs and var seconds && !(Math.Abs(race.Frame.SessionTime + seconds - _rainAt) < Play)) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
-        else if (CanListen && race.Now >= _nextAsk && MayRain(race)) Want(race, "rain.read-forecast", 300);
+        var trend = race.Weather.Track;
+        if (race.Me < 0 || Waits is not null || trend == TrackTrend.Unknown) return;
+        if (trend == TrackTrend.Steady || _trend == TrackTrend.Unknown) _trend = trend;
+        else if (trend != _trend)
+        {
+            _trend = trend;
+            if (race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1) Want(race, trend == TrackTrend.Drying ? "track.drying" : "track.wetter", 120);
+        }
+        else if (!_forecast.Equals(race.Weather.ForecastAt) && RainIn(race) is > 0 and < (float)SoonIs and var seconds) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
+        else if (CanListen && !_asked && MayRain(race)) Want(race, "rain.read-forecast", 300);
     }
 
     /// <summary>iRacing keeps its forecast to itself. The driver can read it aloud on the grid, or when the first laps are over.</summary>
@@ -279,8 +279,8 @@ internal sealed class WeatherNotice() : Notice("weather")
 
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Call == "rain.coming") _rainAt = race.Frame.SessionTime + RainIn(race);
-        else if (remark.Call == "rain.read-forecast") _nextAsk = remark.Fate == Fate.HeldBack ? race.Now + AskAgain : double.PositiveInfinity;
+        if (remark.Call == "rain.coming") _forecast = race.Weather.ForecastAt;
+        else if (remark.Call == "rain.read-forecast") _asked = true;
         else _toldAt = race.Now;
     }
 
