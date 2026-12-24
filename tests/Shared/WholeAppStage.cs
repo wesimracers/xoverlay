@@ -22,7 +22,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -32,9 +32,16 @@ internal static class WholeApp
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         app.Extras.InsertRange(0, [cars, Tested(cars)]);
+<<<<<<< HEAD
+        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals")), Compared, TargetPages.Found(Compared, TargetPages.Coach, TargetPages.Other, TargetPages.Own), new StandInCues()]);
+=======
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
         ShopStage.InUse(app, Path.Combine(folder, "shops"));
+>>>>>>> b/next
     }
+
+    /// <summary>One evening against a lap of a coach. Driving it takes a moment, so all pages share it.</summary>
+    private static readonly TargetWatch Compared = TargetPages.Watch(laps: 5);
 
     // ---- buttons ----
 

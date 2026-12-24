@@ -161,7 +161,8 @@ public sealed partial class TrackModel
 
     private void Take(Lesson? lesson, Road road)
     {
-        if (lesson is null) return;
+        // No track is without corners: on such a lap nobody could see them.
+        if (lesson is null || lesson.Bends.Count == 0) return;
         road.Add(lesson.Lap, lesson.Normal);
         if (lesson.HardestForce > LeastForce) _effort.HardestForce = lesson.HardestForce;
         if (_laps.Count < EnoughLaps)
