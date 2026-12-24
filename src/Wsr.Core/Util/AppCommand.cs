@@ -15,12 +15,14 @@ public enum CommandKind : byte
     Confirm, Dismiss,
     // Setup testing
     NextTestStep, BetterThanBefore, SameAsBefore, WorseThanBefore,
-    // Chat
+    // Chat. RecordReply: each press starts or stops, at most 30 seconds.
     RecordReply, SendReply, ReadChat,
     // Protection
     ProtectionOff, ProtectionOn,
     // App
-    OpenSettings, ToggleButtons, SaveEvidence, StartRecording, StopRecording, Quit,
+    OpenSettings, ToggleButtons,
+    /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
+    SaveEvidence, StartRecording, StopRecording, Quit,
 }
 
 public readonly record struct AppCommand(CommandKind Kind, string Argument = "")

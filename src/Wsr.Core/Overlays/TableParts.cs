@@ -65,9 +65,12 @@ public static class TableParts
         list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, theme.Label, TextAlign.Center);
     }
 
-    /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet.</summary>
-    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, TyreKind kind) =>
-        list.Text(cell, kind switch { TyreKind.Wet => "W", TyreKind.Dry => "D", _ => Format.Missing }, style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
+    /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet. The game's own letter wins when it has one.</summary>
+    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, TyreKind kind, char mark = '\0')
+    {
+        if (mark == '\0' || kind == TyreKind.Unknown) mark = kind switch { TyreKind.Wet => 'W', TyreKind.Dry => 'D', _ => '-' };
+        list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
+    }
 
     /// <summary>A number with its trust: "~" in front of estimates, old and unknown ones in grey.</summary>
     public static void Value(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> text, Trust trust, Rgba color, SizedFont? font = null, TextAlign align = TextAlign.Right)

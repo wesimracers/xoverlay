@@ -26,7 +26,7 @@ internal sealed class OverlayHost : IDisposable
     private readonly DirtyRegion _dirty = new();
     private AppSettings _settings = new();
     private List<ScreenInfo> _screens = [];
-    private long _lastStep;
+    private long _lastStep, _laidOut = -1;
     private int _first;
     private double _nextCost;
     private bool _editing;
@@ -72,15 +72,17 @@ internal sealed class OverlayHost : IDisposable
     public void Apply(AppSettings settings)
     {
         _settings = settings;
+        _laidOut = Context.Race.Info.Version;
+        Context.Race.Settings = settings.Race;
         _screens = Screens.All();
         foreach (var item in _items)
         {
             item.Settings = settings.Overlays.GetValueOrDefault(item.Overlay.Spec.Id) ?? new OverlaySettings();
             var scale = ScaleAt(item.Settings.X, item.Settings.Y);
-            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, _fonts, scale);
-            var (width, height) = item.Overlay.Measure(item.Style);
-            if (item.Settings.Width > 0) width = item.Settings.Width;
-            if (item.Settings.Height > 0) height = item.Settings.Height;
+            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, _fonts, scale, Context.Race.Info.Sim);
+            var (width, height) = item.Overlay.Measure(Context, item.Style);
+            if (item.Settings.Width > 0) width = (int)(item.Settings.Width * scale);
+            if (item.Settings.Height > 0) height = (int)(item.Settings.Height * scale);
             item.Place = Placement.KeepVisible(Placement.Resolve(item.Settings, Math.Max(8, width), Math.Max(4, height)), [.. _screens.Select(screen => screen.Area)]);
             item.Errors = 0;
             item.Rebuild(settings.Look);
@@ -99,6 +101,8 @@ internal sealed class OverlayHost : IDisposable
         var step = (long)(clock * StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
+        // The classes and the game decide how large tables are. They are only known after the session has loaded.
+        if (Context.Race.Info.Version != _laidOut && !Context.Race.Frame.Player.Driving) Apply(_settings);
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < _items.Count; i++)
         {
@@ -110,7 +114,8 @@ internal sealed class OverlayHost : IDisposable
                 continue;
             }
             item.EnsureWindow(this, _settings.Look);
-            var every = Math.Max(1, StepsPerSecond / Math.Max(1, item.Overlay.Spec.Rate)) * Slower;
+            var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;
+            var every = Math.Max(1, StepsPerSecond / Math.Max(1, rate)) * Slower;
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && item.Window!.Visible) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && Context.Race.Track.Busy && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
@@ -127,11 +132,12 @@ internal sealed class OverlayHost : IDisposable
         if (!item.Settings.On || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
         if (Hidden) return false;
+        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
         var race = Context.Race;
         var player = race.Frame.Player;
         if (race.Me < 0 || !item.Overlay.HasData(Context)) return false;
         if (_settings.Look.HideInPitBox && player.InPitStall) return false;
-        return player.Driving && !player.InReplay ? true : item.Settings.ShowInGarage && !player.InReplay;
+        return (player.Driving && !player.InReplay) || item.Settings.ShowInGarage;
     }
 
     private void Paint(Item item, long step)
@@ -238,7 +244,7 @@ internal sealed class OverlayHost : IDisposable
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
-            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough, look.PassiveWindows);
+            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
         public void EnsureWindow(OverlayHost host, LookSettings look)
         {

@@ -13,8 +13,8 @@ public struct StandingRow
     public float Interval;
     /// <summary>Whole laps behind the class leader. When above 0, show laps instead of seconds.</summary>
     public int LapsDown;
-    /// <summary>Places gained (+) or lost (-) since qualifying, or since the green flag when there was no qualifying.</summary>
-    public int PlacesGained;
+    /// <summary>Places gained (+) or lost (-) since qualifying, or since the green flag when there was no qualifying. Null when neither is known, for example after joining late.</summary>
+    public int? PlacesGained;
 }
 
 public sealed class ClassTable

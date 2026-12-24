@@ -1,5 +1,6 @@
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Settings;
 
 namespace Wsr.Core.Race;
 
@@ -21,6 +22,7 @@ public sealed class RaceState
         [
             Session = new(this),
             Events = new(this),
+            Pedals = new(this),
             Track = new(this),
             Laps = new(this),
             Pits = new(this),
@@ -40,10 +42,13 @@ public sealed class RaceState
             Traffic = new(this),
             Incidents = new(this),
             Strategy = new(this),
+            Entrants = new(this),
         ];
     }
 
     public IKnowledge Knowledge { get; }
+    /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
+    public RaceSettings Settings { get; set; } = new();
     public Frame Frame { get; private set; } = new();
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>
@@ -55,6 +60,7 @@ public sealed class RaceState
 
     public SessionTracker Session { get; }
     public RaceEventLog Events { get; }
+    public PedalTrace Pedals { get; }
     public TrackModel Track { get; }
     public LapBook Laps { get; }
     public PitBook Pits { get; }
@@ -74,6 +80,7 @@ public sealed class RaceState
     public TrafficRadar Traffic { get; }
     public IncidentBook Incidents { get; }
     public StrategyDesk Strategy { get; }
+    public EntrantBook Entrants { get; }
 
     /// <summary>Takes in a new frame. The frame stays owned by the reader and is only valid until the next call.</summary>
     public void Update(Frame frame, RaceInfo info)
@@ -89,6 +96,14 @@ public sealed class RaceState
 
     /// <summary>Same car class, both known.</summary>
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
+
+    /// <summary>The game has closed: its last numbers are gone and every overlay hides.</summary>
+    public void GameClosed()
+    {
+        Frame = new Frame();
+        Info = RaceInfo.Empty;
+        Reset();
+    }
 
     public void Reset()
     {

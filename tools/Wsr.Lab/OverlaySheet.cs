@@ -24,8 +24,8 @@ internal static class OverlaySheet
         foreach (var overlay in AllOverlays.Create())
         {
             if (only.Length > 0 && !only.Split(',').Contains(overlay.Spec.Id)) continue;
-            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), fonts, scale);
-            var (width, height) = overlay.Measure(style);
+            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), fonts, scale, script.Sim);
+            var (width, height) = overlay.Measure(context, style);
             var list = new DisplayList();
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);

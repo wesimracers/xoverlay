@@ -122,6 +122,8 @@ public struct CarSample
     /// <summary>Position in class from 1; 0 when not classified yet.</summary>
     public int ClassPosition;
     public TyreKind Tyre;
+    /// <summary>What a tyre column shows: 'S', 'M', 'H', 'W', 'D' when only "dry" is known, '\0' when unknown.</summary>
+    public char TyreMark;
     /// <summary>The game's own compound number.</summary>
     public int TyreIndex;
     public CarFlags Flags;

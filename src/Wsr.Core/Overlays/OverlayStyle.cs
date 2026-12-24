@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 using Wsr.Core.Settings;
 
 namespace Wsr.Core.Overlays;
@@ -15,8 +16,12 @@ public sealed class OverlayStyle
     private readonly OverlaySettings _settings;
     private readonly OverlaySpec _spec;
 
-    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, FontSet fonts, float scale)
+    /// <param name="scale">Screen scale of Windows, 1 = 100%.</param>
+    /// <param name="sim">The running game; columns that belong to another one get no space.</param>
+    public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, FontSet fonts, float scale, Sim sim = Sim.None)
     {
+        Look = look;
+        Scale = scale;
         _spec = spec;
         _settings = settings;
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
@@ -27,15 +32,18 @@ public sealed class OverlayStyle
         Label = fonts.Get(look.Font, 500, Math.Max(9, (int)MathF.Round(size * 0.76f)));
         Key = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.22f));
         Hero = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.85f));
-        Unit = Math.Max(2, (int)MathF.Round(size / 5f));
+        Unit = Math.Max(1, (int)MathF.Round(size / 5f * look.Padding));
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
         RowHeight = (int)MathF.Round(size * roomy / 2f) * 2;
         HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
         DigitWidth = Value.Measure("0");
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        Columns = PlaceColumns();
+        Columns = PlaceColumns(sim);
     }
 
+    /// <summary>General choices an overlay must respect: units, blinking.</summary>
+    public LookSettings Look { get; }
+    public float Scale { get; }
     public Theme Theme { get; }
     public PlateStyle Plates { get; }
     public SizedFont Value { get; }
@@ -72,8 +80,13 @@ public sealed class OverlayStyle
     public string Choice(string id)
     {
         var option = Find<ChoiceOption>(id);
-        return _settings.Options.TryGetValue(id, out var text) && option.Choices.Any(choice => choice.Value == text) ? text : option.Default;
+        if (_settings.Options.TryGetValue(id, out var text))
+            for (var i = 0; i < option.Choices.Count; i++)
+                if (option.Choices[i].Value == text) return text;
+        return option.Default;
     }
+
+    public Rgba Color(string id) => _settings.Options.TryGetValue(id, out var text) && Rgba.TryParse(text, out var color) ? color : Rgba.Rgb(Find<ColorOption>(id).Default);
 
     /// <summary>The ids in the driver's order; new ones that the file does not know yet come last.</summary>
     public IReadOnlyList<string> Order(string id)
@@ -84,17 +97,21 @@ public sealed class OverlayStyle
         return [.. chosen, .. all.Except(chosen)];
     }
 
-    private T Find<T>(string id) where T : OptionSpec =>
-        _spec.Options.OfType<T>().FirstOrDefault(option => option.Id == id) ?? throw new ArgumentException($"{_spec.Id} has no option '{id}'.");
+    private T Find<T>(string id) where T : OptionSpec
+    {
+        for (var i = 0; i < _spec.Options.Count; i++)
+            if (_spec.Options[i] is T option && option.Id == id) return option;
+        throw new ArgumentException($"{_spec.Id} has no option '{id}'.");
+    }
 
-    private List<ColumnPlace> PlaceColumns()
+    private List<ColumnPlace> PlaceColumns(Sim sim)
     {
         var places = new List<ColumnPlace>(_spec.Columns.Count);
         var x = BarWidth + Unit;
         var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
         foreach (var column in _settings.ColumnsInOrder(_spec))
         {
-            if (!column.On) continue;
+            if (!column.On || (column.Spec.Only != Sim.None && sim != Sim.None && column.Spec.Only != sim)) continue;
             var width = DigitsToPixels(column.Digits);
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + space;

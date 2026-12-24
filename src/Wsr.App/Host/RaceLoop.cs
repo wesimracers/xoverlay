@@ -144,7 +144,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             case ReadResult.NoGame:
                 Log.Info($"{_reader.Sim} has closed");
                 _reader = null;
-                _race.Reset();
+                _race.GameClosed();
                 _moment = TalkMoment.None;
                 return;
             case ReadResult.Nothing:

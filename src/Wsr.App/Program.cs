@@ -17,7 +17,9 @@ static int Start(string[] args)
         User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0);
         return 0;
     }
-    var folder = args is ["--data", var chosen, ..] ? chosen : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+    var folder = args is ["--data", var chosen, ..] ? chosen
+        : File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt")) ? Path.Combine(AppContext.BaseDirectory, "data")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
     Log.Open(Path.Combine(folder, "logs"));
     AppDomain.CurrentDomain.UnhandledException += (_, crash) => Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
     User32.SetProcessDpiAwarenessContext(-4);

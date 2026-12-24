@@ -17,6 +17,15 @@ public readonly record struct Rgba(uint Value)
 
     public static Rgba Rgb(byte r, byte g, byte b) => new(0xFF000000 | (uint)(r << 16) | (uint)(g << 8) | b);
 
+    /// <summary>Reads "#RRGGBB".</summary>
+    public static bool TryParse(string text, out Rgba color)
+    {
+        color = default;
+        if (text.Length != 7 || text[0] != '#' || !int.TryParse(text.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var rgb)) return false;
+        color = Rgb(rgb);
+        return true;
+    }
+
     public Rgba WithAlpha(float alpha) => new(((uint)Math.Clamp((int)(alpha * 255f + 0.5f), 0, 255) << 24) | (Value & 0xFFFFFF));
 
     /// <summary>Straight mix of two colours; 0 gives this one, 1 gives the other.</summary>

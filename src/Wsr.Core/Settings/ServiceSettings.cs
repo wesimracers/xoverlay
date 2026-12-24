@@ -17,10 +17,24 @@ public sealed class ShieldSettings
     public bool BlockFirewallPrompts = true;
     /// <summary>No administrator questions while racing. Some programs cannot start during that time.</summary>
     public bool BlockAdminPrompts = true;
-    /// <summary>Programs that may come to the front, by file name.</summary>
-    public List<string> AllowedApps = [];
+    /// <summary>Nobody may come to the front: the list below is kept but ignored.</summary>
+    public bool BlockAll;
+    /// <summary>Programs that may come to the front.</summary>
+    public List<AllowedApp> AllowedApps = [];
+    /// <summary>Game programs without ".exe" that switch the protection on, also games without overlays.</summary>
+    public List<string> Games = ["iRacingSim64DX11", "Le Mans Ultimate", "rFactor2", "acs", "acs_x86", "AssettoCorsaEVO"];
     /// <summary>Seconds after the user's own click or key during which new windows are welcome.</summary>
     public float OwnActionGrace = 2.5f;
+}
+
+/// <summary>The full path decides when there is one, else the program name without ".exe".</summary>
+public sealed class AllowedApp
+{
+    public string Name = "";
+    public string Process = "";
+    public string Path = "";
+    /// <summary>For apps from the Microsoft Store.</summary>
+    public string StoreId = "";
 }
 
 public sealed class ChatSettings
@@ -29,6 +43,7 @@ public sealed class ChatSettings
     public bool Twitch, YouTube, Discord;
     public string TwitchChannel = "";
     public string YouTubeChannel = "";
+    /// <summary>Channel ids. Empty = every channel the bot can read.</summary>
     public List<string> DiscordChannels = [];
     public bool ReadAloud;
     public string RecordHotkey = "Ctrl+Alt+F9";
@@ -42,6 +57,10 @@ public sealed class StreamSettings
 {
     /// <summary>Small web server on this PC for OBS and for phones. Off = no server at all.</summary>
     public bool GarageCover;
+    /// <summary>Empty = no text.</summary>
+    public string GarageText = "IN THE GARAGE";
+    public string GarageColor = "#0E1116";
+    public string GarageTextColor = "#F2F4F7";
     public bool StreamPage;
     /// <summary>Overlays on a phone or tablet in the same network, with a secret code.</summary>
     public bool PitWall;

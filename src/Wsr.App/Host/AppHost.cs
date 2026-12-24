@@ -176,13 +176,14 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void OpenMenu()
     {
-        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "", "Protection off", "", "Quit"]))
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Protection off", "", "Quit"]))
         {
             case 1: OpenSettings(); break;
             case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
             case 3: Do(new AppCommand(CommandKind.EditLayout)); break;
-            case 5: Do(new AppCommand(CommandKind.ProtectionOff)); break;
-            case 7: Do(new AppCommand(CommandKind.Quit)); break;
+            case 4: Do(new AppCommand(CommandKind.ToggleButtons)); break;
+            case 6: Do(new AppCommand(CommandKind.ProtectionOff)); break;
+            case 8: Do(new AppCommand(CommandKind.Quit)); break;
         }
     }
 

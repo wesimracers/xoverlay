@@ -15,15 +15,9 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "Tells you when to shift from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
-        Options =
-        [
-            new NumberOption("width", "Width", "In pixels at normal text size.", 420, 120, 1600, 10, "px"),
-            new NumberOption("height", "Height", "", 12, 6, 60, 1, "px"),
-            new NumberOption("redline", "Shift point", "Revolutions per minute. 0 takes the value of the car.", 0, 0, 20000, 50, "rpm"),
-        ],
     };
 
-    public override (int Width, int Height) Measure(OverlayStyle style) => ((int)style.Number("width"), (int)style.Number("height"));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => ((int)(420 * style.Scale), (int)(12 * style.Scale));
 
     public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Player.Rpm);
 
@@ -31,7 +25,7 @@ public sealed class RpmOverlay : Overlay
     {
         var theme = style.Theme;
         var player = context.Race.Frame.Player;
-        var shift = ShiftPoint(context, style);
+        var shift = ShiftPoint(context);
         var share = context.Editing ? 0.93f : player.Rpm / shift;
         var whole = new Box(0, 0, list.Width, list.Height);
         if (player.PitLimiter)
@@ -56,11 +50,10 @@ public sealed class RpmOverlay : Overlay
         }
     }
 
-    private static float ShiftPoint(OverlayContext context, OverlayStyle style)
+    private static float ShiftPoint(OverlayContext context)
     {
-        var chosen = style.Number("redline");
-        if (chosen > 0) return chosen;
         var car = context.Race.Info.PlayerCar;
+        if (context.Race.Settings.RedlineByCar.TryGetValue(car.Path, out var chosen) && chosen > 0) return chosen;
         return car.ShiftRpm > 0 ? car.ShiftRpm : car.RedlineRpm > 0 ? car.RedlineRpm : 9000;
     }
 }

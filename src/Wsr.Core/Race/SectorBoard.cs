@@ -12,7 +12,11 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     /// <summary>Sector the player is in, -1 when unknown.</summary>
     public int Current { get; private set; } = -1;
 
-    /// <summary>Time of a sector on the car's latest finished lap, NaN when unknown.</summary>
+    /// <summary>
+    /// Time of a sector on the car's latest finished lap. NaN for the whole lap when a border was missed or the sectors do
+    /// not add up to the game's lap time within one second; never an older lap. The Sectors overlay ranks cars by this lap:
+    /// three on dry and three on wet tyres, or five of one kind. The player's row shows the running lap where it is known.
+    /// </summary>
     public float Last(int car, int sector) => float.NaN;
     /// <summary>Time of a sector on the car's best lap. NaN when unknown. A lap counts only when its sectors add up to the game's lap time within one second.</summary>
     public float OnBestLap(int car, int sector) => float.NaN;

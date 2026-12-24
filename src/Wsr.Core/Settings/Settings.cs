@@ -15,6 +15,7 @@ public sealed class AppSettings
     public GeneralSettings General = new();
     public LookSettings Look = new();
     public LimitSettings Limits = new();
+    public RaceSettings Race = new();
     /// <summary>By overlay id. Missing = start values.</summary>
     public Dictionary<string, OverlaySettings> Overlays = [];
     public ButtonSettings Buttons = new();
@@ -28,7 +29,7 @@ public sealed class AppSettings
     public OverlaySettings Overlay(OverlaySpec spec)
     {
         if (Overlays.TryGetValue(spec.Id, out var known)) return known;
-        return Overlays[spec.Id] = new OverlaySettings { On = spec.OnByDefault };
+        return Overlays[spec.Id] = new OverlaySettings { On = spec.OnByDefault, ShowInGarage = spec.InGarageByDefault };
     }
 
     public AppSettings Copy() => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(this, SettingsJson.Default.AppSettings), SettingsJson.Default.AppSettings)!;
@@ -41,8 +42,6 @@ public sealed class GeneralSettings
     public bool StartHidden = true;
     /// <summary>Look for a new version once a day. Never during a session, never installs by itself.</summary>
     public bool CheckForUpdates = true;
-    public bool MetricUnits = true;
-    public bool Celsius = true;
     /// <summary>The one-time notes the user has read, by id.</summary>
     public List<string> NotesRead = [];
 }
@@ -55,6 +54,10 @@ public sealed class LookSettings
     public int FontSize = 15;
     /// <summary>Row height as a multiple of the font size, 0 = automatic.</summary>
     public float RowSpacing;
+    /// <summary>Space around and between cells, 1 = normal.</summary>
+    public float Padding = 1;
+    public bool MetricUnits = true;
+    public bool Celsius = true;
     /// <summary>Distance between eyes and screen in centimetres; the size helper works out <see cref="FontSize"/> from it.</summary>
     public int EyeDistance = 65;
     public ColorSet Colors = ColorSet.Standard;
@@ -100,12 +103,15 @@ public sealed class OverlaySettings
     /// <summary>Position of the anchor corner in screen pixels. The overlay grows away from this corner.</summary>
     public int X, Y;
     public Corner4 Anchor;
-    /// <summary>0 = as large as the content needs.</summary>
+    /// <summary>In pixels at 100%. 0 = as large as the content needs.</summary>
     public int Width, Height;
+    /// <summary>Most repaints per second, 0 = as designed. Can only slow an overlay down.</summary>
+    public int Rate;
     /// <summary>0 = the general size.</summary>
     public int FontSize;
     /// <summary>Null = as the overlay was designed.</summary>
     public bool? SeeThrough;
+    /// <summary>Also show it whenever the driver is not driving: garage, out of the car, replay.</summary>
     public bool ShowInGarage;
     /// <summary>In the user's order. Columns added by a newer version come at their normal place.</summary>
     public List<ColumnSettings> Columns = [];

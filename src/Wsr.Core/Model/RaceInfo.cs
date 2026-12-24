@@ -72,6 +72,7 @@ public sealed record DriverEntry
     /// <summary>Licence as the game writes it, for example "A 3.42".</summary>
     public string Licence { get; init; } = "";
     public int LicenceColor { get; init; } = -1;
+    /// <summary>Two-letter ISO code. Empty when unknown or not a country; never cut a name to letters.</summary>
     public string Country { get; init; } = "";
     public bool IsPaceCar { get; init; }
     public bool IsSpectator { get; init; }

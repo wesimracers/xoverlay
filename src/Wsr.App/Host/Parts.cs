@@ -11,7 +11,7 @@ internal sealed record Parts(RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     public static Parts Create(AppHost app, string folder, bool demo)
     {
-        var overlays = AllOverlays.Create();
+        var overlays = Core.Overlays.AllOverlays.Create();
         IReadOnlyList<IGameReader> readers = demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var loop = new RaceLoop(readers, NoKnowledge.Instance, host);

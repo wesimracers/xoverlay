@@ -44,8 +44,11 @@ public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, 
     private const LapMarks NotClean = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First
         | LapMarks.Incomplete | LapMarks.Slow | LapMarks.Refuelled | LapMarks.Invalid;
 
-    /// <summary>Usable for averages, pace and fuel use.</summary>
+    /// <summary>Usable for averages and pace.</summary>
     public bool IsClean => (Marks & NotClean) == 0 && Time > 0;
+
+    /// <summary>Usable for fuel and energy use: a lap with an incident, a slow or an invalid lap burns like any other.</summary>
+    public bool CountsForFuel => (Marks & (LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incomplete | LapMarks.Refuelled)) == 0;
 }
 
 /// <summary>The laps of one car in this session.</summary>
@@ -57,20 +60,33 @@ public sealed class CarLaps
     public IReadOnlyList<LapRecord> All => _laps;
     /// <summary>The newest finished lap with a known time, whatever its marks. NaN when none.</summary>
     public float Last { get; internal set; } = float.NaN;
+    /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid.</summary>
     public float Best { get; internal set; } = float.NaN;
-    /// <summary>Mean of the last 30 clean laps that are within 5% of the best one, the way drivers know it from the old app.</summary>
-    public float Average { get; internal set; } = float.NaN;
     /// <summary>Session time at which the running lap began, NaN when we did not see it.</summary>
     public double RunningSince { get; internal set; } = double.NaN;
     /// <summary>Marks collected so far on the running lap.</summary>
     public LapMarks RunningMarks { get; internal set; }
+
+    /// <summary>Mean of the newest clean laps within 5% of the best one: the AVG column, normally over 5 laps. NaN when there are none.</summary>
+    public float AverageOf(int laps)
+    {
+        float sum = 0;
+        var count = 0;
+        for (var i = _laps.Count - 1; i >= 0 && count < laps; i--)
+        {
+            if (!_laps[i].IsClean || _laps[i].Time > Best * 1.05f) continue;
+            sum += _laps[i].Time;
+            count++;
+        }
+        return count == 0 ? float.NaN : sum / count;
+    }
 
     internal void Add(in LapRecord lap) => _laps.Add(lap);
 
     internal void Clear()
     {
         _laps.Clear();
-        Last = Best = Average = float.NaN;
+        Last = Best = float.NaN;
         RunningSince = double.NaN;
         RunningMarks = LapMarks.None;
     }

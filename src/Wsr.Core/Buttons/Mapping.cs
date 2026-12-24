@@ -34,6 +34,8 @@ public sealed class ButtonAction
     public ActionKind Kind;
     public string Keys = "";
     public string Text = "";
+    /// <summary>Press Enter after the text, for example to send a chat message in the game.</summary>
+    public bool Enter;
     public string Path = "";
     public string Arguments = "";
     public string Folder = "";

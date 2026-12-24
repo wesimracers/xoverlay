@@ -17,7 +17,8 @@ public sealed class RelativeOverlay : Overlay
             new("number", "#", "Car number on its class colour", 4.2f, Align: TextAlign.Center),
             new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left),
             new("car", "CAR", "Car maker", 3.6f, Align: TextAlign.Center),
-            new("rating", "iR", "Licence and iRating", 5.8f),
+            new("flag", "FLAG", "Country", 3, OnByDefault: false, Align: TextAlign.Center, Only: Sim.IRacing),
+            new("rating", "iR", "Licence and iRating", 5.8f, Only: Sim.IRacing),
             new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
             new("best", "BEST", "Best lap", 7, OnByDefault: false),
             new("average", "AVG", "Your average lap minus theirs", 5, OnByDefault: false),
@@ -25,18 +26,47 @@ public sealed class RelativeOverlay : Overlay
             new("incidents", "INC", "Incident points (a guess for other iRacing drivers)", 3.4f, OnByDefault: false),
             new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
             new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),
+            new("penalty", "PEN", "Disqualified, penalty, damage or cut", 4.4f, OnByDefault: false, Align: TextAlign.Center),
+            new("since-stop", "LPIT", "Laps since the last stop", 3.4f, OnByDefault: false),
+            new("report", "RPT", "Click it when a row looks wrong", 2.2f, OnByDefault: false, Align: TextAlign.Center),
             new("gap", "GAP", "Gap in the race including laps", 5.2f, OnByDefault: false),
             new("interval", "INT", "Seconds on the road", 5.8f),
         ],
         Options =
         [
-            new NumberOption("ahead", "Cars ahead", "", 2, 1, 8, 1),
-            new NumberOption("behind", "Cars behind", "", 2, 1, 8, 1),
+            new NumberOption("ahead", "Cars ahead", "", 2, 1, 20, 1),
+            new NumberOption("behind", "Cars behind", "", 2, 1, 20, 1),
+            new NumberOption("average-laps", "Laps in AVG", "", 5, 1, 30, 1),
             new SwitchOption("headers", "Column headers", "", true),
         ],
     };
 
-    public override (int Width, int Height) Measure(OverlayStyle style)
+    public override bool WantsClicks(OverlayStyle style) => HasColumn(style, "report");
+
+    public override AppCommand Click(OverlayContext context, OverlayStyle style, int x, int y)
+    {
+        foreach (var column in style.Columns)
+        {
+            if (column.Spec.Id != "report" || x < column.X || x >= column.X + column.Width) continue;
+            var row = (y - (style.Switch("headers") ? style.HeaderHeight : 0)) / style.RowHeight;
+            var above = (int)style.Number("ahead");
+            var race = context.Race;
+            var car = row < above ? CarAt(race.Relative.Ahead, above - 1 - row) : row == above ? race.Me : CarAt(race.Relative.Behind, row - above - 1);
+            return car < 0 ? default : new AppCommand(CommandKind.SaveEvidence, $"relative:{car}");
+        }
+        return default;
+    }
+
+    private static int CarAt(ReadOnlySpan<RelativeRow> rows, int index) => (uint)index < (uint)rows.Length ? rows[index].Car : -1;
+
+    private static bool HasColumn(OverlayStyle style, string id)
+    {
+        foreach (var column in style.Columns)
+            if (column.Spec.Id == id) return true;
+        return false;
+    }
+
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
         return (style.TableWidth, (rows * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
@@ -85,20 +115,25 @@ public sealed class RelativeOverlay : Overlay
                 case "number": TableParts.Plate(list, style, cell, driver.CarNumber, plate); break;
                 case "name": list.Text(cell, driver.Name, style.Value, quiet); break;
                 case "car": list.Text(cell, TableParts.Maker(buffer, driver.CarName), style.Value, quiet, TextAlign.Center); break;
+                case "flag": list.Text(cell, driver.Country, style.Value, quiet, TextAlign.Center); break;
                 case "rating": Rating(list, style, cell, driver, quiet); break;
                 case "gained": Gained(list, style, cell, race, row.Car); break;
                 case "best": Lap(list, style, cell, buffer, race.Laps[row.Car].Best, quiet); break;
                 case "last": Lap(list, style, cell, buffer, car.LastLap, quiet); break;
                 case "average":
-                    var difference = mine ? float.NaN : race.Laps[race.Me].Average - race.Laps[row.Car].Average;
+                    var laps = (int)style.Number("average-laps");
+                    var difference = mine ? float.NaN : race.Laps[race.Me].AverageOf(laps) - race.Laps[row.Car].AverageOf(laps);
                     list.Text(cell, mine ? "" : Format.Signed(buffer, difference), style.Value, theme.ForDelta(difference, 0.05f), TextAlign.Right);
                     break;
                 case "incidents":
                     var points = mine ? Reading.Measured(race.Incidents.Points < 0 ? float.NaN : race.Incidents.Points) : race.Status.Incidents(row.Car);
                     TableParts.Value(list, style, cell, Format.Number(buffer, points.Value), points.Trust, quiet);
                     break;
-                case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Kind(row.Car)); break;
+                case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Kind(row.Car), car.TyreMark); break;
                 case "status": TableParts.Status(list, style, cell, race.Status[row.Car], race.Pits[row.Car].LastStopLap); break;
+                case "penalty": if (race.Status[row.Car] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning) TableParts.Status(list, style, cell, race.Status[row.Car], -1); break;
+                case "since-stop": list.Text(cell, race.Pits[row.Car].LastStopLap < 0 ? Format.Missing : Format.Whole(buffer, race.Pits[row.Car].StintLaps), style.Value, quiet, TextAlign.Right); break;
+                case "report": list.Text(cell, "?", style.Value, theme.Label, TextAlign.Center); break;
                 case "gap": if (!mine) RaceGap(list, style, cell, buffer, race, row.Car); break;
                 case "interval": if (!mine) Interval(list, style, cell, buffer, row); break;
             }
@@ -145,7 +180,12 @@ public sealed class RelativeOverlay : Overlay
     {
         if (!race.Standings.TryRow(car, out var row)) return;
         Span<char> buffer = stackalloc char[12];
-        list.Text(cell, Format.Signed(buffer, row.PlacesGained, 0), style.Value, row.PlacesGained == 0 ? style.Theme.Label : row.PlacesGained > 0 ? style.Theme.Gain : style.Theme.Loss, TextAlign.Right);
+        if (row.PlacesGained is not { } places)
+        {
+            list.Text(cell, Format.Missing, style.Value, style.Theme.Off, TextAlign.Right);
+            return;
+        }
+        list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? style.Theme.Label : places > 0 ? style.Theme.Gain : style.Theme.Loss, TextAlign.Right);
     }
 
     private static void Lap(DisplayList list, OverlayStyle style, Box cell, Span<char> buffer, float seconds, Rgba color) =>

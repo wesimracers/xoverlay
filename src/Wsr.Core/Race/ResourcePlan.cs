@@ -10,7 +10,7 @@ public enum ResourceKind : byte
 
 /// <summary>
 /// What is left in the tank, what a lap costs, and what it takes to finish. The same rules serve fuel and virtual energy.
-/// Use per lap = median of the last five clean laps plus the driver's safety margin. All values NaN until known.
+/// Use per lap comes from the last laps that count for fuel, as the driver chose in the race settings. All values NaN until known.
 /// </summary>
 public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule(race)
 {
@@ -19,17 +19,17 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public bool Available { get; private set; }
     public float Level { get; private set; } = float.NaN;
     public float Capacity { get; private set; } = float.NaN;
-    /// <summary>Use on the last clean lap.</summary>
+    /// <summary>Use on the last lap that counts for fuel.</summary>
     public float LastLap { get; private set; } = float.NaN;
     /// <summary>Use per lap that every plan is based on, safety margin included.</summary>
     public float PerLap { get; private set; } = float.NaN;
     /// <summary>Spread of the use per lap.</summary>
     public float Noise { get; private set; } = float.NaN;
-    /// <summary>Clean laps behind <see cref="PerLap"/>; 0 means it comes from an earlier session (an estimate).</summary>
-    public int CleanLaps { get; private set; }
+    /// <summary>Laps behind <see cref="PerLap"/>; 0 means it comes from an earlier session (an estimate).</summary>
+    public int LapsKnown { get; private set; }
     /// <summary>Total used in this session.</summary>
     public float Used { get; private set; } = float.NaN;
-    /// <summary>Laps the current level lasts.</summary>
+    /// <summary>Laps the current level lasts after taking off the reserve.</summary>
     public float LapsLeft { get; private set; } = float.NaN;
     /// <summary>Laps too many (+) or too few (-) at the finish without another stop.</summary>
     public float Margin { get; private set; } = float.NaN;
