@@ -101,11 +101,10 @@ internal static class ComebackReport
             }
             stops += whole.Pits[car].Stops.Length;
             foreach (var stop in whole.Pits[car].Stops) sameStops += again.Pits[car].Stops.ToArray().Any(other => other.Lap == stop.Lap) ? 1 : 0;
-            // Whoever stands in his box to the end has not finished his stop.
-            if (whole.Pits[car].StintLaps < 0 || whole.Pits[car].InLane || again.Pits[car].InLane) continue;
+            if (whole.Pits[car].StintLaps < 0) continue;
             if (again.Pits[car].StintLaps < 0) unknown++;
             else if (again.Pits[car].StintLaps == whole.Pits[car].StintLaps) stints++;
-            else wrong.Add($"car {car}: {whole.Pits[car].StintLaps} laps since the last stop are {again.Pits[car].StintLaps}. Stops {StopsOf(whole, car)} are {StopsOf(again, car)}");
+            else wrong.Add($"car {car}: {whole.Pits[car].StintLaps} laps since the last stop are {again.Pits[car].StintLaps}");
         }
         Console.WriteLine($"{laps} laps: {same} the same, {holes} in a hole. {stops} stops: {sameStops} known. Stints: {stints} the same, {unknown} unknown.");
         Console.WriteLine($"fuel per lap {whole.Fuel.PerLap:F3} is {again.Fuel.PerLap:F3}, laps of the race {whole.Finish.LapsTotal} are {again.Finish.LapsTotal}, green flag at {whole.Session.GreenAt:F1} is {again.Session.GreenAt:F1}");
@@ -114,9 +113,6 @@ internal static class ComebackReport
         Console.WriteLine(table == other_ ? "standings and gaps are the same" : $"standings: {others.Count} of {table.Split('\n').Length} lines differ\n  {string.Join("\n  ", others.Take(6).Select(pair => $"{pair.First}   is   {pair.Second}"))}");
         Console.WriteLine(wrong.Count == 0 ? "nothing is wrong" : $"WRONG: {wrong.Count}\n  {string.Join("\n  ", wrong.Take(12))}");
     }
-
-    private static string StopsOf(RaceState race, int car) =>
-        race.Pits[car].Stops.IsEmpty ? "none" : string.Join(", ", race.Pits[car].Stops.ToArray().Select(stop => $"at the end of lap {stop.Lap} ({stop.EnteredAt:F0} s, {stop.LaneSeconds:F0} s in the lane, {stop.StandSeconds:F0} s standing)"));
 
     private static string Standings(RaceState race)
     {
