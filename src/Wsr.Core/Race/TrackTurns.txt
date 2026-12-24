@@ -29,13 +29,13 @@
  | Paul Ricard - ELMS | 1L La Verrerie, 2R La Verrerie, 3R L'Hotel, 4L L'Hotel, 5R Le Camp, 6R Sainte-Baume, 7L Sainte-Baume, 8L Mistral Chicane, 9R Mistral Chicane, -L~ Mistral Chicane, 10R Signes, 11R Beausset, 12L Bendor, 13R~ Garlaban, 14L La Tour, 15R Virage du Pont
 390 |  | 1R Nordkurve, 2R, 3L, 4L~, 5L~ Parabolika, 6R Hairpin, 7R~, 8L Mercedes Arena, 9L~ Mercedes Arena, 10L~ Mercedes Arena, 11R Mercedes Arena, 12R Mobil 1, 13L Sachs, 14L~, 15R~, 16R Sudkurve, 17R Sudkurve
 250 |  | 1R, 2L~, 3L Arena, 4R Arena, 5L, 6R, 7R Dunlop, 8L Schumacher S, 9R Schumacher S, 10L Michelin, 11R, 12R~, 13L, 14R, 15R
-403 |  | 1R Niki Lauda, 2L~, 3R Remus, 4R Schlossgold, 5L~, 6L Rauch, 7L Wurth, 8R~, 9R Rindt, 10R Red Bull Mobile
+403 |  | 1R, 2L~, 3R Remus, 4R Schlossgold, 5L~, 6L Rauch, 7L Wurth, 8R~, 9R Rindt, 10R Red Bull Mobile
 485 |  | 1R Tarzan, -L~, 2R Gerlach, 3L Hugenholtz, 4R~ Hunserug, 5L~ Slotemaker, 6L~ Slotemaker, 7R Scheivlak, 8R Masters, 9R, 10L, 11R Hans Ernst, 12L Hans Ernst, 13R, 14R Arie Luyendyk
 413 |  | 1R, 2L, 3R~, 4L, 5R, 6R Chicane, 7L Chicane, 8L, 9R, 10L~, 11R, 12R, 13L, 14R
 498 |  | 1R San Donato, 2L Luco, 3R Poggio Secco, 4L Materassi, 5R Borgo San Lorenzo, 6R Casanova, 7L Savelli, 8R Arrabbiata 1, 9R Arrabbiata 2, 10R Scarperia, 11L Palagio, 12R Correntaio, 13L Biondetti 1, 14R Biondetti 2, 15L Bucine
 168 |  | 1R First Corner, 2R, 3L S Curves, 4R S Curves, 5L S Curves, 6R S Curves, 7L Dunlop, 8R Degner 1, 9R Degner 2, 10R~, 11L Hairpin, 12R 200R, 13L Spoon, 14L Spoon, 15L 130R, 16R Casio Triangle, 17L Casio Triangle, 18R
-145 |  | 1R Paddock Hill, 2R Druids, 3L Graham Hill, 4L Surtees, 5R Hawthorn, 6R Westfield, -L~ Dingle Dell, 7R Sheene, 8L Stirlings, 9R Clark Curve
-146 |  | 1R Paddock Hill, 2R Druids, 3L Graham Hill, 4L~ Cooper Straight, 5R McLaren, 6R Clark Curve
+145 |  | 1R Paddock Hill, 2R Druids, 3L, 4L Surtees, 5R Hawthorn, 6R Westfield, -L~ Dingle Dell, 7R Sheene, 8L Stirlings, 9R Clark Curve
+146 |  | 1R Paddock Hill, 2R Druids, 3L, 4L~ Cooper Straight, 5R McLaren, 6R Clark Curve
 233 |  | 1R Redgate, 2R~ Hollywood, 3L Craner Curves, 4R Old Hairpin, 5L~ Starkeys, 6R McLeans, 7R Coppice, 8L Fogarty Esses, 9R Fogarty Esses, 10R Melbourne Hairpin, 11L Goddards
 180 |  | 1R Old Hall, 2L Cascades, 3L Island, 4R Shells, -L~, 5R Brittens, 6L Brittens, 7R Brittens, 8R Hislops, 9L Hislops, 10R Hislops, 11R~ Knickerbrook, 12R Druids, 13R Lodge, 14L~ Deer Leap
 297 |  | 1R Riches, 2R Montreal, 3L Palmer, 4R~ Palmer, 5L Agostini, 6R Hamilton, 7R Oggies, 8L Williams, 9L Brundle, 10R Nelson, 11R Coram, 12L Murrays
@@ -55,7 +55,7 @@
 9 |  | 1R, 2L~, 3L Wagon Bend, 4R, 5L The Chute, 6R~ Carousel, 7R Carousel, 8L, 9R, 10R
 199 |  | 1L, 2R Sterrenwacht, 3R Kanaal, 4R Lucien Bianchi, -L Kleine Chicane, -R Kleine Chicane, -L Butte, -R Villeneuve Chicane, -L Villeneuve Chicane, -R Villeneuve Chicane, -R~ Terlamen, -R Bolderberg Hairpin, -L~, -R~ Jochen Rindt, -L Jacky Ickx, -R Jacky Ickx
 463 |  | 1L Grande Courbe, -L~ Grande Courbe, 3R Estoril, 4R~ Golf, 5R Adelaide, -R~, -L~, 6R Nurburgring Chicane, 7L Nurburgring Chicane, 8L 180, 9R, -L~, 10R Imola Chicane, 11L Imola Chicane, 12R Chateau d'Eau, 13L~, 14R Lycee, 15R Lycee, 16L Lycee
-473 |  | 1R Expo 92, 2R Michelin, 3L, 4L, 5R Sito Pons, 6R Dry Sack, 7L, 8L Aspar, 9R Angel Nieto, 10R Peluqui, -R~ Senna Chicane, -L Senna Chicane, -R Senna Chicane, 11R~, 12R~ Ferrari, 13L Lorenzo
+473 |  | 1R Expo 92, 2R Michelin, 3L, 4L, 5R Sito Pons, 6R Dry Sack, 7L, 8L Aspar, 9R, 10R Peluqui, -R~ Senna Chicane, -L Senna Chicane, -R Senna Chicane, 11R~, 12R~ Ferrari, 13L Lorenzo
 449 |  | 1L Hotel, 2L~ Hotel, 3L Hasseroder, 4R Hasseroder, 5R~, 6L, 7L~, 8R McDonald's Chicane, 9L McDonald's Chicane, 10R~ Shell Esses, 11R Shell Esses, 12L Amman, 13R Zeppelin, 14R Zeppelin
 572 |  | 1R, 2L, 3R, 4L, 5R, 6R Horquilla, 7L Esses, 8R Esses, 9L Esses, 10R Esses, 11L, 12R, 13L Foro Sol, 14L Foro Sol, 15R~, 16R, 17R Mansell
 324 |  | 1R, 2R~, 3L, 4R, 5R, 6L~, 7R, 8L, 9R~, 10R, 11R~, 12R
