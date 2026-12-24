@@ -5,15 +5,15 @@ using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Recording;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
 
 /// <summary>What the loop is doing, for the settings screen.</summary>
-/// <param name="Note">Something worth knowing about the running session, no problem. Usually empty.</param>
-internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "", string Note = "")
+/// <param name="Sim">The game that runs, also while it gives no data because the driver is in its menu.</param>
+/// <param name="Connected">It gives data.</param>
+internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, string Track, string Session, string Car, bool Driving, double FramesPerSecond, double WorstStepMs, string CarPath = "", float ShiftRpm = float.NaN, bool Moving = false, bool Racing = false, string GameBuild = "")
 {
     public static readonly LoopStatus Idle = new(Sim.None, false, "", "", "", "", false, 0, 0);
 }
@@ -32,25 +32,24 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly Frame _frame = new();
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
-    private readonly Comeback? _comeback;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
-    private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _overlayStep;
+    private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
     private double _nextSearch, _nextStatus;
     private long _framesSeen;
     private double _worstStep;
 
-    /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
-    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null)
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays)
     {
-        (_readers, _overlays, _comeback) = (readers, overlays, comeback);
+        _readers = readers;
+        _overlays = overlays;
         _race = new RaceState(knowledge, worker);
         _overlays.Attach(_race);
-        (_pumpStep, _searchStep, _frameStep, _pastStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), () => _overlays.Step(Clock));
+        (_pumpStep, _searchStep, _frameStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
@@ -98,11 +97,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         return answer.Task.WaitAsync(stop);
     }
 
-    /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile.</summary>
-    private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
-
-    /// <summary>What was recorded before a restart is being played into the race state, without any pause.</summary>
-    private bool CatchesUp => _comeback is { IsFeeding: true };
+    private static double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     private void Run()
     {
@@ -114,7 +109,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             while (_posts.TryDequeue(out var action)) Try("post", action);
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
-            if (CatchesUp) Try("the past", _pastStep);
             Try("overlays", _overlayStep);
             _worstStep = Math.Max(_worstStep, Clock - started);
             if (started >= _nextStatus) Publish(started);
@@ -129,7 +123,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         handles[0] = _wake.SafeWaitHandle.DangerousGetHandle();
         var news = _reader?.NewsEvent ?? 0;
         handles[1] = news;
-        var time = CatchesUp ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
+        var time = _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
         User32.MsgWaitForMultipleObjectsEx(news == 0 ? 1u : 2u, handles, Math.Min(time, _overlays.WaitAtMost), User32.QS_ALLINPUT, User32.MWMO_INPUTAVAILABLE);
     }
 
@@ -176,20 +170,18 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 if (Runs(_reader)) return;
                 goto case ReadResult.NoGame;
             case ReadResult.NoGame:
-                Log.Info($"{_reader.Sim} has closed");
+                Log.Info(Runs(_reader) ? $"{_reader.Sim} has no session now" : $"{_reader.Sim} has closed");
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
-                if (!CatchesUp) _race.Keep();
+                _race.Keep();
                 return;
         }
-        _framesSeen++;
-        frame.Clock = Clock;
-        if (_comeback?.Holds(_race, _reader, frame) == true) return;
         frame.Clock = Clock;
         var info = _reader.Info;
         _first?.Invoke(_race, frame, info);
         _race.Update(frame, info);
+        _framesSeen++;
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);
     }
@@ -210,9 +202,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var info = _race.Info;
-        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
-            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild, _comeback?.Note ?? "");
+            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild);
         _framesSeen = 0;
         _worstStep = 0;
     }

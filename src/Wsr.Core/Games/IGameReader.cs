@@ -53,15 +53,6 @@ public interface IGameReader : IDisposable
     /// </summary>
     ReadResult Read(Frame frame);
 
-    /// <summary>
-    /// The app was restarted in the middle of this session and knows its earlier part from a recording: from the next frame on
-    /// everybody has the car index, the entry and the class number he had there. Nothing to do where the game itself numbers the cars.
-    /// </summary>
-    /// <param name="places">For every car index of now the one of then, -1 = that car was not there.</param>
-    void GoOnFrom(RaceInfo earlier, IReadOnlyList<int> places)
-    {
-    }
-
     /// <summary>The game's program has ended: let go of its memory, otherwise it lives on with its last content.</summary>
     void Close();
 

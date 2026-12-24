@@ -11,13 +11,10 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
     public static RaceInputs Of(RaceState race) => new(race.Settings, [.. race.Orders.Open], race.Weather.Forecast);
 
     /// <summary>Compares without allocating: it runs with every frame.</summary>
-    public bool Are(RaceState race) => ReferenceEquals(Settings, race.Settings) && PromisesAre(race);
-
-    /// <summary>The same for what the driver said himself: he will not say it again after a restart.</summary>
-    public bool PromisesAre(RaceState race)
+    public bool Are(RaceState race)
     {
         var open = race.Orders.Open;
-        if (!ReferenceEquals(Forecast, race.Weather.Forecast) || Orders.Count != open.Count) return false;
+        if (!ReferenceEquals(Settings, race.Settings) || !ReferenceEquals(Forecast, race.Weather.Forecast) || Orders.Count != open.Count) return false;
         for (var i = 0; i < open.Count; i++)
             if (!ReferenceEquals(Orders[i], open[i])) return false;
         return true;

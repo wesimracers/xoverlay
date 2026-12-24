@@ -62,12 +62,8 @@ internal sealed class FakeGame
         (_timing, _instruments, _rules) = _lmu ? (_main, _main, new Block(0)) : (new Block(77_824), new Block(245_760), new Block(49_152));
         (_session, _rows, _cars) = _lmu ? (1632, 2192, 128_468) : (12, 560, 16);
         Page = new LmuPage(Web, () => Now) { Patience = TimeSpan.FromSeconds(0.55) };
-        Reader = NewReader(knowledge);
+        Reader = _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
     }
-
-    /// <summary>Another one that looks at the same memory, as after a restart of the app.</summary>
-    public EngineReader NewReader(IKnowledge? knowledge = null) =>
-        _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
 
     public EngineReader Reader { get; }
     public Wsr.Tests.FakeWeb Web { get; } = new();
@@ -89,11 +85,6 @@ internal sealed class FakeGame
     public bool Driving = true, FixedSetup, SafetyCar;
     public string Text = "";
     public List<FakeCar> Cars { get; } = [];
-
-    /// <summary>The blocks, by the names under which Windows shows them.</summary>
-    public IReadOnlyList<(string Name, byte[] Data)> Blocks => _lmu
-        ? [(LmuReader.MemoryName, _main.Data), (LmuReader.GateName, _gate.Data)]
-        : [(RFactor2Reader.InstrumentMemory, _instruments.Data), (RFactor2Reader.TimingMemory, _timing.Data), (RFactor2Reader.RulesMemory, _rules.Data)];
 
     public bool Running { set => _main.Exists = _gate.Exists = _timing.Exists = _instruments.Exists = _rules.Exists = value; }
     /// <summary>Somebody holds LMU's lock.</summary>
@@ -300,7 +291,6 @@ internal sealed class FakeGame
         foreach (var car in Cars)
         {
             var i = car.Slot - 90;
-            if ((uint)i >= (uint)race.CarCount) continue;       // a guest the test looks after itself
             var seen = truth.Cars[i];
             var laps = Math.Max(0, Math.Floor(race.Distance(i)));
             (car.IsPlayer, car.Control) = (i == truth.PlayerIndex, i == truth.PlayerIndex ? (sbyte)0 : (sbyte)1);
@@ -321,20 +311,9 @@ internal sealed class FakeGame
             car.Energy = _lmu ? seen.EnergyFraction : 0;
             Array.Fill(car.Compounds, race.Tyre(i) == TyreKind.Wet ? (byte)3 : (byte)1);
             car.FrontTyre = car.RearTyre = race.Tyre(i) == TyreKind.Wet ? "Wet" : "Medium";
-            if (car.IsPlayer) ShowDriving(car, truth.Player);
         }
 
         static (double One, double Both) Added(Splits splits) => (float.IsNaN(splits.One) ? -1 : splits.One, float.IsNaN(splits.Two) ? -1 : splits.One + splits.Two);
-    }
-
-    /// <summary>The instruments of the own car are of this very moment, also between two timing tables.</summary>
-    private static void ShowDriving(FakeCar car, PlayerSample player)
-    {
-        car.Speed = Math.Sqrt(Math.Max(0, (player.Speed * player.Speed) - (player.SideSpeed * player.SideSpeed)));
-        (car.Throttle, car.Brake, car.Clutch, car.Abs, car.TractionControl) = (player.Throttle, player.Brake, player.ClutchPedal, player.AbsActive, player.TractionControlActive);
-        // The game counts to the right, as a share of the whole way.
-        (car.WheelRange, car.Steering) = (2 * float.RadiansToDegrees(player.SteeringLock), -player.Steering / player.SteeringLock);
-        (car.Heading, car.YawRate, car.SideSpeed, car.PushLeft, car.PushForward) = (player.Heading, player.YawRate, player.SideSpeed, player.LatAccel, player.LongAccel);
     }
 
     private static byte Bit(bool value) => value ? (byte)1 : (byte)0;
