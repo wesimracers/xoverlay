@@ -82,7 +82,7 @@ internal sealed class StrategyPits(RaceState race)
     public float Loss(in StopWork work) => Drive + Extra + Stand(work);
 
     /// <summary>A tank that is nearly empty, and four tyres.</summary>
-    public StopWork FullStop => new(0.95f * (race.Info.PlayerCar.TankLitres > 0 ? race.Info.PlayerCar.TankLitres : race.Fuel.Capacity > 0 ? race.Fuel.Capacity : 0), race.Energy.Available ? 0.95f : 0, 4);
+    public StopWork FullStop => new(0.95f * (race.Info.PlayerCar.TankLitres > 0 ? race.Info.PlayerCar.TankLitres : race.Fuel.Capacity > 0 ? race.Fuel.Capacity : 0), race.Energy.Available && Crew.EnergyPerSecond > 0 ? 0.95f : 0, 4);
 
     /// <summary>Middle of the time the cars of a class stand when they need a full tank, NaN before the third one.</summary>
     public float UsualStand(int classId) => _stands.TryGetValue(classId, out var stands) && stands.Count >= 3 ? Middle(stands) : float.NaN;

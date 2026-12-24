@@ -4,7 +4,7 @@ namespace Wsr.Core.Race;
 
 /// <summary>
 /// The rest of everybody's race: when does he stop next, how much does he still owe, and who is really in front? LMU shows the
-/// energy of all cars and their stop requests; elsewhere the longest stint of the car and of its class has to do.
+/// energy of all cars and their stop requests. Elsewhere the player's own tank tells how far his class gets, and the longest stints the others.
 /// </summary>
 internal sealed class StrategyField(RaceState race, StrategyPits pits)
 {
@@ -172,7 +172,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     private (float Laps, float Later, bool Known) UsualOf(DriverEntry driver)
     {
         if (_classes.TryGetValue(driver.ClassId, out var known)) return known;
-        var mine = driver.ClassId == race.Info.Driver(race.Me)?.ClassId ? OwnTank().Full : float.NaN;
+        var mine = driver.ClassId == race.Info.Driver(race.Me)?.ClassId ? _ownTank : float.NaN;
         var guess = mine > 0 ? Math.Max(1, mine - LastLaps) : UsualStint / race.Pace.ClassGuess(driver.ClassId);
         Span<float> stints = stackalloc float[Frame.MaxCars];
         var (count, emptied) = (0, 0);
@@ -208,7 +208,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// </summary>
     public bool IsGuess(ResourcePlan plan)
     {
-        if (plan is not { Available: true, LapsKnown: 1 } || !float.IsNaN(plan.Noise)) return false;
+        if (race.Me < 0 || plan is not { Available: true, LapsKnown: 1 } || !float.IsNaN(plan.Noise)) return false;
         var laps = 0;
         foreach (ref readonly var lap in race.Laps[race.Me].All) laps += lap.CountsForFuel ? 1 : 0;
         return laps < 2;
@@ -293,7 +293,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         // The stop that he is making now is not to come any more.
         if (race.Pits[car].InLane) return plan;
         // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
-        var (last, doubt) = energy >= 0 ? (left + place, EnergyDoubt) : LastLine(car);
+        var (last, doubt) = energy >= 0 || car == race.Me ? (left + place, EnergyDoubt) : LastLine(car);
         var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), StrategyGap.Below(Soon + 1 - last, doubt));
         // He comes in at the end of a lap: of the last one that his energy lasts, else of the one nearest to what he has shown.
         var line = requested ? 1 : Math.Max(1, MathF.Floor(Math.Min(last, left + place + 0.5f)));
@@ -373,9 +373,10 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// </summary>
     private float StopsAgain(int car, float missing)
     {
-        var (stretch, doubt) = _tanks[car].Use > 0 ? (EnergyStretch, EnergyTankDoubt) : (Stretch, IsMyTank(car) ? OwnTankDoubt : TankDoubt);
+        var (seesEnergy, isMyTank) = (_tanks[car].Use > 0, IsMyTank(car));
+        var (stretch, doubt) = seesEnergy ? (EnergyStretch, EnergyTankDoubt) : (Stretch, isMyTank ? OwnTankDoubt : TankDoubt);
         // What went in at a stop is a guess, and he will have taken enough. But before the first one the tank was full.
-        if (doubt == OwnTankDoubt && race.Pits[car] is { Complete: true, Count: 0 }) stretch = Math.Min(stretch, MostSaved * LapsToGo(car) / _ownTank);
+        if (!seesEnergy && isMyTank && race.Pits[car] is { Complete: true, Count: 0 }) stretch = Math.Min(stretch, MostSaved * LapsToGo(car) / _ownTank);
         // What he will do without another stop, and what he would rather come in for.
         if (_ownStops is { } own && race.SameClass(car, race.Me) && _ownNeed - own.Count is > -1 and < 1 and var without)
             stretch = Math.Clamp(stretch, without + Alike, without + 1 - Alike);
