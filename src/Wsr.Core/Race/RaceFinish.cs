@@ -68,6 +68,7 @@ public sealed class RaceFinish : RaceModule
     public override void Reset()
     {
         Array.Fill(_seen, (double.NaN, double.NaN));
+        Array.Clear(_plans);
         (_next, _zero, _fitted) = (0, double.NaN, 0);
         (Leader, LeaderLapsToGo, Finished) = (-1, float.NaN, false);
         Know(-1);
@@ -224,8 +225,10 @@ public sealed class RaceFinish : RaceModule
             // The golden section spreads the moments evenly and out of step with the paces.
             var moment = run * 0.6180339887 % 1 * (trend == TrackTrend.Drying ? 1 : 2);
             var dry = wetness == 0 || trend == TrackTrend.GettingWetter ? 0 : wetness < 3 ? 1 : Math.Max(0, 1 - ((wetness - 3) * DryingStep / Math.Max(1, left)) - moment);
-            var winner = EndOf(first.WhenDry(dry), left, limit, Bell((run + 0.5) / Runs), out var end);
-            _runs[run] = leading ? (winner, winner - 0.5, 0.01) : (winner, mine.Distance + LapsIn(mine.WhenDry(dry), end, out var spread), spread);
+            var (winner, end) = ((double)limit, left);
+            // The leader himself is on his last lap when the clock runs out.
+            if (!leading) winner = EndOf(first.WhenDry(dry), left, limit, Bell((run + 0.5) / Runs), out end);
+            _runs[run] = double.IsInfinity(end) ? (limit, limit - 0.5, 0.01) : (winner, mine.Distance + LapsIn(mine.WhenDry(dry), end, out var spread), spread);
         }
     }
 
@@ -244,7 +247,7 @@ public sealed class RaceFinish : RaceModule
         var laps = Math.Max(least, likely);
         while (laps > least && AtMost(laps - 1) > NoChance) laps--;
         (int Laps, double Chance) best = (0, 0), second = (0, 0), shown = (LapsTotal, 0);
-        for (var below = 0.0; below < 1 - NoChance; laps++)
+        for (var below = laps > least ? AtMost(laps - 1) : 0; below < 1 - NoChance; laps++)
         {
             var next = (Laps: laps, Chance: AtMost(laps) - below);
             below += next.Chance;
@@ -335,8 +338,8 @@ public sealed class RaceFinish : RaceModule
         var pace = PaceOf(car, driver, out var doubt);
         var (distance, at) = _seen[car];
         var away = Frame.SessionTime - at;
-        if (!(away < LongAway * double.MaxNumber(pace, 120))) return default;
-        if (away > 1) distance = Math.Min(distance + (away / pace), Math.Floor(distance) + 0.999);
+        if (!(away < LongAway * (pace > 0 ? pace : 120))) return default;
+        if (away > 1 && pace > 0) distance = Math.Min(distance + (away / pace), Math.Floor(distance) + 0.999);
 
         var pits = Race.Pits[car];
         var (stint, loss) = StopsOf(driver.ClassId);
@@ -364,7 +367,7 @@ public sealed class RaceFinish : RaceModule
         if (!(known > 0))
         {
             known = pace.Early > 0 ? pace.Early : Race.Pace.ClassGuess(driver.ClassId);
-            if (!(known > 0) && !wet) known = Race.Pace.Learned(driver.ClassId);
+            if (!(known > 0)) known = Race.Pace.Learned(driver.ClassId) * (wet ? 1 + PaceBook.DryGain : 1);
             doubt = known * 0.01;
         }
         if (!(known > 0))
@@ -388,10 +391,10 @@ public sealed class RaceFinish : RaceModule
     }
 
     /// <summary>
-    /// How long a full tank lasts in this class: the longest stint of every car, the running one included, and of these the upper
-    /// quarter. It is believed once half of the cars have come in for fuel: the first ones have damage and say nothing about it,
-    /// and in changing weather all come for tyres. And what a full stop costs: the strategist's number, else the usual time in the
-    /// lane. Braking, starting and cold tyres cost as much as the road beside the lane, within two seconds in two recorded races.
+    /// How long a full tank lasts in this class: the longest stint of every car, the running one included, and of these the middle
+    /// one. It is believed once half of the cars have come in for fuel: the first ones have damage and say nothing about it, and in
+    /// changing weather all come for tyres. And what a full stop costs: the strategist's number, else the usual time in the lane.
+    /// Braking, starting and cold tyres cost as much as the road beside the lane, within two seconds in two recorded races.
     /// </summary>
     private (double Stint, double Loss) StopsOf(int classId)
     {
@@ -416,7 +419,7 @@ public sealed class RaceFinish : RaceModule
         }
         stints[..stintCount].Sort();
         lanes[..laneCount].Sort();
-        var stint = stintCount == 0 ? UsualStint : stints[stintCount * 3 / 4];
+        var stint = stintCount == 0 ? UsualStint : stints[stintCount / 2];
         return _stops[classId] = (emptied >= 3 && emptied * 2 >= stintCount ? stint : Math.Max(UsualStint, stint),
             Race.Strategy.PitLoss is { IsKnown: true, Value: > 0 } told ? told.Value : laneCount < 3 ? UsualLoss : lanes[laneCount / 2]);
     }

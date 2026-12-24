@@ -137,6 +137,32 @@ public sealed class TimingDeltaTests
         Assert.Equal(0.5, third.Race.Delta.Against(DeltaAgainst.AllTimeBest), 0.05);
     }
 
+    /// <summary>LMU names the car when the driver sits in it, and may forget it when he gets out. A slower evening must not replace what is kept.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_car_that_is_known_late_loses_nothing(bool forgotten)
+    {
+        var kept = new KeptKnowledge();
+        Race(kept, 26, 'D', 11);
+        var late = new LapsStage(2, at: -0.3, limit: 300, knowledge: kept) { Step = 1 };
+        late.Run(12);
+        late.Phase = SessionPhase.Racing;
+        late.RunTo(0);
+        late.Cars[0].LapTime = 27;
+        late.RunTo(3.5);
+        Assert.False(late.Race.Delta.AgainstLastRace.IsKnown);
+        late.Info = late.Info with { Version = 2, PlayerCar = new PlayerCarInfo { Path = "car" } };
+        late.RunTo(10.5);
+        Assert.Equal(0.5, late.Race.Delta.Against(DeltaAgainst.AllTimeBest), 0.05);
+        Assert.Equal(-10, late.Race.Delta.AgainstLastRace.Value, 0.1);
+        if (forgotten) late.Info = late.Info with { Version = 3, PlayerCar = PlayerCarInfo.Unknown };
+        late.Run(5);
+        late.Race.End();
+        Assert.Equal(26, kept.Documents.Values.OfType<BestLapDocument>().Single().Seconds[^1], 0.01);
+        Assert.Equal([11, 10], kept.Documents.Values.OfType<RaceLineDocument>().Single().Races.Select(race => race.Seconds.Length));
+    }
+
     [Fact]
     public void Against_the_last_race_the_known_difference_shows_on_every_lap()
     {
