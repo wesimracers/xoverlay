@@ -1,0 +1,223 @@
+using System.Text.Json.Serialization;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Tests;
+
+public sealed class MemoryKnowledgeTests : IDisposable
+{
+    private static readonly KnowledgeKey Pace = new("pace", Sim.IRacing, "iracing-435", "acuraarx06gtp");
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+    private readonly Jobs _worker = new();
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
+    [Fact]
+    public void What_is_saved_is_there_at_once_and_after_a_restart()
+    {
+        var store = Open();
+        store.Save(Pace, new Learned([1.5f, float.NaN], []) { GameBuild = "2026.12.16.02" }, LearnedJson.Default.Learned);
+        Assert.Equal(1.5f, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);     // the disk has not seen it yet
+        _worker.Finish();
+        var after = Open().Load(Pace, LearnedJson.Default.Learned)!;
+        Assert.Equal([1.5f, float.NaN], after.Laps);
+        Assert.Equal("2026.12.16.02", after.GameBuild);
+        Assert.Equal(DateTimeOffset.Now, after.SavedAt, TimeSpan.FromMinutes(1));
+        Assert.Null(Open().Load(Pace with { Car = "other" }, LearnedJson.Default.Learned));
+    }
+
+    [Fact]
+    public void People_can_read_the_files()
+    {
+        var store = Open();
+        store.Save(Pace, new Learned([1.5f, 2], [new Spot(0.25f, "T1"), new Spot(0.5f, "T4")]), LearnedJson.Default.Learned);
+        _worker.Finish();
+        var lines = File.ReadAllLines(Path.Combine(_folder, "iracing", "iracing-435", "acuraarx06gtp", "pace.json"));
+        Assert.Contains("  \"Laps\": [1.5,2],", lines);
+        Assert.Contains("    {\"Place\":0.25,\"Name\":\"T1\"},", lines);
+    }
+
+    [Fact]
+    public void Text_that_would_fail_later_on_the_worker_fails_at_once() =>
+        Assert.Throws<ArgumentException>(() => Open().Save(Pace, new Learned([], []), WrongJson.Default.Learned));
+
+    [Theory]
+    [InlineData("{ \"Laps\": [1.5, 2")]         // cut off
+    [InlineData("{ \"Laps\": \"many\" }")]      // whole, but something else
+    [InlineData("{ \"Laps\": [1.5], \"Spots\": [], \"Format\": 9 }")]
+    [InlineData("")]
+    public void A_damaged_or_newer_file_is_left_alone_and_nothing_takes_its_place(string content)
+    {
+        var file = Write(Pace, content);
+        var store = Open();
+        Assert.Null(store.Load(Pace, LearnedJson.Default.Learned));
+        store.Save(Pace, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal(content, File.ReadAllText(file));
+        Assert.Equal(1, store.LeftAlone);
+        store.Erase(track: "iracing-435");
+        store.Load(Pace, LearnedJson.Default.Learned);
+        store.Save(Pace, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal((0, 7f), (store.LeftAlone, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]));
+    }
+
+    [Fact]
+    public void A_newer_file_is_noticed_also_by_somebody_who_only_saves()
+    {
+        var file = Write(Pace, "{ \"Laps\": [1.5], \"Spots\": [], \"Format\": 9 }");
+        var store = Open();
+        store.Save(Pace, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Contains("\"Format\": 9", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void After_a_power_cut_the_version_before_is_used()
+    {
+        var store = Open();
+        foreach (var lap in (float[])[1, 2])
+        {
+            store.Save(Pace, new Learned([lap], []), LearnedJson.Default.Learned);
+            _worker.Finish();
+        }
+        Write(Pace, "{ \"La");
+        Assert.Equal(1, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+    }
+
+    [Fact]
+    public void What_was_learned_before_the_files_were_read_replaces_nothing()
+    {
+        Write(Pace, "{ \"Laps\": [42], \"Spots\": [] }");
+        var store = new KnowledgeStore(_folder, _worker);       // the worker has not started yet: a slow disk right after Windows has started
+        Assert.Null(store.Load(Pace, LearnedJson.Default.Learned));
+        _worker.Finish();
+        store.Save(Pace, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal(42, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+        store.Save(Pace, new Learned([43], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal(43, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+    }
+
+    [Fact]
+    public void Erasing_takes_a_track_a_car_or_everything_and_nothing_else()
+    {
+        KnowledgeKey[] keys =
+        [
+            Pace, Pace with { Car = "gt3" }, Pace with { Track = "iracing-18" }, new("incidents", Sim.IRacing, "iracing-435"), new("fuel", Sim.LeMansUltimate, "iracing-435", "gt3"), new("words", Sim.None),
+        ];
+        var store = Open();
+        foreach (var key in keys) store.Save(key, new Learned([1], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        bool[] Known(KnowledgeStore from) => [.. keys.Select(key => from.Load(key, LearnedJson.Default.Learned) is not null)];
+
+        store.Erase("iracing", "iracing-435", "acuraarx06gtp");
+        _worker.Finish();
+        Assert.Equal([false, true, true, true, true, true], Known(Open()));
+        store.Erase("iracing", track: "iracing-435");
+        _worker.Finish();
+        Assert.Equal([false, false, true, false, true, true], Known(Open()));
+        store.Erase(car: "gt3");
+        _worker.Finish();
+        Assert.Equal([false, false, true, false, false, true], Known(Open()));
+        Assert.Equal(Known(Open()), Known(store));
+        store.Erase();
+        _worker.Finish();
+        Assert.Empty(store.Places);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_folder));
+    }
+
+    [Fact]
+    public void A_running_session_cannot_bring_back_what_was_erased()
+    {
+        var store = Open();
+        store.Save(Pace, new Learned([1], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        var remembered = store.Load(Pace, LearnedJson.Default.Learned)!;
+        store.Erase();
+        store.Save(Pace, remembered, LearnedJson.Default.Learned);     // the end of the session
+        _worker.Finish();
+        Assert.Null(store.Load(Pace, LearnedJson.Default.Learned));    // the next session begins with nothing
+        store.Save(Pace, new Learned([2], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal(2, Open().Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+    }
+
+    [Theory]
+    [InlineData("..\\..\\windows")]
+    [InlineData("../../etc/passwd")]
+    [InlineData("C:\\Users")]
+    [InlineData("con")]
+    [InlineData("stockcars\\camaro 2024")]
+    [InlineData("Nürburgring / Combined <24h>")]
+    [InlineData("")]
+    public void No_name_from_a_game_leaves_the_folder(string name)
+    {
+        var store = Open();
+        store.Save(new KnowledgeKey("pace", Sim.RFactor2, name, name), new Learned([1], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        var file = Assert.Single(Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories));
+        Assert.Matches("^rfactor2/[-a-zü0-9]{3,60}/[-a-zü0-9]{3,60}/pace\\.json$", Path.GetRelativePath(_folder, file).Replace('\\', '/'));
+        Assert.NotNull(Open().Load(new KnowledgeKey("pace", Sim.RFactor2, name, name), LearnedJson.Default.Learned));
+    }
+
+    [Fact]
+    public void Names_that_look_alike_stay_apart()
+    {
+        string[] names = ["Ferrari 499P", "Ferrari-499P", "ferrari 499p", "ferrari-499p"];
+        Assert.Equal(4, names.Select(FileName.Unique).Distinct().Count());
+        Assert.Equal("ferrari-499p", FileName.Unique("ferrari-499p"));
+    }
+
+    [Fact]
+    public void A_full_disk_loses_nothing_until_the_app_ends()
+    {
+        File.WriteAllText(_folder, "a file where the folder should be");
+        var store = Open();
+        store.Save(Pace, new Learned([5], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Equal(5, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+        File.Delete(_folder);
+    }
+
+    private KnowledgeStore Open()
+    {
+        var store = new KnowledgeStore(_folder, _worker);
+        _worker.Finish();
+        return store;
+    }
+
+    private string Write(KnowledgeKey key, string content)
+    {
+        var file = Path.Combine(_folder, "iracing", key.Track, key.Car, key.Topic + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, content);
+        return file;
+    }
+
+    private sealed class Jobs : IWorker
+    {
+        private readonly Queue<Action> _jobs = new();
+        public void Run(Action job) => _jobs.Enqueue(job);
+        public void Finish()
+        {
+            while (_jobs.TryDequeue(out var job)) job();
+        }
+    }
+}
+
+public sealed record Spot(float Place, string Name);
+
+public sealed record Learned(IReadOnlyList<float> Laps, IReadOnlyList<Spot> Spots) : KnowledgeDocument;
+
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSerializable(typeof(Learned))]
+internal sealed partial class LearnedJson : JsonSerializerContext;
+
+[JsonSerializable(typeof(Learned))]
+internal sealed partial class WrongJson : JsonSerializerContext;

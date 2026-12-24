@@ -1,0 +1,112 @@
+using System.Text.Json;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.History;
+
+/// <summary>
+/// The past sessions, one file each. They are read only when somebody wants to see them, newest first and in portions; who
+/// was there is read when a session is opened, because it is most of the file. Lists are replaced as a whole.
+/// </summary>
+public sealed class HistoryStore(string folder, IWorker worker)
+{
+    private const int MostFiles = 2000, AtOnce = 50;
+    private volatile SessionRecord[] _all = [];
+    private volatile SessionRecord? _opened;
+    private string _opening = "";
+    private volatile bool _asked, _complete;
+
+    /// <summary>False while more are being read.</summary>
+    public bool IsComplete => _complete;
+
+    /// <summary>Newest first, without the people. The first call starts the reading.</summary>
+    public IReadOnlyList<SessionRecord> All
+    {
+        get
+        {
+            if (!_asked)
+            {
+                _asked = true;
+                worker.Run(() => ReadFrom(null));
+            }
+            return _all;
+        }
+    }
+
+    /// <summary>The whole record. Null until it has been read: ask again a moment later.</summary>
+    public SessionRecord? Open(string id)
+    {
+        if (_opened is { } opened && opened.Id == id) return opened;
+        if (_opening != id)
+        {
+            _opening = id;
+            worker.Run(() => _opened = Read(PathOf(id)) ?? new SessionRecord { Id = id });
+        }
+        return null;
+    }
+
+    /// <summary>Keeps a session. When it is the same one as an earlier entry (the app was restarted), both become one.</summary>
+    /// <param name="complete">Runs on the worker just before the file is written, for what is known only there.</param>
+    public void Add(SessionRecord record, Func<SessionRecord, SessionRecord>? complete = null) => worker.Run(() =>
+    {
+        if (complete is not null) record = complete(record);
+        if (record.EventKey.Length > 0 && Newest(5).FirstOrDefault(known => known.Id != record.Id && known.EventKey == record.EventKey && known.SessionIndex == record.SessionIndex) is { } earlier) record = record.After(earlier);
+        try
+        {
+            SafeFile.Write(PathOf(record.Id), JsonSerializer.SerializeToUtf8Bytes(record, HistoryJson.Default.SessionRecord), keepOld: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("saving a session", error);
+        }
+        if (_opened?.Id == record.Id) _opened = record;
+        _all = [.. _all.Where(known => known.Id != record.Id).Append(record with { People = [] }).OrderByDescending(known => known.Id, StringComparer.Ordinal)];
+    });
+
+    public void Erase(string id) => worker.Run(() =>
+    {
+        _all = [.. _all.Where(known => known.Id != id)];
+        TryDelete(PathOf(id));
+    });
+
+    public void EraseAll() => worker.Run(() =>
+    {
+        _all = [];
+        _opened = null;
+        foreach (var file in Files()) TryDelete(file);
+    });
+
+    // ---- worker ----
+
+    private string PathOf(string id) => Path.Combine(folder, FileName.From(id) + ".json");
+
+    /// <summary>Names begin with the date, so they are in order.</summary>
+    private List<string> Files() => Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, "*.json").OrderDescending(StringComparer.Ordinal)] : [];
+
+    private IEnumerable<SessionRecord> Newest(int count) => Files().Take(count).Select(Read).OfType<SessionRecord>();
+
+    /// <summary>Other work comes in between the portions.</summary>
+    private void ReadFrom(string? last)
+    {
+        var files = Files();
+        foreach (var old in files.Skip(MostFiles)) TryDelete(old);
+        var next = files.Take(MostFiles).Where(file => last is null || string.CompareOrdinal(file, last) < 0).Take(AtOnce).ToList();
+        var known = _all.Select(record => record.Id).ToHashSet();
+        _all = [.. _all, .. next.Select(Read).OfType<SessionRecord>().Where(record => !known.Contains(record.Id)).Select(record => record with { People = [] })];
+        if (next.Count < AtOnce) _complete = true;
+        else worker.Run(() => ReadFrom(next[^1]));
+    }
+
+    private static SessionRecord? Read(string path) => SafeFile.Read(path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.SessionRecord));
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("erasing a session", error);
+        }
+    }
+}
