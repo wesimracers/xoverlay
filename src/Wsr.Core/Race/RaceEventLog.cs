@@ -28,7 +28,7 @@ public enum RaceEventKind : byte
     PitEntered,
     /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, NaN when we did not see it come in; Before = seconds standing.</summary>
     PitExited,
-    /// <summary>From wet to dry tyres or back at a stop we saw, told by <see cref="TyreBook"/>. Value and Before = <see cref="TyreKind"/>.</summary>
+    /// <summary>From wet to dry tyres or back at a stop. Value and Before = <see cref="TyreKind"/>.</summary>
     TyreKindChanged,
     /// <summary>A lasting change, confirmed by several laps. Value = seconds per lap, positive = slower; Before = the normal lap until then.</summary>
     PaceSlower, PaceFaster,
@@ -55,7 +55,6 @@ public enum RaceEventKind : byte
     SetupChanged,
     /// <summary>Other = (int)<see cref="InCarControl"/>, Value and Before = its setting. Once when the driver has stopped turning.</summary>
     ControlChanged,
-    /// <summary>Less than two laps left and the flag is farther away. Other = (int)<see cref="ResourceKind"/>, Value = laps.</summary>
     TankLow,
     ServiceStarted,
     /// <summary>The crew is done: the driver can go. Value = seconds it worked.</summary>
@@ -65,11 +64,7 @@ public enum RaceEventKind : byte
     WetnessChanged,
     RainStarted, RainStopped, DeclaredWet, DeclaredDry,
     // Conclusions
-    StrategyChanged,
-    /// <summary>The other kind of tyre is faster now. Value = <see cref="TyreKind"/>, Before = seconds per lap.</summary>
-    CrossoverNear,
-    /// <summary>Once per set. Value = laps until the worst tyre costs real time.</summary>
-    TyresAging,
+    StrategyChanged, CrossoverNear, TyresAging,
     /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
     LapAnalysed,
     /// <summary>One of the driver's orders is due. Value = its place in the list when it fired.</summary>

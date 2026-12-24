@@ -133,7 +133,7 @@ internal sealed class SlowBody : Stream
         return this;
     }
 
-    public void Break(IOException? why = null) => _pieces.Writer.TryComplete(why ?? new WebFault(WebFaultKind.Closed, "The answer broke off."));
+    public void Break() => _pieces.Writer.TryComplete(new WebFault(WebFaultKind.Closed, "The answer broke off."));
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
