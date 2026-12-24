@@ -82,10 +82,10 @@ public sealed partial class PitBook : RaceModule
     private const float Creeping = 0.3f;
     private readonly CarPits[] _cars = new CarPits[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
-    /// <summary>The player's visit: tread of the tyres at the pit entry, what he asked for, tyres the crew has begun to change (iRacing) and whether he himself drove in, when the car came to a stand, was ready and moved off.</summary>
+    /// <summary>The player's visit: tread of the tyres at the pit entry, what he asked for, tyres the crew has begun to change (iRacing) and whether he was the driver when the car came in, when the car came to a stand, was ready and moved off.</summary>
     private readonly float[] _tread = new float[PlayerSample.Wheels];
     private PitService _wanted, _changed;
-    private bool _droveIn;
+    private bool _wasDriver;
     private double _stoodAt, _readyAt, _movedAt, _workFrom;
     private bool _started, _watching;
 
@@ -100,10 +100,10 @@ public sealed partial class PitBook : RaceModule
     /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
     public bool CrewAtWork { get; private set; }
 
-    /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he drives in and out himself.</summary>
+    /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
     public PitService TyresChanged => SeesCrew ? _changed : PitService.None;
 
-    private bool SeesCrew => _droveIn && (Frame.Known & KnownFacts.PitRequest) != 0;
+    private bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -242,7 +242,7 @@ public sealed partial class PitBook : RaceModule
         (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);
         if (car != Race.Me) return;
-        (_changed, _droveIn) = (PitService.None, (Frame.Known & KnownFacts.PitRequest) != 0);
+        (_changed, _wasDriver) = (PitService.None, (Frame.Known & KnownFacts.PitRequest) != 0);
         _stoodAt = _readyAt = _movedAt = double.NaN;
         for (var wheel = 0; wheel < _tread.Length; wheel++) _tread[wheel] = Tread(wheel);
     }
@@ -324,16 +324,23 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>
     /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. The work is done
-    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is. A driver who
-    /// gets out does not see the list: what is gone from it when he is back has been done meanwhile.
+    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is. While a
+    /// teammate sits in the car we do not see the list: what is gone from it when the player is back has been done meanwhile.
     /// </summary>
     private void WatchCrew(int me, PlayerSample player)
     {
         var known = (Frame.Known & KnownFacts.PitRequest) != 0;
+        if (!known && !player.Driving && Frame.Sim == Sim.IRacing)
+        {
+            // Nobody here can say that the work has begun or ended.
+            CrewAtWork &= Frame.PlayerCar.Spot == TrackSpot.PitStall;
+            return;
+        }
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
         if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
-        if (known) _wanted = wishes;
-        var working = player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known));
+        _wanted = wishes;
+        // A towed car stands in its box at once, but the crew waits until the time of the tow is over.
+        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known)));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {
