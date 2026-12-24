@@ -19,11 +19,9 @@ public sealed record RecorderStatus(string File, long Bytes, string Problem)
 /// Keeps what the game said. The last two minutes are always in memory, for reports and marks; with recording on, everything
 /// also goes into one file per session.
 /// The race thread only copies numbers into a block (<see cref="Before"/>, <see cref="After"/>). Every five seconds the block
-/// goes to the worker, which packs and writes it; an order of the driver goes there at once, so that no crash can lose it. What
-/// the worker owns is touched by its jobs only, so nothing is locked.
+/// goes to the worker, which packs and writes it. What the worker owns is touched by its jobs only, so nothing is locked.
 /// </summary>
-/// <param name="time">The time of day, for the tests.</param>
-public sealed class Recorder(string folder, IWorker worker, TimeProvider? time = null) : IDisposable
+public sealed class Recorder(string folder, IWorker worker) : IDisposable
 {
     private const double BlackBoxSeconds = 120;
     /// <summary>When the worker is busy that long (half a minute), new frames are left out.</summary>
@@ -57,8 +55,6 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     private volatile RecorderStatus _status = RecorderStatus.Idle;
 
     public string Folder => folder;
-    /// <summary>The time of day here.</summary>
-    internal DateTimeOffset Now => (time ?? TimeProvider.System).GetLocalNow();
     public RecorderStatus Status => _status;
     /// <summary>Names of the recordings of this session, none when it is not the newest one: more than one when the driver stopped and started it. Only for jobs on the worker.</summary>
     internal IReadOnlyList<string> FilesOf(long session) => session == _session ? _files : [];
@@ -86,17 +82,15 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
         }
         else if (_piece is { } full && full.Block.IsFullFor(frame)) HandOver();
         if ((_piece ??= NextPiece()) is not { } piece) return;
-        if (piece.Block.Frames == 0) (piece.First, piece.At, piece.Sim) = (_number, Now, frame.Sim);
+        if (piece.Block.Frames == 0) (piece.First, piece.At, piece.Sim) = (_number, DateTimeOffset.Now, frame.Sim);
         if (info.SessionId == frame.SessionId)
         {
             (piece.Info, piece.Kind) = (info, info.Session(frame.SessionIndex)?.Kind ?? SessionKind.Unknown);
             if (!ReferenceEquals(info, _info)) Note(piece, _info = info);
         }
-        var isPromise = _inputs is { } before && !before.PromisesAre(race);
         if (_inputs?.Are(race) != true) Note(piece, _inputs = RaceInputs.Of(race));
         piece.Block.Write(frame);
         _number++;
-        if (isPromise) HandOver();
     }
 
     private void Note(Piece piece, RaceInfo info) => piece.Texts.Add((PartKind.Info, _number, () => JsonSerializer.SerializeToUtf8Bytes(info, RecordingJson.Default.RaceInfo)));
@@ -133,22 +127,6 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
 
     /// <summary>The same knowledge, but what the race state loads from it goes into the recording too: without it a replay would come to other results.</summary>
     public IKnowledge Listen(IKnowledge knowledge) => new Listener(this, knowledge);
-
-    /// <summary>
-    /// While an earlier part of the session is played into the race state: what was known when it was recorded. What that part has
-    /// taught may be in the store already, and would count twice.
-    /// </summary>
-    public IKnowledge? KnownThen { get; set; }
-
-    /// <summary>The session that comes next has begun in this file, written by an earlier run of the app, and goes on in it. Race thread, before its first frame.</summary>
-    /// <param name="goodBytes">What stands behind them was cut off.</param>
-    /// <param name="number">Number of its next frame.</param>
-    public void GoOn(RaceState race, long session, string file, long goodBytes, long number)
-    {
-        End();
-        (_running, _byHand, _inputs, _info, _number, _seenEvent) = (session, null, null, RaceInfo.Empty, number, race.Events.LastNumber);
-        worker.Run(() => TakeOver(session, file, goodBytes));
-    }
 
     /// <summary>Everything up to now goes to the worker, so that the next job there finds it. Also when the game closes: nobody knows whether it comes back.</summary>
     public void HandOver()
@@ -217,7 +195,6 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     {
         public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
         {
-            if (recorder.KnownThen is { } then) return then.Load(key, type);
             if (knowledge.Load(key, type) is not { } document) return null;
             var text = new LearnedText(key.Topic, key.Sim, key.Track, key.Car, JsonSerializer.SerializeToElement(document, type));
             recorder._piece?.Texts.Add((PartKind.Learned, recorder._number, () => JsonSerializer.SerializeToUtf8Bytes(text, RecordingJson.Default.LearnedText)));
@@ -259,33 +236,8 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
         _marked = _failed = false;
         _files.Clear();
         _status = RecorderStatus.Idle;
-        var about = new RecordingAbout(RecordingAbout.ThisApp, piece.At, piece.Block.StartedAt, piece.Sim, piece.Block.SessionId);
+        var about = new RecordingAbout($"{typeof(Recorder).Assembly.GetName().Version?.ToString(3)}", piece.At, piece.Block.StartedAt, piece.Sim, piece.Block.SessionId);
         _parts = [RecordingFile.Text(PartKind.About, piece.First, about, RecordingJson.Default.RecordingAbout)];
-    }
-
-    /// <summary>The last two minutes of the earlier run are not brought back: they are in the file. When it cannot be opened, the session gets another one, as if it began now.</summary>
-    private void TakeOver(long session, string name, long goodBytes)
-    {
-        Finish();
-        FileStream? file = null;
-        try
-        {
-            file = new FileStream(Path.Combine(folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete);
-            _parts = [.. RecordingFile.Parts(file).Where(place => place.Kind is PartKind.About or PartKind.Learned).Select(place => RecordingFile.Read(file, place))];
-            _startedAt = RecordingFile.ValueOf(_parts[0], RecordingJson.Default.RecordingAbout).At;
-            file.SetLength(goodBytes);
-            file.Position = goodBytes;
-            (_file, _written, _session, _name) = (file, _parts.Count, session, "");
-            (_marked, _failed, _status) = (RecordingFolder.IsMarked(name), false, RecorderStatus.Idle);
-            _files.Clear();
-            _files.Add(name);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException || RecordingFile.IsDamage(error))
-        {
-            Log.Error("going on with a recording", error);
-            file?.Dispose();
-            _session = 0;
-        }
     }
 
     /// <summary>What a replay needs that begins at this moment: the frames from there on, and the texts that count at that time.</summary>

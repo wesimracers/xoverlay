@@ -21,7 +21,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private const double ReportSeconds = 120, EntryEvery = 300, EntryAfterFlag = 10, FlagFor = 180;
     private readonly string _folder;
     private readonly IWorker _worker;
-    private readonly SessionNotes _notes;
+    private readonly SessionNotes _notes = new();
     private readonly SectionNotes _sections = new();
     private RaceState? _race;
     private long _seenEvent;
@@ -33,24 +33,19 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private volatile IReadOnlyDictionary<string, long>? _files;
     private volatile bool _keep = true, _numbers = true;
 
-    /// <param name="time">For the tests.</param>
-    public RaceMemory(string folder, IWorker worker, TimeProvider? time = null)
+    public RaceMemory(string folder, IWorker worker)
     {
         (_folder, _worker) = (folder, worker);
         Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
-        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker, time);
-        _notes = new SessionNotes(() => Recorder.Now);
+        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker);
         History = new HistoryStore(Path.Combine(folder, "history"), worker);
         Marks = new DriverMarks(folder, worker);
-        Comeback = new Comeback(Recorder, worker, time) { Each = Note, Done = GoOn };
     }
 
     public KnowledgeStore Knowledge { get; }
     public Recorder Recorder { get; }
     public HistoryStore History { get; }
     public DriverMarks Marks { get; }
-    /// <summary>Brings the running session back after a restart of the app.</summary>
-    public Comeback Comeback { get; }
 
     /// <summary>What the engineer has said in the running session, and how smooth it was. Asked on the race thread for every entry; whoever knows it puts it here at the start.</summary>
     public Func<IReadOnlyList<CallNote>>? Calls { get; set; }
@@ -203,7 +198,8 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     /// <summary>Every frame, when the race state is up to date.</summary>
     public void After(RaceState race)
     {
-        Note(race);
+        _notes.Follow(race, _keep);
+        if (_keep) _sections.Follow(race);
         (_present, _me) = (race.Info, race.Me);
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
@@ -212,20 +208,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         if (race.Now < _nextEntry) return;
         _nextEntry = race.Now + (race.Now - _homeSince < FlagFor ? EntryAfterFlag : EntryEvery);
         Store(race);
-    }
-
-    /// <summary>Also for the frames of an earlier run of the app.</summary>
-    private void Note(RaceState race)
-    {
-        _notes.Follow(race, _keep);
-        if (_keep) _sections.Follow(race);
-    }
-
-    /// <summary>The race state is where an earlier run of the app has left it. What happened then has been noted then.</summary>
-    private void GoOn(RaceState race, DateTimeOffset began)
-    {
-        _notes.BeganAt(began);
-        (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
     }
 
     /// <summary>
@@ -244,7 +226,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
     private void Mark(RaceState race)
     {
-        var clip = RecordingFolder.ClipFor(DateTimeOffset.Now);
+        var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
         Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
         _nextEntry = 0;     // into the entry at once
@@ -263,9 +245,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         var session = race.Info.SessionId;
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
-        else if (Comeback.IsEnding) Comeback.Leave(session);
         else Recorder.Drop(session);
-        Comeback.AllIsWell();
     }
 
     /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>
