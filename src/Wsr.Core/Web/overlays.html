@@ -64,7 +64,7 @@ function tell(lost) {
   let shown = 0;
   pictures.forEach(p => { shown += p.width; });
   const state = (wall ? 'wall' : '') + (lost ? ' lost' : '') + (lost || !shown ? ' quiet' : '');
-  const words = lost ? 'No connection to your PC. Trying again.\nIf this stays, scan the code in wesimracers again.' : pictures.size ? 'Waiting for the game.' : 'No overlay is switched on for this page yet.';
+  const words = lost ? 'No connection to your PC. Trying again.\nIf this stays, scan the code in wesimracers again.' : pictures.size ? 'Nothing to show right now.\nThe overlays come when you are in a session.' : 'No overlay is switched on for this page yet.';
   if (body.className === state && note.textContent === words) return;
   body.className = state;
   note.textContent = words;
@@ -317,7 +317,7 @@ addEventListener('resize', () => {
 document.addEventListener('visibilitychange', check);
 for (const event of ['pageshow', 'online', 'focus']) addEventListener(event, check);
 if (wall) addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen && document.documentElement.requestFullscreen());
-tell(true);
+if (wall) body.className = 'wall';
 Promise.all([500, 600].map(weight => document.fonts.load(weight + ' 20px wsr'))).catch(() => { }).then(() => {
   connect();
   setInterval(check, 1000);

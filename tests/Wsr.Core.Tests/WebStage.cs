@@ -89,7 +89,6 @@ internal sealed class WebStage : IDisposable
     {
         _stop.Cancel();
         _stop.Dispose();
-        Pages.Dispose();
     }
 }
 

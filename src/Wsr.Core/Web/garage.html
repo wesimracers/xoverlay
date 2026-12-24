@@ -24,11 +24,12 @@ const version = '{version}', patience = 3000;
 const cover = document.getElementById('cover');
 let socket, again, guard, heard = -patience, look = {};
 
-function show(open) {
+// Whether the last letter still counts.
+function show(fresh) {
   cover.textContent = look.text === undefined ? 'IN THE GARAGE' : look.text;
   cover.style.background = look.ground || '';
   cover.style.color = look.ink || '';
-  document.body.className = open || look.off ? 'open' : '';
+  document.body.className = look.off || (fresh && look.cover === false) ? 'open' : '';
 }
 
 function connect() {
@@ -39,16 +40,16 @@ function connect() {
     heard = performance.now();
     clearTimeout(guard);
     guard = setTimeout(() => show(false), patience);
-    show(!look.cover);
-    localStorage.look = event.data;
+    show(true);
+    if (localStorage.look !== event.data) localStorage.look = event.data;
     if (look.page && look.page !== version && sessionStorage.page !== look.page) {
       sessionStorage.page = look.page;
       location.reload();
     }
   };
   socket.onclose = () => {
+    show(false);
     again = setTimeout(connect, 1000);
-    if (document.hidden) show(false);
   };
 }
 
@@ -56,7 +57,7 @@ function connect() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (performance.now() - heard > patience) show(false);
-  if (socket.readyState > 1) connect();
+  if (socket.readyState > 2) connect();
 });
 
 try { look = JSON.parse(localStorage.look || '{}'); } catch (error) { }

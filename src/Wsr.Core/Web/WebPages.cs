@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Net;
@@ -13,7 +12,7 @@ namespace Wsr.Core.Web;
 /// The pages of the app: garage cover and overlays for OBS on this PC, the pit wall for a phone at home. They only look.
 /// The race thread draws, and only what an open page shows; the network does the rest.
 /// </summary>
-public sealed class WebPages : IDisposable
+public sealed class WebPages
 {
     private const double ExampleSeconds = 600, TestSeconds = 10;
     private const string Live = "live";
@@ -28,9 +27,8 @@ public sealed class WebPages : IDisposable
     /// </summary>
     private static readonly LocalAnswer OldPage = LocalAnswer.Text("""{"show":true,"show_label":true,"label":"Refresh this source in OBS","bg":"#0E1116","fg":"#F2F4F7"}""", "application/json; charset=utf-8");
 
-    /// <summary>Tries again by itself, so a tablet on the wall needs no touch when the pit wall is switched on again.</summary>
     private static readonly LocalAnswer Closed = LocalAnswer.Text("""
-        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5"><title>wesimracers</title>
+        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>wesimracers</title>
         <body style="background:#0E1116;color:#C6CDD8;font:18px sans-serif;text-align:center;padding:20vh 8vw">This address is not valid any more. Scan the code in wesimracers again.</body></html>
         """, status: 404);
 
@@ -43,7 +41,6 @@ public sealed class WebPages : IDisposable
     private readonly WebOutput _viewers, _phone;
     private readonly List<WebReader> _garage = [];
     private readonly GarageGuard _guard = new();
-    private readonly Utf8JsonWriter _json = new(Stream.Null, new JsonWriterOptions { SkipValidation = true });
     private volatile StreamSettings _settings = new();
     private FontSet? _fonts;
     private OverlayContext? _example;
@@ -80,8 +77,8 @@ public sealed class WebPages : IDisposable
         _settings = settings;
         _post(() =>
         {
-            _viewers.Apply(settings.Page, settings.Page.Look, settings.HideStrategy);
-            _phone.Apply(settings.Phone, driverLook, hideStrategy: false);
+            _viewers.Apply(settings.Page, settings.Page.Look, settings.MayBeSeen);
+            _phone.Apply(settings.Phone, driverLook, _ => true);
             _coverVersion++;
             StepNow();
         });
@@ -205,8 +202,8 @@ public sealed class WebPages : IDisposable
         if (clock > _exampleUntil || _driver.Race.Live) _example = null;
         if (_viewers.Readers + _phone.Readers == 0) return;
         _fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        _viewers.Step(_example ?? _driver, step, clock, Slower, _fonts, _json);
-        _phone.Step(_example ?? _driver, step, clock, Slower, _fonts, _json);
+        _viewers.Step(_example ?? _driver, step, clock, Slower, _fonts);
+        _phone.Step(_example ?? _driver, step, clock, Slower, _fonts);
     }
 
     private void StepNow()
@@ -228,24 +225,21 @@ public sealed class WebPages : IDisposable
         foreach (var reader in _garage)
         {
             if (!reader.Free || (reader.Seen[0] == _coverVersion && clock - reader.LastLetter < WebReader.SignOfLife)) continue;
-            _json.Reset(reader.Begin());
-            _json.WriteStartObject();
-            _json.WriteString("page", _garagePage.Version);
+            var json = reader.Begin();
+            json.WriteString("page", _garagePage.Version);
             if (settings.GarageCover)
             {
-                _json.WriteBoolean("cover", covers);
-                _json.WriteString("text", settings.GarageText);
-                _json.WriteString("ground", settings.GarageColor);
-                _json.WriteString("ink", settings.GarageTextColor);
+                json.WriteBoolean("cover", covers);
+                json.WriteString("text", settings.GarageText);
+                json.WriteString("ground", Opaque(settings.GarageColor));
+                json.WriteString("ink", Opaque(settings.GarageTextColor));
             }
-            else _json.WriteBoolean("off", true);
-            _json.WriteEndObject();
-            _json.Flush();
+            else json.WriteBoolean("off", true);
             reader.Seen[0] = _coverVersion;
             reader.Post(clock);
         }
     }
 
-    /// <summary>On the race thread, when no page can come any more.</summary>
-    public void Dispose() => _json.Dispose();
+    /// <summary>A browser also knows colours that let the garage shine through. Empty = the page takes its own.</summary>
+    private static string Opaque(string? color) => color is not null && Rgba.TryParse(color, out _) ? color : "";
 }

@@ -27,7 +27,7 @@ internal static class WebLab
         var race = new RaceState(NoKnowledge.Instance);
         simulator.RunUntil(900, 1 / 20.0, frame, moment => race.Update(moment, simulator.Info));
         var context = new OverlayContext(race) { Heart = new HeartRate(142, race.Now) };
-        using var pages = new WebPages(Overlays, context, Posts.Enqueue, () => Clock, () => word != "close");
+        var pages = new WebPages(Overlays, context, Posts.Enqueue, () => Clock, () => word != "close");
         pages.Apply(new StreamSettings { GarageCover = true, Page = Everything(), Phone = Everything() }, new LookSettings());
         using var here = new LocalServer(IPAddress.Loopback, port, pages.AnswerHere);
         Console.WriteLine($"http://127.0.0.1:{port}/garage-cover");

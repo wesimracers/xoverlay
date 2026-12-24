@@ -71,6 +71,9 @@ public sealed class StreamSettings
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
     public string ObsAddress = "";
+
+    /// <summary>The one rule for everything that goes to OBS.</summary>
+    public bool MayBeSeen(Overlays.Audience audience) => audience == Overlays.Audience.Everybody || (audience == Overlays.Audience.NotRivals && !HideStrategy);
 }
 
 public sealed class RecordingSettings

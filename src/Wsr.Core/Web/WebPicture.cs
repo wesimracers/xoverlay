@@ -33,8 +33,8 @@ internal sealed class WebPicture(Overlay overlay)
 
     public void Dress(OverlayStyle style, OverlayContext context)
     {
-        (Style, Info) = (style, context.Race.Info);
         _size = Overlay.Measure(context, style);
+        (Style, Info) = (style, context.Race.Info);
     }
 
     public void Undress() => (Style, Due) = (null, 0);
