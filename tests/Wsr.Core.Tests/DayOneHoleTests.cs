@@ -1,0 +1,347 @@
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>Cars come into the pits and leave them while nobody watches: the app was being started again.</summary>
+public sealed class DayOneHoleTests
+{
+    private const int Rival = 1;
+
+    /// <summary>The game goes on without us.</summary>
+    private static void Miss(LapsStage stage, double seconds)
+    {
+        for (var steps = (int)Math.Round(seconds / stage.Step); steps > 0; steps--)
+        {
+            stage.Time += stage.Step;
+            stage.Clock += stage.Step;
+            foreach (var car in stage.Cars) car.Move(stage.Time, stage.Step, stage.PublishAfter);
+        }
+    }
+
+    /// <summary>A race in its fourth lap; the cars of LMU count their stops.</summary>
+    private static LapsStage Race(Sim sim)
+    {
+        var stage = LapsStage.Started(3, sim);
+        foreach (var car in stage.Cars) car.PitStops = sim == Sim.LeMansUltimate ? 0 : -1;
+        stage.RunTo(3.5);
+        return stage;
+    }
+
+    private static void DriveIn(LapsStage stage, int car, double lap)
+    {
+        stage.RunTo(lap + 0.95, car);
+        (stage.Cars[car].Spot, stage.Cars[car].OnPitRoad, stage.Cars[car].Slower) = (TrackSpot.PitLane, true, 2);
+    }
+
+    private static void Stand(LapsStage stage, int car) => (stage.Cars[car].Stands, stage.Cars[car].Spot) = (true, TrackSpot.PitStall);
+
+    private static void DriveOff(LapsStage stage, int car)
+    {
+        (stage.Cars[car].Stands, stage.Cars[car].Spot) = (false, TrackSpot.PitLane);
+        if (stage.Cars[car].PitStops >= 0) stage.Cars[car].PitStops++;
+    }
+
+    private static void DriveOut(LapsStage stage, int car) => (stage.Cars[car].Spot, stage.Cars[car].OnPitRoad, stage.Cars[car].Slower) = (TrackSpot.OnTrack, false, 1);
+
+    [Theory]
+    [InlineData(Sim.IRacing, 5)]
+    [InlineData(Sim.IRacing, 30)]
+    [InlineData(Sim.LeMansUltimate, 5)]
+    [InlineData(Sim.LeMansUltimate, 30)]
+    public void A_stop_whose_end_nobody_saw_counts_but_nobody_says_how_long_it_was(Sim sim, double unseen)
+    {
+        var stage = Race(sim);
+        DriveIn(stage, Rival, 3);
+        stage.RunTo(4.02, Rival);
+        Stand(stage, Rival);
+        stage.Run(6);
+        Miss(stage, unseen);
+        DriveOff(stage, Rival);
+        Miss(stage, 4);
+        DriveOut(stage, Rival);
+        stage.Run(3);
+        var stop = Assert.Single(stage.Pits(Rival).Stops.ToArray());
+        Assert.Equal((4, false, false), (stop.Lap, stop.DriveThrough, stop.NewTyres));
+        Assert.True(float.IsNaN(stop.StandSeconds) && float.IsNaN(stop.LaneSeconds) && float.IsNaN(stage.Pits(Rival).LaneSeconds));
+        Assert.InRange(stage.Events.Single(happened => happened.Kind == RaceEventKind.PitExited).Before, 2, 7);
+        Assert.False(stage.Race.Pits.BestDriven(1).IsKnown);
+        stage.RunTo(6.1, Rival);
+        Assert.Equal((1, true, 2, 4), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps, stage.Pits(Rival).LastStopLap));
+        Assert.Equal(-1, stage.Race.Tyres.LapsOf(Rival));
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Who_drove_in_before_and_is_out_again_has_perhaps_stopped_unless_the_game_counts(Sim sim)
+    {
+        foreach (var stopped in (bool[])[true, false])
+        {
+            var stage = Race(sim);
+            DriveIn(stage, Rival, 3);
+            stage.Run(2);
+            Miss(stage, 12);
+            if (stopped) DriveOff(stage, Rival);
+            Miss(stage, 2);
+            DriveOut(stage, Rival);
+            stage.RunTo(6.1, Rival);
+            var pits = stage.Pits(Rival);
+            Assert.Equal(sim == Sim.IRacing ? (-1, -1, 0) : stopped ? (1, 2, 1) : (0, 6, 0), (pits.Count, pits.StintLaps, pits.Stops.Length));
+            Assert.Equal(sim != Sim.IRacing, pits.Complete);
+        }
+    }
+
+    /// <summary>A minute without us: who has come as far as always had no time for a stop, who is half a minute late may have made one.</summary>
+    [Fact]
+    public void Who_has_come_as_far_as_always_has_not_stopped()
+    {
+        var stage = Race(Sim.IRacing);
+        Miss(stage, 20);
+        stage.Cars[2].Stands = true;
+        Miss(stage, 25);
+        stage.Cars[2].Stands = false;
+        Miss(stage, 45);
+        stage.RunTo(6.1, 2);
+        Assert.Equal((0, true, stage.Cars[Rival].Sample(0).LapsCompleted), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
+        Assert.Equal((-1, false, -1), (stage.Pits(2).Count, stage.Pits(2).Complete, stage.Pits(2).StintLaps));
+        Assert.True(stage.Laps(Rival).All.ToArray().Count(lap => (lap.Marks & LapMarks.Incomplete) != 0) is 1 or 2);
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Who_is_found_in_his_box_begins_a_new_stint_on_unknown_tyres(Sim sim)
+    {
+        var stage = Race(sim);
+        Miss(stage, 28);
+        DriveIn(stage, Rival, 3);
+        Miss(stage, 9);
+        Stand(stage, Rival);
+        Miss(stage, 12);
+        stage.Run(3);
+        // Where the game counts he has not stopped before: he is just doing it.
+        Assert.Equal(sim == Sim.IRacing ? -1 : 4, stage.Pits(Rival).StintLaps);
+        DriveOff(stage, Rival);
+        stage.Run(3);
+        DriveOut(stage, Rival);
+        stage.RunTo(7.1, Rival);
+        Assert.Equal((sim == Sim.IRacing ? -1 : 1, 0), (stage.Pits(Rival).Count, stage.Pits(Rival).Stops.Length));
+        Assert.Equal((stage.Cars[Rival].Sample(0).LapsCompleted - 4, -1), (stage.Pits(Rival).StintLaps, stage.Race.Tyres.LapsOf(Rival)));
+    }
+
+    /// <summary>The app comes to a race that is under way, or its recording begins there, and a car is just in the pit lane: nobody knows what it did before, and a drive-through begins no new stint.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing, true)]
+    [InlineData(Sim.IRacing, false)]
+    [InlineData(Sim.LeMansUltimate, true)]
+    [InlineData(Sim.LeMansUltimate, false)]
+    public void Who_is_in_the_lane_at_first_sight_has_perhaps_not_changed_his_tyres(Sim sim, bool stands)
+    {
+        var stage = LapsStage.Started(3, sim);
+        foreach (var car in stage.Cars) car.PitStops = sim == Sim.LeMansUltimate ? 1 : -1;
+        Miss(stage, 330);
+        stage.Cars[Rival].OnPitRoad = true;
+        (stage.Cars[Rival].Spot, stage.Cars[Rival].Slower) = (TrackSpot.PitLane, 2);
+        stage.Race.Forget();
+        stage.Run(8);
+        if (stands)
+        {
+            Stand(stage, Rival);
+            stage.Run(25);
+            DriveOff(stage, Rival);
+            stage.Run(3);
+        }
+        DriveOut(stage, Rival);
+        stage.Run(3);
+        var pits = stage.Pits(Rival);
+        Assert.Equal((stands, -1, false), (pits.StintLaps >= 0, stage.Race.Tyres.LapsOf(Rival), pits.Complete));
+        Assert.Equal(sim == Sim.IRacing ? -1 : stands ? 2 : 1, pits.Count);
+    }
+
+    /// <summary>While the app was away a rival has stopped, and then he has lost the connection: until he is seen again nobody says that he has not stopped.</summary>
+    [Fact]
+    public void Who_has_gone_while_nobody_looked_may_have_stopped_before()
+    {
+        var stage = Race(Sim.IRacing);
+        Miss(stage, 60);
+        stage.Cars[Rival].Away = true;
+        stage.Run(3);
+        Assert.Equal((-1, false), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete));
+        Assert.Equal((0, true), (stage.Pits(2).Count, stage.Pits(2).Complete));
+    }
+
+    /// <summary>A long repair: the app was away for five minutes, and the car has not moved.</summary>
+    [Fact]
+    public void Who_stands_in_the_same_place_has_stood_there_all_the_time()
+    {
+        var stage = Race(Sim.IRacing);
+        DriveIn(stage, Rival, 3);
+        stage.RunTo(4.02, Rival);
+        Stand(stage, Rival);
+        stage.Run(6);
+        Miss(stage, 300);
+        stage.Run(6);
+        DriveOff(stage, Rival);
+        stage.Run(3);
+        DriveOut(stage, Rival);
+        stage.RunTo(5.1, Rival);
+        var stop = Assert.Single(stage.Pits(Rival).Stops.ToArray());
+        Assert.Equal(312, stop.StandSeconds, 0.5);
+        Assert.True(stop.NewTyres);
+        Assert.Equal((1, 1), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
+    }
+
+    [Fact]
+    public void In_the_lane_before_and_a_lap_later_again_is_not_one_long_visit()
+    {
+        var stage = Race(Sim.IRacing);
+        DriveIn(stage, Rival, 3);
+        stage.RunTo(4.02, Rival);
+        Stand(stage, Rival);
+        stage.Run(6);
+        DriveOff(stage, Rival);
+        stage.Run(0.5);
+        Miss(stage, 4);
+        DriveOut(stage, Rival);
+        Miss(stage, 55);
+        (stage.Cars[Rival].Spot, stage.Cars[Rival].OnPitRoad, stage.Cars[Rival].Slower) = (TrackSpot.PitLane, true, 2);
+        Miss(stage, 8);
+        stage.Run(3);
+        Assert.True(float.IsNaN(stage.Pits(Rival).LaneSeconds));
+        stage.Run(3);
+        Assert.Equal(6, stage.Pits(Rival).LaneSeconds, 0.2);
+        Stand(stage, Rival);
+        stage.Run(3);
+        DriveOff(stage, Rival);
+        stage.Run(1);
+        DriveOut(stage, Rival);
+        stage.RunTo(7.1, Rival);
+        Assert.Equal((-1, 2), (stage.Pits(Rival).Count, stage.Pits(Rival).StintLaps));
+    }
+
+    /// <summary>He was in the lane already when the app came. That was before the green flag, so it is no stop.</summary>
+    [Fact]
+    public void Who_starts_from_the_pit_lane_has_not_stopped_yet()
+    {
+        var stage = new LapsStage(3, at: -0.3);
+        Stand(stage, Rival);
+        stage.Cars[Rival].OnPitRoad = true;
+        stage.Run(12);
+        stage.Phase = SessionPhase.Racing;
+        stage.Run(8);
+        DriveOff(stage, Rival);
+        stage.Run(8);
+        DriveOut(stage, Rival);
+        stage.RunTo(2.2, Rival);
+        Assert.Equal((0, true, 2), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
+    }
+
+    /// <summary>Nobody saw the own car stand, but there is more in the tank than before.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_is_in_the_tank_tells_that_he_has_stopped(bool filled)
+    {
+        var stage = Race(Sim.IRacing);
+        var fuel = 12f;
+        stage.Cockpit = player => player.FuelLitres = fuel;
+        DriveIn(stage, 0, 3);
+        stage.Run(2);
+        Miss(stage, 25);
+        if (filled) fuel = 60;
+        DriveOut(stage, 0);
+        stage.RunTo(6.1);
+        Assert.Equal(filled ? (1, 2, 1) : (-1, -1, 0), (stage.Pits(0).Count, stage.Pits(0).StintLaps, stage.Pits(0).Stops.Length));
+        if (filled) Assert.True(float.IsNaN(stage.Pits(0).Stops[0].FuelAdded));
+    }
+
+    /// <summary>Flag and winner came while nobody looked, and he has left the server at once. Who is a lap down has still to come round.</summary>
+    [Fact]
+    public void Who_is_a_lap_down_has_not_finished_only_because_the_winner_has_gone()
+    {
+        var stage = Race(Sim.IRacing);
+        (stage.Cars[1].Distance, stage.Cars[2].Distance) = (stage.Cars[0].Distance - 1.4, stage.Cars[0].Distance - 1.45);
+        stage.RunTo(8.9);
+        Miss(stage, 40);
+        stage.Phase = SessionPhase.Checkered;
+        (stage.Cars[0].Away, stage.Cars[0].Reported) = (true, true);
+        stage.Run(10);
+        Assert.Equal((9, 8), (stage.Frame.Cars[0].LapsCompleted, stage.Frame.Cars[1].LapsCompleted));
+        Assert.Equal((true, false, false), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+        stage.RunTo(9.2, 2);
+        Assert.Equal((true, true), (stage.Laps(1).Finished, stage.Laps(2).Finished));
+        Assert.Equal((9, 9), (stage.Laps(1).All[^1].Number, stage.Laps(2).All[^1].Number));
+    }
+
+    /// <summary>In LMU the game itself says who is home. A car that was lapped often can be the first of them, and one that crossed the line right before the winner has a lap to go. How long ago that was is only worked out.</summary>
+    [Fact]
+    public void Who_is_home_says_only_the_game_when_nobody_has_seen_the_line()
+    {
+        var stage = Race(Sim.LeMansUltimate);
+        (stage.Cars[0].Distance, stage.Cars[2].Distance) = (stage.Cars[1].Distance - 2.9, stage.Cars[1].Distance - 0.99);
+        stage.RunTo(8.9, 1);
+        stage.Cars[2].Slower = 1.1;
+        Miss(stage, 20);
+        stage.Phase = SessionPhase.Checkered;
+        (stage.Cars[0].Outcome, stage.Cars[1].Outcome) = (CarOutcome.Finished, CarOutcome.Finished);
+        stage.Run(10);
+        Assert.Equal((6, 9, 8), (stage.Frame.Cars[0].LapsCompleted, stage.Frame.Cars[1].LapsCompleted, stage.Frame.Cars[2].LapsCompleted));
+        Assert.Equal((true, true, false), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+        stage.RunTo(9.01, 2);
+        stage.Cars[2].Outcome = CarOutcome.Finished;
+        stage.Run(1);
+        Assert.True(stage.Laps(2).Finished);
+    }
+
+    // ---- gaps and fuel ----
+
+    private static float GapOf(LapsStage stage, int car) => stage.Race.Standings.TryRow(car, out var row) ? row.GapToLeader : throw new InvalidOperationException($"Car {car} is not there.");
+
+    /// <summary>iRacing measures gaps at the line and shows them some seconds later. When the line was long ago nobody has to wait, and when he has been in the pits since, that gap says nothing.</summary>
+    [Fact]
+    public void A_gap_from_the_line_counts_at_once_but_only_for_who_has_kept_going()
+    {
+        var stage = Race(Sim.IRacing);
+        for (var car = 0; car < 3; car++) (stage.Cars[car].Place, stage.Cars[car].ClassPlace, stage.Cars[car].Behind) = (car + 1, car + 1, 0.7f * car);
+        stage.RunTo(4.8);
+        Assert.Equal((0.7f, 1.4f), (GapOf(stage, 1), GapOf(stage, 2)));
+        stage.Cars[2].Stands = true;
+        Miss(stage, 25);
+        stage.Cars[2].Stands = false;
+        (stage.Cars[1].Behind, stage.Cars[2].Behind) = (0.8f, 1.5f);
+        stage.Run(0.5);
+        Assert.Equal(0.8f, GapOf(stage, 1));
+        Assert.Equal(26, GapOf(stage, 2), 1.5f);
+    }
+
+    /// <summary>He starts the app when the race is over: how far apart the cars roll home is no gap.</summary>
+    [Fact]
+    public void Who_had_finished_before_anybody_looked_has_no_gap()
+    {
+        var stage = new LapsStage(3, sim: Sim.LeMansUltimate, at: 9.6, phase: SessionPhase.Checkered);
+        stage.Cars[2].Distance = 9.1;
+        foreach (var car in stage.Cars) (car.Outcome, car.LastLap, car.BestLap) = (CarOutcome.Finished, 60, 60);
+        stage.Run(12);
+        Assert.True(float.IsNaN(GapOf(stage, 1)) && float.IsNaN(GapOf(stage, 2)), $"{GapOf(stage, 1)} {GapOf(stage, 2)}");
+    }
+
+    /// <summary>The app is back while the crew still fills the tank: there is less in it than before, but more than was left.</summary>
+    [Fact]
+    public void What_was_burnt_is_unknown_when_the_tank_is_being_filled_at_first_sight()
+    {
+        var (stage, fuel) = (LapsStage.Started(3, Sim.LeMansUltimate), 20f);
+        foreach (var car in stage.Cars) car.PitStops = 0;
+        stage.Cockpit = player => player.FuelLitres = fuel;
+        stage.RunTo(1.5);
+        fuel = 17;
+        DriveIn(stage, 0, 1);
+        Assert.Equal(3, stage.Race.Fuel.Used, 0.01f);
+        Miss(stage, 5);
+        Stand(stage, 0);
+        Miss(stage, 8);
+        fuel = 16.5f;
+        stage.Run(1);
+        Assert.True(float.IsNaN(stage.Race.Fuel.Used), $"{stage.Race.Fuel.Used}");
+    }
+}
