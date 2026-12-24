@@ -25,6 +25,7 @@ internal sealed class FactIndex
         var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
         foreach (var fact in sheet.Facts)
             if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other)) known[owner] = other;
+        var myClass = sheet.Facts.FirstOrDefault(fact => fact.Path == "me.class").Text;
         foreach (var fact in sheet.Facts)
         {
             var owner = known.Keys.Where(name => fact.Path.StartsWith(name, StringComparison.Ordinal) && fact.Path.Length > name.Length && fact.Path[name.Length] is '.' or '_').MaxBy(name => name.Length);
@@ -40,7 +41,7 @@ internal sealed class FactIndex
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
-                case "class" when car != 0 || fact.Path == "me.class": _classes.Add((tokens, car)); break;
+                case "class" when car == 0 ? fact.Path == "me.class" : fact.Text != myClass: _classes.Add((tokens, car)); break;
             }
         }
         // The same number twice is the same car: the one behind may also be the one behind after a stop.
@@ -88,6 +89,17 @@ internal sealed class FactIndex
     /// <summary>The cars with this number, or null when the sheet has none. The driver's own car gives <see cref="Subject.None"/>.</summary>
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
+    /// <summary>The side a car is on: that of the block with its name or number, "stop.now_ahead_car" is ahead.</summary>
+    public Subject SideOf(Subject cars) => Entries.Where(entry => (entry.Cars & cars & Meaning.OtherCars) != 0).Aggregate(cars, (side, entry) => side | entry.Cars) & ~Meaning.OtherCars;
+
+    /// <summary>The cars a {path} names. "stop.now_ahead_car" is that car and not the one ahead now, unless both have the same number.</summary>
+    public Subject CarsCalled(FactEntry entry)
+    {
+        if (Ending(entry.Fact.Path).Key is not ("car" or "name")) return Subject.None;
+        var car = (entry.Cars & Meaning.OtherCars) is not Subject.None and var other ? other : entry.Cars;
+        return _numbers.Values.Where(cars => (cars & car) != 0).Aggregate(car, (all, cars) => all | cars);
+    }
+
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
 
     /// <summary>A class that starts at this token, "GT3". The driver's own has no cars.</summary>
@@ -100,10 +112,11 @@ internal sealed class FactIndex
         return length > 0 ? (found, length) : null;
     }
 
-    /// <summary>What a kind says without words: litres are fuel, points are incidents, the number of the running lap is about now.</summary>
+    /// <summary>What a kind says without words: litres are fuel, a percentage that is added is energy, points are incidents, the number of the running lap is about now.</summary>
     private static Subject ImpliedBy(FactKind kind, Subject subject) => kind switch
     {
         FactKind.Litres or FactKind.LitresPerLap => subject | Subject.Fuel,
+        FactKind.Percent when subject.HasFlag(Subject.Add) => subject | Subject.Energy,
         FactKind.Points => subject | Subject.Incidents | ((subject & Meaning.Amount) == 0 ? Subject.SoFar : Subject.None),
         FactKind.Count when subject.HasFlag(Subject.Stop) && (subject & Meaning.Amount) == 0 => subject | Subject.SoFar,
         FactKind.Place when (subject & (Meaning.WhichPlace | Meaning.Who)) == 0 => subject | Subject.InClass,
