@@ -28,18 +28,15 @@ public sealed partial class SentenceCheck
     private void CheckClaims(Sentence read, int at, View view, Subject said, Actor before, bool saysWho, List<Use> used, List<Fact> proofs, List<Problem> problems)
     {
         var clause = read.Clauses[at].Items;
-        // "You have lost 33 seconds to him", "the chance of rain is ten percent": that is said by a number, and the number has been checked.
-        var numbers = used.FindAll(use => use.Start >= clause[0].Start && use.End <= clause[^1].End);
-        var isLostTime = numbers.Exists(use => use.Entry.Fact.Kind == FactKind.Seconds && (use.Entry.Subject & Meaning.Move) != 0);
-        var isRainChance = numbers.Exists(use => use.Entry.Subject.HasFlag(Subject.Rain | Subject.Chance));
+        // "You have lost 33 seconds to him": what was lost is said, and has been checked as a number.
+        var isLostTime = used.Exists(use => use.Start >= clause[0].Start && use.End <= clause[^1].End && use.Entry.Fact.Kind == FactKind.Seconds && (use.Entry.Subject & Meaning.Move) != 0);
         var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
         var claims = ClaimsOf(clause);
         saysWho = saysWho && claims.Count == 0 && FirstActor(clause) != Actor.Nobody;
         if (saysWho) claims.Add(new Found<Claim>(Claim.FasterNow, 0, clause.Count, 1));
         foreach (var (word, from, to, _) in claims)
         {
-            // In Spanish "de lluvia" alone means the wets too.
-            if (isLostTime && word is Claim.Gaining or Claim.Losing || isRainChance && word is Claim.Raining or Claim.Wets) continue;
+            if (isLostTime && word is Claim.Gaining or Claim.Losing) continue;
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
