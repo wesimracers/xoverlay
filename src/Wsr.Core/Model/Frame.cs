@@ -213,7 +213,7 @@ public readonly record struct Splits(float One, float Two)
 
 /// <summary>
 /// Everything only the player's own car publishes. While the car is not in the world all of it is unknown: iRacing writes 0
-/// there, and 0 litres followed by 89 would look like a stop. Only what iRacing has measured on the tyres last stays known.
+/// there, and 0 litres followed by 89 would look like a stop.
 /// </summary>
 public sealed class PlayerSample
 {
