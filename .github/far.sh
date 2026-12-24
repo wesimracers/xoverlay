@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sed -E 's/ \[.*//' | sort -u | head -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter 'FullyQualifiedName~Director' --logger 'console;verbosity=normal' 2>&1 | grep -vE '^\s+at (Xunit|System\.|Microsoft)|^\s*$|NETCoreApp|xUnit.net|VSTest'
+dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning" | sort -u | head; for i in 1 2 3 4 5 6 7 8; do dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~EdgesWeb|FullyQualifiedName~LmuMemory|FullyQualifiedName~GameAccess" --logger "console;verbosity=minimal" 2>&1 | grep -E "FAIL|Passed!|Failed!|Error Message|closed" ; done
