@@ -22,7 +22,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly SessionNotes _notes = new();
-    private readonly SectionNotes _sections = new();
     private RaceState? _race;
     private long _seenEvent;
     private RaceInfo _present = RaceInfo.Empty;
@@ -199,7 +198,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     public void After(RaceState race)
     {
         _notes.Follow(race, _keep);
-        _sections.Follow(race);
         (_present, _me) = (race.Info, race.Me);
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
@@ -257,7 +255,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     {
         if (!_notes.Counts(race)) return;
         var (record, session) = (_notes.Record(race) with { Calls = Calls?.Invoke() ?? [], Smoothness = Smoothness?.Invoke() }, race.Info.SessionId);
-        var make = race.Session.IsRace && _notes.Me >= 0 ? RaceBills.Of(race, _notes.Me, _notes.ClassPlaceOf, _sections) : static () => [];
+        var make = race.Session.IsRace && _notes.Me >= 0 ? RaceBills.Of(race, _notes.Me, _notes.ClassPlaceOf) : static () => [];
         IReadOnlyList<RaceBill> bills = [];
         var numbers = _numbers && _notes.Me >= 0 && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
         var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
