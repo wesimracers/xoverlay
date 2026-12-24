@@ -129,6 +129,7 @@ public sealed partial class SentenceCheck
             CheckSide(read, at, before, problems);
             (before, answers) = (view.About, false);
             for (var i = 0; i < clause.Items.Count; i++) CheckItem(text[clause.Items[i].Start..clause.Items[i].End], clause.Items[i], Near(view, clause.Items, i), said, used, problems);
+            CheckTarget(read, at, used, problems);
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
             if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, used, proofs, problems);
@@ -162,6 +163,8 @@ public sealed partial class SentenceCheck
     {
         var clause = part.Items;
         var own = SubjectsOf(clause);
+        // "Three tenths behind the target": the target lap is no car on the road.
+        if (Find(clause, "the-target") is not null && CarsIn(clause) == 0 && !own.HasFlag(Subject.Target)) (own, before) = (own & ~Meaning.Who, before & ~Meaning.Who);
         if (clause.Exists(item => IsKind(item, FactKind.Percent) || IsKind(item, FactKind.Share)) && CarsIn(clause) == 0 && Wheels(own, before) is not Subject.None and var wheels)
             (own, before) = ((own & ~(Subject.Ahead | Subject.Behind | Meaning.Wheel)) | wheels | Subject.Tyres, before & ~Meaning.Who);
         var ownCars = CarsOf(clause, own, before);

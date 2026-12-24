@@ -69,6 +69,13 @@ internal sealed class Story
         if (!known) Add(new EngineerSaid(text));
     }
 
+    /// <summary>He has heard something about a lap that is not his to pass on. The brain only learns that there was something, or it would not know what he speaks of next.</summary>
+    public void SaidHere()
+    {
+        _lines.Add((false, "(something about his target lap)"));
+        Add(new OperatorNote("The app has just told him something about his target lap. That lap belongs to somebody else, so you do not get to see it."));
+    }
+
     /// <summary>The driver has pressed the button before the end.</summary>
     /// <param name="heard">May hold names, so it is data and no note of ours.</param>
     public void CutOff(string heard) => Add(Data(("you_were_interrupted_he_heard_only", heard)));

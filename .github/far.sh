@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m --no-build 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v m --no-build 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40
+dotnet build wesimracers.slnx -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head -40; for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --no-build --nologo -v q 2>&1 | grep -E "\[FAIL\]|Error Message|Assert|Expected|Actual|Passed!|Failed!" | head -60; done
