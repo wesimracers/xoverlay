@@ -335,7 +335,8 @@ public sealed class PitBook : RaceModule
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
         if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
         _wanted = wishes;
-        var working = player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known));
+        // A towed car stands in its box at once, but the crew waits until the time of the tow is over.
+        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known)));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {

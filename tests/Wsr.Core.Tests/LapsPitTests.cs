@@ -377,6 +377,23 @@ public sealed class LapsPitTests
         Assert.Equal(15, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.2);
     }
 
+    [Fact]
+    public void The_crew_begins_when_the_tow_is_over()
+    {
+        var stage = LapsStage.Started(1);
+        var (tow, repair) = (0f, 0f);
+        stage.Known = KnownFacts.PitRequest;
+        stage.Cockpit = player => (player.TowSeconds, player.RepairSeconds, player.InPitStall) = (tow, repair, stage.Cars[0].Stands);
+        stage.RunTo(3.3);
+        // At once in the box, a lap position further back, and a minute to wait.
+        (stage.Cars[0].Distance, stage.Cars[0].Stands, stage.Cars[0].Spot, tow, repair) = (3.02, true, TrackSpot.PitStall, 60, 20);
+        stage.Run(59, () => tow -= 0.1f);
+        Assert.Equal(0, stage.Count(RaceEventKind.ServiceStarted));
+        tow = 0;
+        while (repair > 0) stage.Run(0.1, () => repair = Math.Max(0, repair - 0.1f));
+        Assert.Equal(20, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.3);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
