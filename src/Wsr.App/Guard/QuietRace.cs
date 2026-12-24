@@ -12,7 +12,11 @@ using Wsr.Core.Util;
 namespace Wsr.App.Guard;
 
 /// <summary>What must be put back even after a crash. Written before the change.</summary>
-internal sealed record QuietChanges(uint? FocusTimeout);
+internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null);
+
+/// <summary>A window of another program that was moved away or hidden, and where it was.</summary>
+/// <param name="Process">Its program: Windows may give the number of a window to another one later.</param>
+internal sealed record MovedWindow(long Window, uint Process, int X, int Y, int Width, int Height, bool WasHidden);
 
 [JsonSerializable(typeof(QuietChanges))]
 internal sealed partial class QuietJson : JsonSerializerContext;
@@ -20,14 +24,14 @@ internal sealed partial class QuietJson : JsonSerializerContext;
 /// <summary>
 /// Keeps other programs from interrupting a race. Windows tells when a window appears or comes to the front;
 /// <see cref="QuietRules"/> decides. Lives on the window thread, needs no special rights, and puts everything back when the
-/// game closes, when it is switched off and when the app starts after a crash.
+/// game closes, when it is switched off and when the app starts after a crash: then as soon as no game runs any more.
 /// </summary>
 /// <param name="post">Runs something on the window thread soon.</param>
 internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAppService, IQuietList
 {
     private static QuietRace? _instance;
     private readonly string _changesFile = Path.Combine(folder, "quiet.json");
-    private readonly List<Moved> _moved = [];
+    private readonly List<MovedWindow> _moved = [];
     private readonly List<Interruption> _list = [];
     /// <summary>Programs that came with what a button has started while this game runs.</summary>
     private readonly HashSet<string> _welcome = new(StringComparer.OrdinalIgnoreCase);
@@ -36,9 +40,9 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private nint _game, _gameProcess;
     private uint _gameId;
     private double _gameInFrontUntil;
+    /// <summary>Windows' own value while ours is in force.</summary>
+    private uint? _focusTimeout;
     private bool _paused;
-
-    private sealed record Moved(nint Window, Box Place, bool WasHidden);
 
     public string Name => "Quiet while racing";
     public string Page => "Quiet";
@@ -88,7 +92,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private void Start()
     {
         _instance = this;
-        RestoreAfterCrash();
+        TakeOver();
         _frontHook = Hook(User32.EVENT_SYSTEM_FOREGROUND);
         _desktopHook = Hook(User32.EVENT_SYSTEM_DESKTOPSWITCH);
         Look(User32.GetForegroundWindow());
@@ -129,7 +133,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const uint root = 2;
         if (window == 0 || (appeared && User32.GetAncestor(window, root) != window)) return;
-        var process = OwnerOf(window);
+        User32.GetWindowThreadProcessId(window, out var process);
         if (process == _gameId && _game != 0)
         {
             if (!appeared) (_game, _gameInFrontUntil) = (window, double.PositiveInfinity);
@@ -153,16 +157,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         if (front && double.IsPositiveInfinity(_gameInFrontUntil)) _gameInFrontUntil = Now + 2;
         if (!wasInFront || !User32.IsWindowVisible(window)) return;
         var stranger = Describe(window, process, program, path, front);
-        Act(window, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
-    }
-
-    /// <summary>The window of a store app belongs to a helper of Windows. The app itself has the window inside it.</summary>
-    private static uint OwnerOf(nint window)
-    {
-        User32.GetWindowThreadProcessId(window, out var process);
-        var inside = User32.FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null);
-        if (inside != 0) User32.GetWindowThreadProcessId(inside, out process);
-        return process;
+        Act(window, process, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -192,7 +187,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     /// <summary>Called once per second: a game that ends does not always give another window the front.</summary>
     public void Check()
     {
-        if (_game != 0 && Programs.HasEnded(_gameProcess)) LeaveGame();
+        if (_game != 0 ? Programs.HasEnded(_gameProcess) : HasChanges && !Programs.Runs(_settings.Games)) LeaveGame();
     }
 
     private StrangerWindow Describe(nint window, uint process, string program, string path, bool front)
@@ -230,14 +225,20 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         return unchecked((uint)Environment.TickCount - last.Tick) / 1000.0;
     }
 
-    private void Act(nint window, in StrangerWindow stranger, QuietDecision decision)
+    private void Act(nint window, uint process, in StrangerWindow stranger, QuietDecision decision)
     {
         const int hide = 0;
         if (decision == QuietDecision.Nothing) return;
         var result = InterruptionResult.FocusReturned;
         User32.GetWindowRect(window, out var place);
         var box = Box.FromEdges(place.Left, place.Top, place.Right, place.Bottom);
-        if (decision.Action == QuietAction.MoveAway && OtherMonitor() is { } target)
+        var target = decision.Action == QuietAction.MoveAway ? OtherMonitor() : null;
+        if (decision.Action != QuietAction.LeaveAlone && !_moved.Exists(moved => moved.Window == window))
+        {
+            _moved.Add(new MovedWindow(window, process, box.X, box.Y, box.Width, box.Height, target is null));
+            Remember();
+        }
+        if (target is not null)
         {
             var width = Math.Min(box.Width, target.Work.Width);
             var height = Math.Min(box.Height, target.Work.Height);
@@ -250,7 +251,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         {
             result = User32.ShowWindowAsync(window, hide) ? InterruptionResult.Hidden : InterruptionResult.Refused;
         }
-        if (result is InterruptionResult.MovedAway or InterruptionResult.Hidden && !_moved.Exists(moved => moved.Window == window)) _moved.Add(new Moved(window, box, result == InterruptionResult.Hidden));
+        if (result == InterruptionResult.Refused && _moved.RemoveAll(moved => moved.Window == window) > 0) Remember();
         if (decision.ReturnFocus && User32.SetForegroundWindow(_game)) _gameInFrontUntil = double.PositiveInfinity;
         Note(stranger.Program, stranger.Path, TitleOf(window), result);
     }
@@ -288,43 +289,67 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         return others.Find(screen => screen.Id == _settings.OtherMonitor) ?? (others.Count > 0 ? others[0] : null);
     }
 
+    // ---- what has to be put back ----
+
+    private bool HasChanges => _focusTimeout is not null || _moved.Count > 0;
+
     private void PutBack()
     {
         const int showQuietly = 8;
+        const uint asynchronous = 0x4000;
         foreach (var moved in _moved)
         {
-            if (!User32.IsWindow(moved.Window)) continue;
-            if (moved.WasHidden) User32.ShowWindowAsync(moved.Window, showQuietly);
-            else User32.SetWindowPos(moved.Window, 0, moved.Place.X, moved.Place.Y, moved.Place.Width, moved.Place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | 0x4000);
+            User32.GetWindowThreadProcessId((nint)moved.Window, out var process);
+            if (process != moved.Process) continue;     // it is gone
+            if (moved.WasHidden) User32.ShowWindowAsync((nint)moved.Window, showQuietly);
+            else User32.SetWindowPos((nint)moved.Window, 0, moved.X, moved.Y, moved.Width, moved.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | asynchronous);
         }
         _moved.Clear();
-        RestoreAfterCrash();
+        if (_focusTimeout is { } timeout && SetFocusTimeout(timeout)) _focusTimeout = null;
+        Remember();
+    }
+
+    /// <summary>For the case that this app falls over. False when the disk refuses.</summary>
+    private bool Remember()
+    {
+        try
+        {
+            if (HasChanges) SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(_focusTimeout, _moved), QuietJson.Default.QuietChanges), keepOld: false);
+            else File.Delete(_changesFile);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("quiet while racing", error);
+            return false;
+        }
+    }
+
+    /// <summary>What an earlier run of the app could not put back any more. While he is still racing it stays away.</summary>
+    private void TakeOver()
+    {
+        if (SafeFile.Read(_changesFile, bytes => JsonSerializer.Deserialize(bytes, QuietJson.Default.QuietChanges)) is not { } left) return;
+        _focusTimeout = left.FocusTimeout;
+        _moved.AddRange(left.Moved ?? []);
+        if (!Programs.Runs(_settings.Games)) PutBack();
     }
 
     /// <summary>Windows' own rule against programs that push themselves to the front. Normally it ends 200 seconds after the last click.</summary>
     private void LengthenFocusTimeout()
     {
-        const uint read = 0x2000, write = 0x2001, untilTheEnd = int.MaxValue;
+        const uint read = 0x2000, untilTheEnd = int.MaxValue;
         uint before;
         if (!User32.SystemParametersInfo(read, 0, (nint)(&before), 0) || before == untilTheEnd) return;
-        try
-        {
-            SafeFile.Write(_changesFile, JsonSerializer.SerializeToUtf8Bytes(new QuietChanges(before), QuietJson.Default.QuietChanges), keepOld: false);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-        if (!User32.SystemParametersInfo(write, 0, unchecked((nint)untilTheEnd), 0)) File.Delete(_changesFile);
+        _focusTimeout = before;
+        if (Remember() && SetFocusTimeout(untilTheEnd)) return;
+        _focusTimeout = null;
+        Remember();
     }
 
-    private void RestoreAfterCrash()
+    private static bool SetFocusTimeout(uint milliseconds)
     {
         const uint write = 0x2001;
-        if (!File.Exists(_changesFile)) return;
-        var before = SafeFile.Read(_changesFile, bytes => JsonSerializer.Deserialize(bytes, QuietJson.Default.QuietChanges));
-        if (before?.FocusTimeout is { } timeout && !User32.SystemParametersInfo(write, 0, (nint)timeout, 0)) return;
-        File.Delete(_changesFile);
+        return User32.SystemParametersInfo(write, 0, unchecked((nint)milliseconds), 0);
     }
 
     public void Dispose() => Stop();

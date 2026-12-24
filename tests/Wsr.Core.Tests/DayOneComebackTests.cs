@@ -709,7 +709,7 @@ public sealed class DayOneComebackTests : IDisposable
     }
 
     /// <summary>Whatever it claims to know is what somebody knows who has seen everything.</summary>
-    internal static void AssertNothingInvented(RaceState whole, RaceState again)
+    internal static void AssertNothingInvented(RaceState whole, RaceState again, bool sawAllFuel = true)
     {
         for (var car = 0; car < whole.Frame.CarCount; car++)
         {
@@ -742,7 +742,7 @@ public sealed class DayOneComebackTests : IDisposable
         // The first lap alone, from the start line on, says little.
         if (again.Fuel.LapsKnown > 2) Near("fuel per lap", whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
         Near("fuel", whole.Fuel.Level, again.Fuel.Level, 0.01f);
-        Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
+        if (sawAllFuel) Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
         // Who has not seen a whole lap yet can only guess how long the way to the leader or to the flag is. But he does not say that somebody is right behind him who is not.
         Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));
