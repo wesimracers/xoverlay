@@ -45,11 +45,12 @@ internal sealed class GarageStage
     private int _updates = 1, _laps;
     private RaceInfo _info;
     private bool _isLate;
+    private readonly bool _isFixed;
 
     /// <param name="setup">The values of the garage, as the game writes them.</param>
-    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, GarageShelf? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true)
+    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, GarageShelf? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false)
     {
-        Values = setup;
+        (Values, _isFixed) = (setup, isFixed);
         Settings.Engineer.On = true;
         foreach (var command in new[] { CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore, CommandKind.Confirm })
             Settings.Buttons.Always.Add(new Mapping { Input = $"Joy:wheel:{command}", Action = new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(command).ToString() } });
@@ -62,8 +63,8 @@ internal sealed class GarageStage
         Director = new Director(Line, Pits, () => Settings, Desk) { Shelf = Lab.Shelf };
         _info = Lap.Value.Info with
         {
-            Sim = sim, SessionId = 1, Version = 1, GameBuild = "2026.12.16.02", EventKey = "", Sessions = [new SessionItem(0, kind, kind.ToString(), 7200, -1)], Setup = Sheet(sim, car),
-            PlayerCar = Lap.Value.Info.PlayerCar with { Path = car },
+            Sim = sim, SessionId = 1, Version = 1, GameBuild = "2026.12.16.02", EventKey = "", Sessions = [new SessionItem(0, kind, kind.ToString(), 7200, -1)], Setup = Sheet(car),
+            PlayerCar = Lap.Value.Info.PlayerCar with { Path = car }, Rules = Lap.Value.Info.Rules with { FixedSetup = isFixed },
         };
         Live(8);
     }
@@ -207,15 +208,11 @@ internal sealed class GarageStage
     {
         _isLate = false;
         _updates++;
-        _info = _info with { Setup = Sheet(_info.Sim, _info.PlayerCar.Path), Version = _info.Version + 1 };
+        _info = _info with { Setup = Sheet(_info.PlayerCar.Path), Version = _info.Version + 1 };
         Live(1);
     }
 
-    private SetupSheet Sheet(Sim sim, string car)
-    {
-        var sheet = new SetupSheet(car, "evening", _updates, new Dictionary<string, string>(Values));
-        return sheet;
-    }
+    private SetupSheet Sheet(string car) => new(car, "evening", _updates, new Dictionary<string, string>(Values)) { Origin = _isFixed ? SetupOrigin.Series : SetupOrigin.Unknown };
 
     /// <summary>What the driver says into the button, as a recogniser writes it. True when the engineer took it without a brain.</summary>
     public bool Tell(string words)
@@ -351,12 +348,16 @@ internal static class GarageSetups
         ["BrakesDriveUnit/BrakeSpec/BrakePressureBias"] = "47.50%", ["BrakesDriveUnit/Fuel/FuelLevel"] = "58.0 L", ["BrakesDriveUnit/TractionControl/TractionControlGain"] = "4 (TCLAT)", ["BrakesDriveUnit/RearDiffSpec/Preload"] = "75 Nm",
     };
 
-    /// <summary>Which lines of the garage a name on the card means, on the car of <see cref="Gt3"/>.</summary>
-    public static IReadOnlyList<string> PathsOf(string name) => name switch
+    /// <summary>Which lines of the garage a name on the card means on this car.</summary>
+    public static IReadOnlyList<string> PathsOf(string name, IReadOnlyDictionary<string, string> car) => [.. PathsOf(name).Where(car.ContainsKey)];
+
+    private static string[] PathsOf(string name) => name switch
     {
-        "Front anti-roll bar" => ["Chassis/FrontBrakes/ArbBlades"], "Rear anti-roll bar" => ["Chassis/Rear/ArbBlades"], "Rear wing" => ["Chassis/Rear/RearWingAngle", "TiresAero/AeroBalanceCalc/RearWingAngle"],
+        "Front anti-roll bar" => ["Chassis/FrontBrakes/ArbBlades", "Chassis/Front/ArbBlades"], "Rear anti-roll bar" => ["Chassis/Rear/ArbBlades"],
+        "Rear wing" => ["Chassis/Rear/RearWingAngle", "TiresAero/AeroBalanceCalc/RearWingAngle", "TiresAero/AeroSettings/RearWingAngle"], "Front heave spring" => ["Chassis/Front/HeaveSpring"], "Rear third spring" => ["Chassis/Rear/ThirdSpring"],
+        "Front pushrod" => ["Chassis/Front/PushrodLengthOffset", "Chassis/LeftFront/RideHeight", "Chassis/RightFront/RideHeight"], "Rear pushrod" => ["Chassis/Rear/PushrodLengthOffset", "Chassis/LeftRear/RideHeight", "Chassis/RightRear/RideHeight"],
         "Front ride height" => ["Chassis/LeftFront/RideHeight", "Chassis/RightFront/RideHeight"], "Rear ride height" => ["Chassis/LeftRear/RideHeight", "Chassis/RightRear/RideHeight"], "Front spring" => ["Chassis/LeftFront/SpringRate", "Chassis/RightFront/SpringRate"],
-        "Rear spring" => ["Chassis/LeftRear/SpringRate", "Chassis/RightRear/SpringRate"], "Differential preload" => ["Chassis/GearsDifferential/DiffPreload"], "Brake bias" => ["Chassis/InCarAdjustments/BrakePressureBias"],
+        "Rear spring" => ["Chassis/LeftRear/SpringRate", "Chassis/RightRear/SpringRate"], "Differential preload" => ["Chassis/GearsDifferential/DiffPreload", "BrakesDriveUnit/RearDiffSpec/Preload"], "Brake bias" => ["Chassis/InCarAdjustments/BrakePressureBias", "BrakesDriveUnit/BrakeSpec/BrakePressureBias"],
         "Front camber" => ["Chassis/LeftFront/Camber", "Chassis/RightFront/Camber"], "Rear camber" => ["Chassis/LeftRear/Camber", "Chassis/RightRear/Camber"], "Front toe-in" or "Front toe" => ["Chassis/FrontBrakes/TotalToeIn"], "Fuel" => ["Chassis/Rear/FuelLevel"],
         _ => [],
     };

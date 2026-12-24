@@ -29,6 +29,8 @@ internal sealed partial class SetupTalk
         public FeelingPhase Where = FeelingPhase.Everywhere;
         /// <summary>He was asked where it is, and that is all he can say.</summary>
         public bool KnowsWhere, KnowsOrigin;
+        /// <summary>He has heard that his time is too short.</summary>
+        public bool IsShort;
         /// <summary>His own setups against each other instead of changes.</summary>
         public bool Setups;
         public PlanForAi? Quick, Sure;
@@ -131,7 +133,13 @@ internal sealed partial class SetupTalk
         }
         if (_plan.Quick is not { } quick)
         {
-            _plan.Minutes = 0;
+            // He has no more than that.
+            if (_plan.IsShort)
+            {
+                Later("setup.no-time");
+                return;
+            }
+            (_plan.Minutes, _plan.IsShort) = (0, true);
             Ask(race, Asks.Time, "setup.time-short", Sheet().Add("least", _lab.LeastMinutes * 60, FactKind.Minutes));
             return;
         }
@@ -142,7 +150,7 @@ internal sealed partial class SetupTalk
         if (!_plan.Setups && turns is [{ Changes: [var first, ..] }, ..]) facts.Change("change", first).Add("changes", turns.Count, FactKind.Count);
         Ask(race, Asks.Offer, _plan.Setups ? "setup.compare" : "setup.offer", facts);
         _ideas = ideas;
-        _manual = _plan.Setups ? "" : string.Join(", ", _lab.ManualOrder.Take(3).Select(id => id.Replace('-', ' ')));
+        _manual = _plan.Setups ? "" : string.Join(", ", _lab.ManualOrder.Take(3));
     }
 
     /// <summary>What a plan tries. Every second run is the way back.</summary>

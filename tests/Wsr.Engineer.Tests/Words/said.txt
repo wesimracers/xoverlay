@@ -1,6 +1,8 @@
 # What drivers say in the garage. language | said | what is understood: minutes, complaint and where, turn, gear, metres, and the answers
 en | About forty-five minutes. | 45 min
 en | I've got an hour | 60 min
+en | I have an hour. | 60 min
+en | An hour. | 60 min
 en | an hour and a half | 90 min
 en | Half an hour, maybe. | 30 min
 en | Forty-five | bare 45
@@ -127,3 +129,20 @@ en | nothing special, let's say an hour | 60 min, nothing
 en | It slides at the back in the fast corners | Oversteer Everywhere
 en | Neither | unsure
 en | baseline | default
+pt-PT | Fica com ela. | keep
+pt-BR | Eu ficaria com ele, fica com ele | keep
+es-419 | Me la quedo. | keep
+pt-PT | Volta à anterior. | back
+pt-BR | Volta pro anterior. | back
+es-ES | Vuelve al anterior. | back
+es-ES | Una sola, bien. | thorough
+es-ES | No sabría decirte. | unsure
+es-419 | La cola se va. | Oversteer Everywhere
+es-ES | El morro se va en la salida | Understeer Exit
+es-ES | La trasera se me va al frenar | Oversteer Braking
+pt-BR | A traseira sai quando eu acelero | Oversteer Exit
+pt-BR | O carro não aponta na entrada | Understeer Entry
+pt-PT | A frente desliza no meio da curva | Understeer Middle
+en | The front gives up in the middle of the corner | Understeer Middle
+en | There's too much rotation on entry | Oversteer Entry
+en | The car won't rotate | Understeer Everywhere

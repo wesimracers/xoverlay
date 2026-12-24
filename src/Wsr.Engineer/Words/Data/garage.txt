@@ -21,6 +21,13 @@ pt-BR any  É pouco pra comparar. Preciso de {test.least_min}.
 pt-PT any  É pouco para comparar. Preciso de {test.least_min}.
 es    any  Es poco para comparar. Necesito {test.least_min}.
 
+[setup.no-time] 3
+en    any  Then no test today. Drive, and tell me how it feels. | Then no test today. Drive, and tell me how it feels. I keep it for next time.
+pt-BR any  Então hoje não tem teste. Vai pra pista e me conta como está o carro. | Então hoje não tem teste. Vai pra pista e me conta como está o carro. Eu guardo pra próxima vez.
+pt-PT any  Então hoje não há teste. Vai para a pista e conta-me como está o carro. | Então hoje não há teste. Vai para a pista e conta-me como está o carro. Eu guardo para a próxima vez.
+es-ES any  Entonces hoy no hay prueba. Sal a pista y cuéntame cómo va el coche. | Entonces hoy no hay prueba. Sal a pista y cuéntame cómo va el coche. Lo guardo para la próxima vez.
+es-419 any  Entonces hoy no hay prueba. Sal a pista y cuéntame cómo va el auto. | Entonces hoy no hay prueba. Sal a pista y cuéntame cómo va el auto. Lo guardo para la próxima vez.
+
 [setup.complaint] 1
 en    any  What bothers you most: the front, the rear, or something else?
 pt-BR any  O que mais incomoda: a frente, a traseira ou outra coisa?
@@ -173,6 +180,11 @@ es-419 any  Para empezar, {test.run_laps} con el auto como está. | Para empezar
 
 # What to do in the garage now. What is told is the change itself, the corrections that belong to it are on the screen.
 [test.change] 1
+? test.again=yes
+en    any  The same change once more. The list is on your screen.
+pt-BR any  A mesma mudança mais uma vez. A lista está na sua tela.
+pt-PT any  A mesma mudança mais uma vez. A lista está no teu ecrã.
+es    any  El mismo cambio otra vez. La lista está en tu pantalla.
 ? test.change test.from test.to test.rest=yes
 en    any  Now {test.change}. The list is on your screen. | Now {test.change}, from {test.from} to {test.to}. What goes with it is on your screen.
 pt-BR any  Agora é {test.change}. A lista está na sua tela. | Agora é {test.change}, de {test.from} para {test.to}. O que vai junto está na sua tela.
@@ -558,7 +570,7 @@ es    any  Anotado.
 # In the garage he comes back to it.
 [feel.data] 3
 ? feel.what feel.agrees=yes
-en    any  About {feel.what}: the data shows it too. Shall we try something? | You told me about {feel.what}. The data shows it too, so it's the car. Shall we try something against it?
+en    any  About {feel.what}: the data shows it too. Shall we try something? | You told me about {feel.what}. The data shows it too. Shall we try something against it?
 pt-BR any  Você falou de {feel.what}. Os dados mostram também. Testamos algo? | Você falou de {feel.what}. Os dados mostram também, não é impressão sua. Vamos testar algo contra isso?
 pt-PT any  Falaste de {feel.what}. Os dados também o mostram. Testamos algo? | Falaste de {feel.what}. Os dados também o mostram, não é impressão tua. Vamos testar algo contra isso?
 es    any  Hablaste de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Hablaste de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
@@ -611,6 +623,12 @@ pt-PT any  Preciso de algumas voltas antes. Ainda não sei como fazes essa curva
 es    any  Primero necesito algunas vueltas. Aún no sé cómo tomas esa curva.
 
 [trial.result] 1
+? trial.verdict=not-done
+en    any  You took it as usual every time, so there's nothing to compare yet.
+pt-BR any  Você fez como sempre todas as vezes, então ainda não tem o que comparar.
+pt-PT any  Fizeste como sempre todas as vezes, por isso ainda não há o que comparar.
+es-ES any  La tomaste como siempre cada vez, así que aún no hay nada que comparar.
+es-419 any  La tomaste como siempre cada vez, así que aún no hay nada que comparar.
 ? trial.verdict=early
 en    any  Too early to say. I need more passes.
 pt    any  É cedo para dizer. Preciso de mais passagens.

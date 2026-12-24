@@ -243,4 +243,49 @@ public sealed class GarageEveningTests
         Assert.Contains("best_lap_time\"", stage.Desk.Knows.Picture(stage.Race, rules).ToJson(), StringComparison.Ordinal);
         Assert.Contains("_time\"", LookUp("list_laps", """{"car":"me","count":10}"""), StringComparison.Ordinal);
     }
+
+    // ---- anything can happen ----
+
+    /// <summary>More of them for a long check: WSR_EVENINGS=500.</summary>
+    private static readonly int Evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 12;
+
+    [Fact]
+    public void Whatever_a_driver_does_the_evening_goes_on_and_nothing_is_said_twice_in_a_row()
+    {
+        var faults = new List<string>();
+        void Read(string line)
+        {
+            if (line.Contains(" error ", StringComparison.Ordinal) && line.Contains("director", StringComparison.Ordinal)) faults.Add(line);
+        }
+        Log.Written += Read;
+        try
+        {
+            for (var seed = 0; seed < Evenings; seed++)
+            {
+                var random = new Random(seed);
+                T One<T>(params T[] all) => all[random.Next(all.Length)];
+                var truth = One<Func<IReadOnlyDictionary<string, string>, CarTruth>>(WantsSoftBar, WantsLessWing, static _ => new CarTruth(0.2f, 0.5f), static _ => new CarTruth(0, 0, 0.03f, FeelingPhase.Entry), static _ => default);
+                var (language, sim, speaks, minutes) = (One("en", "pt-BR", "pt-PT", "es-ES", "es-419"), One(Sim.IRacing, Sim.LeMansUltimate), random.Next(3) > 0, One(15, 30, 45, 60, 90, 120, 200));
+                var stage = Garage(truth, language, sim, speaks);
+                var phases = Follow(stage);
+                var driver = new GarageDriver(stage)
+                {
+                    ByButtons = !speaks, Minutes = minutes, Offer = One("Quick.", "One, properly."), Origin = One("It's my own.", "I bought it.", "I can't tell."), Complaint = One("It pushes.", "The rear steps out."), IsBefore = One<bool?>(true, false, null),
+                    Wrong = 0.3f, Trouble = Enumerable.Range(1, 12).Where(_ => random.Next(4) == 0).ToDictionary(at => at, _ => One("slow lap", "forgets", "more")),
+                    Decisions = Enumerable.Range(1, 12).ToDictionary(at => at, _ => One("Yes.", "Yes.", "Keep it.", "Once more.", "Go back.")),
+                };
+                driver.Evening(minutes + 100);
+                var what = $"evening {seed}: {language} {sim} {(speaks ? "words" : "buttons")} {minutes} minutes\n{driver.Talk}";
+                Assert.True(driver.Calls.LastOrDefault() is "test.done" or "setup.later" or "setup.none" or "setup.no-time", what);
+                Assert.DoesNotContain(FactsBeforeTheFeeling(stage, phases), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
+                foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1)))
+                    Assert.False(before.Text == now.Text && now.From - before.Until < 60, $"\"{now.Text}\" twice\n{what}");
+            }
+        }
+        finally
+        {
+            Log.Written -= Read;
+        }
+        Assert.Empty(faults);
+    }
 }

@@ -98,6 +98,8 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
 {
     /// <summary>A complete setup is driven or comes next, and no change of the first one.</summary>
     public bool IsWhole { get; init; }
+    /// <summary>What is asked for now was driven before in this test, and is not the first setup.</summary>
+    public bool IsAgain { get; init; }
     /// <summary>The first setup again, after something new.</summary>
     public bool IsWayBack { get; init; }
     /// <summary>The part of the car that this run changes: says where it can be felt. Null when nothing is changed, and when it would tell something about a restricted setup.</summary>
@@ -161,7 +163,7 @@ public sealed record LabForAi
     public int Others { get; init; }
     /// <summary>For the shortest fair comparison: there, over to the other setup, and back.</summary>
     public int LeastMinutes { get; init; }
-    /// <summary>Ids of the settings in the order in which the manual of the car goes through them, where it is another one than ours.</summary>
+    /// <summary>The settings in the order in which the manual of the car goes through them, where it is another one than ours: "front heave spring".</summary>
     public IReadOnlyList<string> ManualOrder { get; init; } = [];
     /// <summary>What a corner is called, by the number it has everywhere in here.</summary>
     public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();

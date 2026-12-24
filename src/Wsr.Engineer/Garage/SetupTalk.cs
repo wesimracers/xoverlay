@@ -103,11 +103,15 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public override void Look(RaceState race)
     {
         var drives = race.Frame.Player.Driving;
-        if (drives && !double.IsNaN(_outSince)) (_outSince, _wentOutAt) = (double.NaN, race.Now);
+        if (drives && !double.IsNaN(_outSince))
+        {
+            (_outSince, _wentOutAt) = (double.NaN, race.Now);
+            // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
+            Close();
+        }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
-        // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
-        if (_asks != Asks.Nothing && (drives || race.Now - _askedAt > StaysOpen)) Close();
+        if (_asks != Asks.Nothing && race.Now - _askedAt > StaysOpen) Close();
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
         if (!drives && race.Now - _outSince > Settled) Begin(race);
@@ -246,7 +250,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (!Once(Told.ToDo) || test.StopChanging) return;
         if (test.IsWayBack) Say(("test.back", _hasAgreed ? Sheet().Word("agreed", "yes") : Sheet()));
         else if (test.IsWhole) Say("test.load");
-        else Say(("test.change", Sheet().ToDo(test.ToDo)));
+        else Say(("test.change", test.IsAgain ? Sheet().Word("again", "yes") : Sheet().ToDo(test.ToDo)));
     }
 
     private void TellReady(TestForAi test)

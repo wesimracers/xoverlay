@@ -52,7 +52,7 @@ internal sealed class GarageDriver(GarageStage stage)
             if (Listen() is { } call)
             {
                 React(call);
-                if (call is "test.done" or "setup.later") return this;
+                if (call is "test.done" or "setup.later" or "setup.no-time" or "setup.none") return this;
             }
             else stage.Live(0.5);
         }
@@ -168,6 +168,8 @@ internal sealed class GarageDriver(GarageStage stage)
 
     private void Drive()
     {
+        // In LMU he hears only on the track that everything is right.
+        if (stage.Drives) return;
         stage.Live(8 + (10 * _random.NextDouble()));
         Outs++;
         var trouble = Trouble.GetValueOrDefault(Outs, "");
@@ -226,9 +228,14 @@ internal sealed class GarageDriver(GarageStage stage)
         List<(string, string)> changes = [];
         foreach (var step in stage.Desk.Card.Steps.Where(step => step.Done != true))
         {
-            foreach (var path in GarageSetups.PathsOf(step.Text)) changes.Add((path, step.To.Replace("about ", "", StringComparison.Ordinal)));
+            // "Rear pushrod, until the ride height shows 51.8 mm": he turns it until the number is there.
+            const string until = ", until the ride height shows";
+            var isScrew = step.Text.EndsWith(until, StringComparison.Ordinal);
+            var name = isScrew ? step.Text[..^until.Length] : step.Text;
+            var paths = GarageSetups.PathsOf(name, stage.Values);
+            foreach (var path in paths) changes.Add((path, isScrew && !path.EndsWith("RideHeight", StringComparison.Ordinal) ? "-20.0 mm" : step.To.Replace("about ", "", StringComparison.Ordinal)));
             isBack |= step.Text.StartsWith("Load ", StringComparison.Ordinal);
-            if (GarageSetups.PathsOf(step.Text).Count == 0 && !step.Text.StartsWith("Load ", StringComparison.Ordinal)) Note($"(He does not find \"{step.Text}\" in the garage.)");
+            if (paths.Count == 0 && !step.Text.StartsWith("Load ", StringComparison.Ordinal)) Note($"(He does not find \"{step.Text}\" in the garage.)");
         }
         Note($"(He works off the list: {string.Join(", ", stage.Desk.Card.Steps.Select(step => $"{step.Text} {step.To}"))})");
         if (isBack) stage.Load(_first);

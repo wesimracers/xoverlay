@@ -9,7 +9,7 @@ namespace Wsr.Lab;
 /// <summary>Plays test evenings with a car whose best setup is planted and a driver who feels it, and prints everything that is said: to be read like a driver would hear it.</summary>
 internal static class GarageEvenings
 {
-    /// <param name="which">"quick", "buttons", "sure", "trouble", "lmu", "bought", "useless", "keeps"; "" = all.</param>
+    /// <param name="which">Name of one evening, see <see cref="All"/>; "" = all.</param>
     public static int Run(string which, string language)
     {
         foreach (var (name, about, play) in All(language))
@@ -30,6 +30,23 @@ internal static class GarageEvenings
         yield return ("lmu", "LMU shows a new setup only after he has left the garage.", () => Evening(language, Bar, Sim.LeMansUltimate, driver: stage => new GarageDriver(stage)));
         yield return ("bought", "A bought setup: nothing about it may be said.", () => Evening(language, Bar, driver: stage => new GarageDriver(stage) { Origin = "I bought it.", Minutes = 60 }));
         yield return ("useless", "Whatever he changes, it does not help: his line is the cause.", () => Evening(language, static _ => new CarTruth(0, 0.6f, Where: FeelingPhase.Exit), driver: stage => new GarageDriver(stage) { Minutes = 200 }, minutes: 260));
+        yield return ("prototype", "A GTP car, which hides the heights: the third springs and what goes with them.", () => Evening(language, static _ => new CarTruth(0.2f, 0.4f, Where: FeelingPhase.Middle), driver: stage => new GarageDriver(stage) { Minutes = 60 }, setup: GarageSetups.Prototype(), car: "acuraarx06gtp"));
+        yield return ("own", "His own setups against each other.", () => Scripted(language, SessionKind.Testing, stage =>
+        [
+            "wait 20", "Later.", "drive 4", "load bar 2", "drive 4", "load bar 4", "drive 2", "Compare my setups.", "I have an hour.", "It's my own.", "wait 15", "Yes.", "wait 40", "drive 5", "wait 60",
+        ]));
+        yield return ("corner", "A fixed setup: there is nothing to turn, but he can try two ways through a corner.", () => Scripted(language, SessionKind.Practice, stage =>
+        [
+            "wait 20", "What can I change on the car?", "drive 5", "It pushes in turn five.", "drive 1", "Let me try braking ten metres later in turn five.", "drive 12", "wait 60",
+        ], isFixed: true));
+        yield return ("practice", "Ordinary practice: he complains on the track and comes in.", () => Scripted(language, SessionKind.Practice, stage =>
+        [
+            "wait 20", "drive 3", "It's pushing on exit.", "drive 1", "wait 40", "Yes.", "Forty-five minutes.", "wait 15", "It's my own.", "wait 20", "Not today.", "wait 60",
+        ]));
+        yield return ("race", "In a race only the cockpit counts.", () => Scripted(language, SessionKind.Race, stage =>
+        [
+            "drive 3", "The rear is loose on entry.", "drive 1", "Did that help?", "drive 1", "Let's test the setup.", "drive 1",
+        ]));
         yield return ("keeps", "He likes the first change and keeps it, whatever the clock says.", () => Evening(language, Bar, driver: stage => new GarageDriver(stage) { Minutes = 90, Decisions = new() { [1] = "Keep it." } }, minutes: 120));
     }
 
@@ -47,9 +64,50 @@ internal static class GarageEvenings
         return new CarTruth(0.25f * away, 0.5f * away, Where: FeelingPhase.Exit);
     }
 
-    private static string Evening(string language, Func<IReadOnlyDictionary<string, string>, CarTruth> truth, Sim sim = Sim.IRacing, bool hears = true, Func<GarageStage, GarageDriver>? driver = null, double minutes = 90)
+    private static string Evening(string language, Func<IReadOnlyDictionary<string, string>, CarTruth> truth, Sim sim = Sim.IRacing, bool hears = true, Func<GarageStage, GarageDriver>? driver = null, double minutes = 90, Dictionary<string, string>? setup = null, string car = "bmwm4gt3")
     {
-        var stage = new GarageStage(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), hears: hears) { Truth = truth };
+        var stage = new GarageStage(setup ?? GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: car, cars: new CarLibrary(), hears: hears) { Truth = truth };
         return (driver?.Invoke(stage) ?? new GarageDriver(stage)).Evening(minutes).Talk;
+    }
+
+    /// <summary>He does what stands here, whatever he is told: "wait 20" seconds, "drive 4" laps, "load bar 2", and everything else he says.</summary>
+    private static string Scripted(string language, SessionKind kind, Func<GarageStage, string[]> script, bool isFixed = false)
+    {
+        var stage = new GarageStage(GarageSetups.Gt3(), kind: kind, set: settings => (settings.Engineer.Language, settings.Engineer.TalkLevel) = (language, TalkLevel.Talkative), car: "bmwm4gt3", cars: new CarLibrary(), isFixed: isFixed) { Truth = Bar };
+        var lines = new List<(double At, string Text)>();
+        foreach (var step in script(stage))
+        {
+            var words = step.Split(' ');
+            if (words[0] == "wait") stage.Live(double.Parse(words[1]));
+            else if (words[0] == "load") stage.Change(("Chassis/FrontBrakes/ArbBlades", words[2]));
+            else if (words[0] == "drive")
+            {
+                if (!stage.Drives)
+                {
+                    lines.Add((stage.Now, "(He goes out.)"));
+                    stage.GoOut();
+                }
+                var laps = 0;
+                stage.LapEnds = _ => laps++;
+                stage.Until(() => laps >= int.Parse(words[1]), 3000);
+                stage.LapEnds = null;
+                stage.Live(25);
+                lines.Add((stage.Now, $"(Laps: {string.Join(", ", stage.Laps.TakeLast(laps).Select(lap => $"{lap:0.0}"))})"));
+            }
+            else
+            {
+                if (words[0] is "Forty-five" or "I" && stage.Drives) stage.ComeIn();
+                lines.Add((stage.Now, $"Driver:   {step}"));
+                if (!stage.Tell(step)) lines.Add((stage.Now, "          (For a brain.)"));
+                stage.Live(12);
+            }
+            if (words[0] == "drive" && kind != SessionKind.Race && Array.IndexOf(script(stage), step) is var at && at + 1 < script(stage).Length && script(stage)[at + 1].StartsWith("wait", StringComparison.Ordinal))
+            {
+                lines.Add((stage.Now, "(He comes in.)"));
+                stage.ComeIn();
+            }
+        }
+        lines.AddRange(stage.Line.Heard.Select(heard => (heard.From, $"Engineer: {heard.Text}")));
+        return string.Join('\n', lines.OrderBy(line => line.At).Select(line => $"{(int)line.At / 60,3}:{(int)line.At % 60:00}  {line.Text}"));
     }
 }
