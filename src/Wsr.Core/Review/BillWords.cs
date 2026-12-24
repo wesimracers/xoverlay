@@ -19,6 +19,10 @@ public static class BillWords
     public static string Reason(RaceBill bill)
     {
         const float much = 0.25f, least = 1;
+        var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
+        var missed = Math.Max(unseen.MyCount, unseen.TheirCount);
+        // With the stops of one car among the laps nobody saw, every other line can mislead.
+        if (missed > bill.Laps * much) return $"The app saw only {bill.Laps - missed} of {bill.Laps} laps, too few to say what decided it.";
         var exact = bill.Lines.Where(line => !line.IsEstimate).ToList();
         var (lost, won) = (exact.MaxBy(line => line.Seconds), exact.MinBy(line => line.Seconds));
         var behind = bill.Gap > 0 || (bill.Gap == 0 && lost.Seconds >= -won.Seconds);
@@ -32,10 +36,11 @@ public static class BillWords
     /// <summary>What the comparison leaves out: laps that only one of the two has driven, and laps that nobody saw. Empty when there is nothing of that.</summary>
     public static string Reach(RaceBill bill, int myLaps)
     {
-        var sentences = new List<string>(3);
+        var sentences = new List<string>(2);
         var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
-        if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
-        if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Count(myLaps - bill.Laps, "more lap")}.");
+        if (bill.TheirLaps > bill.Laps && myLaps > bill.Laps) sentences.Add($"After lap {bill.Laps} the app has not seen both of you at the line.");
+        else if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
+        else if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Count(myLaps - bill.Laps, "more lap")}.");
         if (unseen.MyCount + unseen.TheirCount > 0) sentences.Add("The app has not seen every lap. What was lost or won there has a line of its own.");
         return string.Join(' ', sentences);
     }
@@ -79,7 +84,8 @@ public static class BillWords
         Span<char> buffer = stackalloc char[16];
         return line.Part switch
         {
-            BillPart.Pace => Format.LapTime(buffer, seconds, 1).ToString(),
+            // Two cars that are nearly the same must not look the same.
+            BillPart.Pace => Format.LapTime(buffer, seconds, MathF.Abs(line.Mine - line.Theirs) < 0.1f ? 2 : 1).ToString(),
             _ when count == 0 => "none",
             BillPart.PitLane => $"{Count(count, "visit")}, {Seconds(seconds)}",
             _ => $"{Count(count, "lap")}, {Seconds(seconds)}",
@@ -105,9 +111,14 @@ public static class BillWords
     private static string Amount(BillLine line, int laps) => line.Part switch
     {
         BillPart.Pace => MathF.Abs(line.Seconds / laps) is var each && each < 0.095f ? $"{each:F2} s on every normal lap" : $"{each:F1} s on every normal lap",
-        BillPart.SlowLaps or BillPart.PitLane => $"{Seconds(line.Seconds)}, {line.MyCount} of yours against {line.TheirCount}",
+        BillPart.SlowLaps => $"{Seconds(line.Seconds)}, {Against(line, "lap")}",
+        BillPart.PitLane => $"{Seconds(line.Seconds)}, {Against(line, "visit")}",
         _ => Seconds(line.Seconds),
     };
+
+    /// <summary>"4 visits against 3", "1 lap against none", "3 visits each".</summary>
+    private static string Against(BillLine line, string what) =>
+        line.MyCount == line.TheirCount ? $"{Count(line.MyCount, what)} each" : line.MyCount == 0 ? $"none against {Count(line.TheirCount, what)}" : $"{Count(line.MyCount, what)} against {(line.TheirCount == 0 ? "none" : $"{line.TheirCount}")}";
 
     private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 }
