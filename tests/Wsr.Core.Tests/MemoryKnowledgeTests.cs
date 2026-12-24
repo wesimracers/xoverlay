@@ -118,6 +118,21 @@ public sealed class MemoryKnowledgeTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_that_cannot_be_read_to_the_end_costs_nothing_that_was_learned()
+    {
+        if (OperatingSystem.IsWindows()) return;                // a link needs special rights there
+        Write(Pace, "{ \"Laps\": [42], \"Spots\": [] }");
+        Write(Pace with { Car = "gt3" }, "{ \"Laps\": [1.5], \"Spots\": [], \"Format\": 9 }");
+        Directory.CreateSymbolicLink(Path.Combine(_folder, "circle"), _folder);
+        var store = Open();
+        Assert.Equal(42, store.Load(Pace, LearnedJson.Default.Learned)?.Laps[0]);
+        store.Save(Pace with { Car = "gt3" }, new Learned([7], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        Assert.Contains("\"Format\": 9", File.ReadAllText(Path.Combine(_folder, "iracing", Pace.Track, "gt3", "pace.json")), StringComparison.Ordinal);
+        Directory.Delete(Path.Combine(_folder, "circle"));
+    }
+
+    [Fact]
     public void Erasing_takes_a_track_a_car_or_everything_and_nothing_else()
     {
         KnowledgeKey[] keys =

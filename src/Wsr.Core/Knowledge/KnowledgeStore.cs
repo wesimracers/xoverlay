@@ -170,11 +170,10 @@ public sealed class KnowledgeStore : IKnowledge
         }
     }
 
-    private void ReadAll()
+    private void ReadAll() => TryTo("reading knowledge", () =>
     {
-        TryTo("reading knowledge", () =>
+        if (Directory.Exists(_folder))
         {
-            if (!Directory.Exists(_folder)) return;
             var files = new DirectoryInfo(_folder).EnumerateFiles("*" + Ending, SearchOption.AllDirectories).Where(file => PathIn(file.FullName).Split('/').Length == 4).OrderByDescending(file => file.LastWriteTimeUtc).ToList();
             foreach (var file in files.Skip(MostFiles))
             {
@@ -183,9 +182,10 @@ public sealed class KnowledgeStore : IKnowledge
             }
             foreach (var file in files.Take(MostFiles)) Find(PathIn(file.FullName));
             if (LeftAlone > 0) Log.Warn($"knowledge: {LeftAlone} files could not be read, they are left alone");
-        });
+        }
+        // Not after an error: then every document is looked for on the disk when somebody asks for it, so that nothing is taken for missing and overwritten.
         _read = true;
-    }
+    });
 
     /// <summary>One complete JSON object, whatever is in it.</summary>
     private static bool IsWhole(byte[] json)

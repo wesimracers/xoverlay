@@ -60,7 +60,7 @@ internal sealed class SessionNotes
         if (race.Me >= 0) _me = race.Me;
         if (frame.Player.Driving) _driven += Math.Clamp(race.Now - _last, 0, 1);
         _last = race.Now;
-        SessionIndex = frame.SessionIndex;
+        if (frame.SessionIndex >= 0) SessionIndex = frame.SessionIndex;
         if (frame.Player.Incidents >= 0) _incidents = frame.Player.Incidents;
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.IncidentPoints && _me >= 0) NoteWhoWasNear(race, happened.Other);

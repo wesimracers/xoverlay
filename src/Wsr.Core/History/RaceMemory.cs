@@ -239,7 +239,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
             {
                 Directory.CreateDirectory(folder);
                 File.WriteAllText(Path.Combine(folder, "report.txt"), ReportText.Write(what, facts, shown, info));
-                foreach (var old in Directory.EnumerateDirectories(Reports).OrderDescending(StringComparer.Ordinal).Skip(MostReports)) Directory.Delete(old, recursive: true);
                 done(folder);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -247,6 +246,10 @@ public sealed class RaceMemory : IPastRaces, IDisposable
                 Log.Error("saving a report", error);
                 done(null);
             }
+        });
+        _worker.Run(() =>
+        {
+            foreach (var old in Directory.EnumerateDirectories(Reports).OrderDescending(StringComparer.Ordinal).Skip(MostReports)) Directory.Delete(old, recursive: true);
         });
     }
 
