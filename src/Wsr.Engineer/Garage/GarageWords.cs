@@ -25,6 +25,8 @@ internal enum Says : ulong
     /// <summary>He wants to know something: that is for a brain, when there is one.</summary>
     Question = 0x8000_0000_0000,
     Not = 0x1_0000_0000_0000, Little = 0x2_0000_0000_0000, Much = 0x4_0000_0000_0000,
+    /// <summary>Only an answer to "what bothers you most?". Anywhere else it is a car ahead or behind.</summary>
+    Front = 0x8_0000_0000_0000, Rear = 0x10_0000_0000_0000,
 }
 
 /// <summary>
@@ -111,6 +113,7 @@ public sealed record GarageWords
             if (complaint == Feeling.Good && found != Feeling.Good) (complaint, denies) = (found, (here & (Says.Not | Says.No)) != 0);
             if (where == FeelingPhase.Everywhere) where = phase;
         }
+        if (said.AsSpan().TrimEnd() is [.., '?']) has |= Says.Question;
         // A complaint about braking says where by itself.
         if (where == FeelingPhase.Braking && complaint is Feeling.UnstableBraking or Feeling.LocksFront or Feeling.LocksRear) where = FeelingPhase.Everywhere;
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };

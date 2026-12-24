@@ -378,18 +378,27 @@ garage.worse = worse | not as good | not better | i hate it | i do not like it |
 garage.unsure = not sure | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | something else
 garage.nothing = nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
   | well balanced | nicely balanced | balance is good
-garage.understeer = understeer~ | under steer~ | push | pushes | pushing | plow~ | plough~ | tight | will not turn | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | no front | front slides | front goes | front is going | front gives up | front lets go | front washes | lacks front | lack of front | no bite | front will not bite | will not rotate | does not rotate | not enough rotation | front grip is missing
-  | front is sliding | front end slides | front gives up | front lets go | front goes | front is gone | lacks front | no front end | no grip * front | front $ | front end $
-garage.oversteer = oversteer~ | at the back | at the rear | over steer~ | loose | rear steps out | rear slides | rear is sliding | rear end slides | back steps out | tail happy | tail | rear comes round | rear comes around | back comes round | back comes around | back end | slides | sliding | rear goes | rear is going | rear lets go | rear gives up | rear breaks away | rear kicks out | kicks out | back end goes | swaps ends | spins round | spins around | rotates too much | too much rotation | no rear grip | lack of rear grip | lacks rear grip | rear is gone | rear moves
-  | rear is loose | rear gives up | rear lets go | no rear grip | no grip * rear | no grip * back | rear $ | rear end $ | back $ | spins * out | spinning
-garage.snappy = snap~ | nervous | twitchy | edgy | knife edge | unpredictable | sudden~ | bites
+garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | no front | front slides
+  | front goes | front is going | front gives up | front lets go | front washes | lacks front | lack of front | no bite | front will not bite | will not rotate | does not rotate | not enough rotation | front grip is missing
+  | front is sliding | front end slides | front is gone | no front end | no grip * front | it push | it pushing | car push~ | car is pushing | it is pushing | front push~ | front is pushing | she is pushing | still pushes
+  | pushing on exit | pushing on entry | pushing on the way | pushing in the middle | pushing mid~ | pushing everywhere | of push | much push | more push | some push | corner push | exit push | entry push | car is tight
+  | car feels tight | tight on exit | tight on entry | tight in the middle | tight off | tight in turn | it is tight in | it is tight on | too tight in | too tight on | pushes
+garage.oversteer = oversteer~ | over steer~ | loose | rear steps out | rear slides | rear is sliding | rear end slides | back steps out | tail happy | rear comes round | rear comes around | back comes round | back comes around
+  | slides | sliding | rear goes | rear is going | rear lets go | rear gives up | rear breaks away | rear kicks out | kicks out | back end goes | swaps ends | spins round | spins around | rotates too much | too much rotation
+  | no rear grip | lack of rear grip | lacks rear grip | rear is gone | rear moves | rear is loose | no grip * rear | no grip * back | tail steps | tail slides | tail comes | tail goes | tail is out | tail wags | back end steps
+  | back end slides | back end is loose | back end comes | car spins | it spins | spins on me | spinning on me
+garage.front = front | front end | front axle | nose
+garage.rear = at the back | at the rear | rear | rear end | rear axle | back | back end
+garage.snappy = snap~ | twitchy | edgy | knife edge | unpredictable | car * nervous | it is nervous | rear * nervous | feels nervous | nervous rear | nervous car | too nervous | sudden snap~ | sudden slide~ | suddenly snaps
+  | suddenly steps | suddenly slides | suddenly goes | it bites | bites me | without any warning | nervous on | nervous in | nervous under | nervous over
 garage.slow = lazy | sluggish | numb | slow to react | slow to respond | slow to turn | does not respond | does not react | unresponsive
 garage.unstable = unstable | not stable | moves around * brak~ | moving around * brak~ | brak~ * moves around | wobbl~ * brak~ | brak~ * wobbl~ | instability
 garage.locks-front = front locks | front is locking | fronts lock | fronts are locking | lock~ the front~ | lock~ up the front~ | lock~ * front~ | front lock~ | front wheel~ lock~
 garage.locks-rear = rear locks | rear is locking | rears lock | rears are locking | lock~ the rear~ | lock~ up the rear~ | lock~ * rear~ | rear lock~ | rear wheel~ lock~
-garage.traction = no traction | wheelspin | wheel spin | spin~ the rear~ | lights up the rear~ | no drive | can not put the power down | lacks traction | traction is bad | bad traction | poor traction | not enough traction | spins up | spinning up
-garage.bottoms = bottom~ | scrap~ | hits the ground | hitting the ground | touch~ the ground | hits the floor | grounding
-garage.bouncy = bounc~ | porpois~ | skips over | jumps | jumping | hops | hopping | skipping
+garage.traction = no traction | wheelspin | wheel spin | spin~ the rear~ | lights up the rear~ | can not put the power down | lacks traction | traction is bad | bad traction | poor traction | not enough traction | spins up
+  | spinning up | no drive out | no drive off | no drive on | no drive $
+garage.bottoms = hits the ground | hitting the ground | touch~ the ground | hits the floor | grounding | bottoms | bottoming | bottomed | bottom out | scrape | scrapes | scraping
+garage.bouncy = bounc~ | porpois~ | skips over | hops | hopping | skipping | it jumps | car jumps | jumps over | jumping over | jumps on the | jumping on the | car is jumping | it is jumping
 garage.braking = brak~ | on the brakes | under braking
 garage.entry = entry | turn in $ | on turn in | at turn in | during turn in | under turn in | when i turn in | turning in | corner entry | on the way in | trail~ | when i turn | lift off | lifting off | off the throttle | off throttle | off the gas
 garage.middle = middle | mid corner | mid | apex | apexes | centre | center | steady throttle

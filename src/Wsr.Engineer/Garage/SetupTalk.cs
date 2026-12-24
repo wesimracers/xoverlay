@@ -79,6 +79,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>One press of "yes" is an answer now.</summary>
     public bool WantsYes => _asks is Asks.Offer or Asks.Something or Asks.Time || _test is { Phase: TestPhase.Choose or TestPhase.Load };
 
+    /// <summary>He has asked something, and what the driver says now is most likely the answer.</summary>
+    public bool Expects => _asks != Asks.Nothing || _test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load };
+
     /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before.</summary>
     public bool KeepsTimesBack => _test is { Phase: TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
 

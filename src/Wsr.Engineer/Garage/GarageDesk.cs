@@ -68,6 +68,9 @@ public sealed class GarageDesk
 
     internal bool WantsYes => _setup.WantsYes;
 
+    /// <summary>He has asked something: then even "the rear" is an answer, and not a question about the car behind.</summary>
+    internal bool Expects(RaceState race) => _setup.Expects || _race.IsAsking(race);
+
     /// <summary>First he feels, then he hears times: nothing about them by itself, and in a run with a new setup not when he asks either.</summary>
     internal bool KeepsTimesBack => _setup.KeepsTimesBack;
     internal bool FeelsFirst => _setup.FeelsFirst;

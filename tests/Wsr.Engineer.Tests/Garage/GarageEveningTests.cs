@@ -169,6 +169,28 @@ public sealed class GarageEveningTests
         Assert.Equal("setup.time", stage.Said.Last());
     }
 
+    [Theory]
+    [InlineData("en", "Gap behind?", "It's the rear.")]
+    [InlineData("pt-BR", "E atrás?", "A traseira.")]
+    [InlineData("pt-PT", "Diferença para o de trás?", "Atrás.")]
+    [InlineData("es-ES", "¿Y el de detrás?", "Detrás.")]
+    [InlineData("es-419", "¿A cuánto está el de atrás?", "La cola.")]
+    public void The_rear_is_an_answer_when_he_was_asked_and_else_the_car_behind(string language, string question, string answer)
+    {
+        var stage = Garage(WantsSoftBar, language);
+        stage.Until(() => stage.Said.Contains("setup.open"), 60);
+        stage.Live(4);
+        Assert.True(stage.Tell(question));
+        stage.Live(6);
+        Assert.Equal("answer.gap-behind", stage.Said.Last());
+        stage.Tell("45");
+        stage.Until(() => stage.Said.Last() == "setup.complaint", 10);
+        stage.Live(5);
+        Assert.True(stage.Tell(answer));
+        stage.Live(6);
+        Assert.Equal("test.when", stage.Said.Last());
+    }
+
     // ---- a bought setup ----
 
     /// <summary>Everything a brain could get to see in this moment.</summary>

@@ -397,18 +397,25 @@ garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nad
 garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado
 garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~
 garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien
-garage.understeer = subvira~ | empuja~ | rigido | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | no quiere girar | no entra | se abre | me abre | se va largo | me voy largo | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | desliza~ de delante | desliza~ de adelante | desliza~ de morro | no agarra delante | no agarra adelante | no apunta | sin tren delantero
-  | trompa $ | morro $ | delante $ | adelante $ | frente $ | delantero $ | delantera $ | es el morro | es la trompa | pierde el morro | pierde la trompa | se me va el morro | se me va la trompa
-garage.oversteer = sobrevira~ | suelto | suelta | se va de cola | se va de atras | se va de detras | se va de culo | va de cola | de cola | colea~ | derrapa~ | se cruza | cruza~ | se me va de atras | se va la trasera | se va la cola | se me va la cola | se me va la trasera | cola $ | culo $ | atras $ | detras $ | trasera $ | trasero $ | pierde la cola | cola se va | trasera se va | trasero se va | cola se me va | trasera se me va | trasera se escapa | cola se escapa | se escapa la trasera | se escapa la cola | trasera desliza~ | cola desliza~ | desliza~ de atras | desliza~ de detras | desliza~ de cola | trompe~ | trompo | trompos | gira demasiado | trasera se mueve | cola se mueve
-  | pierde la trasera | trompea~ | hace trompos
-garage.snappy = nervioso | nerviosa | latigazo~ | brusco | brusca | de golpe | de repente | impredecible | traicionero | traicionera
-garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | pesado
+garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | no quiere girar | se va largo | me voy largo
+  | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | desliza~ de delante | desliza~ de adelante
+  | desliza~ de morro | no agarra delante | no agarra adelante | no apunta | sin tren delantero | pierde el morro | pierde la trompa | coche empuja | auto empuja | coche * empujando | auto * empujando | empuja de | coche no entra
+  | auto no entra | no entra en la curva | no entra en curva | no quiere entrar en | coche se abre | auto se abre | se me abre
+garage.oversteer = sobrevira~ | suelto | suelta | se va de cola | se va de atras | se va de detras | se va de culo | va de cola | de cola | colea~ | derrapa~ | se me va de atras | se va la trasera | se va la cola
+  | se me va la cola | se me va la trasera | pierde la cola | cola se va | trasera se va | trasero se va | cola se me va | trasera se me va | trasera se escapa | cola se escapa | se escapa la trasera | se escapa la cola
+  | trasera desliza~ | cola desliza~ | desliza~ de atras | desliza~ de detras | desliza~ de cola | gira demasiado | trasera se mueve | cola se mueve | pierde la trasera | trompea~ | hace trompos | se me cruza | coche se cruza
+  | auto se cruza | se cruza el coche | se cruza el auto | se cruza de atras | se cruza en la
+garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | tren delantero
+garage.rear = cola | culo | atras | detras | trasera | trasero | tren trasero
+garage.snappy = latigazo~ | brusco | brusca | impredecible | traicionero | traicionera | coche * nervioso | auto * nervioso | trasera * nerviosa | cola * nerviosa | demasiado nervioso | se va de golpe | se va de repente
+  | de golpe se va | de repente se va | se suelta de golpe | se suelta de repente | sin avisar | nervioso en | nervioso al | nerviosa en | nerviosa al
+garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | coche * pesado | auto * pesado
 garage.unstable = inestable | se mueve * fren~ | se menea * fren~ | baila~ * fren~ | inestabilidad
 garage.locks-front = bloque~ delante | bloque~ adelante | bloque~ las de delante | bloque~ las de adelante | bloque~ las delanteras | bloque~ las ruedas delanteras | bloque~ la delantera | clava~ las delanteras | delanteras se bloque~ | bloque~ de delante
 garage.locks-rear = bloque~ detras | bloque~ atras | bloque~ las traseras | bloque~ las de atras | bloque~ las de detras | bloque~ las ruedas traseras | bloque~ la trasera | clava~ las traseras | traseras se bloque~
 garage.traction = no tracciona | sin traccion | falta traccion | patina~ | no tiene traccion | falta de traccion | poca traccion | pierde traccion | perdiendo traccion
-garage.bottoms = toca el suelo | toca el piso | tocando el suelo | tocando el piso | roza~ | pega abajo | golpea el suelo | raspa~ | toca fondo | toca abajo
-garage.bouncy = rebota~ | salta~ | bota~ | brinca~
+garage.bottoms = toca el suelo | toca el piso | tocando el suelo | tocando el piso | pega abajo | golpea el suelo | raspa~ | toca fondo | toca abajo | roza el suelo | roza el piso | rozando el suelo | rozando el piso | roza abajo
+garage.bouncy = rebota~ | brinca~ | coche * salta~ | auto * salta~ | saltando | salta en los | salta en las | coche * bota~ | auto * bota~
 garage.braking = fren~
 garage.entry = entrada | entradas | al girar | al entrar | cuando giro | entrando | cuando entro | al soltar el gas | al levantar | cuando suelto el gas | sin gas
 garage.middle = mitad | medio | vertice | apice | mitad de curva | en el medio | en medio

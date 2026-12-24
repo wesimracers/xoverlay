@@ -149,6 +149,8 @@ internal sealed partial class SetupTalk
     /// <summary>To a question of the plan.</summary>
     private bool Answer(GarageWords words, RaceState race)
     {
+        // "What bothers you most: the front, the rear?" "The rear."
+        if (_asks == Asks.Complaint && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear)) words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
         var isMore = Fill(words, race);
         var no = words.Any(Says.No);
         switch (_asks)

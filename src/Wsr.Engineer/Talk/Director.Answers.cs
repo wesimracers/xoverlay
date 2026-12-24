@@ -99,8 +99,9 @@ public sealed partial class Director
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
         Listen(race);
-        // "Better, the same or worse?" In the garage his words belong to the talk about the car first.
-        if (heard.Car is { } words && _desk?.Take(words, race, CanThink) == true)
+        // "Better, the same or worse?" In the garage his words belong to the talk about the car first. What is a clear question or order goes its ordinary way, unless he was asked something.
+        var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
+        if (heard.Car is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;
