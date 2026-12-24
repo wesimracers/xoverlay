@@ -10,9 +10,9 @@ public struct StandingRow
     /// <summary>From 1. When the game has no class positions yet: ordered by laps and distance.</summary>
     public int ClassPosition;
     public int Position;
-    /// <summary>Seconds behind the class leader, NaN when unknown. Outside of races: how much slower the best lap is.</summary>
+    /// <summary>Seconds behind <see cref="ClassTable.Leader"/>, NaN when unknown. Outside of races: how much slower the best lap is.</summary>
     public float GapToLeader;
-    /// <summary>Seconds behind the car one place ahead in class, NaN for the leader.</summary>
+    /// <summary>Seconds behind the car one place ahead in class, NaN for the first one, and when that car has fallen behind in the pits and the game has not said so yet.</summary>
     public float Interval;
     /// <summary>Whole laps behind the class leader, and behind the car one place ahead. When above 0, show laps instead of seconds.</summary>
     public int LapsDown, IntervalLaps;
@@ -31,8 +31,10 @@ public sealed class ClassTable
     public int Count { get; internal set; }
     /// <summary>Strength of field from the iRatings, as iRacing works it out: weak drivers count more than strong ones. -1 when unknown.</summary>
     public int StrengthOfField { get; internal set; } = -1;
-    /// <summary>Leader first.</summary>
+    /// <summary>In the order of the game.</summary>
     public ReadOnlySpan<StandingRow> Rows => Buffer.AsSpan(0, Count);
+    /// <summary>The car all gaps are counted from, -1 without one: the first one, or who has really taken over while that one was in the pits. iRacing changes places only at the line, up to a lap later.</summary>
+    public int Leader { get; internal set; } = -1;
 
     /// <summary>Higher = faster; the reference lap decides when the game gives no speeds.</summary>
     internal int Speed;
@@ -183,6 +185,7 @@ public sealed class StandingsBoard : RaceModule
     {
         var rows = table.Buffer.AsSpan(0, table.Count);
         var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
+        var leader = table.Leader = rows.Length == 0 ? -1 : racing ? LeaderOf(rows) : rows[0].Car;
         for (var i = 0; i < rows.Length; i++)
         {
             ref var row = ref rows[i];
@@ -190,16 +193,22 @@ public sealed class StandingsBoard : RaceModule
             (row.ClassPosition, row.Position) = (sample.ClassPosition > 0 ? sample.ClassPosition : i + 1, sample.Position);
             (row.GapToLeader, row.Interval) = (float.NaN, float.NaN);
             if (racing) PlacesOf(ref row, sample);
+            if (racing && row.Car != leader) (row.LapsDown, row.GapToLeader) = (LapsBetween(row.Car, leader), Behind(row.Car, leader));
             if (i == 0) continue;
-            var (leader, ahead) = (rows[0].Car, rows[i - 1].Car);
-            if (racing)
-            {
-                row.LapsDown = LapsBetween(row.Car, leader);
-                (row.GapToLeader, row.Interval) = (Behind(row.Car, leader, isReference: true), Behind(row.Car, ahead));
-                row.IntervalLaps = (int)(row.Interval / LapOf(row.Car));
-            }
+            var ahead = rows[i - 1].Car;
+            if (racing) row.Interval = Behind(row.Car, ahead);
             else if (!Race.Session.IsRace) (row.GapToLeader, row.Interval) = (BestOf(row.Car) - BestOf(leader), BestOf(row.Car) - BestOf(ahead));
+            if (racing) row.IntervalLaps = (int)(row.Interval / LapOf(row.Car));
         }
+    }
+
+    private int LeaderOf(ReadOnlySpan<StandingRow> rows)
+    {
+        var leader = rows[0].Car;
+        if (!HasStopped(leader, _cars[leader].Newest)) return leader;
+        foreach (ref readonly var row in rows)
+            if (_cars[row.Car].Distance > _cars[leader].Distance) leader = row.Car;
+        return leader;
     }
 
     /// <summary>Places since the start, and news of every place that has lasted two seconds.</summary>
@@ -258,17 +267,16 @@ public sealed class StandingsBoard : RaceModule
 
     private ref (float Behind, double At) AtLine(int car, int lap) => ref _atLine[(car * KeptLaps) + (lap % KeptLaps)];
 
-    /// <summary>It has been in the pits since it was at the line on this lap.</summary>
-    private bool HasStopped(int car, int lap) => Race.Pits[car].Visiting || Race.Pits[car].LeftAt > AtLine(car, lap).At;
+    /// <summary>It is in the pits or has been there since it was at the line on this lap.</summary>
+    private bool HasStopped(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && pits.LeftAt > AtLine(car, lap).At));
 
     /// <summary>Seconds a car is behind another one of its class in the race, whole laps included. NaN when unknown, and when it is in front by now.</summary>
-    /// <param name="isReference">The other one is the leader: his stop changes nothing for the others before the game gives his place away, or all their gaps would run down at once.</param>
-    private float Behind(int car, int ahead, bool isReference = false)
+    private float Behind(int car, int ahead)
     {
         ref readonly var mine = ref _cars[car];
         ref readonly var theirs = ref _cars[ahead];
         var lap = Math.Min(mine.Newest, theirs.Newest);
-        if (lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasStopped(car, lap) && (isReference || !HasStopped(ahead, lap)))
+        if (lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasStopped(car, lap) && !HasStopped(ahead, lap))
         {
             var gap = AtLine(car, lap).Behind - AtLine(ahead, lap).Behind;
             if (gap > 0.05f) return gap;

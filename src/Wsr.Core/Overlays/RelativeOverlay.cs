@@ -126,12 +126,12 @@ public sealed class RelativeOverlay : Overlay
     {
         Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
         var (laps, seconds) = (row.LapsApart, row.Interval);
-        if (race.SameClass(row.Car, race.Me) && race.Standings.TryRow(row.Car, out var theirs) && race.Standings.TryRow(race.Me, out var mine))
-            (laps, seconds) = (mine.LapsDown - theirs.LapsDown, Behind(mine) - Behind(theirs));
+        if (race.SameClass(row.Car, race.Me) && race.Standings is { Mine: { } table } standings && standings.TryRow(row.Car, out var theirs) && standings.TryRow(race.Me, out var mine))
+            (laps, seconds) = (mine.LapsDown - theirs.LapsDown, Behind(table, mine) - Behind(table, theirs));
         var text = laps == 0 ? Format.Signed(buffer, seconds) : TableParts.Join(buffer, Format.Signed(number, laps, 0), "L");
         list.Text(cell, text, style.Value, laps == 0 && float.IsNaN(seconds) ? style.Theme.Off : style.Theme.Text, TextAlign.Right);
     }
 
     /// <summary>The leader himself has no gap to the leader.</summary>
-    private static float Behind(in StandingRow row) => row.ClassPosition == 1 ? 0 : row.GapToLeader;
+    private static float Behind(ClassTable table, in StandingRow row) => row.Car == table.Leader ? 0 : row.GapToLeader;
 }

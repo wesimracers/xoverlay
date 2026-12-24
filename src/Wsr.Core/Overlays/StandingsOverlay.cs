@@ -282,7 +282,7 @@ public sealed class StandingsOverlay : Overlay
                     var (up, size) = (_moved[row.Car].Up, 3 * style.Unit);
                     list.Shape(new Box(cell.X - (style.Unit / 2), cell.Y + ((cell.Height - size) / 2), size, size), up ? Shapes.TriangleUp : Shapes.TriangleDown, up ? theme.Gain : theme.Loss);
                     break;
-                case "gap" when index == 0: LeadersLap(list, style, cell, race, row.Car, mine ? theme.LabelOnMine : theme.Label); break;
+                case "gap" when row.Car == table.Leader: LeadersLap(list, style, cell, race, row.Car, mine ? theme.LabelOnMine : theme.Label); break;
                 case "gap": Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, mine ? theme.Key : theme.Text, style.Value); break;
                 case "interval" when index == 0: break;
                 case "interval":

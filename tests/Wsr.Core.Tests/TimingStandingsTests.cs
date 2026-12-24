@@ -242,6 +242,36 @@ public sealed class TimingStandingsTests
         Assert.Equal(before, Row(stage, 2).GapToLeader, 0.05);
     }
 
+    /// <summary>The game lists him first for up to another lap. Everybody else already races against the one who leads by now, and no gap jumps when that one takes over.</summary>
+    [Fact]
+    public void When_the_leader_stops_all_gaps_are_counted_from_the_one_who_is_in_front_now()
+    {
+        var stage = LapsStage.Started(4);
+        stage.Cars[1].Distance = stage.Cars[0].Distance - (6 / 60.0);
+        stage.Cars[2].Distance = stage.Cars[0].Distance - (9 / 60.0);
+        stage.Cars[3].Distance = stage.Cars[0].Distance - (20 / 60.0);
+        var scoring = new Scoring(stage);
+        stage.Run(200, scoring.Step);
+        var table = stage.Race.Standings.Mine!;
+        Assert.Equal(0, table.Leader);
+        Assert.Equal([9, 20], Gaps(2, 3), Near(0.05f));
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Stands) = (TrackSpot.PitStall, true, true);
+        var (last, largest) = (20f, 0f);
+        stage.Run(15, () =>
+        {
+            scoring.Step();
+            (largest, last) = (Math.Max(largest, Math.Abs(Gaps(3)[0] - last)), Gaps(3)[0]);
+        });
+        Assert.True(largest < 0.4, $"The gap jumped by {largest:F1} s.");
+        Assert.Equal([0, 1, 2, 3], Order(table));
+        Assert.Equal(1, table.Leader);
+        Assert.Equal([3, 14, 9], Gaps(2, 3, 0), Near(0.15f));
+        Assert.True(float.IsNaN(Gaps(1)[0]) && float.IsNaN(Row(stage, 1).Interval));
+
+        float[] Gaps(params int[] cars) => [.. cars.Select(car => Row(stage, car).GapToLeader)];
+        static EqualityComparer<float> Near(float by) => EqualityComparer<float>.Create((a, b) => MathF.Abs(a - b) <= by);
+    }
+
     [Fact]
     public void A_new_place_is_told_once_and_only_when_it_lasts()
     {
