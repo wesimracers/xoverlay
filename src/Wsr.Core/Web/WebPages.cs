@@ -9,12 +9,14 @@ using Wsr.Core.Settings;
 namespace Wsr.Core.Web;
 
 /// <summary>
-/// The pages of the app: garage cover and overlays for OBS on this PC, the pit wall for a phone at home. They only look.
-/// The race thread draws, and only what an open page shows; the network does the rest.
+/// The pages of the app: garage cover and overlays for OBS on this PC, the pit wall and the sign on the door for phones at
+/// home. They only look. The race thread draws, and only what an open page shows; the network does the rest.
 /// </summary>
 public sealed class WebPages
 {
     private const double ExampleSeconds = 600, TestSeconds = 10;
+    /// <summary>The sign asks every ten seconds. Whoever is silent for so long is gone.</summary>
+    private const double SignIsGone = 25;
     private const string Live = "live";
 
     /// <summary>Lets OBS open a page that it has seen before while this app is not running yet. The page then waits for us, and the garage stays covered.</summary>
@@ -28,8 +30,8 @@ public sealed class WebPages
     private static readonly LocalAnswer OldPage = LocalAnswer.Text("""{"show":true,"show_label":true,"label":"Refresh this source in OBS","bg":"#0E1116","fg":"#F2F4F7"}""", "application/json; charset=utf-8");
 
     private static readonly LocalAnswer Closed = LocalAnswer.Text("""
-        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>wesimracers</title>
-        <body style="background:#0E1116;color:#C6CDD8;font:18px sans-serif;text-align:center;padding:20vh 8vw">This address is not valid any more. Scan the code in wesimracers again.</body></html>
+        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="30"><title>wesimracers</title>
+        <body style="background:#0E1116;color:#C6CDD8;font:18px sans-serif;text-align:center;padding:20vh 8vw">This page is switched off, or it has a new address. If it stays away, scan the code in wesimracers again.</body></html>
         """, status: 404);
 
     private readonly OverlayContext _driver;
@@ -37,11 +39,14 @@ public sealed class WebPages
     private readonly Func<double> _clock;
     private readonly Func<bool> _gameRuns;
     private readonly Action _step;
-    private readonly WebPage _garagePage = new("garage.html"), _overlayPage = new("overlays.html");
+    private readonly WebPage _garagePage = new("garage.html"), _overlayPage = new("overlays.html"), _doorPage = new("door.html");
     private readonly WebOutput _viewers, _phone;
     private readonly List<WebReader> _garage = [];
     private readonly GarageGuard _guard = new();
+    private readonly DoorSign _door = new();
     private volatile StreamSettings _settings = new();
+    private volatile string _doorSays = "";
+    private double _doorAsked = double.NegativeInfinity;
     private FontSet? _fonts;
     private OverlayContext? _example;
     private double _exampleUntil;
@@ -62,7 +67,10 @@ public sealed class WebPages
     }
 
     /// <summary>Pages open right now.</summary>
-    public int Open => Volatile.Read(ref _open);
+    public int Open => Volatile.Read(ref _open) + (DoorSays.Length > 0 ? 1 : 0);
+
+    /// <summary>What the sign on the door says at the moment. Empty = no phone shows it.</summary>
+    public string DoorSays => _clock() - Volatile.Read(ref _doorAsked) < SignIsGone ? _doorSays : "";
 
     /// <summary>What viewers see at the moment: true = the cover, false = the game, null = no page with the cover is open. For the settings page.</summary>
     public bool? CoverNow => Volatile.Read(ref _coversOpen) == 0 ? null : Volatile.Read(ref _covered);
@@ -91,7 +99,7 @@ public sealed class WebPages
         StepNow();
     });
 
-    /// <summary>Fills all pages with an invented race for ten minutes or until a game runs.</summary>
+    /// <summary>Fills the pages with overlays with an invented race for ten minutes or until a game runs. The sign on the door only tells the truth.</summary>
     public void ShowExample() => Task.Run(() =>
     {
         var example = SampleRace.Make();
@@ -121,14 +129,41 @@ public sealed class WebPages
         };
     }
 
-    /// <summary>A request from the home network. There is only the pit wall, and only for those who have its code.</summary>
+    /// <summary>A request from the home network. There are only the pit wall and the sign on the door, each for those who have its own code.</summary>
     /// <param name="address">Our own address in that network.</param>
-    public LocalAnswer AnswerHome(LocalRequest request, string address, string code)
+    /// <param name="wallCode">Empty = the pit wall is off. The same for the sign on the door.</param>
+    public LocalAnswer AnswerHome(LocalRequest request, string address, string wallCode, string doorCode)
     {
         var host = request.Headers.GetValueOrDefault("Host") ?? "";
-        if (NameOf(host) != address || Parts(request) is not ["wall", var given, .. var rest]) return LocalAnswer.NotFound;
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(code))) return Closed;
-        return rest switch { [] => _overlayPage.For(host), [Live] => Connect(request, host, _phone), _ => LocalAnswer.NotFound };
+        if (NameOf(host) != address || Parts(request) is not [("wall" or "door") and var page, var given, .. var rest]) return LocalAnswer.NotFound;
+        var code = page == "wall" ? wallCode : doorCode;
+        if (code.Length == 0 || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(code))) return Closed;
+        return (page, rest) switch
+        {
+            ("wall", []) => _overlayPage.For(host),
+            ("wall", [Live]) => Connect(request, host, _phone),
+            ("door", []) => _doorPage.For(host),
+            ("door", ["now"]) => new LocalAnswer(200, "application/json; charset=utf-8", default) { Live = TellDoorAsync },
+            _ => LocalAnswer.NotFound,
+        };
+    }
+
+    /// <summary>{"page", "words"}. Nothing at all when the race thread is stuck: the page then says that it knows nothing.</summary>
+    private async Task TellDoorAsync(Stream stream, CancellationToken stop)
+    {
+        var saying = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() => saying.SetResult(_door.Say(DoorFacts.Of(_driver.Race), DateTime.Now, _clock())));
+        try
+        {
+            var words = await saying.Task.WaitAsync(TimeSpan.FromSeconds(5), stop).ConfigureAwait(false);
+            // Only our own words, so nothing in them has to be escaped.
+            await stream.WriteAsync(Encoding.UTF8.GetBytes($$"""{"page":"{{_doorPage.Version}}","words":["{{string.Join("\",\"", words)}}"]}"""), stop).ConfigureAwait(false);
+            _doorSays = $"{string.Join(". ", words)}.";
+            Volatile.Write(ref _doorAsked, _clock());
+        }
+        catch (TimeoutException)
+        {
+        }
     }
 
     private static string NameOf(string host) => host.Split(':')[0];
