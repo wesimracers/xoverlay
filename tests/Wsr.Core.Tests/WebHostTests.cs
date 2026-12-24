@@ -95,39 +95,6 @@ public sealed class WebHostTests : IDisposable
         Assert.Equal("""{"off":true}""", last);
     }
 
-    [Fact]
-    public async Task The_sign_on_the_door_works_alone_and_a_new_code_for_it_leaves_the_pit_wall_alone()
-    {
-        Switch(door: true);
-        await Until(() => _host.DoorAddress.Length > 0);
-        var first = _host.DoorAddress;
-        Assert.Matches("^http://127\\.0\\.0\\.2:\\d+/door/[2-9a-z]{10}$", first);
-        Assert.Equal((200, "", true), (await Ask(first), _host.PhoneAddress, _host.On));
-        Switch(phone: true, door: true);
-        await Until(() => _host.PhoneAddress.Length > 0);
-        Assert.NotEqual(first[^10..], _host.PhoneAddress[^10..]);
-        _host.NewDoorCode();
-        await Until(async () => _host.DoorAddress != first && await Ask(first) == 404);
-        Assert.Equal((200, 200), (await Ask(_host.DoorAddress), await Ask(_host.PhoneAddress)));
-        var (wall, door) = (_host.PhoneAddress, _host.DoorAddress);
-        Switch(door: true);
-        await Until(async () => _host.PhoneAddress.Length == 0 && await Ask(wall) == 404);
-        Assert.Equal(200, await Ask(door));
-    }
-
-    [Fact]
-    public async Task A_pit_wall_that_is_switched_off_lets_its_phones_go_while_the_sign_on_the_door_stays()
-    {
-        Switch(phone: true, door: true);
-        await Until(() => _host.DoorAddress.Length > 0);
-        await using var phone = await _web.ConnectAsync($"{_host.PhoneAddress.Replace("http", "ws", StringComparison.Ordinal)}/live", [new("Origin", $"http://127.0.0.2:{_port}")], default);
-        await Until(() => _host.Open == 1);
-        Switch(door: true);
-        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (await phone.ReceiveAsync(patience.Token) is { Kind: not LiveMessageKind.Closed }) { }
-        await Until(async () => await Ask(_host.DoorAddress) == 200);
-    }
-
     // ---- helpers ----
 
     private const int Nobody = -1;
@@ -140,9 +107,9 @@ public sealed class WebHostTests : IDisposable
         return new(() => new WebPages(AllOverlays.Create, driver, waiting.Enqueue, () => 0, () => false), () => _home.Length == 0 ? null : IPAddress.Parse(_home), _secrets) { TryAgainMs = 50 };
     }
 
-    private void Switch(bool cover = false, bool page = false, bool phone = false, bool door = false) => _host.Apply(Settings(cover, page, phone, door));
+    private void Switch(bool cover = false, bool page = false, bool phone = false) => _host.Apply(Settings(cover, page, phone));
 
-    private AppSettings Settings(bool cover = false, bool page = false, bool phone = false, bool door = false) => new() { Stream = { GarageCover = cover, Page = { On = page }, Phone = { On = phone }, Door = door, Port = _port } };
+    private AppSettings Settings(bool cover = false, bool page = false, bool phone = false) => new() { Stream = { GarageCover = cover, Page = { On = page }, Phone = { On = phone }, Port = _port } };
 
     private async Task<int> Ask(string address)
     {
