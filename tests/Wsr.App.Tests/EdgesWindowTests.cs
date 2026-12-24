@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Drawing;
@@ -10,7 +11,7 @@ using Wsr.Core.Util;
 namespace Wsr.App.Tests;
 
 /// <summary>The real settings window with real text fields. Keys and clicks are sent to it as Windows sends them.</summary>
-public sealed class EdgesWindowTests
+public sealed unsafe partial class EdgesWindowTests
 {
     private const int Tab = 0x09, Enter = 0x0D, Escape = 0x1B;
 
@@ -101,6 +102,32 @@ public sealed class EdgesWindowTests
         Assert.Equal("abc" + new string('x', 17), page.Name);
     });
 
+    [Fact]
+    public void While_the_page_scrolls_the_field_never_draws_outside_of_it() => OnWindowThread(page =>
+    {
+        var view = new Box(0, 100, 600, 100);
+        using var field = new TextEditor(page.Window, new EditBox(1, "Spa", "", default, default, Secret: false, 20), page.Font, _ => { }, (_, _) => { });
+        for (var y = 50; y < 220; y++)
+        {
+            var place = new Box(20, y, 300, 32);
+            field.Follow(new EditBox(1, "", "", place, view.Intersect(place), Secret: false, 20));
+            var corner = default(Point32);
+            User32.ClientToScreen(field.Handle, ref corner);
+            User32.ScreenToClient(page.Window, ref corner);
+            User32.GetClientRect(field.Handle, out var whole);
+            Rect32 allowed;
+            var dc = User32.GetDC(field.Handle);
+            GetClipBox(dc, &allowed);
+            User32.ReleaseDC(field.Handle, dc);
+            var expected = new Box(corner.X, corner.Y, whole.Width, whole.Height).Intersect(view);
+            Assert.Equal(expected, expected.IsEmpty && allowed.Width == 0 ? default : new Box(corner.X + allowed.Left, corner.Y + allowed.Top, allowed.Width, allowed.Height));
+        }
+    });
+
+    /// <summary>What Windows lets somebody draw on.</summary>
+    [LibraryImport("gdi32")]
+    private static partial int GetClipBox(nint dc, Rect32* allowed);
+
     private static void OnWindowThread(Action<TestPage> test) => OnThread(() =>
     {
         var page = new TestPage();
@@ -147,6 +174,7 @@ public sealed class EdgesWindowTests
         public nint Window => MainWindow.Current!.Handle;
         public nint Field => User32.FindWindowEx(Window, 0, "EDIT", null);
         public string Message => _ui!.Message;
+        public SizedFont Font => _ui!.Body;
 
         public override void Draw(Ui ui, IAppModel app)
         {

@@ -36,7 +36,8 @@ internal sealed unsafe class TextEditor : IDisposable
         (Id, _parent, _secret, _most, _key, _pasted) = (box.Id, parent, box.Secret, box.Most, key, pasted);
         _fontData = LoadFont();
         _back = Gdi32.CreateSolidBrush(ColorRef(UiTheme.Input));
-        Handle = User32.CreateWindowEx(0, "EDIT", box.Text, User32.WS_CHILD | scrollsSideways | (box.Secret ? password : 0), 0, 0, 0, 0, parent, 0, Kernel32.GetModuleHandle(0), 0);
+        // Fields of Windows may paint anywhere on their parent. Only one that respects its neighbours respects its own shape too, see Follow.
+        Handle = User32.CreateWindowEx(0, "EDIT", box.Text, User32.WS_CHILD | User32.WS_CLIPSIBLINGS | scrollsSideways | (box.Secret ? password : 0), 0, 0, 0, 0, parent, 0, Kernel32.GetModuleHandle(0), 0);
         if (Handle == 0) return;
         _open = this;
         _windowsOwn = User32.SetWindowLongPtr(Handle, Procedure, (nint)(delegate* unmanaged<nint, uint, nuint, nint, nint>)&Handler);
