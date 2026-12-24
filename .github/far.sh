@@ -60,4 +60,4 @@ for n,(name,f,a,b) in enumerate(M):
     bad=sorted({l.split(']')[1].split('[FAIL')[0].strip().split('.')[-1].split('(')[0] for l in (r.stdout+r.stderr).split('\n') if '[FAIL]' in l})
     print(n,'caught    ' if bad else 'NOT CAUGHT',name,'by',bad[:3],flush=True)
 EOF_MUT
-SHOW= python3 /tmp/mut.py 13 14 15 16 17 18 19 20 21 22 23 24 25
+SHOW= python3 /tmp/mut.py 26 27 28 29 30 31 32 33 34 35 36 37
