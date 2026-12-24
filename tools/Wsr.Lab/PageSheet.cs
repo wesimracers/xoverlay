@@ -72,7 +72,7 @@ internal static class PageSheet
     [
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
-        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
+        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "Back after a restart: 41 laps are known again, 38 seconds are missing." })),
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),

@@ -54,7 +54,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     /// <summary>Never a negative number: say the direction as a word beside it ("closing", "slower").</summary>
     public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured, float ageSeconds = 0)
     {
-        if (!float.IsFinite(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
+        if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
         value = kind switch
         {
             FactKind.Share => value * 100,
@@ -143,7 +143,7 @@ public sealed class FactSheet(Units units, bool sendNames)
             var key = fact.Path.AsSpan(dot + 1);
             if (fact.Kind == FactKind.LapTime) json.WriteString(key, LapTime(fact.Value));
             else if (float.IsNaN(fact.Value)) json.WriteString(key, fact.Text);
-            else json.WriteNumber(key, fact.Value);
+            else json.WriteNumber(key, (decimal)fact.Value);
         }
         if (open.Length > 0) json.WriteEndObject();
         List(json, "estimated", Trust.Estimated);

@@ -91,7 +91,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         Post(() =>
         {
-            if (stop.IsCancellationRequested) return;
             try
             {
                 answer.SetResult(question(_race));

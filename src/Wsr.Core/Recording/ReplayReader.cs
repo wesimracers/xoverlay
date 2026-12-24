@@ -142,18 +142,15 @@ public sealed class ReplayReader : IGameReader
 
     /// <summary>
     /// Fills the frame with the last one and gives the facts of that moment, then goes back to the first one. Null when there is
-    /// none. Pieces behind it, and those at the end that cannot be read because the PC went off while they were written, are left
-    /// out from now on.
+    /// none. Pieces at the end that cannot be read, because the PC went off while they were written, are left out from now on.
     /// </summary>
     public RaceInfo? ReadEnd(Frame frame)
     {
         RaceInfo? facts = null;
         while (facts is null && _parts.FindLastIndex(part => part.Kind == PartKind.Frames) is >= 0 and var last)
         {
-            // Texts are written before the frames they belong to: behind the last ones there is nothing whole.
-            _parts.RemoveRange(last + 1, _parts.Count - last - 1);
             GoTo(last);
-            if (_block.IsRead) _parts.RemoveAt(last);
+            if (_block.IsRead) _parts.RemoveRange(last, _parts.Count - last);
             while (Read(frame) == ReadResult.Fresh) facts = Info;
         }
         Rewind();
@@ -178,12 +175,9 @@ public sealed class ReplayReader : IGameReader
         var started = Stopwatch.GetTimestamp();
         while (!_block.IsRead && !(_block.NextSessionTime > until))
         {
-            // With its first frame the race state forgets everything: what counted already when the recording began comes after it.
-            var begins = race.Frame.SessionId != SessionId;
-            if (!begins) GiveInputs(race);
+            GiveInputs(race);
             if (Read(frame) != ReadResult.Fresh) return false;
             race.Update(frame, Info);
-            if (begins) GiveInputs(race);
             each?.Invoke(race);
             if ((atMost is { } most && Stopwatch.GetElapsedTime(started) >= most) || (WaitsForAnswers && race.IsThinking)) return false;
         }

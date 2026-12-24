@@ -115,7 +115,7 @@ internal static class ComebackReport
     private static void JumpAbout(Recorder recorder, List<(double Time, string Session, string Text)> shown)
     {
         recorder.HandOver();
-        var (replay, random, lines, differ, times, examples, longest) = (new ReplayRace(recorder, RunAtOnce.Instance), new Random(5), 0, 0, new List<double>(), new List<string>(), 0.0);
+        var (replay, random, lines, differ, times, examples) = (new ReplayRace(recorder, RunAtOnce.Instance), new Random(5), 0, 0, new List<double>(), new List<string>());
         for (var i = 0; i < 25; i++)
         {
             var (time, session, text) = shown[random.Next(shown.Count)];
@@ -123,9 +123,7 @@ internal static class ComebackReport
             // Two looks: the first one finds the file. A jump back waits until the picture rests.
             do
             {
-                var step = Stopwatch.GetTimestamp();
                 replay.Follow(new ReplayMoment(session, time, -1));
-                longest = Math.Max(longest, Stopwatch.GetElapsedTime(step).TotalMilliseconds);
                 if (!replay.HasWork) Thread.Sleep(10);
             }
             while (replay.HasWork || replay.Race is null || replay.Race.Frame.SessionTime > time + 0.5 || replay.Race.Frame.SessionTime < time - 1);
@@ -136,7 +134,7 @@ internal static class ComebackReport
             examples.AddRange(wrong.Select(pair => $"at {time:F1}: {pair.First}   is   {pair.Second}"));
         }
         times.Sort();
-        Console.WriteLine($"25 jumps in the replay: caught up after {times[12]:F2} s, at most {times[^1]:F2} s, the longest step {longest:F0} ms. {differ} of {lines} lines on the screen are not what they were{(differ == 0 ? "" : $", for example\n  {string.Join("\n  ", examples.Take(40))}")}");
+        Console.WriteLine($"25 jumps in the replay: caught up after {times[12]:F2} s, at most {times[^1]:F2} s. {differ} of {lines} lines on the screen are not what they were{(differ == 0 ? "" : $", for example\n  {string.Join("\n  ", examples.Take(40))}")}");
     }
 
     /// <summary>What the race loop of the app does with every frame.</summary>

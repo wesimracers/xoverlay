@@ -48,7 +48,7 @@ public sealed class DayOneReaderTests : IDisposable
         Play(700, second);
 
         var race = second.Race;
-        Assert.StartsWith("This session goes on", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
         Assert.Equal((session.TimeLimit, 60, true), (race.Info.Session(0)!.TimeLimit, Math.Round(race.Session.GreenAt), race.Session.SawStart));
         for (var i = 0; i < truth.CarCount; i++)
         {
@@ -94,7 +94,7 @@ public sealed class DayOneReaderTests : IDisposable
         Play(560, 1, null);
         using var second = new AppRun(_folder, new IRacingReader(evening.Game, NoCars.Instance, RunAtOnce.Instance), () => clock, time: wall);
         Play(800, 1, second);
-        Assert.StartsWith("This session goes on", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
         Assert.Equal((SessionKind.Race, 2), (second.Race.Session.Kind, RecordingFolder.All(second.Memory.Recordings).Count()));
         for (var car = 0; car < evening.Simulator.CarCount; car++)
         {

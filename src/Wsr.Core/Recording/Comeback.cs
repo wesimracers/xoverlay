@@ -15,10 +15,9 @@ namespace Wsr.Core.Recording;
 /// </summary>
 public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? time = null)
 {
-    /// <summary>The newest recordings, of which the first facts are read, and those among them that are looked at to their end because they may be the one.</summary>
-    private const int MostFiles = 30, MostLooks = 5;
-    /// <summary>Seconds. Older recordings are not looked at, of longer ones only the end counts, and one that was tried before must have grown by so much since. Who begins empty so early has lost nothing.</summary>
-    private const double Oldest = 6 * 3600, Longest = 6 * 3600, LeastGrowth = 60, Early = 60;
+    private const int MostFiles = 5;
+    /// <summary>Seconds. Older recordings are not looked at, of longer ones only the end counts, and one that was tried before must have grown by so much since.</summary>
+    private const double Oldest = 6 * 3600, Longest = 6 * 3600, LeastGrowth = 60;
     /// <summary>Seconds to find the recording, to wait for what is worked out in the background, and to take all of it in.</summary>
     private const double PatienceToFind = 8, PatienceToThink = 8, PatienceToFeed = 20;
     /// <summary>Seconds. The last part goes in frame by frame. What was before does not need so many: LMU itself measures its cars five times a second.</summary>
@@ -31,9 +30,10 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     private readonly Frame _past = new();
     private readonly List<GameReport> _reports = [];
     private Stage _stage;
-    private long _session, _since, _ticks;
-    /// <summary>Frames of this session have got through before its first part was looked for. / The note about the last try is still there.</summary>
-    private bool _hasPassed, _isTried;
+    /// <summary>The session it is about, or was about last, and the last one that got through without a look for its first part.</summary>
+    private long _session, _passed;
+    private long _since, _ticks;
+    private bool _isTried;
     private Task<Find>? _search;
     private Find _found = Find.Nothing;
     /// <summary>From this session time on every frame is taken.</summary>
@@ -43,12 +43,9 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     private volatile string _note = "";
 
     /// <param name="Reason">Why nothing is taken up although there is something, for the driver. Empty when there is nothing.</param>
-    private sealed record Find(ReplayReader? Replay, string File, RaceInfo Facts, string Reason)
+    private sealed record Find(ReplayReader? Replay, string File, RaceInfo Facts, IReadOnlyList<int> Places, string Reason)
     {
-        public static readonly Find Nothing = new(null, "", RaceInfo.Empty, "");
-
-        /// <summary>It is so long that only its end is taken.</summary>
-        public bool IsCut { get; init; }
+        public static readonly Find Nothing = new(null, "", RaceInfo.Empty, [], "");
 
         public static Find Not(string reason) => Nothing with { Reason = reason };
     }
@@ -68,54 +65,48 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>Runs with every frame of the past, on the race thread.</summary>
     public Action<RaceState>? Each { get; set; }
 
-    /// <summary>The race state is where it was. The recording says when the session was first seen.</summary>
-    public Action<RaceState, RecordingAbout>? Done { get; set; }
+    /// <summary>The race state is where it was. The time says when the session was first seen.</summary>
+    public Action<RaceState, DateTimeOffset>? Done { get; set; }
+
+    /// <summary>The app is being closed, and the session may go on.</summary>
+    public bool IsEnding { get; private set; }
 
     private string Tried => Path.Combine(recorder.Folder, "taken-up.txt");
     private string LeftOver => Path.Combine(recorder.Folder, "left-over.txt");
 
     // ---- race thread ----
 
-    /// <summary>The app ends, perhaps in the middle of it. A race state that has only half of the past must not teach anybody anything.</summary>
-    public void End(RaceState race)
+    /// <summary>The session has ended as it should: its recording may be tried again.</summary>
+    public void AllIsWell()
     {
-        if (_stage == Stage.Feeding) Stop(race, "");
-        AllIsWell();
-    }
-
-    /// <summary>This run of the app has survived the recording it has taken up: that one may be tried again.</summary>
-    private void AllIsWell()
-    {
-        if (!_isTried) return;
+        // What ends while the past is played is the session before.
+        if (!_isTried || _stage == Stage.Feeding) return;
         _isTried = false;
         worker.Run(() => RecordingFolder.TryDelete(Tried));
     }
 
-    /// <summary>
-    /// A session has ended that is worth no entry: he has hardly driven, or his teammate still sits in the car. Its recording
-    /// stays as long as he may come back to it.
-    /// </summary>
-    public void Leave(long session)
+    /// <summary>The app ends, perhaps in the middle of it. A race state that has only half of the past must not teach anybody anything.</summary>
+    public void End(RaceState race)
     {
-        if (_session == 0)
-        {
-            // An invented race: nobody ever looks for its first part.
-            recorder.Drop(session);
-            return;
-        }
-        // It goes on in this one just now.
-        var inUse = _found.File;
-        worker.Run(() =>
-        {
-            if (recorder.FilesOf(session).Where(file => file != inUse).Select(file => (recorder.Now, file)).ToList() is { Count: > 0 } more) WriteLeftOvers([.. LeftOvers(), .. more]);
-        });
+        IsEnding = true;
+        if (_stage == Stage.Feeding) Stop(race, "");
+        AllIsWell();
     }
+
+    /// <summary>
+    /// The recording of a session that is worth no entry: he has hardly driven, or his teammate still sits in the car. It is
+    /// kept until the next session begins, in case that is the same one.
+    /// </summary>
+    public void Leave(long session) => worker.Run(() =>
+    {
+        var files = string.Join('\n', recorder.FilesOf(session));
+        if (files.Length > 0) SafeFile.Write(LeftOver, Encoding.UTF8.GetBytes(files), keepOld: false);
+    });
 
     /// <summary>Every frame of the game goes through here first. True = it is kept back, and nobody else may see it.</summary>
     public bool Holds(RaceState race, IGameReader reader, Frame live)
     {
-        if (live.SessionId != _session) Begin(race, live.SessionId);
-        if (_stage == Stage.Decided)
+        if (live.SessionId == _session && _stage == Stage.Decided)
         {
             live.Tick += _ticks;
             foreach (var report in _reports) live.Report(report);
@@ -123,15 +114,16 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
             return false;
         }
         // A replay in place of the session shows nobody: which one it is must wait until the game is back in it.
-        if (_stage == Stage.Looking && live is { CarCount: 0, Player.InReplay: true })
+        if (live is { CarCount: 0, Player.InReplay: true })
         {
-            (_hasPassed, _since) = (true, _time.GetTimestamp());
-            return false;
+            _passed = live.SessionId;
+            return live.SessionId == _session;
         }
+        if (live.SessionId != _session) Begin(race, live.SessionId);
         _kept = (live.SessionTime, live.Clock, live.Tick);
-        if (_stage == Stage.Looking) Look(race, reader, live);
+        if (_stage == Stage.Feeding) _reports.AddRange(live.Reports.AsSpan(0, live.ReportCount));
+        else Look(race, reader, live);
         if (_stage == Stage.Decided) return false;
-        _reports.AddRange(live.Reports.AsSpan(0, live.ReportCount));
         race.GoSilent();
         return true;
     }
@@ -140,9 +132,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     {
         if (_stage == Stage.Feeding) Stop(race, "");
         LetGo();
-        AllIsWell();
         _reports.Clear();
-        (_stage, _session, _since, _ticks, _hasPassed, _note) = (Stage.Looking, session, _time.GetTimestamp(), 0, false, "");
+        (_stage, _session, _since, _ticks, _note) = (Stage.Looking, session, _time.GetTimestamp(), 0, "");
         // The file of the session before is complete then, should it be this one after all.
         recorder.End();
     }
@@ -153,31 +144,29 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         if (_search is null && reader.Info.SessionId == live.SessionId)
         {
             var now = SessionMoment.Of(live, reader.Info, recorder.Now);
-            _search = worker.RunAsync(() => FindPart(now), CancellationToken.None);
+            _search = worker.RunAsync(() => TidyUp(FindPart(now)), CancellationToken.None);
         }
         if (_search is not { IsCompleted: true } search)
         {
             if (_time.GetElapsedTime(_since).TotalSeconds < PatienceToFind) return;
             LetGo();
-            (_stage, _note) = (Stage.Decided, NoteOn(live.SessionTime > Early ? "looking for its first part took too long" : ""));
+            _stage = Stage.Decided;
             return;
         }
         _search = null;
         _found = search.IsCompletedSuccessfully ? search.Result : Find.Not("the recording of its first part could not be read");
         if (search.Exception is { } error) Log.Error("looking for the first part of this session", error);
-        var inUse = _found.File;
-        worker.Run(() => TidyUp(inUse));
         if (_found.Replay is not { } replay)
         {
-            (_stage, _note) = (Stage.Decided, NoteOn(_found.Reason));
+            _stage = Stage.Decided;
+            _note = NoteOn(_found.Reason);
             return;
         }
         // The race state must begin with the first frame of the past.
-        if (_hasPassed) race.Forget();
+        if (_passed == _session) race.Forget();
         (replay.SessionId, replay.WithSettings) = (_session, false);
         recorder.KnownThen = replay.Knowledge;
-        // Somebody may have come or gone since the search began.
-        reader.GoOnFrom(_found.Facts, SessionMoment.Places(reader.Info, _found.Facts));
+        reader.GoOnFrom(_found.Facts, _found.Places);
         _fineFrom = replay.Step > 0 ? replay.EndSessionTime - LastPart : double.PositiveInfinity;
         (_stage, _since, _isTried, _note) = (Stage.Feeding, _time.GetTimestamp(), true, "Catching up with the session so far.");
         Log.Info("an earlier part of this session is taken up");
@@ -216,10 +205,9 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         _ticks = Math.Max(0, _past.Tick + (long)(hole * 60) + 1 - _kept.Tick);
         recorder.KnownThen = null;
         recorder.GoOn(race, _session, _found.File, replay.GoodBytes, replay.NextNumber);
-        Done?.Invoke(race, replay.About);
+        Done?.Invoke(race, replay.About.At);
         var laps = race.Me >= 0 ? race.Laps[race.Me].All.Length : 0;
-        var known = _found.IsCut ? $"the last {Longest / 3600:F0} hours are" : laps == 0 ? "its beginning is" : laps == 1 ? "1 lap is" : $"{laps} laps are";
-        _note = $"This session goes on: {known} known again{(hole < 2 ? "" : hole < 90 ? $", {hole:F0} seconds are missing" : $", {hole / 60:F0} minutes are missing")}.";
+        _note = $"Back after a restart: {(laps == 0 ? "the session is" : laps == 1 ? "1 lap is" : $"{laps} laps are")} known again{(hole < 2 ? "" : hole < 90 ? $", {hole:F0} seconds are missing" : $", {hole / 60:F0} minutes are missing")}.";
         LetGo();
         _stage = Stage.Decided;
     }
@@ -246,24 +234,23 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 
     // ---- worker ----
 
+    /// <summary>The newest recordings, by their names, which begin with the time of their first frame.</summary>
     private Find FindPart(SessionMoment now)
     {
-        var (frame, looks) = (new Frame(), 0);
-        foreach (var file in RecordingFolder.Newest(recorder.Folder).Take(MostFiles))
+        var frame = new Frame();
+        foreach (var file in RecordingFolder.All(recorder.Folder).Where(file => !RecordingFolder.IsClip(file.Name)).OrderByDescending(file => file.Name, StringComparer.Ordinal).Take(MostFiles))
         {
-            if (looks == MostLooks) break;
             var replay = Open(file.FullName, now.Info);
             try
             {
-                if (replay is null) continue;
-                looks++;
-                if (replay.ReadEnd(frame) is not { } facts || (now.At - replay.EndedAt).TotalSeconds > Oldest) continue;
+                if (replay?.ReadEnd(frame) is not { } facts || (now.At - replay.EndedAt).TotalSeconds > Oldest) continue;
                 switch (now.With(SessionMoment.Of(frame, facts, replay.EndedAt)))
                 {
                     case Kinship.Unsure: return Find.Not("an earlier recording looks like it, but that is not certain");
                     case Kinship.Same:
                         if (WhyNot(replay, file.Name) is { Length: > 0 } reason) return Find.Not(reason);
-                        var found = new Find(replay, file.Name, facts, "") { IsCut = Prepare(replay, file) };
+                        Prepare(replay, file);
+                        var found = new Find(replay, file.Name, facts, now.PlacesIn(facts), "");
                         replay = null;
                         return found;
                 }
@@ -276,28 +263,12 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         return Find.Nothing;
     }
 
-    private List<(DateTimeOffset Left, string File)> LeftOvers()
+    private Find TidyUp(Find found)
     {
-        var left = new List<(DateTimeOffset, string)>();
-        foreach (var line in SafeFile.Read(LeftOver, bytes => Encoding.UTF8.GetString(bytes).Split('\n')) ?? [])
-            if (line.Split('\t') is [var at, var file] && DateTimeOffset.TryParse(at, out var when) && Path.GetFileName(file) == file) left.Add((when, file));
-        return left;
-    }
-
-    private void WriteLeftOvers(List<(DateTimeOffset Left, string File)> left)
-    {
-        if (left.Count > 0) SafeFile.Write(LeftOver, Encoding.UTF8.GetBytes(string.Join('\n', left.Select(one => $"{one.Left:O}\t{one.File}"))), keepOld: false);
-        else RecordingFolder.TryDelete(LeftOver);
-    }
-
-    /// <summary>What was left over goes when nobody can come back to it any more.</summary>
-    /// <param name="inUse">He has come back to this one.</param>
-    private void TidyUp(string inUse)
-    {
-        if (LeftOvers() is not { Count: > 0 } left) return;
-        var stays = left.FindAll(one => one.File != inUse && (recorder.Now - one.Left).TotalSeconds < Oldest);
-        foreach (var (_, file) in left.Except(stays).Where(one => one.File != inUse)) RecordingFolder.TryDelete(Path.Combine(recorder.Folder, file));
-        if (stays.Count < left.Count) WriteLeftOvers(stays);
+        if (!File.Exists(LeftOver)) return found;
+        foreach (var file in File.ReadAllLines(LeftOver).Where(file => file != found.File && Path.GetFileName(file) == file)) RecordingFolder.TryDelete(Path.Combine(recorder.Folder, file));
+        RecordingFolder.TryDelete(LeftOver);
+        return found;
     }
 
     /// <summary>Null when it is no recording, about something else, or closed to us.</summary>
@@ -330,14 +301,12 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         return "";
     }
 
-    /// <summary>Chooses how much of a long recording is taken. True = only its end.</summary>
-    private static bool Prepare(ReplayReader replay, FileInfo file)
+    /// <summary>Chooses how much of a long recording is taken.</summary>
+    private static void Prepare(ReplayReader replay, FileInfo file)
     {
-        var isCut = replay.EndSessionTime - replay.NextSessionTime > Longest;
-        if (isCut) replay.JumpTo(replay.EndSessionTime - Longest);
+        if (replay.EndSessionTime - replay.NextSessionTime > Longest) replay.JumpTo(replay.EndSessionTime - Longest);
         var seconds = replay.EndSessionTime - replay.NextSessionTime;
         replay.Step = seconds > ManyHours ? Coarser : seconds > 3 * LastPart ? Coarse : 0;
         RecordingFile.Warm(file.FullName);
-        return isCut;
     }
 }

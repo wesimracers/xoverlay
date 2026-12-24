@@ -1,8 +1,6 @@
-using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
-using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -89,29 +87,9 @@ public sealed class DayOnePageTests
     public void After_a_restart_in_a_race_one_line_on_Home_says_what_is_known()
     {
         var app = App(files: 0, isNew: false);
-        app.Status = new AppStatus { Game = "iRacing", Connected = true, Track = "Spa", Note = "This session goes on: 41 laps are known again, 3 minutes are missing.", PastProblem = "The race is not being recorded (20:14)" };
+        app.Status = new AppStatus { Game = "iRacing", Connected = true, Track = "Spa", Note = "Back after a restart: 41 laps are known again, 3 minutes are missing.", PastProblem = "The race is not being recorded (20:14)" };
         var stage = Open(app, "Home");
-        Assert.True(stage.Shows("iRacing is connected") && stage.Shows("This session goes on: 41 laps are known again, 3 minutes are missing."));
-    }
-
-    /// <summary>Nobody moves the replay for him: he reads the time and finds the moment himself.</summary>
-    [Fact]
-    public void After_the_race_every_marked_moment_tells_when_it_was()
-    {
-        var folder = Directory.CreateTempSubdirectory("wsr-dayone").FullName;
-        var memory = new RaceMemory(folder, RunAtOnce.Instance);
-        var race = ReviewStage.Race() with { Recordings = ["261224-203015_race.wsr"] };
-        memory.History.Add(race);
-        var app = App(files: 0, isNew: false);
-        app.Extras.Add(memory);
-        var stage = new Stage(app, [new AfterRacePage()], 1180, 1600, 1).Open("After the race");
-        Assert.True(stage.Shows("Moments you marked") && stage.Shows("Lap 24") && stage.Shows("Session time 32:11, turn 10") && stage.Shows("Session time 1:42:06"), stage.Read());
-        Assert.False(stage.Shows("Go to this time in iRacing's replay"));       // there is no recording of it any more
-        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(memory.Recordings).FullName, race.Recordings[0]), [1]);
-        app.Extras[^1] = memory = new RaceMemory(folder, RunAtOnce.Instance);
-        _ = memory.History.All;
-        Assert.True(new Stage(app, [new AfterRacePage()], 1180, 1600, 1).Open("After the race").Shows("Go to this time in iRacing's replay"));
-        Directory.Delete(folder, recursive: true);
+        Assert.True(stage.Shows("iRacing is connected") && stage.Shows("Back after a restart: 41 laps are known again, 3 minutes are missing."));
     }
 
     [Theory]

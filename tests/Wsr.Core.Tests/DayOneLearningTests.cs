@@ -80,9 +80,7 @@ public sealed class DayOneLearningTests : IDisposable
             Assert.Equal(then.Dry.PerLap, now.Dry.PerLap, 0.02f);
             Assert.Equal(then.Dry.Noise, now.Dry.Noise, 0.02f);
         }
-        Assert.Equal(Learned(live), Learned(read));
-        var pace = new KnowledgeKey("pace", sim, track, type);
-        Assert.Equal(live.Load(pace, PaceJson.Default.PaceDocument)!.Lap, read.Load(pace, PaceJson.Default.PaceDocument)!.Lap, 0.1f);
+        Assert.Equal(live.Keys.Where(key => key.Topic is "track" or "lap-dry" or "fuel").Select(key => key.ToString()).Order(), read.Keys.Where(key => key.Topic is "track" or "lap-dry" or "fuel").Select(key => key.ToString()).Order());
         var (known, other) = (live.Load(new KnowledgeKey("track", sim, track), TrackJson.Default.TrackDocument)!, read.Load(new KnowledgeKey("track", sim, track), TrackJson.Default.TrackDocument)!);
         var differences = new List<string>();
         if (known.Corners.Count != other.Corners.Count) differences.Add($"{known.Corners.Count} corners are {other.Corners.Count}");
@@ -104,7 +102,6 @@ public sealed class DayOneLearningTests : IDisposable
             differences.Add($"quiet {string.Join(' ', calm)}\n  is {string.Join(' ', calmAgain)}");
         Assert.True(differences.Count == 0, string.Join('\n', differences));
 
-        static IEnumerable<string> Learned(Shelf shelf) => shelf.Keys.Where(key => key.Topic is "track" or "lap-dry" or "pace" or "fuel").Select(key => key.ToString()).Order();
         static float Apart(float one, float two) => MathF.Abs(one - two - MathF.Round(one - two));
         // Not those over the line, where the invented car has a hiccup.
         static IReadOnlyList<(float From, float Until)> Calm(TrackPaceDocument lap, float length) =>

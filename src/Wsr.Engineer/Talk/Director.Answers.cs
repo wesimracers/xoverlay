@@ -303,7 +303,7 @@ public sealed partial class Director
     {
         if (!notice.Forget(remark))
         {
-            race.Orders.Mute(notice.Kind);
+            _off.Add(notice.Kind);
             if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
         }
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");

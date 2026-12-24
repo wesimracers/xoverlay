@@ -168,7 +168,7 @@ public sealed class DayOneReplayTests : IDisposable
         game.Run(420, 0.25);
         using var second = new AppRun(_folder, game, time: new WallClock(game));
         game.Run(600, 0.25, second);
-        Assert.StartsWith("This session goes on", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
         var replay = Follower(second);
         foreach (var (time, isSeen) in (ReadOnlySpan<(double, bool)>)[(200, true), (350, false), (430, true), (418, false), (290, true), (640, false), (10, true), (-5, false)])
         {

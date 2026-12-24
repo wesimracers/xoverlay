@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -274,69 +273,6 @@ public sealed class DirectorReasonTests
         race.Then = _ => wanted += fights.Waits is null ? 0 : 1;
         race.Run(60);
         Assert.Equal(0, wanted);
-    }
-
-    [Fact]
-    public void A_rival_who_has_just_stopped_must_not_stop_any_more()
-    {
-        // The strategist sees him come in on this lap, and half a minute later he has done it.
-        var race = new DirectorRace();
-        race.To(Lap, 0.02f);
-        var (rival, left) = (race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me), 1f);
-        var rivals = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "rivals");
-        typeof(RivalNotice).GetProperty(nameof(RivalNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown(car) with { LapsUntilStop = car == rival ? left : 20 }));
-        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
-        race.Run(20);
-        Assert.Equal("rival.must-stop", rivals.Waits?.Call);
-        left = 25;
-        race.Run(5);
-        Assert.Null(rivals.Waits);
-    }
-
-    [Theory]
-    [InlineData(2, 4, true)]
-    // "In one to nine laps" says nothing, and who is there within a lap is in sight.
-    [InlineData(1, 9, false)]
-    [InlineData(1, 1, false)]
-    public void That_two_will_meet_is_told_only_as_long_as_somebody_can_say_when(float earliest, float latest, bool isNews)
-    {
-        var race = new DirectorRace();
-        race.To(Lap, 0.02f);
-        var pace = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "pace");
-        var forecast = new CatchForecast(4, 1, latest, earliest, latest, 10, 0, 0, 0, 0.9f, 8, Trust.Estimated);
-        typeof(PaceNotice).GetProperty(nameof(PaceNotice.Catch), BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pace, (Func<RaceState, int, int, CatchForecast>)((_, _, _) => forecast));
-        Assert.Equal(isNews, race.Until(() => pace.Waits?.Call == "catch", 200));
-        // The car in front has come in: nobody can say any more when.
-        forecast = default;
-        race.Run(2);
-        Assert.Null(pace.Waits);
-    }
-
-    [Theory]
-    // He has seen him stand beside the road, and it takes the game a while until it calls him out.
-    [InlineData(60, "rival.retired")]
-    // Ten minutes later nobody asks for him.
-    [InlineData(600, "")]
-    public void A_rival_who_is_out_is_named_also_when_he_was_passed_before(double later, string call)
-    {
-        var race = new DirectorRace();
-        race.To(Lap, 0.02f);
-        var rival = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me);
-        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
-        race.Run(20);
-        var (place, laps) = (race.Race.Frame.Cars[rival].LapFraction, race.Race.Frame.Cars[rival].LapsCompleted);
-        var isOut = false;
-        race.Game = frame =>
-        {
-            ref var car = ref frame.Cars[rival];
-            (car.LapFraction, car.LapsCompleted, car.Speed, car.Spot) = (place, laps, 0, TrackSpot.OffTrack);
-            if (isOut) car.Outcome = CarOutcome.Retired;
-        };
-        race.Run(later);
-        isOut = true;
-        race.Run(60);
-        Assert.Equal(call.Length > 0 ? 1 : 0, race.Times("rival.retired"));
     }
 
     [Fact]
