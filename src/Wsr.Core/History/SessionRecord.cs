@@ -59,10 +59,13 @@ public sealed record SessionRecord
     public IReadOnlyList<MarkedMoment> Marks { get; init; } = [];
     /// <summary>Names of the recordings: none, one, or more after a restart. The marked moments have their own.</summary>
     public IReadOnlyList<string> Recordings { get; init; } = [];
-    /// <summary>Path of the numbers for a summary inside the summaries folder, empty when there are none.</summary>
-    public string Numbers { get; init; } = "";
+    /// <summary>Paths of the numbers for a summary inside the summaries folder: none, one, or more after a restart.</summary>
+    public IReadOnlyList<string> Numbers { get; init; } = [];
     /// <summary>Best place first. Everybody who drove, also those who left.</summary>
     public IReadOnlyList<Person> People { get; init; } = [];
+
+    /// <summary>The entry is about this session: noted by the same run of the app, or by an earlier one before a restart.</summary>
+    public bool IsAbout(string id, string eventKey, int sessionIndex) => Id == id || (EventKey.Length > 0 && EventKey == eventKey && SessionIndex == sessionIndex);
 
     /// <summary>
     /// The same session went on after the app or the game was restarted: one entry instead of two. What the game counts is
@@ -71,7 +74,7 @@ public sealed record SessionRecord
     public SessionRecord After(SessionRecord earlier) => this with
     {
         Id = earlier.Id, At = earlier.At, Minutes = (float)(At.AddMinutes(Minutes) - earlier.At).TotalMinutes, StartedFrom = earlier.StartedFrom > 0 ? earlier.StartedFrom : StartedFrom,
-        Stops = Math.Max(Stops, earlier.Stops), Rain = Rain || earlier.Rain, Recordings = [.. earlier.Recordings.Union(Recordings)], Numbers = Numbers.Length > 0 ? Numbers : earlier.Numbers,
+        Stops = Math.Max(Stops, earlier.Stops), Rain = Rain || earlier.Rain, Recordings = [.. earlier.Recordings.Union(Recordings)], Numbers = [.. earlier.Numbers.Union(Numbers)],
         Marks = [.. earlier.Marks.Concat(Marks).DistinctBy(mark => mark.SessionTime)],
         People = [.. People.Select(person => earlier.People.FirstOrDefault(known => known.DriverId == person.DriverId && known.Name == person.Name) is { } known ? person with { NearAt = [.. known.NearAt.Union(person.NearAt)] } : person),
             .. earlier.People.Where(known => !People.Any(person => person.DriverId == known.DriverId && person.Name == known.Name))],

@@ -44,7 +44,8 @@ internal sealed class FrameBlock
     private int[] _places = [], _slices = [], _ofCars = [];
     private readonly int[] _firstOfCar = new int[Frame.MaxCars + 1];
 
-    public long SessionId { get; private set; }
+    /// <summary>The session of all its frames. It is not packed with them: a whole file is about one session, and a copy for others must not tell which one.</summary>
+    public long SessionId { get; set; }
     public int Frames { get; private set; }
     /// <summary>Our clock at the first and at the last frame.</summary>
     public double StartedAt => _clock / 1e6;
@@ -215,7 +216,7 @@ internal sealed class FrameBlock
     /// <summary>Column by column, because neighbours in time are alike.</summary>
     public void Put(NumberBuffer to)
     {
-        foreach (var number in (ReadOnlySpan<long>)[Mine.OwnRare, Mine.OwnOften, Mine.CarRare, Mine.CarOften, Mine.ReportRare, SessionId, _tick, _session, _clock, Frames, _changes.Count]) to.Put(number);
+        foreach (var number in (ReadOnlySpan<long>)[Mine.OwnRare, Mine.OwnOften, Mine.CarRare, Mine.CarOften, Mine.ReportRare, _tick, _session, _clock, Frames, _changes.Count]) to.Put(number);
         UInt128 before = 0;
         foreach (var measured in _measured.AsSpan(0, Frames))
         {
@@ -240,7 +241,7 @@ internal sealed class FrameBlock
     public void Take(NumberBuffer from)
     {
         _counts = new Counts((int)from.Take(), (int)from.Take(), (int)from.Take(), (int)from.Take(), (int)from.Take());
-        (SessionId, _tick, _session, _clock, Frames) = (from.Take(), from.Take(), from.Take(), from.Take(), (int)from.Take());
+        (_tick, _session, _clock, Frames) = (from.Take(), from.Take(), from.Take(), (int)from.Take());
         var changes = (int)from.Take();
         const int mostFields = 1000;
         if (Frames is < 0 or > MostFrames || _counts is { OwnRare: < 0 or > mostFields } or { OwnOften: < 0 or > mostFields } or { CarRare: < 0 or > mostFields } or { CarOften: < 0 or > mostFields } or { ReportRare: < 0 or > mostFields })

@@ -16,7 +16,7 @@ internal sealed class SessionNotes
     private readonly CarNote[] _cars = new CarNote[Frame.MaxCars];
     private readonly List<(int Car, int Lap)> _near = [];
     private readonly List<MarkedMoment> _marks = [];
-    private int _epoch = -1, _me, _started, _incidents, _sessionIndex;
+    private int _epoch = -1, _me, _started, _incidents;
     private double _began, _last, _nextLook;
     private long _seenEvent;
     private DateTimeOffset _at;
@@ -36,9 +36,11 @@ internal sealed class SessionNotes
     public double Driven { get; private set; }
     /// <summary>The driver's car, also when the frame belongs to the next session already.</summary>
     public int Me => _me;
-    public string Id => $"{_at:yyMMdd-HHmmss}";
-    /// <summary>Worth an entry: the driver raced, or drove at least one lap.</summary>
-    public bool Counts(RaceState race) => Driven >= Recorder.LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0);
+    /// <summary>Name of the entry and number of the session in its event.</summary>
+    public string Id { get; private set; } = "";
+    public int SessionIndex { get; private set; }
+    /// <summary>Worth an entry: the driver raced, drove at least one lap or marked a moment.</summary>
+    public bool Counts(RaceState race) => _me >= 0 && (_marks.Count > 0 || (Driven >= Recorder.LeastDriven && (race.Session.IsRace || _cars[_me].Laps > 0)));
 
     public void Follow(RaceState race)
     {
@@ -48,7 +50,7 @@ internal sealed class SessionNotes
         if (race.Me >= 0) _me = race.Me;
         if (frame.Player.Driving) Driven += Math.Clamp(race.Now - _last, 0, 1);
         _last = race.Now;
-        _sessionIndex = frame.SessionIndex;
+        SessionIndex = frame.SessionIndex;
         if (frame.Player.Incidents >= 0) _incidents = frame.Player.Incidents;
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.IncidentPoints) NoteWhoWasNear(race);
@@ -58,13 +60,14 @@ internal sealed class SessionNotes
         LookAtWeather(frame.Weather);
         if (_me < 0) return;
         if (_started == 0 && race.Session.IsRace && race.Session.Racing) _started = race.Info.QualifyingClassPosition.GetValueOrDefault(_me, _cars[_me].ClassPlace);
-        _end = frame.Cars[_me].Outcome switch { CarOutcome.Finished => SessionEnd.Finished, CarOutcome.Retired => SessionEnd.Retired, CarOutcome.Disqualified => SessionEnd.Disqualified, _ => race.Finish.Finished ? SessionEnd.Finished : _end };
+        _end = frame.Cars[_me].Outcome switch { CarOutcome.Finished => SessionEnd.Finished, CarOutcome.Retired => SessionEnd.Retired, CarOutcome.Disqualified => SessionEnd.Disqualified, _ => _end };
     }
 
     private void Begin(RaceState race)
     {
-        (_epoch, _me, _started, _incidents, _sessionIndex, _end, _rain) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left, false);
+        (_epoch, _me, _started, _incidents, SessionIndex, _end, _rain) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left, false);
         (_began, _last, _nextLook, _at, Driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
+        Id = $"{_at:yyMMdd-HHmmss}";
         _temperature = (float.NaN, float.NaN, float.NaN);
         _wetness = default;
         _seenEvent = race.Events.LastNumber;
@@ -127,10 +130,10 @@ internal sealed class SessionNotes
         var me = _me >= 0 ? _cars[_me] : default;
         return new SessionRecord
         {
-            Id = Id, At = _at, Minutes = (float)((_last - _began) / 60), Sim = info.Sim, EventKey = info.EventKey, SessionIndex = _sessionIndex, Kind = race.Session.Kind,
+            Id = Id, At = _at, Minutes = (float)((_last - _began) / 60), Sim = info.Sim, EventKey = info.EventKey, SessionIndex = SessionIndex, Kind = race.Session.Kind,
             Track = TrackName(info.Track), TrackKey = info.Track.Key,
             Car = info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : mine?.CarName ?? "", CarPath = info.PlayerCar.Path, Class = mine?.ClassName ?? "",
-            End = _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
+            End = _end == SessionEnd.Left && _me >= 0 && race.Laps[_me].Finished ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
             Laps = me.Laps, BestLap = _me < 0 ? float.NaN : float.IsNaN(race.Laps[_me].Best) ? me.Best : race.Laps[_me].Best, Stops = _me < 0 ? 0 : CountStops(race.Pits[_me].Stops), Incidents = _incidents,
             AirTemp = _temperature.Air, CoolestTrack = _temperature.Low, HottestTrack = _temperature.High, Driest = _wetness.Low, Wettest = _wetness.High, Rain = _rain,
             Marks = [.. _marks], People = People(race),

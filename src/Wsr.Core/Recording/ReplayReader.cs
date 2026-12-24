@@ -43,7 +43,7 @@ public sealed class ReplayReader : IGameReader
         }
     }
 
-    public RecordingAbout About { get; private set; } = new("", default, 0, Sim.None);
+    public RecordingAbout About { get; private set; } = new("", default, 0, Sim.None, 0);
     /// <summary>What the race state had learned before; for a replay in place of the knowledge store.</summary>
     public IKnowledge Knowledge => _knowledge;
     /// <summary>What the race state noticed when it was live, up to the block that is playing. To compare with a replay.</summary>
@@ -158,10 +158,13 @@ public sealed class ReplayReader : IGameReader
             var part = RecordingFile.Read(_file, place);
             switch (part.Kind)
             {
-                case PartKind.About: About = Text(part, RecordingJson.Default.RecordingAbout); break;
-                case PartKind.Info: _infos.Enqueue((part.First, Text(part, RecordingJson.Default.RaceInfo))); break;
+                case PartKind.About:
+                    About = RecordingFile.ValueOf(part, RecordingJson.Default.RecordingAbout);
+                    _block.SessionId = About.SessionId;
+                    break;
+                case PartKind.Info: _infos.Enqueue((part.First, RecordingFile.ValueOf(part, RecordingJson.Default.RaceInfo))); break;
                 case PartKind.Inputs: _inputs.Enqueue((part.First, RaceInputs.FromText(RecordingFile.TextOf(part)))); break;
-                case PartKind.Learned: _knowledge.Add(Text(part, RecordingJson.Default.LearnedText)); break;
+                case PartKind.Learned: _knowledge.Add(RecordingFile.ValueOf(part, RecordingJson.Default.LearnedText)); break;
                 case PartKind.Events: Events.AddRange(EventText.To(RecordingFile.TextOf(part))); break;
                 case PartKind.Frames:
                     _numbers.Unpack(new MemoryStream(part.Bytes.ToArray()));
@@ -170,14 +173,12 @@ public sealed class ReplayReader : IGameReader
                     break;
             }
         }
-        catch (Exception error) when (error is InvalidDataException or JsonException or FormatException or IndexOutOfRangeException or ArgumentException or EndOfStreamException)
+        catch (Exception error) when (RecordingFile.IsDamage(error))
         {
             Damaged++;
             _block.Clear();
         }
     }
-
-    private static T Text<T>(Part part, JsonTypeInfo<T> type) => JsonSerializer.Deserialize(RecordingFile.TextOf(part), type) ?? throw new InvalidDataException("An empty text.");
 
     public void Close()
     {

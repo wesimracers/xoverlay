@@ -16,8 +16,9 @@ internal interface IFieldVisitor
 }
 
 /// <summary>
-/// The one list of everything in a <see cref="Frame"/>, for writing and for reading. New fields go to the END of their method:
-/// then older recordings stay readable. A test fails when a field of the frame is missing here.
+/// The one list of everything in a <see cref="Frame"/>, for writing and for reading. New fields go to the END of
+/// <see cref="Own"/>, <see cref="Car"/> or <see cref="Report"/>, wherever they stand in the frame: then older recordings stay
+/// readable. A test fails when a field of the frame is missing here.
 /// The steps are finer than anything the app calculates or shows: 5 mm on a lap of 5 km, 1 rpm, 1 ml of fuel, 0.02 degrees.
 /// Times are not in the list: <see cref="FrameBlock"/> stores them against each other.
 /// </summary>

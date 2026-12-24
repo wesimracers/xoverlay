@@ -19,6 +19,12 @@ public interface IPastRaces
     /// <summary>Who is there right now, null without a game.</summary>
     SessionRecord? Running { get; }
 
+    /// <summary>There is a recording of it that can be copied.</summary>
+    bool IsRecorded(SessionRecord session);
+
+    /// <summary>Copies it without names into the folder of the problem reports, and tells on another thread whether it worked.</summary>
+    void CopyForOthers(SessionRecord session, Action<bool> done);
+
     void Erase(SessionRecord session);
 
     void EraseAll();
@@ -45,10 +51,13 @@ public sealed class RacesPage : Page
     private const int RowsAtOnce = 7, PeopleAtOnce = 10;
     private string _chosen = "", _sure = "", _number = "", _track = "", _car = "";
     private bool _races = true, _everybody, _waiting;
+    private volatile Copy _copy;
+
+    private enum Copy : byte { None, Running, Ready, Failed }
 
     public override string Title => "Races";
     public override int Icon => Shapes.Trophy;
-    public override double RefreshEvery => _waiting ? 0.2 : 2;
+    public override double RefreshEvery => _waiting || _copy == Copy.Running ? 0.2 : 2;
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -57,6 +66,7 @@ public sealed class RacesPage : Page
         ui.PageTitle("Races", "Every session you drove, and who was there. All of it stays on this PC.");
         foreach (var problem in (string[])[memory.Recording.Problem, memory.Marks.Problem])
             if (problem.Length > 0) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
+        TellAboutCopy(ui, memory);
         if (ui.Filter.Length == 0)
         {
             DrawSessions(ui, memory);
@@ -115,31 +125,51 @@ public sealed class RacesPage : Page
         }
         if (_chosen == Now) return;
         ui.Space(10);
-        if (!AskFirst(ui, ui.Take(ui.Px(36)), "Erase this session", "Erase this session", "Its recording goes too. Marked drivers stay marked.")) return;
+        var line = ui.Take(ui.Px(36));
+        const string erase = "Erase this session";
+        if (_sure != erase && memory.IsRecorded(session))
+        {
+            var copy = line with { Width = ui.ButtonWidth("Copy without names", -1), Height = ui.Px(34) };
+            if (ui.ButtonAt(copy, "Copy without names", enabled: _copy != Copy.Running))
+            {
+                _copy = Copy.Running;
+                memory.CopyForOthers(session, worked => _copy = worked ? Copy.Ready : Copy.Failed);
+            }
+            line = Box.FromEdges(copy.Right + ui.Px(8), line.Y, line.Right, line.Bottom);
+        }
+        if (!AskFirst(ui, line, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
         _chosen = "";
         ui.Toast("Erased");
+    }
+
+    private void TellAboutCopy(Ui ui, IPastRaces memory)
+    {
+        if (_copy == Copy.Ready) ui.Toast("The copy is ready. Nothing in it tells who drove.", "Open the folder", () => ui.Host.OpenLink(memory.Reports));
+        else if (_copy == Copy.Failed) ui.Toast("The copy could not be made. The log says why.");
+        else return;
+        _copy = Copy.None;
     }
 
     private static void DrawFacts(Ui ui, SessionRecord session, Units units)
     {
         Span<char> buffer = stackalloc char[16];
         var temperature = float.IsNaN(session.HottestTrack) ? "" : $", {units.Temperature(session.HottestTrack):F0} \u00B0{units.TemperatureUnit}";
-        (string Label, string Value)[] facts =
+        (string Label, string Value, float Share)[] facts =
         [
-            (session.Kind == SessionKind.Race && session.StartedFrom > 0 ? $"Started {session.StartedFrom}" : "Place in class", session.ClassPlace > 0 ? $"{session.ClassPlace} of {session.CarsInClass}" : Format.Missing),
-            ("Laps", session.Laps.ToString()), ("Best lap", Format.LapTime(buffer, session.BestLap).ToString()), ("Stops", session.Stops.ToString()),
-            ("Incidents", session.Incidents < 0 ? Format.Missing : $"{session.Incidents}x"), ("Track", GroundOf(session) + temperature),
+            (session.Kind == SessionKind.Race && session.StartedFrom > 0 ? $"Started {session.StartedFrom}" : "Place in class", session.ClassPlace > 0 ? $"{session.ClassPlace} of {session.CarsInClass}" : Format.Missing, 0.17f),
+            ("Laps", session.Laps.ToString(), 0.12f), ("Best lap", Format.LapTime(buffer, session.BestLap).ToString(), 0.17f), ("Stops", session.Stops.ToString(), 0.12f),
+            ("Incidents", session.Incidents < 0 ? Format.Missing : $"{session.Incidents}x", 0.14f), ("Track", GroundOf(session) + temperature, 0.28f),
         ];
         var line = ui.Take(ui.Px(62));
-        for (var i = 0; i < facts.Length; i++)
+        var (labelsAt, valuesAt) = (line.X, line.X);
+        foreach (var (label, value, share) in facts)
         {
-            var box = new Box(line.X + (line.Width * i / facts.Length), line.Y, (line.Width / facts.Length) - ui.Px(8), line.Height);
-            ui.List.Text(box with { Height = ui.Px(20) }, facts[i].Label, ui.Small, UiTheme.Soft);
-            ui.List.Text(new Box(box.X, box.Y + ui.Px(20), box.Width, ui.Px(28)), facts[i].Value, ui.Heading, UiTheme.Strong);
+            Text(ui, line with { Height = ui.Px(20) }, ref labelsAt, share, label, ui.Small, UiTheme.Soft);
+            Text(ui, line with { Y = line.Y + ui.Px(20), Height = ui.Px(28) }, ref valuesAt, share, value, ui.Heading, UiTheme.Strong);
         }
         if (session.Marks.Count > 0)
-            ui.Paragraph($"You marked {(session.Marks.Count == 1 ? "a moment" : $"{session.Marks.Count} moments")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(mark.Corner > 0 ? $" in turn {mark.Corner}" : "")}"))}.");
+            ui.Paragraph($"You marked {Many(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(mark.Corner > 0 ? $" in turn {mark.Corner}" : "")}"))}.");
     }
 
     // ---- people ----
@@ -152,10 +182,10 @@ public sealed class RacesPage : Page
         var known = marks.Of(mark.Sim, mark.DriverId, mark.Name);
         using var names = ui.Scope($"{person.Number} {person.DriverId} {person.Name}");
         var at = line.X;
-        Text(ui, line, ref at, 0.07f, person.Number.Length > 0 ? "#" + person.Number : "", ui.Body, UiTheme.Soft);
-        Text(ui, line, ref at, 0.27f, person.Name.Length > 0 ? person.Name : $"iRacing number {person.DriverId}", ui.BodyBold, known is null ? UiTheme.Strong : UiTheme.Warn);
+        if (person.Number.Length > 0) Text(ui, line, ref at, 0.07f, "#" + person.Number, ui.Body, UiTheme.Soft);
+        Text(ui, line, ref at, 0.27f, person.Name.Length > 0 ? person.Name : $"Number {person.DriverId}", ui.BodyBold, known is null ? UiTheme.Strong : UiTheme.Warn);
         Text(ui, line, ref at, 0.15f, person.Place > 0 ? $"{person.Class} P{person.Place}" : person.Class, ui.Body, UiTheme.Text);
-        Text(ui, line, ref at, 0.17f, person.NearAt.Count == 0 ? "" : $"close, lap {string.Join(", ", person.NearAt)}", ui.Small, UiTheme.Warn);
+        if (person.NearAt.Count > 0) Text(ui, line, ref at, 0.17f, $"close, lap {string.Join(", ", person.NearAt)}", ui.Small, UiTheme.Warn);
         var on = known is not null;
         var toggle = new Box(line.Right - ui.Px(44), line.Y, ui.Px(44), line.Height);
         if (known is not null)
@@ -221,6 +251,12 @@ public sealed class RacesPage : Page
             _chosen = "";
             ui.Toast("Erased");
         }
+        if (ui.Filter.Length == 0)
+        {
+            ui.Space(6);
+            ui.Divider();
+            ui.Space(6);
+        }
         DrawLearned(ui, memory);
     }
 
@@ -232,13 +268,14 @@ public sealed class RacesPage : Page
         {
             var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => names.ContainsKey(track)), places.Select(place => place.Car).Distinct().Count(car => names.ContainsKey(car)));
             ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {places.Sum(place => place.Files)} things about {tracks} tracks and {cars} cars: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")} about {Many(tracks, "track")} and {Many(cars, "car")}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
         ui.Choice("Forget which track", ref _track, Choices("All tracks", places.Select(place => place.Track)));
         ui.Choice("Forget which car", ref _car, Choices("All cars", places.Select(place => place.Car)));
-        if (!AskRow(ui, "Erase what was learned", "What the app learns in the running session is lost too. Recordings and past sessions stay.")) return;
+        var what = (_track, _car) switch { ("", "") => "everything that was learned", (_, "") => $"what was learned about {names[_track]}", ("", _) => $"what was learned about the {names[_car]}", _ => $"what was learned about the {names[_car]} at {names[_track]}" };
+        if (!AskRow(ui, $"Erase {what}", "What the app learns in the running session is lost too. Recordings and past sessions stay.")) return;
         memory.Knowledge.Erase(track: _track, car: _car);
         (_track, _car) = ("", "");
         ui.Toast("Erased");
@@ -288,6 +325,8 @@ public sealed class RacesPage : Page
 
     private static string IdOf(SessionRecord session) => session.Id.Length == 0 ? Now : session.Id;
 
+    private static string Many(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
+
     private static string KindOf(SessionKind kind) => kind switch { SessionKind.WarmUp => "Warm-up", SessionKind.Unknown => "Session", _ => kind.ToString() };
 
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
@@ -296,7 +335,7 @@ public sealed class RacesPage : Page
     {
         { Kind: not SessionKind.Race } => $"{session.Laps} laps",
         { End: SessionEnd.Disqualified } => "disqualified",
-        { End: SessionEnd.Retired } or { End: SessionEnd.Left, Laps: < 2 } => $"out on lap {session.Laps + 1}",
+        { End: not SessionEnd.Finished } => $"out on lap {session.Laps + 1}",
         { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
         _ => $"{session.Laps} laps",
     };

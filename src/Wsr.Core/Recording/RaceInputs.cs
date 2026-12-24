@@ -29,7 +29,7 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
         foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.Add(added);
     }
 
-    // Written by hand: a JSON description of these few types would cost more room in the program than all recordings of an evening.
+    // Orders and forecast are written by hand: describing these few types to the JSON writer would add 100 KB to the program.
 
     public byte[] ToText()
     {

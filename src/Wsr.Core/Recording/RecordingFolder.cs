@@ -11,7 +11,7 @@ public static class RecordingFolder
     public static string NameFor(DateTimeOffset at, RaceInfo info, SessionKind kind) =>
         $"{at:yyMMdd-HHmmss}_{FileName.From($"{info.Track.Name} {info.Track.Layout}")}_{FileName.From(info.PlayerCar.Name)}_{FileName.From(kind.ToString())}";
 
-    public static string AsMarked(string name) => IsMarked(name) ? name : name + Marked;
+    public static string AsMarked(string file) => Path.GetFileNameWithoutExtension(file) + Marked + RecordingFile.Ending;
 
     public static IEnumerable<FileInfo> All(string folder) => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*" + RecordingFile.Ending) : [];
 

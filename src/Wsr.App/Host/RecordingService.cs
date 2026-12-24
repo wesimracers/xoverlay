@@ -68,7 +68,7 @@ internal sealed class RecordingService : IAppService
             case CommandKind.Mark:
                 _loop.Post(() =>
                 {
-                    if (_race is not { Live: true, Me: >= 0 } race) return;
+                    if (_race is not { Live: true, Me: >= 0, Session.Settling: false } race) return;
                     race.Events.Add(RaceEventKind.DriverMark, race.Me);
                     Tell("Moment marked");
                 });

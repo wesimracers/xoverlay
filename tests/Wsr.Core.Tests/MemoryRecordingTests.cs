@@ -278,11 +278,11 @@ public sealed class MemoryRecordingTests : IDisposable
     [Fact]
     public void A_copy_for_others_has_no_name_no_id_and_no_setup()
     {
-        var live = new Live(_folder, Small, new OneFact());
+        var live = new Live(_folder, Small with { Seed = 987654320 }, new OneFact());     // the session number is one more
         var secret = live.Simulator.Info with
         {
-            Setup = new SetupSheet("demogtp", "bought by Andre.sto", 3, new Dictionary<string, string> { ["Chassis/Wing"] = "SECRET 7" }),
-            PlayerCar = live.Simulator.Info.PlayerCar with { SetupName = "bought by Andre.sto" },
+            Setup = new SetupSheet("demogtp", "bought in a shop.sto", 3, new Dictionary<string, string> { ["Chassis/Wing"] = "SECRET 7" }),
+            PlayerCar = live.Simulator.Info.PlayerCar with { SetupName = "bought in a shop.sto" }, EventKey = "iracing-71234567-0",
         };
         live.Run(70, 0.1, info: secret);
         live.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing), KnowledgeJsonForTests.Default.Fact);
@@ -291,12 +291,35 @@ public sealed class MemoryRecordingTests : IDisposable
         var original = OnlyFile();
         Nameless.Copy(original, copy);
 
-        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "Andre", "SECRET", "word of the driver"];
+        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "bought", "SECRET", "word of the driver", "71234567", "987654321", "\"Rating\":1637", "A 3.42"];
         Assert.All(forbidden, word => Assert.Contains(word, AllText(original), StringComparison.Ordinal));
         Assert.All(forbidden, word => Assert.DoesNotContain(word, AllText(copy), StringComparison.Ordinal));
         using var replay = new ReplayReader(copy);
         var race = Play(replay);
         Assert.Equal(("Driver 2", "GTP", "10"), (race.Info.Driver(1)!.Name, race.Info.Driver(1)!.ClassName, race.Info.Driver(1)!.CarNumber));
+        Assert.Equal((1, 0), (race.Frame.SessionId, replay.Damaged));
+        Assert.All(race.Info.Drivers, driver => Assert.Equal(0, driver!.Rating % 100));
+    }
+
+    [Fact]
+    public void A_copy_leaves_out_what_it_cannot_read_and_therefore_not_clean()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(70, 0.1);
+        live.End();
+        var (original, copy) = (OnlyFile(), Path.Combine(_folder, "copy.wsr"));
+        var bytes = File.ReadAllBytes(original);
+        using (var file = File.OpenRead(original))
+        {
+            var facts = RecordingFile.Parts(file).First(part => part.Kind == PartKind.Info);
+            for (var i = 0; i < 20; i++) bytes[facts.At + (facts.Length / 2) + i] ^= 0x5A;
+        }
+        File.WriteAllBytes(original, bytes);
+        Nameless.Copy(original, copy);
+        using var stream = File.OpenRead(copy);
+        var kinds = RecordingFile.Parts(stream).Select(part => part.Kind).ToList();
+        Assert.DoesNotContain(PartKind.Info, kinds);
+        Assert.Contains(PartKind.Frames, kinds);
     }
 
     [Fact]
@@ -526,7 +549,7 @@ public sealed class MemoryRecordingTests : IDisposable
         block.Put(numbers);
         var packed = numbers.Pack().ToArray();
         numbers.Unpack(new MemoryStream(packed));
-        var back = new FrameBlock();
+        var back = new FrameBlock { SessionId = block.SessionId };
         back.Take(numbers);
         return back;
     }

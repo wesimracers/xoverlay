@@ -31,7 +31,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     private const long LeastFree = 1L << 30;
 
     // ---- race thread ----
-    private readonly ConcurrentBag<Piece> _free = [];
+    private readonly ConcurrentQueue<Piece> _free = new();
     private Piece? _piece;
     private int _pieces;
     private long _number, _seenEvent, _running;
@@ -43,6 +43,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
 
     // ---- worker ----
     private readonly NumberBuffer _numbers = new();
+    private readonly List<string> _files = [];
     private List<Part> _parts = [];
     /// <summary>So many of them are in the file already.</summary>
     private int _written;
@@ -58,8 +59,8 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
 
     public string Folder => folder;
     public RecorderStatus Status => _status;
-    /// <summary>Name of the recording of the session that ended last, empty when none was kept. Only for jobs on the worker.</summary>
-    internal string LastFile { get; private set; } = "";
+    /// <summary>Names of the recordings of the newest session: more than one when the driver stopped and started it. Only for jobs on the worker.</summary>
+    internal IReadOnlyList<string> Files => _files;
 
     /// <summary>The driver's settings. Any thread.</summary>
     public void Set(bool on, long mostBytes)
@@ -133,11 +134,15 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     }
 
     /// <summary>The recording of the running session is kept longer than others.</summary>
-    public void KeepLonger() => worker.Run(() => _marked = true);
+    public void KeepLonger()
+    {
+        HandOver();
+        worker.Run(() => _marked = true);
+    }
 
     private Piece? NextPiece()
     {
-        if (_free.TryTake(out var piece)) return piece;
+        if (_free.TryDequeue(out var piece)) return piece;
         if (_pieces == MostPieces) return null;
         _pieces++;
         return new Piece(Store);
@@ -203,7 +208,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         finally
         {
             piece.Clear();
-            _free.Add(piece);
+            _free.Enqueue(piece);
         }
     }
 
@@ -212,9 +217,10 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         Finish();
         (_session, _startedAt, _name, _driven) = (piece.Block.SessionId, piece.At, "", 0);
         _marked = _askedFor = _failed = false;
-        (LastFile, _status) = ("", RecorderStatus.Idle);
-        var about = new RecordingAbout($"{typeof(Recorder).Assembly.GetName().Version?.ToString(3)}", piece.At, piece.Block.StartedAt, piece.Sim);
-        _parts = [RecordingFile.Text(PartKind.About, piece.First, JsonSerializer.SerializeToUtf8Bytes(about, RecordingJson.Default.RecordingAbout))];
+        _files.Clear();
+        _status = RecorderStatus.Idle;
+        var about = new RecordingAbout($"{typeof(Recorder).Assembly.GetName().Version?.ToString(3)}", piece.At, piece.Block.StartedAt, piece.Sim, piece.Block.SessionId);
+        _parts = [RecordingFile.Text(PartKind.About, piece.First, about, RecordingJson.Default.RecordingAbout)];
     }
 
     /// <summary>What a replay needs that begins at this moment: the frames from there on, and the texts that count at that time.</summary>
@@ -263,6 +269,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         var path = Path.Combine(folder, _name + RecordingFile.Ending);
         for (var n = 2; File.Exists(path); n++) path = Path.Combine(folder, $"{_name}-{n}{RecordingFile.Ending}");
         _file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
+        _files.Add(Path.GetFileName(path));
         RecordingFile.Begin(_file);
         _written = 0;
         return true;
@@ -294,7 +301,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         _status = RecorderStatus.Idle with { Problem = problem };
     }
 
-    /// <summary>Closes the file. A session in which nobody drove leaves none, unless the driver asked for it.</summary>
+    /// <summary>Closes the file. A session in which nobody drove leaves none, unless the driver asked for it or marked a moment.</summary>
     private void Finish()
     {
         if (_file is not { } file) return;
@@ -303,20 +310,22 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         try
         {
             file.Dispose();
-            if (_driven < LeastDriven && !_askedFor) File.Delete(file.Name);
-            else LastFile = Path.GetFileName(_marked ? MoveMarked(file.Name) : file.Name);
+            if (_marked)
+            {
+                var marked = RecordingFolder.AsMarked(_files[^1]);
+                File.Move(file.Name, Path.Combine(folder, marked), overwrite: true);
+                _files[^1] = marked;
+            }
+            else if (_driven < LeastDriven && !_askedFor)
+            {
+                _files.RemoveAt(_files.Count - 1);
+                File.Delete(file.Name);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Error("closing a recording", error);
         }
-    }
-
-    private static string MoveMarked(string path)
-    {
-        var marked = Path.Combine(Path.GetDirectoryName(path)!, RecordingFolder.AsMarked(Path.GetFileNameWithoutExtension(path)) + RecordingFile.Ending);
-        File.Move(path, marked, overwrite: true);
-        return marked;
     }
 
     private void WriteLast(string path, double seconds, bool nameless)

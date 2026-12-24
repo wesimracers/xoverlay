@@ -15,7 +15,7 @@ namespace Wsr.Core.History;
 public sealed class RaceMemory : IPastRaces, IDisposable
 {
     private const int LeastLapsForNumbers = 11, MostReports = 30;
-    private const double MarkSeconds = 30, ReportSeconds = 120;
+    private const double MarkSeconds = 30, ReportSeconds = 120, EntryEvery = 300;
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly SessionNotes _notes = new();
@@ -23,7 +23,8 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private long _seenEvent;
     private RaceInfo _present = RaceInfo.Empty;
     private int _me;
-    private long _recorded = -1;
+    private double _nextEntry;
+    private volatile IReadOnlyDictionary<string, long>? _files;
     private volatile bool _numbers = true;
 
     public RaceMemory(string folder, IWorker worker)
@@ -40,21 +41,34 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     public HistoryStore History { get; }
     public DriverMarks Marks { get; }
 
-    IReadOnlyList<SessionRecord> IPastRaces.Sessions => History.All;
+    /// <summary>Without the one that is running: it has an entry too, but so far only for the case that the PC fails.</summary>
+    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
     SessionRecord? IPastRaces.Open(string id) => History.Open(id);
     RecorderStatus IPastRaces.Recording => Recorder.Status;
     public string Recordings => Recorder.Folder;
     public string Reports => Path.Combine(_folder, "reports");
 
     /// <summary>Bytes of all recordings, 0 until they have been counted.</summary>
-    public long Recorded
+    public long Recorded => Files.Values.Sum();
+
+    public bool IsRecorded(SessionRecord session) => FilesOf(session).Any(Files.ContainsKey);
+
+    /// <summary>Names and sizes of all recordings.</summary>
+    private IReadOnlyDictionary<string, long> Files
     {
         get
         {
-            if (Interlocked.CompareExchange(ref _recorded, 0, -1) == -1) CountRecorded();
-            return Interlocked.Read(ref _recorded);
+            if (_files is not null) return _files;
+            _files = new Dictionary<string, long>();
+            CountFiles();
+            return _files;
         }
     }
+
+    /// <summary>The recordings of a session and the moments marked in it.</summary>
+    private static IEnumerable<string> FilesOf(SessionRecord session) => session.Recordings.Concat(session.Marks.Select(mark => mark.Clip)).Select(name => Path.GetFileName(name));
+
+    private void CountFiles() => _worker.Run(() => _files = RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => file.Length));
 
     /// <summary>Who is there right now. What happened so far comes with the entry at the end. Any thread: the lists are replaced, never changed.</summary>
     public SessionRecord? Running
@@ -79,12 +93,13 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         History.Erase(session.Id);
         _worker.Run(() =>
         {
-            foreach (var file in session.Recordings.Concat(session.Marks.Select(mark => mark.Clip))) TryDelete(Path.Combine(Recorder.Folder, Path.GetFileName(file)));
-            var summaries = Path.Combine(_folder, "summaries");
-            if (session.Numbers.Length > 0 && Path.GetDirectoryName(Path.Combine(summaries, session.Numbers)) is { } place && Directory.Exists(place))
-                foreach (var file in Directory.EnumerateFiles(place, Path.GetFileNameWithoutExtension(session.Numbers) + ".*").ToList()) TryDelete(file);
+            foreach (var name in FilesOf(session)) TryDelete(Path.Combine(Recorder.Folder, name));
+            // With the numbers go the texts that others have written about them: the same name with another ending.
+            foreach (var numbers in session.Numbers)
+                if (Path.GetDirectoryName(Path.Combine(_folder, "summaries", numbers)) is { } place && Directory.Exists(place))
+                    foreach (var file in Directory.EnumerateFiles(place, Path.GetFileNameWithoutExtension(numbers) + ".*").ToList()) TryDelete(file);
         });
-        CountRecorded();
+        CountFiles();
     }
 
     /// <summary>Forgets all sessions. The recording that is running stays.</summary>
@@ -97,10 +112,25 @@ public sealed class RaceMemory : IPastRaces, IDisposable
             var summaries = Path.Combine(_folder, "summaries");
             if (Directory.Exists(summaries)) Directory.Delete(summaries, recursive: true);
         });
-        CountRecorded();
+        CountFiles();
     }
 
-    private void CountRecorded() => _worker.Run(() => Interlocked.Exchange(ref _recorded, RecordingFolder.All(Recorder.Folder).Sum(file => file.Length)));
+    /// <summary>Copies the recordings of a session, without anything that tells who drove, into the folder of the reports: for others who want to look at it.</summary>
+    /// <param name="done">On the worker: whether it worked.</param>
+    public void CopyForOthers(SessionRecord session, Action<bool> done) => _worker.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(Reports);
+            foreach (var name in FilesOf(session).Where(Files.ContainsKey)) Nameless.Copy(Path.Combine(Recorder.Folder, name), Path.Combine(Reports, name));
+            done(true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Error("copying a recording", error);
+            done(false);
+        }
+    });
 
     public void Apply(AppSettings settings)
     {
@@ -130,6 +160,9 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
         Recorder.After(race);
+        if (race.Now < _nextEntry) return;
+        _nextEntry = race.Now + EntryEvery;
+        Store(race);
     }
 
     /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
@@ -141,29 +174,30 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         Recorder.Save(Path.Combine(Recorder.Folder, clip), MarkSeconds, nameless: false);
     }
 
-    /// <summary>The game has closed. Perhaps the session goes on, perhaps this was the last we saw of it: the entry is written now and once more at the end.</summary>
+    /// <summary>The game has closed. Perhaps the session goes on, perhaps this was the last we saw of it: the entry is brought up to date now and once more at the end.</summary>
     private void KeepSoFar(RaceState race)
     {
         Recorder.HandOver();
-        Store(race, () => Recorder.Status.File);
+        Store(race);
     }
 
     private void Finish(RaceState race)
     {
         Recorder.End();
-        Store(race, () => Recorder.LastFile);
+        Store(race);
     }
 
-    private void Store(RaceState race, Func<string> recording)
+    /// <summary>Writes the entry of the running session. Every few minutes too: after a power cut most of the race is still there.</summary>
+    private void Store(RaceState race)
     {
         if (!_notes.Counts(race)) return;
         var record = _notes.Record(race);
         var numbers = _numbers && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
-        if (numbers is not null) record = record with { Numbers = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json") };
-        History.Add(record, entry => recording() is { Length: > 0 } file ? entry with { Recordings = [file] } : entry);
-        CountRecorded();
-        if (numbers is null) return;
-        _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", record.Numbers), numbers.ToJson(), keepOld: false));
+        var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
+        if (numbers is not null) record = record with { Numbers = [path] };
+        History.Add(record, entry => entry with { Recordings = [.. Recorder.Files] });
+        CountFiles();
+        if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(), keepOld: false));
     }
 
     /// <summary>

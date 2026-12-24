@@ -13,6 +13,8 @@ public sealed class HistoryStore(string folder, IWorker worker)
     private volatile SessionRecord[] _all = [];
     private volatile SessionRecord? _opened;
     private string _opening = "";
+    /// <summary>What an earlier run of the app had noted of the session with this name. Only for jobs on the worker.</summary>
+    private (string Id, SessionRecord? Earlier) _before = ("", null);
     private volatile bool _asked, _complete;
 
     /// <summary>False while more are being read.</summary>
@@ -49,7 +51,8 @@ public sealed class HistoryStore(string folder, IWorker worker)
     public void Add(SessionRecord record, Func<SessionRecord, SessionRecord>? complete = null) => worker.Run(() =>
     {
         if (complete is not null) record = complete(record);
-        if (record.EventKey.Length > 0 && Newest(5).FirstOrDefault(known => known.Id != record.Id && known.EventKey == record.EventKey && known.SessionIndex == record.SessionIndex) is { } earlier) record = record.After(earlier);
+        if (_before.Id != record.Id) _before = (record.Id, record.EventKey.Length == 0 ? null : Newest(5).FirstOrDefault(known => known.Id != record.Id && known.IsAbout(record.Id, record.EventKey, record.SessionIndex)));
+        if (_before.Earlier is { } earlier) record = record.After(earlier);
         try
         {
             SafeFile.Write(PathOf(record.Id), ReadableJson.From(JsonSerializer.SerializeToUtf8Bytes(record, HistoryJson.Default.SessionRecord)), keepOld: false);

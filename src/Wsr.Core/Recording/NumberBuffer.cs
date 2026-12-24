@@ -42,7 +42,7 @@ internal sealed class NumberBuffer
         }
     }
 
-    /// <summary>Puts <paramref name="count"/> numbers that belong together, <paramref name="step"/> places apart.</summary>
+    /// <summary>Puts one column: the numbers that stand at these places, each moved by the offset.</summary>
     public void PutColumn(ReadOnlySpan<int> from, ReadOnlySpan<int> places, int offset)
     {
         if (places.IsEmpty) return;

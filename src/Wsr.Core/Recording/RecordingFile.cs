@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Model;
 
 namespace Wsr.Core.Recording;
@@ -17,9 +18,10 @@ internal sealed record Part(PartKind Kind, long First, double Clock, double Sess
 /// <summary>Where a piece lies in the file.</summary>
 internal readonly record struct PartPlace(PartKind Kind, long First, double Clock, double SessionTime, long At, int Length);
 
-/// <summary>When a recording was made and by which version.</summary>
+/// <summary>When a recording was made, by which version and of which session: one file holds one.</summary>
 /// <param name="Clock">Our steady clock at <paramref name="At"/>.</param>
-public sealed record RecordingAbout(string App, DateTimeOffset At, double Clock, Sim Sim);
+/// <param name="SessionId">That of all its frames, see <see cref="Frame.SessionId"/>.</param>
+public sealed record RecordingAbout(string App, DateTimeOffset At, double Clock, Sim Sim, long SessionId);
 
 /// <summary>
 /// The file: eight letters, then one piece after the other, each with its length in front. Nothing at the end is needed, so
@@ -86,6 +88,13 @@ internal static class RecordingFile
         zip.CopyTo(plain);
         return plain.ToArray();
     }
+
+    public static Part Text<T>(PartKind kind, long first, T value, JsonTypeInfo<T> type) => Text(kind, first, JsonSerializer.SerializeToUtf8Bytes(value, type));
+
+    public static T ValueOf<T>(Part part, JsonTypeInfo<T> type) => JsonSerializer.Deserialize(TextOf(part), type) ?? throw new InvalidDataException("An empty text.");
+
+    /// <summary>What reading a damaged piece can end in.</summary>
+    public static bool IsDamage(Exception error) => error is InvalidDataException or JsonException or FormatException or IndexOutOfRangeException or ArgumentException or EndOfStreamException;
 }
 
 /// <summary>A document from the knowledge store that the race state had at hand, as it was.</summary>
