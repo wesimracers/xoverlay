@@ -28,7 +28,7 @@ public sealed class RelativeOverlay : Overlay
             new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),
             new("penalty", "PEN", "Disqualified, penalty, damage or cut", 4.4f, OnByDefault: false, Align: TextAlign.Center),
             new("since-stop", "LPIT", "Laps since the last stop", 3.4f, OnByDefault: false),
-            new("report", "RPT", "Click it when a row looks wrong", 2.2f, OnByDefault: false, Align: TextAlign.Center, Audience: Audience.DriverOnly),
+            new("report", "RPT", "Click it when a row looks wrong", 2.2f, OnByDefault: false, Align: TextAlign.Center),
             new("gap", "GAP", "Gap in the race including laps", 5.2f, OnByDefault: false),
             new("interval", "INT", "Seconds on the road", 5.8f),
         ],
