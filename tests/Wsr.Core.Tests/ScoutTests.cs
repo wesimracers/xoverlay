@@ -189,6 +189,60 @@ public sealed class ScoutTests
         Play(DemoScript.RainBegins with { Weather = [new(0, 1, 0), new(700, 3, 0.2f), new(800, 4, 0.4f), new(1000, 5, 0.5f)] }, 1500, each: (race, _, _) => Assert.True(race.Field.Slippery.IsEmpty));
 
     [Fact]
+    public void One_slow_part_is_no_slippery_stretch_when_the_next_one_is_only_a_little_slower()
+    {
+        var (slow, next) = (0f, 0f);
+        Play(Race with { Plants = [Slow(560, 9999, 0.4f, 0.2f, length: 0.025f), Slow(560, 9999, 0.425f, 0.037f, length: 0.025f)] }, 700, each: (race, _, _) =>
+        {
+            Assert.True(race.Field.Slippery.IsEmpty);
+            (slow, next) = (float.MaxNumber(slow, race.Field.Slow(16)), float.MaxNumber(next, race.Field.Slow(17)));
+        });
+        Assert.InRange(slow, 0.15f, 0.25f);
+        Assert.InRange(next, 0.03f, 0.05f);
+    }
+
+    /// <summary>
+    /// Eleven trains of two equal cars, nine seconds apart, measured exactly on the borders of the parts. On one lap so many of
+    /// them in a row are slow in two parts.
+    /// </summary>
+    [Theory]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public void The_first_cars_of_four_trains_must_have_been_slow(int trains, bool slippery)
+    {
+        var (found, driven) = (new List<SlipperyStretch>(), Enumerable.Range(0, 22).Select(car => 1 - (car / 2 * 0.09) - (car % 2 * 0.01)).ToArray());
+        Play(Race, 660, 0.1, (race, _, _) => found.AddRange(race.Field.Slippery), (_, frame) =>
+        {
+            Array.Fill(frame.Cars, CarSample.Unknown, 22, frame.CarCount - 22);
+            for (var car = 0; car < 22; car++)
+            {
+                driven[car] += driven[car] is > 6.4 and < 6.45 && car / 2 >= 4 && car / 2 < 4 + trains ? 0.001 / 1.2 : 0.001;
+                frame.Cars[car] = frame.Cars[car] with { LapFraction = (float)(driven[car] % 1), LapsCompleted = (int)driven[car], Spot = TrackSpot.OnTrack, OnPitRoad = false, Speed = 50 };
+            }
+        });
+        Assert.Equal(slippery, found.Count > 0);
+        if (slippery) Assert.Equal((0.4f, 0.45f, 4), (found[0].From, found[0].To, found[0].Cars));
+    }
+
+    /// <summary>Cold tyres, a full tank: when many stop on the same laps, the corners after the pits would look slippery.</summary>
+    [Fact]
+    public void On_the_first_lap_out_of_the_pits_a_car_is_compared_with_nothing()
+    {
+        var (since, compared) = (-1, new List<int>());
+        Play(Few with { FuelAtStart = 0.35f }, 1300, each: (race, _, frame) =>
+        {
+            if (frame.Cars[0].OnPitRoad) since = 0;
+            foreach (ref readonly var pass in race.Field.Finished)
+            {
+                if (pass.Car != 0 || frame.Cars[0].OnPitRoad || since < 0) continue;
+                since++;
+                if (pass.Usual > 0) compared.Add(since);
+            }
+        });
+        Assert.InRange(compared[0], Parts, Parts + 2);
+    }
+
+    [Fact]
     public void With_fifteen_cars_it_stays_silent()
     {
         var script = Race with { Field = [(DemoScript.Gtp, 5), (DemoScript.Lmp2, 5), (DemoScript.Gt3, 5)], Plants = [Slow(700, 9999, 0.4f, 0.2f)] };
@@ -217,13 +271,13 @@ public sealed class ScoutTests
     [Fact]
     public void Where_a_car_stands_or_a_yellow_is_out_it_is_a_hazard_and_not_grip()
     {
-        var script = Race with { Plants = [Slow(700, 9999, 0.4f, 0.2f)] };
+        var script = Race with { Plants = [Slow(560, 9999, 0.4f, 0.2f)] };
         Action<RaceState, RaceSimulator, Frame> nothing = (race, _, _) => Assert.True(race.Field.Slippery.IsEmpty);
-        Play(script, 800, each: nothing, spoil: (_, frame) => frame.Cars[20] = frame.Cars[20] with { Spot = TrackSpot.OffTrack, LapFraction = 0.44f, Speed = 0 });
+        Play(script, 660, each: nothing, spoil: (_, frame) => frame.Cars[20] = frame.Cars[20] with { Spot = TrackSpot.OffTrack, LapFraction = 0.44f, Speed = 0 });
         // The local yellow of iRacing: it is shown when the danger is close.
-        Play(script, 800, each: (race, _, frame) => Assert.True((frame.Flags & TrackFlags.Yellow) == 0 || race.Field.Slippery.IsEmpty),
-            spoil: (_, frame) => frame.Flags |= frame.SessionTime > 700 && frame.PlayerCar.LapFraction is > 0.25f and < 0.5f ? TrackFlags.Yellow : 0);
-        Play(script, 800, each: nothing, spoil: (_, frame) => frame.Flags |= frame.SessionTime > 700 ? TrackFlags.Caution : 0);
+        Play(script, 660, each: (race, _, frame) => Assert.True((frame.Flags & TrackFlags.Yellow) == 0 || race.Field.Slippery.IsEmpty),
+            spoil: (_, frame) => frame.Flags |= frame.SessionTime > 560 && frame.PlayerCar.LapFraction is > 0.25f and < 0.5f ? TrackFlags.Yellow : 0);
+        Play(script, 660, each: nothing, spoil: (_, frame) => frame.Flags |= frame.SessionTime > 560 ? TrackFlags.Caution : 0);
     }
 
     [Fact]
@@ -259,10 +313,23 @@ public sealed class ScoutTests
     }
 
     [Fact]
-    public void One_driver_who_cuts_a_corner_on_every_lap_makes_no_trap()
+    public void Where_cars_leave_the_track_everywhere_only_a_far_worse_place_is_a_trap()
     {
-        var race = Play(Race with { Player = 25, Plants = [Off(0.5f, 1, car: 26), Off(0.52f, 1, car: 27), Off(0.3f, 0.25f)] }, 1000);
-        Assert.InRange(Assert.Single(race.Field.Traps.ToArray()).Fraction, 0.3f, 0.31f);
+        Plant[] everywhere = [.. Enumerable.Range(0, 20).Select(n => Off((n + 0.5f) / 20, 0.12f))];
+        Assert.True(Play(Race with { Player = 25, Plants = everywhere }, 1000).Field.Traps.IsEmpty);
+        var trap = Assert.Single(Play(Race with { Player = 25, Plants = [.. everywhere, Off(0.4f, 0.8f)] }, 1000).Field.Traps.ToArray());
+        Assert.InRange(trap.Fraction, 0.4f, 0.41f);
+    }
+
+    [Fact]
+    public void Drivers_who_cut_a_corner_on_every_lap_neither_make_a_trap_nor_hide_one()
+    {
+        // Eight GT3 drivers cut a corner of their own on every lap. Four others lose the car once, all at the same place.
+        Plant[] habits = [.. Enumerable.Range(0, 8).Select(n => Off(0.45f + (n * 0.05f), 1, car: 22 + n))], slips = [.. Enumerable.Range(0, 4).Select(n => Off(0.3f, 1, car: 30 + n, from: 300, until: 412))];
+        var race = Play(Race with { Player = 25, Plants = [.. habits, .. slips] }, 1000);
+        var trap = Assert.Single(race.Field.Traps.ToArray());
+        Assert.Equal(4, trap.Cars);
+        Assert.InRange(trap.Fraction, 0.3f, 0.31f);
     }
 
     [Fact]
@@ -340,7 +407,7 @@ public sealed class ScoutTests
         var (trouble, until) = (new int[34], new double[34]);
         var held = new CarSample[34];
         var worst = 0f;
-        Play(Race with { Sim = sim, FuelAtStart = 1.5f }, 800, step, (race, simulator, frame) =>
+        Play(Race with { Sim = sim, FuelAtStart = 1.5f }, 650, step, (race, simulator, frame) =>
         {
             Assert.True(race.Field.Slippery.IsEmpty && race.Field.Traps.IsEmpty);
             foreach (ref readonly var pass in race.Field.Finished)
