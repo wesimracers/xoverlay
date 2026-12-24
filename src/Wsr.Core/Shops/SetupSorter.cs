@@ -205,7 +205,7 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var print = parcel.Print;
         var own = ShortNameOf(item);
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
-        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Was = own is null ? "" : parcel.Name };
+        var file = new PlacedFile { Name = stem + parcel.Ending, Print = print };
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
         {
             var path = Path.Combine(folder, file.Name);

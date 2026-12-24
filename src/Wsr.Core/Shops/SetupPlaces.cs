@@ -11,9 +11,6 @@ namespace Wsr.Core.Shops;
 /// <param name="lmu">LMU's folder "UserData\player\Settings", empty when there is no LMU. Asked every time, because the game itself knows it best.</param>
 internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
 {
-    /// <summary>Files that lie only in the cloud (OneDrive): opening one would fetch it.</summary>
-    private const FileAttributes OnlyInCloud = FileAttributes.Offline | (FileAttributes)0x440000;
-
     public bool HasIRacing => Directory.Exists(iRacing);
     public bool HasLmu => lmu() is { Length: > 0 } folder && Directory.Exists(folder);
 
@@ -67,7 +64,7 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
         try
         {
             var file = new FileInfo(path);
-            return !file.Exists || (file.Attributes & OnlyInCloud) != 0 || file.LinkTarget is not null || file.Length > Parcel.LargestFile ? null : File.ReadAllBytes(path);
+            return !file.Exists || IsOnlyInCloud(file) || file.LinkTarget is not null || file.Length > Parcel.LargestFile ? null : File.ReadAllBytes(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -85,5 +82,10 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
         SafeFile.Patiently(() => File.Move(fresh, path, overwrite: true));
     }
 
-    public static bool IsOnlyInCloud(FileInfo file) => (file.Attributes & OnlyInCloud) != 0;
+    /// <summary>It does not lie on this PC (OneDrive): opening it would fetch it.</summary>
+    public static bool IsOnlyInCloud(FileInfo file)
+    {
+        const FileAttributes fetchedWhenOpened = FileAttributes.Offline | (FileAttributes)0x440000;
+        return (file.Attributes & fetchedWhenOpened) != 0;
+    }
 }

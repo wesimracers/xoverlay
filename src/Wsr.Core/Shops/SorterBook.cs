@@ -10,8 +10,6 @@ public sealed class PlacedFile
     public string Name = "";
     /// <summary>See <see cref="Parcel.Print"/>. While the file still has it, it is ours and may be replaced or taken back.</summary>
     public string Print = "";
-    /// <summary>What it was called when it came, empty when it has kept its name.</summary>
-    public string Was = "";
     /// <summary>The file it has taken the place of, kept in our own folder. Empty when there was none.</summary>
     public string Before = "";
 }

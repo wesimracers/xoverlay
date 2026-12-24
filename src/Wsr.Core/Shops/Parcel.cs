@@ -25,7 +25,6 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
 
     public string Ending => Path.GetExtension(Name).ToLowerInvariant();
     public bool IsLmu => Ending == ".svm";
-    public bool IsLap => Ending is ".blap" or ".olap";
 
     public static bool IsWanted(string file) => Endings.Contains(Path.GetExtension(file).ToLowerInvariant());
 

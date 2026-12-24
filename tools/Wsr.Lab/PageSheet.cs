@@ -78,6 +78,7 @@ internal static class PageSheet
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
         ("home-offer", at => Open(at, "Home", app => Shopping(app).Set(sort: null).Download("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Download("VRS_26S4AB_296GT3_Monza_Q1.sto", ShopStage.Sto(2)).Pass(20))),
         ("shops", at => Open(at, "Setup").Click("Shops (2)")),
+        ("shops-choose", at => Open(at, "Setup").Click("Shops (2)").Click("Car?")),
         ("shops-more", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 9)),
         ("shops-addons", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 40)),
         ("shops-running", at => Running(at)),
