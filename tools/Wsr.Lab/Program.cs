@@ -9,16 +9,15 @@ return args switch
     ["icon", var output] => IconSheet.Run(output),
     ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", "")),
     ["gaps", var recording] => GapReport.Run(recording),
-    ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
     ["chat", var folder] => ChatSheet.Run(folder),
-    ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
-    ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)]),
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
+    ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
+    ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
+    ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)]),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
-    ["real", var output, var scale, .. var files] => RealMaps.Run(output, files, float.Parse(scale)),
-    ["views", var folder, .. var more] => ViewSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", ""), Option(more, "colours", "") == "blind"),
+    ["tables", var folder, .. var more] => TableSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
@@ -39,14 +38,15 @@ static int Usage()
     Console.WriteLine("wsr-lab icon <app.ico>");
     Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
-    Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab chat <output folder>");
-    Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
-    Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72]");
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
+    Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
+    Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
+    Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
+    Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");

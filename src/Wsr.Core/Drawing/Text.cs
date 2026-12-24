@@ -72,31 +72,6 @@ public sealed class SizedFont
         return text.Length;
     }
 
-    /// <summary>
-    /// Breaks a text into rows at spaces and line ends, and writes where each row ends. What does not fit any more stays in
-    /// the last row and is cut off there. Returns the number of rows.
-    /// </summary>
-    public int Rows(ReadOnlySpan<char> text, int width, Span<int> ends)
-    {
-        var from = 0;
-        for (var row = 0; row < ends.Length; row++)
-        {
-            if (from >= text.Length) return row;
-            from = ends[row] = row == ends.Length - 1 ? text.Length : from + Row(text[from..], width);
-        }
-        return ends.Length;
-    }
-
-    /// <summary>How many characters fit into one row, up to a space or a line end when there is one.</summary>
-    public int Row(ReadOnlySpan<char> text, int width)
-    {
-        var fits = Fit(text, width);
-        if (text[..fits].IndexOf('\n') is >= 0 and var end) return end + 1;
-        if (fits >= text.Length) return text.Length;
-        var space = text[..fits].LastIndexOf(' ');
-        return space > 0 ? space + 1 : Math.Max(1, fits);
-    }
-
     /// <summary>Draws with the baseline at <paramref name="baseline"/> and returns the end position.</summary>
     public float Draw(Surface surface, float x, int baseline, ReadOnlySpan<char> text, Rgba color)
     {
