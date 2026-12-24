@@ -44,11 +44,7 @@ public sealed class SmallPagesTests : IDisposable
     public static TheoryData<string, int, int, float> Windows()
     {
         var data = new TheoryData<string, int, int, float>();
-<<<<<<< HEAD
-        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Car", "Target lap", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
-=======
-        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Car", "Shops", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
->>>>>>> b/next
+        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Home", "Setup", "Setups", "Results", "Car", "Shops", "Target lap", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (1920, 1080, 1f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -123,11 +119,7 @@ public sealed class SmallPagesTests : IDisposable
 
     // ---- the keyboard ----
 
-<<<<<<< HEAD
-    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Car", "Target lap", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
-=======
-    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Car", "Shops", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
->>>>>>> b/next
+    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Setup", "Setups", "Results", "Car", "Shops", "Target lap", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
 
     [Theory]
     [MemberData(nameof(Places))]

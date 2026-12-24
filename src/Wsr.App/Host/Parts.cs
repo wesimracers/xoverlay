@@ -120,11 +120,7 @@ internal sealed class Parts : IDisposable
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-<<<<<<< HEAD
-        Services = [recording, buttons, engineer, target, chat, pages, telemetry, lmu, new SetupService(lab), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
-=======
-        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
->>>>>>> b/next
+        Services = [recording, buttons, engineer, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
@@ -132,13 +128,10 @@ internal sealed class Parts : IDisposable
         app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
         app.Offer(lab);
-<<<<<<< HEAD
         app.Offer<ITargetLaps>(laps);
         app.Offer<ICueDesk>(target);
         app.Offer(view);
-=======
         app.Offer(shops);
->>>>>>> b/next
         app.Offer<IPitCommands>(pit);
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);

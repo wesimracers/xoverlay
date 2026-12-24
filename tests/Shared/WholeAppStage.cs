@@ -32,12 +32,8 @@ internal static class WholeApp
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         app.Extras.InsertRange(0, [cars, Tested(cars)]);
-<<<<<<< HEAD
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals")), Compared, TargetPages.Found(Compared, TargetPages.Coach, TargetPages.Other, TargetPages.Own), new StandInCues()]);
-=======
-        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
         ShopStage.InUse(app, Path.Combine(folder, "shops"));
->>>>>>> b/next
     }
 
     /// <summary>One evening against a lap of a coach. Driving it takes a moment, so all pages share it.</summary>
