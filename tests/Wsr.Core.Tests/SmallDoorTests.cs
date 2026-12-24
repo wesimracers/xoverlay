@@ -105,6 +105,23 @@ public sealed class SmallDoorTests
         Assert.Equal(["Free"], sign.Say(DoorFacts.Of(race), Evening.AddSeconds(1560), 1560));
     }
 
+    [Fact]
+    public void The_break_is_the_next_stop_of_the_plan_and_not_one_that_is_over()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 4)], RaceSeconds = 1800 });
+        simulator.RunUntil(600, 0.5, new Frame(), frame => race.Update(frame, simulator.Info));
+        Assert.Equal(double.NaN, DoorFacts.Of(race).ToStop);
+        var (driven, lap) = (race.Frame.Cars[race.Me].RaceDistance, race.Laps[race.Me].Last);
+        var next = (int)driven + 3;
+        Plan((int)driven - 1, next, next + 9);
+        Assert.InRange(DoorFacts.Of(race).ToStop, (next - driven) * lap * 0.9, (next - driven) * lap * 1.15);
+        Plan((int)driven - 1);
+        Assert.Equal(double.NaN, DoorFacts.Of(race).ToStop);
+
+        void Plan(params int[] laps) => typeof(StrategyDesk).GetProperty(nameof(StrategyDesk.Plan))!.SetValue(race.Strategy, new StopOption { Stops = [.. laps.Select(at => new PlannedStop(at, 40, float.NaN, 'D'))] });
+    }
+
     // ---- the page ----
 
     [Fact]
