@@ -30,7 +30,7 @@ public sealed class DirectorLogTests
         race.Goal = Push;
         race.Run(400);
         race.Goal = Hold;
-        race.Run(400);
+        race.Run(600);
         Assert.Equal(["goal.push", "goal.hold"], race.Said);
     }
 

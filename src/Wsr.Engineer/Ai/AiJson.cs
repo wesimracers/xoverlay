@@ -55,13 +55,5 @@ internal static class AiJson
 
     public static long Number(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : 0;
 
-    /// <summary>What a model has filled in: it writes 5, 5.0, "5" or "5%". NaN when it is no number.</summary>
-    public static double Amount(this JsonElement from, string name) => from.At(name) switch
-    {
-        { ValueKind: JsonValueKind.Number } value when value.TryGetDouble(out var number) => number,
-        { ValueKind: JsonValueKind.String } value when double.TryParse(value.GetString().AsSpan().TrimEnd(" %"), out var number) => number,
-        _ => double.NaN,
-    };
-
     public static IEnumerable<JsonElement> List(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
 }
