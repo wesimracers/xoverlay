@@ -51,22 +51,22 @@ pt-PT tough Mantém este ritmo. Sem toques, senão é penalização. | Mantém e
 es    calm  Mantén este ritmo. Cualquier toque es sanción. | Mantén este ritmo y deja espacio. Cualquier toque ahora es sanción.
 es    warm  Con calma ahora. Cualquier toque es sanción. | Con calma ahora, deja espacio. Cualquier toque es sanción.
 es    tough Mantén este ritmo. Sin toques, o hay sanción. | Mantén este ritmo y aléjate de los líos. Cualquier toque es sanción.
-? goal.ahead_s goal.behind_s
-en    calm  Hold this pace. You have room both ways. | Hold this pace. With all stops counted it's {goal.ahead_s} ahead and {goal.behind_s} behind.
-en    warm  Easy now. You have room both ways. | Easy now, you have room. {goal.ahead_s} ahead and {goal.behind_s} behind, stops counted.
-en    tough Hold this pace. No risks now. | Hold this pace, no risks. {goal.ahead_s} ahead and {goal.behind_s} behind, stops counted.
-pt-BR calm  Mantém esse ritmo. Tem folga na frente e atrás. | Mantém esse ritmo. Contando as paradas, são {goal.ahead_s} na frente e {goal.behind_s} atrás.
-pt-BR warm  Com calma agora. Tem folga dos dois lados. | Com calma, você tem folga. {goal.ahead_s} na frente e {goal.behind_s} atrás, contando as paradas.
-pt-BR tough Mantém esse ritmo. Sem risco agora. | Mantém esse ritmo, sem risco. {goal.ahead_s} na frente e {goal.behind_s} atrás, contando as paradas.
-pt-PT calm  Mantém este ritmo. Há folga à frente e atrás. | Mantém este ritmo. Contando as paragens, são {goal.ahead_s} à frente e {goal.behind_s} atrás.
-pt-PT warm  Com calma agora. Há folga à frente e atrás. | Com calma, tens folga. {goal.ahead_s} à frente e {goal.behind_s} atrás, contando as paragens.
-pt-PT tough Mantém este ritmo. Sem riscos agora. | Mantém este ritmo, sem riscos. {goal.ahead_s} à frente e {goal.behind_s} atrás, contando as paragens.
-es-ES calm  Mantén este ritmo. Hay margen delante y detrás. | Mantén este ritmo. Contando las paradas, son {goal.ahead_s} delante y {goal.behind_s} detrás.
-es-ES warm  Con calma ahora. Hay margen delante y detrás. | Con calma, tienes margen. {goal.ahead_s} delante y {goal.behind_s} detrás, contando las paradas.
-es-ES tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.ahead_s} delante y {goal.behind_s} detrás, contando las paradas.
-es-419 calm  Mantén este ritmo. Hay margen adelante y atrás. | Mantén este ritmo. Contando las paradas, son {goal.ahead_s} adelante y {goal.behind_s} atrás.
-es-419 warm  Con calma ahora. Hay margen adelante y atrás. | Con calma, tienes margen. {goal.ahead_s} adelante y {goal.behind_s} atrás, contando las paradas.
-es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.ahead_s} adelante y {goal.behind_s} atrás, contando las paradas.
+? goal.net_gap_ahead_s goal.net_gap_behind_s
+en    calm  Hold this pace. You have room both ways. | Hold this pace. With all stops counted it's {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind.
+en    warm  Easy now. You have room both ways. | Easy now, you have room. {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind, stops counted.
+en    tough Hold this pace. No risks now. | Hold this pace, no risks. {goal.net_gap_ahead_s} ahead and {goal.net_gap_behind_s} behind, stops counted.
+pt-BR calm  Mantém esse ritmo. Tem folga na frente e atrás. | Mantém esse ritmo. Contando as paradas, são {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás.
+pt-BR warm  Com calma agora. Tem folga dos dois lados. | Com calma, você tem folga. {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás, contando as paradas.
+pt-BR tough Mantém esse ritmo. Sem risco agora. | Mantém esse ritmo, sem risco. {goal.net_gap_ahead_s} na frente e {goal.net_gap_behind_s} atrás, contando as paradas.
+pt-PT calm  Mantém este ritmo. Há folga à frente e atrás. | Mantém este ritmo. Contando as paragens, são {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás.
+pt-PT warm  Com calma agora. Há folga à frente e atrás. | Com calma, tens folga. {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás, contando as paragens.
+pt-PT tough Mantém este ritmo. Sem riscos agora. | Mantém este ritmo, sem riscos. {goal.net_gap_ahead_s} à frente e {goal.net_gap_behind_s} atrás, contando as paragens.
+es-ES calm  Mantén este ritmo. Hay margen delante y detrás. | Mantén este ritmo. Contando las paradas, son {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás.
+es-ES warm  Con calma ahora. Hay margen delante y detrás. | Con calma, tienes margen. {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás, contando las paradas.
+es-ES tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.net_gap_ahead_s} delante y {goal.net_gap_behind_s} detrás, contando las paradas.
+es-419 calm  Mantén este ritmo. Hay margen adelante y atrás. | Mantén este ritmo. Contando las paradas, son {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás.
+es-419 warm  Con calma ahora. Hay margen adelante y atrás. | Con calma, tienes margen. {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás, contando las paradas.
+es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás, contando las paradas.
 
 [goal.save] 3
 ? goal.why=skips_stop
@@ -221,7 +221,7 @@ pt-BR any  Tanto faz parar da {stop.from_lap} até a {stop.to_lap}.
 pt-PT any  Tanto faz parar da {stop.from_lap} até à {stop.to_lap}.
 es    any  Da igual parar de la {stop.from_lap} a la {stop.to_lap}.
 
-[box.clean-air] 0 stop.call=box stop.air=clean
+[box.clean-air] 0 stop.call=box stop.now_air=clean
 en    any  Box this lap. Clean air.
 pt-BR any  Box nesta volta. Ar limpo.
 pt-PT any  Box nesta volta. Ar limpo.
@@ -570,6 +570,39 @@ en    any  A message from you, from last time here.
 pt-BR any  Recado seu, da última vez aqui.
 pt-PT any  Recado teu, da última vez aqui.
 es    any  Mensaje tuyo, de la última vez aquí.
+
+[race.bill] 3
+? bill.won_by_s
+en    any  You won by {bill.won_by_s}.
+pt-BR any  Você venceu por {bill.won_by_s}.
+pt-PT any  Ganhaste por {bill.won_by_s}.
+es-ES any  Has ganado por {bill.won_by_s}.
+es-419 any  Ganaste por {bill.won_by_s}.
+? bill.lost_by_pace_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. Pace cost the most. | {bill.behind_s} behind the winner. Pace cost you the most, {bill.lost_by_pace_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou. | {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou, {bill.lost_by_pace_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou. | {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou, {bill.lost_by_pace_s}.
+es    any  A {bill.behind_s} del ganador. El ritmo fue lo que más costó. | A {bill.behind_s} del ganador. El ritmo fue lo que más costó, {bill.lost_by_pace_s}.
+? bill.lost_by_slow_laps_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. Slow laps cost the most. | {bill.behind_s} behind the winner. Slow laps cost you the most, {bill.lost_by_slow_laps_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou. | {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou, {bill.lost_by_slow_laps_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou. | {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou, {bill.lost_by_slow_laps_s}.
+es    any  A {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó. | A {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó, {bill.lost_by_slow_laps_s}.
+? bill.lost_in_pit_lane_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. The pit lane cost the most. | {bill.behind_s} behind the winner. The pit lane cost you the most, {bill.lost_in_pit_lane_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
+es    any  A {bill.behind_s} del ganador. El pit lane fue lo que más costó. | A {bill.behind_s} del ganador. El pit lane fue lo que más costó, {bill.lost_in_pit_lane_s}.
+? bill.lost_on_in_and_out_laps_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. In and out laps cost the most. | {bill.behind_s} behind the winner. In and out laps cost you the most, {bill.lost_on_in_and_out_laps_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais, {bill.lost_on_in_and_out_laps_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais, {bill.lost_on_in_and_out_laps_s}.
+es    any  A {bill.behind_s} del ganador. Entrada y salida costaron más. | A {bill.behind_s} del ganador. Entrada y salida costaron más, {bill.lost_on_in_and_out_laps_s}.
+? bill.lost_on_the_first_lap_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. The start cost the most. | {bill.behind_s} behind the winner. The start cost you the most, {bill.lost_on_the_first_lap_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou. | {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou, {bill.lost_on_the_first_lap_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou. | {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou, {bill.lost_on_the_first_lap_s}.
+es    any  A {bill.behind_s} del ganador. La salida fue lo que más costó. | A {bill.behind_s} del ganador. La salida fue lo que más costó, {bill.lost_on_the_first_lap_s}.
 
 [last-race] 4
 ? last_race.ahead_s

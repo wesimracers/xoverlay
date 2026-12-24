@@ -22,9 +22,8 @@ internal static class ProofLine
         {
             // "gap ahead", but "fuel left".
             "ahead" or "behind" or "road ahead" or "road behind" or "leader" => $"{name} {block}",
-            "goal" => $"net gap {name}",
             // Of him, of what has just happened, or of a thing whose name says enough.
-            "me" or "event" or "session" or "missed" or "review" or "limits" or "weather" or "corner" or "trap" or "spot" or "cheap" => name,
+            "me" or "event" or "session" or "missed" or "review" or "bill" or "limits" or "weather" or "corner" or "trap" or "spot" or "cheap" or "goal" => name,
             _ => name.StartsWith(block, StringComparison.Ordinal) ? name : $"{block} {name}",
         };
         var age = fact.Trust == Trust.Old && fact.AgeSeconds >= 60 ? $" ({fact.AgeSeconds / 60:F0} min old)" : "";

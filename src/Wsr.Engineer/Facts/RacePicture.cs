@@ -26,9 +26,9 @@ public static class RacePicture
         Race data come as JSON in blocks. "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class.
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
         Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
-        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net_place" and the gaps in "goal" count all stops that everybody still has to make.
-        "estimated" lists what was worked out or is a forecast, "old" what was measured some time ago: he hears that by itself. "not_reported" is what the game never tells, "not_known_yet" what needs more laps: say so and never guess.
-        A block or name that is missing is not known.
+        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net" places and gaps count all stops that everybody still has to make.
+        "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
+        A block or name that is missing is not known. Never guess it.
         """;
 
     private const int NewsInPicture = 5;
@@ -52,6 +52,7 @@ public static class RacePicture
         blocks.Penalty();
         blocks.Limits();
         blocks.Stop();
+        blocks.Letter();
         blocks.Goal();
         blocks.Saving();
         blocks.Doors();
@@ -60,8 +61,8 @@ public static class RacePicture
         blocks.PlacesToKnow();
         blocks.Corner();
         blocks.Orders();
-        var (me, ahead, behind) = (race.Me, race.Me < 0 ? -1 : blocks.NextInClass(race.Me, -1), race.Me < 0 ? -1 : blocks.NextInClass(race.Me, 1));
-        blocks.News(NewsInPicture, NewsSeconds, car => car < 0 || car == me || car == ahead || car == behind || (race.Standings.Mine is { Count: > 0 } table && car == table.Rows[0].Car));
+        var (me, ahead, behind, leader) = (race.Me, blocks.Next(-1), blocks.Next(1), blocks.Leader);
+        blocks.News(NewsInPicture, NewsSeconds, car => car < 0 || car == me || car == ahead || car == behind || car == leader);
         if (race.Session is { IsRace: false } && !race.Frame.Player.Driving) blocks.StillToLearn();
         blocks.NotYet();
         blocks.NotReported();
