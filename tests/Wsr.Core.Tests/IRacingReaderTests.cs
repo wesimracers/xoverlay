@@ -107,7 +107,7 @@ public sealed class IRacingReaderTests
             for (var car = 0; car < 3; car++)
                 if (evening.Truth.Cars[car].LapFraction < evening.Truth.Cars[car].Speed / 15 / 1500) game.Set("CarIdxLapDistPct", -0.00003, car);
         };
-        evening.Until(66, 1 / 15.0, () =>
+        evening.Until(76, 1 / 15.0, () =>
         {
             for (var car = 0; car < 3; car++) Assert.True(evening.Frame.Cars[car] is { InWorld: true, LapFraction: >= 0 });
         });
