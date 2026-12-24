@@ -112,4 +112,29 @@ public sealed class TimingGamesTests
         Assert.True(steps.Max() < 0.05, $"largest step {steps.Max():F3} s");
         Assert.True(errors.Max() < 0.1, $"largest error {errors.Max():F3} s");
     }
+
+    /// <summary>Not even when laps end and places change.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void The_boards_leave_no_garbage_while_the_cars_go_round(Sim sim)
+    {
+        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 7)], Sim = sim, Player = 6, Formation = 10 });
+        var (race, frame) = (new RaceState(NoKnowledge.Instance), new Frame());
+        RaceModule[] boards = [new PaceBook(race), new RaceFinish(race), new StandingsBoard(race), new SectorBoard(race), new DeltaBoard(race)];
+        Drive(150, 0.25);
+        Garbage.AssertNone(() => Drive(3, 1 / 60.0));
+
+        long Drive(double seconds, double step)
+        {
+            var bytes = 0L;
+            simulator.RunUntil(simulator.Time + seconds, step, frame, now =>
+            {
+                race.Update(now, simulator.Info);
+                if (!race.Session.Settling) bytes += Garbage.Of(() => Array.ForEach(boards, static board => board.Update()));
+            });
+            return bytes;
+        }
+    }
 }

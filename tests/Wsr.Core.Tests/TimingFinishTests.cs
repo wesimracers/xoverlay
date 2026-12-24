@@ -131,8 +131,13 @@ public sealed class TimingFinishTests
             Assert.False(stage.Race.Finish.LastLap);
             stage.RunTo(laps - 0.9);
             Assert.True(stage.Race.Finish.LastLap);
-            Assert.InRange(stage.Race.Finish.LapsToGo, 0.85f, 0.95f);
             Assert.InRange(stage.Race.Finish.SecondsToGo, 50, 58);
+            // The forecast is made once per second, but the laps to go are those of this frame.
+            for (var frame = 0; frame < 6; frame++)
+            {
+                stage.Run(0.2);
+                Assert.Equal(laps - stage.Cars[0].Distance, stage.Race.Finish.LapsToGo, 0.0001);
+            }
         }
     }
 

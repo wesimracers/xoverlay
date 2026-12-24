@@ -82,11 +82,16 @@ public sealed class RaceFinish : RaceModule
         var me = Race.Me;
         if (Finished) CorrectTotal(me);
         else if (me >= 0 && Race.Laps[me].Finished) Finish(me);
-        else if (Race.Now >= _next)
+        else
         {
-            _next = Race.Now + 1;
-            Look();
-            Forecast(me);
+            if (Race.Now >= _next)
+            {
+                _next = Race.Now + 1;
+                Look();
+                Forecast(me);
+            }
+            // In every frame: whoever compares it with the fuel must not be a second behind.
+            if (LapsTotal > 0 && me >= 0 && Frame.Cars[me].InWorld) LapsToGo = (float)Math.Max(0, LapsTotal - Frame.Cars[me].RaceDistance);
         }
     }
 
@@ -143,7 +148,7 @@ public sealed class RaceFinish : RaceModule
         if (!double.IsNaN(Race.Session.WonAt))
         {
             LeaderLapsToGo = 0;
-            if (mine.IsRacing) AfterTheWinner(me, mine);
+            if (mine.IsRacing) AfterTheWinner(mine);
             return;
         }
         var left = SecondsLeft();
@@ -167,15 +172,15 @@ public sealed class RaceFinish : RaceModule
         Choose(least: Math.Max((int)Math.Floor(mine.Distance), 0) + 1);
         Certainty *= (float)Math.Exp(-Repairs * (LapsTotal - mine.Distance));
         LastLap = LapsTotal == Math.Floor(mine.Distance) + 1 && Certainty >= SureOfLastLap;
-        CountDown(me, mine);
+        CountDown(mine);
     }
 
     /// <summary>The next time at the line is the last one.</summary>
-    private void AfterTheWinner(int me, in Plan mine)
+    private void AfterTheWinner(in Plan mine)
     {
         LapsTotal = LapsTotalOther = LapsTotalSafe = Math.Max(0, (int)Math.Floor(mine.Distance)) + 1;
         (Certainty, LastLap) = (1, true);
-        CountDown(me, mine);
+        CountDown(mine);
     }
 
     /// <summary>A race over laps before anybody knows a lap time: nobody drives more than all of them, and only the fastest class will certainly do that.</summary>
@@ -186,13 +191,13 @@ public sealed class RaceFinish : RaceModule
         foreach (var other in Info.Drivers)
             if (other is { IsPaceCar: false, IsSpectator: false } && other.ClassId != mine.ClassId && other.ClassSpeed >= mine.ClassSpeed) return;
         (LapsTotal, LapsTotalOther, Certainty) = (limit, limit, (float)Math.Exp(-Repairs * limit));
-        CountDown(me, _plans[me]);
+        CountDown(_plans[me]);
     }
 
-    private void CountDown(int me, in Plan mine)
+    private void CountDown(in Plan mine)
     {
-        LapsToGo = (float)(LapsTotal - (Frame.Cars[me].InWorld ? Frame.Cars[me].RaceDistance : mine.Distance));
-        var driving = (LapsTotal - mine.Distance) * mine.Pace;
+        LapsToGo = (float)(LapsTotal - mine.Distance);
+        var driving = LapsToGo * mine.Pace;
         SecondsToGo = (float)Math.Max(0, driving + Lost(mine, driving, 0, out _));
     }
 
