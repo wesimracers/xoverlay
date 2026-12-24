@@ -15,10 +15,8 @@ public static class GameUpdate
 
     private static (int, int) EraOf(Sim sim, string build)
     {
-        var dot = build.IndexOf('.');
-        var end = dot < 0 ? -1 : build.IndexOf('.', dot + 1);
-        if (end < 0) end = build.Length;
-        if (dot < 0 || !int.TryParse(build.AsSpan(0, dot), NumberStyles.None, null, out var first) || !int.TryParse(build.AsSpan(dot + 1, end - dot - 1), NumberStyles.None, null, out var second)) return (-1, -1);
+        var numbers = build.Split('.');
+        if (numbers.Length < 2 || !int.TryParse(numbers[0], NumberStyles.None, null, out var first) || !int.TryParse(numbers[1], NumberStyles.None, null, out var second)) return (-1, -1);
         // Seasons begin in December, March, June and September.
         return sim == Sim.IRacing ? (first + (second / 12), second % 12 / 3) : (first, second);
     }

@@ -680,16 +680,11 @@ public sealed class TrafficTests
     {
         var stage = Running((Faster, -0.05), (Faster, -0.054), (Slower, 0.05), (Mine, 0.02), (Mine, -0.03), (Mine, 0.2), (Mine, 0.21));
         (stage.Cars[6].Stands, stage.Cars[7].Slower) = (true, 3);
-        long traffic = 0, incidents = 0;
-        stage.Run(20, () =>
+        Garbage.AssertNone(() =>
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            stage.Race.Traffic.Update();
-            traffic += GC.GetAllocatedBytesForCurrentThread() - before;
-            before = GC.GetAllocatedBytesForCurrentThread();
-            stage.Race.Incidents.Update();
-            incidents += GC.GetAllocatedBytesForCurrentThread() - before;
+            var used = 0L;
+            stage.Run(20, () => used += Garbage.Of(stage.Race.Traffic.Update) + Garbage.Of(stage.Race.Incidents.Update));
+            return used;
         });
-        Assert.Equal((0, 0), (traffic, incidents));
     }
 }

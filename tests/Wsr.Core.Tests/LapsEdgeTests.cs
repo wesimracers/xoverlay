@@ -299,9 +299,7 @@ public sealed class LapsEdgeTests
         var stage = LapsStage.Started(Frame.MaxCars);
         stage.Step = 0.25;
         stage.RunTo(5.4);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        stage.Run(10);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Garbage.AssertNone(() => Garbage.Of(() => stage.Run(8)));
     }
 
     [Fact]
