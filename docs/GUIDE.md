@@ -58,7 +58,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
+*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
 
 | Overlay | It answers |
 |---|---|

@@ -221,8 +221,14 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
-        if (_windowWasOpen && MainWindow.Current is null && !loop.Connected) TellWhereItIs();
-        _windowWasOpen = MainWindow.Current is not null;
+        var isOpen = MainWindow.Current is not null;
+        if (_windowWasOpen && !isOpen)
+        {
+            // Nobody finds "Done moving" any more: overlays with frames and examples would stay on the desktop.
+            if (_arranging) Arrange(false, "");
+            if (!loop.Connected) TellWhereItIs();
+        }
+        _windowWasOpen = isOpen;
         // From now on what is moved in this game moves only here.
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
