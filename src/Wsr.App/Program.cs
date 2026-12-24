@@ -15,6 +15,7 @@ internal static class Program
         return args switch
         {
             ["--bench", var folder] => Bench.Run(folder),
+            ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
     }

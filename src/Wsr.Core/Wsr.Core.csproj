@@ -7,5 +7,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
     <EmbeddedResource Include="Assets/*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Setup/Cars/cars.json" LogicalName="cars.json" />
   </ItemGroup>
 </Project>
