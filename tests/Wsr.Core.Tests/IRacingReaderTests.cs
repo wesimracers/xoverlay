@@ -48,14 +48,16 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
+        // The invented race knows nothing of rubber, the text of the game does.
+        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, evening.Info);
+            direct.Update(evening.Truth, known);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat, pulse and what the engineer says do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
+        // Chat and pulse do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -176,7 +178,8 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         var player = evening.Frame.Player;
         Assert.False(player.Driving);
-        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.CarcassTemp[0]));
+        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.ShockDeflection[0]));
+        Assert.True(player.CarcassTemp[0] > 20 && player.TyreWear[0] > 0.5f);       // measured last, and still there
         Assert.True(evening.Frame.Cars[2].InWorld);
         // The first row back in the car still says nonsense: a stop is not made of it.
         Assert.Equal(ReadResult.Fresh, evening.Step());

@@ -156,9 +156,10 @@ public sealed class RacesPage : Page
     {
         Span<char> buffer = stackalloc char[16];
         var temperature = float.IsNaN(session.HottestTrack) ? "" : $", {units.Temperature(session.HottestTrack):F0} \u00B0{units.TemperatureUnit}";
+        var place = session is { Kind: SessionKind.Race, End: not SessionEnd.Finished } ? "Last seen" : session is { Kind: SessionKind.Race, StartedFrom: > 0 } ? $"Started {session.StartedFrom}" : "Place in class";
         (string Label, string Value, float Share)[] facts =
         [
-            (session.Kind == SessionKind.Race && session.StartedFrom > 0 ? $"Started {session.StartedFrom}" : "Place in class", session.ClassPlace > 0 ? $"{session.ClassPlace} of {session.CarsInClass}" : Format.Missing, 0.17f),
+            (place, session.ClassPlace > 0 ? $"{session.ClassPlace} of {session.CarsInClass}" : Format.Missing, 0.17f),
             ("Laps", session.Laps.ToString(), 0.12f), ("Best lap", Format.LapTime(buffer, session.BestLap).ToString(), 0.17f), ("Stops", session.Stops < 0 ? Format.Missing : session.Stops.ToString(), 0.12f),
             ("Incidents", session.Incidents < 0 ? Format.Missing : $"{session.Incidents}x", 0.14f), ("Track", GroundOf(session) + temperature, 0.28f),
         ];
