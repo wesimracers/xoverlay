@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Wsr.Core/Wsr.Core.csproj" />
+    <Project Path="src/Wsr.Engineer/Wsr.Engineer.csproj" />
+    <Project Path="src/Wsr.App/Wsr.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wsr.Core.Tests/Wsr.Core.Tests.csproj" />
+    <Project Path="tests/Wsr.Engineer.Tests/Wsr.Engineer.Tests.csproj" />
+    <Project Path="tests/Wsr.App.Tests/Wsr.App.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Wsr.Lab/Wsr.Lab.csproj" />
+  </Folder>
+</Solution>

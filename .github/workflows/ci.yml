@@ -1,39 +1,53 @@
-name: ci
+name: build and test
+
 on:
   push:
     branches: [wesimracers-v1]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
 jobs:
-  probe:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
-      - name: What this machine allows
+          global-json-file: global.json
+      - name: Bigger screen
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Tests
+        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=minimal"
+      - name: Build the app as one native file
+        run: dotnet publish src/Wsr.App -c Release -o out/app
+      - name: What came out
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force artifacts | Out-Null
-          Get-ComputerInfo -Property OsName,OsVersion,OsBuildNumber,CsNumberOfLogicalProcessors | Format-List
-          "Session: $((Get-Process -Id $PID).SessionId)  Interactive: $([Environment]::UserInteractive)"
-          $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-          "Admin: $($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
-          Get-Service Appinfo,Themes,Audiosrv,AudioEndpointBuilder,UxSms -ErrorAction SilentlyContinue | Format-Table Name,Status,StartType
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object EnableLUA,ConsentPromptBehaviorAdmin | Format-List
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "Screen: $b"
-          $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save("$PWD\artifacts\screen.png")
-          'Bahnschrift','Segoe UI Variable','Segoe UI','Consolas','Cascadia Mono' | ForEach-Object { "$_ : " + (New-Object System.Drawing.Text.InstalledFontCollection).Families.Name.Contains($_) }
+          Get-ChildItem out/app -Recurse | Select-Object Name, Length | Format-Table -AutoSize
+          (Get-FileHash out/app/wesimracers.exe).Hash
+      - name: Benchmark on a real desktop
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--bench', "$pwd/out/bench" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The benchmark did not finish.' }
+          Get-Content out/bench/bench.txt
+          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: probe
-          path: artifacts
+          name: windows
+          path: out
+          retention-days: 7

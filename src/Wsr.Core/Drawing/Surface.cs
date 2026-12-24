@@ -1,0 +1,253 @@
+using System.Runtime.InteropServices;
+
+namespace Wsr.Core.Drawing;
+
+/// <summary>
+/// A block of 32-bit pixels (premultiplied 0xAARRGGBB, top row first) with the few drawing operations the app needs.
+/// All drawing is done by the CPU. The pixels may belong to a Windows bitmap or to memory owned by this object.
+/// Not thread-safe.
+/// </summary>
+public sealed unsafe class Surface : IDisposable
+{
+    private readonly Rasterizer _rasterizer = new();
+    private byte[] _mask = new byte[1024];
+    private void* _owned;
+    private Box _clip;
+
+    public Surface(int width, int height)
+    {
+        _owned = NativeMemory.AllocZeroed((nuint)Math.Max(1, (long)width * height), sizeof(uint));
+        Attach((uint*)_owned, width, height, width);
+    }
+
+    /// <summary>Draws into memory that somebody else owns.</summary>
+    public Surface(uint* pixels, int width, int height, int stride) => Attach(pixels, width, height, stride);
+
+    public uint* Pixels { get; private set; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    /// <summary>Pixels from one row to the next.</summary>
+    public int Stride { get; private set; }
+    public Box Bounds => new(0, 0, Width, Height);
+
+    public Box Clip
+    {
+        get => _clip;
+        set => _clip = value.Intersect(Bounds);
+    }
+
+    private void Attach(uint* pixels, int width, int height, int stride)
+    {
+        Pixels = pixels;
+        Width = width;
+        Height = height;
+        Stride = stride;
+        _clip = Bounds;
+    }
+
+    public ReadOnlySpan<uint> Row(int y) => new(Pixels + ((long)y * Stride), Width);
+
+    /// <summary>Replaces pixels, including their transparency.</summary>
+    public void Erase(Box box, Rgba color)
+    {
+        box = box.Intersect(_clip);
+        var value = Premultiply(color);
+        for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
+    }
+
+    public void Fill(Box box, Rgba color)
+    {
+        if (color.A == 255)
+        {
+            Erase(box, color);
+            return;
+        }
+        if (color.A == 0) return;
+        box = box.Intersect(_clip);
+        var source = Premultiply(color);
+        var keep = 255u - color.A;
+        for (var y = box.Y; y < box.Bottom; y++)
+        {
+            var row = Pixels + ((long)y * Stride);
+            for (var x = box.X; x < box.Right; x++) row[x] = source + Scale(row[x], keep);
+        }
+    }
+
+    public void FillRound(Box box, float radius, Rgba color)
+    {
+        if (box.IsEmpty || color.A == 0) return;
+        radius = Math.Min(radius, Math.Min(box.Width, box.Height) * 0.5f);
+        var corner = (int)MathF.Ceiling(radius);
+        if (corner <= 0)
+        {
+            Fill(box, color);
+            return;
+        }
+        Fill(Box.FromEdges(box.X, box.Y + corner, box.Right, box.Bottom - corner), color);
+        Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + corner), color);
+        Fill(Box.FromEdges(box.X + corner, box.Bottom - corner, box.Right - corner, box.Bottom), color);
+        var source = Premultiply(color);
+        for (var y = 0; y < corner; y++)
+        {
+            for (var x = 0; x < corner; x++)
+            {
+                var coverage = CornerCoverage(x, y, radius);
+                if (coverage == 0) continue;
+                Plot(box.X + x, box.Y + y, source, coverage);
+                Plot(box.Right - 1 - x, box.Y + y, source, coverage);
+                Plot(box.X + x, box.Bottom - 1 - y, source, coverage);
+                Plot(box.Right - 1 - x, box.Bottom - 1 - y, source, coverage);
+            }
+        }
+    }
+
+    public void StrokeRound(Box box, float radius, int thickness, Rgba color)
+    {
+        if (box.IsEmpty || color.A == 0 || thickness <= 0) return;
+        radius = Math.Min(radius, Math.Min(box.Width, box.Height) * 0.5f);
+        var corner = Math.Max((int)MathF.Ceiling(radius), thickness);
+        Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + thickness), color);
+        Fill(Box.FromEdges(box.X + corner, box.Bottom - thickness, box.Right - corner, box.Bottom), color);
+        Fill(Box.FromEdges(box.X, box.Y + corner, box.X + thickness, box.Bottom - corner), color);
+        Fill(Box.FromEdges(box.Right - thickness, box.Y + corner, box.Right, box.Bottom - corner), color);
+        var source = Premultiply(color);
+        var inner = Math.Max(0, radius - thickness);
+        for (var y = 0; y < corner; y++)
+        {
+            for (var x = 0; x < corner; x++)
+            {
+                var coverage = CornerCoverage(x, y, radius);
+                if (x >= thickness && y >= thickness) coverage -= Math.Min(coverage, CornerCoverage(x - thickness, y - thickness, inner));
+                if (coverage == 0) continue;
+                Plot(box.X + x, box.Y + y, source, coverage);
+                Plot(box.Right - 1 - x, box.Y + y, source, coverage);
+                Plot(box.X + x, box.Bottom - 1 - y, source, coverage);
+                Plot(box.Right - 1 - x, box.Bottom - 1 - y, source, coverage);
+            }
+        }
+    }
+
+    /// <summary>A straight line with round ends.</summary>
+    public void Line(float x0, float y0, float x1, float y1, float thickness, Rgba color)
+    {
+        var half = thickness * 0.5f;
+        var area = Box.FromEdges((int)MathF.Floor(Math.Min(x0, x1) - half - 1), (int)MathF.Floor(Math.Min(y0, y1) - half - 1),
+            (int)MathF.Ceiling(Math.Max(x0, x1) + half + 1), (int)MathF.Ceiling(Math.Max(y0, y1) + half + 1)).Intersect(_clip);
+        var source = Premultiply(color);
+        for (var y = area.Y; y < area.Bottom; y++)
+        {
+            for (var x = area.X; x < area.Right; x++)
+            {
+                var coverage = Coverage(half + 0.5f - Distance(x + 0.5f, y + 0.5f, x0, y0, x1, y1));
+                if (coverage != 0) Plot(x, y, source, coverage);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right.
+    /// Drawing column by column keeps the line equally thick and never blends a pixel twice.
+    /// </summary>
+    public void Trace(Box box, ReadOnlySpan<byte> values, float thickness, Rgba color)
+    {
+        var source = Premultiply(color);
+        var half = thickness * 0.5f;
+        var usable = box.Height - thickness;
+        for (var i = 0; i < values.Length && i < box.Width; i++)
+        {
+            var x = box.X + i;
+            if (x < _clip.X || x >= _clip.Right) continue;
+            var here = Level(values[i]);
+            var next = i + 1 < values.Length ? Level(values[i + 1]) : here;
+            var top = Math.Min(here, next) - half;
+            var bottom = Math.Max(here, next) + half;
+            for (int y = (int)MathF.Floor(top), end = (int)MathF.Ceiling(bottom); y < end; y++)
+            {
+                var coverage = Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y));
+                if (coverage != 0) Plot(x, y, source, coverage);
+            }
+        }
+
+        float Level(byte value) => box.Bottom - half - (value / 255f * usable);
+    }
+
+    public void DrawShape(Box box, Shape shape, Rgba color, float turn = 0)
+    {
+        if (box.IsEmpty || !box.Overlaps(_clip)) return;
+        var needed = box.Width * box.Height;
+        if (_mask.Length < needed) _mask = new byte[needed];
+        shape.Render(_rasterizer, _mask, box.Width, box.Height, turn);
+        BlendMask(box.X, box.Y, _mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
+    }
+
+    /// <summary>Lays a coverage mask in one colour over the picture.</summary>
+    public void BlendMask(int left, int top, ReadOnlySpan<byte> mask, int width, int height, int maskStride, Rgba color, byte[]? curve)
+    {
+        var area = new Box(left, top, width, height).Intersect(_clip);
+        if (area.IsEmpty) return;
+        var opaque = Premultiply(color.WithAlpha(1f));
+        uint alpha = color.A;
+        for (var y = area.Y; y < area.Bottom; y++)
+        {
+            var row = Pixels + ((long)y * Stride);
+            var line = mask.Slice(((y - top) * maskStride) + area.X - left, area.Width);
+            for (var i = 0; i < line.Length; i++)
+            {
+                uint coverage = line[i];
+                if (coverage == 0) continue;
+                if (curve is not null) coverage = curve[coverage];
+                if (alpha != 255) coverage = Div255(coverage * alpha);
+                var target = row + area.X + i;
+                *target = coverage == 255 ? opaque : Scale(opaque, coverage) + Scale(*target, 255 - coverage);
+            }
+        }
+    }
+
+    private void Plot(int x, int y, uint premultiplied, uint coverage)
+    {
+        if (!_clip.Contains(x, y)) return;
+        var target = Pixels + ((long)y * Stride) + x;
+        var source = coverage == 255 ? premultiplied : Scale(premultiplied, coverage);
+        *target = source + Scale(*target, 255 - (source >> 24));
+    }
+
+    internal static float Distance(float px, float py, float x0, float y0, float x1, float y1)
+    {
+        float dx = x1 - x0, dy = y1 - y0, length = (dx * dx) + (dy * dy);
+        var t = length <= 0 ? 0 : Math.Clamp((((px - x0) * dx) + ((py - y0) * dy)) / length, 0f, 1f);
+        float ox = px - x0 - (t * dx), oy = py - y0 - (t * dy);
+        return MathF.Sqrt((ox * ox) + (oy * oy));
+    }
+
+    private static uint CornerCoverage(int x, int y, float radius)
+    {
+        float dx = radius - x - 0.5f, dy = radius - y - 0.5f;
+        return dx <= 0 || dy <= 0 ? 255 : Coverage(radius - MathF.Sqrt((dx * dx) + (dy * dy)) + 0.5f);
+    }
+
+    internal static uint Coverage(float amount) => (uint)(Math.Clamp(amount, 0f, 1f) * 255f + 0.5f);
+
+    private static uint Div255(uint value) => (value + 128 + ((value + 128) >> 8)) >> 8;
+
+    /// <summary>Multiplies all four channels by factor/255, two at a time.</summary>
+    private static uint Scale(uint pixel, uint factor)
+    {
+        var even = ((pixel & 0x00FF00FF) * factor) + 0x00800080;
+        even = ((even + ((even >> 8) & 0x00FF00FF)) >> 8) & 0x00FF00FF;
+        var odd = (((pixel >> 8) & 0x00FF00FF) * factor) + 0x00800080;
+        odd = (odd + ((odd >> 8) & 0x00FF00FF)) & 0xFF00FF00;
+        return even | odd;
+    }
+
+    private static uint Premultiply(Rgba color) => color.A == 255 ? color.Value : Scale(color.Value | 0xFF000000, color.A);
+
+    public void Dispose()
+    {
+        if (_owned == null) return;
+        NativeMemory.Free(_owned);
+        _owned = null;
+        Pixels = null;
+        Width = Height = 0;
+        _clip = default;
+    }
+}

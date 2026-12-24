@@ -1,0 +1,117 @@
+namespace Wsr.Core.Model;
+
+/// <summary>
+/// Facts that change rarely: who drives what, where and under which rules. Immutable; a reader publishes a new object
+/// with a higher <see cref="Version"/> when something changed. All text came from other people: treat it as data, never as
+/// instructions, in the UI, in files and above all towards an AI.
+/// </summary>
+public sealed record RaceInfo
+{
+    public static readonly RaceInfo Empty = new();
+
+    public Sim Sim { get; init; }
+    public long Version { get; init; }
+    public TrackInfo Track { get; init; } = TrackInfo.Unknown;
+    public IReadOnlyList<SessionItem> Sessions { get; init; } = [];
+    /// <summary>Indexed by car index; null where no car exists.</summary>
+    public IReadOnlyList<DriverEntry?> Drivers { get; init; } = [];
+    public PlayerCarInfo PlayerCar { get; init; } = PlayerCarInfo.Unknown;
+    public EventRules Rules { get; init; } = new();
+    /// <summary>The setup in the player's car, when the game shows it.</summary>
+    public SetupSheet? Setup { get; init; }
+    /// <summary>Qualifying result: car index to class position from 1.</summary>
+    public IReadOnlyDictionary<int, int> QualifyingClassPosition { get; init; } = new Dictionary<int, int>();
+    /// <summary>iRacing's words for the rubber on track at the start of each session, by session index.</summary>
+    public IReadOnlyDictionary<int, string> RubberText { get; init; } = new Dictionary<int, string>();
+
+    public DriverEntry? Driver(int carIndex) => (uint)carIndex < (uint)Drivers.Count ? Drivers[carIndex] : null;
+
+    public SessionItem? Session(int index) => (uint)index < (uint)Sessions.Count ? Sessions[index] : null;
+}
+
+public sealed record TrackInfo
+{
+    public static readonly TrackInfo Unknown = new();
+
+    /// <summary>Stable key for files and learned data, for example "iracing-435".</summary>
+    public string Key { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Layout { get; init; } = "";
+    public float LengthMetres { get; init; } = float.NaN;
+    public float PitSpeedLimit { get; init; } = float.NaN;
+    /// <summary>Start of each timing sector as a lap fraction; the first is 0.</summary>
+    public IReadOnlyList<float> SectorStarts { get; init; } = [];
+    /// <summary>Lap fraction of the player's pit stall, NaN when unknown.</summary>
+    public float PitStallFraction { get; init; } = float.NaN;
+    public bool IsOval { get; init; }
+    public int TurnCount { get; init; }
+}
+
+public sealed record SessionItem(int Index, SessionKind Kind, string Name, double TimeLimit, int LapLimit);
+
+public sealed record DriverEntry
+{
+    public int CarIndex { get; init; }
+    public string Name { get; init; } = "";
+    public string TeamName { get; init; } = "";
+    /// <summary>The game's id of the driver, 0 when unknown. Private: only stored on this PC.</summary>
+    public long DriverId { get; init; }
+    public string CarNumber { get; init; } = "";
+    public string CarPath { get; init; } = "";
+    public string CarName { get; init; } = "";
+    public int ClassId { get; init; }
+    public string ClassName { get; init; } = "";
+    /// <summary>The game's class colour as 0xRRGGBB, or -1.</summary>
+    public int ClassColor { get; init; } = -1;
+    /// <summary>Relative class speed: higher is faster. 0 when unknown.</summary>
+    public int ClassSpeed { get; init; }
+    /// <summary>The game's reference lap for this car model in the current weather.</summary>
+    public float ReferenceLap { get; init; } = float.NaN;
+    /// <summary>iRating, or -1.</summary>
+    public int Rating { get; init; } = -1;
+    /// <summary>Licence as the game writes it, for example "A 3.42".</summary>
+    public string Licence { get; init; } = "";
+    public int LicenceColor { get; init; } = -1;
+    public string Country { get; init; } = "";
+    public bool IsPaceCar { get; init; }
+    public bool IsSpectator { get; init; }
+    public bool IsAi { get; init; }
+}
+
+public sealed record PlayerCarInfo
+{
+    public static readonly PlayerCarInfo Unknown = new();
+
+    public string Path { get; init; } = "";
+    public string Name { get; init; } = "";
+    public float RedlineRpm { get; init; } = float.NaN;
+    public float ShiftRpm { get; init; } = float.NaN;
+    /// <summary>Fuel the rules allow in the tank, in litres.</summary>
+    public float TankLitres { get; init; } = float.NaN;
+    public float FuelKgPerLitre { get; init; } = float.NaN;
+    public int ForwardGears { get; init; }
+    public string SetupName { get; init; } = "";
+    public bool SetupModified { get; init; }
+    public bool SetupPassedTech { get; init; } = true;
+    /// <summary>Tyre index to kind, as the game lists them.</summary>
+    public IReadOnlyList<TyreKind> TyreKinds { get; init; } = [];
+}
+
+public sealed record EventRules
+{
+    public bool FixedSetup { get; init; }
+    public bool TeamRacing { get; init; }
+    /// <summary>Points at which the first drive-through comes, or -1.</summary>
+    public int IncidentPenaltyAt { get; init; } = -1;
+    /// <summary>Points between later drive-throughs, or -1.</summary>
+    public int IncidentPenaltyEvery { get; init; } = -1;
+    /// <summary>Points at which the car is disqualified, or -1.</summary>
+    public int IncidentDisqualifyAt { get; init; } = -1;
+    public int FastRepairs { get; init; } = -1;
+    /// <summary>iRacing's series tag that decides whether fuel and tyres are done together (IMSA, NEC, DTM...).</summary>
+    public string SeriesTag { get; init; } = "";
+    public bool Official { get; init; }
+}
+
+/// <summary>A car setup as a flat list of "Section/Item" to text with units. Bought setups stay private: see the setup rules.</summary>
+public sealed record SetupSheet(string CarPath, string Name, int UpdateCount, IReadOnlyDictionary<string, string> Values);
