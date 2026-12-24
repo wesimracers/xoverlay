@@ -153,9 +153,9 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
         }
         finally
         {
+            // If it was left behind, it came back after all: it was only slow, as everything is when Windows has just started.
+            lock (_gate) if (Array.IndexOf(_stuck, me) is >= 0 and var place) _stuck[place] = null;
             foreach (var engine in made) engine?.Dispose();
-            // It came back after all. It was only slow, as everything is when Windows has just started.
-            lock (_gate) if (Array.IndexOf(_stuck, me) is >= 0 and var engine) _stuck[engine] = null;
         }
     }
 
