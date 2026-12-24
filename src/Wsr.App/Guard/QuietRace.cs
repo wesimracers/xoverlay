@@ -46,13 +46,17 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     /// <summary>When our own button mapping last sent keys: they are not the user reaching for the keyboard.</summary>
     public static uint OwnKeysAt { get; set; }
 
-    private static long _startedAt = long.MinValue / 2;
+    /// <summary>When a button started something the last time.</summary>
+    private long _startedAt = long.MinValue / 2;
 
     /// <summary>Seconds in which something that a button starts has shown itself, or at least started the program that does.</summary>
     internal double StartingTakes { get; init; } = 10;
 
     /// <summary>A button starts something: the driver wants to see it. From any thread.</summary>
-    public static void DriverStarts() => Volatile.Write(ref _startedAt, Environment.TickCount64);
+    public static void DriverStarts()
+    {
+        if (_instance is { } guard) Volatile.Write(ref guard._startedAt, Environment.TickCount64);
+    }
 
     public IReadOnlyList<Interruption> Interruptions => _list;
 
