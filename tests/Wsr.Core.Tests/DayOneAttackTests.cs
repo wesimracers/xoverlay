@@ -26,31 +26,6 @@ public sealed class DayOneAttackTests : IDisposable
 
     private FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
 
-    /// <summary>What the reader says while a replay file is open.</summary>
-    private sealed class ReplayWindow : IGameReader
-    {
-        public Sim Sim => Sim.IRacing;
-        public IReadOnlyList<string> ProcessNames => [];
-        public nint NewsEvent => 0;
-        public string? Problem => null;
-        public RaceInfo Info => RaceInfo.Empty;
-
-        public ReadResult Read(Frame frame)
-        {
-            frame.Clear();
-            (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, 1, true);
-            return ReadResult.Fresh;
-        }
-
-        public void Close()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     [Fact]
     public void After_a_replay_file_the_race_is_still_known()
     {
