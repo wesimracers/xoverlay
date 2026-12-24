@@ -31,9 +31,18 @@ public sealed record DemoScript
     /// <summary>Lap-to-lap spread of the drivers as a share of the lap time.</summary>
     public float Noise { get; init; } = 0.004f;
     public float FuelAtStart { get; init; } = 1f;
+    /// <summary>What goes wrong on purpose. Where two disagree, the later one in the list counts.</summary>
+    public IReadOnlyList<Plant> Plants { get; init; } = [];
+    /// <summary>
+    /// Seconds a car loses when a faster class goes by, for equal pieces of the lap, normally 20. The faster car loses half
+    /// of it. Empty = cars drive through each other for free.
+    /// </summary>
+    public IReadOnlyList<float> PassCost { get; init; } = [];
 
     public static DemoScript Dry { get; } = new();
     /// <summary>Starts wet, dries over an hour: the crossover from wet to dry tyres.</summary>
     public static DemoScript Drying { get; } = new() { Weather = [new(0, 5, 0.3f), new(600, 4, 0.1f), new(1300, 3, 0), new(2300, 2, 0), new(3000, 1, 0)], Seed = 11 };
+    /// <summary>Starts dry, the rain begins after 25 minutes: the crossover from dry to wet tyres.</summary>
+    public static DemoScript RainBegins { get; } = new() { Weather = [new(0, 1, 0), new(1500, 2, 0.1f), new(1700, 3, 0.2f), new(1950, 4, 0.4f), new(2300, 5, 0.5f)], Seed = 17 };
     public static DemoScript Busy { get; } = new() { Field = [(Gtp, 20), (Lmp2, 18), (Gt3, 26)], Player = 9, Incidents = [new(400, 1, Model.IncidentCause.OffTrack), new(900, 4, Model.IncidentCause.CarContact)], Seed = 23 };
 }

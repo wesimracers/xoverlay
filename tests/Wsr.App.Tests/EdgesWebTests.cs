@@ -1,0 +1,62 @@
+using System.Text;
+using Wsr.App.Net;
+using Wsr.Core.Net;
+using Wsr.Tests;
+
+namespace Wsr.App.Tests;
+
+/// <summary>The app's own web client under the same tests as the stand-in of the other parts, see EdgesDotNetWebTests.</summary>
+public sealed class EdgesWebTests : WebContract
+{
+    protected override IWeb Web { get; } = new WinHttpWeb();
+
+    [Fact]
+    public async Task Two_hundred_calls_of_every_kind_leave_nothing_behind()
+    {
+        using var server = new TestServer(async visitor =>
+        {
+            if (visitor.Header("Upgrade").Length > 0)
+            {
+                using var live = await visitor.AcceptLiveAsync();
+                await live.ReceiveAsync(new byte[100], default);
+                return;
+            }
+            await visitor.WriteAsync("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+            await visitor.WriteAsync(new byte[20_000]);
+        });
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
+        var before = GC.GetTotalMemory(forceFullCollection: true);
+        for (var round = 0; round < 10; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
+        // Windows reports the end of a handle a moment after it was closed. Each one that stayed would hold at least 8 KB.
+        for (var wait = 0; wait < 50 && GC.GetTotalMemory(forceFullCollection: true) - before > 250_000; wait++) await Task.Delay(20);
+        Assert.InRange(GC.GetTotalMemory(forceFullCollection: true) - before, long.MinValue, 250_000);
+
+        async Task Call(int number)
+        {
+            using var stop = new CancellationTokenSource();
+            switch (number % 4)
+            {
+                case 0:
+                    using (var whole = await Web.SendAsync(WebCall.Get(server.Address("http")), Limit)) Assert.Equal(20_000, (await whole.ReadAllAsync(Limit)).Length);
+                    break;
+                case 1:
+                    using (await Web.SendAsync(WebCall.Get(server.Address("http")), Limit)) break;
+                case 2:
+                    stop.CancelAfter(number % 3);
+                    try
+                    {
+                        using var stopped = await Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
+                        await stopped.ReadAllAsync(stop.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // At another moment every time.
+                    }
+                    break;
+                default:
+                    await using (var live = await Web.ConnectAsync(server.Address("ws"), [], Limit)) await live.SendAsync(Encoding.ASCII.GetBytes("hello"), binary: false, Limit);
+                    break;
+            }
+        }
+    }
+}

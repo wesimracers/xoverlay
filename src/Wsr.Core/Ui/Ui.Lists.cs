@@ -24,6 +24,7 @@ public sealed partial class Ui
             var row = Take(height);
             var handle = new Box(row.X, row.Y, Px(28), row.Height);
             var touch = Interact(HashCode.Combine(id, i), handle);
+            if (Nodes is not null) Describe(new UiNode(HashCode.Combine(id, i), 0, UiRole.Entry, $"{name}, place {i + 1}", handle) { Help = "Alt and arrow up or down moves it.", Focusable = true });
             if (touch.Hover) Cursor = UiCursor.Move;
             if (touch.Started) _drag = (id, i, i, false);
             var moving = _drag.List == id && _drag.From == i && touch.Held;
@@ -82,6 +83,7 @@ public sealed partial class Ui
         Span<int> starts = stackalloc int[columns.Length + 1];
         for (var i = 0; i < columns.Length; i++) starts[i + 1] = starts[i] + (int)(Width * columns[i].Share / sum);
         var header = Take(Px(28));
+        Describe(id, UiRole.Table, name, header with { Height = header.Height + (rows * Px(32)) }, focusable: false);
         for (var i = 0; i < columns.Length; i++)
             List.Text(new Box(header.X + starts[i] + pad, header.Y, starts[i + 1] - starts[i] - (2 * pad), header.Height), columns[i].Title, Small, UiTheme.Soft, columns[i].Align);
         List.Fill(new Box(header.X, header.Bottom - 1, header.Width, Math.Max(1, Px(1))), UiTheme.Border);
@@ -102,11 +104,14 @@ public sealed partial class Ui
             if (row == selected) List.Fill(line, UiTheme.Selection, Px(4));
             else if (touch.Hover) List.Fill(line, UiTheme.Hover, Px(4));
             if (touch.Focused) FocusRing(line.Inset(Px(2)), Px(3));
+            var spoken = Nodes is null ? null : new List<string>(columns.Length);
             for (var i = 0; i < columns.Length; i++)
             {
                 var (text, color) = cell(row, i);
                 List.Text(new Box(line.X + starts[i] + pad, line.Y, starts[i + 1] - starts[i] - (2 * pad), line.Height), text, Body, color, columns[i].Align);
+                if (text.Length > 0) spoken?.Add($"{columns[i].Title} {text}".TrimStart());
             }
+            if (spoken is not null) Describe(HashCode.Combine(id, row), UiRole.Entry, string.Join(", ", spoken), line, on: row == selected, parent: id);
             if (touch.Clicked) clicked = row;
         }
         return clicked;
@@ -116,12 +121,15 @@ public sealed partial class Ui
     public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected)
     {
         var clicked = -1;
+        var menu = Id("menu");
+        Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * Px(40)), focusable: false);
         for (var i = 0; i < entries.Length; i++)
         {
             var line = Take(Px(40));
             var box = line.Inset(Px(8), Px(2));
             var touch = Interact(Id(entries[i].Title), box);
             var on = i == selected;
+            Describe(Id(entries[i].Title), UiRole.Entry, entries[i].Title, box, on: on, parent: menu);
             if (on) List.Fill(box, UiTheme.Card, Px(6));
             else if (touch.Hover) List.Fill(box, UiTheme.Hover, Px(6));
             if (on) List.Fill(new Box(box.X, box.Y + Px(9), Px(3), box.Height - Px(18)), UiTheme.Accent, Px(1.5f));
