@@ -338,7 +338,6 @@ public sealed partial class RaceSimulator
             AirTemp = 24, TrackTemp = 31 - weather.Wetness, Wetness = weather.Wetness, DeclaredWet = weather.Wetness >= 3, Rain = weather.Rain, WindSpeed = 4.2f, WindFrom = 1.1f,
             Humidity = 0.5f + (weather.Wetness * 0.05f), AirDensity = 1.18f, Fog = 0, Rubber = float.NaN,
         };
-        if (_script.Sim == Sim.IRacing) frame.Known |= KnownFacts.WetDeclared;
         foreach (var report in _reports) frame.Report(report);
         _reports.Clear();
         ShowReplay(frame);
@@ -353,7 +352,8 @@ public sealed partial class RaceSimulator
             return;
         }
         _measuredAt = _time;
-        var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
+        // Laps first, then who was at the line earlier: a car that was lapped may come home before the second.
+        var order = _cars.OrderByDescending(car => car.Finished ? car.FinishDistance : car.Distance).ThenBy(car => car.FinishOrder).ToArray();
         var leader = order[0];
         var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
