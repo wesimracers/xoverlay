@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Wsr.App.Net;
 using Wsr.Core.Net;
@@ -54,7 +55,13 @@ public sealed class EdgesWebTests : WebContract
                     }
                     break;
                 default:
-                    await using (var live = await Web.ConnectAsync(server.Address("ws"), [], Limit)) await live.SendAsync(Encoding.ASCII.GetBytes("hello"), binary: false, Limit);
+                    var watch = Stopwatch.StartNew();
+                    await using (var live = await Web.ConnectAsync(server.Address("ws"), [], Limit))
+                    {
+                        // Otherwise the second try would hide that the first one got stuck.
+                        Assert.True(watch.Elapsed < LiveSocket.Patience, $"opened after {watch.Elapsed}");
+                        await live.SendAsync(Encoding.ASCII.GetBytes("hello"), binary: false, Limit);
+                    }
                     break;
             }
         }

@@ -56,29 +56,22 @@ internal static unsafe partial class SmallReader
     {
         const uint anyThread = 0;
         CoInitializeEx(0, anyThread);
-        nint client = Com.Create(Client, ClientFace), top = 0, walker = 0;
+        nint client = Com.Create(Client, ClientFace), top = 0, everything = 0, walker = 0;
         try
         {
             Com.Check(((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(client, 6))(client, window, &top));
-            if (((delegate* unmanaged<nint, nint*, int>)Com.Method(client, 16))(client, &walker) < 0) walker = OwnWalker(client);
+            Com.Check(((delegate* unmanaged<nint, nint*, int>)Com.Method(client, 21))(client, &everything));
+            Com.Check(((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(client, 13))(client, everything, &walker));
             Walk(walker, top, visit);
         }
         finally
         {
             Com.Release(walker);
+            Com.Release(everything);
             Com.Release(top);
             Com.Release(client);
             CoUninitialize();
         }
-    }
-
-    private static nint OwnWalker(nint client)
-    {
-        nint everything = 0, walker = 0;
-        Com.Check(((delegate* unmanaged<nint, nint*, int>)Com.Method(client, 21))(client, &everything));
-        Com.Check(((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(client, 13))(client, everything, &walker));
-        Com.Release(everything);
-        return walker;
     }
 
     private static bool Walk(nint walker, nint element, Func<nint, HeardThing, bool> visit)
