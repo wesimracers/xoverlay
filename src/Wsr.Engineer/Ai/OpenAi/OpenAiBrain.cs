@@ -40,7 +40,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         {
             throw OpenAiCalls.Failed(OpenAiErrors.Unreadable);
         }
-        catch (WebFault fault)
+        catch (IOException fault)
         {
             throw OpenAiCalls.Failed(OpenAiErrors.From(fault, plan));
         }
@@ -121,7 +121,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             answer?.Dispose();
             // An answer that nobody waited for is paid for as well. OpenAI then sends no numbers: about four characters are one token.
             if (answer is not null || stop.IsCancellationRequested)
-                spending.Add((reply.Used ?? new AiUsage("", "", FreshTokens: body.Length / 4, OutputTokens: reply.Length / 4)) with { Provider = Provider, Model = request.Model });
+                spending.Add((reply.Used ?? new AiUsage("", "", FreshTokens: body.Length / 4, OutputTokens: reply.Length / 4, Guessed: true)) with { Provider = Provider, Model = request.Model });
         }
     }
 
@@ -131,7 +131,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         {
             return await entries.MoveNextAsync();
         }
-        catch (WebFault fault)
+        catch (IOException fault)
         {
             throw OpenAiCalls.Failed(OpenAiErrors.From(fault, plan));
         }
