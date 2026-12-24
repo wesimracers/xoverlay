@@ -279,13 +279,12 @@ public sealed class CockpitPictureTests
         }
     }
 
-    /// <summary>What rivals could read on the stream: the plan is only for the driver, a nearly empty tank not for them.</summary>
+    /// <summary>What rivals could read on the stream: the plan is only for the driver. The flags are for everybody, and the tank is left out while plans are hidden.</summary>
     [Fact]
     public void The_plan_stays_with_the_driver()
     {
         Assert.Equal(Audience.DriverOnly, new NowOverlay().Spec.Audience);
-        Assert.Equal(Audience.NotRivals, new AlertsOverlay().Spec.Audience);
-        Assert.All((Overlay[])[new DeltaOverlay(), new RadarOverlay(), new InputsOverlay(), new WindOverlay(), new RpmOverlay()], overlay => Assert.Equal(Audience.Everybody, overlay.Spec.Audience));
+        Assert.All((Overlay[])[new AlertsOverlay(), new DeltaOverlay(), new RadarOverlay(), new InputsOverlay(), new WindOverlay(), new RpmOverlay()], overlay => Assert.Equal(Audience.Everybody, overlay.Spec.Audience));
     }
 
     [Fact]
