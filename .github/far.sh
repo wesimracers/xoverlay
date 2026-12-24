@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false --filter FullyQualifiedName~ReviewBill 2>&1 | tail -60; dotnet run --project tools/Wsr.Lab -c Release --no-build -- bill demo:busy other=all; dotnet run --project tools/Wsr.Lab -c Release --no-build -- bill demo:busy
+dotnet build tests/Wsr.Engineer.Tests -c Release -v q 2>&1 | grep -E "error|warning" | sort -u | head; for i in 1 2 3 4 5 6; do dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~OpenAi" --logger "console;verbosity=minimal" 2>&1 | grep -vE "Passed Wsr|^$" | tail -12; done

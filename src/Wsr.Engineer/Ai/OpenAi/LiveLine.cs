@@ -67,6 +67,9 @@ internal sealed class LiveLine : IDisposable
     /// <summary>Seconds since anything at all has arrived.</summary>
     public double Quiet => _clock.GetElapsedTime(Volatile.Read(ref _lastNews)).TotalSeconds;
 
+    /// <summary>Whole seconds. Every one of them costs money.</summary>
+    private int OpenFor => (int)_clock.GetElapsedTime(_start).TotalSeconds;
+
     /// <summary>Returns when the session has started. Nothing is lost if <see cref="Listen"/> follows a little later.</summary>
     /// <exception cref="AiException">No connection, a refused key, a wrong voice or model.</exception>
     public static async Task<LiveLine> OpenAsync(IWeb web, WebHeader key, ReadOnlyMemory<byte> start, string model, ISpending spending, TimeProvider clock, CancellationToken stop)
@@ -96,8 +99,8 @@ internal sealed class LiveLine : IDisposable
         catch (Exception error)
         {
             if (socket is not null) await socket.DisposeAsync();
-            if (error is WebFault fault) throw OpenAiCalls.Failed(OpenAiErrors.From(fault));
-            if (error is OperationCanceledException && !stop.IsCancellationRequested) throw OpenAiCalls.Failed(OpenAiErrors.From(new WebFault(WebFaultKind.Timeout, "")));
+            if (error is IOException fault) throw OpenAiCalls.Failed(OpenAiErrors.From(fault));
+            if (error is OperationCanceledException && !stop.IsCancellationRequested) throw OpenAiCalls.Failed(OpenAiErrors.TooSlow);
             throw;
         }
     }
@@ -133,7 +136,7 @@ internal sealed class LiveLine : IDisposable
     public void Close()
     {
         // If the app ends now, at least this much has been counted.
-        Count((int)_clock.GetElapsedTime(_start).TotalSeconds);
+        Count(OpenFor);
         Send(json => json.WriteString("type", "session.close"));
         _outbox.Writer.TryComplete();
         _gone.CancelAfter(Farewell);
@@ -171,7 +174,7 @@ internal sealed class LiveLine : IDisposable
         {
             await foreach (var message in _outbox.Reader.ReadAllAsync(_gone.Token)) await _socket.SendAsync(message, binary: false, _gone.Token);
         }
-        catch (Exception error) when (error is WebFault or OperationCanceledException or ObjectDisposedException)
+        catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException)
         {
             Dispose();
         }
@@ -194,7 +197,7 @@ internal sealed class LiveLine : IDisposable
                 }
             }
         }
-        catch (Exception error) when (error is WebFault or OperationCanceledException or ObjectDisposedException)
+        catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException)
         {
             // Lost. The reason is the one set above.
         }
@@ -202,8 +205,8 @@ internal sealed class LiveLine : IDisposable
         {
             Log.Error("live voice", error);
         }
-        // Without the final bill the clock has to do: every open second costs money.
-        if (!billed) Count((int)_clock.GetElapsedTime(_start).TotalSeconds);
+        // Without the final bill the clock has to do.
+        if (!billed) Count(OpenFor, guessed: true);
         if (why is not null) Log.Warn($"OpenAI: the live voice ended, {why.Code}");
         _outbox.Writer.TryComplete();
         onNews(new LineEvent(LineNews.Ended, Error: why));
@@ -218,12 +221,12 @@ internal sealed class LiveLine : IDisposable
             case "session.input_transcript.delta": onNews(new LineEvent(LineNews.Heard, message.Text("delta"))); break;
             case "session.output_transcript.delta": onNews(new LineEvent(LineNews.Said, message.Text("delta"))); break;
             case "session.delegation.created" when message.Inner("delegation").Text("id").Length > 0: onNews(new LineEvent(LineNews.Delegated, message.Inner("delegation").Text("id"))); break;
-            case "session.usage.updated": Count((int)message.Inner("usage").Number("seconds")); break;
+            case "session.usage.updated": Count(message.Inner("usage").Number("seconds")); break;
             case "error":
                 onNews(new LineEvent(LineNews.Trouble, message.Inner("error").Text("client_event_id"), Error: OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(message), 0)).Error));
                 break;
             case "session.closed":
-                Count((int)message.Inner("usage").Number("seconds"));
+                Count(message.Inner("usage").Number("seconds") is > 0 and var seconds ? seconds : OpenFor);
                 why = message.Text("reason") switch
                 {
                     "close_requested" or "expired" => null,
@@ -235,17 +238,20 @@ internal sealed class LiveLine : IDisposable
         return false;
     }
 
-    /// <summary>OpenAI reports the whole session every time, we pass on what is new.</summary>
-    private void Count(int seconds)
+    /// <summary>
+    /// OpenAI reports the whole session every time, we pass on what is new. Much more than our own clock says is a mistake,
+    /// and it would stay in the driver's books.
+    /// </summary>
+    private void Count(long reported, bool guessed = false)
     {
-        int before;
+        int before, seconds = (int)Math.Min(reported, OpenFor + 30);
         do
         {
             before = Volatile.Read(ref _counted);
             if (seconds <= before) return;
         }
         while (Interlocked.CompareExchange(ref _counted, seconds, before) != before);
-        _spending.Add(new AiUsage(OpenAiModels.Key, _model, Seconds: seconds - before));
+        _spending.Add(new AiUsage(OpenAiModels.Key, _model, Seconds: seconds - before, Guessed: guessed));
     }
 
     /// <summary>Null for everything that is not JSON.</summary>
