@@ -18,7 +18,7 @@ internal sealed class RecordingService : IAppService
     private readonly RaceLoop _loop;
     private readonly OverlayHost _overlays;
     private RaceState? _race;
-    private RaceInfo? _markedIn;
+    private RaceInfo? _markedIn, _markedThen;
     private IReadOnlyList<DriverMark>? _marks;
     private volatile int _failures;
     private bool _on;
@@ -100,6 +100,7 @@ internal sealed class RecordingService : IAppService
         if (_failures >= MostFailures) return;
         _race = race;
         _memory.After(race);
+        if (_overlays.Past is { } past && !ReferenceEquals(past.Race.Info, _markedThen)) past.MarkedCars = _memory.Marks.CarsIn(_markedThen = past.Race.Info);
         if (ReferenceEquals(race.Info, _markedIn) && ReferenceEquals(_memory.Marks.All, _marks)) return;
         (_markedIn, _marks) = (race.Info, _memory.Marks.All);
         _overlays.Context.MarkedCars = _memory.Marks.CarsIn(race.Info);

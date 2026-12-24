@@ -101,7 +101,7 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 - An overlay belongs to a monitor and hangs on one of six points of it. A layout may differ by game, session or car.
 - It says who may see it: everybody, nobody who races against the driver, or only the driver.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
-- The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`).
+- The size never changes while driving. Windows are created once and stay.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
 
