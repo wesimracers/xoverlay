@@ -16,6 +16,10 @@ public enum ProblemKind : byte
     /// <summary>A driver or car that was not given.</summary>
     Name,
     TooSure, Pressure, Crash,
+    /// <summary>He says that he has done or will do something only the driver or the app can do.</summary>
+    Pretends,
+    /// <summary>Nobody who drives can listen that long.</summary>
+    TooLong,
 }
 
 /// <param name="Words">The part of the sentence that is wrong.</param>
@@ -48,9 +52,11 @@ public sealed partial class SentenceCheck
     /// <param name="Me">It speaks of the driver.</param>
     /// <param name="If">It claims nothing: "if he gets close".</param>
     /// <param name="Not">It says that something is not so.</param>
+    /// <param name="Apart">It says that a car is a lap away.</param>
+    /// <param name="FuelTold">For how many laps the fuel lasts was said just before: "and 15 left" may speak of the race.</param>
     /// <param name="WrongEdge">The edges of the window a lap after "until" cannot be.</param>
     /// <param name="PerLap">Whether the words next to a number make it a rate: "three tenths faster" is one, "he has opened three tenths" may be the gap too.</param>
-    private readonly record struct View(Subject Own, Subject About, Subject OwnCars, bool Named, bool Me, bool If, bool Not, Rate PerLap, Subject Names, Subject WrongEdge = Subject.None)
+    private readonly record struct View(Subject Own, Subject About, Subject OwnCars, bool Named, bool Me, bool If, bool Not, Rate PerLap, Subject Names, bool Apart, bool FuelTold, Subject WrongEdge = Subject.None)
     {
         public Subject Cars => About & Meaning.Who;
     }
@@ -60,6 +66,8 @@ public sealed partial class SentenceCheck
     private const Subject OnRoad = Subject.RoadAhead | Subject.RoadBehind;
     /// <summary>Words between two numbers that belong together.</summary>
     private const int MostBetween = 5;
+    /// <summary>Seconds of one sentence.</summary>
+    private const float LongestDriving = 9, LongestStanding = 12;
 
     private readonly record struct Use(FactEntry Entry, int Start, int End, Limit Limit)
     {
@@ -73,6 +81,8 @@ public sealed partial class SentenceCheck
     private readonly FactIndex _facts;
     private readonly List<FoundNumber> _asked = [];
     private readonly double _lapSeconds;
+    private readonly SpeakingTime _time;
+    private readonly bool _isOurs;
     private Subject _before;
     /// <summary>The first sentence still answers the question, the next ones may start something new.</summary>
     private bool _answers = true;
@@ -80,9 +90,10 @@ public sealed partial class SentenceCheck
     private readonly bool _askedWhoIsFaster;
 
     /// <param name="question">What the driver asked: it says what a short answer is about.</param>
-    public SentenceCheck(Language language, FactSheet sheet, string question = "")
+    /// <param name="isOurs">One of our own phrases: "I'll tell you" is true there, because the app does it.</param>
+    public SentenceCheck(Language language, FactSheet sheet, string question = "", bool isOurs = false)
     {
-        _language = language;
+        (_language, _isOurs, _time) = (language, isOurs, new SpeakingTime(language));
         _speaker = Speaker.For(language);
         _lexicon = Lexicon.For(language);
         _otherCar = _lexicon.Patterns("him");
@@ -105,28 +116,34 @@ public sealed partial class SentenceCheck
         if (problems.Count > 0) return new Checked("", [], problems);
         var read = new Sentence(text, _lexicon, _facts, filled);
         var used = new List<Use>();
+        var proofs = new List<Fact>();
         var said = _before;
         foreach (var (items, _) in read.Clauses) said |= SubjectsOf(items) | CarsIn(items) | CarsByAction(items);
         var before = _before;
         var answers = _answers;
         var actor = Actor.Nobody;
-        foreach (var clause in read.Clauses)
+        var isFuelTold = false;
+        for (var at = 0; at < read.Clauses.Count; at++)
         {
-            var view = Look(clause, before, answers);
+            var clause = read.Clauses[at];
+            var view = Look(clause, before, answers, isFuelTold && !clause.Starts);
+            isFuelTold = (isFuelTold && !clause.Starts) || ((view.About & (Subject.Fuel | Subject.Energy)) != 0 && clause.Items.Exists(item => IsKind(item, FactKind.Laps)));
+            CheckSide(read, at, before, problems);
             (before, answers) = (view.About, false);
             for (var i = 0; i < clause.Items.Count; i++) CheckItem(text[clause.Items[i].Start..clause.Items[i].End], clause.Items[i], Near(view, clause.Items, i), said, used, problems);
-            CheckSide(text, clause.Items, problems);
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
-            if (!view.If) CheckClaims(read, clause.Items, view, said, actor, _askedWhoIsFaster && _answers && clause == read.Clauses[0], problems);
+            if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, proofs, problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
             CheckForbidden(text, clause.Items, problems);
         }
+        CheckPressure(read, problems);
         CheckNames(read, problems);
+        if (!_isOurs && _time.Seconds(text) is var seconds && seconds > (brief ? LongestDriving : LongestStanding)) problems.Add(new Problem(ProblemKind.TooLong, text, "Too long for the radio. One short sentence."));
         if (problems.Count > 0) return new Checked("", [], problems);
         // What was refused is not said, so the next sentence follows the one before it.
         (_before, _answers) = (before, false);
-        return new Checked(SpeechText.Clean(Honest(read, used, brief), _language), [.. used.Select(use => use.Entry.Fact).Distinct()], problems);
+        return new Checked(SpeechText.Clean(Honest(read, used, brief), _language), [.. used.Select(use => use.Entry.Fact).Concat(proofs).Distinct()], problems);
     }
 
     /// <summary>For our own phrases, which a test has checked: fills and marks only. Null when a fact is missing.</summary>
@@ -142,7 +159,8 @@ public sealed partial class SentenceCheck
     // What the words are about
 
     /// <param name="answers">It is the answer: everything the question was about still holds.</param>
-    private View Look(Clause part, Subject before, bool answers)
+    /// <param name="isFuelTold">For how many laps the fuel lasts was said in this sentence.</param>
+    private View Look(Clause part, Subject before, bool answers, bool isFuelTold = false)
     {
         var clause = part.Items;
         var own = SubjectsOf(clause);
@@ -153,7 +171,10 @@ public sealed partial class SentenceCheck
         // Only tyres "last" when nobody speaks of fuel, and only a stop brings you back out.
         if (own.HasFlag(Subject.GoodFor) && ((own | before) & (Subject.Fuel | Subject.Energy)) == 0) own |= Subject.Tyres;
         if (own.HasFlag(Subject.AfterStop)) own |= Subject.Stop;
-        if (own.HasFlag(Subject.Save) && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
+        if ((own & (Subject.Save | Subject.Target)) != 0 && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
+
+        // "We are 33 laps short" is never the stop.
+        if ((own & (Subject.Short | Subject.Spare)) != 0 && (own & Meaning.Topic) == 0) before &= ~Subject.Stop;
 
         // Who and what it is about lives on in the next clause and the next sentence, the rest not so long.
         if (!answers) before &= part.Starts ? Meaning.Who | Meaning.Topic | Meaning.WhichLap | Meaning.Wheel : ~Meaning.Edge;
@@ -168,7 +189,7 @@ public sealed partial class SentenceCheck
         if (ClaimsOf(clause).Exists(claim => (claim.Meaning & (Claim.BoxNow | Claim.StayOut | Claim.StopAgain | Claim.NoMoreStops)) != 0)) own |= Subject.Stop;
         if (clause.Exists(item => item.Number?.Counts == Counted.Stops || (item.Fact is { } count && Meaning.CountedBy(count.Fact.Path) == Counted.Stops))) own |= Subject.Stop;
         return new View(own, before | own, ownCars, CarsIn(clause) != 0 || clause.Exists(item => _lexicon["gaps"].Contains(item.Word)), Find(clause, "me") is not null, IsCondition(clause),
-            Find(clause, "not") is not null, clause.Count == 1 && before.HasFlag(Subject.Faster) ? Rate.Yes : Rate.No, CarsIn(clause));
+            Find(clause, "not") is not null, clause.Count == 1 && before.HasFlag(Subject.Faster) ? Rate.Yes : Rate.No, CarsIn(clause), !_isOurs && Find(clause, "a-lap-away") is not null, isFuelTold);
     }
 
     /// <summary>
@@ -313,7 +334,7 @@ public sealed partial class SentenceCheck
 
     /// <summary>"Uma volta" and "a lap" are one lap when the words around count.</summary>
     private static bool Counts(FoundNumber number, View view) =>
-        !view.Not && ((number.Counts == Counted.Stops && view.Named) || (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : number.Can(FactKind.Points) ? Meaning.Counting | Subject.Incidents : Meaning.Counting)) != 0);
+        !view.Not && ((number.Counts == Counted.Stops && view.Named) || (view.Apart && number.Can(FactKind.Laps)) || (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : number.Can(FactKind.Points) ? Meaning.Counting | Subject.Incidents : Meaning.Counting)) != 0);
 
     /// <summary>Two stops are not two cars.</summary>
     private static bool CountsSame(FoundNumber number, FactEntry entry) => number.Counts == Counted.Something || entry.Fact.Kind != FactKind.Count || Meaning.CountedBy(entry.Fact.Path) == number.Counts;
@@ -394,7 +415,7 @@ public sealed partial class SentenceCheck
         if (IsOthers(entry, view)) return true;
         // "You did a forty-three five" is not the car behind's lap, even when the clause before was about him.
         if (entry.Cars != 0 && view.Me && view.OwnCars == 0 && kind is FactKind.LapTime or FactKind.Place or FactKind.Laps or FactKind.Count) return true;
-        view = view with { About = Plain(view.About, entry) };
+        view = view with { About = Plain(view.About, entry, view.FuelTold) };
         return Clash(Meaning.Topic, false)
             || (kind == FactKind.LapNumber && (Clash(Meaning.Edge, true) || (entry.Subject & view.WrongEdge) != 0))
             || (kind == FactKind.Place && (Clash(Meaning.WhichPlace, true) || (entry.Cars & ~view.OwnCars) != 0))
@@ -415,10 +436,13 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>What words mean depends on what they are said of.</summary>
-    private Subject Plain(Subject about, FactEntry entry)
+    /// <param name="isFuelTold">"Fuel for 14 laps, and 15 left": what is left or lacking may be the race then.</param>
+    private Subject Plain(Subject about, FactEntry entry, bool isFuelTold)
     {
+        // "P6 once everybody has stopped" speaks of no stop of his.
+        if (entry.Subject.HasFlag(Subject.Net)) about &= ~Subject.Stop;
         if (about.HasFlag(Subject.Lacking))
-            about = (about & ~Subject.Lacking) | (entry.Fact.Kind is FactKind.Count or FactKind.Points ? Subject.Left : (about & (Subject.Fuel | Subject.Energy)) != 0 && !about.HasFlag(Subject.ToGo) ? Subject.Short : Subject.ToGo);
+            about = (about & ~Subject.Lacking) | (entry.Fact.Kind is FactKind.Count or FactKind.Points ? Subject.Left : (about & (Subject.Fuel | Subject.Energy)) != 0 && !about.HasFlag(Subject.ToGo) && !(isFuelTold && entry.Subject == Subject.ToGo) ? Subject.Short : Subject.ToGo);
         // "So far" are the laps of this stint; only laps have one, and stops and points are left, whatever word says it.
         if (entry.Fact.Kind is not FactKind.Laps) about &= ~(Subject.Stint | Subject.GoodFor);
         else if (about.HasFlag(Subject.SoFar)) about = (about & ~Subject.SoFar) | Subject.Stint;
@@ -430,7 +454,7 @@ public sealed partial class SentenceCheck
         if (entry.Fact.Kind is FactKind.Litres) about &= ~(Subject.ToGo | Subject.Use);
         if (entry.Fact.Kind is FactKind.Laps) about &= ~(Subject.Use | Subject.Add | Subject.Tank);
         // What is "left" is the race, as long as nobody speaks of fuel; fuel is "good for" the laps that are left in it.
-        if (entry.Subject == Subject.ToGo && about.HasFlag(Subject.Left) && (about & (Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Incidents)) == 0) about |= Subject.ToGo;
+        if (entry.Subject == Subject.ToGo && about.HasFlag(Subject.Left) && (isFuelTold || (about & (Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Incidents)) == 0)) about |= Subject.ToGo;
         if ((entry.Subject & (Subject.Fuel | Subject.Energy)) != 0)
         {
             if (about.HasFlag(Subject.GoodFor)) about = (about & ~Subject.GoodFor) | Subject.Left;
@@ -475,7 +499,7 @@ public sealed partial class SentenceCheck
         if ((need & Meaning.Wheel & have) != 0) need &= ~(Meaning.Wheel | Subject.Tyres);
         if (need.HasFlag(Subject.AfterStop)) need &= ~Subject.Stop;
         if ((need & Meaning.Wheel) != 0) need &= ~Subject.Tyres;
-        return need & ~Plain(have, entry);
+        return need & ~Plain(have, entry, view.FuelTold);
     }
 
     /// <summary>The difference of two lap times the sentence speaks of: "three tenths off your best".</summary>
