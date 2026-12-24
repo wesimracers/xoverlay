@@ -97,7 +97,7 @@ public static class ButtonWords
     /// <param name="layouts">Names of the driver's own layouts.</param>
     public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)
     {
-        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
+        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", app = "This app";
         return
         [
             new(new(CommandKind.Talk), engineer, "Talk to the engineer"),
@@ -122,7 +122,6 @@ public static class ButtonWords
             new(new(CommandKind.BetterThanBefore), tests, "Feels better"),
             new(new(CommandKind.SameAsBefore), tests, "Feels the same"),
             new(new(CommandKind.WorseThanBefore), tests, "Feels worse"),
-            new(new(CommandKind.ToggleBrakingSound), target, "Braking sound on or off"),
             new(new(CommandKind.ToggleButtons), app, "Buttons on or off"),
             new(new(CommandKind.ProtectionOff), app, "Pop-up protection off"),
             new(new(CommandKind.ProtectionOn), app, "Pop-up protection on"),

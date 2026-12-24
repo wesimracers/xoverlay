@@ -47,7 +47,7 @@ The app lives beside the clock. Click its sign to open the window.
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** counts at the line, as iRacing does. When a car stops or spins, its gap goes on live until it crosses the line again. iRacing's own list still shows the old gap then.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
