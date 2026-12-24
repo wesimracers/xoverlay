@@ -31,7 +31,10 @@ internal sealed class OverlayHost : IDisposable
     private AppSettings _settings = new();
     private List<Screen> _screens = [];
     private long _lastStep;
-    private (long Info, SessionKind Session) _laidOut;
+    private (RaceState? Race, long Info, SessionKind Session) _laidOut;
+    /// <summary>What everything about the race looks at: the running session, or while the game shows a replay the moment in the picture.</summary>
+    private OverlayContext _shown = null!;
+    private bool _late;
     private OverlayContext? _sample;
     private int _first;
     private double _nextCost;
@@ -60,7 +63,24 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>1 = normal, higher = every overlay paints that many times less often (processor limit reached).</summary>
     public int Slower { get; set; } = 1;
 
-    public void Attach(RaceState race) => Context = new OverlayContext(race);
+    public void Attach(RaceState race) => Context = _shown = new OverlayContext(race);
+
+    /// <summary>The race that belongs to the picture of the game, see <see cref="RaceState.OnScreen"/>.</summary>
+    /// <param name="late">It is still on its way to the moment in the picture: what stands there is dimmed so long.</param>
+    /// <param name="watched">The car the camera follows.</param>
+    public void Follow(RaceState race, bool late, int watched)
+    {
+        _late = late;
+        if (!ReferenceEquals(race, _shown.Race)) _shown = race.IsPast ? new OverlayContext(race) : Context;
+        if (!race.IsPast || _shown.Pointed.Car == watched) return;
+        _shown.Pointed = watched < 0 ? PointedCar.None : new PointedCar(watched, double.PositiveInfinity);
+    }
+
+    /// <summary>What is shown of a replay, null when the game shows none or nobody knows anything about it.</summary>
+    public OverlayContext? Past => _shown.Race.IsPast ? _shown : null;
+
+    /// <summary>What a chat says is new now, whatever the picture shows.</summary>
+    private OverlayContext ContextOf(Overlay overlay) => overlay.Spec.WorksWithoutGame ? Context : _shown;
 
     /// <summary>All overlays off for the moment, by button or tray.</summary>
     public bool Hidden { get; set; }
@@ -99,9 +119,9 @@ internal sealed class OverlayHost : IDisposable
     private void LayOut()
     {
         var settings = _settings;
-        var race = Context.Race;
-        race.Settings = settings.Race;
-        _laidOut = (race.Info.Version, race.Session.Kind);
+        Context.Race.Settings = settings.Race;
+        var race = _shown.Race;
+        _laidOut = (race, race.Info.Version, race.Session.Kind);
         var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
@@ -112,7 +132,7 @@ internal sealed class OverlayHost : IDisposable
             item.Settings = settings.Overlay(item.Overlay.Spec, layout);
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
-            var (width, height) = item.Overlay.Measure(Context, item.Style);
+            var (width, height) = item.Overlay.Measure(ContextOf(item.Overlay), item.Style);
             item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Max(4, height));
             item.Errors = 0;
             item.Rebuild(settings.Look);
@@ -125,9 +145,9 @@ internal sealed class OverlayHost : IDisposable
     /// </summary>
     private void FollowSession()
     {
-        var race = Context.Race;
-        if (_laidOut == (race.Info.Version, race.Session.Kind) || (race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
-        if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
+        var race = _shown.Race;
+        if (!race.Live || _laidOut == (race, race.Info.Version, race.Session.Kind) || (!race.IsPast && race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
+        if (_laidOut.Race == race && _laidOut.Session != race.Session.Kind) _byButton.Clear();
         LayOut();
     }
 
@@ -141,7 +161,13 @@ internal sealed class OverlayHost : IDisposable
         for (var i = 0; i < _items.Count; i++)
         {
             var item = _items[(_first + i) % _items.Count];
-            var visible = ShouldShow(item);
+            var context = ContextOf(item.Overlay);
+            if (_late && context.Race.IsPast)
+            {
+                item.Dim();
+                continue;
+            }
+            var visible = ShouldShow(item, context);
             if (!visible)
             {
                 item.Window?.Show(false);
@@ -150,9 +176,9 @@ internal sealed class OverlayHost : IDisposable
             var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;
             var every = Math.Max(1, StepsPerSecond / Math.Max(1, rate)) * Slower;
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
-            if (!due && item.Window is { Visible: true }) continue;
-            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && Context.Race.Track.Busy && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
-            Paint(item, step);
+            if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
+            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
+            Paint(item, context, step);
             if (Stopwatch.GetElapsedTime(started).TotalSeconds < BudgetSeconds) continue;
             _first = (_first + i + 1) % _items.Count;
             break;
@@ -160,20 +186,20 @@ internal sealed class OverlayHost : IDisposable
         if (clock >= _nextCost) CountCosts(clock);
     }
 
-    private bool ShouldShow(Item item)
+    private bool ShouldShow(Item item, OverlayContext context)
     {
         if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
         if (Hidden) return false;
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
-        var race = Context.Race;
+        var race = context.Race;
         var player = race.Frame.Player;
-        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(Context)) return false;
+        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(context)) return false;
         if (_settings.Look.HideInPitBox && player.InPitStall) return false;
         return (player.Driving && !player.InReplay) || item.Settings.ShowInGarage;
     }
 
-    private void Paint(Item item, long step)
+    private void Paint(Item item, OverlayContext context, long step)
     {
         var started = Stopwatch.GetTimestamp();
         item.LastPaint = step;
@@ -183,7 +209,7 @@ internal sealed class OverlayHost : IDisposable
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
-            item.Overlay.Compose(_editing && Context.Race.Me < 0 && _sample is { } sample ? sample : Context, item.Style, now);
+            item.Overlay.Compose(_editing && context.Race.Me < 0 && _sample is { } sample ? sample : context, item.Style, now);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
@@ -195,7 +221,7 @@ internal sealed class OverlayHost : IDisposable
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
-            item.Fresh = false;
+            item.Fresh = item.IsDim = false;
             window.Show(true);
         }
         catch (Exception error)
@@ -263,7 +289,8 @@ internal sealed class OverlayHost : IDisposable
         public OverlayWindow? Window;
         public Box Place;
         public long LastPaint;
-        public bool Fresh = true;
+        /// <summary>The next picture is painted as a whole. / What stands there is not from the moment that the game shows.</summary>
+        public bool Fresh = true, IsDim;
         public int Errors, Paints, Pixels;
         public long Ticks;
 
@@ -274,6 +301,14 @@ internal sealed class OverlayHost : IDisposable
         {
             (_now, _before) = (_before, _now);
             return (_now, _before);
+        }
+
+        public void Dim()
+        {
+            if (IsDim || Window is not { Visible: true } window) return;
+            window.Surface.Dim();
+            window.Present([window.Surface.Bounds]);
+            IsDim = Fresh = true;
         }
 
         public void Rebuild(LookSettings look)
@@ -297,7 +332,7 @@ internal sealed class OverlayHost : IDisposable
                 Dropped = window => host.Drop(this, window.Place),
                 Clicked = (_, x, y) =>
                 {
-                    if (Overlay.Click(host.Context, Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
+                    if (Overlay.Click(host.ContextOf(Overlay), Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
                 },
             };
             Window.SetMovable(host.Editing);
