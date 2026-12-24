@@ -1,7 +1,9 @@
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
+using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Doctor;
 
@@ -46,7 +48,7 @@ public static class Checks
         var lost = overlays.Where(overlay => settings.Overlay(overlay.Spec, layout) is { On: true, Monitor.Length: > 0 } own && screens.All(screen => screen.Id != own.Monitor)).Select(overlay => overlay.Spec.Title).ToList();
         if (lost.Count == 0) return null;
         var one = lost.Count == 1;
-        return new(true, "A monitor is not connected", $"{List(lost)} {(one ? "belongs to it and shows" : "belong to it and show")} up on the game's monitor instead. Switch it on, or move {(one ? "the overlay" : "them")}.", "Overlays");
+        return new(true, "A monitor is not connected", $"{Format.List(lost)} {(one ? "belongs to it and shows" : "belong to it and show")} up on the game's monitor instead. Switch it on, or move {(one ? "the overlay" : "them")}.", "Overlays");
     }
 
     /// <param name="running">Those of <see cref="OtherProgramNames"/> that run now.</param>
@@ -55,14 +57,18 @@ public static class Checks
     {
         if (running.Contains(OldOverlays)) yield return new(true, "The old Overlay Manager is running", "Every overlay is there twice. Close it.");
         var others = OverlayPrograms.Where(known => running.Contains(known.Program)).Select(known => known.Name).ToList();
-        if (others.Count > 0) yield return new(false, "More than one overlay program", $"{List(others)} {(others.Count == 1 ? "is" : "are")} running too. Together they are a common cause of stutter.");
+        if (others.Count > 0) yield return new(false, "More than one overlay program", $"{Format.List(others)} {(others.Count == 1 ? "is" : "are")} running too. Together they are a common cause of stutter.");
         if (engineerTalks && running.Contains(CrewChief)) yield return new(false, "Two voices", "Crew Chief is running too, and both will talk to you. Switch one of them off.", "Engineer");
     }
 
     /// <param name="missing">The driver's names for controllers that his buttons need and that are not there.</param>
     /// <param name="gameRuns">Before that a wheel is often still switched off, which is nothing to worry about.</param>
-    public static Finding? Controllers(IReadOnlyList<string> missing, bool gameRuns) => missing.Count == 0 ? null
-        : new(gameRuns, $"{List(missing)} {(missing.Count == 1 ? "is" : "are")} not connected", "Some of your buttons need it. Plug it in or switch it on.", "Buttons");
+    public static Finding? Controllers(IReadOnlyList<string> missing, bool gameRuns) => missing.Count switch
+    {
+        0 => null,
+        1 => new(gameRuns, $"{missing[0]} is not connected", "Some of your buttons need it. Plug it in or switch it on.", "Buttons"),
+        _ => new(gameRuns, $"{Format.List(missing)} are not connected", "Some of your buttons need them. Plug them in or switch them on.", "Buttons"),
+    };
 
     /// <summary>What the parts of the app say about themselves: a sign-in that has ended, a key that is missing, a program in the way.</summary>
     /// <param name="parts">All but the one that asks.</param>
@@ -73,8 +79,20 @@ public static class Checks
     /// <param name="problem">Why sign-ins and keys cannot be read or saved, for the user. Empty = all is well.</param>
     public static Finding? Logins(string problem) => problem.Length == 0 ? null : new(true, "Trouble with your sign-ins", problem);
 
+    /// <param name="problem">Why this user does not have the data that he shares, or wanted to. Empty = all is well.</param>
+    /// <param name="ahead">A newer version that somebody else uses with the same data, null when there is none.</param>
+    public static IEnumerable<Finding?> SharedData(string problem, Version? ahead)
+    {
+        if (problem.Length > 0) yield return new(true, "Trouble with the shared data", problem, "General");
+        if (ahead is not null) yield return new(false, $"Somebody who shares your setup has version {ahead}", "Update too. An older version loses settings that it does not know.");
+    }
+
     public static Finding? Update(UpdateState update) => update is not { Step: UpdateStep.Found, News: { } news } ? null
-        : new(false, $"Version {news.Version} is out", "It can wait until after the race.", "Help and updates");
+        : new(false, $"Version {news.Version} is out", "It can wait until after the race.", UpdatesPage.Name);
+
+    /// <summary>Good to know, but nothing that the driver could put right before the race.</summary>
+    public static Finding? Crash(bool closedByItself) => !closedByItself ? null
+        : new(false, "wesimracers closed by itself the last time", "There is a report about it. It helps to find the fault.", UpdatesPage.Name);
 
     /// <param name="wanted">The driver talks to the engineer or answers his chat by voice.</param>
     public static Finding? Microphone(bool blocked, bool wanted) => !blocked || !wanted ? null
@@ -88,17 +106,18 @@ public static class Checks
         if (!(perLap > 0) || !(level >= 0) || !(margin < 0)) return null;
         var missing = -margin * perLap;
         // Written so that an unknown tank counts as one that cannot take more.
-        if (level + missing <= capacity) return new(true, "Not enough fuel for the race", $"{Amount(level, metric)} are {Laps(-margin)} short. With {Amount(MathF.Ceiling(missing), metric)} more you would not have to stop.");
+        if (level + missing <= capacity) return new(true, "Not enough fuel for the race", $"{Amount(level, metric)} are about {Laps(-margin)} short. With about {Amount(MathF.Ceiling(missing), metric)} more you would not have to stop.");
         var further = (capacity - level) / perLap;
         return further < lapsToMention || float.IsNaN(further) ? null
-            : new(false, "The tank is not full", $"{Amount(level, metric)} of {Amount(capacity, metric)}. A full tank takes you {Laps(further)} further before the first stop.");
+            : new(false, "The tank is not full", $"{Amount(level, metric)} of {Amount(capacity, metric)}. A full tank takes you about {Laps(further)} further before the first stop.");
     }
 
     /// <summary>The habit from one series costs twenty seconds in the other.</summary>
     /// <param name="now">iRacing's tag for the rules of the series.</param>
     /// <param name="before">The same of the last race in this car, null when there was none.</param>
-    public static Finding? PitRules(string now, string? before) => before is null || BothAtOnce(now) == BothAtOnce(before) ? null
-        : new(false, "Other pit rules than last time", BothAtOnce(now)
+    /// <param name="stops">This race cannot be finished without a stop.</param>
+    public static Finding? PitRules(string now, string? before, bool stops) => before is null || BothAtOnce(now) == BothAtOnce(before) ? null
+        : new(stops, "Other pit rules than last time", BothAtOnce(now)
             ? "Here the tyres are changed while the tank fills. In your last race with this car they came after the fuel."
             : "Here the tank is filled first, then come the tyres. In your last race with this car both happened at once.");
 
@@ -107,6 +126,4 @@ public static class Checks
     private static string Amount(float litres, bool metric) => metric ? $"{litres:F0} litres" : $"{litres / 3.785412f:F1} gallons";
 
     private static string Laps(float laps) => MathF.Round(laps) is var whole && whole <= 1 ? "one lap" : $"{whole:F0} laps";
-
-    private static string List(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }

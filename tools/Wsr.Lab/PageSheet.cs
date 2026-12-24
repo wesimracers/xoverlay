@@ -99,6 +99,7 @@ internal static class PageSheet
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
         ("help-fetching", at => Help(at, desk => (desk.Update, desk.Home) = (Found with { Step = UpdateStep.Fetching, Text = "Fetching 1.4.0.", Share = 0.42f }, ProgramHome.Loose))),
