@@ -2,16 +2,17 @@ using System.Text;
 using System.Text.Json;
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Garage;
 
 namespace Wsr.Engineer.Talk;
 
 /// <summary>
-/// The only two things a brain may write down, and only on the driver's word: a reminder and the forecast he has read aloud. It
-/// fills in a form of ours, and this code decides whether that makes sense.
+/// The only three things a brain may write down, and only on the driver's word: a reminder, the forecast he has read aloud, and what he says
+/// about his car or a setup test. It fills in a form of ours, and this code decides whether that makes sense.
 /// </summary>
 internal static class Forms
 {
-    public const string RemindName = "remind_me", ForecastName = "note_forecast";
+    public const string RemindName = "remind_me", ForecastName = "note_forecast", SetupName = "setup_work";
     private const int LongestWords = 60, MostPeriods = 12, OneDay = 1440;
 
     /// <summary>What each kind of reminder needs as its number.</summary>
@@ -59,6 +60,44 @@ internal static class Forms
         json.WriteEndObject();
     }, "periods");
 
+    /// <summary>What the driver wants or answers, and which of our own words it is.</summary>
+    private static readonly (string Name, Says Says)[] Wishes =
+    [
+        ("nothing_of_these", Says.None), ("plan_a_test", Says.Test), ("compare_his_setups", Says.Compare), ("stop_the_test", Says.Stop), ("what_comes_next", Says.Next), ("try_another_way_in_a_corner", Says.Try),
+        ("yes", Says.Yes), ("no", Says.No), ("cannot_tell", Says.Unsure), ("nothing_bothers_him", Says.Nothing), ("better", Says.Better), ("the_same", Says.Same), ("worse", Says.Worse), ("keep_it", Says.Keep), ("once_more", Says.Repeat), ("go_back", Says.Back),
+        ("quick_tests", Says.Quick), ("one_change_properly", Says.Thorough), ("it_is_on_the_car", Says.Done), ("enough_laps", Says.Enough), ("leave_this_one_out", Says.Skip),
+    ];
+
+    public static ToolSpec Setup { get; } = Form(SetupName, "Only when the driver tells how his car feels, wants a setup test, or answers what the app has asked him about one. The app plans the test, leads through it and says the next step itself.", json =>
+    {
+        Choice(json, "says", "What he wants or answers.", Wishes.Select(wish => wish.Name));
+        Value(json, "minutes", "integer", "How long he has for testing, 0 = he has not said so.");
+        Choice(json, "complaint", "What bothers him about the car.", GarageLookups.FeelingNames);
+        Choice(json, "where", "In which part of the corner.", GarageLookups.PhaseNames);
+        Value(json, "turn", "integer", "Number of the turn, 0 = he has not said so.");
+        Value(json, "gear", "integer", "The gear he wants to try there, 0 = none.");
+        Value(json, "brake_later_m", "integer", "Metres he wants to brake later there, below 0 = earlier, 0 = none.");
+    }, "says", "minutes", "complaint", "where", "turn", "gear", "brake_later_m");
+
+    /// <summary>What he has said about the car, in the words of our own hearing.</summary>
+    /// <param name="said">His words as they were understood.</param>
+    /// <returns>Null when there is nothing in it.</returns>
+    public static GarageWords? SetupFrom(string form, string said, out string why)
+    {
+        _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
+        why = "";
+        var says = Array.Find(Wishes, wish => Same(wish.Name, root.Text("says"))).Says;
+        var (minutes, metres) = (root.Number("minutes"), root.Number("brake_later_m"));
+        var words = new GarageWords
+        {
+            Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
+            Turn = (int)Math.Clamp(root.Number("turn"), 0, 99), Gear = (int)Math.Clamp(root.Number("gear"), 0, 9), Metres = metres == 0 ? float.NaN : Math.Abs((float)metres),
+        };
+        if (words.Has != Says.None || !float.IsNaN(words.Minutes) || words.HasComplaint) return words;
+        why = "The form is empty. Answer him yourself.";
+        return null;
+    }
+
     /// <summary>Null when it makes no sense; then <paramref name="why"/> tells the brain what is wrong.</summary>
     public static Order? OrderFrom(string form, out string why)
     {
@@ -98,7 +137,7 @@ internal static class Forms
         points.Sort((one, other) => one.From.CompareTo(other.From));
         // What has no end lasts until the next period begins, the last one for half an hour.
         for (var i = 0; i < points.Count; i++)
-            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + RainPoint.Assumed };
+            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + 1800 };
         return points;
     }
 

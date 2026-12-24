@@ -19,7 +19,7 @@ public enum TestPhase : byte
 }
 
 /// <summary>A question that splits the two most likely causes of a complaint.</summary>
-internal sealed record EitherOr(string Question, string First, FeelingPhase FirstPhase, string Second, FeelingPhase SecondPhase)
+public sealed record EitherOr(string Question, string First, FeelingPhase FirstPhase, string Second, FeelingPhase SecondPhase)
 {
     /// <summary>Null when the driver has already said where, or when there is nothing to split.</summary>
     public static EitherOr? For(Feeling complaint, FeelingPhase phase) => phase != FeelingPhase.Everywhere ? null : complaint switch
@@ -43,12 +43,25 @@ internal sealed record EitherOr(string Question, string First, FeelingPhase Firs
 /// <param name="Next">What the button for the next step does now, empty when it does nothing that has to be explained.</param>
 /// <param name="Found">Only once the driver has said how it felt.</param>
 /// <param name="LapNote">Why the last lap did not count, empty when it did.</param>
+/// <param name="IsOtherSetup">It did not count because another setup was on the car than the one that was asked for.</param>
+/// <param name="IsUnchanged">What is on the car is what he has driven in the run before.</param>
+/// <param name="Lost">Laps of this run that did not count although nobody had expected that: neither on the way out or in, nor on cold tyres.</param>
+/// <param name="Answer">How it felt against the run before, null as long as he has not said it.</param>
 /// <param name="EndsAt">Steady seconds at which his time is over.</param>
 /// <param name="Results">Of the contenders that are not asked about now.</param>
 internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, int At, TestPhase Phase, int Laps, int Wanted, bool Loaded, IReadOnlyList<(SettingChange Change, bool Done)> ToDo, IReadOnlyList<SettingChange> Also,
-    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
+    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool IsOtherSetup, bool IsUnchanged, int Lost, Feeling? Answer, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
 {
     public Contender Now => Runs[At];
+    /// <summary>The question of <see cref="TestPhase.AskWhere"/>, null at any other time.</summary>
+    public EitherOr? Either { get; init; }
+    /// <summary>What the driver wants to get rid of, and where it is as far as he has said it by now.</summary>
+    public Feeling Complaint { get; init; } = Feeling.Good;
+    public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
+    /// <summary>What is on trial feels better than the first setup, or cures his complaint.</summary>
+    public bool IsLiked { get; init; }
+    /// <summary>What became of the complaint itself: comes and goes with Found, null when it cannot be measured or when there is none.</summary>
+    public Evidence? Felt { get; init; }
 }
 
 /// <summary>What a test needs from the lab.</summary>
@@ -63,6 +76,8 @@ internal interface ITestBench
     /// <summary>What is on the car. As long as the game does not show it: the one that was asked for, because the driver says so.</summary>
     ShelfSetup OnCar(Contender asked);
     Evidence Compare(ShelfSetup first, ShelfSetup second);
+    /// <summary>The same for the complaint itself, null when it cannot be measured. It is known many laps before the lap time is.</summary>
+    Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase);
     /// <summary>How bad a complaint is in the runs with a setup, as far as it can be measured. NaN when it cannot.</summary>
     float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup);
     /// <summary>The same change on another setup, null when it is at its end there.</summary>
@@ -81,6 +96,8 @@ internal interface ITestBench
 /// </summary>
 internal sealed class TestDrive
 {
+    /// <summary>Why a lap does not count when that is no news to him.</summary>
+    internal const string OutLap = "out lap", InLap = "in lap", ColdLap = "first lap on fresh tyres";
     private const int Useless = 3;
     /// <summary>Seconds. Nobody has read a new question sooner: such a press was meant for the one before, or the button was hit twice.</summary>
     private const double TooSoon = 1;
@@ -92,6 +109,8 @@ internal sealed class TestDrive
     private readonly Dictionary<Contender, ShelfSetup> _driven = [];
     private readonly List<(Contender Who, Evidence Found)> _results = [];
     private readonly HashSet<Contender> _noHelp = [];
+    /// <summary>Above zero: he has felt it better than the first setup more often than worse.</summary>
+    private readonly Dictionary<Contender, int> _liked = [];
     /// <summary>Who was driven, the present one last.</summary>
     private readonly List<Contender> _runs = [];
     /// <summary>Who still gets a turn. After each of them the first setup is driven again.</summary>
@@ -101,15 +120,18 @@ internal sealed class TestDrive
     /// <summary>What was different from the wanted setup when this run began: done things stay on the list with a tick.</summary>
     private IReadOnlyList<SettingChange> _toDo = [];
     private Contender _first;
-    private int _laps;
+    private int _laps, _lost;
+    /// <summary>Of the laps in this run that may count.</summary>
+    private readonly List<float> _times = [];
     /// <summary>He has left the pits since this run was asked for, or has said that the setup is on the car.</summary>
     private bool _wentOut, _saysLoaded;
     private TestPhase _phase;
     private double _phaseSince;
     private FeelingPhase _where;
     private Feeling? _answer;
-    private Evidence? _found;
+    private Evidence? _found, _felt;
     private string _lapNote = "";
+    private bool _isOtherSetup;
 
     /// <param name="complaint">What the driver wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</param>
     public TestDrive(ITestBench bench, Route route, int minutes, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
@@ -138,13 +160,16 @@ internal sealed class TestDrive
     public void SetupChanged()
     {
         if (_phase == TestPhase.Load && IsLoaded()) To(TestPhase.Drive);
+        // He has turned something that is not on the list. Where the whole setup has to be right it comes on it.
+        else if (_phase == TestPhase.Load && MustBeWhole) _toDo = [.. _toDo, .. Wanted(_bench.OnCar(Now).Sheet).Where(change => _toDo.All(known => known.Path != change.Path))];
         else if (_phase == TestPhase.Drive && _laps == 0 && !_saysLoaded && !IsLoaded()) To(TestPhase.Load);
     }
 
     /// <summary>A lap was driven to the end.</summary>
     /// <param name="why">Why it does not count, empty when it does.</param>
     /// <param name="isOut">It began in the pits.</param>
-    public void Lap(string why, bool isOut)
+    /// <param name="time">Seconds. Of two laps a messed-up first one is only known after the second.</param>
+    public void Lap(string why, bool isOut, float time = float.NaN)
     {
         // He has loaded the next setup and driven on without an answer.
         while (_phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose && _bench.ShowsSetups && _driven[Now].Print != _bench.OnCar(Now).Print) Answer(CommandKind.NextTestStep);
@@ -156,15 +181,28 @@ internal sealed class TestDrive
         if (isOld || (_phase == TestPhase.Load && _runs.Count == 1 && _bench.ShowsSetups))
         {
             // Rolling out the last run is fine, going out again like that is not.
-            if (_wentOut) _lapNote = isOld ? "still the setup from before" : "another setup is on the car";
+            if (_wentOut) (_lapNote, _isOtherSetup) = (isOld ? "still the setup from before" : "another setup is on the car", true);
             return;
         }
         if (_phase == TestPhase.Load) To(TestPhase.Drive);
         // He has turned something in the middle of the run: that is another setup, and it needs laps of its own.
-        if (_laps > 0 && _driven[Now].Print != onCar.Print) _laps = 0;
+        if (_laps > 0 && _driven[Now].Print != onCar.Print)
+        {
+            _laps = 0;
+            _times.Clear();
+        }
         _driven[Now] = onCar;
-        _lapNote = why;
-        if (why.Length == 0 && ++_laps >= _wanted) EndRun();
+        (_lapNote, _isOtherSetup) = (why, false);
+        if (why.Length == 0)
+        {
+            _times.Add(time);
+            var usual = Judge.UsualOf(_times);
+            var counted = _times.Count(lap => !(lap >= usual * 1.03f));
+            if (counted <= _laps) _lost++;
+            _laps = counted;
+            if (_laps >= _wanted) EndRun();
+        }
+        else if (why is not (OutLap or InLap or ColdLap)) _lost++;
     }
 
     /// <summary>A button on the wheel or on the page. True when the test has taken care of it.</summary>
@@ -246,9 +284,15 @@ internal sealed class TestDrive
     {
         var trial = OnTrial!;
         _found = _driven.TryGetValue(_first, out var first) ? _bench.Compare(first, _driven[trial]) : Evidence.Nothing(Measure.LapTime);
+        _felt = first is null ? null : _bench.Compare(first, _driven[trial], _complaint, _where);
         _results.RemoveAll(result => result.Who == trial);
         _results.Add((trial, _found));
-        if (_answer is { } answer) _bench.Check(answer, _where, Now == trial ? _found : _found with { Gain = -_found.Gain });
+        if (_answer is { } answer)
+        {
+            _bench.Check(answer, _where, Now == trial ? _found : _found with { Gain = -_found.Gain });
+            // On the way back it is the first setup that feels better or worse.
+            _liked[trial] = _liked.GetValueOrDefault(trial) + (answer == Feeling.Same ? 0 : answer == Feeling.Better == (Now == trial) ? 1 : -1);
+        }
         if (Now == trial && first is not null) SeeWhetherItHelped(trial, first);
         To(TestPhase.Choose);
     }
@@ -273,13 +317,19 @@ internal sealed class TestDrive
             return _found?.Verdict switch
             {
                 Verdict.ProvenBetter => keep,
-                Verdict.ProvenWorse or Verdict.NoRealDifference => back,
+                Verdict.ProvenWorse => back,
+                // The clock does not tell them apart, so what he feels decides.
+                Verdict.NoRealDifference => IsLiked ? keep : back,
                 _ when HasNextTurn(OnTrial) => repeat,
                 Verdict.LikelyBetter or Verdict.LeaningBetter => keep,
-                _ => back,
+                Verdict.LikelyWorse or Verdict.LeaningWorse => back,
+                _ => IsLiked ? keep : back,
             };
         }
     }
+
+    /// <summary>It feels better, or what bothered him has become less.</summary>
+    private bool IsLiked => (OnTrial is { } trial && _liked.GetValueOrDefault(trial) > 0) || _felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
 
     private bool HasNextTurn(Contender? who) => _turns.Count > 0 && _turns[0] == who;
 
@@ -341,14 +391,15 @@ internal sealed class TestDrive
     private void Begin(Contender who)
     {
         _runs.Add(who);
-        (_laps, _answer, _found, _lapNote, _wentOut, _saysLoaded) = (0, null, null, "", false, false);
+        _times.Clear();
+        (_laps, _lost, _answer, _found, _lapNote, _isOtherSetup, _wentOut, _saysLoaded) = (0, 0, null, null, "", false, false, false);
         _toDo = _bench.ShowsSetups ? Wanted(_bench.OnCar(who).Sheet) : Route.ToDo(who, Before, _first);
         To(IsLoaded() ? TestPhase.Drive : TestPhase.Load);
     }
 
     // ---- what is on the car ----
 
-    /// <summary>The way from what is on the car to what shall be driven, with the fuel of the first setup.</summary>
+    /// <summary>The way from what is on the car to what shall be driven: the change itself, what belongs to it, everything else, and the fuel of the first setup.</summary>
     private List<SettingChange> Wanted(SetupSheet onCar)
     {
         var way = SetupDifference.Between(onCar, SheetOf(Now), null).Where(SetupDifference.IsSetting).ToList();
@@ -359,6 +410,8 @@ internal sealed class TestDrive
             if (at >= 0) way[at] = asked with { From = way[at].From };
             else if (!IsExact(asked) && !_driven.ContainsKey(Now)) way.Add(asked);
         }
+        List<string> asks = [.. Now.Changes.Select(change => change.Path)];
+        way = [.. way.OrderBy(change => asks.IndexOf(change.Path) is >= 0 and var at ? at : asks.Count)];
         if (Route.SameFuel(Now.Sheet, SheetOf(_first)) is { } fuel) way.Add(fuel);
         return way;
     }
@@ -368,11 +421,13 @@ internal sealed class TestDrive
     private static bool IsExact(SettingChange change) => change.Until.Height.Length == 0 && !char.IsAsciiLetterLower(change.To.FirstOrDefault());
 
     /// <summary>A complete setup, and one that was driven before, must be on the car as it is. A new change only has to be made.</summary>
+    private bool MustBeWhole => Now.Changes.Count == 0 || _driven.ContainsKey(Now);
+
     private bool IsLoaded()
     {
         if (!_bench.ShowsSetups) return false;
         var onCar = _bench.OnCar(Now).Sheet;
-        return Now.Changes.Count == 0 || _driven.ContainsKey(Now) ? SetupShelf.Alike(onCar, SheetOf(Now)) == 1 && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
+        return MustBeWhole ? SetupShelf.Alike(onCar, SheetOf(Now)) == 1 && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
     }
 
     /// <summary>The change was made: exactly, or in any way where no exact number could be asked for.</summary>
@@ -381,7 +436,8 @@ internal sealed class TestDrive
         var now = SetupReader.Read(onCar);
         if (change.SettingId == SetupDifference.Fuel) return Route.SameFuel(onCar, SheetOf(_first)) is null;
         if (change.Until is { Height.Length: > 0 } until) return now.All.FirstOrDefault(line => line.Meaning.Id == until.Height) is { } height && MathF.Abs(height.Number - until.Number) <= 0.3f * SetupReader.PerMillimetre(height.Unit);
-        return IsExact(change) ? SetupReader.Same(SetupReader.Read(SheetOf(Now))[change.Path], now[change.Path], sameFuel: false) : now[change.Path] is { } line && line.Text != change.From;
+        var wanted = SetupReader.Read(SheetOf(Now));
+        return IsExact(change) ? SetupReader.Same(wanted[change.Path], now[change.Path], SetupReader.SameFuel(wanted, now)) : now[change.Path] is { } line && line.Text != change.From;
     }
 
     public TestView View()
@@ -407,6 +463,9 @@ internal sealed class TestDrive
         };
         IReadOnlyList<Contender> runs = IsDone ? [.. _runs] : [.. _runs, .. Now != _first ? new[] { _first } : [], .. Route.ThereAndBack(_turns, _first)];
         return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
-            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results]);
+            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, _isOtherSetup, onCar is not null && Before is { } before && before != Now && _driven.GetValueOrDefault(before)?.Print == onCar.Print, _lost, _answer, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results])
+        {
+            Either = _phase == TestPhase.AskWhere ? where : null, Felt = _phase == TestPhase.Choose ? _felt : null, Complaint = _complaint, Where = _where, IsLiked = IsLiked,
+        };
     }
 }
