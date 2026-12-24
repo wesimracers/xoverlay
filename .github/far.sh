@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release --nologo -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|Warn|Elapsed" | sort -u | head -20; dotnet run --project tools/Wsr.Lab -c Release --no-build -- exam > out/exam.txt 2>&1
+dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~Review|FullyQualifiedName~Pages" 2>&1 | grep -v "^\s*at \|\[PASS\]" | grep -v "^  Passed" | tail -60
