@@ -93,7 +93,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
 /// </summary>
 internal sealed class FuelNotice() : Notice("fuel")
 {
-    private enum Outlook : byte { Unknown, Enough, ToSpare, Tight, Short }
+    private enum Verdict : byte { None, Fine, Spare, Tight, Short }
 
     private const float Missing = 0.3f, Spare = 0.5f, Worse = 0.5f;
     /// <summary>Share of every lap to go. With less to save there is time, and until then the length of the race gets surer.</summary>
@@ -101,19 +101,19 @@ internal sealed class FuelNotice() : Notice("fuel")
     private const int AgainAfter = 5, EnoughLaps = 5;
     /// <summary>Seconds. The forecast of the last lap can jump to and fro for a moment.</summary>
     private const double Settled = 40;
-    private Outlook _outlook;
+    private Verdict _verdict;
     private double _since;
     private float _short;
     private int _shortOn, _lowOn;
 
     public override bool MayBeSilenced(Remark remark) => remark.Urgency > 2;
 
-    public override void Reset() => (_outlook, _since, _short, _shortOn, _lowOn) = (Outlook.Unknown, 0, 0, -1, -1);
+    public override void Reset() => (_verdict, _since, _short, _shortOn, _lowOn) = (Verdict.None, 0, 0, -1, -1);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Car != race.Me || !IsRacing(race)) return;
-        if (happened.Kind == RaceEventKind.PitExited) (_outlook, _short, _shortOn) = (Outlook.Unknown, 0, -1);
+        if (happened.Kind == RaceEventKind.PitExited) (_verdict, _short, _shortOn) = (Verdict.None, 0, -1);
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
         // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in. Without any stop the finish counts.
         var (left, plan) = (Scarcer(race).LapsLeft, race.Strategy.Plan);
@@ -132,29 +132,29 @@ internal sealed class FuelNotice() : Notice("fuel")
         // "Save fuel, so we reach the flag": then the strategist has said it.
         if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: < 1 } || !plan.Available || plan.LapsKnown < EnoughLaps || race.Strategy.Plan is not { Stops.Count: 0 } || race.Strategy.Goal.Kind == GoalKind.Save)
         {
-            _outlook = Outlook.Unknown;
+            _verdict = Verdict.None;
             if (Waits is not { Call: "fuel.low" or "energy.low" }) Drop();
             return;
         }
-        var outlook = OutlookOf(race, plan);
-        if (outlook != _outlook) (_outlook, _since) = (outlook, race.Now);
-        if (race.Now - _since < Settled || outlook == Outlook.Enough) Drop();
-        else if (outlook == Outlook.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
-        else if (outlook == Outlook.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
+        var verdict = VerdictOf(race, plan);
+        if (verdict != _verdict) (_verdict, _since) = (verdict, race.Now);
+        if (race.Now - _since < Settled || verdict == Verdict.Fine) Drop();
+        else if (verdict == Verdict.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
+        else if (verdict == Verdict.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
         // Only as an answer to "short".
-        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
+        else if (verdict == Verdict.Spare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
         else Drop();
     }
 
-    private static Outlook OutlookOf(RaceState race, ResourcePlan plan)
+    private static Verdict VerdictOf(RaceState race, ResourcePlan plan)
     {
-        if (!(plan.Margin < -Missing)) return plan.Margin > Spare ? Outlook.ToSpare : Outlook.Enough;
+        if (!(plan.Margin < -Missing)) return plan.Margin > Spare ? Verdict.Spare : Verdict.Fine;
         // The margin counts the longest race that is still possible, and for a while longer than the forecast itself.
         var toGo = race.Finish.LapsToGo;
         var isSure = plan.LapsLeft - plan.Margin - toGo < 0.5f;
         // The use of every lap varies a little, and over many laps to go that adds up.
         var doubt = 2 * plan.Noise / plan.PerLap * MathF.Sqrt(Math.Max(1, toGo));
-        return isSure ? plan.Margin < -float.MaxNumber(Missing, doubt) ? Outlook.Short : Outlook.Enough : -plan.Margin > WorthSaving * toGo ? Outlook.Tight : Outlook.Enough;
+        return isSure ? plan.Margin < -float.MaxNumber(Missing, doubt) ? Verdict.Short : Verdict.Fine : -plan.Margin > WorthSaving * toGo ? Verdict.Tight : Verdict.Fine;
     }
 
     protected override void Over(RaceState race, Remark remark)
@@ -165,7 +165,7 @@ internal sealed class FuelNotice() : Notice("fuel")
     }
 
     /// <summary>"Good to the end": he has come home without another stop.</summary>
-    public override Verdict? Judge(RaceState race, Remark remark) =>
+    public override Talk.Verdict? Judge(RaceState race, Remark remark) =>
         race.Me < 0 ? null : race.Pits[race.Me].Stops.Length > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
 }
 
@@ -179,11 +179,7 @@ internal sealed class DamageNotice() : Notice("damage")
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race) || race.Strategy.Plan is not { Stops: [var next, ..] })
-        {
-            Drop();
-            return;
-        }
+        if (!IsRacing(race) || race.Strategy.Plan is not { Stops: [var next, ..] }) return;
         var check = race.Driving.Health;
         var stops = race.Pits[race.Me].Stops;
         var since = stops is [.., var last] ? last.Lap : 0;
@@ -197,8 +193,7 @@ internal sealed class DamageNotice() : Notice("damage")
 /// <summary>The rules he made for himself before the race: read back when one is about to be broken, at most twice.</summary>
 internal sealed class RuleNotice() : Notice("own-rules")
 {
-    /// <summary>For all tracks together; and how often he hears one of them.</summary>
-    private const int MostRules = 64, MostTimes = 2;
+    private const int MostRules = 4, MostTimes = 2;
     private const double Between = 600, Presses = 5;
     private const float OnHisBumper = 0.6f, NextToHim = 1.2f, BeforeTurn = 9, TooLate = 3;
     private readonly (int Times, double At)[] _told = new (int, double)[MostRules];
@@ -274,12 +269,8 @@ internal sealed class RuleNotice() : Notice("own-rules")
 /// <summary>A switch that stands otherwise than he himself normally drives, after a stop or a yellow.</summary>
 internal sealed class SwitchNotice() : Notice("switches")
 {
-    private InCarControl _told = InCarControl.Count;
-
     /// <summary>It may be a value of a setup that must not leave this PC.</summary>
     public override bool AnyWords => false;
-
-    public override void Reset() => _told = InCarControl.Count;
 
     public override void Look(RaceState race)
     {
@@ -287,17 +278,20 @@ internal sealed class SwitchNotice() : Notice("switches")
         else if (_told != race.Cockpit.Forgotten) Want(race, "cockpit.forgotten", AsLongAsTrue);
     }
 
+    private InCarControl _told = InCarControl.Count;
+
+    public override void Reset() => _told = InCarControl.Count;
+
     protected override void Over(RaceState race, Remark remark) => _told = race.Cockpit.Forgotten;
 }
 
-/// <summary>On the grid, only when something is wrong: fuel is missing for a race that needs no stop, or other pit rules than last time. The panel shows the same.</summary>
+/// <summary>On the grid, only when something is wrong: too little fuel for the first stint, other pit rules than last time.</summary>
 internal sealed class CheckNotice() : Notice("checks")
 {
     private const double Settled = 10;
     private double _since;
     private bool _fuel, _rules;
 
-    public override double Every => 2;
     public override bool Counts => false;
     public override bool AnyWords => false;
 
@@ -312,13 +306,22 @@ internal sealed class CheckNotice() : Notice("checks")
         }
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
-        if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
+        if (!_fuel && IsShort(race)) Want(race, "check.fuel", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
-            if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
+            if (Checks.PitRules(race.Info.Rules.SeriesTag, before, stops: race.Fuel.Margin < 0) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
+    }
+
+    /// <summary>The tank does not last to the first planned stop, and it would take more.</summary>
+    private static bool IsShort(RaceState race)
+    {
+        var fuel = race.Fuel;
+        if (!fuel.Available || !(fuel.PerLap > 0) || !(fuel.Level < fuel.Capacity - fuel.PerLap) || race.Strategy.Plan is not { } plan) return false;
+        var laps = plan.Stops is [var first, ..] ? first.Lap : race.Finish.LapsToGo;
+        return laps * fuel.PerLap > fuel.Level + (fuel.PerLap / 2);
     }
 
     protected override void Over(RaceState race, Remark remark) => _fuel |= remark.Call == "check.fuel";

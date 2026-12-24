@@ -60,7 +60,8 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
             sentences.Clear();
             watched.Begin();
             (first, started) = (double.NaN, Stopwatch.GetTimestamp());
-            await AnswerAsync(question);
+            if (question.Call.Length == 0) await AnswerAsync(question);
+            else await SpeakFirstAsync();
         }
         catch (AiException error)
         {
@@ -79,6 +80,18 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
             }, () => { }, (_, _) => { }, stop));
         }
 
+        // His own words for a call are taken when they say the same, otherwise the driver hears ours.
+        async Task SpeakFirstAsync()
+        {
+            var call = new Call(question.Call, RacePicture.For(question.Call, scene.Race, scene.Rules));
+            var line = new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call.Name, call.Facts)!;
+            const float room = 9;
+            var own = await thinker.RewordAsync(call, line, room, stop);
+            first = Stopwatch.GetElapsedTime(started).TotalSeconds;
+            if (own is null) watched.Refuse("his own words did not say the same, so the driver heard ours");
+            sentences.Add(new Checked((own ?? line).Text, own?.Facts ?? [.. line.Facts, new Fact("ahead.pits", FactKind.Word, float.NaN, "lane", Trust.Measured)], []));
+        }
+
         decimal Spent() => ((cost?.Invoke() ?? 0) - before) * 100;
     }
 
@@ -88,12 +101,12 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
         var scene = ExamScenes.Get(question.Scene);
         var phrases = new Phrases(language, Character.CalmPro, new SpeakingTime(language));
         var asked = question.Asked(language);
-        var heard = Hearing.Understand(asked, language);
+        var heard = question.Call.Length > 0 ? new Heard(HeardKind.Noted) : Hearing.Understand(asked, language);
         // What the app tries only when there is nobody to ask.
         var isGuessed = heard.Kind == HeardKind.Unsure;
         if (isGuessed && Hearing.Nearest(asked, language) is { } topic) heard = new Heard(HeardKind.Question, topic);
         // "Say again" repeats what was said last, and that is known only in the app.
-        var call = heard.Kind switch { HeardKind.Question => "answer." + heard.Topic, HeardKind.RadioCheck => "radio.check", HeardKind.SayAgain when question.After.Length > 0 => "answer.fuel", _ => "radio.unknown" };
+        var call = question.Call.Length > 0 ? question.Call : heard.Kind switch { HeardKind.Question => "answer." + heard.Topic, HeardKind.RadioCheck => "radio.check", HeardKind.SayAgain when question.After.Length > 0 => "answer.fuel", _ => "radio.unknown" };
         var sheet = RacePicture.For(call, scene.Race, scene.Rules);
         var line = heard.Kind == HeardKind.Order ? null : phrases.Say(call, sheet) ?? phrases.Say("radio.unknown", Nothing);
         var held = Phrases.Find(line?.Call ?? "radio.unknown").Cases.First(part => part.Conditions.All(condition => Phrases.Holds(condition, sheet))).Conditions;
@@ -131,6 +144,8 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
         public IReadOnlyList<string> Refused => [.. _refused];
         public IReadOnlyList<string> LookedUp => [.. _lookedUp];
 
+        public void Refuse(string why) => _refused.Add(why);
+
         public void Begin()
         {
             _refused.Clear();
@@ -145,7 +160,7 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            if (request.History is [.., RaceFacts why, OperatorNote]) _refused.Add(why.Json);
+            if (request.History is [.., RaceFacts why, OperatorNote { Text: Rules.Repair }]) _refused.Add(why.Json);
             await foreach (var news in brain.RunAsync(request, stop))
             {
                 if (news is BrainDone done) _lookedUp.AddRange(done.Turn.Calls.Select(call => $"{call.Name} {call.ArgumentsJson}"));

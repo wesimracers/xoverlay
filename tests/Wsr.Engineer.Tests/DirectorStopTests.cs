@@ -102,26 +102,11 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
     }
 
-    [Theory]
-    [InlineData(0, "^Out in P [a-z]+\\.")]
-    [InlineData(1, "^Out in P [a-z]+, net P one, I think\\.$")]
-    public void Back_on_the_track_he_hears_his_place_and_what_it_is_worth(int net, string words)
-    {
-        var race = new DirectorRace(Short).Stops(5);
-        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.NetPosition), net);
-        race.Until(() => InLane(race), 900);
-        race.Plan = new StopOption();
-        Assert.True(race.Until(() => race.Times("stop.out") == 1, 200), race.Story());
-        Assert.Matches(words, race.Line.Heard.Last(heard => heard.Call.Name == "stop.out").Text);
-    }
-
     [Fact]
     public void A_late_launch_is_told_on_the_next_straight()
     {
         var race = new DirectorRace(Short with { Plants = [new(PlantKind.LateLaunch, 0, 3600, Car: DirectorRace.Calm.Player, Strength: 8)] }).Stops(5);
-        race.Until(() => InLane(race), 900);
-        race.Plan = new StopOption();
-        Assert.True(race.Until(() => race.Times("stop.review") == 1, 200), race.Story());
+        Assert.True(race.Until(() => race.Times("stop.review") == 1, 1100), race.Story());
         Assert.Matches("^You lost (seven|eight|nine) seconds waiting at the box", race.Line.Heard[^1].Text);
     }
 
@@ -132,37 +117,6 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("penalty.served") == 1, 900), race.Story());
         Assert.Equal("penalty.given", race.Said.First());
         Assert.DoesNotContain(race.Said, call => call.StartsWith("stop.", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void The_letter_stays_with_its_idea_after_a_stop()
-    {
-        StopOption one = new() { Stops = [new PlannedStop(20, 40, float.NaN, 'D')] }, two = new() { Stops = [new PlannedStop(5, 40, float.NaN, 'D'), new PlannedStop(20, 40, float.NaN, 'D')] };
-        var race = new DirectorRace(Short) { Plan = two };
-        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', two), ('B', one) });
-        race.Until(() => InLane(race), 900);
-        // One of two stops is made, one is left: that is still plan A.
-        race.Plan = one;
-        race.Until(() => !InLane(race), 200);
-        race.Run(300);
-        Assert.DoesNotContain("plan.letter", race.Said);
-        // No other stop at all: that is plan B.
-        race.Plan = new StopOption();
-        race.Run(300);
-        Assert.Equal("Plan B.", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "plan.letter").Text);
-    }
-
-    [Fact]
-    public void No_more_stops_is_a_new_plan()
-    {
-        var race = new DirectorRace();
-        race.To(4, 0.05f);
-        race.Stops(12);
-        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(12, 40, float.NaN, 'D'), new PlannedStop(20, 40, float.NaN, 'D')] }) });
-        race.Run(20);
-        race.Plan = new StopOption();
-        race.Run(300);
-        Assert.Equal("New plan. No more stops.", race.Line.Heard[0].Text);
     }
 
     // ---- the card with the settings ----

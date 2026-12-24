@@ -119,7 +119,7 @@ internal abstract class Notice(string kind)
         }
         catch (Exception error)
         {
-            Core.Util.Log.Error($"director, {Kind}", error);
+            Core.Util.Log.Error($"engineer, {Kind}", error);
             Faults++;
         }
     }
@@ -134,12 +134,15 @@ internal abstract class Notice(string kind)
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 
-    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
+    /// <summary>
+    /// It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come. Where the strategist has
+    /// planned into the reserve he is right as long as there is something in the tank.
+    /// </summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
-    /// <param name="toTheLastDrop">The reserve counts as well: then there is really nothing left.</param>
-    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way, bool toTheLastDrop = false)
+    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way)
     {
-        var laps = toTheLastDrop ? plan.Level / plan.PerLap : plan.LapsLeft;
+        var isPlanned = race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap > LapOf(race);
+        var laps = isPlanned ? plan.Level / plan.PerLap : plan.LapsLeft;
         return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 

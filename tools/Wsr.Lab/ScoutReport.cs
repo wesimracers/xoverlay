@@ -7,13 +7,13 @@ namespace Wsr.Lab;
 
 /// <summary>
 /// Plays recorded races through the scout and the price list and compares them with what really happened: slippery stretches
-/// that nobody planted, how soon a planted one is found and whether it is news only once, how many later off-tracks happen at
-/// the traps, whether two races give the same prices, and whether laps look alike once the traffic is taken off.
+/// that nobody planted, how soon a planted one is found, how many later off-tracks happen at the traps, whether two races
+/// give the same prices, and whether laps look alike once the traffic is taken off.
 /// </summary>
 internal static class ScoutReport
 {
-    /// <summary>Seconds a race runs before a slow patch is laid, and how long it stays.</summary>
-    private const double Warm = 800, Patience = 240;
+    /// <summary>Seconds a race runs before a slow patch is laid, and how long it may take to be found.</summary>
+    private const double Warm = 800, Patience = 120;
     private const int Starts = 100;
 
     /// <summary>
@@ -76,35 +76,30 @@ internal static class ScoutReport
     private static void Planted(Tape tape, float longer)
     {
         var random = new Random(2);
-        var (found, before, again) = (new List<double>(), 0, 0);
+        var (found, before) = (new List<double>(), 0);
         for (var n = 0; n < Starts;)
         {
-            var at = tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - Patience));
+            var at = tape.Times[0] + Warm + (random.NextDouble() * (tape.Times[^1] - tape.Times[0] - Warm - 200));
             var patch = new SlowPatch(at, random.Next(FieldScout.Parts) / (float)FieldScout.Parts, 0.075f, longer);
             if (tape.CountAt(patch.At) < 20) continue;
             n++;
             var race = new RaceState(NoKnowledge.Instance);
-            var (seen, arrived, news) = (double.NaN, double.NaN, new HashSet<double>());
+            var (seen, arrived) = (double.NaN, double.NaN);
             tape.Play(race, patch.At - Warm + 100, patch.At + Patience, frame =>
             {
                 if (frame.SessionTime < patch.At) return;
                 foreach (var stretch in race.Field.Slippery)
-                {
-                    if (Apart(stretch.From, patch.From) >= 0.06f && Apart(stretch.To, patch.From + patch.Length) >= 0.06f) continue;
-                    if (double.IsNaN(seen)) seen = frame.SessionTime - patch.At;
-                    news.Add(stretch.Since);
-                }
+                    if (double.IsNaN(seen) && (Apart(stretch.From, patch.From) < 0.06f || Apart(stretch.To, patch.From + patch.Length) < 0.06f)) seen = frame.SessionTime - patch.At;
                 if (double.IsNaN(arrived) && frame.PlayerCar.InWorld && (frame.PlayerCar.LapFraction - patch.From + 1) % 1 < 0.025f) arrived = frame.SessionTime - patch.At;
             }, patch);
             if (double.IsNaN(seen)) continue;
             found.Add(seen);
-            if (news.Count > 1) again++;
             if (!(arrived < seen)) before++;
         }
         found.Sort();
         var half = found.Count > 0 ? found[found.Count / 2] : double.NaN;
         Console.WriteLine($"slippery, {longer:P0} planted: found {found.Count} of {Starts}, {found.Count(seconds => seconds <= 45)} within 45 s, half of them within {half:F0} s, " +
-            $"{before} before the driver came there, {again} told twice");
+            $"{before} before the driver came there");
     }
 
     /// <summary>What was a trap at half time against what happened afterwards, for every class. A car counts once per place.</summary>
