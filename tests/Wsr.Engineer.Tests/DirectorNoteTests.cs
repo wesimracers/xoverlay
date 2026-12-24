@@ -90,6 +90,19 @@ public sealed class DirectorNoteTests : IDisposable
     }
 
     [Fact]
+    public void In_qualifying_he_is_silent_on_a_fast_lap_and_tells_place_and_time_when_it_is_over()
+    {
+        var race = new DirectorRace();
+        race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Qualifying }] };
+        race.Run(700);
+        Assert.Empty(race.Said);
+        race.Game = frame => frame.Player.Driving = false;
+        race.Run(20);
+        Assert.Matches("^P two. Your best lap is one fifty point [a-z]+.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "lap.qualifying").Text);
+        Assert.Single(race.Said);
+    }
+
+    [Fact]
     public void In_practice_he_says_once_in_the_garage_what_would_help_him_most()
     {
         var race = new DirectorRace(knowledge: new TestShelf()) { Game = frame => frame.Player.Driving = false };

@@ -331,7 +331,7 @@ public sealed partial class Director
     /// <summary>The sentence for this room, with the facts of this moment. What was made before is kept as long as it is still right. Null when a fact is missing.</summary>
     private Call? Make(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
     {
-        var most = remark.Again || _moment.Traffic ? 0 : _moment.Free ? room : Math.Min(room, Longest);
+        var most = remark.Again ? 0 : _moment.Free ? room : _moment.Traffic ? 0 : Math.Min(room, Longest);
         var made = Sentence(race, settings, remark.Call, remark.Subject, most, remark.Made) ?? (remark.OrElse.Length > 0 ? Sentence(race, settings, remark.OrElse, remark.Subject, most, remark.Made) : null);
         if (made is null) return null;
         return remark.Made = made with { Room = Math.Max(0, room), Until = remark.Until, Free = notice.AnyWords && remark.Urgency > 2, Note = remark.Call == "note.play" ? _garage.Note : null };
@@ -346,6 +346,8 @@ public sealed partial class Director
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
             // What the game has taken, not what would be right by now.
             "pit.set" when _pits.Proposal is { } set => set.Facts,
+            // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
+            "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
             _ => Facts(name, race, Rules(settings), subject),
         };

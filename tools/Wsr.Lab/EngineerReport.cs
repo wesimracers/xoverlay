@@ -65,8 +65,9 @@ internal static class EngineerReport
     private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why)
     {
         private readonly List<string> _lines = [];
+        private readonly HashSet<Remark> _known = [];
         private readonly Dictionary<Remark, string> _open = [];
-        private int _seen, _heard;
+        private int _heard;
         private double _raced, _last = double.NaN;
         private int _laps;
         private string _from = "";
@@ -100,7 +101,8 @@ internal static class EngineerReport
                 Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s from {_from}, load up to {_load}, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
             }
             if (!held) return;
-            for (; _seen < director.Calls.All.Count; _seen++) _open[director.Calls.All[_seen]] = "";
+            foreach (var remark in director.Calls.All)
+                if (_known.Add(remark)) _open[remark] = "";
             foreach (var remark in why ? _open.Keys.ToList() : [])
             {
                 if (remark.Fate != Fate.Waits || remark.Why == _open[remark]) continue;
@@ -141,7 +143,7 @@ internal static class EngineerReport
             var said = director.Calls.All.Where(remark => remark.Fate == Fate.Said).ToList();
             var judged = director.Calls.All.Where(remark => remark.Right is not null).ToList();
             Console.WriteLine();
-            Console.WriteLine($"{said.Count} calls of his own in {_raced / 60:0} minutes of racing, {_laps} laps: {said.Count / Math.Max(1.0, _laps):0.00} per lap, {said.Count * 3600 / Math.Max(1, _raced):0} per hour; {director.Calls.All.Count(remark => remark.Fate == Fate.HeldBack)} held back");
+            Console.WriteLine($"{said.Count} calls of his own in {_raced / 60:0} minutes of racing, {_laps} laps: {said.Count / Math.Max(1.0, _laps):0.00} per lap{(_raced > 0 ? $", {said.Count * 3600 / _raced:0} per hour" : "")}; {director.Calls.All.Count(remark => remark.Fate == Fate.HeldBack)} held back");
             Console.WriteLine("by kind: " + string.Join(", ", said.GroupBy(remark => remark.Kind).OrderByDescending(kind => kind.Count()).Select(kind => $"{kind.Key} {kind.Count()}")));
             Console.WriteLine($"forecasts: {judged.Count} checked, {judged.Count(remark => remark.Right == true)} right" + string.Concat(judged.Where(remark => remark.Right == false).Select(remark => $"; wrong: {remark.Call} on lap {remark.Lap}, {remark.Off}")));
         }
