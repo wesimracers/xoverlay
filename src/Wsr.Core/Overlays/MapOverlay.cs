@@ -223,7 +223,7 @@ public sealed class MapOverlay : Overlay
         // Beside the road: there no car drives over them.
         Number(style.Switch("corners") ? track.Corners : [], size);
         Span<char> buffer = stackalloc char[8];
-        for (var i = 0; i < _numbers; i++) list.Text(Square((_beside[i].X, _beside[i].Y), size * 2), Format.Whole(buffer, _beside[i].Turn), style.Label, theme.Label, TextAlign.Center);
+        for (var i = 0; i < _numbers; i++) list.Text(Square((_beside[i].X, _beside[i].Y), size), Format.Whole(buffer, _beside[i].Turn), style.Label, theme.Label, TextAlign.Center);
         foreach (ref readonly var stretch in track.Slippery) Stand(stretch.From, Shapes.TriangleUp, theme.Caution);
         for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);) Stand((from + to) / 2, Shapes.Drop, theme.Wet);
         foreach (ref readonly var trap in track.Traps) Stand(trap.Fraction, Shapes.TriangleUp, theme.Text);

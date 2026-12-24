@@ -16,12 +16,14 @@ internal sealed class ViewsStage
     private readonly Frame _frame = new();
     private readonly double _step;
 
-    public ViewsStage(double seconds, DemoScript? script = null, double perSecond = 4)
+    public ViewsStage(double seconds, DemoScript? script = null, double perSecond = 4) : this(new RaceState(NoKnowledge.Instance))
     {
         (_truth, _step) = (new RaceSimulator(script ?? Script), 1 / perSecond);
-        Context = new OverlayContext(new RaceState(NoKnowledge.Instance));
         Run(seconds);
     }
+
+    /// <summary>For a race that somebody else plays.</summary>
+    public ViewsStage(RaceState race) => (Context, _truth) = (new OverlayContext(race), null!);
 
     public FontSet Fonts { get; } = new([new BuiltInFonts()], BuiltInFonts.Family);
     public OverlayContext Context { get; }
