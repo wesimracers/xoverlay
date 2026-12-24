@@ -20,16 +20,18 @@ public sealed class IbtFile : IDisposable
     private readonly long _firstRow;
     private readonly int _rowLength;
 
-    private IbtFile(SafeFileHandle file, ReadOnlySpan<byte> head, VarTable vars, RaceInfo info, in Row early, int rowLength, long firstRow, long rows)
+    private IbtFile(SafeFileHandle file, ReadOnlySpan<byte> head, VarTable vars, SessionFacts facts, in Row early, int rowLength, long firstRow, long rows)
     {
         (_file, _vars, _rowLength, _firstRow) = (file, vars, rowLength, firstRow);
-        (Info, Session, ClockAtStart, Rows) = (info, early.Whole("SessionNum"), early.Double("SessionTime"), rows);
+        (Info, Player, Session, ClockAtStart, Rows) = (facts.Info, facts.Player, early.Whole("SessionNum"), early.Double("SessionTime"), rows);
         RowsPerSecond = Math.Max(1, Header.Int(head, Header.TickRate));
         StartedAt = DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(BinaryPrimitives.ReadInt64LittleEndian(head[DateAt..]), 0, 32_503_680_000));
     }
 
     /// <summary>What the game knew when the driver got into the car: track, car, setup, everybody else. It never changes within a file.</summary>
     public RaceInfo Info { get; }
+    /// <summary>Index of the driver's own car.</summary>
+    public int Player { get; }
     /// <summary>Index into <see cref="RaceInfo.Sessions"/>.</summary>
     public int Session { get; }
     public DateTimeOffset StartedAt { get; }
@@ -78,7 +80,7 @@ public sealed class IbtFile : IDisposable
         var early = new Row(table, row);
         var end = textBytes.AsSpan().IndexOf((byte)0);
         var facts = new SessionText(cars).Read(end < 0 ? textBytes : textBytes.AsSpan(0, end), early.Whole("SessionNum"));
-        return new IbtFile(file, head, table, facts.Info, early, rowLength, firstRow, rows);
+        return new IbtFile(file, head, table, facts, early, rowLength, firstRow, rows);
     }
 
     /// <param name="values">In the order of the channels, NaN for one the file does not have. Of six slices of one tick the newest.</param>
