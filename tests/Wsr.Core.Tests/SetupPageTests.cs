@@ -61,10 +61,14 @@ public sealed class SetupPageTests
         evening.Drive(3);
         Press(evening, window, Worse);
         Assert.Contains("Likely better", window.Text, StringComparison.Ordinal);
-        window.Click("Keep it");
+        // The old one is on the car now, so "keep it" would be a riddle.
+        window.Click("The new version");
         while (evening.View.Test!.Phase != TestPhase.Done) Press(evening, window, Next);
         Assert.Contains("Go on with race_v3", window.Wait().Text, StringComparison.Ordinal);
         Assert.Contains("Rear spring", window.Text, StringComparison.Ordinal);
+        Assert.Contains("Put this on the car again. Then save it under a new name.", window.Text, StringComparison.Ordinal);
+        evening.Load(Race);
+        Assert.Contains("It is on the car. Then save it under a new name.", window.Wait().Text, StringComparison.Ordinal);
         window.Click("Plan the next test");
         Assert.Null(evening.View.Test);
         Assert.Contains("0.", window.Click("Results").Text, StringComparison.Ordinal);
@@ -130,7 +134,7 @@ public sealed class SetupPageTests
     {
         var evening = Two();
         var window = new SetupWindow(evening, height: 1200).Click("Setups");
-        evening.Lab.Tell(evening.View.Setups[1].Setup.Print, SetupOrigin.Bought);
+        evening.Lab.Tell([evening.View.Setups[1].Setup.Print], SetupOrigin.Bought);
         window.Wait().Click("The engineer may see them");
         Assert.False(window.Settings.SetupLab.BoughtSetupsAllowed);
         Assert.Contains("Many shops do not allow", window.Text, StringComparison.Ordinal);
@@ -152,7 +156,7 @@ public sealed class SetupPageTests
     [Fact]
     public void What_the_app_keeps_after_a_drive_is_chosen_here()
     {
-        var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("The numbers of every session");
+        var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("A summary of every session");
         Assert.Equal((RecordWhen.Never, false), (window.Settings.SetupLab.Telemetry, window.Settings.SetupLab.Summaries));
         Assert.True(window.Undo().Settings.SetupLab.Summaries);
         Assert.Equal(RecordWhen.TestingAndPractice, window.Undo().Settings.SetupLab.Telemetry);
@@ -198,16 +202,43 @@ public sealed class SetupPageTests
     public void The_driver_says_where_a_setup_is_from_and_a_slip_with_the_bin_can_be_undone()
     {
         var evening = new SetupEvening(Fixed);
-        var window = new SetupWindow(evening).Click("Setups");
-        Assert.Contains("Say where your setups are from", window.Text, StringComparison.Ordinal);
-        window.Click("Not said yet").Click("My own");
+        // Home sends him to this page, and there the question stands with its answers.
+        Assert.Equal("Say where the setup on your car is from.", evening.Lab.State.Text);
+        var window = new SetupWindow(evening);
+        Assert.Contains("Where is \"fixed\" from?", window.Text, StringComparison.Ordinal);
+        window.Click("My own");
         Assert.Equal((SetupOrigin.Own, false), (evening.View.Setups[0].Origin, evening.View.Setups[0].Restricted));
-        Assert.DoesNotContain("Say where your setups are from", window.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Where is", window.Text, StringComparison.Ordinal);
+        Assert.Equal("Every clean lap in practice counts.", evening.Lab.State.Text);
+        window.Click("Setups");
 
         window.Click("My own", right: 200);                               // the bin beside it
         Assert.Empty(evening.View.Setups);
         window.Click("Undo");
         Assert.Equal(SetupOrigin.Own, evening.View.Setups[0].Origin);
+    }
+
+    /// <summary>On the first evening old telemetry brings what he has driven in months.</summary>
+    [Fact]
+    public void Many_setups_from_old_telemetry_are_no_reason_to_nag_and_one_answer_is_enough_for_a_folder()
+    {
+        var evening = new SetupEvening(Fixed with { Origin = SetupOrigin.Game });
+        var laps = new[] { new LapRecord { Number = 2, Time = 60 } };
+        for (var i = 1; i <= 7; i++)
+            evening.Lab.Learn(Sim.IRacing, "demogt3", "stage", new TestRun("", DateTimeOffset.UnixEpoch.AddDays(i), "", [], laps, [], []) { Session = i }, Gt3($"{(i <= 4 ? "Season 3\\" : "")}old {i}", i, ("Chassis/Rear/ArbBlades", $"{i}"), ("Chassis/Rear/RearWingAngle", $"{i} degrees"), ("Chassis/FrontBrakes/ArbBlades", $"{i}"), ("Chassis/LeftFront/SpringRate", $"{100 + (20 * i)} N/mm"), ("Chassis/LeftRear/SpringRate", $"{100 + (20 * i)} N/mm")));
+        Assert.Equal(7, evening.View.Setups.Count(entry => entry.Origin == SetupOrigin.Unknown));
+        Assert.Equal("Every clean lap in practice counts.", evening.Lab.State.Text);
+
+        var window = new SetupWindow(evening, height: 1400);
+        Assert.DoesNotContain("Where is", window.Text, StringComparison.Ordinal);
+        window.Click("Setups");
+        Assert.Contains("All 4 in Season 3", window.Text, StringComparison.Ordinal);
+        Assert.Contains("All 3 others", window.Text, StringComparison.Ordinal);
+        window.Click("Not said yet").Click("Bought");
+        Assert.Equal(4, evening.View.Setups.Count(entry => entry.Setup is { Told: SetupOrigin.Bought, Name: var name } && name.StartsWith("Season 3", StringComparison.Ordinal)));
+        Assert.Equal(3, evening.View.Setups.Count(entry => entry.Setup.Told == SetupOrigin.Unknown));
+        window.Click("Undo");
+        Assert.Equal(7, evening.View.Setups.Count(entry => entry.Origin == SetupOrigin.Unknown));
     }
 
     [Fact]
