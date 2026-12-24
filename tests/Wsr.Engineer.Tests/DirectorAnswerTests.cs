@@ -253,8 +253,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void What_was_that_is_about_the_last_thing_and_not_about_an_old_penalty()
     {
-        // In LMU the game's word about the places counts, so it can be moved by hand.
-        var race = new DirectorRace(DirectorRace.Calm with { Sim = Sim.LeMansUltimate, Plants = [new(PlantKind.Penalty, 300, 330, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] });
+        var race = new DirectorRace(DirectorRace.Calm with { Plants = [new(PlantKind.Penalty, 300, 330, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] });
         Assert.True(race.Until(() => race.Times("penalty.served") == 1, 900), race.Story());
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
         race.Run(200);
