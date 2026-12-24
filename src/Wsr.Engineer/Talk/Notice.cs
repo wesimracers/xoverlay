@@ -180,7 +180,7 @@ internal abstract class Notice(string kind)
     /// <summary>
     /// The car so many places in front (-) or behind (+) in the class, -1 when there is none and outside a race. iRacing changes places only
     /// at the line: after a stop behind it the old neighbours would stay for most of a lap. So the road decides, and who has left it is
-    /// nobody's neighbour.
+    /// nobody's neighbour: the rule of <see cref="RaceOrder"/>, which the sentences follow, without its lists, because this is asked all the time.
     /// </summary>
     protected static int Neighbour(RaceState race, int step)
     {
