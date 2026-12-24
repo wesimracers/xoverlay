@@ -74,7 +74,8 @@ internal sealed class PraiseNotice() : Notice("praise")
         {
             case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
             case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween): Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
-            case RaceEventKind.ClassBest: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
+            // Alone on the track every best lap of his is the best of his class.
+            case RaceEventKind.ClassBest when race.Standings.Mine is { Count: > 1 }: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
                 _clean = last.IsClean ? _clean + 1 : 0;
                 if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
@@ -150,6 +151,8 @@ internal sealed class GarageNotice() : Notice("notes")
     /// <summary>What would help the plan for the race most.</summary>
     public Need? Missing { get; private set; }
     public bool CanKeep { get; set; }
+    /// <summary>He and the engineer are working on the setup.</summary>
+    public bool HasToWait { get; set; }
 
     public override bool InGarage => true;
     public override bool Counts => false;
@@ -175,7 +178,7 @@ internal sealed class GarageNotice() : Notice("notes")
             return;
         }
         if (double.IsNaN(_outSince)) _outSince = race.Now;
-        if (race.Now - _outSince < Settled) return;
+        if (race.Now - _outSince < Settled || HasToWait) return;
         if (!_asked && CanKeep && laps > (session.IsRace ? 0 : EnoughLaps) && (!session.IsRace || race.Laps[race.Me].Finished || session.Phase >= SessionPhase.Checkered)) Want(race, "note.ask", 120);
         else if (!_looked && session.Kind is SessionKind.Practice or SessionKind.Testing)
         {

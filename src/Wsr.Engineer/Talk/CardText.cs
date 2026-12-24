@@ -14,11 +14,12 @@ internal static class CardText
 {
     private static readonly NumberFormatInfo Comma = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "" };
 
-    public static string Of(string spoken, Language language)
+    /// <param name="facts">For a page that is read in peace: a time among them gets its unit, also where he leaves it out when he speaks.</param>
+    public static string Of(string spoken, Language language, IReadOnlyList<Fact>? facts = null)
     {
         try
         {
-            var text = Write(spoken, language);
+            var text = Write(spoken, language, facts ?? []);
             // Whoever reads it must understand the same numbers. Otherwise the words stay as they are.
             return ClipCheck.Compare(spoken, text, language, wording: false) is null ? text : spoken;
         }
@@ -30,13 +31,13 @@ internal static class CardText
         }
     }
 
-    private static string Write(string spoken, Language language)
+    private static string Write(string spoken, Language language, IReadOnlyList<Fact> facts)
     {
         var lexicon = Lexicon.For(language);
         var (tokens, words) = (Token.Split(spoken, lexicon), lexicon.Numbers);
         var signs = language is Language.English or Language.LatinAmerica ? NumberFormatInfo.InvariantInfo : Comma;
         var written = new List<(int From, int To, string? Text)>();
-        foreach (var number in new NumberFinder(lexicon, tokens).Find()) written.Add((number.From, number.To, Written(spoken, tokens[number.From..number.To], number, words, signs)));
+        foreach (var number in new NumberFinder(lexicon, tokens).Find()) written.Add((number.From, number.To, Written(spoken, tokens[number.From..number.To], number, words, signs, facts)));
         // "GT three" and "plan two" are names and no numbers for the finder.
         for (var at = 0; at + 1 < tokens.Count; at++)
         {
@@ -55,13 +56,15 @@ internal static class CardText
 
     /// <param name="own">The words of the number, with its unit.</param>
     /// <returns>Null when it reads better in words.</returns>
-    private static string? Written(string spoken, List<Token> own, FoundNumber number, NumberWords words, NumberFormatInfo signs)
+    private static string? Written(string spoken, List<Token> own, FoundNumber number, NumberWords words, NumberFormatInfo signs, IReadOnlyList<Fact> facts)
     {
         if (number.Vague || number.Meanings.Count == 0 || own.Exists(token => token.Kind != TokenKind.Word)) return null;
         // The number of a car keeps its zeros.
         if (number.Can(FactKind.Name)) return number.Digits.Length > 0 ? number.Digits : null;
         var (value, kind, step, _) = number.Meanings.FirstOrDefault(meaning => meaning.Kind == FactKind.LapTime, number.Meanings[0]);
-        if (kind == FactKind.LapTime) return $"{(int)value / 60}:{(value % 60).ToString(step < 0.05 ? "00.000" : "00.0", signs)}";
+        // "One minute ten behind" is no lap time, and "one point five quicker" is 1.5 s.
+        var isTime = facts.Any(fact => fact.Kind is FactKind.Seconds or FactKind.SecondsPerLap && Math.Abs(fact.Value - value) <= step / 2);
+        if (kind == FactKind.LapTime && !isTime) return $"{(int)value / 60}:{(value % 60).ToString(step < 0.05 ? "00.000" : "00.0", signs)}";
         if (kind == FactKind.Place) return $"P{value:0}";
         // "Second gear" but not "a tenth", "half a lap", "in a row", and rows of numbers that stand for different things.
         if (number.Parts.Count > 0 || value == 0.5 || (value == 1 && words.Articles.Contains(own[0].Text))) return null;
@@ -74,6 +77,6 @@ internal static class CardText
             .Select(phrase => phrase.Length).DefaultIfEmpty().Max();
         var behind = perLap > 0 ? $" {spoken[own[^perLap].Start..own[^1].End]}" : "";
         var unit = own.FindLastIndex(own.Count - perLap - 1, token => words.Units.ContainsKey(token.Text) && (kind == FactKind.Points || !words.Point.Contains(token.Text)));
-        return unit < 0 ? digits + behind : $"{digits} {(kind is FactKind.Seconds or FactKind.SecondsPerLap ? "s" : spoken[own[unit].Start..own[unit].End])}{behind}";
+        return unit < 0 && !isTime ? digits + behind : $"{digits} {(isTime || kind is FactKind.Seconds or FactKind.SecondsPerLap ? "s" : spoken[own[unit].Start..own[unit].End])}{behind}";
     }
 }

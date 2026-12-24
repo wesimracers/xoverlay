@@ -1,0 +1,159 @@
+# What drivers say in the garage. language | said | what is understood: minutes, complaint and where, turn, gear, metres, and the answers
+en | About forty-five minutes. | 45 min
+en | I've got an hour | 60 min
+en | I have an hour. | 60 min
+en | An hour. | 60 min
+en | an hour and a half | 90 min
+en | Half an hour, maybe. | 30 min
+en | Forty-five | bare 45
+en | We've got about 45 minutes, and the car pushes on exit. | 45 min, Understeer Exit
+en | It pushes. | Understeer Everywhere
+en | The front is washing out in the middle of the corner | Understeer Middle
+en | It won't turn in turn five | Understeer Everywhere, turn 5
+en | The rear steps out when I get back on the throttle | Oversteer Exit
+en | It's a bit loose on corner exit | Oversteer Exit, a little
+en | really loose under braking | Oversteer Braking, a lot
+en | It locks the fronts under braking | LocksFront Everywhere
+en | I get wheelspin out of the slow corners | NoTraction Exit
+en | It bottoms out on the straight | Bottoms Straight
+en | The car bounces over the kerbs | Bouncy Kerbs
+en | It's very nervous on turn-in | Snappy Entry, a lot
+en | understear on entry | Understeer Entry
+en | The front. | front
+en | the rear | rear
+en | Nothing really, the car is good. | nothing
+en | No understeer any more. | not Understeer Everywhere, no
+en | No, it pushes. | Understeer Everywhere, no
+en | Before. | before
+en | After I touch the throttle | after
+en | on entry | Entry
+en | Yes. | yes
+en | Yeah, let's do it. | yes
+en | No, not now. | no
+en | Better. | better
+en | Much better! | better
+en | Feels the same | same
+en | A bit worse, I'd say. | worse, a little
+en | I can't tell. | unsure
+en | Keep it. | keep
+en | Once more. | repeat
+en | Go back to the first setup | back
+en | It's on the car | done
+en | Done. | done
+en | That's enough, I'm coming in. | enough
+en | Skip this one | skip
+en | Quick. | quick
+en | The proper one | thorough
+en | It's my own | own
+en | I bought it | bought
+en | Let's test the setup | test
+en | What should I change? | test, question
+en | Compare my setups | compare
+en | Stop the test | stop
+en | What's next? | next, question
+en | Did that help? | helped, question
+en | How was my race? | race, question
+en | What does the manual say about the third spring? | manual, question
+en | Let's try third gear in turn five | try, turn 5, gear 3
+en | Can I brake ten metres later in turn one? | Braking, turn 1, 10 m, later, question
+pt-BR | Uns quarenta e cinco minutos. | 45 min
+pt-BR | Uma hora e meia | 90 min
+pt-BR | O carro tá saindo de frente na saída de curva. | Understeer Exit
+pt-BR | Sai de frente no meio da curva | Understeer Middle
+pt-BR | A traseira escapa quando eu acelero | Oversteer Exit
+pt-BR | Tá muito solto na entrada | Oversteer Entry, a lot
+pt-BR | O carro tá arisco | Snappy Everywhere
+pt-BR | Não traciona nas curvas lentas | NoTraction Everywhere
+pt-BR | Instável na freada | UnstableBraking Everywhere
+pt-BR | Tá raspando no chão na reta | Bottoms Straight
+pt-BR | Trava a dianteira | LocksFront Everywhere
+pt-BR | A frente. | front
+pt-BR | A traseira. | rear
+pt-BR | Nada, tá bom. | nothing
+pt-BR | Antes. | before
+pt-BR | Depois de acelerar | after
+pt-BR | Melhor. | better
+pt-BR | Bem melhor | better
+pt-BR | Igual. | same
+pt-BR | Um pouco pior | worse, a little
+pt-BR | Não sei dizer | unsure
+pt-BR | Bora! | yes
+pt-BR | Agora não. | no
+pt-BR | Deixa assim | keep
+pt-BR | Mais uma vez | repeat
+pt-BR | Volta pro primeiro acerto | back
+pt-BR | Vamos testar o acerto | test
+pt-BR | O que eu mudo no carro? | test, question
+pt-BR | Já mudei | done
+pt-BR | É meu | own
+pt-BR | Comprei numa loja | bought
+pt-BR | Isso ajudou? | helped, question
+pt-BR | Como foi a minha corrida? | race, question
+pt-BR | O que o manual diz da asa? | manual, question
+pt-PT | O carro está a fugir de frente à saída da curva | Understeer Exit
+pt-PT | Subvira muito a meio da curva | Understeer Middle, a lot
+pt-PT | A traseira foge na travagem | Oversteer Braking
+pt-PT | Meia hora | 30 min
+pt-PT | Igual, na mesma. | same
+pt-PT | Como correu a corrida? | race, question
+es-ES | Unos cuarenta y cinco minutos | 45 min
+es-ES | Una hora y media | 90 min
+es-ES | El coche subvira a mitad de curva | Understeer Middle
+es-ES | Se va de morro a la salida | Understeer Exit
+es-ES | Se me va la trasera al acelerar | Oversteer Exit
+es-ES | Está muy nervioso en la entrada | Snappy Entry, a lot
+es-ES | No tracciona. | NoTraction Everywhere
+es-ES | Delante. | front
+es-ES | Nada, va bien. | nothing
+es-ES | Antes. | before
+es-ES | Sí, vamos. | yes
+es-ES | Ahora no | no
+es-ES | Mucho mejor | better
+es-ES | Lo mismo | same
+es-ES | Peor. | worse
+es-ES | No lo sé | unsure
+es-ES | Déjalo así | keep, no
+es-ES | Otra vez | repeat
+es-ES | Quiero probar el reglaje | test
+es-ES | ¿Qué reglaje es mejor? | compare, question
+es-ES | ¿Eso ayudó? | helped, question
+es-ES | ¿Cómo fue mi carrera? | race, question
+es-419 | El auto se va de trompa en la entrada | Understeer Entry
+es-419 | Colea a la salida de la curva dos | Oversteer Exit, turn 2
+es-419 | Toca el piso en la recta | Bottoms Straight
+es-419 | Dale | yes
+es-419 | ¿Se puede arreglar eso? | test, question
+en | The rear is loose on entry, and it pushes on exit | Oversteer Entry
+en | It's fine | nothing
+en | nothing special, let's say an hour | 60 min, nothing
+en | It slides at the back in the fast corners | Oversteer Everywhere
+en | Neither | unsure
+en | baseline | default
+pt-PT | Fica com ela. | keep
+pt-BR | Eu ficaria com ele, fica com ele | keep
+es-419 | Me la quedo. | keep
+pt-PT | Volta à anterior. | back
+pt-BR | Volta pro anterior. | back
+es-ES | Vuelve al anterior. | back
+es-ES | Una sola, bien. | thorough
+es-ES | No sabría decirte. | unsure
+es-419 | La cola se va. | Oversteer Everywhere
+es-ES | El morro se va en la salida | Understeer Exit
+es-ES | La trasera se me va al frenar | Oversteer Braking
+pt-BR | A traseira sai quando eu acelero | Oversteer Exit
+pt-BR | O carro não aponta na entrada | Understeer Entry
+pt-PT | A frente desliza no meio da curva | Understeer Middle
+en | The front gives up in the middle of the corner | Understeer Middle
+en | There's too much rotation on entry | Oversteer Entry
+en | The car won't rotate | Understeer Everywhere
+# Words that mean something else in a race.
+en | I'm pushing as hard as I can | nothing understood
+en | Somebody is on my tail | nothing understood
+en | Suddenly it rains | nothing understood
+en | It's tight with the fuel | nothing understood
+pt-BR | De repente começou a chover | nothing understood
+pt-BR | Tô rodando em um trinta e dois | bare 1
+pt-BR | Ele me empurrou | nothing understood
+es-ES | ¿Cuándo se abre la ventana? | nothing understood
+es-ES | Cruza la meta ahora | nothing understood
+es-419 | De repente frenó | Braking
