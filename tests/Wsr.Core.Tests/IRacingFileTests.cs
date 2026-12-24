@@ -290,7 +290,7 @@ public sealed class IRacingFileTests : IDisposable
     {
         var first = await PrintOf("CornerWeight: 2822 N");
         Assert.Equal(first, await PrintOf("CornerWeight: 2822 N\n   LastHotPressure: 171 kPa\n   LastTempsOMI: 70C, 77C, 79C\n   TreadRemaining: 98%, 97%, 97%"));
-        Assert.NotEqual(first, await PrintOf("CornerWeight: 2822 N\n   SpringRate: 230 N/mm"));
+        Assert.NotEqual(first, await PrintOf("CornerWeight: 2830 N"));
         Assert.NotEqual(0, first);
 
         async Task<long> PrintOf(string lines)
