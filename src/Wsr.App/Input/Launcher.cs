@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using Wsr.App.Guard;
+using Wsr.App.Native;
 using Wsr.Core.Buttons;
 using Wsr.Core.Util;
 
@@ -22,8 +24,11 @@ internal static class Launcher
         try
         {
             var path = Environment.ExpandEnvironmentVariables(action.Path.Trim().Trim('"'));
+            QuietRace.DriverStarts();
             var folder = action.Folder.Length > 0 ? Environment.ExpandEnvironmentVariables(action.Folder) : File.Exists(path) ? Path.GetDirectoryName(path) : null;
-            Process.Start(new ProcessStartInfo(path, Environment.ExpandEnvironmentVariables(action.Arguments)) { UseShellExecute = true, WorkingDirectory = folder ?? "" })?.Dispose();
+            using var process = Process.Start(new ProcessStartInfo(path, Environment.ExpandEnvironmentVariables(action.Arguments)) { UseShellExecute = true, WorkingDirectory = folder ?? "" });
+            var program = path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? path : process is null ? "" : Programs.PathOf((uint)process.Id);
+            QuietRace.DriverStarts(Path.GetFileNameWithoutExtension(program));
             say("");
         }
         catch (Exception error)

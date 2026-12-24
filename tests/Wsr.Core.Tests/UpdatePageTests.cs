@@ -79,7 +79,8 @@ public sealed class UpdatePageTests
         stage.Click("Show");
         Assert.Equal(["ms-settings:powersleep"], stage.Links);
         (stage, _) = Open(desk => desk.CheckUp = new CheckUp([new Finding(true, "Something", "Look there.", "Home")]));
-        Assert.True(stage.Click("Show").Shows("Ready when you are"));
+        // Home says the same in its headline.
+        Assert.True(stage.Click("Show").Shows("Before you race") && stage.Shows("Something. Look there."));
     }
 
     [Fact]
@@ -135,19 +136,19 @@ public sealed class UpdatePageTests
     }
 
     [Fact]
-    public void The_code_for_shared_sign_ins_is_typed_in_where_the_other_one_finds_it()
+    public void The_code_for_shared_keys_is_typed_in_where_the_other_one_finds_it()
     {
         var app = new StandInApp { OtherUsers = [new("1", "Maria")], WantsCode = true, WaitsForStart = true };
         app.Settings.General.FirstRunDone = true;
         app.Change(new Sharing(["1"], false));
         var stage = new Stage(app, [new GeneralPage()], height: 1400);
-        Assert.False(stage.Shows("Share sign-ins and keys too"));
-        stage.Click("Code for the shared sign-ins").Key(UiKey.Tab);
-        var box = stage.Find("Code for the shared sign-ins")!.Value;
+        Assert.False(stage.Shows("Share your AI keys too"));
+        stage.Click("Code for the shared AI keys").Key(UiKey.Tab);
+        var box = stage.Find("Code for the shared AI keys")!.Value;
         stage.Click(stage.Width - 200, box.Y + 14).Type("wrong").Key(UiKey.Enter);
         Assert.True(stage.Shows("This code does not fit."));
         stage.Click(stage.Width - 200, box.Y + 14).Type("ABCDE-FGHJK").Key(UiKey.Enter);
-        Assert.True(stage.Shows("Done. You use the same sign-ins now."));
+        Assert.True(stage.Shows("Done. You use the same keys now."));
         stage.Click("Start again now");
         Assert.Equal(CommandKind.StartAgain, Assert.Single(app.Commands).Kind);
 
