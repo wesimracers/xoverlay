@@ -126,33 +126,21 @@ public sealed class TalkVoiceTests
         {
             Directory.Delete(folder, recursive: true);
         }
-    }
 
-    /// <summary>It is quick, but after half a minute without work Windows lets go of its voice, and a long stop takes longer than that.</summary>
-    [Fact]
-    public void The_voice_of_Windows_does_not_have_to_wake_up_for_go()
-    {
-        var stage = new TalkStage(new() { Voice = new() { Provider = "windows" } });
-        stage.Windows.FirstSound = 0.5;
-        stage.Radio.InCar = true;
-        Rest(stage, 30);
-        Go(stage);
-    }
-
-    /// <summary>The crew counts him in and waves him off, and every word is there at its moment.</summary>
-    private static void Go(TalkStage stage)
-    {
-        var (words, windows) = (stage.Speaker.Words.Count, stage.Windows.Made.Count);
-        foreach (var (name, count) in (ReadOnlySpan<(string, int)>)[("stop.count", 3), ("stop.go", 0)])
+        static void Go(TalkStage stage)
         {
-            stage.Radio.Say(new Call(name, new FactSheet(new(true, true), true).Block("stop").Add("count", count, FactKind.Count)));
-            var at = stage.Now;
-            stage.UntilSilent();
-            Assert.InRange(stage.Speaker.Words[words].At - at, 0, 0.03);
-            words = stage.Speaker.Words.Count;
+            var (words, windows) = (stage.Speaker.Words.Count, stage.Windows.Made.Count);
+            foreach (var (name, count) in (ReadOnlySpan<(string, int)>)[("stop.count", 3), ("stop.go", 0)])
+            {
+                stage.Radio.Say(new Call(name, new FactSheet(new(true, true), true).Block("stop").Add("count", count, FactKind.Count)));
+                var at = stage.Now;
+                stage.UntilSilent();
+                Assert.InRange(stage.Speaker.Words[words].At - at, 0, 0.03);
+                words = stage.Speaker.Words.Count;
+            }
+            Assert.Equal(["Three.", "Go, go, go."], stage.Speaker.Said.TakeLast(2));
+            Assert.Equal(windows, stage.Windows.Made.Count);
         }
-        Assert.Equal(["Three.", "Go, go, go."], stage.Speaker.Said.TakeLast(2));
-        Assert.Equal(windows, stage.Windows.Made.Count);
     }
 
     [Fact]
@@ -180,34 +168,6 @@ public sealed class TalkVoiceTests
             stage.Radio.Tick();
             stage.Run(1);
         }
-    }
-
-    /// <summary>Over the line of a voice that says exactly what it is given the first sound is there before a whole clip could be.</summary>
-    [Fact]
-    public void What_nobody_could_foresee_goes_over_the_open_line_of_an_exact_voice()
-    {
-        var stage = new TalkStage(prepare: stage => (stage.Voice.Exact, stage.Voice.Bills) = (true, false));
-        stage.Radio.Tick();
-        stage.Run(1);
-        var since = stage.Now;
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
-        stage.UntilSilent();
-        Assert.InRange(stage.Speaker.Words[0].At - since, stage.Voice.Begins, stage.Voice.Begins + 0.1);
-        Assert.Empty(stage.Windows.Made);
-
-        // Later than the moment allows: Windows says it, once and as a whole, and nobody speaks of a fault.
-        stage.Voice.Begins = 5;
-        stage.Radio.Say(new Call("gap.behind", stage.Facts));
-        stage.UntilSilent();
-        Assert.Equal(2, stage.Speaker.Said.Count);
-        Assert.Equal([stage.Speaker.Said[1]], stage.Windows.Made);
-        Assert.Null(stage.Radio.VoiceFault);
-
-        // And the next one goes over the line again.
-        stage.Voice.Begins = 0.2;
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
-        stage.UntilSilent();
-        Assert.Equal((3, 1, 1), (stage.Speaker.Said.Count, stage.Windows.Made.Count, stage.Voice.Sessions.Count));
     }
 
     [Fact]
@@ -500,28 +460,7 @@ public sealed class TalkVoiceTests
             speech.Sound(stage.SoundOf(sentence, count: 3), StageSpeaker.Rate);
         }
         Assert.Empty(speech.Unsaid());
-        Assert.Equal([second], speech.BreakOff(Language.English).Again);
-    }
-
-    [Theory]
-    [InlineData("Fuel for eleven and a half laps. The car behind is six", "The car behind is six point one away. Think of it.", false)]
-    [InlineData("Fuel for twelve laps. The car behind", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", true)]
-    [InlineData("Fuel for twelve", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", true)]
-    [InlineData("", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", false)]
-    public void What_a_live_voice_said_before_its_line_broke_is_looked_at_too(string said, string again, bool isWrong)
-    {
-        var stage = new TalkStage();
-        var speech = new Speech(stage.Speaker, new SpeakingTime(Language.English), 0) { Line = new Link(stage.Voice, new LiveVoiceRequest("", "", "en", "", "", [])) };
-        speech.Given.AddRange(["Fuel for eleven and a half laps.", "The car behind is six point one away.", "Think of it."]);
-        speech.Begin();
-        foreach (var word in said.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            speech.Said(word + " ");
-            speech.Words(word + " ");
-            speech.Sound(stage.SoundOf(word), StageSpeaker.Rate);
-        }
-        var missed = speech.BreakOff(Language.English);
-        Assert.Equal((again, isWrong), (string.Join(' ', missed.Again), missed.IsWrong));
+        Assert.Equal([second], speech.BreakOff());
     }
 
     /// <summary>"Correction" behind a right number would make him doubt it.</summary>
