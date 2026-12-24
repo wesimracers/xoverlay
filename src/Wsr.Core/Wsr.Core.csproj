@@ -6,9 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Wsr.Core.Tests" />
-    <EmbeddedResource Include="Assets/*.ttf;Web/*.html" LogicalName="%(Filename)%(Extension)" />
+<<<<<<< HEAD
+    <EmbeddedResource Include="Assets/*.ttf;Race/*.txt;Web/*.html" LogicalName="%(Filename)%(Extension)" />
+=======
+    <InternalsVisibleTo Include="Wsr.Pretender" />
+    <EmbeddedResource Include="Assets/*.ttf;Web/*.html;Race/*.txt" LogicalName="%(Filename)%(Extension)" />
+>>>>>>> b/next
     <EmbeddedResource Include="Update/update-keys.txt" LogicalName="update-keys.txt" />
     <EmbeddedResource Include="Setup/Cars/cars.json" LogicalName="cars.json" />
-    <EmbeddedResource Include="Race/*.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
