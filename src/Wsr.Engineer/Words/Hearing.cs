@@ -91,10 +91,12 @@ public static class Hearing
             var topic = (core & ~(Word.Stop | Word.Quiet | Word.Tell | Word.Every | (every ? Word.Laps : Word.None))) switch { Word.None => "", Word.Gap => "gap", var about => TopicOf(about) };
             return topic is null || (numbers.Count > 0 && !every) ? Heard.Unsure : new Heard(HeardKind.StopOrder, topic);
         }
-        if ((core & (Word.Every | Word.When)) != 0 || (core & Word.Tell) != 0 && numbers.Count > 0)
+        // "When is the rain coming?" asks, "tell me when it rains" orders.
+        if ((core & (Word.Every | Word.Tell)) == 0) core &= ~Word.When;
+        if ((core & Word.Every) != 0 || ((core & Word.Tell) != 0 && ((core & Word.When) != 0 || numbers.Count > 0)))
             return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
-        if (numbers.Count > 0 || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
+        if ((numbers.Count > 0 && core != Word.Check) || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
         if ((core & Word.Final) != 0)
         {
             if ((core & Word.Tell) != 0) return new Heard(HeardKind.Order, "", new Order(OrderWhen.LastLap));
