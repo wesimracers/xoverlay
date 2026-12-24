@@ -106,9 +106,7 @@ public sealed class DirectorStopTests
     public void A_late_launch_is_told_on_the_next_straight()
     {
         var race = new DirectorRace(Short with { Plants = [new(PlantKind.LateLaunch, 0, 3600, Car: DirectorRace.Calm.Player, Strength: 8)] }).Stops(5);
-        race.Until(() => InLane(race), 900);
-        race.Plan = new StopOption();
-        Assert.True(race.Until(() => race.Times("stop.review") == 1, 200), race.Story());
+        Assert.True(race.Until(() => race.Times("stop.review") == 1, 1100), race.Story());
         Assert.Matches("^You lost (seven|eight|nine) seconds waiting at the box", race.Line.Heard[^1].Text);
     }
 

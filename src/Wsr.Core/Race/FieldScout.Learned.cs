@@ -37,8 +37,8 @@ public sealed partial class FieldScout
     /// <summary>At most three, the worst first. Learned over sessions, for the player's class and for wet or dry as it is now.</summary>
     public ReadOnlySpan<TrapPlace> Traps => _traps.AsSpan(0, _trapCount);
 
-    /// <summary>From "very lightly wet" on. Cars slide at other places then, and passing costs something else.</summary>
-    internal bool IsWet => Frame.Weather.Wetness >= 3;
+    /// <summary>From "very lightly wet" on. Cars slide at other places then.</summary>
+    private bool IsWet => Frame.Weather.Wetness >= 3;
 
     public override void Store()
     {
