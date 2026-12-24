@@ -211,7 +211,8 @@ public sealed class ViewsMapTests
     [Fact]
     public void Six_classes_fit_into_a_low_window()
     {
-        DemoClass Other(int id) => DemoScript.Gt3 with { Name = $"Class {id}", Id = id, TopSpeed = 70 - id };
+        // The invented track remembers the speeds of a class by its number, for all tests: these are used nowhere else.
+        DemoClass Other(int number) => DemoScript.Gt3 with { Name = $"Class {number}", Id = 600 + number, TopSpeed = 70 - number };
         var stage = new ViewsStage(100, DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 3), (Other(4), 3), (Other(5), 3), (Other(6), 3)], Player = 10, Formation = 10 });
         var settings = new OverlaySettings { Options = { ["shape"] = "strip" }, Height = 48 };
         var list = stage.Draw(_overlay, stage.Style(_overlay, settings: settings));
