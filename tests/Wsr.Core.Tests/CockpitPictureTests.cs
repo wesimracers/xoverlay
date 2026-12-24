@@ -12,7 +12,7 @@ public sealed class CockpitPictureTests
 {
     private static readonly OverlaySettings Everything = new() { Options = { ["lap"] = "on", ["last-race"] = "on" } };
 
-    private static IEnumerable<(string Title, Overlay Overlay, CockpitStage Stage, OverlaySettings? Settings)> All() =>
+    internal static IEnumerable<(string Title, Overlay Overlay, CockpitStage Stage, OverlaySettings? Settings)> All() =>
         CockpitStage.Moments().Select(moment => (moment.Title, (Overlay)new NowOverlay(), moment.Stage, (OverlaySettings?)null)).Concat(CockpitStage.Signs());
 
     [Fact]
@@ -44,32 +44,6 @@ public sealed class CockpitPictureTests
             var list = stage.Draw(overlay, 15, settings);
             foreach (var command in list.Commands.ToArray())
                 Assert.True(command.Kind == DrawKind.Text || new Box(0, 0, list.Width, list.Height).Union(command.Box) == new Box(0, 0, list.Width, list.Height), $"{title}: {command.Kind} {command.Box}");
-        }
-    }
-
-    [Fact]
-    public void Drawing_costs_no_memory()
-    {
-        var guilty = new List<string>();
-        foreach (var (title, overlay, stage, settings) in All())
-        {
-            var (list, style) = (new DisplayList(), CockpitStage.Dress(overlay, stage.Info, 15, settings));
-            if (BytesOf(() => stage.Draw(overlay, style, list)) is > 0 and var bytes) guilty.Add($"{title}: {bytes}");
-        }
-        Assert.Equal([], guilty);
-
-        // The first quick translation of a method puts every number into a box; the good one, as in the real app, comes a moment later.
-        static long BytesOf(Action draw)
-        {
-            var least = long.MaxValue;
-            for (var round = 0; round < 50 && least > 0; round++)
-            {
-                if (round > 2) Thread.Sleep(20);
-                var before = GC.GetAllocatedBytesForCurrentThread();
-                for (var i = 0; i < 10; i++) draw();
-                least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-            }
-            return least / 10;
         }
     }
 

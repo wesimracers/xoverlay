@@ -210,6 +210,9 @@ public sealed class PagesImportTests
     }
 
     [Fact]
+    public void The_length_of_the_pedal_trace_comes_along() => Assert.Equal("20", Import("""{"input_settings":{"window_seconds":20}}""").Settings.Overlays["inputs"].Options["seconds"]);
+
+    [Fact]
     public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the order of the alerts and the tyre temperatures."],
         Import("""{"alert_settings":{"priority_alert":3,"flash_hz":9},"tyre_settings":{"cold_temp":60.0,"hot_temp":110},"input_settings":{"window_seconds":12}}""").Report.Left);
 
