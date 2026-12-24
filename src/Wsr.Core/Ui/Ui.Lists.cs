@@ -131,7 +131,7 @@ public sealed partial class Ui
     public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected, int room = int.MaxValue)
     {
         var clicked = -1;
-        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(26), Px(40));
+        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(28), Px(40));
         var menu = Id("menu");
         Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * height), focusable: false);
         using var stop = OneStop("menu", follows: true);
