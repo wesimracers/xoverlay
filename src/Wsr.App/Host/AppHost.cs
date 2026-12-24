@@ -219,6 +219,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             service.Check();
             var state = service.State;
+            if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
@@ -227,7 +228,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
+            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
             ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
