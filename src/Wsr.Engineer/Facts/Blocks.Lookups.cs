@@ -365,7 +365,7 @@ internal sealed partial class Blocks
     private void BillAfterTheFlag(int car)
     {
         Sheet.Block("bill");
-        if (HasMe && race.Info.Driver(car) is not null && BillAgainst(car) is { } bill) InTwoNumbers(Sheet, bill, hasWon: race.Frame.PlayerCar.ClassPosition == 1);
+        if (HasMe && race.Info.Driver(car) is not null && BillAgainst(car) is { } bill) InTwoNumbers(Sheet, bill, hasWon: race.Standings.PlaceOf(race.Me) == 1);
     }
 
     /// <summary>
