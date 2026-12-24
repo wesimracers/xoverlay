@@ -62,8 +62,8 @@ internal sealed class Pattern
         if (at >= items.Count) return -1;
         if (wanted == "@")
         {
-            // "Behind the next car", "atrás do próximo": the little word belongs to the car.
-            if (at + 1 < items.Count && items[at].Word is "the" or "o" or "do" or "ao" or "de" or "el" or "del" or "al" or "a" && Match(part, items, at + 1, otherCar) is >= 0 and var after) return after;
+            // "Behind the next car", "atrás do carro 19": the little words belong to the car.
+            if (at + 1 < items.Count && items[at].Word is "the" or "o" or "do" or "ao" or "de" or "el" or "del" or "al" or "a" or "car" or "carro" or "coche" or "auto" && Match(part, items, at + 1, otherCar) is >= 0 and var after) return after;
             if (items[at].Cars != Subject.None) return Match(part + 1, items, at + 1, otherCar);
             foreach (var car in otherCar)
                 if (car.Match(items, at, []) is >= 0 and var end && Match(part + 1, items, end, otherCar) is >= 0 and var done) return done;

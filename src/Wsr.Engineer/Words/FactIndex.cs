@@ -88,6 +88,17 @@ internal sealed class FactIndex
     /// <summary>The cars with this number, or null when the sheet has none. The driver's own car gives <see cref="Subject.None"/>.</summary>
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
+    /// <summary>The side a car is on: that of the block with its name or number, "stop.now_ahead_car" is ahead.</summary>
+    public Subject SideOf(Subject cars) => Entries.Where(entry => (entry.Cars & cars & Meaning.OtherCars) != 0).Aggregate(cars, (side, entry) => side | entry.Cars) & ~Meaning.OtherCars;
+
+    /// <summary>The cars a {path} names. "stop.now_ahead_car" is that car and not the one ahead now, unless both have the same number.</summary>
+    public Subject CarsCalled(FactEntry entry)
+    {
+        if (Ending(entry.Fact.Path).Key is not ("car" or "name")) return Subject.None;
+        var car = (entry.Cars & Meaning.OtherCars) is not Subject.None and var other ? other : entry.Cars;
+        return _numbers.Values.Where(cars => (cars & car) != 0).Aggregate(car, (all, cars) => all | cars);
+    }
+
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
 
     /// <summary>A class that starts at this token, "GT3". The driver's own has no cars.</summary>

@@ -86,8 +86,8 @@ public sealed partial class SentenceCheck
         };
     }
 
-    private static bool Concerns(FactEntry entry, Claim claim, Subject cars) =>
-        (claim & AboutOneCar) != 0 ? cars == 0 || (entry.Cars & cars) != 0 : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
+    private bool Concerns(FactEntry entry, Claim claim, Subject cars) =>
+        (claim & AboutOneCar) != 0 ? (entry.Cars & cars) != 0 || (cars == 0 && !(_facts.HasRivals && (entry.Cars & OnRoad) != 0)) : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
 
     /// <summary>Turns "faster" into who is faster, and "you are gaining" into what the gap does. None when it claims nothing of that kind.</summary>
     private static Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view, List<Item> clause)
@@ -153,7 +153,7 @@ public sealed partial class SentenceCheck
     /// <summary>"Moreau is behind" when Moreau is ahead.</summary>
     private void CheckSide(string text, List<Item> clause, List<Problem> problems)
     {
-        var named = CarsIn(clause) & (Subject.Ahead | Subject.Behind | Subject.RoadAhead | Subject.RoadBehind | Subject.Leader);
+        var named = _facts.SideOf(CarsIn(clause));
         var side = SideOf(SubjectsOf(clause));
         if (named != 0 && side != 0 && (named & side) == 0) problems.Add(new Problem(ProblemKind.Claim, text[clause[0].Start..clause[^1].End], $"The facts have this car as {Name(named)}."));
     }

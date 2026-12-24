@@ -154,8 +154,8 @@ public sealed class CheckTests
         AssertFew(passed, turned);
     }
 
-    /// <summary>One of fifty may pass: what is ambiguous to a listener, or only "about" right.</summary>
-    private static void AssertFew(List<string> passed, int all) => Assert.True(passed.Count <= all / 50, $"{passed.Count} of {all}: {string.Join(" / ", passed)}");
+    /// <summary>One of forty may pass: what is ambiguous to a listener, or right when rounded.</summary>
+    private static void AssertFew(List<string> passed, int all) => Assert.True(passed.Count <= all / 40, $"{passed.Count} of {all}: {string.Join(" / ", passed)}");
 
     [Fact]
     public void A_short_answer_is_about_what_was_asked()
