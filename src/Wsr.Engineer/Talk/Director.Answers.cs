@@ -164,8 +164,6 @@ public sealed partial class Director
             return false;
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
-        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race.
-        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && subject.Event.Kind == RaceEventKind.None ? race.OnScreen : race;
         try
         {
             if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
@@ -174,7 +172,7 @@ public sealed partial class Director
                 _answers.Enqueue(("missed.stops", subject));
                 if (!HasFact(Facts(name, race, Rules(settings), subject), "missed.from_place")) return true;
             }
-            if (Sentence(shown, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
+            if (Sentence(race, settings, name, subject, room, null) is { } call) Say(race, call with { Room = Math.Max(0, room) });
         }
         catch (Exception error)
         {
