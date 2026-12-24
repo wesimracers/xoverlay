@@ -12,18 +12,20 @@ public sealed partial class Ui
     /// <summary>
     /// Rows that the user can drag into another order, for example columns of an overlay. <paramref name="draw"/> draws
     /// one row into the box to the right of the handle. Returns true when a row was dropped at another place.
+    /// For the keyboard they are one stop, Alt and the arrow keys move a row.
     /// </summary>
     public bool Reorder<T>(string name, List<T> items, int rowHeight, Action<Box, int> draw)
     {
-        if (Filter.Length > 0) return false;
         var id = Id(name);
         var height = Px(rowHeight);
         var top = _region.Box.Y + _region.Y;
+        using var stop = OneStop(name);
         for (var i = 0; i < items.Count; i++)
         {
             var row = Take(height);
             var handle = new Box(row.X, row.Y, Px(28), row.Height);
             var touch = Interact(HashCode.Combine(id, i), handle);
+            if (Nodes is not null) Describe(new UiNode(HashCode.Combine(id, i), 0, UiRole.Entry, $"{name}, place {i + 1}", handle) { Help = "Alt and arrow up or down moves it.", Focusable = true });
             if (touch.Hover) Cursor = UiCursor.Move;
             if (touch.Started) _drag = (id, i, i, false);
             var moving = _drag.List == id && _drag.From == i && touch.Held;
@@ -72,7 +74,8 @@ public sealed partial class Ui
     /// A table. Only the visible rows are asked for. <paramref name="cell"/> gives text and colour of one cell. Returns the
     /// row that was clicked, or -1.
     /// </summary>
-    public int Table(string name, ReadOnlySpan<ListColumn> columns, int rows, int selected, Func<int, int, (string Text, Rgba Color)> cell, string empty = "Nothing here yet.")
+    /// <param name="note">More about the selected row. It stands right below it.</param>
+    public int Table(string name, ReadOnlySpan<ListColumn> columns, int rows, int selected, Func<int, int, (string Text, Rgba Color)> cell, string empty = "Nothing here yet.", string note = "")
     {
         if (Filter.Length > 0) return -1;
         var id = Id(name);
@@ -82,6 +85,7 @@ public sealed partial class Ui
         Span<int> starts = stackalloc int[columns.Length + 1];
         for (var i = 0; i < columns.Length; i++) starts[i + 1] = starts[i] + (int)(Width * columns[i].Share / sum);
         var header = Take(Px(28));
+        Describe(id, UiRole.Table, name, header with { Height = header.Height + (rows * Px(32)) }, focusable: false);
         for (var i = 0; i < columns.Length; i++)
             List.Text(new Box(header.X + starts[i] + pad, header.Y, starts[i + 1] - starts[i] - (2 * pad), header.Height), columns[i].Title, Small, UiTheme.Soft, columns[i].Align);
         List.Fill(new Box(header.X, header.Bottom - 1, header.Width, Math.Max(1, Px(1))), UiTheme.Border);
@@ -91,40 +95,56 @@ public sealed partial class Ui
             return -1;
         }
         var height = Px(32);
-        var all = Take(rows * height);
-        var visible = all.Intersect(List.Clip);
-        if (visible.IsEmpty) return -1;
+        var below = note.Length == 0 || selected < 0 ? 0 : (CountLines(note, Small, Width - (2 * pad)) * Px(18)) + Px(10);
+        var all = Take((rows * height) + below);
         var clicked = -1;
-        for (var row = Math.Max(0, (visible.Y - all.Y) / height); row < rows && all.Y + (row * height) < visible.Bottom; row++)
+        using var stop = OneStop(name);
+        for (var row = 0; row < rows; row++)
         {
-            var line = new Box(all.X, all.Y + (row * height), all.Width, height);
-            var touch = Interact(HashCode.Combine(id, row), line);
+            var line = new Box(all.X, all.Y + (row * height) + (row > selected ? below : 0), all.Width, height);
+            var touch = Interact(HashCode.Combine(id, row), line, chosen: row == selected);
+            if (row == selected && below > 0)
+            {
+                List.Fill(line with { Height = height + below }, UiTheme.Card.Mix(UiTheme.Selection, 0.45f), Px(4));
+                Lines(new Box(line.X + pad, line.Bottom + Px(4), line.Width - (2 * pad), below), note, Small, UiTheme.Text, Px(18));
+            }
+            // The keyboard can go there, but nobody sees it now.
+            if (!line.Overlaps(List.Clip)) continue;
             if (row == selected) List.Fill(line, UiTheme.Selection, Px(4));
             else if (touch.Hover) List.Fill(line, UiTheme.Hover, Px(4));
             if (touch.Focused) FocusRing(line.Inset(Px(2)), Px(3));
+            var spoken = Nodes is null ? null : new List<string>(columns.Length);
             for (var i = 0; i < columns.Length; i++)
             {
                 var (text, color) = cell(row, i);
                 List.Text(new Box(line.X + starts[i] + pad, line.Y, starts[i + 1] - starts[i] - (2 * pad), line.Height), text, Body, color, columns[i].Align);
+                if (text.Length > 0) spoken?.Add($"{columns[i].Title} {text}".TrimStart());
             }
+            if (spoken is not null) Describe(new UiNode(HashCode.Combine(id, row), id, UiRole.Entry, string.Join(", ", spoken), line) { On = row == selected, Focusable = true, Help = row == selected ? note : "" });
             if (touch.Clicked) clicked = row;
         }
         return clicked;
     }
 
-    /// <summary>The entries at the left side of the window. Returns the one that was clicked, or -1.</summary>
-    public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected)
+    /// <summary>The entries at the left side of the window, closer together when the window is low. Returns the one that was clicked, or -1.</summary>
+    /// <param name="room">Height for all of them.</param>
+    public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected, int room = int.MaxValue)
     {
         var clicked = -1;
+        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(26), Px(40));
+        var menu = Id("menu");
+        Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * height), focusable: false);
+        using var stop = OneStop("menu", follows: true);
         for (var i = 0; i < entries.Length; i++)
         {
-            var line = Take(Px(40));
+            var line = Take(height);
             var box = line.Inset(Px(8), Px(2));
-            var touch = Interact(Id(entries[i].Title), box);
             var on = i == selected;
+            var touch = Interact(Id(entries[i].Title), box, chosen: on);
+            Describe(Id(entries[i].Title), UiRole.Entry, entries[i].Title, box, on: on, parent: menu);
             if (on) List.Fill(box, UiTheme.Card, Px(6));
             else if (touch.Hover) List.Fill(box, UiTheme.Hover, Px(6));
-            if (on) List.Fill(new Box(box.X, box.Y + Px(9), Px(3), box.Height - Px(18)), UiTheme.Accent, Px(1.5f));
+            if (on) List.Fill(new Box(box.X, box.Y + (box.Height / 4), Px(3), box.Height / 2), UiTheme.Accent, Px(1.5f));
             if (touch.Hover) Cursor = UiCursor.Hand;
             if (touch.Focused) FocusRing(box, Px(6));
             var icon = Px(20);
