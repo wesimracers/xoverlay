@@ -460,7 +460,7 @@ public sealed class NowOverlay : Overlay
             case GoalKind.Save when float.IsNaN(goal.Amount): return "";
             case GoalKind.Save when race.Energy.Limiting: return Format.Line(buffer, $"{Format.Number(one, goal.Amount, 1)}% a lap");
             case GoalKind.Save: return Format.Line(buffer, $"{Format.Number(one, units.Volume(goal.Amount), 2)} {units.VolumeUnit} a lap");
-            case GoalKind.Push when goal.Car >= 0 && race.Frame.Cars[goal.Car].ClassPosition is > 0 and var place:
+            case GoalKind.Push when goal.Car >= 0 && race.Standings.PlaceOf(goal.Car) is > 0 and var place:
                 if (race.Strategy.PlanOf(goal.Car).LapsUntilStop is >= 0 and < 5.5f and var laps) return Format.Line(buffer, $"P{place} stops in {(int)MathF.Round(laps)}");
                 return Format.Line(buffer, $"P{place} is {(goal.Reason == GoalReason.CarAheadIsInReach ? "in reach" : "coming")}");
             case GoalKind.Hold when goal.Reason == GoalReason.PointsNearlyGone: return "one contact is a penalty";
@@ -477,7 +477,7 @@ public sealed class NowOverlay : Overlay
     {
         if (next.LastLap <= 0) return "";
         if (next.Kind == NextKind.StopWindow && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
-        if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Frame.Cars[next.Car].ClassPosition is > 0 and var place)
+        if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Standings.PlaceOf(next.Car) is > 0 and var place)
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
         var what = next.Kind switch
         {

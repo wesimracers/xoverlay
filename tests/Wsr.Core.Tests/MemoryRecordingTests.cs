@@ -402,7 +402,7 @@ public sealed class MemoryRecordingTests : IDisposable
             Setup = new SetupSheet("demogtp", "bought in a shop.sto", 3, new Dictionary<string, string> { ["Chassis/Wing"] = "SECRET 7" }),
             PlayerCar = live.Simulator.Info.PlayerCar with { SetupName = "bought in a shop.sto" }, EventKey = "iracing-71234567-0",
         };
-        live.Race.Settings = new() { RedlineByCar = { ["Smith Family Racing"] = 8000 }, Target = { Lap = "100001_coach" } };
+        live.Race.Settings = new() { RedlineByCar = { ["Smith Family Racing"] = 8000 } };
         live.Run(70, 0.1, info: secret);
         live.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing), KnowledgeJsonForTests.Default.Fact);
         live.End();
@@ -410,7 +410,7 @@ public sealed class MemoryRecordingTests : IDisposable
         var original = OnlyFile();
         Nameless.Copy(original, copy);
 
-        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "bought in a shop", "SECRET", "word of the driver", "Smith", "100001_coach", "71234567", "987654321", "\"Rating\":1637", "A 3.42"];
+        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "bought", "SECRET", "word of the driver", "Smith", "71234567", "987654321", "\"Rating\":1637", "A 3.42"];
         Assert.All(forbidden, word => Assert.Contains(word, AllText(original), StringComparison.Ordinal));
         Assert.All(forbidden, word => Assert.DoesNotContain(word, AllText(copy), StringComparison.Ordinal));
         using var replay = new ReplayReader(copy);

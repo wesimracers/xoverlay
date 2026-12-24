@@ -14,7 +14,6 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
-using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Setup;
@@ -87,20 +86,6 @@ internal sealed class Parts : IDisposable
             }),
         }, sound, voice, _web, logins, folder);
         memory.Calls = () => engineer.Calls;
-        // The shelf comes first: whoever follows the frame after it sees the lap that it has chosen.
-        var laps = new TargetShelf(memory.Knowledge, cars, Worker, IRacingFolder.Place)
-        {
-            Choose = id => app.Post(() =>
-            {
-                app.Settings.Race.Target.Lap = id;
-                app.Save();
-            }),
-        };
-        Loop.Watch(laps.Follow);
-        var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post);
-        Loop.Watch(target.Follow);
-        var view = new TargetWatch();
-        Loop.Watch(view.Follow);
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
@@ -114,7 +99,7 @@ internal sealed class Parts : IDisposable
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, engineer, target, chat, pages, telemetry, lmu, new SetupService(lab), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
+        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
@@ -122,9 +107,6 @@ internal sealed class Parts : IDisposable
         app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
         app.Offer(lab);
-        app.Offer<ITargetLaps>(laps);
-        app.Offer<ICueDesk>(target);
-        app.Offer(view);
         app.Offer<IPitCommands>(pit);
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
@@ -140,7 +122,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
             new GeneralPage(), new UpdatesPage(),
         ];
     }
