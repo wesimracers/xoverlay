@@ -173,7 +173,8 @@ internal sealed class SunNotice() : Notice("low-sun")
 /// <summary>Wet or dry tyres, as all cars of the race show it; tyres that cost no time; tyres that come to their end.</summary>
 internal sealed class TyreNotice() : Notice("tyres")
 {
-    private const float WorthTelling = 5;
+    /// <summary>Seconds; and what a stop costs until the strategist knows it better.</summary>
+    private const float WorthTelling = 5, UsualStop = 60;
     private const int LapsBefore = 2;
     private TyreKind _switch, _maybe;
     private int _freeFor;
@@ -197,12 +198,13 @@ internal sealed class TyreNotice() : Notice("tyres")
         var (other, mine) = (race.Weather.Crossover, race.Tyres.Kind(race.Me));
         var (stops, lap) = (race.Strategy.Plan?.Stops, LapOf(race));
         var isReal = other.Active && other.Better != TyreKind.Unknown && mine != TyreKind.Unknown && other.Better != mine;
-        var laps = stops is [var next, ..] ? next.Lap - lap + 1 : race.Finish.LapsToGo;
-        if (isReal && other.Trust == Trust.Measured && other.Gain * laps > WorthTelling)
+        // Until the next stop, or to the end when none is planned: then changing them costs a whole one.
+        var (laps, cost) = stops is [var next, ..] ? (next.Lap - lap + 1, 0) : (race.Finish.LapsToGo, race.Strategy.PitLoss.IsKnown ? race.Strategy.PitLoss.Value : UsualStop);
+        if (isReal && other.Trust == Trust.Measured && other.Gain * laps > cost + WorthTelling)
         {
             if (_switch != other.Better) Want(race, "tyres.switch", AsLongAsTrue, forecast: new(400, Low: (float)other.Better));
         }
-        else if (isReal && other.Cars > 0)
+        else if (isReal && other.Trust != Trust.Measured && other.Cars > 0)
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }

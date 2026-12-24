@@ -73,8 +73,8 @@ internal sealed class FightNotice() : Notice("fights")
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
-    /// <summary>He has to stop once more than the driver, and we have watched him from the start.</summary>
-    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { } plan && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed - plan.Stops.Count >= 0.7f;
+    /// <summary>He has to stop and the driver has not, and we have watched him from the start.</summary>
+    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed >= 0.7f;
 
     protected override void Over(RaceState race, Remark remark)
     {

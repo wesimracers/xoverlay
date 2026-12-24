@@ -310,6 +310,23 @@ public sealed class DirectorCheckTests
         Assert.Equal("Nothing happened that I know of.", race.Line.Heard[^1].Text);
     }
 
+    [Theory]
+    [InlineData(10, "")]
+    [InlineData(70, "tyres.switch")]
+    public void S26_faster_tyres_are_told_only_when_they_pay_for_the_stop_they_need(float toGo, string call)
+    {
+        // No stop is planned any more: changing costs a whole one.
+        var race = new DirectorRace { Plan = new StopOption() };
+        race.To(5, 0.05f);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), toGo);
+            Planted.Set(state.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Better = TyreKind.Wet, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        };
+        race.Run(200);
+        Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
+    }
+
     [Fact]
     public void S13_the_note_is_read_once_and_not_with_every_new_text_of_the_game()
     {
