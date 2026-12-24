@@ -113,7 +113,8 @@ internal sealed class PdfLetters(PdfFile file, PdfLimits limits)
 
         void Form(string? name)
         {
-            if (file.Get(file.Facts(resources?.GetValueOrDefault("XObject"))?.GetValueOrDefault(name ?? "")) is not PdfStream form || file.Name(form.Facts.GetValueOrDefault("Subtype")) != "Form") return;
+            if (file.Get(file.Facts(resources?.GetValueOrDefault("XObject"))?.GetValueOrDefault(name ?? "")) is not PdfStream form
+                || file.Name(form.Facts.GetValueOrDefault("Subtype")) != "Form") return;
             var place = file.List(form.Facts.GetValueOrDefault("Matrix")) is { Count: 6 } m ? new Matrix3x2(N(0), N(1), N(2), N(3), N(4), N(5)) : Matrix3x2.Identity;
             Follow(file.Unpacked(form), file.Facts(form.Facts.GetValueOrDefault("Resources")) ?? resources, state with { Page = place * state.Page }, depth + 1);
 
