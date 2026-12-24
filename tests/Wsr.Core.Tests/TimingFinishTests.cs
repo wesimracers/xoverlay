@@ -118,6 +118,22 @@ public sealed class TimingFinishTests
         return stage;
     }
 
+    /// <summary>His teammate has taken over, and nobody else drives in his class. The number of laps still holds, but how long they take nobody knows: the last answer must not stand still.</summary>
+    [Fact]
+    public void Without_a_pace_nobody_says_how_long_it_takes()
+    {
+        var stage = Timed(575);
+        Drives("Anna");
+        stage.RunTo(5.2);
+        Assert.Equal((10, 290), (stage.Race.Finish.LapsTotal, stage.Race.Finish.SecondsToGo), (one, other) => one.Item1 == other.Item1 && Math.Abs(one.Item2 - other.Item2) < 6);
+        Drives("Ben");
+        stage.RunTo(5.8);
+        Assert.Equal(10, stage.Race.Finish.LapsTotal);
+        Assert.True(double.IsNaN(stage.Race.Finish.SecondsToGo), $"{stage.Race.Finish.SecondsToGo}");
+
+        void Drives(string name) => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { Name = name, ClassId = 2 }, .. stage.Info.Drivers.Skip(1)] };
+    }
+
     /// <summary>The leader comes round at 6, 66, 126 ... seconds after the green flag.</summary>
     [Fact]
     public void A_leader_who_is_just_in_time_drives_one_more_lap()

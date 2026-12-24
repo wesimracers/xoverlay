@@ -19,9 +19,12 @@ public sealed class DirectorAnswerTests
     private static bool Tap(DirectorRace race) => race.Director.Handle(Talk, race.Race, tapped: true);
 
     /// <summary>In the middle of the race, on a straight, and he has just said nothing.</summary>
-    private static DirectorRace OnTrack(Action<AppSettings>? set = null, Wsr.Core.Knowledge.IKnowledge? knowledge = null)
+    /// <summary>rFactor 2 says places as they are, so a test can give and take them by hand. In iRacing the road decides.</summary>
+    private static readonly DemoScript GivesPlaces = DirectorRace.Calm with { Sim = Sim.RFactor2 };
+
+    private static DirectorRace OnTrack(Action<AppSettings>? set = null, Wsr.Core.Knowledge.IKnowledge? knowledge = null, DemoScript? script = null)
     {
-        var race = new DirectorRace(set: set, knowledge: knowledge);
+        var race = script is null ? new DirectorRace(set: set, knowledge: knowledge) : new DirectorRace(script, set: set, knowledge: knowledge);
         race.To(5, 0.05f);
         Assert.True(race.Until(() => race.Race.Track is { Load: 0, SecondsSinceExit: > 1 }));
         return race;
@@ -32,7 +35,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void A_touch_means_what_the_panel_has_shown_for_a_second()
     {
-        var race = OnTrack();
+        var race = OnTrack(script: GivesPlaces);
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
         race.Run(40);
         Assert.True(race.Until(() => race.Director.Tap.Length == 0));
@@ -253,7 +256,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void What_was_that_is_about_the_last_thing_and_not_about_an_old_penalty()
     {
-        var race = new DirectorRace(DirectorRace.Calm with { Plants = [new(PlantKind.Penalty, 300, 330, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] });
+        var race = new DirectorRace(GivesPlaces with { Plants = [new(PlantKind.Penalty, 300, 330, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] });
         Assert.True(race.Until(() => race.Times("penalty.served") == 1, 900), race.Story());
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
         race.Run(200);

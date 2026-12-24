@@ -19,13 +19,24 @@ public interface IOldApps
     void Keep(IReadOnlyList<DriverMark> marks);
 }
 
+/// <summary>The telemetry files that the games have written before this app came. The app implements it.</summary>
+public interface IOldTelemetry
+{
+    /// <summary>How many there are, and of which games, by a look into their folders. The answer stays the same until the app ends.</summary>
+    (int Files, string Games) Found { get; }
+
+    /// <summary>What is in them and how far they are read, in a sentence. Empty while nobody has read any.</summary>
+    string State { get; }
+}
+
 /// <summary>
-/// The first start: at most four short questions, each with an answer that is good for most. Questions that would change
-/// nothing are not asked: nobody else on this PC, no old settings. Whoever closes the window or skips has a working app.
+/// The first start: at most five short questions, each with an answer that is good for most. Questions that would change
+/// nothing are not asked: nobody else on this PC, no old settings, no old telemetry. Whoever closes the window or skips has a
+/// working app.
 /// </summary>
 public sealed class FirstRunPage : Page
 {
-    private enum Step : byte { People, Import, Overlays, Engineer }
+    private enum Step : byte { People, Import, Telemetry, Overlays, Engineer }
 
     private static readonly string[] Fewest = ["relative", "fuel", "alerts"], ForLongRaces = ["weather", "tyres", "sectors", "now", "strategy"];
 
@@ -41,7 +52,7 @@ public sealed class FirstRunPage : Page
     private int _at;
     /// <summary>Those who share already and let him in, or else everybody on this PC.</summary>
     private IReadOnlyList<WindowsUser> _others = [];
-    private bool _joins, _share, _talks;
+    private bool _joins, _share, _talks, _reads;
     private string _pointed = "";
 
     public override string Title => "First start";
@@ -64,6 +75,7 @@ public sealed class FirstRunPage : Page
             {
                 case Step.People: DrawPeople(ui); break;
                 case Step.Import: DrawImport(ui); break;
+                case Step.Telemetry: DrawTelemetry(ui, app.Service<IOldTelemetry>().Found); break;
                 case Step.Overlays: DrawOverlays(ui, app, foot.Y - ui.Px(80)); break;
                 case Step.Engineer: DrawEngineer(ui, app); break;
             }
@@ -80,10 +92,11 @@ public sealed class FirstRunPage : Page
         // Asked for again, or somebody else has shared already: the answers start with what is true now.
         _joins = home.SharedBy.Count > 0;
         _others = _joins ? home.SharedBy : home.OtherUsers;
-        (_share, _talks) = (home.Now.With.Count > 0 || _joins, app.Settings.Engineer.On);
+        (_share, _talks, _reads) = (home.Now.With.Count > 0 || _joins, app.Settings.Engineer.On, app.Settings.Recording.OldTelemetry != false);
         foreach (var folder in app.Service<IOldApps>().Folders) Look(folder);
         if (_others.Count > 0) _steps.Add(Step.People);
         if (_overlayManager is not null || _inputForge is not null) _steps.Add(Step.Import);
+        if (app.Settings.Recording.On && app.Service<IOldTelemetry>().Found.Files > 0) _steps.Add(Step.Telemetry);
         _steps.Add(Step.Overlays);
         _steps.Add(Step.Engineer);
     }
@@ -182,12 +195,17 @@ public sealed class FirstRunPage : Page
     }
 
     /// <summary>
-    /// Sharing is done when the driver goes on, not while he still thinks about it. Marked drivers wait for that too, because
-    /// Undo could not take them back. All other answers count at once.
+    /// Sharing and the old telemetry count when the driver goes on, not while he still thinks about it. Marked drivers wait for
+    /// that too, because Undo could not take them back. All other answers count at once.
     /// </summary>
     private void Answer(Ui ui, IAppModel app)
     {
         if (_steps[_at] == Step.Import && _report is { Marks.Count: > 0 } report) app.Service<IOldApps>().Keep(report.Marks);
+        if (_steps[_at] == Step.Telemetry && app.Settings.Recording.OldTelemetry != _reads)
+        {
+            app.Settings.Recording.OldTelemetry = _reads;
+            app.Save();
+        }
         var home = app.Service<IDataHome>();
         if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. _others.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
     }
@@ -218,6 +236,15 @@ public sealed class FirstRunPage : Page
         var width = (row.Width - ui.Px(16)) / 2;
         if (ui.AnswerAt(row with { Width = width }, "Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car, !_share)) _share = false;
         if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Shared", "One setup for all of you. What the app learns on the track is shared too. Sign-ins stay your own.", Shapes.Trophy, _share)) _share = true;
+    }
+
+    private void DrawTelemetry(Ui ui, (int Files, string Games) old)
+    {
+        ui.PageTitle("Read your old telemetry?", $"{old.Files} {(old.Files == 1 ? "file" : "files")} of {old.Games}. Everything stays on this PC.");
+        var row = ui.Take(ui.Px(168));
+        var width = (row.Width - ui.Px(16)) / 2;
+        if (ui.AnswerAt(row with { Width = width }, "Yes, read it", "Then the app knows your fuel use, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check, _reads)) _reads = true;
+        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "No", "The app begins with nothing and learns while you drive.", Shapes.Flag, !_reads)) _reads = false;
     }
 
     private void DrawImport(Ui ui)
@@ -293,7 +320,7 @@ public sealed class FirstRunPage : Page
         var set = Array.FindIndex(Sets, candidate => app.Overlays.All(overlay => settings.Overlay(overlay.Spec).On == candidate.Has(overlay.Spec)));
         if (ui.Segments("Start with", ref set, [.. Sets.Select((candidate, i) => (i, candidate.Title))]))
         {
-            foreach (var overlay in app.Overlays) settings.EditOverlay(overlay.Spec).On = Sets[set].Has(overlay.Spec);
+            foreach (var overlay in app.Overlays) settings.Switch(overlay.Spec, Sets[set].Has(overlay.Spec));
             app.Save();
         }
         ui.Space(6);
@@ -315,7 +342,7 @@ public sealed class FirstRunPage : Page
                 if (cell.Contains(ui.Pointer.X, ui.Pointer.Y)) _pointed = spec.Id;
                 var chosen = settings.Overlay(spec).On;
                 if (!ui.TickAt(cell, spec.Title, ref chosen)) continue;
-                settings.EditOverlay(spec).On = chosen;
+                settings.Switch(spec, chosen);
                 app.Save();
             }
         }
@@ -363,7 +390,7 @@ public sealed class FirstRunPage : Page
             if (pointed) (name, spot) = (overlay.Spec.Title, box);
             if (pointed || drawn.Empty) ui.List.Stroke(box.Inset(-ui.Px(2)), pointed ? UiTheme.Accent : UiTheme.Soft, ui.Px(1.5f), ui.Px(2));
             if (!touch.Clicked) continue;
-            app.Settings.EditOverlay(overlay.Spec).On = false;
+            app.Settings.Switch(overlay.Spec, false);
             app.Save();
             ui.Changed();
         }

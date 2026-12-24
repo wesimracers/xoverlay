@@ -21,7 +21,6 @@ public sealed class CockpitNowTests
     {
         const double formation = 12, laps = 162;
         var stage = new LapsStage(cars.Length + 1, at: -0.3);
-        stage.Race.WithoutStrategist();
         for (var i = 0; i < cars.Length; i++)
         {
             var lapTime = LapOf(cars[i].Class);
@@ -322,8 +321,8 @@ public sealed class CockpitNowTests
         var stage = Running((Mine, 0.2), (Mine, -0.1));
         (stage.Cars[1].ClassPlace, stage.Cars[0].ClassPlace, stage.Cars[2].ClassPlace) = (1, 2, 3);
         stage.Run(1);
-        // The leader comes in half a minute after the player.
-        stage.Cars[1].Distance = stage.Cars[0].Distance - 0.03;
+        // The leader is almost a lap ahead and comes in soon after the player.
+        stage.Cars[1].Distance = stage.Cars[0].Distance + 0.97;
         stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 0.95);
         (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Slower) = (TrackSpot.PitLane, true, 2);
         stage.RunTo(Math.Floor(stage.Cars[1].Distance) + 0.95, 1);
@@ -332,7 +331,7 @@ public sealed class CockpitNowTests
         stage.Cars[0].Stands = true;
         stage.Run(20);
         Assert.Equal(NowKind.PitLane, Now(stage).Kind);
-        (stage.Cars[2].ClassPlace, stage.Cars[1].ClassPlace, stage.Cars[0].ClassPlace) = (1, 2, 3);
+        (stage.Cars[1].ClassPlace, stage.Cars[2].ClassPlace, stage.Cars[0].ClassPlace) = (1, 2, 3);
         stage.Cars[0].Stands = false;
         stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 0.05);
         (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Slower) = (TrackSpot.OnTrack, false, 1);
