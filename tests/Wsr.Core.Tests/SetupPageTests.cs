@@ -211,6 +211,18 @@ public sealed class SetupPageTests
     }
 
     [Fact]
+    public void A_long_shelf_begins_with_the_last_ones()
+    {
+        var evening = new SetupEvening(Fixed);
+        for (var i = 1; i <= 9; i++) evening.Load(Gt3($"version {i}", i, ("Chassis/Rear/ArbBlades", $"{i}"), ("Chassis/Rear/RearWingAngle", $"{i} degrees")));
+        var window = new SetupWindow(evening, height: 1400).Click("Setups");
+        Assert.Contains("\nversion 9\n", window.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\nversion 1\n", window.Text, StringComparison.Ordinal);
+        Assert.Contains("\nversion 1\n", window.Click("Show all 10").Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Show all", window.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void One_corner_is_tested_with_the_next_lap_in_large_letters()
     {
         var evening = Two();
