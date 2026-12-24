@@ -93,6 +93,13 @@ public sealed class FactSheet(Units units, bool sendNames)
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
 
+    /// <summary>Adds what a look-up has found: everything the AI has seen for one answer, in one sheet. The newer value of a path that is there twice comes first.</summary>
+    public FactSheet Join(FactSheet newer)
+    {
+        _facts.InsertRange(0, newer._facts);
+        return this;
+    }
+
     /// <summary>Not on the race thread.</summary>
     public string ToJson()
     {
