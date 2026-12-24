@@ -104,8 +104,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         var track = new TrackInfo { Key = EngineReader.KeyOf(Sim.LeMansUltimate, drive.Track), Name = drive.Track, LengthMetres = (float)laps.Length };
         // The file does not say which version of the game wrote it.
         var car = new PlayerCarInfo { Path = cars.Of(drive.Entry) ?? "", Name = CarOf(drive) };
-        var driven = laps.Driven(WheelRange(setup), setup);
-        return new RecordedRun(drive.At, drive.Kind, "", track, car, PrintOf(setup), driven) { Class = drive.Class, Setup = setup, Best = laps.Best };
+        return new RecordedRun(drive.At, drive.Kind, "", track, car, PrintOf(setup), laps.Driven(WheelRange(setup), setup)) { Class = drive.Class, Setup = setup };
     }
 
     /// <summary>"524deg (18.5deg)", "584 (20.3) deg": from end to end, and what the front wheels make of it.</summary>

@@ -84,18 +84,6 @@ public sealed class DayOneHostTests : IDisposable
         Wait(() => IsThere(overlay) && overlay.Last is { IsPast: false, Time: > 300, Pointed: -1 }, "back in the car");
     }
 
-    /// <summary>Downloads were not sorted and no summary was written after a race whose game had crashed: he seemed to sit in the car for ever.</summary>
-    [Fact]
-    public void Nobody_drives_any_more_when_the_game_has_gone_with_him_in_the_car()
-    {
-        var game = new Game();
-        using var loop = new RaceLoop([game], Core.Knowledge.NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
-        loop.Start();
-        Wait(() => loop.Status is { Connected: true, Driving: true, Moving: true }, "he drives");
-        game.HasGone = true;
-        Wait(() => loop.Status is { Connected: false, Driving: false, Moving: false }, "nobody drives");
-    }
-
     [Fact]
     public void On_the_way_to_another_moment_the_old_numbers_stay_dimmed()
     {
@@ -176,12 +164,6 @@ public sealed class DayOneHostTests : IDisposable
         private readonly Lock _gate = new();
         private long _last = Stopwatch.GetTimestamp(), _session = 100;
         private ReplayMoment _replay = ReplayMoment.None;
-        private volatile bool _hasGone;
-
-        public bool HasGone
-        {
-            set => _hasGone = value;
-        }
 
         public double Time => _race.Time;
         public Sim Sim => Sim.IRacing;
@@ -212,7 +194,6 @@ public sealed class DayOneHostTests : IDisposable
 
         public ReadResult Read(Frame frame)
         {
-            if (_hasGone) return ReadResult.NoGame;
             var passed = Stopwatch.GetElapsedTime(_last).TotalSeconds;
             if (passed < 1 / 60.0) return ReadResult.Nothing;
             _last = Stopwatch.GetTimestamp();

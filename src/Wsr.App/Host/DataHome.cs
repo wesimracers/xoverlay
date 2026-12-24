@@ -24,9 +24,6 @@ internal sealed class DataHome : IDataHome
     private readonly AppHost _app;
     private readonly SharedLogins _logins;
 
-    /// <summary>The keys of the AI services never change by themselves, so several can use the same ones.</summary>
-    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai"]);
-
     /// <param name="logins">Keys that may go along.</param>
     public DataHome(AppHost app, SharedLogins logins)
     {
@@ -81,7 +78,7 @@ internal sealed class DataHome : IDataHome
     {
         _logins.Leave();
         Wish(shares: false);
-        if (DataPlace.Load(_app.Folders.Own).IsIn) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
+        if (_app.Folders.Data == Shared) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
         // He has changed his mind before he ever used it.
         Folders.Leave(Shared, Me);
         return "";
@@ -90,7 +87,7 @@ internal sealed class DataHome : IDataHome
     private string Join(Sharing wish)
     {
         var there = Directory.Exists(Shared) ? People(Shared) : [];
-        if (there is null) return "Others on this PC share their settings already, and those are closed to you. One of them can switch your name on at this place in his wesimracers.";
+        if (there is null) return "Others on this PC share a setup already, and it is closed to you. One of them can switch your name on at this place in his wesimracers.";
         var shares = DataPlace.Load(_app.Folders.Own).Shares;
         // Whoever joins does not decide about those who are there already.
         List<string> invited = [Me, .. wish.With, .. shares ? [] : there];
@@ -99,10 +96,10 @@ internal sealed class DataHome : IDataHome
         Wish(shares: true);
         if (wish.Logins != Now.Logins) return ShareLogins(wish.Logins);
         if (shares || _app.Folders.Data == Shared) return wish.With.Except(there).Any() ? $"Done. {TheOthers}" : "";
-        if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your settings. {TheOthers}";
+        if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your setup. {TheOthers}";
         // The questions of the first start have been answered by somebody else.
         if (_app.FirstStart) _app.Do(new AppCommand(CommandKind.StartAgain));
-        return $"From the next start of wesimracers on you use the settings of {Format.List([.. others.Select(user => user.Name)])}. Yours are kept.";
+        return $"From the next start of wesimracers on you use the setup of {Format.List([.. others.Select(user => user.Name)])}. Yours is kept.";
     }
 
     private void Wish(bool shares)

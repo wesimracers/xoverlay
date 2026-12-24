@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
@@ -265,80 +264,23 @@ public sealed class GarageEveningTests
         string LookUp(string name, string about) => stage.Desk.Knows.LookUpAsync(new ToolCall("1", name, about), stage.Race, rules, CancellationToken.None).GetAwaiter().GetResult().ToJson();
         stage.Modules = race =>
         {
-            if (race.Target.Lap is null) race.Target.Choose(race.Target.Own);
-            if (before.Count >= 12 || stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Ask }) return;
-            Assert.NotNull(race.Target.Lap);
+            if (before.Count >= 10 || stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Ask }) return;
             before.Add(stage.Desk.Knows.Picture(race, rules).ToJson());
-            before.Add(LookUp("compare_target", """{"corner":0}"""));
             before.Add(LookUp("list_laps", """{"car":"me","count":10}"""));
             before.Add(LookUp("get_car", """{"car":"me"}"""));
             before.Add(LookUp("get_field", """{"class":"mine","from_place":1,"count":10}"""));
             before.Add(LookUp("get_setup", """{"about":"test_results"}"""));
         };
         driver.Evening(100);
-        Assert.Equal(12, before.Count);
-        // Not in other words either: "your last lap was your best", "you lose three tenths against your target".
-        foreach (var hint in new[] { "last_lap_is_best", "pace_trend", "has_fastest_lap", "best_lap", "against_target", "target_corner" }) Assert.All(before, sheet => Assert.DoesNotContain(hint, sheet, StringComparison.Ordinal));
+        Assert.Equal(10, before.Count);
+        // Not in other words either: "your last lap was your best".
+        foreach (var hint in new[] { "last_lap_is_best", "pace_trend", "has_fastest_lap", "best_lap" }) Assert.All(before, sheet => Assert.DoesNotContain(hint, sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("lap_time\"", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("better_by", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.Contains("lap_times\":\"not given now", sheet, StringComparison.Ordinal));
         // The test is over, and so is the silence.
         Assert.Contains("best_lap_time\"", stage.Desk.Knows.Picture(stage.Race, rules).ToJson(), StringComparison.Ordinal);
-        Assert.Contains("against_target", stage.Desk.Knows.Picture(stage.Race, rules).ToJson(), StringComparison.Ordinal);
         Assert.Contains("_time\"", LookUp("list_laps", """{"car":"me","count":10}"""), StringComparison.Ordinal);
-    }
-
-    /// <summary>With a new setup on trial. On the first run, with the car he knows, he gets his times.</summary>
-    [Fact]
-    public void Whoever_asks_for_his_times_before_he_has_said_how_it_feels_is_asked_to_wait()
-    {
-        var stage = Garage(WantsSoftBar);
-        var driver = new GarageDriver(stage) { Minutes = 60 };
-        driver.Evening(100, until: () => stage.Lab.ForAi().Test is { Run: 1, Phase: TestPhase.Drive });
-        Assert.Equal("answer.last-lap", Answer("What was my last lap?"));
-        driver.Evening(100, until: () => stage.Lab.ForAi().Test is { Run: > 1, Phase: TestPhase.Drive });
-        foreach (var question in new[] { "What was my last lap?", "Where am I losing time?", "How far am I from the target?", "How does he take turn five?" }) Assert.Equal((question, "test.no-times"), (question, Answer(question)));
-
-        string Answer(string question)
-        {
-            var before = stage.Line.Heard.Count;
-            Assert.True(stage.Tell(question), question);
-            string? answer = null;
-            Assert.True(stage.Until(() => (answer = stage.Said.Skip(before).FirstOrDefault(call => call == "test.no-times" || call.StartsWith("answer.", StringComparison.Ordinal))) is not null, 30), question);
-            return answer!;
-        }
-    }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_found")]
-    private static extern ref TargetComparison FoundOf(TargetBoard board);
-
-    /// <summary>In a test the car is on trial and not the driver: what he loses against his target lap is a time like any other.</summary>
-    [Fact]
-    public void As_long_as_he_tests_a_setup_nobody_tells_him_by_himself_what_he_loses_against_his_target_lap()
-    {
-        var stage = Garage(WantsSoftBar);
-        // What stands out after every lap, whatever he does. The other notices have less to say then.
-        List<TargetCorner>? found = null;
-        var lap = -1;
-        var phases = new List<(double At, TestPhase? Phase)> { (0, null) };
-        stage.Modules = race =>
-        {
-            var now = stage.Lab.ForAi().Test?.Phase;
-            if (now != phases[^1].Phase) phases.Add((race.Now, now));
-            if (race.Track.Corners.Count == 0 || race.Me < 0) return;
-            if (race.Frame.PlayerCar.LapsCompleted != lap)
-            {
-                lap = race.Frame.PlayerCar.LapsCompleted;
-                found = [.. race.Track.Corners.Take(3).Select(corner => new TargetCorner(corner, 0.4f, 0.4f, 15, 0, 0, 3, 3, TargetCause.BrakesLater, 8) { Clear = true })];
-            }
-            Planted.Set(race.Track, nameof(TrackModel.Corners), (IReadOnlyList<Corner>)[.. race.Track.Corners.Select(corner => corner with { Official = corner.Number })]);
-            race.Target.Choose(race.Target.Own);
-            FoundOf(race.Target) = new TargetComparison(found!, found!, [], 0, null);
-        };
-        new GarageDriver(stage) { Minutes = 60 }.Evening(100);
-        var told = stage.Director.Calls.All.Where(note => note.Call == "target.corner").ToList();
-        Assert.Contains(told, note => note.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
-        Assert.DoesNotContain(stage.Line.Heard, heard => heard.Call.Name == "target.corner" && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
     }
 
     [Fact]

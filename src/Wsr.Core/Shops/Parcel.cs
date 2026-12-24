@@ -85,9 +85,6 @@ internal sealed record Parcel(string Name, byte[] Content, IReadOnlyList<string>
 
     public static string PrintOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(HeadOf(content) is { Version: 3 } head && IsWholeSetup(content) ? content.AsSpan(16, head.Values + 32) : content));
 
-    /// <summary>The number of these very bytes: notes and marks count too.</summary>
-    public static string WholeOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
-
     /// <summary>iRacing's setups are encrypted. Only the head can be read: version, bytes behind the first eight, bytes of the values, bytes of the notes.</summary>
     private static (uint Version, long Bytes, int Values) HeadOf(ReadOnlySpan<byte> file) => file.Length < 64 ? default
         : (BinaryPrimitives.ReadUInt32LittleEndian(file), BinaryPrimitives.ReadUInt32LittleEndian(file[4..]), (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(file[8..]), int.MaxValue / 2));

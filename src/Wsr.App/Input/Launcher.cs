@@ -24,9 +24,8 @@ internal static class Launcher
         {
             var path = Environment.ExpandEnvironmentVariables(action.Path.Trim().Trim('"'));
             QuietRace.DriverStarts();
-            // What has only a name is looked for in this folder first. It must not be the one from which the app was started, often the downloads.
-            var folder = action.Folder.Length > 0 ? Environment.ExpandEnvironmentVariables(action.Folder) : Path.IsPathRooted(path) && File.Exists(path) ? Path.GetDirectoryName(path) : Environment.SystemDirectory;
-            Process.Start(new ProcessStartInfo(path, Environment.ExpandEnvironmentVariables(action.Arguments)) { UseShellExecute = true, WorkingDirectory = folder })?.Dispose();
+            var folder = action.Folder.Length > 0 ? Environment.ExpandEnvironmentVariables(action.Folder) : File.Exists(path) ? Path.GetDirectoryName(path) : null;
+            Process.Start(new ProcessStartInfo(path, Environment.ExpandEnvironmentVariables(action.Arguments)) { UseShellExecute = true, WorkingDirectory = folder ?? "" })?.Dispose();
             say("");
         }
         catch (Exception error)

@@ -38,7 +38,6 @@ public sealed class FirstRunPage : Page
 {
     private enum Step : byte { People, Import, Telemetry, Overlays, Engineer }
 
-    private const string TakenOver = "Taken over";
     private static readonly string[] Fewest = ["relative", "fuel", "alerts"], ForLongRaces = ["weather", "tyres", "sectors", "now", "strategy"];
 
     /// <summary>Three good starts: the least, what is on by design, and that with everything a long race needs.</summary>
@@ -85,8 +84,6 @@ public sealed class FirstRunPage : Page
         DrawFoot(ui, app, foot);
         // Another question: with the keyboard the answers come first, and not the button that goes past them.
         if (_at != before) ui.StartOver();
-        // From here on "Undo" would take back something else.
-        if (ui.Message == TakenOver && (_at != before || !Covers(app))) ui.Toast("");
     }
 
     private void Prepare(IAppModel app)
@@ -234,11 +231,11 @@ public sealed class FirstRunPage : Page
     private void DrawPeople(Ui ui)
     {
         var names = Format.List([.. _others.Select(user => user.Name)]);
-        ui.PageTitle("Do you share your settings?", _joins ? $"You can use those of {names}, with everything the app has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
+        ui.PageTitle("Do you share your setup?", _joins ? $"You can use the setup of {names}, with everything it has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
         if (ui.AnswerAt(row with { Width = width }, "Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car, !_share)) _share = false;
-        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Shared", "The same overlays, buttons and laps for all of you. Sign-ins stay your own.", Shapes.Trophy, _share)) _share = true;
+        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Shared", "One setup for all of you. What the app learns on the track is shared too. Sign-ins stay your own.", Shapes.Trophy, _share)) _share = true;
     }
 
     private void DrawTelemetry(Ui ui, (int Files, string Games) old)
@@ -254,13 +251,13 @@ public sealed class FirstRunPage : Page
     {
         if (_report is not { } report)
         {
-            ui.PageTitle("Bring your old settings along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
+            ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
             if (_overlayManager is { } manager) Found(ui, $"Overlay Manager, last changed on {manager.Changed:d MMMM yyyy}", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
             if (_inputForge is { } forge) Found(ui, $"InputForge, last changed on {forge.Changed:d MMMM yyyy}", "Your button mappings, profiles and layers.", Shapes.Keys);
             if (ui.Link("Mine are in another folder")) Choose(ui);
             return;
         }
-        ui.PageTitle(report.Taken.Count > 0 ? "Your old settings are here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");
+        ui.PageTitle(report.Taken.Count > 0 ? "Your old setup is here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");
         if (report.Taken.Count > 0)
             using (ui.Card())
                 foreach (var line in report.Taken) Line(ui, line, Shapes.Check, UiTheme.Good);
@@ -307,7 +304,7 @@ public sealed class FirstRunPage : Page
         }
         _report = report with { Taken = taken, Left = left };
         app.Save();
-        ui.Toast(TakenOver, "Undo", () =>
+        ui.Toast("Taken over", "Undo", () =>
         {
             app.Undo();
             _report = null;
@@ -416,11 +413,11 @@ public sealed class FirstRunPage : Page
 
     private void DrawEngineer(Ui ui, IAppModel app)
     {
-        ui.PageTitle("Do you want an engineer who talks to you?", "He knows your fuel, rivals, tyres and the weather, and tells you what matters.");
+        ui.PageTitle("Do you want an engineer who talks to you?", "It knows your fuel, rivals, tyres and the weather. Hold a button and ask, or let it speak first.");
         var row = ui.Take(ui.Px(150));
         var width = (row.Width - ui.Px(16)) / 2;
-        if (ui.AnswerAt(row with { Width = width }, "Yes", "He speaks after corners, never over braking, and only when it matters.", Shapes.Microphone, _talks)) _talks = true;
-        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Not now", "No microphone, no connection, no cost. You can switch him on later.", Shapes.Power, !_talks)) _talks = false;
+        if (ui.AnswerAt(row with { Width = width }, "Yes", "It speaks after corners, never over braking, and only when it matters.", Shapes.Microphone, _talks)) _talks = true;
+        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Not now", "No microphone, no connection, no cost. You can switch it on later.", Shapes.Power, !_talks)) _talks = false;
         if (!_talks) return;
         ui.Space();
         ui.Paragraph(EngineerPage.WarningText);
@@ -428,7 +425,7 @@ public sealed class FirstRunPage : Page
         var secrets = app.Service<ISecretStore>();
         if (AiService.All.FirstOrDefault(service => secrets.Has(service.Id)) is not { } brain)
         {
-            using (ui.Card(EngineerPage.FirstKey, $"This can wait. {EngineerPage.WithoutKey}")) _keyBox.Draw(ui, app);
+            using (ui.Card("Give it a brain", "This can wait: without a key it reads out facts with a Windows voice, free and without internet.")) _keyBox.Draw(ui, app);
             return;
         }
         var note = app.Service<IEngineerDesk>().KeyNote(brain.Id);

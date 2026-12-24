@@ -34,27 +34,6 @@ public sealed class OverlayHostTests
         Assert.DoesNotContain("iR", texts);
     }
 
-    /// <summary>A report goes to others. How far he is behind a lap that he has bought, and its next gear, are not for them.</summary>
-    [Fact]
-    public void Nothing_of_a_bought_lap_is_among_the_texts_for_a_report()
-    {
-        var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Busy), new Frame());
-        Overlay[] overlays = [new DeltaOverlay(), new InputsOverlay()];
-        using var host = new OverlayHost(overlays);
-        host.Attach(race);
-        var settings = new AppSettings();
-        foreach (var overlay in overlays) settings.EditOverlay(overlay.Spec).On = true;
-        host.Apply(settings);
-        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
-        var own = simulator.Track.LapOf(simulator.ClassOf(simulator.Player));
-        foreach (var bought in (bool[])[false, true])
-        {
-            race.Target.Choose(new TargetLap(own.Length, own.Seconds.ToArray(), own.Throttle.ToArray(), own.Brake.ToArray(), own.Gear.ToArray()) { Speed = own.Speed, Bought = bought });
-            for (var clock = 1.0; clock < 2; clock += 0.05) host.Step(clock + (bought ? 1 : 0));
-            Assert.Equal(bought, host.Shown().Count == 0);
-        }
-    }
-
     /// <summary>iRacing's first picture in the car does not say yet that he drives. That one made the table of the garage, with a heading for each class, stay for the whole stint.</summary>
     [Fact]
     public void Who_drives_never_keeps_the_table_of_the_garage()
