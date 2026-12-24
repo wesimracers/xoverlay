@@ -53,6 +53,8 @@ public sealed class InputsOverlay : Overlay
         for (var x = 0; x < brake.Length; x++) (comb[x], on[x]) = (x % 2 == 0 ? brake[x] : (byte)0, brake[x] > 2);
         for (var from = 0; Next(on, ref from, out var to); from = to)
         {
+            // One column alone would be a dot.
+            if (to - from < 2) continue;
             var box = field with { X = field.X + from, Width = to - from };
             // A line that goes down to the ground and up again at every pixel fills everything below it.
             list.Trace(box, comb[from..to], 1, theme.Brake);

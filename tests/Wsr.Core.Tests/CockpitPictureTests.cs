@@ -91,8 +91,20 @@ public sealed class CockpitPictureTests
         var speaks = stage.Says("Hold this pace, you have room.").Draw(panel);
         Assert.Equal("Hold this pace, you have room. | HOLD | 35 s / 53 s", CockpitStage.TextsOf(speaks));
         Assert.All(speaks.Commands.ToArray(), command => Assert.True(command.Box.Y >= quiet.Height * 3 / 10));
+        // A topic without more words is one line, and no hole is left between it and the lower one.
+        var topic = NowTopic.None with { Kind = NowKind.FasterBehind, Car = 0, Count = 2, Seconds = 8, Value = 1 };
+        Assert.Equal((0, quiet.Height), Ground(stage.Says().Topic(topic).Draw(panel)));
+        var alone = Ground(new CockpitStage().Calm().Topic(topic).Draw(panel));
+        Assert.Equal(0, alone.Top);
+        Assert.InRange(alone.Bottom, quiet.Height * 0.4, quiet.Height * 0.55);
         // After six seconds he has read it.
-        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Run(12).Calm().Topic(NowTopic.None).Draw(panel)));
+        Assert.Equal("HOLD | 35 s / 53 s", CockpitStage.TextsOf(stage.Says("Hold this pace, you have room.").Run(12).Calm().Topic(NowTopic.None).Draw(panel)));
+
+        static (int Top, int Bottom) Ground(DisplayList list)
+        {
+            var whole = list.Commands.ToArray().Select(command => command.Box).Aggregate((one, other) => one.Union(other));
+            return (whole.Y, whole.Bottom);
+        }
     }
 
     [Fact]
