@@ -180,7 +180,7 @@ public sealed class StandingsOverlay : Overlay
         list.Fill(new Box(0, y, list.Width, style.RowHeight), theme.PanelAlt);
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
         var x = style.BarWidth + style.Unit;
-        var code = new Box(x, y, Math.Min(list.Width - x, Math.Max(style.DigitsToPixels(5), (int)style.ValueBold.Measure(plate.Code) + (2 * style.Unit))), style.RowHeight);
+        var code = new Box(x, y, Math.Max(style.DigitsToPixels(5), (int)style.ValueBold.Measure(plate.Code) + (2 * style.Unit)), style.RowHeight);
         TableParts.Plate(list, style, code, plate.Code, plate.Plate, plate.Ink);
         x = code.Right + (2 * style.Unit);
 
