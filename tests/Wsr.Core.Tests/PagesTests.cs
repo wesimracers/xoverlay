@@ -4,6 +4,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -346,6 +347,46 @@ public sealed class PagesTests
         stage = Open("Look", app).Click("Not sure? Take the five-second check").Click(question.X + 300, question.Y + 60).Click("Done");
         Assert.Equal(ColorSet.ColorBlind, app.Settings.Look.Colors);
         Assert.True(stage.Shows("Blue and orange are easier for your eyes"));
+    }
+
+    /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
+    private sealed class WideFonts : IFontSource
+    {
+        private readonly BuiltInFonts _ours = new();
+
+        public IFontFace? Find(string family, int weight) => family == "Wide" ? new Face(_ours.Find(BuiltInFonts.Family, weight)!) : null;
+
+        private sealed class Face(IFontFace ours) : IFontFace
+        {
+            public string Family => "Wide";
+            public int Weight => ours.Weight;
+            public float UnitsPerEm => ours.UnitsPerEm;
+            public float Ascent => ours.Ascent;
+            public float Descent => ours.Descent;
+            public float CapHeight => ours.CapHeight;
+            public float XHeight => ours.XHeight;
+            public int GlyphIndex(int codepoint) => ours.GlyphIndex(codepoint);
+            public float Advance(int glyph) => ours.Advance(glyph) * ("+~-BMWPOSLACR".Any(letter => ours.GlyphIndex(letter) == glyph) ? 1.6f : 1);
+            public void Outline(int glyph, IOutlineSink sink) => ours.Outline(glyph, sink);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Wide")]
+    public void Nothing_in_the_Relative_is_cut_off_whatever_the_font(string font)
+    {
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
+        var race = SampleRace.Make(Preview.Scene.Script, Preview.Scene.Seconds);
+        var relative = AllOverlays.Create()[0];
+        var style = new OverlayStyle(relative.Spec, new OverlaySettings(), new LookSettings { Font = font }, race.Race.Info, fonts, 16);
+        var list = new DisplayList();
+        list.Begin(style.TableWidth, relative.Measure(race, style).Height, style.Background);
+        relative.Compose(race, style, list);
+        // An estimate of more than ten seconds is the longest number there can be.
+        TableParts.Value(list, style, new Box(0, 0, style.DigitsToPixels(relative.Spec.Columns[^1].Digits), style.RowHeight), "+12.3", Trust.Estimated, style.Theme.Key, style.Key);
+        foreach (ref readonly var command in list.Commands)
+            if (command.Kind == DrawKind.Text) Assert.True(fonts.ById(command.Resource).Measure(list.TextOf(command)) <= command.Box.Width + 1, $"\"{list.TextOf(command)}\" is cut off.");
     }
 
     [Fact]
