@@ -14,11 +14,11 @@ namespace Wsr.Core.Recording;
 public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? time = null)
 {
     /// <summary>Seconds of the session. So far back the picture may hop without a new start. The last stretch before it goes in frame by frame; for what was before, a few of them are enough.</summary>
-    private const double Hop = 0.5, LastPart = 60, Coarse = 0.1, Coarser = 0.2, ManyHours = 3 * 3600;
+    private const double Hop = 0.5, LastPart = 240, Coarse = 0.1, Coarser = 0.2, ManyHours = 3 * 3600;
     /// <summary>Seconds of the session. A picture so far from the next recorded frame shows a time nobody has seen.</summary>
     private const double Hole = 2;
     /// <summary>Seconds. A picture that is wound back is followed when it stands or runs again; so short nobody notices that the numbers are late; how often is looked for more, and for another file; when he will not come back to the replay.</summary>
-    private const double Rest = 0.3, Blink = 0.1, LookEvery = 2, SearchEvery = 15, Forgotten = 120;
+    private const double Rest = 0.3, Blink = 0.1, LookEvery = 2, SearchEvery = 30, Forgotten = 120;
     private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(5);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;

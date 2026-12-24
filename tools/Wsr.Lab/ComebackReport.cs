@@ -127,13 +127,13 @@ internal static class ComebackReport
             }
             while (replay.HasWork || replay.Race is null || replay.Race.Frame.SessionTime > time + 0.5 || replay.Race.Frame.SessionTime < time - 1);
             times.Add(Stopwatch.GetElapsedTime(started).TotalSeconds);
-            var other = Told(replay.Race).Split('\n').ToHashSet();
-            var missing = text.Split('\n').Where(line => !other.Contains(line)).ToList();
-            (lines, differ) = (lines + other.Count, differ + missing.Count);
-            examples.AddRange(missing.Select(line => $"at {time:F1}: {line}"));
+            var pairs = text.Split('\n').Zip(Told(replay.Race).Split('\n')).ToList();
+            var wrong = pairs.Where(pair => pair.First != pair.Second).ToList();
+            (lines, differ) = (lines + pairs.Count, differ + wrong.Count);
+            examples.AddRange(wrong.Select(pair => $"at {time:F1}: {pair.First}   is   {pair.Second}"));
         }
         times.Sort();
-        Console.WriteLine($"25 jumps in the replay: caught up after {times[12]:F2} s, at most {times[^1]:F2} s. {differ} of {lines} lines on the screen are not what they were{(differ == 0 ? "" : $", for example\n  {string.Join("\n  ", examples.Take(8))}")}");
+        Console.WriteLine($"25 jumps in the replay: caught up after {times[12]:F2} s, at most {times[^1]:F2} s. {differ} of {lines} lines on the screen are not what they were{(differ == 0 ? "" : $", for example\n  {string.Join("\n  ", examples.Take(40))}")}");
     }
 
     /// <summary>What the race loop of the app does with every frame.</summary>
