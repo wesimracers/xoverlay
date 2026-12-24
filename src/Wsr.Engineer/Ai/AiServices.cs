@@ -155,7 +155,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     }
 
     /// <summary>Voices name their country, "en-GB" or "es-MX". The settings know one English, and one Spanish for all of Latin America.</summary>
-    public static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Count == 0 || voice.Languages.Any(spoken => spoken == language || language switch
+    private static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Count == 0 || voice.Languages.Any(spoken => spoken == language || language switch
     {
         "en" => spoken.StartsWith("en-", StringComparison.Ordinal),
         "es-419" => spoken.StartsWith("es-", StringComparison.Ordinal) && spoken != "es-ES",
