@@ -52,8 +52,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
     public void Add(SessionRecord record, Func<SessionRecord, SessionRecord>? complete = null) => worker.Run(() =>
     {
         if (complete is not null) record = complete(record);
-        // The first time it is stored in this run of the app: whatever is there was noted by an earlier one.
-        if (_before.Id != record.Id) _before = (record.Id, Read(PathOf(record.Id)) ?? (record.EventKey.Length == 0 ? null : Newest(5).FirstOrDefault(known => known.IsAbout(record.Id, record.EventKey, record.SessionIndex))));
+        if (_before.Id != record.Id) _before = (record.Id, record.EventKey.Length == 0 ? null : Newest(5).FirstOrDefault(known => known.Id != record.Id && known.IsAbout(record.Id, record.EventKey, record.SessionIndex)));
         if (_before.Earlier is { } earlier) record = record.After(earlier);
         try
         {
