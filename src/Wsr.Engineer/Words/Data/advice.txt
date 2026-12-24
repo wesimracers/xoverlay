@@ -571,6 +571,39 @@ pt-BR any  Recado seu, da última vez aqui.
 pt-PT any  Recado teu, da última vez aqui.
 es    any  Mensaje tuyo, de la última vez aquí.
 
+[race.bill] 3
+? bill.won_by_s
+en    any  You won by {bill.won_by_s}.
+pt-BR any  Você venceu por {bill.won_by_s}.
+pt-PT any  Ganhaste por {bill.won_by_s}.
+es-ES any  Has ganado por {bill.won_by_s}.
+es-419 any  Ganaste por {bill.won_by_s}.
+? bill.lost_by_pace_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. Pace cost the most. | You finish {bill.behind_s} behind the winner. Pace cost you the most, {bill.lost_by_pace_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou. | Você termina {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou, {bill.lost_by_pace_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou. | Acabas {bill.behind_s} atrás do vencedor. O ritmo foi o que mais custou, {bill.lost_by_pace_s}.
+es    any  A {bill.behind_s} del ganador. El ritmo fue lo que más costó. | Terminas a {bill.behind_s} del ganador. El ritmo fue lo que más costó, {bill.lost_by_pace_s}.
+? bill.lost_by_slow_laps_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. Slow laps cost the most. | You finish {bill.behind_s} behind the winner. Slow laps cost you the most, {bill.lost_by_slow_laps_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou. | Você termina {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou, {bill.lost_by_slow_laps_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou. | Acabas {bill.behind_s} atrás do vencedor. As voltas lentas foram o que mais custou, {bill.lost_by_slow_laps_s}.
+es    any  A {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó. | Terminas a {bill.behind_s} del ganador. Las vueltas lentas fueron lo que más costó, {bill.lost_by_slow_laps_s}.
+? bill.lost_in_pit_lane_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. The pit lane cost the most. | You finish {bill.behind_s} behind the winner. The pit lane cost you the most, {bill.lost_in_pit_lane_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | Você termina {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou. | Acabas {bill.behind_s} atrás do vencedor. O pit lane foi o que mais custou, {bill.lost_in_pit_lane_s}.
+es    any  A {bill.behind_s} del ganador. El pit lane fue lo que más costó. | Terminas a {bill.behind_s} del ganador. El pit lane fue lo que más costó, {bill.lost_in_pit_lane_s}.
+? bill.lost_on_in_and_out_laps_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. In and out laps cost the most. | You finish {bill.behind_s} behind the winner. In and out laps cost you the most, {bill.lost_on_in_and_out_laps_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | Você termina {bill.behind_s} atrás do vencedor. As voltas de entrada e de saída foram o que mais custou, {bill.lost_on_in_and_out_laps_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. Entrada e saída custaram mais. | Acabas {bill.behind_s} atrás do vencedor. As voltas de entrada e de saída foram o que mais custou, {bill.lost_on_in_and_out_laps_s}.
+es    any  A {bill.behind_s} del ganador. Las vueltas de entrada y de salida fueron lo que más costó. | Terminas a {bill.behind_s} del ganador. Las vueltas de entrada y de salida fueron lo que más costó, {bill.lost_on_in_and_out_laps_s}.
+? bill.lost_on_the_first_lap_s bill.behind_s
+en    any  {bill.behind_s} behind the winner. The start cost the most. | You finish {bill.behind_s} behind the winner. The start cost you the most, {bill.lost_on_the_first_lap_s}.
+pt-BR any  {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou. | Você termina {bill.behind_s} atrás do vencedor. O início da corrida foi o que mais custou, {bill.lost_on_the_first_lap_s}.
+pt-PT any  {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou. | Acabas {bill.behind_s} atrás do vencedor. O arranque foi o que mais custou, {bill.lost_on_the_first_lap_s}.
+es    any  A {bill.behind_s} del ganador. La salida fue lo que más costó. | Terminas a {bill.behind_s} del ganador. La salida fue lo que más costó, {bill.lost_on_the_first_lap_s}.
+
 [last-race] 4
 ? last_race.ahead_s
 en    any  You are {last_race.ahead_s} ahead of your last race here.
