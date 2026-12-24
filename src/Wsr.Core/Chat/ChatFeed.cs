@@ -25,16 +25,18 @@ public sealed class ChatFeed(ChatText text)
 
     public IReadOnlyList<ChatMessage> Messages => _messages;
 
-    /// <summary>False when it was here before. A gift that grows comes again under its old number and takes its old place.</summary>
+    /// <summary>False when it was here before, or has nothing that anybody could see. A gift that grows comes again under its old number and takes its old place.</summary>
     public bool Add(ChatMessage raw)
     {
+        var clean = Text.Clean(raw);
+        if (clean.Text.Length + clean.Paid.Length == 0) return false;
         if (!Remember(raw.Platform, raw.Id))
         {
             var known = raw.Kind == ChatKind.Paid ? Find(raw.Platform, raw.Id) : -1;
-            if (known >= 0) _messages[known] = Text.Clean(raw) with { Read = _messages[known].Read };
+            if (known >= 0) _messages[known] = clean with { Read = _messages[known].Read };
             return known >= 0;
         }
-        _messages.Add(Text.Clean(raw));
+        _messages.Add(clean);
         if (_messages.Count > Most) _messages.RemoveAt(0);
         return true;
     }
@@ -44,8 +46,9 @@ public sealed class ChatFeed(ChatText text)
     {
         if (Find(platform, id) is not (>= 0 and var at)) return;
         var changed = Text.Clean(_messages[at] with { Text = newText, Spoken = newText });
+        if (changed.Text.Length == 0) Remove(platform, id);
         // Discord reports a change also when it only adds the picture of a link.
-        if (changed.Text != _messages[at].Text) _messages[at] = changed with { Read = true };
+        else if (changed.Text != _messages[at].Text) _messages[at] = changed with { Read = true };
     }
 
     public void Remove(ChatPlatform platform, string id)

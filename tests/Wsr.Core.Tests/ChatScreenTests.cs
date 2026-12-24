@@ -154,8 +154,15 @@ public sealed class ChatScreenTests
         var page = new ChatWindow(new ChatView { Note = "This could not be saved. Is the disk full?", Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first.") } });
         Assert.DoesNotContain("Messages", page.Shown);
         Assert.Contains("This could not be saved. Is the disk full?", page.Shown);
-        page.View = page.View with { Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver.") } };
+        Twitch(Health.Good);
         Assert.Contains("Messages", page.Shown);
+        // A line that breaks for a moment must not take the box away in which he is just writing.
+        Twitch(Health.Waiting);
+        Assert.Contains("Messages", page.Shown);
+        page.View = new ChatView();
+        Assert.DoesNotContain("Messages", page.Shown);
+
+        void Twitch(Health health) => page.View = page.View with { Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", health, "") } };
     }
 
     [Fact]

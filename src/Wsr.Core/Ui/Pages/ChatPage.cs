@@ -81,7 +81,7 @@ public sealed class ChatPage : Page
     private double _shownSince;
     private string _draft = "";
     private int _draftNumber = -1;
-    private bool _setsUpAnswers;
+    private bool _wasOpen, _setsUpAnswers;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -92,8 +92,9 @@ public sealed class ChatPage : Page
         var desk = app.Service<IChatDesk>();
         var view = desk.View;
         ui.PageTitle("Chat", "Read Twitch, YouTube and Discord while you race, and answer with a button and your voice.");
-        // Before the first chat is open there is nothing to read and nobody to answer.
-        if (view.Messages.Count > 0 || view.Services.Any(service => service.Key != ChatPlatform.Pulsoid && service.Value.Health == Health.Good)) Messages(ui, app, desk, view);
+        // Before the first chat is open there is nothing to read and nobody to answer. After that a broken line takes nothing away.
+        _wasOpen = view.Messages.Count > 0 || view.Services.Any(service => service.Key != ChatPlatform.Pulsoid && (_wasOpen || service.Value.Health == Health.Good));
+        if (_wasOpen) Messages(ui, app, desk, view);
         else if (view.Note.Length > 0) ui.Notice(view.Note, UiTheme.Warn, Shapes.Info);
         Twitch(ui, app, desk, view);
         YouTube(ui, app, desk, view);

@@ -254,9 +254,8 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         if (d.Number("type") is not (ordinary or reply or command)) return;
         var channel = d.Text("channel_id");
         var (room, parent) = await NameAsync(channel, stop).ConfigureAwait(false);
-        var text = Readable(d);
-        if (text.Length == 0 || !(Reads(channel) || Reads(parent))) return;
-        var author = d.Get("author");
+        if (!(Reads(channel) || Reads(parent))) return;
+        var (text, author) = (Readable(d), d.Get("author"));
         to.Add(new ChatMessage(ChatPlatform.Discord, d.Text("id"), channel)
         {
             AuthorId = author.Text("id"), Author = FirstOf(d.Get("member").Text("nick"), author.Text("global_name"), author.Text("username")), Text = text, Spoken = text, Room = room,
