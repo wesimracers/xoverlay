@@ -65,7 +65,35 @@ public sealed class TablesWeatherTests
         Assert.DoesNotContain("HIGH", picture.Lines[1], StringComparison.Ordinal);
         Assert.Equal(gain > 0 ? picture.Style.Theme.Gain : picture.Style.Theme.Loss, picture.Texts.Single(known => known.Text.EndsWith(" s", StringComparison.Ordinal)).Color);
         // On slicks the question is the other one.
-        context.Race.Frame.Cars[0].Tyre = 'D';
+        var onSlicks = Under(Sky(3), tyre: 'D');
+        TablesStage.Put(onSlicks.Race.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Gain = gain, Cars = cars, Trust = trust });
+        Assert.Contains(" WET  ", Draw(onSlicks).Lines[1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(720, 0f, "RAIN IN", "~ 12 min")]
+    [InlineData(10, 0f, "RAIN IN", "~ 1 min")]
+    // It rains already, or it is so far away that nobody plans with it.
+    [InlineData(720, 0.4f, "RAIN", "40%")]
+    [InlineData(5000, 0f, "RAIN", "0%")]
+    public void The_forecast_says_when_the_rain_will_come(double from, float rain, string heading, string text)
+    {
+        var context = Under(Sky(1, rain));
+        var race = context.Race;
+        race.Weather.Take([new RainPoint(0, race.Frame.SessionTime + from, 0, 0, false), new RainPoint(race.Frame.SessionTime + from, 9000, 0.8f, 0.3f, false)]);
+        var picture = Draw(context);
+        Assert.Equal($"AIR TRACK ROAD {heading} RUBBER", picture.Lines[0]);
+        Assert.Equal($"24° 32° DRY {text} --", picture.Lines[1]);
+    }
+
+    [Theory]
+    [InlineData('W', "WET")]
+    [InlineData('M', "DRY")]
+    [InlineData(TyreMark.Unknown, "--")]
+    public void A_game_that_does_not_know_rubber_shows_his_tyres_there(char tyre, string expected)
+    {
+        var picture = Draw(Under(Sky(5, 0.4f), Sim.RFactor2, tyre));
+        Assert.Equal(["AIR TRACK ROAD RAIN TYRES", $"24° 32° WET 40% {expected}"], picture.Lines);
     }
 
     [Fact]

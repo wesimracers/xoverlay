@@ -174,6 +174,7 @@ internal static class TableSheet
         Put(race.Incidents, "TrackLimitAt", 5f);
         Put(race.Incidents, "PenaltyChance", 0.7f);
         Put(race.Incidents, "GoneAtLap", Reading.Estimated(27));
+        race.Weather.Take([new RainPoint(race.Frame.SessionTime + 720, race.Frame.SessionTime + 2000, 0.8f, 0.3f, FromDriver: true)]);
         Put(race.Weather, "Track", TrackTrend.Drying);
         Put(race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 5, Laps = 9, Trust = Trust.Measured });
         Put(race.Weather, "TrackTempChange", 2.4f);

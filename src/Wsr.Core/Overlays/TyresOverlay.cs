@@ -18,6 +18,9 @@ public sealed class TyresOverlay : Overlay
     private const float Worn = 0.5f, NearlyGone = 0.3f;
     /// <summary>Laps after which a reading is only a memory.</summary>
     private const int Old = 3;
+    /// <summary>While the driver arranges his overlays and nothing is measured yet: a car with one hot shoulder and one cold edge, seen two laps ago.</summary>
+    private static readonly float[] ExampleHeat = [97, 91, 88, 84, 86, 92, 83, 85, 84, 84, 82, 73], ExampleTread = [0.74f, 0.81f, 0.88f, 0.9f];
+    private const int ExampleAge = 2;
     private readonly sbyte[] _heat = new sbyte[PlayerSample.Zones];
 
     public override OverlaySpec Spec { get; } = new()
@@ -42,30 +45,32 @@ public sealed class TyresOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
+        var isExample = context.Example && race.Tyres.LapsSinceReading < 0;
+        var since = isExample ? ExampleAge : race.Tyres.LapsSinceReading;
         var right = list.Width - (2 * style.Unit) - TyreWidth(style);
         for (var wheel = Wheel.LeftFront; wheel <= Wheel.RightRear; wheel++)
         {
             var isLeft = wheel is Wheel.LeftFront or Wheel.LeftRear;
             var y = style.Unit + (wheel >= Wheel.LeftRear ? TyreHeight(style) + (2 * style.Unit) : 0);
-            Tyre(style, list, isLeft ? 2 * style.Unit : right, y, race, wheel, isLeft);
+            Tyre(style, list, isLeft ? 2 * style.Unit : right, y, race, wheel, isLeft, since > Old, isExample);
         }
-        Foot(style, list, race);
+        Foot(style, list, race, since);
     }
 
-    private void Tyre(OverlayStyle style, DisplayList list, int x, int y, RaceState race, Wheel wheel, bool isLeft)
+    private void Tyre(OverlayStyle style, DisplayList list, int x, int y, RaceState race, Wheel wheel, bool isLeft, bool isOld, bool isExample)
     {
         var theme = style.Theme;
-        var isOld = race.Tyres.LapsSinceReading > Old;
         var player = race.Frame.Player;
         for (var zone = TyreZone.Left; zone <= TyreZone.Right; zone++)
         {
             var cell = new Box(x + ((int)zone * (CellWidth(style) + Gap(style))), y, CellWidth(style), style.RowHeight);
-            Zone(style, list, cell, race.Tyres.Temperature(wheel, zone), ref _heat[((int)wheel * 3) + (int)zone], isOld, player.OptimalTyreTemp);
+            var at = ((int)wheel * 3) + (int)zone;
+            Zone(style, list, cell, isExample ? Reading.Measured(ExampleHeat[at]) : race.Tyres.Temperature(wheel, zone), ref _heat[at], isOld, player.OptimalTyreTemp);
         }
         y += style.RowHeight;
         Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
         var line = new Box(x, y, TyreWidth(style), style.HeaderHeight + (style.Unit / 2));
-        var tread = race.Tyres.Tread(wheel);
+        var tread = isExample ? Reading.Estimated(ExampleTread[(int)wheel]) : race.Tyres.Tread(wheel);
         // They were new once, and nobody has measured them since.
         if (tread is { Trust: Trust.Old, Value: >= 1 }) tread = Reading.Unknown;
         var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < Worn ? theme.Caution : theme.Text;
@@ -120,7 +125,7 @@ public sealed class TyresOverlay : Overlay
     private static sbyte HeatOf(float celsius) => celsius < Limits[0] ? (sbyte)-2 : celsius < Limits[1] ? (sbyte)-1 : celsius <= Limits[2] ? (sbyte)0 : celsius <= Limits[3] ? (sbyte)1 : (sbyte)2;
 
     /// <summary>What is fitted and for how long, and how old the readings are, or how long the tyres will last where the game measures all the time.</summary>
-    private static void Foot(OverlayStyle style, DisplayList list, RaceState race)
+    private static void Foot(OverlayStyle style, DisplayList list, RaceState race, int since)
     {
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
@@ -131,7 +136,6 @@ public sealed class TyresOverlay : Overlay
         list.Text(line, name, style.Label, mark == 'W' ? theme.Wet : theme.Text);
         var after = name.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure(name)) + style.Unit;
         if (laps >= 0) list.Text(line with { X = line.X + after, Width = line.Width - after }, TableParts.Join(buffer, Format.Whole(number, laps), laps == 1 ? " LAP" : " LAPS"), style.Label, theme.Label);
-        var since = race.Tyres.LapsSinceReading;
         if (race.Info.Sim == Sim.IRacing)
         {
             if (since < 0) list.Text(line, "MEASURED IN THE PITS", style.Label, theme.Off, TextAlign.Right);

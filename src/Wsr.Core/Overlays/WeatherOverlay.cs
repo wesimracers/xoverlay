@@ -6,13 +6,15 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>
-/// One line: temperatures, how wet the track is, rain. While the track dries or gets wet, the place of the rubber says what
-/// the other kind of tyre would bring: then the rubber means nothing any more.
+/// One line: temperatures, how wet the track is, rain or when it will come. While the track dries or gets wet, the place of
+/// the rubber says what the other kind of tyre would bring: then the rubber means nothing any more.
 /// </summary>
 public sealed class WeatherOverlay : Overlay
 {
     /// <summary>Degrees in ten minutes from which on the track is said to change.</summary>
     private const float Changing = 1;
+    /// <summary>Seconds. Rain that is further away changes no decision yet.</summary>
+    private const float Soon = 3600;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -23,7 +25,7 @@ public sealed class WeatherOverlay : Overlay
             new("track", "TRACK", "Track temperature (an arrow: it changes)", 5, Align: TextAlign.Left),
             new("wet", "ROAD", "Dry, damp or wet (and where it goes)", 5.6f, Align: TextAlign.Center),
             new("condition", "STATE", "The game's own word for it", 11, OnByDefault: false, Align: TextAlign.Left),
-            new("rain", "RAIN", "How hard it rains", 4.6f, Align: TextAlign.Left),
+            new("rain", "RAIN", "How hard it rains (or in how many minutes)", 5.8f, Align: TextAlign.Left),
             new("rubber", "RUBBER", "Rubber (while it dries or gets wet: the faster tyres)", 9.4f, Align: TextAlign.Left),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
@@ -53,16 +55,23 @@ public sealed class WeatherOverlay : Overlay
                     color = theme.Text;
                     break;
                 case "condition": list.Text(cell, InWords(weather.Wetness), style.Value, weather.Wetness > 0 ? theme.Text : theme.Off); break;
+                case "rain" when !(weather.Rain > 0) && race.Weather is { RainIn: < Soon and var seconds, ForecastTrust: Trust.Estimated }:
+                    RainIn(list, style, cell, seconds);
+                    title = "RAIN IN";
+                    color = theme.Text;
+                    break;
                 case "rain": Rain(list, style, cell, weather.Rain); break;
                 case "rubber" when race.Weather.Crossover is { Active: true, Gain: not float.NaN } && race.Me >= 0 && race.Tyres.Kind(race.Me) is not TyreKind.Unknown and var mine:
                     title = OtherTyres(list, style, cell, race.Weather.Crossover, mine, heading);
                     color = theme.Text;
                     break;
-                case "rubber":
-                    // rFactor 2 says nothing about it: there the place is only for the tyres.
-                    if (race.Info.Sim == Sim.RFactor2) title = "";
-                    else list.Text(cell, Short(race.Weather.Rubber, heading), style.Value, race.Weather.Rubber.Length > 0 ? theme.Text : theme.Off);
+                case "rubber" when race.Info.Sim == Sim.RFactor2:
+                    // It says nothing about rubber: there the place is always for the tyres.
+                    var kind = race.Me < 0 ? TyreKind.Unknown : race.Tyres.Kind(race.Me);
+                    list.Text(cell, kind switch { TyreKind.Wet => "WET", TyreKind.Dry => "DRY", _ => Format.Missing }, style.Value, kind switch { TyreKind.Wet => theme.Wet, TyreKind.Dry => theme.Text, _ => theme.Off });
+                    title = "TYRES";
                     break;
+                case "rubber": list.Text(cell, Short(race.Weather.Rubber, heading), style.Value, race.Weather.Rubber.Length > 0 ? theme.Text : theme.Off); break;
             }
             if (y > 0) TableParts.Header(list, style, column, 0, title, color);
         }
@@ -105,6 +114,14 @@ public sealed class WeatherOverlay : Overlay
         // A drizzle of less than half a percent is not "no rain".
         var percent = rain > 0 ? Math.Max(1, (int)MathF.Round(rain * 100)) : 0;
         list.Text(cell, TableParts.Join(buffer, Format.Whole(number, percent), "%"), percent > 0 ? style.ValueBold : style.Value, percent > 0 ? style.Theme.Wet : style.Theme.Label);
+    }
+
+    /// <summary>"~12 min", as long as the sky has not proved the forecast wrong.</summary>
+    private static void RainIn(DisplayList list, OverlayStyle style, Box cell, float seconds)
+    {
+        Span<char> number = stackalloc char[8];
+        var end = TableParts.Value(list, style, cell, Format.Whole(number, Math.Max(1, (int)MathF.Round(seconds / 60))), Trust.Estimated, style.Theme.Wet, style.ValueBold, TextAlign.Left);
+        list.Text(Box.FromEdges(end + (style.Unit / 2), cell.Y, cell.Right, cell.Bottom), "min", style.Label, style.Theme.Label);
     }
 
     /// <summary>"DRY −1.2 s": what a lap on the other tyres would be shorter. The heading says on how many cars that rests.</summary>

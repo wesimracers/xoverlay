@@ -111,10 +111,8 @@ public sealed class TablesTyresTests
     {
         // The driver has just been in the pits: then the game shows what it has measured.
         var measured = false;
-        var frames = 0;
         var context = TablesStage.Alone(show: frame =>
         {
-            frames++;
             frame.Cars[0].Tyre = 'D';
             Array.Fill(frame.Player.CarcassTemp, measured ? 88 : 60);
             Array.Fill(frame.Player.TyreWear, measured ? 0.81f : 1);
@@ -147,6 +145,22 @@ public sealed class TablesTyresTests
             }
             picture.Again();
         }
+    }
+
+    [Fact]
+    public void While_the_driver_arranges_his_overlays_an_example_stands_where_nothing_is_measured()
+    {
+        var (nothing, measured) = (TablesStage.Alone(), TablesStage.Alone(Sim.LeMansUltimate, show: frame => Array.Fill(frame.Player.CarcassTemp, 88)));
+        var (empty, real) = (TablesStage.Draw(new TyresOverlay(), nothing), TablesStage.Draw(new TyresOverlay(), measured));
+        Assert.Equal(16, empty.Texts.Count(text => text.Text == "--"));
+        nothing.Example = measured.Example = true;
+        empty.Again();
+        Assert.Equal((10, 1, 1), (Fills(empty, Good), Fills(empty, Hot), Fills(empty, Cold)));
+        Assert.EndsWith("2 LAPS AGO", empty.Lines[^1], StringComparison.Ordinal);
+        real.Again();
+        Assert.Equal(12, real.Texts.Count(text => text.Text == "88"));
+
+        static int Fills(TablePicture picture, int color) => picture.Count(DrawKind.Fill, Rgba.Rgb(color));
     }
 
     [Fact]
