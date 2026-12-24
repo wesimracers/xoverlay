@@ -10,7 +10,6 @@ using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
@@ -52,15 +51,13 @@ internal sealed class Parts : IDisposable
 
         // Memory and games. What is played teaches nothing about the driver: it gets a memory of its own.
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
-        var isReal = !demo && played is null;
-        var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
-        var memory = new RaceMemory(memoryFolder, Worker);
+        var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, Worker);
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, isReal ? memory.Comeback : null, new ReplayRace(memory.Recorder, Worker));
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
 
         // The minutes before and after a race.
         var preparation = new PreparationWatch();
@@ -79,11 +76,7 @@ internal sealed class Parts : IDisposable
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
-        var slow = new SlowWorker();
-        var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
-        var learning = new LearningService(new Learning(memoryFolder, memory.Knowledge, oldFiles, cars, slow), slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
-            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, chat, pages, telemetry, lmu, .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
+        Services = [recording, buttons, chat, pages, telemetry, lmu, quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
@@ -102,7 +95,6 @@ internal sealed class Parts : IDisposable
         app.Offer<IPlanSignIn>(missing);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
-        app.Offer<IOldTelemetry>(learning);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
