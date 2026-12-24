@@ -28,9 +28,6 @@ public interface IPastRaces
     /// <summary>Copies it without names into the folder of the problem reports, and tells on another thread whether it worked.</summary>
     void CopyForOthers(SessionRecord session, Action<bool> done);
 
-    /// <summary>Saves a picture there and throws it away. The name is without an ending.</summary>
-    void SavePicture(string name, Surface picture, Action<bool> done);
-
     void Erase(SessionRecord session);
 
     void EraseAll();
@@ -93,14 +90,14 @@ public sealed class RacesPage : Page
         if (memory.Running is { } running) shown.Insert(0, running);
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
-        ReadOnlySpan<ListColumn> columns = [new("When", 2.2f), new("Track", 3.4f), new("Car", 3.2f), new(_races ? "" : "Session", _races ? 0.1f : 1.4f), new("Result", 2, TextAlign.Right)];
+        // In the smallest window there is just enough room for "Circuit de Spa-Francorchamps" and "out on lap 112". Only a long car ends with dots there.
+        ReadOnlySpan<ListColumn> columns = [new("When", 102), new("Track", 203), new("Car", 149), new(_races ? "Result" : "Session", 108, TextAlign.Right)];
         using var scroll = ui.Scroll("sessions", ui.Take(ui.Px(32) + (shown.Count == 0 ? ui.Px(44) : Math.Min(shown.Count, RowsAtOnce) * ui.Px(32))));
         var clicked = ui.Table("sessions", columns, shown.Count, shown.FindIndex(session => IdOf(session) == _chosen), (row, column) => column switch
         {
             0 => (IdOf(shown[row]) == Now ? "Now" : shown[row].At.ToString(shown[row].At.Year == DateTime.Now.Year ? "d MMM, HH:mm" : "d MMM yyyy"), UiTheme.Text),
             1 => (shown[row].Track, UiTheme.Strong),
             2 => (shown[row].Car, UiTheme.Text),
-            3 => (_races ? "" : KindOf(shown[row].Kind), UiTheme.Soft),
             _ => (IdOf(shown[row]) == Now ? "" : ResultOf(shown[row]), UiTheme.Strong),
         }, _waiting ? "One moment." : _races ? "No race yet. After your first one it stands here, with everybody who was there." : "Nothing yet. After your first session it stands here.");
         if (clicked < 0) return;
@@ -120,34 +117,29 @@ public sealed class RacesPage : Page
         }
         using var card = ui.Card(_chosen == Now ? $"{session.Track}, now" : $"{session.Track}, {session.At:d MMMM yyyy}");
         if (_chosen != Now) DrawFacts(ui, session, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
-        if (session.Bills.Count > 0)
-        {
-            var line = ui.Take(ui.Px(28));
-            ui.LinkAt(line.X, line.Y, line.Height, "Where the time went", out var asked);
-            if (asked) (ui.Kept<AfterRacePage.Wish>().Race, ui.GoTo) = (session.Id, AfterRacePage.Name);
-        }
         ui.Space(8);
         ui.Heading2(_chosen == Now ? "Who is there" : "Who was there");
         ui.Paragraph(session.People.Count == 0 ? "Nobody else."
             : $"Switch somebody on to get a ! beside the name in your overlays, next time too. Only you see it.{(session.People[0].NearAt.Count > 0 ? " Who was close when you got incident points comes first." : "")}", UiTheme.Soft, ui.Small);
         ui.Space(4);
-        foreach (var person in FirstOf(session.People, _everybody)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
+        using (ui.OneStop("people"))
+            foreach (var person in FirstOf(session.People, _everybody)) DrawPerson(ui, memory.Marks, new DriverMark(session.Sim, person.DriverId, person.Name, "", DateTimeOffset.Now), person);
         ShowAll(ui, session.People.Count, ref _everybody);
         if (_chosen == Now) return;
         ui.Space(10);
-        var below = ui.Take(ui.Px(36));
+        var line = ui.Take(ui.Px(36));
         const string erase = "Erase this session";
         if (_sure != erase && memory.IsRecorded(session))
         {
-            var copy = below with { Width = ui.ButtonWidth("Copy without names", -1), Height = ui.Px(34) };
+            var copy = line with { Width = ui.ButtonWidth("Copy without names", -1), Height = ui.Px(34) };
             if (ui.ButtonAt(copy, "Copy without names", enabled: _copy != Copy.Running))
             {
                 _copy = Copy.Running;
                 memory.CopyForOthers(session, worked => _copy = worked ? Copy.Ready : Copy.Failed);
             }
-            below = Box.FromEdges(copy.Right + ui.Px(8), below.Y, below.Right, below.Bottom);
+            line = Box.FromEdges(copy.Right + ui.Px(8), line.Y, line.Right, line.Bottom);
         }
-        if (!AskFirst(ui, below, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
+        if (!AskFirst(ui, line, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
         _chosen = "";
         ui.Toast("Erased");
@@ -198,22 +190,29 @@ public sealed class RacesPage : Page
     private static void DrawPerson(Ui ui, DriverMarks marks, DriverMark mark, Person person)
     {
         var line = ui.Take(ui.Px(38));
-        if (line.Intersect(ui.List.Clip).IsEmpty) return;
-        var known = marks.Of(mark.Sim, mark.DriverId, mark.Name);
+        var toggle = new Box(line.Right - ui.Px(44), line.Y, ui.Px(44), line.Height);
         using var names = ui.Scope($"{person.Number} {person.DriverId} {person.Name}");
+        if (!line.Overlaps(ui.List.Clip))
+        {
+            // The keyboard can go there, but nobody sees it now.
+            ui.Interact(ui.Id("mark"), toggle);
+            return;
+        }
+        var known = marks.Of(mark.Sim, mark.DriverId, mark.Name);
         var at = line.X;
         if (person.Number.Length > 0) Text(ui, line, ref at, 0.07f, "#" + person.Number, ui.Body, UiTheme.Soft);
         Text(ui, line, ref at, 0.27f, person.Name.Length > 0 ? person.Name : $"Number {person.DriverId}", ui.BodyBold, known is null ? UiTheme.Strong : UiTheme.Warn);
         Text(ui, line, ref at, 0.15f, person.Place > 0 ? $"{person.Class} P{person.Place}" : person.Class, ui.Body, UiTheme.Text);
         if (person.NearAt.Count > 0) Text(ui, line, ref at, 0.17f, $"close, lap {string.Join(", ", person.NearAt)}", ui.Small, UiTheme.Warn);
         var on = known is not null;
-        var toggle = new Box(line.Right - ui.Px(44), line.Y, ui.Px(44), line.Height);
+        // First the switch: whoever has just used it with the keyboard comes to the note next.
+        var switched = ui.ToggleAt(toggle, "mark", ref on);
         if (known is not null)
         {
             var note = known.Note;
             if (ui.TextBoxAt(Box.FromEdges(at, line.Y + ui.Px(4), toggle.X - ui.Px(12), line.Bottom - ui.Px(4)), "note", ref note, "Note, only for you", most: 120)) marks.Set(known with { Note = note.Trim() });
         }
-        if (!ui.ToggleAt(toggle, "mark", ref on)) return;
+        if (!switched) return;
         if (on) marks.Set(mark);
         else if (known is not null)
         {
@@ -235,7 +234,8 @@ public sealed class RacesPage : Page
         if (ui.Filter.Length == 0)
         {
             if (marks.All.Count == 0) ui.Paragraph("Nobody. Open a session above and switch somebody on, or add an iRacing number here.", UiTheme.Soft);
-            foreach (var mark in FirstOf(marks.All, _allMarks)) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
+            using (ui.OneStop("marks"))
+                foreach (var mark in FirstOf(marks.All, _allMarks)) DrawPerson(ui, marks, mark, new Person(mark.DriverId, mark.Name, "", "", GameOf(mark.Sim), 0, []));
             ShowAll(ui, marks.All.Count, ref _allMarks);
         }
         if (!ui.TextBox("Mark an iRacing number", ref _number, "for example 123456", "The customer number of a driver, as on the profile page.", most: 12) || _number.Length == 0) return;
@@ -350,12 +350,14 @@ public sealed class RacesPage : Page
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
     /// <summary>A race that we did not see to its end has no result: the driver may have left it, or only the app.</summary>
+    /// <summary>What came out of a race. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
-        { Kind: SessionKind.Race, End: SessionEnd.Disqualified } => "disqualified",
-        { Kind: SessionKind.Race, End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
-        { Kind: SessionKind.Race, End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
-        { Kind: SessionKind.Race, ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
+        { Kind: not SessionKind.Race } => KindOf(session.Kind),
+        { End: SessionEnd.Disqualified } => "disqualified",
+        { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
+        { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
+        { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
         _ => Many(session.Laps, "lap"),
     };
 
