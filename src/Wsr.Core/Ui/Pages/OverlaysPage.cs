@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
@@ -13,6 +12,12 @@ namespace Wsr.Core.Ui.Pages;
 /// </summary>
 public sealed class OverlaysPage : Page
 {
+    private static readonly (SessionKind Kind, string Title, string InWords)[] Sessions =
+    [
+        (SessionKind.Testing, "Testing", "in testing"), (SessionKind.Practice, "Practice", "in practice"), (SessionKind.Qualifying, "Qualifying", "in qualifying"), (SessionKind.WarmUp, "Warm-up", "in the warm-up"),
+        (SessionKind.Race, "Race", "in the race"),
+    ];
+
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
     private Drag? _drag;
@@ -111,21 +116,22 @@ public sealed class OverlaysPage : Page
     {
         var layouts = app.Settings.Layouts;
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
-        using (ui.OneStop("overlays"))
-            foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, overlay.Spec), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
+        foreach (var overlay in app.Overlays)
+        {
+            var it = new Edited(app, layout, overlay.Spec);
+            var title = it.Spec.Title;
+            var line = ui.Take(ui.Px(36));
+            var chosen = !_editsRule && it.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id);
+            if (ui.SurfaceAt(line, title, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (it.Spec.Id, "", false);
+            ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), title, chosen ? ui.BodyBold : ui.Body, it.Now.On ? UiTheme.Strong : UiTheme.Soft);
+            if (it.Own) ui.List.Fill(new Box(line.X + ui.Px(3), line.Y + ui.Px(15), ui.Px(5), ui.Px(5)), UiTheme.Accent, ui.Px(3));
+            var on = it.Now.On;
+            if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
+        }
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
         ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
         if (add) AddLayout(app);
-    }
-
-    private void DrawEntry(Ui ui, Edited it, bool chosen)
-    {
-        var (title, line, on) = (it.Spec.Title, ui.Take(ui.Px(36)), it.Now.On);
-        if (ui.SurfaceAt(line, title, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (it.Spec.Id, "", false);
-        ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), title, chosen ? ui.BodyBold : ui.Body, on ? UiTheme.Strong : UiTheme.Soft);
-        if (it.Own) ui.List.Fill(new Box(line.X + ui.Px(3), line.Y + ui.Px(15), ui.Px(5), ui.Px(5)), UiTheme.Accent, ui.Px(3));
-        if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
     }
 
     private const string OwnLayout = "Own layout for a game or car";
@@ -306,17 +312,15 @@ public sealed class OverlaysPage : Page
         var size = ui.Px(28);
         var row = line.Inset(0, (line.Height - size) / 2);
         var x = line.Right;
-        var (wider, number, narrower) = (Next(size), Next(ui.Px(38)), Next(size));
+        if (ui.IconAt(Next(size), "Wider", Shapes.Plus)) it.ChangeColumn(_column, column => column.Digits = Math.Min(60, chosen.Digits + 0.5f));
+        ui.List.Text(Next(ui.Px(38)), chosen.Digits.ToString("0.#"), ui.Body, UiTheme.Text, TextAlign.Center);
+        if (ui.IconAt(Next(size), "Narrower", Shapes.Minus)) it.ChangeColumn(_column, column => column.Digits = Math.Max(1, chosen.Digits - 0.5f));
         Label("Width");
+        var header = it.Now.Columns.Find(column => column.Id == _column)?.Header ?? "";
         Next(ui.Px(12));
-        var box = Next(ui.Px(80));
+        if (ui.TextBoxAt(Next(ui.Px(80)), "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true)) it.ChangeColumn(_column, column => column.Header = header, ui.SameStep);
         Label("Heading");
         ui.List.Text(Box.FromEdges(line.X, line.Y, x - ui.Px(8), line.Bottom), chosen.Spec.Title, ui.Body, UiTheme.Strong);
-        var header = it.Now.Columns.Find(column => column.Id == _column)?.Header ?? "";
-        if (ui.TextBoxAt(box, "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true)) it.ChangeColumn(_column, column => column.Header = header, ui.SameStep);
-        if (ui.IconAt(narrower, "Narrower", Shapes.Minus)) it.ChangeColumn(_column, column => column.Digits = Math.Max(1, chosen.Digits - 0.5f));
-        ui.List.Text(number, chosen.Digits.ToString("0.#"), ui.Body, UiTheme.Text, TextAlign.Center);
-        if (ui.IconAt(wider, "Wider", Shapes.Plus)) it.ChangeColumn(_column, column => column.Digits = Math.Min(60, chosen.Digits + 0.5f));
 
         // From right to left.
         Box Next(int width) => row with { X = x -= width, Width = width };
@@ -333,7 +337,6 @@ public sealed class OverlaysPage : Page
         var columns = it.Now.ColumnsInOrder(it.Spec);
         var height = ui.Px(30);
         var grid = ui.Take((columns.Count + across - 1) / across * height);
-        using var stop = ui.OneStop("columns");
         for (var i = 0; i < it.Spec.Columns.Count; i++)
         {
             // In the order of the design: a tick must not jump away when the driver moves its column.
@@ -365,6 +368,7 @@ public sealed class OverlaysPage : Page
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
+                if (option.Id == spec.OtherSize.Option) (changed.Width, changed.Height) = (0, 0);
             }, ui.SameStep);
         }
         var percent = (int)MathF.Round(now.TextSize * 100);
@@ -373,7 +377,8 @@ public sealed class OverlaysPage : Page
         {
             var look = app.Settings.Look;
             var size = PixelsOn(app, now) * look.TextSize * now.TextSize / 15;
-            int startWidth = (int)(spec.FreeSize.Width * size), startHeight = (int)(spec.FreeSize.Height * size);
+            var start = spec.StartSize(now.Options);
+            int startWidth = (int)(start.Width * size), startHeight = (int)(start.Height * size);
             var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
             if (ui.Slider("Width", ref width, startWidth / 3, startWidth * 3, "px")) it.Change(changed => changed.Width = width, ui.SameStep);
             if (ui.Slider("Height", ref height, Math.Max(4, startHeight / 3), startHeight * 3, "px")) it.Change(changed => changed.Height = height, ui.SameStep);
@@ -476,14 +481,29 @@ public sealed class OverlaysPage : Page
                 changed = true;
             }
         }
-        string NameOf(string car) => app.Service<CarLibrary>().Find(car)?.Name ?? car;
-        var rule = when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 } ? "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons)." : $"It comes by itself {WhenRows.InWords(when, NameOf)}.";
-        using (ui.Card("When it comes by itself", rule)) changed |= WhenRows.Draw(ui, when, "Any game", [(app.Status.CarPath, app.Status.Car)], NameOf);
-        if (ui.Button("Remove this layout"))
+        using (ui.Card("When it comes by itself", InWords(when)))
+        {
+            changed |= ui.Choice("Game", ref when.Game, [(Sim.None, "Any game"), (Sim.IRacing, "iRacing"), (Sim.LeMansUltimate, "Le Mans Ultimate"), (Sim.RFactor2, "rFactor 2")]);
+            ui.Row("Only in these sessions", "None ticked: in all of them.", 0, out _);
+            changed |= DrawSessions(ui, when.Sessions);
+            foreach (var car in when.Cars.ToArray())
+            {
+                if (!ui.Row("Only in this car", car, 32, out var place) || !ui.IconAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Remove " + car, Shapes.Trash)) continue;
+                changed |= when.Cars.Remove(car);
+            }
+            var mine = app.Status.CarPath;
+            if (mine.Length == 0) ui.Paragraph("Only for one car? Get into it, then add it here.", UiTheme.Soft, ui.Small);
+            else if (!when.Cars.Contains(mine) && ui.Button($"Only in the {app.Status.Car}"))
+            {
+                when.Cars.Add(mine);
+                changed = true;
+            }
+        }
+        if (ui.Button("Delete this layout", ButtonLook.Quiet, Shapes.Trash))
         {
             settings.Layouts.Remove(layout);
             if (settings.FixedLayout == layout.Name) settings.FixedLayout = "";
-            ui.Toast($"{layout.Name} removed", "Undo", app.Undo);
+            ui.Toast($"{layout.Name} is deleted", "Undo", app.Undo);
             changed = true;
         }
         if (changed) app.Save();
@@ -498,6 +518,33 @@ public sealed class OverlaysPage : Page
             if (AppCommand.Parse(mapping.Action.Command) is { Kind: CommandKind.SwitchLayout } command && command.Argument == layout.Name) mapping.Action.Command = (command with { Argument = name }).ToString();
         if (settings.FixedLayout == layout.Name) settings.FixedLayout = name;
         layout.Name = name;
+    }
+
+    private static bool DrawSessions(Ui ui, List<SessionKind> chosen)
+    {
+        var changed = false;
+        var across = ui.Width >= ui.Px(560) ? 5 : 3;
+        var height = ui.Px(32);
+        var grid = ui.Take((Sessions.Length + across - 1) / across * height);
+        for (var i = 0; i < Sessions.Length; i++)
+        {
+            var (kind, title, _) = Sessions[i];
+            var on = chosen.Contains(kind);
+            if (!ui.TickAt(new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(4), height), title, ref on)) continue;
+            if (on) chosen.Add(kind);
+            else chosen.Remove(kind);
+            changed = true;
+        }
+        ui.Space(6);
+        return changed;
+    }
+
+    private static string InWords(UseWhen when)
+    {
+        if (when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 }) return "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons).";
+        var game = when.Game switch { Sim.IRacing => "in iRacing", Sim.LeMansUltimate => "in Le Mans Ultimate", Sim.RFactor2 => "in rFactor 2", _ => "in every game" };
+        var sessions = when.Sessions.Count == 0 ? "in every session" : Format.List([.. Sessions.Where(known => when.Sessions.Contains(known.Kind)).Select(known => known.InWords)]);
+        return $"It comes by itself {game}, {sessions}{when.Cars.Count switch { 0 => "", 1 => ", but only in one car", _ => $", but only in {when.Cars.Count} cars" }}.";
     }
 
     // ---- search ----
