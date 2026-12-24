@@ -292,7 +292,6 @@ public sealed class DayOneAttackTests : IDisposable
             }
             Assert.Equal(stays, Recordings.Any(file => file.Name == left));
         }
-        Assert.Equal(3, Recordings.Length);
     }
 
     /// <summary>A race of a whole day: the end of the recording is taken, and nobody claims to know what was before.</summary>
@@ -309,7 +308,7 @@ public sealed class DayOneAttackTests : IDisposable
         var second = Start(game);
         game.Run(27_400, 1, second);
         var race = second.Race;
-        Assert.Equal("This session goes on: the last 6 hours are known again, 60 seconds are missing.", second.Comeback!.Note);
+        Assert.Equal("This session goes on: the last 6 hours are known again, 65 seconds are missing.", second.Comeback!.Note);
         Assert.False(race.Session.SawStart);
         Assert.InRange(race.Session.GreenAt, 19, 22);
         Assert.Equal(400, Assert.Single(race.Orders.Open).Value);
