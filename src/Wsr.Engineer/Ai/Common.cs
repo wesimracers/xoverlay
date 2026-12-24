@@ -26,8 +26,9 @@ public sealed record ToolCall(string Id, string Name, string ArgumentsJson);
 /// input are three separate numbers, and audio tokens are in none of them. Output includes hidden thinking.
 /// </summary>
 /// <param name="Provider">As in the settings: "openai" costs money per token, "openai-plan" does not.</param>
+/// <param name="Guessed">Not counted by the service, for example because the answer was cut off: the cost is then an estimate too.</param>
 public sealed record AiUsage(string Provider, string Model, long FreshTokens = 0, long CachedTokens = 0, long CacheWriteTokens = 0, long OutputTokens = 0,
-    long AudioInTokens = 0, long CachedAudioTokens = 0, long AudioOutTokens = 0, double Seconds = 0, long Characters = 0, decimal? CostUsd = null);
+    long AudioInTokens = 0, long CachedAudioTokens = 0, long AudioOutTokens = 0, double Seconds = 0, long Characters = 0, decimal? CostUsd = null, bool Guessed = false);
 
 /// <summary>
 /// Every service reports here what it used: answers, warm-ups, hearing, speaking, and also what was cut off half-way
