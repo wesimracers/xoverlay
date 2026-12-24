@@ -100,6 +100,31 @@ internal sealed class GameWindow(RunningGame game, long session) : IGameReader
     }
 }
 
+/// <summary>What the reader of iRacing says while a replay file is open: a picture without anybody and without facts.</summary>
+internal sealed class ReplayWindow : IGameReader
+{
+    public Sim Sim => Sim.IRacing;
+    public IReadOnlyList<string> ProcessNames => [];
+    public nint NewsEvent => 0;
+    public string? Problem => null;
+    public RaceInfo Info => RaceInfo.Empty;
+
+    public ReadResult Read(Frame frame)
+    {
+        frame.Clear();
+        (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, 1, true);
+        return ReadResult.Fresh;
+    }
+
+    public void Close()
+    {
+    }
+
+    public void Dispose()
+    {
+    }
+}
+
 /// <summary>One run of the app: what the race loop does with every frame, without Windows.</summary>
 internal sealed class AppRun : IDisposable
 {
