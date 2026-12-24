@@ -16,8 +16,6 @@ public interface ITargetLaps
     TargetChoice? Now { get; }
     /// <summary>A sentence for the page when a file could not be read, otherwise empty.</summary>
     string Problem { get; }
-    /// <summary>Somebody looks at the page: the folders are searched again.</summary>
-    void Look();
     /// <summary>A lap file or telemetry file from anywhere on this PC.</summary>
     void Add(string file);
 }

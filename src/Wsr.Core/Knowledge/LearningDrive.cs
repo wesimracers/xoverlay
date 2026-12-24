@@ -14,7 +14,7 @@ namespace Wsr.Core.Knowledge;
 /// <param name="known">Where it goes.</param>
 /// <param name="mostFuel">Litres. A lap that has used more is a mistake, see <see cref="Settings.RaceSettings.MostFuelPerLap"/>.</param>
 /// <param name="now">The version of the game that runs today, as far as anybody can tell.</param>
-internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim, float mostFuel, string now, DateTimeOffset today)
+internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim, float mostFuel, string now)
 {
     private const string Track = "track", BestLap = "best-lap";
     private static readonly string[] OfTheCar = ["lap-dry", "lap-wet", "pace", BestLap];
@@ -48,16 +48,6 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
             else if (part[^1].GameBuild.Length == 0 || GameUpdate.Between(sim, part[^1].GameBuild, now)) _shelf.Drop(BestLap);
         }
         _shelf.Keep();
-        foreach (var (run, _) in good) TeachBest(run);
-    }
-
-    /// <summary>His best lap with everything the file has of it: to drive against, on the first evening with this app.</summary>
-    private void TeachBest(RecordedRun run)
-    {
-        // Where the file does not tell the version of the game, only its age says whether the car is still the same.
-        const int daysOfOneVersion = 90;
-        if (run is { Best: { } best, Car.Path.Length: > 0 } && (run.GameBuild.Length > 0 || (today - run.At).TotalDays < daysOfOneVersion))
-            OwnLapDocument.Keep(known, OwnLapDocument.KeyOf(sim, run.Track.Key, run.Car.Path), OwnLapDocument.Pack(best) with { GameBuild = run.GameBuild });
     }
 
     /// <summary>What is driven in one go: the drives of one session, and a drive that has too few laps for itself together with the next.</summary>

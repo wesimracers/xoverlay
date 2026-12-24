@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Race;
 
 namespace Wsr.Core.Games.IRacing;
@@ -16,8 +16,7 @@ namespace Wsr.Core.Games.IRacing;
 /// </summary>
 public static class BlapFile
 {
-    private const int VersionAt = 4, DriverIdAt = 12, NameAt = 16, CarAt = 144, TrackAt = 1342, BuildAt = 1406, LapTimeAt = 1460, RowVersionAt = 1464, SectorCountAt = 1468, SectorsAt = 1472, SectorBytes = 32, RowBytes = 28;
-    private const int Version = 3;
+    private const int DriverIdAt = 12, NameAt = 16, CarAt = 144, TrackAt = 1342, BuildAt = 1406, LapTimeAt = 1460, SectorCountAt = 1468, SectorsAt = 1472, SectorBytes = 32, RowBytes = 28;
     private const int MostSectors = 64, MostRows = 60_000;
     /// <summary>Metres. The longest road there is has 25 km.</summary>
     private const float Farthest = 100_000;
@@ -31,10 +30,11 @@ public static class BlapFile
     /// <param name="file">At least the first <see cref="HeadBytes"/> bytes.</param>
     public static Head? ReadHead(ReadOnlySpan<byte> file)
     {
-        if (file.Length < HeadBytes || !file.StartsWith("BLAP"u8) || BinaryPrimitives.ReadInt32LittleEndian(file[VersionAt..]) != Version || BinaryPrimitives.ReadInt32LittleEndian(file[RowVersionAt..]) != Version) return null;
+        if (file.Length < HeadBytes || !file.StartsWith("BLAP"u8) || BinaryPrimitives.ReadInt32LittleEndian(file[4..]) != 3) return null;
         var time = BinaryPrimitives.ReadSingleLittleEndian(file[LapTimeAt..]);
+        var build = DateOnly.TryParseExact(Text(file, BuildAt, 10), "yyyy.MM.dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : (DateOnly?)null;
         var driver = BinaryPrimitives.ReadInt32LittleEndian(file[DriverIdAt..]);
-        return time is > 5 and < 3600 ? new Head(Text(file, NameAt, 64), driver, NameOf(Text(file, CarAt, 64)), NameOf(Text(file, TrackAt, 64)), GameUpdate.DayOf(Text(file, BuildAt, 10)), time) : null;
+        return time is > 5 and < 3600 ? new Head(Text(file, NameAt, 64), driver, NameOf(Text(file, CarAt, 64)), NameOf(Text(file, TrackAt, 64)), build, time) : null;
 
         // Two folders in one another, where the session text has a space.
         static string NameOf(string path) => path.Replace('\\', ' ').Trim();
@@ -42,22 +42,8 @@ public static class BlapFile
 
     public const int HeadBytes = SectorsAt;
 
-    /// <summary>With so many bytes from the beginning <see cref="LengthOf"/> always has an answer.</summary>
-    public const int SureBytes = SectorsAt + (MostSectors * SectorBytes);
-
-    /// <summary>How long the whole file must be. A shorter one is still being written, or was never finished. -1 when that cannot be told.</summary>
-    public static long LengthOf(ReadOnlySpan<byte> start)
-    {
-        var sectors = start.Length < HeadBytes ? 0 : BinaryPrimitives.ReadInt32LittleEndian(start[SectorCountAt..]);
-        if (sectors is < 1 or > MostSectors || start.Length < SectorsAt + (sectors * SectorBytes)) return -1;
-        long rows = 0;
-        for (var sector = 0; sector < sectors; sector++) rows += Math.Max(0, BinaryPrimitives.ReadInt32LittleEndian(start[(SectorsAt + (sector * SectorBytes) + 8)..]));
-        return SectorsAt + (sectors * SectorBytes) + (rows * RowBytes);
-    }
-
     /// <summary>The whole lap, null when the file is broken: then nothing of it can be trusted.</summary>
-    /// <param name="driverId">Of the driver who sits here. A lap of anybody else counts as bought.</param>
-    public static (Head Head, TargetLap Lap)? Read(ReadOnlySpan<byte> file, long driverId = 0)
+    public static (Head Head, TargetLap Lap)? Read(ReadOnlySpan<byte> file)
     {
         if (ReadHead(file) is not { } head) return null;
         var sectors = BinaryPrimitives.ReadInt32LittleEndian(file[SectorCountAt..]);
@@ -82,11 +68,11 @@ public static class BlapFile
             }
             (began, until, first) = (began + takes, to, first + count);
         }
-        return MathF.Abs(began - head.Time) < 0.05f && rows.Length == (lines[^1] + 1) * RowBytes ? (head, InSteps(rows, metres, seconds, lines, until, head, head.DriverId == driverId)) : null;
+        return MathF.Abs(began - head.Time) < 0.05f ? (head, InSteps(rows, metres, seconds, lines, until, head)) : null;
     }
 
     /// <summary>The rows of the sectors lie a little closer or farther apart: put onto one ruler.</summary>
-    private static TargetLap InSteps(ReadOnlySpan<byte> rows, List<float> metres, List<float> seconds, List<int> lines, float length, Head head, bool isOwn)
+    private static TargetLap InSteps(ReadOnlySpan<byte> rows, List<float> metres, List<float> seconds, List<int> lines, float length, Head head)
     {
         var steps = TargetLap.StepsFor(length);
         var (time, throttle, brake, gear, side, heading) = (new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new float[steps + 1], new float[steps + 1]);
@@ -107,10 +93,7 @@ public static class BlapFile
             gear[step] = engaged;
         }
         (time[0], time[^1]) = (0, head.Time);
-        return new TargetLap(length, time, throttle, brake, gear)
-        {
-            Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Side = side, Speed = SpeedOf(length / steps, time, side, heading),
-        };
+        return new TargetLap(length, time, throttle, brake, gear) { Source = TargetSource.LapFile, Driver = head.Driver, Build = head.Build, Side = side, Speed = SpeedOf(length / steps, time, side, heading) };
     }
 
     /// <summary>
