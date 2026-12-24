@@ -65,21 +65,22 @@ public sealed class EdgesSecretTests : IDisposable
     {
         var store = new SecretStore(_folder);
         store.Write("twitch", "one");
-        Hold();
+        HoldFor(600);
         store.Write("twitch", "two");
-        Hold();
+        HoldFor(80);
         var again = new SecretStore(_folder);
         Assert.Equal(("two", ""), (again.Read("twitch"), again.Problem));
     }
 
-    private void Hold()
+    /// <summary>On a thread of its own. The common ones may all be busy with other tests, and then the file would stay locked for longer than anybody waits.</summary>
+    private void HoldFor(int milliseconds)
     {
         var file = new FileStream(File, FileMode.Open, FileAccess.Read, FileShare.None);
-        _ = Task.Run(() =>
+        new Thread(() =>
         {
-            Thread.Sleep(80);
+            Thread.Sleep(milliseconds);
             file.Dispose();
-        });
+        }).Start();
     }
 
     [Fact]

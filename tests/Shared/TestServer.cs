@@ -14,6 +14,7 @@ internal sealed class TestServer : IDisposable
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Func<TestVisitor, Task> _script;
     private readonly bool _secure;
+    private volatile bool _over;
 
     public TestServer(Func<TestVisitor, Task> script, bool secure = false)
     {
@@ -27,13 +28,16 @@ internal sealed class TestServer : IDisposable
 
     private async Task AcceptAsync()
     {
-        try
+        while (!_over)
         {
-            while (true) _ = ServeAsync(await _listener.AcceptTcpClientAsync());
-        }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException)
-        {
-            // The test is over.
+            try
+            {
+                _ = ServeAsync(await _listener.AcceptTcpClientAsync());
+            }
+            catch (Exception error) when (error is SocketException or InvalidOperationException)
+            {
+                // The test is over. Or, on Windows only: a caller has left before he was let in, and the others still want to come in.
+            }
         }
     }
 
@@ -68,7 +72,11 @@ internal sealed class TestServer : IDisposable
         return X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null);
     }
 
-    public void Dispose() => _listener.Dispose();
+    public void Dispose()
+    {
+        _over = true;
+        _listener.Dispose();
+    }
 }
 
 /// <summary>One caller of a <see cref="TestServer"/>.</summary>

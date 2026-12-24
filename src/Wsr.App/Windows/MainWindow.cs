@@ -336,7 +336,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                     Draw(default);
                 }
                 return 0;
-            case User32.WM_SETCURSOR when (l & 0xFFFF) == 1:
+            // The text field asks here first and has its own pointer.
+            case User32.WM_SETCURSOR when (l & 0xFFFF) == 1 && (nint)w == Handle:
                 User32.SetCursor(User32.LoadCursor(0, _ui.Cursor switch { UiCursor.Hand => 32649, UiCursor.Text => 32513, UiCursor.Move => 32646, UiCursor.SizeColumn => 32644, _ => 32512 }));
                 return 1;
             case User32.WM_CLOSE:
@@ -358,7 +359,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _tracking = User32.TrackMouseEvent(ref track) != 0;
     }
 
-    public static bool Pressed(int key) => User32.GetAsyncKeyState(key) < 0;
+    /// <summary>As it was when the present message was sent. A quick hand may have let go since.</summary>
+    public static bool Pressed(int key) => User32.GetKeyState(key) < 0;
 
     public static UiEvent KeyEvent(UiKey key) => new(UiEventKind.Key, Key: key, Shift: Pressed(ShiftKey), Ctrl: Pressed(Control));
 

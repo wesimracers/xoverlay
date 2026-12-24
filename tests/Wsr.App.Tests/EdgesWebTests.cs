@@ -8,7 +8,7 @@ namespace Wsr.App.Tests;
 /// <summary>The app's own web client under the same tests as the stand-in of the other parts, see EdgesDotNetWebTests.</summary>
 public sealed class EdgesWebTests : WebContract
 {
-    protected override IWeb Web { get; } = new WinHttpWeb();
+    protected override IWeb Make(TimeSpan livePatience) => new WinHttpWeb { LivePatience = livePatience };
 
     [Fact]
     public async Task Two_hundred_calls_of_every_kind_leave_nothing_behind()

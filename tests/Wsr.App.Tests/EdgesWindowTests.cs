@@ -103,6 +103,35 @@ public sealed unsafe partial class EdgesWindowTests
     });
 
     [Fact]
+    public void Shift_and_Tab_go_back_even_when_Shift_was_let_go_before_the_window_got_to_it() => OnWindowThread(page =>
+    {
+        const int shift = 0x10, down = 0x80;
+        page.Open("Key");
+        // What the messages say so far. The real key is up.
+        var keys = stackalloc byte[256];
+        keys[shift] = down;
+        Assert.NotEqual(0, SetKeyboardState(keys));
+        page.Press(Tab);
+        Assert.Equal("Name", page.Typing);
+    });
+
+    [Fact]
+    public void The_pointer_over_an_open_box_is_the_one_for_text() => OnWindowThread(page =>
+    {
+        const int inside = 1, textPointer = 32513;
+        page.Open("Name");
+        User32.SendMessage(page.Window, User32.WM_MOUSELEAVE, 0, 0);
+        User32.SendMessage(page.Field, User32.WM_SETCURSOR, (nuint)page.Field, inside);
+        Assert.Equal(User32.LoadCursor(0, textPointer), GetCursor());
+    });
+
+    [LibraryImport("user32")]
+    private static partial int SetKeyboardState(byte* keys);
+
+    [LibraryImport("user32")]
+    private static partial nint GetCursor();
+
+    [Fact]
     public void While_the_page_scrolls_the_field_never_draws_outside_of_it() => OnWindowThread(page =>
     {
         var view = new Box(0, 100, 600, 100);

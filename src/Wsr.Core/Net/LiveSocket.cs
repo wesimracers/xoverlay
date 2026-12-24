@@ -5,11 +5,13 @@ namespace Wsr.Core.Net;
 public readonly record struct LivePiece(LiveMessageKind Kind, ReadOnlyMemory<byte> Data, bool Last);
 
 /// <summary>
-/// The manners of every live connection, whatever carries it: messages leave in the order of the calls, pieces are joined,
-/// a stop ends only the waiting, and hanging up is said aloud but never takes long.
+/// The manners of every live connection, whatever carries it: it is open after a moment or not at all, messages leave in
+/// the order of the calls, pieces are joined, a stop ends only the waiting, and hanging up is said aloud but never takes long.
 /// </summary>
 public abstract class LiveSocket : ILiveSocket
 {
+    /// <summary>For one try to open it. Two of them are over before the 15 seconds of the chat services are.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(7);
     private const int MostBytes = 64 << 20;
     private static readonly TimeSpan Farewell = TimeSpan.FromSeconds(1);
     private readonly Lock _order = new();
@@ -21,6 +23,19 @@ public abstract class LiveSocket : ILiveSocket
 
     public int CloseCode { get; protected set; }
     public string CloseReason { get; protected set; } = "";
+
+    /// <summary>A try that gets no answer is repeated once, because its connection may have been dead from the start: after the PC slept, or when the first packets were lost.</summary>
+    public static async Task<ILiveSocket> OpenAsync(Func<Task<ILiveSocket>> attempt)
+    {
+        try
+        {
+            return await attempt().ConfigureAwait(false);
+        }
+        catch (WebFault fault) when (fault.Kind == WebFaultKind.Timeout)
+        {
+            return await attempt().ConfigureAwait(false);
+        }
+    }
 
     /// <summary>Sends one whole message. Never called again before the last call has ended.</summary>
     protected abstract Task SendNowAsync(ReadOnlyMemory<byte> data, bool binary);

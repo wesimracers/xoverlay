@@ -11,7 +11,9 @@ public abstract class WebContract : IDisposable
     private const string Chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", Plain = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
     private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(30));
 
-    protected abstract IWeb Web { get; }
+    protected IWeb Web => field ??= Make(LiveSocket.Patience);
+
+    protected abstract IWeb Make(TimeSpan livePatience);
 
     /// <summary>Ends a test that hangs.</summary>
     protected CancellationToken Limit => _limit.Token;
@@ -327,6 +329,28 @@ public abstract class WebContract : IDisposable
         using var server = new TestServer(visitor => visitor.WriteAsync("HTTP/1.1 401 No\r\nContent-Length: 2\r\nConnection: close\r\n\r\nno"));
         var fault = await Fault(WebFaultKind.Refused, () => Web.ConnectAsync(server.Address("ws"), [], Limit));
         Assert.Equal(401, fault.Status);
+    }
+
+    [Fact]
+    public async Task A_live_connection_nobody_answers_is_tried_once_more_and_then_given_up()
+    {
+        int late = 0, never = 0;
+        var web = Make(TimeSpan.FromMilliseconds(500));
+        using var end = web as IDisposable;
+        using var second = new TestServer(visitor => Interlocked.Increment(ref late) == 2 ? Echo(visitor) : visitor.UntilGoneAsync());
+        using var silent = new TestServer(visitor =>
+        {
+            Interlocked.Increment(ref never);
+            return visitor.UntilGoneAsync();
+        });
+        var fault = Fault(WebFaultKind.Timeout, () => web.ConnectAsync(silent.Address("ws"), [], Limit));
+        await using (var live = await web.ConnectAsync(second.Address("ws"), [], Limit))
+        {
+            await live.SendAsync("at last"u8.ToArray(), binary: false, Limit);
+            Assert.Equal("at last", Encoding.UTF8.GetString((await live.ReceiveAsync(Limit)).Data.Span));
+        }
+        await fault;
+        Assert.Equal((2, 2), (late, never));
     }
 
     [Fact]

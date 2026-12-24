@@ -40,17 +40,18 @@ public static class SafeFile
         return null;
     }
 
-    /// <summary>Tries again for half a second. A virus scanner, a backup or the app of another Windows user may have the file open for a moment.</summary>
+    /// <summary>Tries again for two seconds. A virus scanner, a backup or the app of another Windows user may have the file open just now.</summary>
     public static void Patiently(Action work)
     {
-        for (var tries = 10; ; tries--)
+        const int patienceMs = 2000;
+        for (var started = Environment.TickCount64; ;)
         {
             try
             {
                 work();
                 return;
             }
-            catch (Exception error) when (tries > 1 && error is IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException && Environment.TickCount64 - started < patienceMs)
             {
                 Thread.Sleep(50);
             }
