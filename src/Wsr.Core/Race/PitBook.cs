@@ -171,11 +171,9 @@ public sealed partial class PitBook : RaceModule
     private void Miss(CarPits pits, ref Watch watch, int stops)
     {
         // Who has gone while nobody looked may have stopped before.
-        if (Race.Session.Away > LongAway && _started && (stops < 0 || stops != pits.Count))
-        {
-            LoseTrack(pits, ref watch);
-            pits.Count = stops;
-        }
+        var isUnsure = Race.Session.Away > LongAway && _started && (stops < 0 || stops != pits.Count);
+        if (isUnsure) LoseTrack(pits, ref watch);
+        if (isUnsure || stops >= 0) pits.Count = stops;
         if (!(Frame.SessionTime - watch.SeenAt > Blink)) return;
         pits.InLane = pits.Standing = pits.Unsure = false;
         pits.Still = 0;
