@@ -13,8 +13,8 @@ namespace Wsr.Core.Overlays;
 public sealed class StandingsOverlay : Overlay
 {
     private const int MostClasses = 16;
-    /// <summary>Rows in the garage: they fit on every monitor at the normal text size.</summary>
-    private const int MostRows = 42;
+    /// <summary>Rows in the garage: at the normal text size they leave the lower corner of a monitor to the tyres.</summary>
+    private const int MostRows = 38;
     /// <summary>Of a class that does not fit as a whole at least these many cars are shown.</summary>
     private const int FewestRows = 3;
     /// <summary>Seconds. LMU sends the energy of a rival five times a second: older than Fresh is grey. Who has won or lost a place has a small arrow for as long as News.</summary>

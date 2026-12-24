@@ -60,6 +60,34 @@ internal static class TableSheet
         return 0;
     }
 
+    /// <summary>All overlays that are on from the start, and all tables, at their places over a road.</summary>
+    public static int Screen(string output, int width, int height, float pixels, string garage)
+    {
+        var context = Tell(Play(DemoScript.Busy with { Player = 45 }, 1622));
+        context.Garage = garage == "on";
+        var (fonts, screen) = (new FontSet([new BuiltInFonts()], BuiltInFonts.Family), new DisplayList());
+        screen.Begin(width, height, Rgba.Black);
+        Wsr.Core.Ui.Preview.Scenery(screen, new Box(0, 0, width, height));
+        var order = 0;
+        foreach (var overlay in AllOverlays.Create())
+        {
+            var settings = new OverlaySettings();
+            Placement.PlaceNew(overlay.Spec.Id, settings, new Box(0, 0, width, height), order++);
+            if ((!overlay.Spec.OnByDefault && !Tables.Contains(overlay.Spec.Id)) || (context.Garage && !overlay.Spec.InGarageByDefault)) continue;
+            var style = new OverlayStyle(overlay.Spec, settings, new LookSettings(), context.Race.Info, fonts, pixels);
+            var (wide, high) = overlay.Measure(context, style);
+            var list = new DisplayList();
+            list.Begin(wide, high, style.Background);
+            overlay.Compose(context, style, list);
+            var place = Placement.Resolve(settings, new Box(0, 0, width, height), wide, high);
+            screen.Include(list, place.X, place.Y);
+        }
+        using var surface = new Surface(width, height);
+        Painter.PaintAll(surface, screen, fonts);
+        Png.Save(output, surface);
+        return 0;
+    }
+
     /// <summary>The same pictures from a recorded race, at some session times. For our own machines only: such a race is full of other people's names.</summary>
     /// <param name="race">Files of one race, joined with "+".</param>
     public static int Replay(string folder, string race, string moments, float scale)

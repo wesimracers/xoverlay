@@ -16,7 +16,7 @@ public sealed class WeatherOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "weather", Title = "Weather", Purpose = "What does the track do, and is it time for other tyres?", Rate = 1, OnByDefault = true,
+        Id = "weather", Title = "Weather", Purpose = "What does the track do, and is it time for other tyres?", Rate = 1, OnByDefault = true, InGarageByDefault = true,
         Columns =
         [
             new("air", "AIR", "Air temperature", 3.8f, Align: TextAlign.Left),
