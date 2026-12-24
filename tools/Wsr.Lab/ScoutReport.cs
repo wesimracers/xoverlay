@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization.Metadata;
+using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -16,28 +16,40 @@ internal static class ScoutReport
     private const double Warm = 800, Patience = 120;
     private const int Starts = 100;
 
-    /// <summary>The files of one race are joined with a plus.</summary>
+    /// <summary>Recordings, the files of one race joined with a plus; or "dry", "busy", "rain" for a simulated race in which passes cost 0.5 s at four places and something happens off the track at two.</summary>
     public static int Run(string[] races)
     {
-        var done = new List<(string Name, RaceState Race, Tape Tape)>();
-        foreach (var files in races)
+        var done = new List<(RaceState Race, Tape Tape)>();
+        foreach (var race in races) done.Add(Report(race switch
         {
-            var tape = Tape.Read(files.Split('+'));
-            var name = $"{tape.Info.Track.Name}, {(tape.Times[^1] - tape.Times[0]) / 60:F0} minutes";
-            Console.WriteLine($"== {name}, {tape.Times.Count} readings, normally {tape.OnTrack} cars on track");
-            var race = new RaceState(new Shelf());
-            var laps = new LapWatch(tape.Info);
-            Alarms(tape, race, laps);
-            foreach (var longer in new[] { 0.08f, 0.10f, 0.15f }) Planted(tape, longer);
-            Traps(tape);
-            Prices(race, tape);
-            laps.Print();
-            done.Add((name, race, tape));
-        }
+            "dry" => Tape.Of(Planted(DemoScript.Dry)),
+            "busy" => Tape.Of(Planted(DemoScript.Busy)),
+            "rain" => Tape.Of(Planted(DemoScript.RainBegins)),
+            _ => Tape.Read(race.Split('+')),
+        }));
         for (var i = 0; i < done.Count; i++)
             for (var j = i + 1; j < done.Count; j++)
                 if (done[i].Tape.Info.Track.Key == done[j].Tape.Info.Track.Key) Compare(done[i].Race, done[j].Race, done[i].Tape);
         return 0;
+
+        static DemoScript Planted(DemoScript script) => script with
+        {
+            PassCost = [.. Enumerable.Range(0, TrafficPrices.Places).Select(place => place is 2 or 7 or 12 or 16 ? 0.5f : 0.05f)],
+            Plants = [new(PlantKind.OffTrack, 0, 9999, -1, 0.34f, Strength: 0.05f), new(PlantKind.OffTrack, 0, 9999, -1, 0.88f, Strength: 0.05f)],
+        };
+    }
+
+    private static (RaceState, Tape) Report(Tape tape)
+    {
+        Console.WriteLine($"== {tape.Info.Track.Name}, {(tape.Times[^1] - tape.Times[0]) / 60:F0} minutes, {tape.Times.Count} readings, normally {tape.OnTrack} cars on track");
+        var race = new RaceState(NoKnowledge.Instance);
+        var laps = new LapWatch(tape.Info);
+        Alarms(tape, race, laps);
+        foreach (var longer in new[] { 0.08f, 0.10f, 0.15f }) Planted(tape, longer);
+        Traps(tape);
+        Prices(race, tape);
+        laps.Print();
+        return (race, tape);
     }
 
     /// <summary>The whole race as it was.</summary>
@@ -202,15 +214,5 @@ internal static class ScoutReport
         private static float Middle(IEnumerable<float> values) => values.Order().ToList() is var sorted ? sorted[sorted.Count / 2] : float.NaN;
 
         private static float Spread(IEnumerable<float> values) => values.ToList() is var all && Middle(all) is var middle ? 1.4826f * Middle(all.Select(value => MathF.Abs(value - middle))) : float.NaN;
-    }
-
-    /// <summary>Knowledge that lives as long as the report.</summary>
-    private sealed class Shelf : IKnowledge
-    {
-        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _documents = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.GetValueOrDefault(key) as T;
-
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = document;
     }
 }

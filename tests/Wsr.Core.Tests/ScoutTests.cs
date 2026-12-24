@@ -14,11 +14,11 @@ public sealed class ScoutTests
     private static readonly DemoScript Few = DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 5)], Player = 4 };
 
     /// <summary>A race on its way: the state sees every frame, <paramref name="spoil"/> may change it before.</summary>
-    private static RaceState Play(DemoScript script, double until, double step = 0.5, Action<RaceState, RaceSimulator, Frame>? each = null, Action<RaceSimulator, Frame>? spoil = null, IKnowledge? knowledge = null, string build = Now, string track = "demo-park")
+    private static RaceState Play(DemoScript script, double until, double step = 0.5, Action<RaceState, RaceSimulator, Frame>? each = null, Action<RaceSimulator, Frame>? spoil = null, IKnowledge? knowledge = null, string build = Now, string track = "demo-park", string session = "")
     {
         var race = new RaceState(knowledge ?? NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
-        var info = simulator.Info with { GameBuild = build, Track = simulator.Info.Track with { Key = track } };
+        var info = simulator.Info with { GameBuild = build, EventKey = session, Track = simulator.Info.Track with { Key = track } };
         simulator.RunUntil(until, step, new Frame(), frame =>
         {
             spoil?.Invoke(simulator, frame);
@@ -291,6 +291,19 @@ public sealed class ScoutTests
         // In the next race everybody is somebody else, and both together make the place worse.
         var twice = Play(dry with { Seed = 77 }, 500, knowledge: shelf);
         Assert.True(twice.Field.Traps[0].Moments > first.Moments && twice.Field.Traps[0].Cars > first.Cars);
+    }
+
+    [Fact]
+    public void An_app_that_starts_again_in_the_middle_of_a_race_learns_nothing_twice()
+    {
+        var shelf = new Shelf();
+        var script = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)] };
+        var first = Play(script, 400, knowledge: shelf, session: "iracing-1-2");
+        first.Keep();
+        // The new start plays the recording of the same race again.
+        var again = Play(script, 400, knowledge: shelf, session: "iracing-1-2");
+        Assert.Equal(first.Field.Traps.ToArray(), again.Field.Traps.ToArray());
+        Assert.True(Play(script, 400, knowledge: shelf, session: "iracing-1-3").Field.Traps[0].Moments == 2 * first.Field.Traps[0].Moments);
     }
 
     [Fact]

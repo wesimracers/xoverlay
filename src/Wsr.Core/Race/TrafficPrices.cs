@@ -9,7 +9,7 @@ internal sealed record PriceRow(string Mine, string Other, bool Wet, int[] Passe
 
 internal sealed record PriceDocument(int Passes, PriceRow[] Rows) : KnowledgeDocument;
 
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(PriceDocument))]
 internal sealed partial class PriceJson : JsonSerializerContext;
 
