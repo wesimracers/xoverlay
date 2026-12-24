@@ -243,6 +243,26 @@ public sealed class CockpitNowTests
         Assert.Equal(NowKind.None, Now(stage).Kind);
     }
 
+    /// <summary>Six laps long any lap is as good as the other: that is news once, not ten minutes.</summary>
+    [Fact]
+    public void The_stop_window_is_told_when_it_opens()
+    {
+        var (stage, lit) = (Running(), 0);
+        var lap = stage.Frame.PlayerCar.Lap;
+        Window(stage.Race.Strategy, (lap + 1, lap + 4));
+        stage.Run(60 * 6, () =>
+        {
+            if (Now(stage).Kind != NowKind.StopWindow) return;
+            lit++;
+            Assert.Equal((lap + 1, lap + 4f), (Now(stage).Before, Now(stage).Value));
+            Assert.Equal(lap + 1, stage.Frame.PlayerCar.Lap);
+        });
+        Assert.InRange(lit * stage.Step, 19, 21);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Window")]
+    private static extern void Window(StrategyDesk desk, (int, int) window);
+
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Plan")]
     private static extern void Plan(StrategyDesk desk, StopOption? plan);
 
