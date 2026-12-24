@@ -77,7 +77,7 @@ internal static class UiSheet
         ui.End();
     }
 
-    private sealed class Host : IUiHost
+    internal sealed class Host : IUiHost
     {
         public double Clock => 0;
         public string ReadClipboard() => "";
