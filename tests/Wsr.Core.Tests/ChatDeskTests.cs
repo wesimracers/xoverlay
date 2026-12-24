@@ -896,6 +896,23 @@ public sealed class ChatDeskTests : IDisposable
         await _time.Until(() => _time.Running == 0, step: 0);
     }
 
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\u200B\n")]
+    public async Task A_space_typed_by_mistake_does_not_throw_a_stored_key_away(string typed)
+    {
+        _secrets.Write("discord", "token");
+        _desk.Keep("discord", typed);
+        await _desk.DoneAsync();
+        Assert.Equal("token", _secrets.Read("discord"));
+        _desk.Keep("discord", " new\n");
+        await _desk.DoneAsync();
+        Assert.Equal("new", _secrets.Read("discord"));
+        _desk.Keep("discord", "");
+        await _desk.DoneAsync();
+        Assert.Null(_secrets.Read("discord"));
+    }
+
     [Fact]
     public async Task Signing_in_does_not_make_the_used_units_of_the_same_project_forgotten()
     {
