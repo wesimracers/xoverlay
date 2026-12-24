@@ -65,6 +65,18 @@ public sealed unsafe partial class EdgesWindowTests
     });
 
     [Fact]
+    public void Whoever_pastes_a_key_and_presses_Enter_at_once_still_gets_the_offer_to_clear_the_clipboard() => OnWindowThread(page =>
+    {
+        page.Open("Key");
+        WindowsDesktop.WriteClipboard(page.Window, "sk-proj-0123456789abcdef");
+        User32.SendMessage(page.Field, User32.WM_PASTE, 0, 0);
+        page.Press(Enter);
+        Assert.StartsWith("Key saved. ", page.Message, StringComparison.Ordinal);
+        page.Click("Clear it");
+        Assert.Equal("", WindowsDesktop.ReadClipboard(page.Window));
+    });
+
+    [Fact]
     public void Something_copied_after_the_key_is_not_cleared_with_it() => OnWindowThread(page =>
     {
         page.Open("Key");
@@ -211,7 +223,7 @@ public sealed unsafe partial class EdgesWindowTests
             Typing = "";
             ui.TextBox("Name", ref Name, most: 20);
             if (ui.Focused == ui.Id("Name")) Typing = "Name";
-            ui.TextBox("Key", ref Key, secret: true);
+            if (ui.TextBox("Key", ref Key, secret: true)) ui.Toast("Key saved.");
             if (ui.Focused == ui.Id("Key")) Typing = "Key";
         }
 

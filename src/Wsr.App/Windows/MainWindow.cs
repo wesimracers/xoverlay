@@ -29,6 +29,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private Dib? _picture;
     private TextEditor? _editor;
     private EditBox? _wanted;
+    /// <summary>The offer to take a pasted key out of the clipboard, as long as it is on the screen.</summary>
+    private (string Text, uint Copied)? _offer;
     private bool _tracking, _drawing, _hiddenFromRecordings;
     private string _said = "";
 
@@ -131,6 +133,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 _wanted = null;
                 _shell.Draw(_ui, _app, _now, sheet.Surface.Width, sheet.Surface.Height, happened);
                 happened = default;
+                KeepOffer();
                 // A page may have shown a dialog, and meanwhile the window got another size.
                 if (!_ui.Again && sheet == _picture) break;
             }
@@ -198,17 +201,28 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private void Pasted(string text, bool tooLong)
     {
         if (tooLong) _ui.Toast($"That is too long. This box takes {_wanted?.Most} letters.");
-        else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text)))
-        {
-            var copied = User32.GetClipboardSequenceNumber();
-            _ui.Toast("Your key is still in the clipboard, where every program can read it.", "Clear it", () => ClearClipboard(copied));
-        }
+        else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text))) OfferToClear("Your key is still in the clipboard, where every program can read it.", User32.GetClipboardSequenceNumber());
         Draw(default);
+    }
+
+    private void OfferToClear(string text, uint copied)
+    {
+        _offer = (text, copied);
+        _ui.Toast(text, "Clear it", () => ClearClipboard(copied));
+    }
+
+    /// <summary>Most people paste and press Enter at once. Then the page says that the key is saved, and the offer goes on behind that.</summary>
+    private void KeepOffer()
+    {
+        if (_offer is not { } offer || _ui.Message == offer.Text) return;
+        _offer = null;
+        if (_ui.Message.Length > 0 && User32.GetClipboardSequenceNumber() == offer.Copied) OfferToClear($"{_ui.Message} The key is still in the clipboard.", offer.Copied);
     }
 
     /// <summary>Only when nothing else was copied since.</summary>
     private void ClearClipboard(uint copied)
     {
+        _offer = null;
         if (User32.GetClipboardSequenceNumber() == copied && !WindowsDesktop.WriteClipboard(Handle, "")) _ui.Toast("Another program is using the clipboard.", "Try again", () => ClearClipboard(copied));
         else _ui.Toast(WindowsDesktop.KeepsClipboardHistory ? "Your key is gone from the clipboard. Windows + V still lists it, please delete it there too." : "Your key is gone from the clipboard.");
     }
