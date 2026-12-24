@@ -7,6 +7,15 @@ namespace Wsr.Core.Tests;
 
 public sealed class ViewsPlaceTests
 {
+    /// <summary>When parts are joined, both sides of that list stay, and a line can come twice.</summary>
+    [Fact]
+    public void Every_overlay_is_there_once()
+    {
+        var ids = AllOverlays.Create().Select(overlay => overlay.Spec.Id).ToArray();
+        Assert.Equal(ids.Distinct(), ids);
+        Assert.All(new[] { "strategy", "map", "engineer" }, id => Assert.Contains(id, ids));
+    }
+
     /// <summary>Whoever switches everything on at once sees everything, on every usual screen and at a usual distance.</summary>
     [Fact]
     public void No_overlay_covers_another_one_where_they_start()
