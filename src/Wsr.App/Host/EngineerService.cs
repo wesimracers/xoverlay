@@ -55,13 +55,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
             if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
             // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
-            (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing)];
-            foreach (var (choice, missing) in all)
+            foreach (var (choice, missing) in new[] { (engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing) })
                 if (choice.Provider.Length > 0 && missing.Length > 0) return Attention(missing);
-            var speaks = parts.Mouth.Part switch
-            {
-                null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}",
-            };
+            var speaks = parts.Mouth.Part switch { null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}" };
             var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
             var spent = _costs.Session.Usd;
             return new ServiceState(ServiceHealth.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
@@ -118,16 +114,14 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
         var engineer = settings.Engineer;
         _knowsWindowsVoices = _knowsWindowsVoices || _windows.Voices.Count > 0;
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
-        var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
-            engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
-            engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
+        var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model, engineer.QuickBrain.Provider, engineer.QuickBrain.Model,
+            engineer.DeepBrain.Provider, engineer.DeepBrain.Model, engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
             settings.SetupLab.BoughtSetupsAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
         if (_shift is null || choices != _choices)
         {
             _choices = choices;
             var parts = _parts = _services.Make(engineer);
-            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Shelf);
-            var setup = new RadioSetup(parts, _windows, engineer, rules);
+            var setup = new RadioSetup(parts, _windows, engineer, new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Shelf));
             if (_shift is { } running) running.Use(setup);
             else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
         }
@@ -154,8 +148,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
     // ---- the settings page ----
 
     public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
-        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Voice.Part is not (null or CascadeVoice) ? parts.Voice.Part.Provider : parts.Ears.Part?.Provider),
-            NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
+        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Voice.Part is not (null or CascadeVoice) ? parts.Voice.Part.Provider : parts.Ears.Part?.Provider), NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
 
     public IReadOnlyList<(string Id, string Title)> Voices
     {

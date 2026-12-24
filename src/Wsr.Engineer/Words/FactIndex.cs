@@ -66,7 +66,8 @@ internal sealed class FactIndex
         foreach (var name in _names.Keys) foreach (var cars in _numbers.Values) if ((cars & _names[name]) != 0) _names[name] |= cars;
         // Two classes may use the same number.
         foreach (var cars in _numbers.Values)
-            foreach (var car in Each(cars)) _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
+            foreach (var car in Each(cars))
+                _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
         NameWorstTyre();
         HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));

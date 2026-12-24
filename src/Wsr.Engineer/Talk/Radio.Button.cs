@@ -186,9 +186,8 @@ public sealed partial class Radio
 
     private Link OpenLine(ILiveVoice voice, IReadOnlyList<string> names)
     {
-        var (settings, parts) = (_setup.Settings, _setup.Parts);
-        IReadOnlyList<string> words = [.. names, .. Hearing.RacingWords(_language)];
-        var line = _link = new Link(voice, new LiveVoiceRequest(parts.Voice.Model, parts.VoiceName, settings.Language, Rules.OfTheVoice(settings.Character), _story.ForVoice(), words));
+        var settings = _setup.Settings;
+        var line = _link = new Link(voice, new LiveVoiceRequest(_setup.Parts.Voice.Model, _setup.Parts.VoiceName, settings.Language, Rules.OfTheVoice(settings.Character), _story.ForVoice(), [.. names, .. Hearing.RacingWords(_language)]));
         Go(async () =>
         {
             var why = await line.Open(news => Happened(line, news));

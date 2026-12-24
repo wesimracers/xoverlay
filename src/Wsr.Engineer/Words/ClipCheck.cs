@@ -51,8 +51,7 @@ public static class ClipCheck
 
     private static string Digits(FoundNumber number) => string.Concat(number.Digits.Where(char.IsAsciiDigit)).TrimEnd('0');
 
-    /// <summary>A row of numbers that means nothing as a whole has only its digits.</summary>
-    private static string Name(FoundNumber number) => number.Meanings is [var first, ..] ? first.Value.ToString("0.###") : number.Digits;
+    private static string Name(FoundNumber number) => number.Meanings[0].Value.ToString("0.###");
 
     /// <summary>Words to change, add or leave out to get from one sentence to the other; a letter more or less is the same word.</summary>
     private static int Distance(List<string> line, List<string> heard)

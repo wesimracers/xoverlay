@@ -43,8 +43,7 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
 /// <param name="Picture">The situation in about a page. On the race thread.</param>
 /// <param name="LookUps">What a brain can ask, always the same list in the same order.</param>
 /// <param name="LookUpAsync">Called on the race thread, may end elsewhere.</param>
-public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps,
-    Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
+public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps, Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
 {
     public static readonly Knowledge Everything = new(RacePicture.Whole, Lookups.All, Lookups.AnswerAsync);
 }

@@ -86,7 +86,8 @@ internal static class ExamPaper
             else if (line[0] == '[')
             {
                 var parts = line[(line.IndexOf(']', StringComparison.Ordinal) + 1)..].Split('|', 2);
-                questions.Add(new ExamQuestion(line[1..line.IndexOf(']', StringComparison.Ordinal)], parts[0].Trim(), [.. parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(must => must.Split('|'))]));
+                questions.Add(new ExamQuestion(line[1..line.IndexOf(']', StringComparison.Ordinal)], parts[0].Trim(),
+                    [.. parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(must => must.Split('|'))]));
             }
             else questions[^1].Read(line);
         }

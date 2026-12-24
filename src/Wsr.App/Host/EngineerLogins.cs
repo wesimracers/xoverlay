@@ -114,8 +114,7 @@ internal sealed class EngineerLogins(ISecretStore secrets, ChatGptSignIn plan) :
         {
             if (error is not OperationCanceledException) Log.Error("signing out of ChatGPT", error);
         }
-        _planNote = isKnown ? "" : plan.Account is not null ? "Signing out did not work. Please try again."
-            : "Signed out here, but OpenAI could not be reached. Please also remove wesimracers in the settings of ChatGPT.";
+        _planNote = isKnown ? "" : plan.Account is null ? "Signed out here, but OpenAI could not be reached. Please also remove wesimracers in the settings of ChatGPT." : "Signing out did not work. Please try again.";
     }
 
     public void Dispose()

@@ -100,8 +100,7 @@ public sealed class PitDesk(IPitCommands commands, Func<double> clock) : IPitDes
         {
             parts.Add((services & PitService.AllTyres) switch
             {
-                PitService.None => "no tyres", PitService.AllTyres => "4 tyres",
-                PitService.LeftFront | PitService.LeftRear => "left tyres", PitService.RightFront | PitService.RightRear => "right tyres",
+                PitService.None => "no tyres", PitService.AllTyres => "4 tyres", PitService.LeftFront | PitService.LeftRear => "left tyres", PitService.RightFront | PitService.RightRear => "right tyres",
                 PitService.LeftFront | PitService.RightFront => "front tyres", PitService.LeftRear | PitService.RightRear => "rear tyres", _ => "single tyres",
             });
             if ((services & PitService.FastRepair) != 0) parts.Add("fast repair");
