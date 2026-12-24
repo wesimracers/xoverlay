@@ -152,7 +152,7 @@ public sealed class SetupPageTests
     [Fact]
     public void What_the_app_keeps_after_a_drive_is_chosen_here()
     {
-        var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("A summary of every session");
+        var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("The numbers of every session");
         Assert.Equal((RecordWhen.Never, false), (window.Settings.SetupLab.Telemetry, window.Settings.SetupLab.Summaries));
         Assert.True(window.Undo().Settings.SetupLab.Summaries);
         Assert.Equal(RecordWhen.TestingAndPractice, window.Undo().Settings.SetupLab.Telemetry);

@@ -1,4 +1,3 @@
 set -o pipefail
 mkdir -p out
-export WSR_EVENINGS=200
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Whatever_a_driver' 2>&1 | grep -v '^\s*at \|^$\|xUnit.net' | cut -c1-500
+for e in 1407 1617 1605; do EVENINGS=$e-$e dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'BAD\|error' | cut -c1-1300 | head -60; done
