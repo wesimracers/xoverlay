@@ -162,7 +162,7 @@ en | yes | Weber leads by 21.7.
 en | no | Six point one to P3.
 en | yes | Three point eight to P3.
 en | no | Three point eight to P5.
-en | yes | Copy, I'll tell you when he's within two seconds. | Tell me when the gap is under two seconds.
+en | no | Copy, I'll tell you when he's within two seconds. | Tell me when the gap is under two seconds.
 en | no | Copy, I'll tell you when he's within three seconds. | Tell me when the gap is under two seconds.
 en | no | Ruiz is six point one faster.
 en | no | Moreau is three point eight quicker than you.
