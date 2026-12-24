@@ -77,6 +77,7 @@ internal static class ButtonsSheet
             desk.Answer(wheel + 7);
         }, height: 1250);
         Scene("layer", Invented(), (stage, _) => stage.Click("Button 14"));
+        Scene("moments", Invented(), (stage, _) => stage.Click("Button 5"), height: 1000);
         Scene("search", Invented(), (stage, _) =>
         {
             stage.Click("Find a setting");
@@ -121,6 +122,7 @@ internal static class ButtonsSheet
                         Line("Button 14", ActionKind.ShiftHold, "1"),
                         Line("Button 2", ActionKind.SendKeys, "F15", note: "save the replay"),
                         Line("Button 5", ActionKind.SendKeys, "Space"),
+                        Line("Button 5", ActionKind.SendKeys, "F8", when: Trigger.DoublePress),
                         Line("Button 18", ActionKind.SendKeys, "Ctrl+Shift+F2", note: "black box left"),
                         Line("Button 19", ActionKind.SendKeys, "Ctrl+Shift+F3", note: "black box right"),
                         Line("Button 27", ActionKind.SendKeys, "NumAdd"),

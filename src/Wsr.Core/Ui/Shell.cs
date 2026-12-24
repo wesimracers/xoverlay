@@ -98,7 +98,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         var foot = new Box(0, ui.List.Height - ui.Px(44), ui.Px(212), ui.Px(44));
         var color = status.Problem.Length > 0 ? UiTheme.Warn : status.Connected ? UiTheme.Good : UiTheme.Off;
         ui.List.Fill(new Box(foot.X + ui.Px(20), foot.Y + ui.Px(18), ui.Px(8), ui.Px(8)), color, ui.Px(4));
-        ui.List.Text(new Box(foot.X + ui.Px(38), foot.Y, foot.Width - ui.Px(44), foot.Height), status.Connected ? status.Game : "No game running", ui.Small, UiTheme.Soft);
+        ui.List.Text(new Box(foot.X + ui.Px(38), foot.Y, foot.Width - ui.Px(44), foot.Height), status.Connected ? status.Game : status.Game.Length > 0 ? $"{status.Game}, no session" : "No game running", ui.Small, UiTheme.Soft);
     }
 
     private void DrawResults(Ui ui, IAppModel app)

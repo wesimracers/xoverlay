@@ -123,6 +123,25 @@ public sealed class ButtonsPageTests
     }
 
     [Fact]
+    public void Who_has_no_long_press_does_not_see_its_time_and_the_third_job_is_two_quick_presses()
+    {
+        Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20"));
+        Assert.DoesNotContain("Long press", Drawn().Texts);
+        foreach (var _ in (int[])[1, 2])
+        {
+            _stage.Click("Button 8");
+            _stage.Click("Give this button one more job");
+            _stage.Click("Take a free one");
+            _stage.Click("Add");
+            Assert.Contains("Long press", Drawn().Texts);
+        }
+        Assert.Equal([Trigger.Press, Trigger.LongPress, Trigger.DoublePress], Buttons.Profiles[0].Mappings.Select(line => line.When));
+        Assert.Contains("pressed twice", _stage.Texts);
+        _stage.Click("Button 8");
+        Assert.True(Drawn().Shows("Comes a quarter of a second later"));
+    }
+
+    [Fact]
     public void Second_jobs_appear_under_the_button_that_brings_them()
     {
         Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20"));

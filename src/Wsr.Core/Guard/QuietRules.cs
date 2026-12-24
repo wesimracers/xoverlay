@@ -8,7 +8,8 @@ namespace Wsr.Core.Guard;
 /// <param name="OverGame">It covers a part of the game's monitor.</param>
 /// <param name="Overlay">Clicks go through it or it never takes the keyboard: somebody else's overlay.</param>
 /// <param name="SinceUserActed">Seconds since the user last touched mouse or keyboard. Keys that our own button mapping sends do not count.</param>
-public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed);
+/// <param name="AskedFor">A button of the driver has started this program, or anything a moment ago.</param>
+public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed, bool AskedFor = false);
 
 public enum QuietAction : byte { LeaveAlone, MoveAway, Hide }
 
@@ -48,7 +49,7 @@ public static class QuietRules
     public static QuietDecision For(in StrangerWindow window, ShieldSettings settings, bool otherMonitor)
     {
         if (!settings.On || window.Program.Length == 0 || window.Overlay) return QuietDecision.Nothing;
-        if (window.SinceUserActed < settings.OwnActionGrace) return QuietDecision.Nothing;
+        if (window.AskedFor || window.SinceUserActed < settings.OwnActionGrace) return QuietDecision.Nothing;
         if (Untouchable.Contains(window.Program) || Launchers.Contains(window.Program) || ShellClasses.Contains(window.Class) || IsGame(window.Program, settings)) return QuietDecision.Nothing;
         if (!settings.BlockAll && Allowed(window, settings)) return QuietDecision.Nothing;
         var disturbs = window.CameToFront || window.OverGame;
