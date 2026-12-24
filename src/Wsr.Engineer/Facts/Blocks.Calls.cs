@@ -276,14 +276,21 @@ internal sealed partial class Blocks
 
     private void StopFor(string call)
     {
-        Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
-        // Whoever cannot do another lap after this one comes in, whatever the plan says.
-        var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);
         var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        const float littleLater = 0.05f; // the laps to go may be up to a second old
-        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
+        var left = isEnergy ? energy.LapsLeft : fuel.LapsLeft;
+        if (call == "box.empty")
+        {
+            // What it rests on, for "prove it".
+            Sheet.Block(isEnergy ? "energy" : "fuel");
+            Put("left", left, FactKind.Laps, 1);
+        }
+        Stop();
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        // Whoever cannot do another lap after this one comes in, whatever the plan says. The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
+        var rest = 1 - Mine.LapFraction;
+        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 
