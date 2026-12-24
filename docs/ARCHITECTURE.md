@@ -94,12 +94,6 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 ## Before a race
 
 `DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
-The page "Before the race" shows that line large. Below it stands what the app still has to learn about the car on this track (`Knowledge/Readiness`): it asks only for laps that a module really learns from, or a line would never be ticked.
-
-## After a race
-
-`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. A place is the one at the flag: LMU and rFactor 2 move everybody up when somebody goes home. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
-A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms, a job on the worker from 50 ms, or a tenth of a processor core for all of us together when we usually need less than half of that: then we say that we were busy.
 
 ## Overlays
 
@@ -110,6 +104,14 @@ A hitch of the game is noted together with what this app did in that second. A s
 - The size never changes while driving. Windows are created once and stay.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
+
+## Settings pages
+
+- One way for one thing: `RowButton` and `RowRemove` for a row with a button or a bin, `Chips` for several answers, `PageSwitch` for a page that can be switched off, `WhenRows` for "when it comes by itself".
+- What can be taken back happens at once and offers "Undo". Red, and asked a second time, is only what is lost for good.
+- Everything works with the keyboard alone. Things of one kind are one stop for Tab and have the arrow keys inside (`OneStop`), and what is scrolled away stays reachable.
+- Two controls with the same name in one place would be one control: give each part a `Scope`.
+- A new page also goes into `WholeApp` of the tests. They walk through it in every size and with the keyboard, and `wsr-lab pages` takes its picture.
 
 ## The engineer
 

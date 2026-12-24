@@ -1,6 +1,7 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup.Cars;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -77,7 +78,7 @@ public sealed class RacePage : Page
         }
         foreach (var (car, rpm) in race.RedlineByCar.Where(entry => entry.Key != mine).ToArray())
         {
-            if (!ui.Row(car, $"Shifts at {rpm} rpm.", 32, out var place) || !ui.IconAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Remove " + car, Shapes.Trash)) continue;
+            if (!ui.RowRemove(app.Service<CarLibrary>().Find(car)?.Name ?? car, $"Shifts at {rpm} rpm.")) continue;
             race.RedlineByCar.Remove(car);
             changed = true;
         }
