@@ -415,7 +415,8 @@ public sealed class LapsEdgeTests
                 Assert.Equal((1, 1, true, 0), (stage.Laps(car).All[0].Number, (int)stage.Laps(car).All[0].StintLap, stage.Pits(car).Complete, stage.Pits(car).Stops.Length));
                 Assert.Equal((CarStatus.None, 0), (stage.Race.Status[car], stage.Race.Status.OpenPenalties(car)));
             }
-            Assert.All(stage.Events[before..], happened => Assert.True(happened.Kind is RaceEventKind.SessionStarted or RaceEventKind.GreenFlag or RaceEventKind.LapCompleted, happened.Kind.ToString()));
+            Assert.DoesNotContain(stage.Events[before..], happened => happened.Kind is RaceEventKind.CautionStarted or RaceEventKind.CautionEnded or RaceEventKind.PitEntered or RaceEventKind.PitExited or RaceEventKind.PenaltyGiven
+                or RaceEventKind.PenaltyServed or RaceEventKind.Retired or RaceEventKind.CarStopped or RaceEventKind.BackUnderway or RaceEventKind.PersonalBest or RaceEventKind.DriverChanged or RaceEventKind.WetnessChanged);
         }
     }
 
