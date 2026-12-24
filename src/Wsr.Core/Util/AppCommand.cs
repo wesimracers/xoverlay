@@ -7,8 +7,8 @@ public enum CommandKind : byte
     // Overlays. Argument: overlay id.
     ToggleOverlay, ToggleAllOverlays, EditLayout, NextLayout,
     // Engineer
-    /// <summary>Held: listens while the button is down. The release arrives as <see cref="StopTalking"/>.</summary>
-    Talk, StopTalking, Mark, RepeatLast, QuietEngineer, ProveIt,
+    /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
+    Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
     /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage.</summary>
     QuickAsk,
     /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
@@ -17,14 +17,20 @@ public enum CommandKind : byte
     NextTestStep, BetterThanBefore, SameAsBefore, WorseThanBefore,
     // Chat
     RecordReply, SendReply, ReadChat,
+    /// <summary>Stops reading aloud at once and for ten minutes.</summary>
+    SilenceChat,
     // Protection
     ProtectionOff, ProtectionOn,
     // App
     OpenSettings, ToggleButtons, SaveEvidence, StartRecording, StopRecording, Quit,
 }
 
-public readonly record struct AppCommand(CommandKind Kind, string Argument = "")
+/// <param name="Released">The button of a held command was let go.</param>
+public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
 {
+    /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
+    public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
+
     /// <summary>Text form for files, "toggle-overlay:relative". Unknown text gives <see cref="CommandKind.None"/>.</summary>
     public static AppCommand Parse(string text)
     {

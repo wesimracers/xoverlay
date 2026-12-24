@@ -84,10 +84,9 @@ public sealed partial class Ui
         var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), place.Width - numberWidth - Px(12), Px(4));
         var touch = Interact(id, new Box(track.X - Px(8), place.Y, track.Width + Px(16), place.Height));
         var next = value;
+        var keys = !touch.Focused || _event.Kind != UiEventKind.Key ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
         if (touch.Held && track.Width > 0) next = min + ((_mouseX - track.X) / (float)track.Width * (max - min));
-        if (touch.Focused && _event.Kind == UiEventKind.Key)
-            next += _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
-        next = Math.Clamp(MathF.Round(next / step) * step, min, max);
+        if (touch.Held || keys != 0) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
         var share = max > min ? Math.Clamp((next - min) / (max - min), 0, 1) : 0;
         var knob = Px(16);
         var at = track.X + (int)(share * track.Width);
@@ -102,6 +101,7 @@ public sealed partial class Ui
         List.Text(new Box(place.Right - numberWidth, place.Y, numberWidth, place.Height), text, Body, UiTheme.Text, TextAlign.Right);
         if (next == value) return false;
         value = next;
+        (SameStep, _dragReported) = (touch.Held && _dragReported, touch.Held);
         return Changed();
     }
 
@@ -137,7 +137,12 @@ public sealed partial class Ui
         if (picked >= 0) _picked = default;
         if (touch.Focused && _event.Kind == UiEventKind.Key && _popup == 0 && _event.Key is UiKey.Down or UiKey.Up && _event.Kind == UiEventKind.Key && touch.Focused)
             picked = Math.Clamp(current + (_event.Key == UiKey.Down ? 1 : -1), 0, choices.Count - 1);
-        else if (touch.Clicked) OpenPopup(id);
+        else if (touch.Clicked)
+        {
+            OpenPopup(id);
+            _popupRow = Math.Max(0, current);
+            _scroll[HashCode.Combine(17, "popup")] = Math.Max(0, current - 4) * Px(32);
+        }
         if (_popup == id)
         {
             var titles = new string[choices.Count];
@@ -150,10 +155,20 @@ public sealed partial class Ui
     }
 
     private (int Id, int Index) _picked;
+    private int _popupRow;
 
     private void DrawList(int id, Box owner, string[] titles, int current)
     {
         var row = Px(32);
+        if (_event.Kind == UiEventKind.Key)
+        {
+            _popupRow = Math.Clamp(_popupRow + _event.Key switch { UiKey.Down => 1, UiKey.Up => -1, UiKey.PageDown => 9, UiKey.PageUp => -9, UiKey.Home => -titles.Length, UiKey.End => titles.Length, _ => 0 }, 0, titles.Length - 1);
+            if (_event.Key is UiKey.Enter or UiKey.Space)
+            {
+                _picked = (id, _popupRow);
+                ClosePopup();
+            }
+        }
         var most = Math.Max(1, Math.Min(titles.Length, 10));
         var width = owner.Width;
         foreach (var title in titles) width = Math.Max(width, (int)Body.Measure(title) + Px(40));
@@ -167,7 +182,8 @@ public sealed partial class Ui
         {
             var line = Take(row);
             var touch = Interact(HashCode.Combine(id, i), line, focusable: false);
-            if (touch.Hover) List.Fill(line, UiTheme.Pressed, Px(4));
+            if (touch.Hover || i == _popupRow) List.Fill(line, UiTheme.Pressed, Px(4));
+            if (i == _popupRow && _event.Kind == UiEventKind.Key) _reveal = line;
             if (i == current) List.Shape(new Box(line.X + Px(6), line.Y + Px(9), Px(14), Px(14)), Shapes.Check, UiTheme.Accent);
             List.Text(new Box(line.X + Px(26), line.Y, line.Width - Px(30), line.Height), titles[i], Body, UiTheme.Strong);
             if (!touch.Clicked) continue;

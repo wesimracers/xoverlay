@@ -31,9 +31,6 @@ public sealed class ChatSettings
     public string YouTubeChannel = "";
     public List<string> DiscordChannels = [];
     public bool ReadAloud;
-    public string RecordHotkey = "Ctrl+Alt+F9";
-    public string ReadHotkey = "Ctrl+Alt+F10";
-    public string SendHotkey = "Ctrl+Alt+F11";
     /// <summary>Let the AI suggest or shorten replies. Sends chat text to the AI service.</summary>
     public bool AiHelp;
 }
@@ -42,13 +39,11 @@ public sealed class StreamSettings
 {
     /// <summary>Small web server on this PC for OBS and for phones. Off = no server at all.</summary>
     public bool GarageCover;
-    public bool StreamPage;
-    /// <summary>Overlays on a phone or tablet in the same network, with a secret code.</summary>
-    public bool PitWall;
+    /// <summary>What viewers see in OBS.</summary>
+    public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
+    /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
+    public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
     public int Port = 8765;
-    /// <summary>Overlays shown on the stream page and on phones, by id.</summary>
-    public List<string> StreamOverlays = ["standings", "relative"];
-    public List<string> PhoneOverlays = ["standings", "fuel", "strategy"];
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;
     public string ObsAddress = "";

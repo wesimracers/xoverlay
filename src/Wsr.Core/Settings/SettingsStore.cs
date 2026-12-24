@@ -18,7 +18,14 @@ public sealed class SettingsStore
     public SettingsStore(string folder)
     {
         _path = Path.Combine(folder, "settings.json");
-        Master = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings)) ?? new AppSettings();
+        var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings));
+        if (read is null && File.Exists(_path))
+        {
+            var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
+            File.Copy(_path, kept, overwrite: true);
+            Problem = $"Your settings could not be read, so the start values are used. The old file is kept as {Path.GetFileName(kept)}.";
+        }
+        Master = read ?? new AppSettings();
         IsNew = !File.Exists(_path);
         _saved = Bytes(Master);
         _current = Master.Copy();
@@ -28,6 +35,8 @@ public sealed class SettingsStore
     public bool IsNew { get; }
     public AppSettings Master { get; private set; }
     public AppSettings Current => _current;
+    /// <summary>Shown on the Home page until the user has seen it. Empty = all is well.</summary>
+    public string Problem { get; } = "";
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>Raised on the calling thread with the new copy.</summary>

@@ -33,6 +33,8 @@ public sealed class ButtonAction
 
     public ActionKind Kind;
     public string Keys = "";
+    /// <summary>Only a short press, however long the button stays down: for toggle switches and knobs that keep a button pressed.</summary>
+    public bool Tap;
     public string Text = "";
     public string Path = "";
     public string Arguments = "";
@@ -44,6 +46,24 @@ public sealed class ButtonAction
     public string Command = "";
 }
 
+/// <summary>When a mapping acts. Release makes the "off" side of a toggle switch usable. A press waits for the long one only when both exist.</summary>
+public enum Trigger : byte { Press, LongPress, Release }
+
+/// <summary>A controller the driver uses. Mappings name it by <see cref="Id"/>, so another USB port, a second equal box or a new wheel changes only this entry.</summary>
+public sealed class InputDevice
+{
+    /// <summary>Ours, short, never changes: "Joy:left-box:Button 5".</summary>
+    public string Id = "";
+    /// <summary>The driver's name for it.</summary>
+    public string Name = "";
+    public ushort Vendor, Product;
+    /// <summary>Some wheel bases appear as several devices with the same name.</summary>
+    public byte Collection;
+    public string Serial = "";
+    /// <summary>Windows' path with the USB port, for equal devices without a serial number.</summary>
+    public string Path = "";
+}
+
 /// <summary>One line of the button table: this input, in this layer, does that.</summary>
 public sealed class Mapping
 {
@@ -52,6 +72,7 @@ public sealed class Mapping
     /// <summary>0 = the normal layer, 1 to 3 = shift layers.</summary>
     public int Layer;
     public ButtonAction Action = new();
+    public Trigger When;
     /// <summary>Keep the original key or click from other programs. Has no effect on wheels and controllers.</summary>
     public bool Block = true;
     public bool On = true;
@@ -62,6 +83,6 @@ public sealed class ButtonProfile
 {
     public string Name = "Default";
     public List<Mapping> Mappings = [];
-    /// <summary>Switches to this profile by itself when one of these car paths or class codes is driven. Empty = never.</summary>
-    public List<string> ForCars = [];
+    /// <summary>When it switches on by itself. A profile bound to a game sends keys only while that game is in front.</summary>
+    public Settings.UseWhen When = new();
 }

@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 
 namespace Wsr.Core.Overlays;
 
@@ -7,7 +8,17 @@ namespace Wsr.Core.Overlays;
 /// <param name="Header">Short label in capitals, at most five letters.</param>
 /// <param name="Title">Full name for the settings screen.</param>
 /// <param name="Digits">Width measured in digits of the value font, so it fits every text size.</param>
-public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right);
+public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim OnlyIn = Sim.None, Audience Audience = Audience.Everybody);
+
+/// <summary>Who may see it. The stream page leaves the rest out by itself, so no overlay has to remember it.</summary>
+public enum Audience : byte
+{
+    Everybody,
+    /// <summary>Fuel, stops, strategy: viewers may be rivals. Hidden from them while <see cref="Settings.StreamSettings.HideStrategy"/> is on.</summary>
+    NotRivals,
+    /// <summary>Marks and notes about people, engineer text, chat drafts.</summary>
+    DriverOnly,
+}
 
 /// <summary>A setting of an overlay. The settings screen builds the right control from it.</summary>
 public abstract record OptionSpec(string Id, string Title, string Help);
@@ -32,10 +43,13 @@ public sealed record OverlaySpec
     /// <summary>Most repaints per second: 30, 15, 10, 5, 2 or 1, so that all overlays share one clock.</summary>
     public required int Rate { get; init; }
     public bool OnByDefault { get; init; }
+    /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
+    public (int Width, int Height) FreeSize { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>
     public bool HoldsWhenBusy { get; init; } = true;
+    public Audience Audience { get; init; }
     public IReadOnlyList<ColumnSpec> Columns { get; init; } = [];
     public IReadOnlyList<OptionSpec> Options { get; init; } = [];
 }

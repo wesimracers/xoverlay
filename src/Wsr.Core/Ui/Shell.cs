@@ -75,6 +75,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
             ui.Filter = "";
             using (ui.Scope(page.Title))
             {
+                ui.Path = page.Title;
                 ui.Filter = _search.Trim();
                 page.Draw(ui, app);
             }

@@ -15,6 +15,7 @@ public sealed class AppSettings
     public GeneralSettings General = new();
     public LookSettings Look = new();
     public LimitSettings Limits = new();
+    public Race.RaceChoices Race = new();
     /// <summary>By overlay id. Missing = start values.</summary>
     public Dictionary<string, OverlaySettings> Overlays = [];
     public ButtonSettings Buttons = new();
@@ -25,11 +26,28 @@ public sealed class AppSettings
     public StreamSettings Stream = new();
     public RecordingSettings Recording = new();
 
-    public OverlaySettings Overlay(OverlaySpec spec)
+    /// <summary>Variations of the normal layout, see <see cref="LayoutFor"/>.</summary>
+    public List<LayoutSettings> Layouts = [];
+    /// <summary>Name of the layout the driver chose by hand, empty = the rules decide.</summary>
+    public string FixedLayout = "";
+
+    /// <summary>The layout for this moment, null = the normal one.</summary>
+    public LayoutSettings? LayoutFor(Model.Sim game, Model.SessionKind session, string carPath, string classCode)
     {
-        if (Overlays.TryGetValue(spec.Id, out var known)) return known;
-        return Overlays[spec.Id] = new OverlaySettings { On = spec.OnByDefault };
+        if (FixedLayout.Length > 0) return Layouts.Find(layout => layout.Name == FixedLayout);
+        LayoutSettings? best = null;
+        var most = 0;
+        foreach (var layout in Layouts)
+            if (layout.When.Fit(game, session, carPath, classCode) is var fit && fit > most) (best, most) = (layout, fit);
+        return best;
     }
+
+    /// <summary>For reading, on any thread. Changes nothing. Overlays that arrive with an update stay off until the driver wants them.</summary>
+    public OverlaySettings Overlay(OverlaySpec spec, LayoutSettings? layout = null) =>
+        layout?.Overlays.GetValueOrDefault(spec.Id) ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone };
+
+    /// <summary>For changing: only on the master copy.</summary>
+    public OverlaySettings EditOverlay(OverlaySpec spec) => Overlays.TryGetValue(spec.Id, out var known) ? known : Overlays[spec.Id] = Overlay(spec);
 
     public AppSettings Copy() => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(this, SettingsJson.Default.AppSettings), SettingsJson.Default.AppSettings)!;
 }
@@ -51,11 +69,13 @@ public sealed class LookSettings
 {
     /// <summary>Empty = the built-in font.</summary>
     public string Font = "";
-    /// <summary>Size of an ordinary value in pixels at 100%.</summary>
-    public int FontSize = 15;
+    /// <summary>1 = an ordinary value is 16 arc minutes tall for the eyes. The pixels follow for every monitor from its real size and <see cref="EyeDistance"/>.</summary>
+    public float TextSize = 1;
+    /// <summary>Monitor diagonal in inches where Windows reports nonsense (TV, projector), 0 = ask Windows.</summary>
+    public float ScreenInches;
     /// <summary>Row height as a multiple of the font size, 0 = automatic.</summary>
     public float RowSpacing;
-    /// <summary>Distance between eyes and screen in centimetres; the size helper works out <see cref="FontSize"/> from it.</summary>
+    /// <summary>Distance between eyes and screen in centimetres; the text size follows from it.</summary>
     public int EyeDistance = 65;
     public ColorSet Colors = ColorSet.Standard;
     public PlateStyle Plates = PlateStyle.RealPlates;
@@ -102,8 +122,8 @@ public sealed class OverlaySettings
     public Corner4 Anchor;
     /// <summary>0 = as large as the content needs.</summary>
     public int Width, Height;
-    /// <summary>0 = the general size.</summary>
-    public int FontSize;
+    /// <summary>Compared with the other overlays: 1.2 = a fifth larger.</summary>
+    public float TextSize = 1;
     /// <summary>Null = as the overlay was designed.</summary>
     public bool? SeeThrough;
     public bool ShowInGarage;
