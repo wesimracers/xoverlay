@@ -11,14 +11,22 @@ public sealed class Frame
 {
     public const int MaxCars = 128, MaxReports = 32;
 
+    public Frame() => Clear();
+
     public Sim Sim;
-    /// <summary>Counts every new reading. A gap means missed readings; a smaller value means a new session.</summary>
+    /// <summary>Which yes/no facts this game reports at all.</summary>
+    public KnownFacts Known;
+    /// <summary>Counts our own readings and never goes back; a gap means missed ones. Not the game's counter: iRacing's restarted in the middle of a recorded race.</summary>
     public long Tick;
     /// <summary>The game's session clock in seconds. It can stall or jump; never divide by its difference unchecked.</summary>
     public double SessionTime = double.NaN;
     /// <summary>Our own steady clock in seconds, for timeouts and ages.</summary>
     public double Clock;
-    /// <summary>Changes whenever a different session, event or car is loaded.</summary>
+    /// <summary>
+    /// The only sign for "forget everything". Another session, event, game or player's car gives another number, also the
+    /// clock going back by more than five seconds. A hiccup, a restart of the game or a return to the same session keeps it.
+    /// Never 0 while a game runs.
+    /// </summary>
     public long SessionId;
     /// <summary>Index into <see cref="RaceInfo.Sessions"/>.</summary>
     public int SessionIndex = -1;
@@ -57,6 +65,7 @@ public sealed class Frame
     {
         ReportCount = 0;
         Sim = Sim.None;
+        Known = KnownFacts.None;
         Tick = 0;
         SessionTime = double.NaN;
         Clock = 0;
@@ -85,14 +94,18 @@ public enum GameReportKind : byte
     Contact,
     /// <summary>Track limits exceeded. Value = points added, NaN when unknown.</summary>
     TrackLimits,
+    /// <summary>Value = seconds to stand or to add.</summary>
     PenaltyGiven,
     PenaltyServed,
+    /// <summary>The game reports new damage on this car (LMU's results text, for every car).</summary>
+    Damage,
 }
 
 public enum PenaltyKind : byte { Unknown, DriveThrough, StopAndGo, TimeAdded, Disqualified }
 
 /// <summary>Something the game itself reported, not a guess of ours.</summary>
-public readonly record struct GameReport(GameReportKind Kind, int Car, int Other = -1, float Value = float.NaN, IncidentCause Cause = IncidentCause.Unknown, PenaltyKind Penalty = PenaltyKind.Unknown);
+public readonly record struct GameReport(GameReportKind Kind, int Car, int Other = -1, float Value = float.NaN, IncidentCause Cause = IncidentCause.Unknown,
+    PenaltyKind Penalty = PenaltyKind.Unknown, PenaltyReason Reason = PenaltyReason.Unknown);
 
 /// <summary>One car as the game shows it to everybody.</summary>
 public struct CarSample
@@ -102,28 +115,49 @@ public struct CarSample
         Spot = TrackSpot.NotInWorld, Lap = -1, LapsCompleted = -1, LapFraction = float.NaN, SimTimeAtPosition = float.NaN,
         TimeBehindLeader = float.NaN, LastLap = float.NaN, BestLap = float.NaN, TyreIndex = -1, Incidents = -1,
         FuelFraction = float.NaN, EnergyFraction = float.NaN, Speed = float.NaN, Rpm = float.NaN, Steering = float.NaN,
+        SeenAt = double.NaN, Sector = -1, RunningSectors = Splits.Unknown, LastSectors = Splits.Unknown, BestLapSectors = Splits.Unknown, PitStops = -1,
         X = float.NaN, Z = float.NaN, FastRepairsUsed = -1, TrackLimitPoints = float.NaN, PenaltyCount = -1, Gear = sbyte.MinValue,
     };
 
+    /// <summary>
+    /// Session time at which the game measured this car. iRacing: that of the frame. LMU and rFactor 2 publish cars five
+    /// times a second, and not at all when a connection is bad: older than a second = grey, no closing speed, no warnings.
+    /// </summary>
+    public double SeenAt;
     public TrackSpot Spot;
     public bool OnPitRoad;
+    /// <summary>The running lap, 1 from the start line on, 0 before it.</summary>
     public int Lap;
+    /// <summary>
+    /// Laps done as the game counts them, never from crossings of our own: the formation lap crosses the line too. -1 for a
+    /// car on track = not over the line at the green flag yet. iRacing reports exactly that; LMU and rFactor 2 say 0 there,
+    /// their readers turn it into -1. -1 for a car not in the world = unknown.
+    /// </summary>
     public int LapsCompleted;
-    /// <summary>Position along the lap, 0 at the line. NaN when the car is not in the world.</summary>
+    /// <summary>Position along the lap, 0 at the line. NaN when the car is not in the world. LMU's distance can exceed the lap in the pit lane: stop it below 1, never wrap it.</summary>
     public float LapFraction;
     /// <summary>The game's own reference time for this car MODEL at this position. Never subtract it between different models.</summary>
     public float SimTimeAtPosition;
-    /// <summary>Gap to the overall leader as the game reports it. iRacing updates it only at the line.</summary>
+    /// <summary>Gap to the overall leader as the game reports it. iRacing updates it only at the line. Races only: elsewhere iRacing puts the fastest lap here. 0 for anybody but the leader, and below 0, is NaN.</summary>
     public float TimeBehindLeader;
     public float LastLap;
     public float BestLap;
-    /// <summary>Overall position from 1; 0 when not classified yet.</summary>
+    /// <summary>
+    /// Overall position from 1; 0 when not classified yet. A known place never falls back to 0 within a session: when iRacing
+    /// writes -1 for the whole field, or a car is out of range, the reader takes place, laps and lap times from the results text.
+    /// </summary>
     public int Position;
     /// <summary>Position in class from 1; 0 when not classified yet.</summary>
     public int ClassPosition;
-    public TyreKind Tyre;
-    /// <summary>What a tyre column shows: 'S', 'M', 'H', 'W', 'D' when only "dry" is known, '\0' when unknown.</summary>
-    public char TyreMark;
+    /// <summary>The compound as the game tells it, see <see cref="Model.TyreMark"/>. iRacing's can be wrong for a while: <see cref="Race.TyreBook"/> judges it.</summary>
+    public char Tyre;
+    public CarOutcome Outcome;
+    /// <summary>Stops so far as the game counts them (LMU, rFactor 2), else -1.</summary>
+    public int PitStops;
+    /// <summary>Timing sector the car is in, from 0; -1 = the game does not say (iRacing: from SectorStarts).</summary>
+    public sbyte Sector;
+    /// <summary>The game's own sector times (LMU, rFactor 2). NaN in iRacing: worked out from SectorStarts.</summary>
+    public Splits RunningSectors, LastSectors, BestLapSectors;
     /// <summary>The game's own compound number.</summary>
     public int TyreIndex;
     public CarFlags Flags;
@@ -135,8 +169,9 @@ public struct CarSample
     public int PenaltyCount;
     /// <summary>Fuel left as a fraction of the tank, only where the game publishes it for rivals (LMU).</summary>
     public float FuelFraction;
-    /// <summary>Virtual energy left, only in LMU.</summary>
+    /// <summary>Virtual energy left, only in LMU. NaN until the car has shown a value above 0 once: a car without virtual energy reads 0 all the time.</summary>
     public float EnergyFraction;
+    /// <summary>iRacing does not publish it for rivals: its reader works it out from position, time and track length over the last half second.</summary>
     public float Speed;
     public float Rpm;
     /// <summary>-1 reverse, 0 neutral, <see cref="sbyte.MinValue"/> unknown.</summary>
@@ -146,9 +181,20 @@ public struct CarSample
     public float X, Z;
 
     public readonly bool InWorld => Spot != TrackSpot.NotInWorld && !float.IsNaN(LapFraction);
+    /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
+    public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }
 
-/// <summary>Everything only the player's own car publishes.</summary>
+/// <summary>Times of sector 1 and 2, each for itself (LMU and rFactor 2 add them up: the reader takes them apart). Sector 3 = lap - One - Two.</summary>
+public readonly record struct Splits(float One, float Two)
+{
+    public static readonly Splits Unknown = new(float.NaN, float.NaN);
+}
+
+/// <summary>
+/// Everything only the player's own car publishes. While the car is not in the world all of it is unknown: iRacing writes 0
+/// there, and 0 litres followed by 89 would look like a stop.
+/// </summary>
 public sealed class PlayerSample
 {
     public const int Zones = 12, Wheels = 4, FastSlices = 6;
@@ -160,7 +206,7 @@ public sealed class PlayerSample
     public bool DriverMark;
 
     public float Throttle, Brake, ClutchPedal, Handbrake;
-    /// <summary>Steering wheel angle in radians, positive to the left, and the wheel's lock.</summary>
+    /// <summary>Steering wheel angle in radians, positive to the left, and the largest angle to one side (NaN when the game gives 0 or less).</summary>
     public float Steering, SteeringLock;
     public sbyte Gear;
     public float Rpm;
@@ -168,7 +214,9 @@ public sealed class PlayerSample
     /// <summary>Speed along the car and sideways (positive to the left). Together they give the slip angle without guessing.</summary>
     public float ForwardSpeed, SideSpeed;
     public float SteeringTorque;
-    public float YawRate, LatAccel, LongAccel, VertAccel, Pitch, Roll;
+    public float YawRate, Pitch, Roll;
+    /// <summary>As a sensor in the car feels them, gravity included: VertAccel is about 9.8 when standing. A reader whose game leaves gravity out adds it.</summary>
+    public float LatAccel, LongAccel, VertAccel;
     /// <summary>Direction the car points, radians clockwise from north.</summary>
     public float Heading;
     public bool AbsActive, TractionControlActive, PitLimiter;
@@ -179,28 +227,39 @@ public sealed class PlayerSample
     public float FuelLitres, FuelFraction, FuelUseKgPerHour;
     public float EnergyFraction, BatteryFraction;
     public readonly float[] Controls = new float[(int)InCarControl.Count];
+    /// <summary>Highest value of each control where the game says it (LMU), else NaN.</summary>
+    public readonly float[] ControlMax = new float[(int)InCarControl.Count];
 
     /// <summary>Order LF, RF, LR, RR; each left, middle, right seen from behind the car.</summary>
     public readonly float[] CarcassTemp = new float[Zones], SurfaceTemp = new float[Zones];
     /// <summary>Tread left, 0..1, same order.</summary>
     public readonly float[] TyreWear = new float[Zones];
-    public readonly float[] TyrePressure = new float[Wheels], TyreDistance = new float[Wheels];
+    /// <summary>Hot pressure now, kPa. NaN in iRacing: it only publishes the cold value from the garage.</summary>
+    public readonly float[] TyrePressure = new float[Wheels];
+    public readonly float[] TyreDistance = new float[Wheels];
     /// <summary>What each wheel runs on, when the game says so.</summary>
     public readonly GroundKind[] Ground = new GroundKind[Wheels];
     /// <summary>Spring or pushrod force in newtons (LMU, rFactor 2).</summary>
     public readonly float[] SuspensionForce = new float[Wheels];
     /// <summary>Best working temperature of the fitted tyre when the game publishes it.</summary>
     public float OptimalTyreTemp;
-    public readonly float[] BrakeTemp = new float[Wheels], BrakePressure = new float[Wheels];
+    public readonly float[] BrakeTemp = new float[Wheels];
+    /// <summary>Share of the highest pressure seen on this car, 0..1: the games use different units.</summary>
+    public readonly float[] BrakePressure = new float[Wheels];
     /// <summary>Metres, order LF, RF, LR, RR.</summary>
     public readonly float[] RideHeight = new float[Wheels], ShockDeflection = new float[Wheels], ShockVelocity = new float[Wheels];
     public float FrontHeaveDeflection, RearHeaveDeflection;
+    /// <summary>Height of the splitter in metres (iRacing telemetry files only).</summary>
+    public float SplitterHeight;
+    /// <summary>Speed of the tread in m/s: rotation times learned radius in LMU and rFactor 2, telemetry files only in iRacing.</summary>
+    public readonly float[] WheelSpeed = new float[Wheels];
     /// <summary>Six slices of the last tick (360 Hz). <see cref="HasFastData"/> tells whether they are filled.</summary>
     public readonly float[] FastVertAccel = new float[FastSlices], FastShockVelocity = new float[Wheels * FastSlices];
     public bool HasFastData;
 
     /// <summary>Incident points of the driver and of the whole team, -1 unknown.</summary>
     public int Incidents, TeamIncidents;
+    /// <summary>iRacing says it itself. The LMU and rFactor 2 readers work it out from the positions of the cars.</summary>
     public SideBySide Beside;
 
     public bool InPitStall, PitServiceActive;
@@ -212,6 +271,10 @@ public sealed class PlayerSample
     /// <summary>The current lap will not count.</summary>
     public bool LapInvalid;
     public bool RepairNeeded, OptionalRepairNeeded;
+    public CarTrouble Trouble;
+    public float WaterTemp, OilTemp;
+    /// <summary>Full sets of dry tyres left, -1 = no limit or unknown.</summary>
+    public int TyreSetsLeft;
     public int FastRepairsLeft;
 
     public PlayerSample() => Clear();
@@ -228,13 +291,15 @@ public sealed class PlayerSample
         ForwardSpeed = SideSpeed = SteeringTorque = OptimalTyreTemp = float.NaN;
         YawRate = LatAccel = LongAccel = VertAccel = Pitch = Roll = Heading = CurrentLapTime = DeltaToBest = float.NaN;
         FuelLitres = FuelFraction = FuelUseKgPerHour = EnergyFraction = BatteryFraction = float.NaN;
-        FrontHeaveDeflection = RearHeaveDeflection = PitFuelRequest = RepairSeconds = OptionalRepairSeconds = TowSeconds = float.NaN;
-        Incidents = TeamIncidents = PitTyreRequest = FastRepairsLeft = -1;
+        SplitterHeight = FrontHeaveDeflection = RearHeaveDeflection = PitFuelRequest = RepairSeconds = OptionalRepairSeconds = TowSeconds = float.NaN;
+        Incidents = TeamIncidents = PitTyreRequest = FastRepairsLeft = TyreSetsLeft = -1;
+        WaterTemp = OilTemp = float.NaN;
+        Trouble = CarTrouble.None;
         Beside = SideBySide.Unknown;
         StallStatus = PitStallStatus.None;
         PitRequest = PitService.None;
-        foreach (var values in (ReadOnlySpan<float[]>)[Controls, CarcassTemp, SurfaceTemp, TyreWear, TyrePressure, TyreDistance,
-                     BrakeTemp, BrakePressure, RideHeight, ShockDeflection, ShockVelocity, SuspensionForce, FastVertAccel, FastShockVelocity])
+        foreach (var values in (ReadOnlySpan<float[]>)[Controls, ControlMax, CarcassTemp, SurfaceTemp, TyreWear, TyrePressure, TyreDistance,
+                     BrakeTemp, BrakePressure, RideHeight, ShockDeflection, ShockVelocity, WheelSpeed, SuspensionForce, FastVertAccel, FastShockVelocity])
             Array.Fill(values, float.NaN);
         Array.Fill(Ground, GroundKind.Unknown);
     }

@@ -11,6 +11,10 @@ public sealed record RaceInfo
 
     public Sim Sim { get; init; }
     public long Version { get; init; }
+    /// <summary>The <see cref="Frame.SessionId"/> these facts belong to. Texts arrive later than numbers: the reader writes it only after it has checked that the text is from this session.</summary>
+    public long SessionId { get; init; }
+    /// <summary>Version of the game, for example "2026.12.16.02" or "1.5.0.2". Learned numbers can become wrong with a new one.</summary>
+    public string GameBuild { get; init; } = "";
     public TrackInfo Track { get; init; } = TrackInfo.Unknown;
     public IReadOnlyList<SessionItem> Sessions { get; init; } = [];
     /// <summary>Indexed by car index; null where no car exists.</summary>
@@ -52,6 +56,8 @@ public sealed record SessionItem(int Index, SessionKind Kind, string Name, doubl
 public sealed record DriverEntry
 {
     public int CarIndex { get; init; }
+    /// <summary>Stands for the entry (team and car), not for the person: stays when drivers swap, changes when somebody else gets this index.</summary>
+    public long EntryId { get; init; }
     public string Name { get; init; } = "";
     public string TeamName { get; init; } = "";
     /// <summary>The game's id of the driver, 0 when unknown. Private: only stored on this PC.</summary>
@@ -63,7 +69,10 @@ public sealed record DriverEntry
     public string ClassName { get; init; } = "";
     /// <summary>The game's class colour as 0xRRGGBB, or -1.</summary>
     public int ClassColor { get; init; } = -1;
-    /// <summary>Relative class speed: higher is faster. 0 when unknown.</summary>
+    /// <summary>
+    /// Relative class speed: higher is faster, the same for all cars of a class, 0 when unknown. LMU publishes none: from the
+    /// class name (Hypercar 100, LMP2 80, LMP2 ELMS 75, LMP3 70, GTE 60, GT3 50). rFactor 2: rank of the best laps.
+    /// </summary>
     public int ClassSpeed { get; init; }
     /// <summary>The game's reference lap for this car model in the current weather.</summary>
     public float ReferenceLap { get; init; } = float.NaN;
@@ -94,8 +103,8 @@ public sealed record PlayerCarInfo
     public string SetupName { get; init; } = "";
     public bool SetupModified { get; init; }
     public bool SetupPassedTech { get; init; } = true;
-    /// <summary>Tyre index to kind, as the game lists them.</summary>
-    public IReadOnlyList<TyreKind> TyreKinds { get; init; } = [];
+    /// <summary>The game's tyre number to its letter, see <see cref="TyreMark"/>.</summary>
+    public IReadOnlyList<char> TyreMarks { get; init; } = [];
 }
 
 public sealed record EventRules
@@ -109,6 +118,10 @@ public sealed record EventRules
     /// <summary>Points at which the car is disqualified, or -1.</summary>
     public int IncidentDisqualifyAt { get; init; } = -1;
     public int FastRepairs { get; init; } = -1;
+    /// <summary>Race control can neutralise the whole track (iRacing: CourseCautions "full"; LMU never). False = its chance is zero.</summary>
+    public bool FullCourseCautions { get; init; }
+    /// <summary>LMU: track-limit points at which the penalty comes, NaN elsewhere.</summary>
+    public float TrackLimitAt { get; init; } = float.NaN;
     /// <summary>iRacing's series tag that decides whether fuel and tyres are done together (IMSA, NEC, DTM...).</summary>
     public string SeriesTag { get; init; } = "";
     public bool Official { get; init; }

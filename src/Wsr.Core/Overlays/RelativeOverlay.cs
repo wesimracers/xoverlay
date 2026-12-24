@@ -129,7 +129,7 @@ public sealed class RelativeOverlay : Overlay
                     var points = mine ? Reading.Measured(race.Incidents.Points < 0 ? float.NaN : race.Incidents.Points) : race.Status.Incidents(row.Car);
                     TableParts.Value(list, style, cell, Format.Number(buffer, points.Value), points.Trust, quiet);
                     break;
-                case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Kind(row.Car), car.TyreMark); break;
+                case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Mark(row.Car)); break;
                 case "status": TableParts.Status(list, style, cell, race.Status[row.Car], race.Pits[row.Car].LastStopLap); break;
                 case "penalty": if (race.Status[row.Car] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning) TableParts.Status(list, style, cell, race.Status[row.Car], -1); break;
                 case "since-stop": list.Text(cell, race.Pits[row.Car].LastStopLap < 0 ? Format.Missing : Format.Whole(buffer, race.Pits[row.Car].StintLaps), style.Value, quiet, TextAlign.Right); break;

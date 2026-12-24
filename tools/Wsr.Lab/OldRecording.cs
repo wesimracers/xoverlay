@@ -25,6 +25,7 @@ internal sealed class OldRecording(string path)
             foreach (var sample in block.RootElement.GetProperty("samples").EnumerateArray())
             {
                 Fill(frame, sample, ++tick);
+                if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 yield return (frame, _info);
             }
         }
@@ -47,7 +48,7 @@ internal sealed class OldRecording(string path)
             var carName = Text(d, "CarScreenNameShort");
             drivers[index] = new DriverEntry
             {
-                CarIndex = index, Name = Text(d, "UserName"), TeamName = Text(d, "TeamName"), DriverId = (long)Loose(d, "UserID"), CarNumber = Text(d, "CarNumber"), CarPath = Text(d, "CarPath"),
+                CarIndex = index, EntryId = (long)Loose(d, "TeamID") * 1000 + index + 1, Name = Text(d, "UserName"), TeamName = Text(d, "TeamName"), DriverId = (long)Loose(d, "UserID"), CarNumber = Text(d, "CarNumber"), CarPath = Text(d, "CarPath"),
                 CarName = carName, ClassId = (int)Loose(d, "CarClassID"), ClassName = ClassOf(carName, Text(d, "CarPath")), ReferenceLap = (float)Loose(d, "CarClassEstLapTime"),
                 IsPaceCar = Loose(d, "CarIsPaceCar") != 0,
             };
@@ -103,6 +104,7 @@ internal sealed class OldRecording(string path)
             var fraction = place[i].GetSingle();
             car.LapFraction = fraction < 0 ? float.NaN : fraction;
             car.OnPitRoad = s.GetProperty("CarIdxOnPitRoad")[i].GetBoolean();
+            car.SeenAt = frame.SessionTime;
             car.Lap = IntAt(s, "CarIdxLap", i);
             car.LapsCompleted = IntAt(s, "CarIdxLapCompleted", i);
             car.SimTimeAtPosition = Positive(FloatAt(s, "CarIdxEstTime", i));
@@ -112,7 +114,7 @@ internal sealed class OldRecording(string path)
             car.Position = Math.Max(0, IntAt(s, "CarIdxPosition", i));
             car.ClassPosition = Math.Max(0, IntAt(s, "CarIdxClassPosition", i));
             car.TyreIndex = IntAt(s, "CarIdxTireCompound", i);
-            car.Tyre = car.TyreIndex switch { 0 => TyreKind.Dry, 1 => TyreKind.Wet, _ => TyreKind.Unknown };
+            car.Tyre = car.TyreIndex switch { 0 => 'D', 1 => 'W', _ => TyreMark.Unknown };
             var own = (uint)s.GetProperty("CarIdxSessionFlags")[i].GetInt64();
             car.Flags = ((own & 0x10000) != 0 ? CarFlags.Black : 0) | ((own & 0x20000) != 0 ? CarFlags.Disqualified : 0) | ((own & 0x100000) != 0 ? CarFlags.Repair : 0) | ((own & 0x80000) != 0 ? CarFlags.Warning : 0);
             car.Rpm = Positive(FloatAt(s, "CarIdxRPM", i));

@@ -85,14 +85,13 @@ public sealed class RelativeBoard : RaceModule
     /// <summary>Whole laps between the two in the race. Only races have laps that count.</summary>
     private int LapsApart(in CarSample here, in CarSample other, float road)
     {
-        if (!Race.Session.IsRace || here.LapsCompleted < 0 || other.LapsCompleted < 0) return 0;
-        var total = other.LapsCompleted - here.LapsCompleted + (other.LapFraction - here.LapFraction);
-        return (int)MathF.Round(total - road);
+        return Race.Session.IsRace ? (int)Math.Round(other.RaceDistance - here.RaceDistance - road) : 0;
     }
 
     private static RelativeRole RoleOf(DriverEntry mine, DriverEntry other, int lapsApart)
     {
         if (mine.ClassId == other.ClassId) return lapsApart == 0 ? RelativeRole.Rival : RelativeRole.SameClassOtherLap;
+        if (mine.ClassSpeed == other.ClassSpeed && (float.IsNaN(mine.ReferenceLap) || float.IsNaN(other.ReferenceLap))) return RelativeRole.Unknown;
         var faster = mine.ClassSpeed != other.ClassSpeed ? other.ClassSpeed > mine.ClassSpeed : other.ReferenceLap < mine.ReferenceLap;
         return faster ? RelativeRole.FasterClass : RelativeRole.SlowerClass;
     }

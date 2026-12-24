@@ -5,7 +5,7 @@ namespace Wsr.Core.Race;
 /// <summary>One visit to the pit lane.</summary>
 /// <param name="LaneSeconds">From the pit entry line to the exit line.</param>
 /// <param name="StandSeconds">Standing still in or near the box; 0 for a drive-through.</param>
-public readonly record struct PitStop(int Lap, double EnteredAt, float LaneSeconds, float StandSeconds, TyreKind TyreBefore, TyreKind TyreAfter, bool Neutralised)
+public readonly record struct PitStop(int Lap, double EnteredAt, float LaneSeconds, float StandSeconds, char TyreBefore, char TyreAfter, bool Neutralised)
 {
     public bool DriveThrough => StandSeconds < 2;
 }
@@ -15,6 +15,8 @@ public sealed class CarPits
     private readonly List<PitStop> _stops = new(8);
 
     public IReadOnlyList<PitStop> Stops => _stops;
+    /// <summary>We have watched this car since the green flag. False = <see cref="Stops"/> is only what we saw, and <see cref="StintLaps"/> is -1 until its next stop.</summary>
+    public bool Complete { get; internal set; }
     public bool InLane { get; internal set; }
     public bool Standing { get; internal set; }
     /// <summary>Session time of the current or latest pit entry, NaN when never.</summary>
@@ -31,6 +33,7 @@ public sealed class CarPits
     internal void Clear()
     {
         _stops.Clear();
+        Complete = false;
         InLane = Standing = false;
         EnteredAt = double.NaN;
         LaneSeconds = float.NaN;

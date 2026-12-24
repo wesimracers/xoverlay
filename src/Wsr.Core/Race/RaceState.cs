@@ -14,6 +14,9 @@ public sealed class RaceState
     public const double SettleSeconds = 6;
 
     private readonly RaceModule[] _modules;
+    private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
+    private readonly long[] _entries = new long[Frame.MaxCars];
+    private long _sessionId;
 
     public RaceState(IKnowledge knowledge)
     {
@@ -44,6 +47,7 @@ public sealed class RaceState
             Strategy = new(this),
             Entrants = new(this),
         ];
+        Array.Fill(_now, (float.NaN, double.NaN));
     }
 
     public IKnowledge Knowledge { get; }
@@ -82,32 +86,79 @@ public sealed class RaceState
     public StrategyDesk Strategy { get; }
     public EntrantBook Entrants { get; }
 
-    /// <summary>Takes in a new frame. The frame stays owned by the reader and is only valid until the next call.</summary>
+    /// <summary>The game delivers data. False while it is closed or silent: show nothing, but forget nothing, the same race may go on in a minute.</summary>
+    public bool Live { get; private set; }
+
+    /// <summary>The loop calls it when the game is gone or has said nothing for a while.</summary>
+    public void GoSilent() => Live = false;
+
+    /// <summary>Takes in a new frame. It belongs to the loop and is overwritten by the next reading.</summary>
     public void Update(Frame frame, RaceInfo info)
     {
-        var reset = Session.NeedsReset(Frame, frame, Info, info);
+        var reset = frame.SessionId != _sessionId;
+        _sessionId = frame.SessionId;
+        Live = frame.SessionId != 0;
         Frame = frame;
-        Info = info;
         if (reset) Reset();
+        if (info.SessionId != frame.SessionId) return;
+        if (!ReferenceEquals(info, Info)) TakeInfo(info);
+        for (var car = 0; car < Frame.MaxCars; car++)
+        {
+            _before[car] = _now[car];
+            _now[car] = frame.Cars[car].InWorld ? (frame.Cars[car].LapFraction, frame.Cars[car].SeenAt) : (float.NaN, double.NaN);
+        }
         Session.Update();
         if (Session.Settling) return;
         for (var i = 1; i < _modules.Length; i++) _modules[i].Update();
     }
 
+    private void TakeInfo(RaceInfo info)
+    {
+        Info = info;
+        for (var car = 0; car < Frame.MaxCars; car++)
+        {
+            // A car that drops out keeps its history: it may come back. Only another entry in its place ends it.
+            if (info.Driver(car) is not { } driver || driver.EntryId == _entries[car]) continue;
+            _entries[car] = driver.EntryId;
+            _now[car] = (float.NaN, double.NaN);
+            foreach (var module in _modules) module.Forget(car);
+        }
+    }
+
+    /// <summary>
+    /// Did this car pass this place of the lap since it was last seen, and when (session time)? Everything that is timed
+    /// uses this, so that laps, sectors, curves and stops fit together. False when data was missing or the car was moved.
+    /// </summary>
+    public bool Passed(int car, float place, out double at)
+    {
+        at = double.NaN;
+        var ((from, since), (to, until)) = (_before[car], _now[car]);
+        if (float.IsNaN(from) || float.IsNaN(to)) return false;
+        var way = to - from;
+        if (way < -0.5f) way += 1;
+        var part = place - from;
+        if (part <= 0) part += 1;
+        if (way is <= 0 or > 0.1f || part > way || until - since is not (> 0 and < 2)) return false;
+        at = since + ((until - since) * part / way);
+        return true;
+    }
+
     /// <summary>Same car class, both known.</summary>
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
 
-    /// <summary>The game has closed: its last numbers are gone and every overlay hides.</summary>
-    public void GameClosed()
-    {
-        Frame = new Frame();
-        Info = RaceInfo.Empty;
-        Reset();
-    }
+    /// <summary>
+    /// Raised on the race thread just before a session is forgotten: the last moment to copy what the summary, the debrief
+    /// and learning need. Modules and <see cref="Info"/> still belong to the finished session, the frame no longer does.
+    /// </summary>
+    public event Action<RaceState>? Ending;
 
     public void Reset()
     {
+        if (Epoch > 0) Ending?.Invoke(this);
         Epoch++;
+        Info = RaceInfo.Empty;
+        Array.Clear(_entries);
+        Array.Fill(_now, (float.NaN, double.NaN));
         foreach (var module in _modules) module.Reset();
     }
 }

@@ -34,6 +34,10 @@ public sealed class DemoReader(DemoScript script, double startAt = 900) : IGameR
         return ReadResult.Fresh;
     }
 
+    public void Close()
+    {
+    }
+
     public void Dispose()
     {
     }

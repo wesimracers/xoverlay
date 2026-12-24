@@ -155,7 +155,7 @@ internal sealed class OverlayHost : IDisposable
         if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
         var race = Context.Race;
         var player = race.Frame.Player;
-        if (race.Me < 0 || !item.Overlay.HasData(Context)) return false;
+        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(Context)) return false;
         if (_settings.Look.HideInPitBox && player.InPitStall) return false;
         return (player.Driving && !player.InReplay) || item.Settings.ShowInGarage;
     }

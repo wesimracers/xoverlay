@@ -47,6 +47,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         _references.Clear();
     }
 
+    public override void Forget(int car) => _runners[car]?.Reset();
+
     public override void Update()
     {
         var learn = Race.Session.Phase == SessionPhase.Racing && !Race.Session.Neutralised;

@@ -36,6 +36,8 @@ public sealed record CarFacts
     public IReadOnlyList<SettingFacts> Settings { get; init; } = [];
     /// <summary>Setting ids in the order worth testing on this car.</summary>
     public IReadOnlyList<string> TestOrder { get; init; } = [];
+    /// <summary>The game's own variable and what it really is on this car, only where its name misleads: "dcABS" is brake migration on the Cadillac GTP.</summary>
+    public IReadOnlyDictionary<string, Model.InCarControl> ControlNames { get; init; } = new Dictionary<string, Model.InCarControl>();
     /// <summary>Setting ids the driver can change while driving.</summary>
     public IReadOnlyList<string> InCockpit { get; init; } = [];
     /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>

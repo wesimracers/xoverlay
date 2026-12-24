@@ -27,7 +27,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly IReadOnlyList<IGameReader> _readers;
-    private readonly Frame[] _frames = [new(), new()];
+    private readonly Frame _frame = new();
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly List<Action<RaceState>> _watchers = [];
@@ -35,7 +35,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
-    private int _turn;
     private readonly Action _pumpStep, _searchStep, _frameStep, _overlayStep;
     private double _nextSearch, _nextStatus;
     private long _framesSeen;
@@ -129,29 +128,47 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _nextSearch = Clock + 1;
         foreach (var reader in _readers)
         {
-            if (reader.Read(_frames[_turn]) == ReadResult.NoGame) continue;
+            if (!Runs(reader) || reader.Read(_frame) == ReadResult.NoGame) continue;
             _reader = reader;
             Log.Info($"connected to {reader.Sim}");
             return;
         }
     }
 
+    private static bool Runs(IGameReader reader)
+    {
+        if (reader.ProcessNames.Count == 0) return true;
+        foreach (var name in reader.ProcessNames)
+        {
+            var found = Process.GetProcessesByName(name);
+            foreach (var process in found) process.Dispose();
+            if (found.Length > 0) return true;
+        }
+        return false;
+    }
+
     private void Step()
     {
-        var frame = _frames[_turn];
+        var frame = _frame;
         switch (_reader!.Read(frame))
         {
+            case ReadResult.Nothing:
+                if (Clock - _race.Frame.Clock < 2) return;
+                // Paused, frozen or closed. The memory cannot tell: Windows keeps it as long as we hold it open.
+                _race.GoSilent();
+                if (Clock < _nextSearch) return;
+                _nextSearch = Clock + 1;
+                if (Runs(_reader)) return;
+                goto case ReadResult.NoGame;
             case ReadResult.NoGame:
                 Log.Info($"{_reader.Sim} has closed");
+                _reader.Close();
                 _reader = null;
-                _race.GameClosed();
-                return;
-            case ReadResult.Nothing:
+                _race.GoSilent();
                 return;
         }
         frame.Clock = Clock;
         _race.Update(frame, _reader.Info);
-        _turn ^= 1;
         _framesSeen++;
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);

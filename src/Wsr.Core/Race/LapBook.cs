@@ -34,11 +34,12 @@ public enum LapMarks : ushort
 
 /// <summary>One finished lap of one car.</summary>
 /// <param name="Time">Lap time in seconds as the game reports it, or measured by us when it does not. NaN when unknown.</param>
-/// <param name="EndedAt">Session time of the line crossing, interpolated between two frames.</param>
+/// <param name="EndedAt">Session time of the line crossing, from <see cref="RaceState.Passed"/>.</param>
+/// <param name="Tyre">See <see cref="TyreMark"/>.</param>
 /// <param name="StintLap">1 for the first lap after a stop.</param>
 /// <param name="FuelUsed">Litres, own car only.</param>
 /// <param name="EnergyUsed">Fraction of virtual energy (LMU).</param>
-public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, double EndedAt, TyreKind Tyre, byte Wetness, short StintLap,
+public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, double EndedAt, char Tyre, byte Wetness, short StintLap,
     float FuelUsed, float EnergyUsed, float TrackTemp)
 {
     private const LapMarks NotClean = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First

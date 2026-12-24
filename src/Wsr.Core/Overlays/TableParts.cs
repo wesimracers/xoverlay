@@ -66,9 +66,10 @@ public static class TableParts
     }
 
     /// <summary>Compound as a letter: wet in blue, unknown as a dash, dry quiet. The game's own letter wins when it has one.</summary>
-    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, TyreKind kind, char mark = '\0')
+    public static void Tyre(DisplayList list, OverlayStyle style, Box cell, char mark)
     {
-        if (mark == '\0' || kind == TyreKind.Unknown) mark = kind switch { TyreKind.Wet => 'W', TyreKind.Dry => 'D', _ => '-' };
+        var kind = TyreMark.KindOf(mark);
+        if (kind == TyreKind.Unknown) mark = '-';
         list.Text(cell, new ReadOnlySpan<char>(in mark), style.Value, kind switch { TyreKind.Wet => style.Theme.Wet, TyreKind.Dry => style.Theme.Text, _ => style.Theme.Off }, TextAlign.Center);
     }
 

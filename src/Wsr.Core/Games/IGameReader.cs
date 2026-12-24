@@ -44,7 +44,14 @@ public interface IGameReader : IDisposable
     /// <summary>The newest facts about session, track and drivers. A new object with a higher version replaces it after a change.</summary>
     RaceInfo Info { get; }
 
+    /// <summary>
+    /// Fills the frame completely: it starts with <see cref="Frame.Clear"/>, so nothing of an earlier reading is left. A
+    /// value the game does not have stays unknown, also when the game writes 0 or -1 in its place.
+    /// </summary>
     ReadResult Read(Frame frame);
+
+    /// <summary>The game's program has ended: let go of its memory, otherwise it lives on with its last content.</summary>
+    void Close();
 
     /// <summary>A plain-language reason when the game runs but gives no data ("Enable Plugins is off"), or null.</summary>
     string? Problem { get; }

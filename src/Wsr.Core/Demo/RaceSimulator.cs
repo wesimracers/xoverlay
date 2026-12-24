@@ -10,6 +10,7 @@ namespace Wsr.Core.Demo;
 public sealed class RaceSimulator
 {
     private const float PitEntry = 0.955f, PitExit = 0.035f, PitSpeed = 22f, FuelPerSecond = 2.18f, TyreSeconds = 12f;
+    private static readonly float[] Sectors = [0, 0.33f, 0.66f];
     private readonly DemoScript _script;
     private readonly DemoTrack _track;
     private readonly Random _random;
@@ -165,7 +166,20 @@ public sealed class RaceSimulator
         car.Moving = speed;
         car.Distance += speed * seconds / _track.Length;
         car.Fuel = Math.Max(0, car.Fuel - (speed * seconds / _track.Length * car.Class.FuelPerLap * car.Thirst));
+        TimeSectors(car, before, seconds);
         if (Math.Floor(car.Distance) > Math.Floor(before)) CrossLine(car, before, seconds, weather, racing);
+    }
+
+    private void TimeSectors(Car car, double before, float seconds)
+    {
+        var lap = Math.Floor(before);
+        for (var i = 1; i < Sectors.Length; i++)
+        {
+            var line = lap + Sectors[i];
+            if (before >= line || car.Distance < line || double.IsNaN(car.LapStarted)) continue;
+            var time = (float)(_time - ((car.Distance - line) / Math.Max(1e-9, car.Distance - before) * seconds) - car.LapStarted);
+            car.Running = i == 1 ? new Splits(time, float.NaN) : car.Running with { Two = time - car.Running.One };
+        }
     }
 
     private float StandTime(Car car, DemoWeather weather)
@@ -198,9 +212,12 @@ public sealed class RaceSimulator
         if (!double.IsNaN(car.LapStarted) && racing && car.Distance >= 1)
         {
             car.LastLap = (float)(crossed - car.LapStarted);
-            if (!(car.BestLap <= car.LastLap)) car.BestLap = car.LastLap;
+            car.LastSectors = car.Running;
+            if (!(car.BestLap <= car.LastLap)) (car.BestLap, car.BestSectors) = (car.LastLap, car.Running);
         }
+        car.Running = Splits.Unknown;
         car.LapStarted = crossed;
+        car.GapShown = float.NaN;
         car.TyreLaps++;
         car.LapFactor = 1 + (_script.Noise * Gauss()) + (_random.NextSingle() < 0.03f ? 0.012f : 0);
         var lapsOfFuel = car.Fuel / (car.Class.FuelPerLap * car.Thirst);
@@ -260,8 +277,15 @@ public sealed class RaceSimulator
         };
     }
 
+    /// <summary>As the real games: iRacing shows every car in every frame, LMU and rFactor 2 measure them five times per second and tell other things about them.</summary>
     private void WriteCars(Frame frame)
     {
+        if (_script.Sim != Sim.IRacing && _time - _measuredAt < 0.2)
+        {
+            _measured.CopyTo(frame.Cars, 0);
+            return;
+        }
+        _measuredAt = _time;
         var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
         var leader = order[0];
         for (var i = 0; i < order.Length; i++)
@@ -275,24 +299,39 @@ public sealed class RaceSimulator
             sample.LapsCompleted = Math.Max(-1, (int)Math.Floor(car.Distance));
             sample.Lap = sample.LapsCompleted + 1;
             sample.LapFraction = fraction;
-            sample.SimTimeAtPosition = ReferenceTime(car.Class, fraction);
-            sample.TimeBehindLeader = (float)(leader.Distance - car.Distance) * _track.LapTimeOf(car.Class);
+            sample.SeenAt = _time;
+            if (float.IsNaN(car.GapShown)) car.GapShown = (float)(leader.Distance - car.Distance) * _track.LapTimeOf(car.Class);
+            sample.TimeBehindLeader = i == 0 ? 0 : car.GapShown > 0 ? car.GapShown : float.NaN;
             sample.LastLap = car.LastLap;
             sample.BestLap = car.BestLap;
             sample.Position = i + 1;
             sample.ClassPosition = 1;
             for (var ahead = 0; ahead < i; ahead++)
                 if (order[ahead].Class.Id == car.Class.Id) sample.ClassPosition++;
-            sample.Tyre = car.Wet ? TyreKind.Wet : TyreKind.Dry;
             sample.TyreIndex = car.Wet ? 1 : 0;
+            sample.Outcome = car.Finished ? CarOutcome.Finished : CarOutcome.Running;
             sample.Rpm = 4000 + (car.Moving * 55);
             sample.Gear = (sbyte)Math.Clamp((int)(car.Moving / 14) + 1, 1, 7);
             sample.Speed = car.Moving;
+            if (_script.Sim == Sim.IRacing)
+            {
+                sample.SimTimeAtPosition = ReferenceTime(car.Class, fraction);
+                sample.Tyre = car.Wet ? 'W' : 'D';
+                continue;
+            }
             if (_script.Sim == Sim.LeMansUltimate) sample.EnergyFraction = car.Fuel / car.Class.Tank;
             var at = (int)(fraction * DemoTrack.Points) % DemoTrack.Points;
-            if (_script.Sim != Sim.IRacing) (sample.X, sample.Z) = (_x[at], _y[at]);
+            (sample.X, sample.Z) = (_x[at], _y[at]);
+            sample.Tyre = car.Wet ? 'W' : 'M';
+            sample.PitStops = car.Stops;
+            sample.Sector = (sbyte)(fraction < Sectors[1] ? 0 : fraction < Sectors[2] ? 1 : 2);
+            (sample.RunningSectors, sample.LastSectors, sample.BestLapSectors) = (car.Running, car.LastSectors, car.BestSectors);
         }
+        Array.Copy(frame.Cars, _measured, _measured.Length);
     }
+
+    private readonly CarSample[] _measured = new CarSample[Frame.MaxCars];
+    private double _measuredAt = double.NegativeInfinity;
 
     /// <summary>What iRacing calls the estimated time: a fixed curve of the car model on its own lap-time scale.</summary>
     private float ReferenceTime(DemoClass type, float fraction)
@@ -418,24 +457,25 @@ public sealed class RaceSimulator
     {
         string[] names = ["A. Costa", "B. Keller", "C. Novák", "D. Moreau", "E. Silva", "F. Rossi", "G. O'Neil", "H. Tanaka", "I. Larsen", "J. Müller", "K. Popescu", "L. García", "M. Svensson", "N. Dubois", "O. Yılmaz", "P. Žukov"];
         var drivers = new DriverEntry?[_cars.Length];
+        var iRacing = _script.Sim == Sim.IRacing;
         foreach (var car in _cars)
         {
             drivers[car.Index] = new DriverEntry
             {
-                CarIndex = car.Index, Name = names[car.Index % names.Length], TeamName = $"Demo Team {car.Index + 1}", DriverId = 1000 + car.Index, CarNumber = ((car.Index * 7) + 3).ToString(),
+                CarIndex = car.Index, EntryId = car.Index + 1, Name = names[car.Index % names.Length], TeamName = $"Demo Team {car.Index + 1}", DriverId = iRacing ? 1000 + car.Index : 0, CarNumber = ((car.Index * 7) + 3).ToString(),
                 CarPath = car.Class.CarPath, CarName = car.Class.CarName, ClassId = car.Class.Id, ClassName = car.Class.Name, ClassColor = car.Class.Color, ClassSpeed = (int)car.Class.TopSpeed,
-                ReferenceLap = _track.LapTimeOf(car.Class), Rating = 1500 + (car.Index * 137 % 4200), Licence = "A 3.42", LicenceColor = 0x0153DB, IsAi = true,
+                ReferenceLap = iRacing ? _track.LapTimeOf(car.Class) : float.NaN, Rating = iRacing ? 1500 + (car.Index * 137 % 4200) : -1, Licence = iRacing ? "A 3.42" : "", LicenceColor = iRacing ? 0x0153DB : -1, IsAi = true,
             };
         }
         var mine = _cars[_script.Player].Class;
         return new RaceInfo
         {
-            Sim = _script.Sim, Version = 1,
-            Track = new TrackInfo { Key = "demo-park", Name = _track.Name, Layout = "Full", LengthMetres = _track.Length, PitSpeedLimit = PitSpeed, SectorStarts = [0, 0.33f, 0.66f], PitStallFraction = 0.0f, TurnCount = _track.Bends.Count },
+            Sim = _script.Sim, Version = 1, SessionId = _script.Seed + 1,
+            Track = new TrackInfo { Key = "demo-park", Name = _track.Name, Layout = "Full", LengthMetres = _track.Length, PitSpeedLimit = PitSpeed, SectorStarts = iRacing ? Sectors : [], PitStallFraction = 0.0f, TurnCount = _track.Bends.Count },
             Sessions = [new SessionItem(0, SessionKind.Race, "RACE", _script.RaceSeconds > 0 ? _script.RaceSeconds : double.NaN, _script.RaceLaps > 0 ? _script.RaceLaps : -1)],
             Drivers = drivers,
-            PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName, RedlineRpm = 9000, ShiftRpm = 8700, TankLitres = mine.Tank, FuelKgPerLitre = 0.745f, ForwardGears = 7, SetupName = "demo.sto", TyreKinds = [TyreKind.Dry, TyreKind.Wet] },
-            Rules = new EventRules { IncidentPenaltyAt = _script.IncidentPenaltyAt, IncidentPenaltyEvery = 10, FastRepairs = 1, SeriesTag = "IMSA" },
+            PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName, RedlineRpm = 9000, ShiftRpm = 8700, TankLitres = mine.Tank, FuelKgPerLitre = 0.745f, ForwardGears = 7, SetupName = "demo.sto", TyreMarks = iRacing ? ['D', 'W'] : ['M', 'W'] },
+            Rules = new EventRules { IncidentPenaltyAt = _script.IncidentPenaltyAt, IncidentPenaltyEvery = 10, FastRepairs = 1, SeriesTag = iRacing ? "IMSA" : "" },
         };
     }
 
@@ -444,7 +484,8 @@ public sealed class RaceSimulator
         public required DemoClass Class;
         public required float[] Speed;
         public int Index, Stops, TyreLaps, FinishOrder, Patience;
-        public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, ShownTread, ShownTemp;
+        public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, GapShown = float.NaN, ShownTread, ShownTemp;
+        public Splits Running = Splits.Unknown, LastSectors = Splits.Unknown, BestSectors = Splits.Unknown;
         public double Distance, LapStarted = double.NaN, FinishDistance;
         public bool Wet, InLane, Served, WantsStop, Finished;
     }

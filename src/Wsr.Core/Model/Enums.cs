@@ -11,8 +11,40 @@ public enum SessionPhase : byte { Unknown, Garage, WarmUp, Formation, Racing, Ch
 /// <summary>Where a car is. The pit lane includes its entry road.</summary>
 public enum TrackSpot : sbyte { NotInWorld = -1, OffTrack = 0, PitStall = 1, PitLane = 2, OnTrack = 3 }
 
-/// <summary>Tyre family. Wear, crossover and strategy only need dry or wet; the game's own index is kept beside it.</summary>
+/// <summary>Tyre family: all that pace filters and the wet-dry crossover need.</summary>
 public enum TyreKind : byte { Unknown, Dry, Wet }
+
+/// <summary>
+/// Compounds are one letter everywhere: 'S' soft, 'M' medium, 'H' hard, 'W' wet, 'D' dry of unknown hardness (iRacing cars
+/// with one dry tyre), '\0' unknown. The game's own number means something else on every car and is never shown.
+/// </summary>
+public static class TyreMark
+{
+    public const char Unknown = '\0';
+
+    public static TyreKind KindOf(char mark) => mark switch { Unknown => TyreKind.Unknown, 'W' => TyreKind.Wet, _ => TyreKind.Dry };
+}
+
+/// <summary>How the race ended for one car. Finished only when the game says so for this car: the end of the session (phase Checkered) is not the end of its race.</summary>
+public enum CarOutcome : byte { Unknown, Running, Finished, Retired, Disqualified }
+
+/// <summary>Yes/no facts this game really reports for this car. A missing bit means nobody knows: say "not reported", never "no".</summary>
+[Flags]
+public enum KnownFacts : ushort
+{
+    None = 0, Abs = 1, TractionControl = 2, LapValidity = 4, RepairNeeded = 8, BodyDamage = 16, Punctures = 32, PitRequest = 64, WetDeclared = 128,
+}
+
+/// <summary>What is wrong with the player's car right now, as the game reports it.</summary>
+[Flags]
+public enum CarTrouble : ushort
+{
+    None = 0, WaterHot = 1, OilHot = 2, OilPressure = 4, FuelPressure = 8, Stalled = 16,
+    BodyDamage = 32, HeavyBodyDamage = 64, PartLost = 128,
+    FlatLeftFront = 256, FlatRightFront = 512, FlatLeftRear = 1024, FlatRightRear = 2048,
+}
+
+public enum PenaltyReason : byte { Unknown, PitSpeeding, TrackLimits, Contact, JumpStart, Energy, Other }
 
 /// <summary>Flags shown to the player.</summary>
 [Flags]
@@ -47,6 +79,10 @@ public enum CarFlags : byte
     Repair = 4,
     /// <summary>Warning, usually for cutting the track.</summary>
     Warning = 8,
+    /// <summary>Has asked for a stop (LMU, rFactor 2).</summary>
+    PitRequested = 16,
+    /// <summary>The running lap will not count (LMU).</summary>
+    LapInvalid = 32,
 }
 
 /// <summary>Cars beside the player.</summary>
@@ -66,6 +102,8 @@ public enum PitService : ushort
 {
     None = 0, LeftFront = 1, RightFront = 2, LeftRear = 4, RightRear = 8, AllTyres = 15,
     Fuel = 16, Windscreen = 32, FastRepair = 64,
+    /// <summary>iRacing works out the amount of fuel itself and overwrites what we send.</summary>
+    AutoFuel = 128,
 }
 
 /// <summary>State of the current pit stop. The TooFar values tell the driver how to correct the position.</summary>

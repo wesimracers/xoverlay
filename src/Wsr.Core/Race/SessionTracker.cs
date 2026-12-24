@@ -26,12 +26,6 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     /// <summary>Full length of the session in seconds, NaN when it is limited by laps only.</summary>
     public double TimeLimit { get; private set; } = double.NaN;
 
-    /// <summary>
-    /// Compares two frames in a row. True for: another session or car, the clock going back, or a quarter of the field
-    /// (at least four cars) replaced at once.
-    /// </summary>
-    internal bool NeedsReset(Frame before, Frame now, RaceInfo infoBefore, RaceInfo infoNow) => before.SessionId != now.SessionId;
-
     public override void Reset() => _settledAt = Race.Now + RaceState.SettleSeconds;
 
     public override void Update()

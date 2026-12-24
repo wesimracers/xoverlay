@@ -14,7 +14,7 @@ public sealed class TyreBook(RaceState race) : RaceModule(race)
     public Reading Temperature(Wheel wheel, TyreZone zone) => Reading.Unknown;
     /// <summary>Tread left in the worst zone, 0..1.</summary>
     public Reading Tread(Wheel wheel) => Reading.Unknown;
-    /// <summary>Tread lost per lap, 0..1, of the kind now fitted.</summary>
+    /// <summary>Tread lost per lap, 0..1, of the compound now fitted.</summary>
     public Reading WearPerLap(Wheel wheel) => Reading.Unknown;
     /// <summary>Laps until the worst tyre is worn to the point where it costs real time.</summary>
     public Reading LapsLeft => Reading.Unknown;
@@ -24,10 +24,12 @@ public sealed class TyreBook(RaceState race) : RaceModule(race)
     public int LapsSinceReading { get; private set; }
 
     /// <summary>
-    /// Dry or wet tyre of a car. iRacing's number alone is not proof: it is accepted when it changed during a stop and the
-    /// pace fits.
+    /// The compound of a car, see <see cref="TyreMark"/>. iRacing's number alone is not proof: it is accepted when it changed
+    /// during a stop and the pace fits.
     /// </summary>
-    public TyreKind Kind(int car) => TyreKind.Unknown;
+    public char Mark(int car) => TyreMark.Unknown;
+
+    public TyreKind Kind(int car) => TyreMark.KindOf(Mark(car));
     /// <summary>Laps on the current tyres of any car, assuming new tyres at every real stop. -1 when unknown.</summary>
     public int LapsOf(int car) => -1;
 

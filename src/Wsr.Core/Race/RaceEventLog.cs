@@ -7,7 +7,7 @@ public enum RaceEventKind : byte
     SessionStarted, GreenFlag, CautionStarted, CautionEnded, LastLap, Checkered, PlayerFinished,
     // Every car
     LapCompleted, PersonalBest, ClassBest, PositionGained, PositionLost, PitEntered, PitExited, TyreKindChanged, PaceSlower, PaceFaster,
-    PenaltyGiven, PenaltyServed, Retired, CarStopped, BackUnderway,
+    PenaltyGiven, PenaltyServed, Retired, CarStopped, BackUnderway, DriverChanged,
     // The player
     IncidentPoints, NearMiss, OffTrack, DriverMark, BlueFlag, ClosingFast, SetupChanged, ControlChanged, TankLow, ServiceStarted, ServiceFinished,
     // Conditions

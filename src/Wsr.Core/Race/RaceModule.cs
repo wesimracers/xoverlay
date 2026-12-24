@@ -18,6 +18,11 @@ public abstract class RaceModule(RaceState race)
     {
     }
 
+    /// <summary>Somebody else has taken this index: forget what was known about the car. Also called when a car appears for the first time.</summary>
+    public virtual void Forget(int car)
+    {
+    }
+
     /// <summary>Takes in a new frame. Never called while the session is still settling after a reset.</summary>
     public abstract void Update();
 }
