@@ -181,7 +181,7 @@ internal static class WholeApp
         Incidents: 11 points in 112 laps. It went wrong in turn 7 again and again, 4 times. That is no coincidence.
 
         For next time
-        Give yourself more room in turn 7. Begin in turn 10. Your brake point there moves by 9 metres from lap to lap: choose one and keep it.
+        Give yourself more room in turn 7. The most to gain is in turn 10. Your brake point there moves by 9 metres from lap to lap: choose one and keep it.
 
         Learned about car and track
         The car takes 2.31 litres a lap. A visit to the pits costs 33 s in the lane.

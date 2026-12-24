@@ -76,9 +76,9 @@ public sealed class MemoryPageTests : IDisposable
         memory.History.Add(race);
         Directory.CreateDirectory(Path.Combine(_folder, "summaries", "Watkins Glen"));
         File.WriteAllText(Path.Combine(_folder, "summaries", race.Numbers[0]), "{}");
-        memory.KeepSummary(race, "Watkins Glen, Porsche 911 GT3 R\n2026-12-24 20:30, Race, P3\n\nWhat was good\nFrom P7 to P3.\n\nFor next time\nBegin in turn 5.\n");
+        memory.KeepSummary(race, "Watkins Glen, Porsche 911 GT3 R\n2026-12-24 20:30, Race, P3\n\nWhat was good\nFrom P7 to P3.\n\nFor next time\nThe most to gain is in turn 5.\n");
         var window = new Window(memory);
-        Assert.True(window.Shows("What was good") && window.Shows("From P7 to P3.") && window.Shows("Begin in turn 5."));
+        Assert.True(window.Shows("What was good") && window.Shows("From P7 to P3.") && window.Shows("The most to gain is in turn 5."));
         Assert.True(window.Shows("With a key you can ask him."));
         // Where and when stands on the page already.
         Assert.False(window.Shows("2026-12-24 20:30, Race, P3"));

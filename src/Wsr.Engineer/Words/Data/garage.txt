@@ -870,14 +870,15 @@ es    any  Salió mal {spot_1.where} {spot_1.times} veces. Aún puede ser casual
 
 [sum.next-corner] 4
 ? corner_1.where corner_1.brake_apart_m
-en    any  Begin {corner_1.where}. Your brake point there moves by {corner_1.brake_apart_m} from lap to lap: choose one and keep it.
-pt-BR any  Começa {corner_1.where}. O seu ponto de freada lá muda {corner_1.brake_apart_m} de volta pra volta: escolhe um e mantém.
-pt-PT any  Começa {corner_1.where}. O teu ponto de travagem lá muda {corner_1.brake_apart_m} de volta para volta: escolhe um e mantém-no.
-es    any  Empieza {corner_1.where}. Tu punto de frenada allí se mueve {corner_1.brake_apart_m} de vuelta a vuelta: elige uno y mantenlo.
+en    any  The most to gain is {corner_1.where}. Your brake point there moves by {corner_1.brake_apart_m} from lap to lap: choose one and keep it.
+pt-BR any  O maior ganho está {corner_1.where}. O seu ponto de freada lá muda {corner_1.brake_apart_m} de volta pra volta: escolhe um e mantém.
+pt-PT any  O maior ganho está {corner_1.where}. O teu ponto de travagem lá muda {corner_1.brake_apart_m} de volta para volta: escolhe um e mantém-no.
+es    any  Donde más puedes ganar es {corner_1.where}. Tu punto de frenada allí se mueve {corner_1.brake_apart_m} de vuelta a vuelta: elige uno y mantenlo.
 ? corner_1.where
-en    any  Begin {corner_1.where}. That is where most of the time is.
-pt    any  Começa {corner_1.where}. É lá que está a maior parte do tempo.
-es    any  Empieza {corner_1.where}. Ahí está la mayor parte del tiempo.
+en    any  The most to gain is {corner_1.where}. Look there first.
+pt-BR any  O maior ganho está {corner_1.where}. Olha primeiro pra lá.
+pt-PT any  O maior ganho está {corner_1.where}. Começa por aí.
+es    any  Donde más puedes ganar es {corner_1.where}. Empieza por ahí.
 
 [sum.next-spot] 4 spot_1.where
 en    any  Give yourself more room {spot_1.where}.
