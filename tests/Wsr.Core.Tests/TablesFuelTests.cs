@@ -60,6 +60,64 @@ public sealed class TablesFuelTests
     }
 
     [Fact]
+    public void Short_only_for_the_lap_that_is_planned_for_safety_is_no_alarm()
+    {
+        var context = Tank(11.4f, 12.3f, 2.66f);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
+        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
+        var picture = Draw(context);
+        Assert.Equal("TIGHT 2.6 L SHORT FOR ONE MORE LAP", picture.Lines[^1]);
+        Assert.Equal(0, picture.Count(DrawKind.Fill, picture.Style.Theme.Critical));
+    }
+
+    /// <summary>Fuel burns unevenly round the lap, so the numbers waver a little. The words and the large number must not.</summary>
+    [Fact]
+    public void Nothing_jumps_to_and_fro_when_two_things_are_nearly_equal()
+    {
+        var context = Tank(11.4f, 40, sim: Sim.LeMansUltimate);
+        Fill(context.Race.Energy, 11.3f, 40);
+        var picture = Draw(context);
+        Assert.Equal((picture.Style.Hero, "STOP BY L28"), (picture.Find("11.3").Font, picture.Lines[^1]));
+        foreach (var energy in new[] { 11.45f, 11.35f, 11.45f, 11.35f })
+        {
+            Fill(context.Race.Energy, energy, 40);
+            context.Race.Frame.Clock += 1;
+            picture.Again();
+            Assert.Equal(picture.Style.Hero, picture.Texts.Last(text => text.Box.X == picture.Style.Columns[1].X).Font);
+        }
+        // Half a lap more is no wavering.
+        Fill(context.Race.Energy, 12, 40);
+        picture.Again();
+        Assert.Equal(picture.Style.Hero, picture.Find("11.4").Font);
+        // At 17.4 laps done 11.62 more reach lap 29 by a hair: not yet. 11.8 do. Less counts at once.
+        foreach (var (left, expected) in new[] { (11.62f, "STOP BY L28"), (11.8f, "STOP BY L29"), (11.58f, "STOP BY L28") })
+        {
+            Fill(context.Race.Fuel, left, 40);
+            Fill(context.Race.Energy, left + 1, 40);
+            picture.Again();
+            Assert.Equal(expected, picture.Lines[^1]);
+        }
+    }
+
+    [Fact]
+    public void Another_sentence_must_be_right_for_three_seconds()
+    {
+        var context = Tank(11.4f, 10.3f);
+        var picture = Draw(context);
+        Assert.Equal("1.1 LAPS TO SPARE", picture.Lines[^1]);
+        Fill(context.Race.Fuel, 11.4f, 10.5f);
+        picture.Again();
+        Assert.Equal("0.9 LAPS TO SPARE", picture.Lines[^1]);
+        context.Race.Frame.Clock += 3.1;
+        picture.Again();
+        Assert.Equal("TIGHT 0.9 LAPS TO SPARE", picture.Lines[^1]);
+        // Only the last call for a stop does not wait.
+        Fill(context.Race.Fuel, 0.4f, 10.5f);
+        picture.Again();
+        Assert.Equal("STOP THIS LAP", picture.Lines[^1]);
+    }
+
+    [Fact]
     public void Colours_come_with_a_word()
     {
         var theme = Theme.Standard;

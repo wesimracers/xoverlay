@@ -9,11 +9,12 @@ namespace Wsr.Core.Overlays;
 /// <param name="time">The clock on the wall.</param>
 public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
 {
-    /// <summary>From this chance on the driver sees on which lap his points will be gone.</summary>
-    private const float LikelyPenalty = 0.6f;
+    /// <summary>From this chance on the driver sees on which lap his points will be gone, and until it has fallen below the second one.</summary>
+    private const float LikelyPenalty = 0.6f, NoLongerLikely = 0.5f;
     /// <summary>Share of the limit from which on the number stands out, and the points that a single contact costs.</summary>
     private const float Close = 0.7f, OneContact = 4;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private bool _likely;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -103,7 +104,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     /// "14/25" with a bar that shows the way to the limit without reading, and "~L80" as soon as the points will probably not
     /// last. Filled when a single contact is a penalty.
     /// </summary>
-    private static void Points(DisplayList list, OverlayStyle style, Box cell, RaceState race)
+    private void Points(DisplayList list, OverlayStyle style, Box cell, RaceState race)
     {
         Span<char> first = stackalloc char[12], number = stackalloc char[12], rest = stackalloc char[12];
         var (theme, book) = (style.Theme, race.Incidents);
@@ -133,7 +134,8 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             TableParts.Plate(list, style, plate, number[..(text.Length + end.Length)], theme.Critical, Rgba.White);
         }
         else TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key);
-        if (book.PenaltyChance >= LikelyPenalty && book.GoneAtLap.IsKnown)
+        _likely = book.PenaltyChance >= (_likely ? NoLongerLikely : LikelyPenalty);
+        if (_likely && book.GoneAtLap.IsKnown)
             list.Text(cell, Format.With(rest, '~', Format.With(number, 'L', Format.Whole(first, (int)book.GoneAtLap.Value))), style.Label, theme.Text, TextAlign.Right);
         var height = Math.Max(2, style.Unit / 2);
         var track = new Box(cell.X, cell.Bottom - (2 * height), cell.Width, height);

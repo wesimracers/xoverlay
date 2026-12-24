@@ -215,7 +215,7 @@ internal static class CarColumns
         Name = new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left),
         Car = new("car", "CAR", "Car maker", 4.2f, Align: TextAlign.Center),
         Flag = new("flag", "FLAG", "Country", 3, OnByDefault: false, Align: TextAlign.Center, Only: Sim.IRacing),
-        Rating = new("rating", "iR", "Licence and iRating", 5.8f, Only: Sim.IRacing),
+        Rating = new("rating", "iR", "Licence and iRating", 6.2f, Only: Sim.IRacing),
         Gained = new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
         Best = new("best", "BEST", "Best lap", 7, OnByDefault: false),
         Average = new("average", "AVG", "Your average lap minus theirs", 5, OnByDefault: false),
