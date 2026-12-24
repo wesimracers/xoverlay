@@ -318,6 +318,19 @@ public sealed class IRacingFileTests : IDisposable
     }
 
     [Fact]
+    public async Task Laps_that_the_game_does_not_count_are_marked()
+    {
+        Drive("one.ibt", 110, row: (game, frame, _) =>
+        {
+            // After a cut corner there is no time, or a quick one that is not taken for the best.
+            if (frame.PlayerCar.LapsCompleted == 1) game.Set("LapLastLapTime", -1);
+            if (frame.PlayerCar.LapsCompleted == 2) game.Set("LapBestLapTime", frame.PlayerCar.LastLap + 1);
+        });
+        var laps = (await Run()).Laps.Select(lap => lap.Lap).Where(lap => lap.Time > 0).ToArray();
+        Assert.Equal([LapMarks.Invalid, LapMarks.Invalid, LapMarks.None], laps.Select(lap => lap.Marks & LapMarks.Invalid));
+    }
+
+    [Fact]
     public async Task Reading_ends_when_it_is_no_longer_wanted()
     {
         Drive("one.ibt", 60);

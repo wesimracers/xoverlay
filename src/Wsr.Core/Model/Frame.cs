@@ -152,6 +152,7 @@ public struct CarSample
     /// <summary>
     /// The newest lap time the game has published. It comes later than the line: in iRacing 1.6 s after <see cref="LapsCompleted"/>
     /// went up, up to 3.7 s in our recordings, in LMU sometimes one update. Until it changes it is still the lap BEFORE.
+    /// For a lap that does not count iRacing shows none, or one below <see cref="BestLap"/>, which stays as it was.
     /// </summary>
     public float LastLap;
     public float BestLap;

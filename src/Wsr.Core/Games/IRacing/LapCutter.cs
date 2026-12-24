@@ -11,12 +11,12 @@ internal sealed class LapCutter(IbtFile file, int stint)
 {
     public static readonly string[] Channels =
     [
-        "LapDistPct", "Lap", "LapLastLapTime", "SessionTime", "OnPitRoad", "PlayerCarInPitStall", "PlayerTrackSurface", "SessionFlags", "PlayerCarMyIncidentCount", "FuelLevel", "PlayerTireCompound", "LFodometer",
+        "LapDistPct", "Lap", "LapLastLapTime", "LapBestLapTime", "SessionTime", "OnPitRoad", "PlayerCarInPitStall", "PlayerTrackSurface", "SessionFlags", "PlayerCarMyIncidentCount", "FuelLevel", "PlayerTireCompound", "LFodometer",
         "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
     ];
 
-    private const int Place = 0, LapNumber = 1, LastTime = 2, Clock = 3, PitRoad = 4, Stall = 5, Surface = 6, Flags = 7, Points = 8, Fuel = 9, Tyre = 10, Odometer = 11, Wetness = 12, TrackTemp = 13, Speed = 14,
-        Throttle = 15, Brake = 16, Steering = 17, LatAccel = 18, Gear = 19, East = 20, North = 21, FirstHeight = 22;
+    private const int Place = 0, LapNumber = 1, LastTime = 2, BestTime = 3, Clock = 4, PitRoad = 5, Stall = 6, Surface = 7, Flags = 8, Points = 9, Fuel = 10, Tyre = 11, Odometer = 12, Wetness = 13, TrackTemp = 14,
+        Speed = 15, Throttle = 16, Brake = 17, Steering = 18, LatAccel = 19, Gear = 20, East = 21, North = 22, FirstHeight = 23;
 
     /// <summary>In laps. A car that moves further from one row to the next was towed or reset; a piece shorter than the other is not worth a line.</summary>
     private const double LongestStep = 0.02, ShortestPiece = 0.1;
@@ -85,7 +85,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
             _lap = new Lap(line, fromLine: true, now[Fuel], now[Wetness]);
         }
         if (now[LapNumber] > 0) _number = (int)now[LapNumber];
-        TakeOfficialTime(row, now[LastTime]);
+        TakeOfficialTime(row, now[LastTime], now[BestTime]);
         Note(_lap, now, way);
         if (_lap.FromLine && way > 0) Trace(_lap, row, now, way);
         now.CopyTo(_before);
@@ -171,14 +171,20 @@ internal sealed class LapCutter(IbtFile file, int stint)
         RunLaps.Add(new RunLap(record, complete ? lap.Trace : []));
     }
 
-    /// <summary>The game publishes the time of a lap one or two seconds after the line. Ours is right to a thousandth, its own is the one everybody knows.</summary>
-    private void TakeOfficialTime(long row, double shown)
+    /// <summary>
+    /// The game publishes the time of a lap one or two seconds after the line. Ours is right to a thousandth, its own is the one
+    /// everybody knows. For a lap that does not count it shows no time, or one that it does not take for the best.
+    /// </summary>
+    private void TakeOfficialTime(long row, double shown, double best)
     {
-        if (shown == _shownTime || row - _lineAt > WaitForTime * file.RowsPerSecond || Laps is not [.., { Complete: true } lap]) return;
+        var late = row - _lineAt - (WaitForTime * file.RowsPerSecond);
+        if (late > 0 || (late < 0 && shown == _shownTime) || Laps is not [.., { Complete: true } lap]) return;
+        var record = RunLaps[^1].Lap;
+        if (shown != _shownTime && Math.Abs(shown - lap.Time) < 0.5) record = record with { Time = (float)shown };
+        if (late == 0 && (shown <= 0 || shown < best - 0.001)) record = record with { Marks = record.Marks | LapMarks.Invalid };
         _shownTime = shown;
-        if (!(Math.Abs(shown - lap.Time) < 0.5)) return;
-        Laps[^1] = lap with { Time = (float)shown };
-        RunLaps[^1] = RunLaps[^1] with { Lap = RunLaps[^1].Lap with { Time = (float)shown } };
+        Laps[^1] = lap with { Time = record.Time };
+        RunLaps[^1] = RunLaps[^1] with { Lap = record };
     }
 }
 

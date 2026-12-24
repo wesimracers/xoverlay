@@ -63,7 +63,7 @@ internal sealed partial class FakeIRacing : IGameMemory
             "PitstopActive", "OnPitRoad", "IsDiskLoggingEnabled", "IsDiskLoggingActive");
         Add(Bits, "SessionFlags", "EngineWarnings", "PitSvFlags");
         Add(Float, "SessionTimeOfDay", "Throttle", "Brake", "Clutch", "HandbrakeRaw", "SteeringWheelAngle", "SteeringWheelAngleMax", "SteeringWheelTorque", "RPM", "PlayerCarSLShiftRPM", "Speed",
-            "VelocityX", "VelocityY", "YawRate", "Pitch", "Roll", "LatAccel", "LongAccel", "VertAccel", "YawNorth", "LapDist", "LapDistPct", "LapCurrentLapTime", "LapLastLapTime", "LapDeltaToBestLap", "FuelLevel", "FuelLevelPct",
+            "VelocityX", "VelocityY", "YawRate", "Pitch", "Roll", "LatAccel", "LongAccel", "VertAccel", "YawNorth", "LapDist", "LapDistPct", "LapCurrentLapTime", "LapLastLapTime", "LapBestLapTime", "LapDeltaToBestLap", "FuelLevel", "FuelLevelPct",
             "FuelUsePerHour", "WaterTemp", "OilTemp", "PitSvFuel", "dpFuelAutoFillActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarTowTime", "AirTemp", "TrackTempCrew", "Precipitation", "WindVel", "WindDir",
             "RelativeHumidity", "AirDensity", "FogLevel", "SolarAltitude", "SolarAzimuth", "FrameRate", "CpuUsageFG", "CpuUsageBG", "GpuUsage", "MemPageFaultSec", "ChanClockSkew", "dcBrakeBias", "dcTractionControl", "dcABS");
         foreach (var wheel in Wheels)
@@ -222,6 +222,7 @@ internal sealed partial class FakeIRacing : IGameMemory
         Set("LapDistPct", me.InWorld ? me.LapFraction : -1);
         Set("LapDist", me.InWorld ? me.LapFraction * LapMetres : 0);
         Set("LapLastLapTime", float.IsNaN(me.LastLap) ? -1 : me.LastLap);
+        Set("LapBestLapTime", float.IsNaN(me.BestLap) ? -1 : me.BestLap);
         Set("OnPitRoad", me.OnPitRoad ? 1 : 0);
         Set("PlayerTrackSurface", (int)me.Spot);
         Set("PlayerTireCompound", me.TyreIndex);
