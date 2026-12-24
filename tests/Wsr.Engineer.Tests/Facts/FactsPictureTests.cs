@@ -129,6 +129,20 @@ public sealed class FactsPictureTests
         Assert.True(laps >= 0);
     }
 
+    /// <summary>The car behind spins once and loses twenty seconds. "You're pulling away by five seconds a lap" would be nonsense for the next four laps.</summary>
+    [Fact]
+    public void One_spin_is_not_taken_for_pace()
+    {
+        var play = new FactsRace(Script).To(700);
+        var behind = play.Info.Drivers.First(driver => driver!.CarNumber == play.Whole().Text("behind.car"))!.CarIndex;
+        var spin = new FactsRace(Script with { Plants = [.. Enumerable.Range(0, 6).Select(i => new Plant(PlantKind.OffTrack, 705, 800, behind, 0.1f + (i * 0.1f), Strength: 1))] }).To(700).To(1180, 0.1);
+        var change = GapHistory.PerLap(spin.Race, spin.Race.Me, behind);
+        Span<LapGap> gaps = stackalloc LapGap[5];
+        var count = GapHistory.Read(spin.Race, spin.Race.Me, behind, gaps);
+        Assert.True(gaps[0].Seconds - gaps[count - 1].Seconds > 5, $"from {gaps[count - 1].Seconds} it went to {gaps[0].Seconds} s");
+        Assert.InRange(change, -1.5f, 1.5f);
+    }
+
     /// <summary>The unit in the name is the only thing that keeps an AI from mixing litres, laps and percent.</summary>
     [Fact]
     public void Every_number_has_its_unit_in_its_name()
