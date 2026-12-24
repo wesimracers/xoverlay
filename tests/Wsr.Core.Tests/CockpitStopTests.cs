@@ -187,8 +187,8 @@ public sealed class CockpitStopTests
     }
 
     [Theory]
-    [InlineData("IMSA", 11.8)]
-    [InlineData("", 19.8)]
+    [InlineData("IMSA", 12.1)]
+    [InlineData("", 20.1)]
     public void What_is_done_is_not_counted_again(string series, double seconds)
     {
         var crew = new Crew(series);
@@ -200,8 +200,7 @@ public sealed class CockpitStopTests
             crew.Fuel += 0.25f;
             crew.Stand(0.1);
         }
-        crew.Stand(0.2);
-        Assert.Equal(seconds, crew.Now.WorkLeft, 0.3);
+        Assert.Equal(seconds, crew.Now.WorkLeft, 0.2);
     }
 
     [Fact]

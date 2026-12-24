@@ -13,8 +13,8 @@ namespace Wsr.Core.Overlays;
 /// </summary>
 public sealed class NowOverlay : Overlay
 {
-    /// <summary>Seconds.</summary>
-    private const double NoticeFor = 2, SentenceFor = 6;
+    /// <summary>Seconds. A sentence that was said while he was busy is still worth reading when it is not older than StillNews.</summary>
+    private const double NoticeFor = 2, SentenceFor = 6, StillNews = 15;
     private const float Digits = 46;
     /// <summary>The way to the box as blocks of five metres.</summary>
     private const int BoxBlocks = 12;
@@ -26,6 +26,7 @@ public sealed class NowOverlay : Overlay
     private RaceState? _race;
     private Voice _voice;
     private EngineerCard _card = EngineerCard.Empty;
+    private double _cardAt;
     private string _tap = "";
     private PaceGoal _goal = PaceGoal.None;
     private NextMark _next;
@@ -406,7 +407,12 @@ public sealed class NowOverlay : Overlay
         {
             var fact = _card.Proof[i];
             var width = Wide(style.Value, fact);
-            if (x > line.X && x + width > line.Right) (line, x) = (last, last.X);
+            if (x > line.X && x + width > line.Right)
+            {
+                // Only in a very narrow panel: rather one fact less than half of one.
+                if (line == last) return;
+                (line, x) = (last, last.X);
+            }
             list.Text(Box.FromEdges(x, line.Y, line.Right, line.Bottom), fact, style.Value, fact.EndsWith(')') ? style.Theme.Off : style.Theme.Key);
             x += width + (4 * style.Unit);
         }
@@ -484,8 +490,9 @@ public sealed class NowOverlay : Overlay
     {
         var race = context.Race;
         if (race.Track.Busy && ReferenceEquals(race, _race)) return;
+        if (context.Card.Clock != _card.Clock || !ReferenceEquals(race, _race)) _cardAt = race.Now;
         (_race, _card, _tap, _goal) = (race, context.Card, context.Tap, race.Strategy.Goal);
-        var fresh = race.Now - _card.Clock < SentenceFor;
+        var fresh = race.Now - _cardAt < SentenceFor && race.Now - _card.Clock < StillNews;
         _voice = _card.Listening ? Voice.Listening : _card.Proposal.Length > 0 ? Voice.Proposal : fresh && _card.Proof.Count > 0 ? Voice.Proof : fresh && _card.Text.Length > 0 ? Voice.Sentence
             : _card.Thinking ? Voice.Thinking : Voice.Silent;
         _next = default;

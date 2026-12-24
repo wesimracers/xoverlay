@@ -79,6 +79,31 @@ public sealed class CockpitNowTests
         Assert.All(changes.Zip(changes.Skip(1)).Skip(1), pair => Assert.True(pair.Second - pair.First > 0.95));
     }
 
+    /// <summary>Half of every lap is corners. Whoever brakes sees nothing move, whoever only turns sees every other second and no old number.</summary>
+    [Theory]
+    [InlineData(0, 0.3f, 1.9, 2.4)]
+    [InlineData(0.8f, 0, 99, 99)]
+    public void In_corners_the_numbers_go_on_more_slowly_and_while_he_brakes_not_at_all(float brake, float throttle, double least, double most)
+    {
+        var stage = Running((Faster, -0.045));      // side by side in 13 seconds
+        stage.Run(3);
+        Assert.Equal(NowKind.FasterBehind, Now(stage).Kind);
+        stage.Cockpit = player => (player.Speed, player.Brake, player.Throttle) = (SpeedOf(stage), brake, throttle);
+        var (shown, changes, began) = (Now(stage), new List<double> { stage.Time }, stage.Time);
+        stage.Run(8, () =>
+        {
+            if (Now(stage) == shown) return;
+            shown = Now(stage);
+            changes.Add(stage.Time);
+        });
+        if (most > 10) Assert.Single(changes);
+        else Assert.All(changes.Zip(changes.Skip(1)).Skip(1), pair => Assert.InRange(pair.Second - pair.First, least, most));
+        // A car that has gone into the pits comes back into nobody's mirror: what he has to do goes through at once.
+        stage.Cars[0].Flags = CarFlags.Repair;
+        stage.Run(0.5);
+        Assert.Equal(NowKind.Penalty, Now(stage).Kind);
+    }
+
     [Fact]
     public void Cars_of_two_classes_are_one_group_but_have_no_common_name()
     {
@@ -299,7 +324,7 @@ public sealed class CockpitNowTests
         var simulator = new RaceSimulator(DemoScript.Busy with { Player = 45, Incidents = [] });
         var frame = new Frame();
         simulator.RunUntil(300, 0.2, frame, _ => race.Update(frame, simulator.Info));
-        var (last, since, shortest, changes, busyChanges, kinds) = (race.Moment.Topic, race.Moment.Since, double.PositiveInfinity, 0, 0, new HashSet<NowKind>());
+        var (last, since, shortest, changes, whileBraking, kinds) = (race.Moment.Topic, race.Moment.Since, double.PositiveInfinity, 0, 0, new HashSet<NowKind>());
         simulator.RunUntil(900, 0.1, frame, _ =>
         {
             race.Update(frame, simulator.Info);
@@ -307,12 +332,12 @@ public sealed class CockpitNowTests
             kinds.Add(topic.Kind);
             if (topic == last) return;
             changes++;
-            if (race.Track.Busy && topic.Kind is not (NowKind.Penalty or NowKind.PitLane or NowKind.BoxThisLap)) busyChanges++;
+            if (race.Track.Load == 3 && topic.Kind is not (NowKind.Penalty or NowKind.PitLane or NowKind.BoxThisLap)) whileBraking++;
             if (race.Moment.Since != since && last.Kind != NowKind.None && topic.Kind is NowKind.None or > NowKind.FasterBehind) shortest = Math.Min(shortest, race.Moment.Since - since);
             (last, since) = (topic, race.Moment.Since);
         });
         Assert.Contains(NowKind.FasterBehind, kinds);
-        Assert.Equal(0, busyChanges);
+        Assert.Equal(0, whileBraking);
         Assert.True(shortest >= 4.99, $"a topic was gone after {shortest:F1} s");
         Assert.InRange(changes / 10.0, 1, 30);
     }
