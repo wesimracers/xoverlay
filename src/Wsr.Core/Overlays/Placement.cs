@@ -22,7 +22,7 @@ public static class Placement
         ["radar"] = (Anchor.Bottom, 0, 0.30f),
         ["relative"] = (Anchor.BottomLeft, 0.01f, 0.02f),
         ["standings"] = (Anchor.TopRight, 0.01f, 0.03f),
-        ["fuel"] = (Anchor.BottomLeft, 0.32f, 0.02f),
+        ["fuel"] = (Anchor.BottomLeft, 0.30f, 0.02f),
         ["info"] = (Anchor.TopLeft, 0.01f, 0.03f),
         ["weather"] = (Anchor.TopLeft, 0.01f, 0.08f),
         ["sectors"] = (Anchor.TopLeft, 0.01f, 0.14f),
