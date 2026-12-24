@@ -12,7 +12,13 @@ public static class AllOverlays
         new WeatherOverlay(),
         new SectorsOverlay(),
         new TyresOverlay(),
+        new NowOverlay(),
+        new AlertsOverlay(),
+        new RadarOverlay(),
         new RpmOverlay(),
+        new DeltaOverlay(),
+        new InputsOverlay(),
+        new WindOverlay(),
         new ChatOverlay(),
         new HeartOverlay(),
     ];

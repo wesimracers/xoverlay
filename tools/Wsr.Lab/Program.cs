@@ -23,6 +23,8 @@ return args switch
     ["tables", "screen", var output, .. var more] => TableSheet.Screen(output, int.Parse(Option(more, "width", "2560")), int.Parse(Option(more, "height", "1440")), float.Parse(Option(more, "pixels", "19")), Option(more, "garage", "off")),
     ["tables", var folder, var race, .. var more] when File.Exists(race.Split('+')[0]) => TableSheet.Replay(folder, race, Option(more, "at", "600"), float.Parse(Option(more, "scale", "1"))),
     ["tables", var folder, .. var more] => TableSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["cockpit", var output, .. var more] => CockpitSheet.Run(output, Option(more, "only", ""), float.Parse(Option(more, "scale", "1")), Option(more, "ground", "dark"), Option(more, "colors", "") == "blind"),
+    ["now", .. var more] => NowReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "scene", "busy"), double.Parse(Option(more, "time", "3900")), int.Parse(Option(more, "player", "-1"))),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
@@ -54,6 +56,9 @@ static int Usage()
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3], or tables costs, or tables screen <output.png> [width=2560] [height=1440] [pixels=19] [garage=on]");
     Console.WriteLine("wsr-lab tables <folder> <old recording.jsonl>[+<its next part>] [at=600,3000] [scale=1]");
+    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
+    Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|rain|lmu] [time=3900] [player=45]");
+    Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
