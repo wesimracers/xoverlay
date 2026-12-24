@@ -165,7 +165,7 @@ public sealed class ReviewSmoothnessTests
     }
 
     [Fact]
-    public void In_the_garage_in_a_replay_and_at_a_standstill_nobody_looks()
+    public void In_the_garage_in_a_replay_in_the_pit_lane_and_at_a_standstill_nobody_looks()
     {
         var game = new Game();
         game.Drive(200);
@@ -176,6 +176,8 @@ public sealed class ReviewSmoothnessTests
         game.Speed = 60;
         game.Drive(200, second => game.Rate = 120);
         (game.InReplay, game.Rate) = (true, 30);
+        game.Drive(50);
+        (game.InReplay, game.Rate, game.InLane) = (false, 90, true);
         game.Drive(50);
         Assert.Empty(game.Report.Hitches);
         Assert.Equal(400 / 60f, game.Report.Minutes, 0.1f);
@@ -244,6 +246,7 @@ public sealed class ReviewSmoothnessTests
         public float Speed { get; set; } = 60;
         public bool Driving { get; set; } = true;
         public bool InReplay { get; set; }
+        public bool InLane { get; set; }
         public OwnSecond Own { get; set; }
         public int Memory { get; set; }
         public string Program { get; set; } = "";
@@ -270,7 +273,7 @@ public sealed class ReviewSmoothnessTests
             _frame.Clear();
             (_frame.Sim, _frame.Clock, _frame.SessionTime, _frame.PlayerIndex, _frame.CarCount) = (Sim, _clock, _time, 0, 1);
             (_frame.Cars[0].Lap, _frame.Cars[0].LapFraction) = ((int)((_time - 100) / Lap) + 1, (float)((_time - 100) % Lap / Lap));
-            (_frame.Player.Driving, _frame.Player.InReplay, _frame.Player.Speed) = (Driving, InReplay, Speed);
+            (_frame.Player.Driving, _frame.Player.InReplay, _frame.Player.Speed, _frame.Cars[0].OnPitRoad) = (Driving, InReplay, Speed, InLane);
             _frame.Machine = MachineSample.Unknown with { FrameRate = Rate, PageFaults = Faults, ClockSkew = Skew };
             _found |= Watch.Look(_frame);
             if (_clock < _nextSecond) return;

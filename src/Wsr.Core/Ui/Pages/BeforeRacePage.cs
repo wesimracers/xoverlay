@@ -241,7 +241,7 @@ public sealed class BeforeRacePage : Page
             { Kind: HingeKind.CautionWithinLaps, Value: var laps } => $"better with a full-course yellow within {laps:F0} laps",
             { Kind: HingeKind.RainWithinMinutes, Value: var minutes } => $"better when it rains within {minutes:F0} min",
             { Kind: HingeKind.DryWithinMinutes, Value: var minutes } => $"better when it dries within {minutes:F0} min",
-            { Kind: HingeKind.SaveLitresPerLap, Value: var litres } => $"asks for {units.Volume(litres):F1} {units.VolumeUnit} less a lap",
+            { Kind: HingeKind.SaveLitresPerLap, Value: var litres } => $"asks for {units.Volume(litres):F2} {units.VolumeUnit} less a lap",
             { Kind: HingeKind.SlowerThanSecondsPerLap, Value: var seconds } => $"as long as you lose less than {seconds:F1} s a lap",
             _ => "",
         };

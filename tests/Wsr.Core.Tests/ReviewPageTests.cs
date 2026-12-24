@@ -297,7 +297,7 @@ public sealed class ReviewPageTests : IDisposable
     public void Every_plan_is_one_line_with_its_price()
     {
         var stage = Before(ReviewStage.Grid());
-        foreach (var words in (string[])["81 L and new tyres", "the quickest", "11 s slower", "asks for 0.1 L less a lap", "better when it rains within 25 min", "60 L and wet tyres"]) Assert.True(stage.Shows(words), words);
+        foreach (var words in (string[])["81 L and new tyres", "the quickest", "11 s slower", "asks for 0.12 L less a lap", "better when it rains within 25 min", "60 L and wet tyres"]) Assert.True(stage.Shows(words), words);
         stage.App.Settings.Look.MetricUnits = false;
         Assert.True(stage.Send(default).Shows("gal"));
     }

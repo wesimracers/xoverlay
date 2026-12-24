@@ -34,6 +34,8 @@ internal sealed class SessionNotes
     {
         public long Entry;
         public int Place, ClassPlace, Laps;
+        /// <summary>The game's own best: a lap that does not count is not in it.</summary>
+        public float BestLap;
     }
 
     /// <summary>The driver's car, also when the frame belongs to the next session already.</summary>
@@ -121,6 +123,7 @@ internal sealed class SessionNotes
             if (sample.ClassPosition > 0) note.ClassPlace = sample.ClassPosition + inClass;
             if (sample.Position == 0 && car != _me && !race.Laps[car].Finished) (note.Place, note.ClassPlace) = (0, 0);
             if (sample.LapsCompleted > note.Laps) note.Laps = sample.LapsCompleted;
+            if (sample.BestLap > 0) note.BestLap = sample.BestLap;
         }
     }
 
@@ -180,7 +183,7 @@ internal sealed class SessionNotes
             Track = TrackName(info.Track), TrackKey = info.Track.Key,
             Car = info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : mine?.CarName ?? "", CarPath = info.PlayerCar.Path, Class = mine?.ClassName ?? "",
             End = _me >= 0 && race.Laps[_me].Finished && _end != SessionEnd.Disqualified ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
-            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
+            Laps = me.Laps, BestLap = me.BestLap > 0 ? me.BestLap : _me < 0 ? float.NaN : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
             AirTemp = _temperature.Air, CoolestTrack = _temperature.Low, HottestTrack = _temperature.High, Driest = _wetness.Low, Wettest = _wetness.High, Rain = _rain,
             Marks = [.. _marks], People = People(race),
         };

@@ -54,8 +54,9 @@ public sealed class HitchWatch
     /// <summary>With every frame. True when a hitch has just begun: then somebody should ask Windows how full the memory is.</summary>
     public bool Look(Frame frame)
     {
-        // In the garage, in a replay and while the car stands nobody sees a hitch, and the games do other things there.
-        if (!frame.HasPlayer || !frame.Player.Driving || frame.Player.InReplay || !(frame.Player.Speed > 5))
+        // In the garage, in a replay and while the car stands nobody sees a hitch, and the games do other things there. With all
+        // its cars and people the pit lane is slower in every game: a stop would be a hitch every time.
+        if (!frame.HasPlayer || !frame.Player.Driving || frame.Player.InReplay || !(frame.Player.Speed > 5) || frame.PlayerCar.OnPitRoad)
         {
             Rest();
             return false;
