@@ -193,7 +193,7 @@ public sealed class OpenAiBrainTests
     public async Task A_connection_lost_before_the_first_word_is_tried_again_and_after_it_not()
     {
         SlowBody early = new(), late = new();
-        early.Add("""{"type":"response.created","response":{}}""").Break();
+        early.Add("""{"type":"response.created","response":{}}""").Break(new IOException("The response ended prematurely."));
         late.Add(Words("Fuel is")).Break();
         _web.On(Answers, _ => new WebAnswer(200, [], early)).On(Answers, _ => new WebAnswer(200, [], late));
         var heard = new List<BrainEvent>();
@@ -205,7 +205,16 @@ public sealed class OpenAiBrainTests
         Assert.Equal(2, _web.Calls.Count);
         // Both answers had begun, so both are paid for.
         Assert.Equal(2, _spending.All.Count);
-        Assert.All(_spending.All, used => Assert.True(used.FreshTokens > 50));
+        Assert.All(_spending.All, used => Assert.True(used.FreshTokens > 50 && used.Guessed));
+    }
+
+    /// <summary>He has waited 20 seconds for the first try, or five minutes when it may think for long.</summary>
+    [Fact]
+    public async Task After_a_time_out_nobody_makes_the_driver_wait_a_second_time()
+    {
+        _web.On(Answers, _ => throw new WebFault(WebFaultKind.Timeout, "no answer in time"));
+        Assert.Equal(AiErrorKind.Timeout, (await Fails(Brain().RunAsync(Ask("Fuel?"), default))).Kind);
+        Assert.Single(_web.Calls);
     }
 
     [Fact]

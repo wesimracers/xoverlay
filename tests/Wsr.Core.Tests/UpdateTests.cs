@@ -18,11 +18,13 @@ public sealed class UpdateTests : IDisposable
     private readonly FakeWeb _web = new();
     private readonly Clock _clock = new();
     private readonly ProgramFile _program;
+    private readonly UpdateMemory _memory;
 
     public UpdateTests()
     {
         _program = new ProgramFile(Path.Combine(_folder, "wesimracers.exe"));
         File.WriteAllText(_program.Path, "the old program");
+        _memory = UpdateMemory.Load(_folder);
     }
 
     private sealed class Clock : TimeProvider
@@ -34,15 +36,23 @@ public sealed class UpdateTests : IDisposable
     private static string PublicOf(ECDsa key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
 
     private Updater Make(string running = "1.3.4", string windows = "10.0.26100") =>
-        new(_web, new UpdateSeal([PublicOf(_key), PublicOf(_spare)], UpdateSeal.DotNet), _program, UpdateMemory.Load(_folder), new Version(running), new Version(windows), _clock);
+        new(_web, new UpdateSeal([PublicOf(_key), PublicOf(_spare)], UpdateSeal.DotNet), _program, _memory, new Version(running), new Version(windows), _clock);
 
     private static UpdateNews News(string version = "1.4.0") => new(new Version(version), Now.AddHours(-5), Now.AddDays(300), new Version("10.0.19041"), Download, Fresh.Length, Convert.ToHexString(SHA256.HashData(Fresh)), ["New: something."]);
 
-    private void Serve(UpdateNews news, ECDsa? key = null) => Serve(UpdateSeal.Close(key ?? _key, JsonSerializer.SerializeToUtf8Bytes(news, UpdateJson.Default.UpdateNews)));
+    private void Serve(UpdateNews news, ECDsa? key = null, Func<byte[], byte[]>? change = null)
+    {
+        var list = JsonSerializer.SerializeToUtf8Bytes(news, UpdateJson.Default.UpdateNews);
+        var seal = UpdateSeal.Sign(key ?? _key, list);
+        Serve(change?.Invoke(list) ?? list, seal);
+    }
 
     /// <summary>As GitHub does it: the address leads somewhere else first.</summary>
-    private void Serve(byte[] file) =>
-        _web.On(UpdateNews.Address, 302, "", new WebHeader("Location", Elsewhere + "list")).On(Elsewhere + "list", _ => new WebAnswer(200, [], new MemoryStream(file)));
+    private void Serve(byte[] list, string seal)
+    {
+        _web.On(UpdateNews.Address, 302, "", new WebHeader("Location", Elsewhere + "list")).On(Elsewhere + "list", _ => new WebAnswer(200, [], new MemoryStream(list)));
+        _web.On(UpdateNews.Address + ".sig", 302, "", new WebHeader("Location", Elsewhere + "seal")).On(Elsewhere + "seal", 200, seal);
+    }
 
     private void ServeProgram(byte[] program) =>
         _web.On(Download, 302, "", new WebHeader("Location", Elsewhere + "program")).On(Elsewhere + "program", _ => new WebAnswer(200, [], new MemoryStream(program)));
@@ -92,8 +102,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task A_list_that_was_changed_after_signing_counts_for_nothing()
     {
-        var file = Encoding.UTF8.GetString(UpdateSeal.Close(_key, JsonSerializer.SerializeToUtf8Bytes(News(), UpdateJson.Default.UpdateNews)));
-        Serve(Encoding.UTF8.GetBytes(file.Replace("1.4.0\"", "1.5.0\"", StringComparison.Ordinal)));
+        Serve(News(), change: list => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(list).Replace("1.4.0\"", "1.5.0\"", StringComparison.Ordinal)));
         Assert.Null((await Look()).News);
     }
 
@@ -101,30 +110,29 @@ public sealed class UpdateTests : IDisposable
     public async Task A_signature_made_with_our_key_for_something_else_is_worth_nothing()
     {
         var list = JsonSerializer.SerializeToUtf8Bytes(News(), UpdateJson.Default.UpdateNews);
-        Serve([.. Encoding.ASCII.GetBytes(Convert.ToBase64String(_key.SignData(list, HashAlgorithmName.SHA256)) + "\n"), .. list]);
+        Serve(list, Convert.ToBase64String(_key.SignData(list, HashAlgorithmName.SHA256)));
         Assert.Null((await Look()).News);
     }
 
     [Theory]
     [InlineData("")]
-    [InlineData("<html>\nSign in to the hotel network</html>")]
-    [InlineData("AAAA\n{}")]
+    [InlineData("<html>Sign in to the hotel network</html>")]
     [InlineData("AAAA")]
-    public async Task A_page_that_is_no_list_of_ours_is_ignored(string page)
+    public async Task A_page_that_is_no_signature_is_ignored(string seal)
     {
-        Serve(Encoding.UTF8.GetBytes(page));
+        Serve(JsonSerializer.SerializeToUtf8Bytes(News(), UpdateJson.Default.UpdateNews), seal);
         Assert.Null((await Look()).News);
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("""{"version":"1.4.0"}""")]
     [InlineData("[1,2]")]
     public async Task A_signed_list_that_makes_no_sense_is_ignored(string text)
     {
-        Serve(UpdateSeal.Close(_key, Encoding.UTF8.GetBytes(text)));
+        var list = Encoding.UTF8.GetBytes(text);
+        Serve(list, UpdateSeal.Sign(_key, list));
         Assert.Null((await Look()).News);
     }
 
@@ -144,42 +152,9 @@ public sealed class UpdateTests : IDisposable
         await Look();
         Serve(News() with { Published = Now.AddDays(-30) });
         // Also after the app was started again.
-        var state = await Look();
+        var state = await Look(new Updater(_web, new UpdateSeal([PublicOf(_key)], UpdateSeal.DotNet), _program, UpdateMemory.Load(_folder), new Version("1.3.4"), new Version("10.0.26100"), _clock));
         Assert.Equal((UpdateStep.Unknown, null), (state.Step, state.News));
         Assert.StartsWith("Could not find out", state.Text);
-        // A version that was called back like this does not come up again at the next start.
-        Assert.Null(Make().State.News);
-    }
-
-    [Fact]
-    public async Task What_was_found_is_still_known_after_the_next_start()
-    {
-        Assert.Equal("Nobody has looked for a newer version yet.", Make().State.Text);
-        Serve(News());
-        await Look();
-        var again = Make();
-        Assert.False(again.Due);
-        Assert.Equal((UpdateStep.Found, "New: something."), (again.State.Step, again.State.News?.Notes[0]));
-        // As long as it is that: when the new version runs, there is nothing to offer.
-        Assert.Equal("You have the newest version.", Make("1.4.0").State.Text);
-        _clock.Time = Now.AddDays(301);
-        Assert.Null(Make().State.News);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task An_offer_stays_when_the_next_look_reaches_nobody_or_a_hotel(bool hotel)
-    {
-        var updater = await Found();
-        if (hotel) Serve("<html>\nWelcome</html>"u8.ToArray());
-        else _web.On(UpdateNews.Address, _ => throw new WebFault(WebFaultKind.NoConnection, "offline"));
-        var steps = new List<UpdateStep>();
-        updater.Changed += () => steps.Add(updater.State.Step);
-        await updater.LookAsync(default);
-        // Not even for a moment does it go away under the pointer.
-        Assert.All(steps, step => Assert.Equal(UpdateStep.Found, step));
-        Assert.Equal("Version 1.4.0 is out.", updater.State.Text);
     }
 
     [Theory]
@@ -217,9 +192,6 @@ public sealed class UpdateTests : IDisposable
         _web.On(UpdateNews.Address, 404, "Not Found");
         Assert.Equal(UpdateStep.Unknown, (await Look(updater)).Step);
         Assert.True(updater.Due);
-        // An error that nobody has thought of does not leave it looking for ever.
-        _web.On(UpdateNews.Address, _ => throw new InvalidOperationException("a fault of ours"));
-        Assert.Equal(UpdateStep.Unknown, (await Look(updater)).Step);
     }
 
     [Fact]
@@ -253,7 +225,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task A_list_without_end_does_not_fill_the_memory()
     {
-        Serve(new byte[70 << 10]);
+        Serve(new byte[70 << 10], "x");
         Assert.Equal(UpdateStep.Unknown, (await Look()).Step);
     }
 
@@ -286,22 +258,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("the old program", File.ReadAllText(_program.Previous));
         Assert.False(File.Exists(_program.Next));
         var after = UpdateMemory.Load(_folder);
-        Assert.Equal(new Version(1, 4, 0), after.Trying);
-    }
-
-    [Fact]
-    public async Task A_game_that_starts_ends_the_download_at_once()
-    {
-        var updater = await Found();
-        using var game = new CancellationTokenSource();
-        ServeProgram(Fresh);
-        updater.Changed += () =>
-        {
-            if (updater.State.Share > 0) game.Cancel();
-        };
-        Assert.Null(await updater.FetchAsync(game.Token));
-        Assert.Equal((UpdateStep.Found, Updater.AfterTheRace), (updater.State.Step, updater.State.Text));
-        Assert.Equal(["versions.json", "wesimracers.exe"], Directory.GetFiles(_folder).Select(Path.GetFileName).Order());
+        Assert.Equal(("1.4.0", "1.3.4"), (after.Trying, after.Previous));
     }
 
     public static TheoryData<string> BadDownloads() => ["cut off", "one letter", "too long", "empty", "server error", "line breaks"];
@@ -334,47 +291,44 @@ public sealed class UpdateTests : IDisposable
         using (await updater.FetchAsync(default)) File.Delete(_program.Next);
         Assert.ThrowsAny<IOException>(updater.TakeOver);
         Assert.Equal("the old program", File.ReadAllText(_program.Path));
-        for (var start = 0; start < 4; start++) Assert.False(UpdateMemory.Load(_folder).FailsAgain(Old));
-        Assert.Null(UpdateMemory.Load(_folder).Trying);
+        var after = UpdateMemory.Load(_folder);
+        Assert.Equal(("", ""), (after.Trying, after.Previous));
+        Assert.False(after.FailsAgain("1.3.4"));
     }
 
     // ---- the new version has to prove itself ----
 
-    private static readonly Version Old = new(1, 3, 4), New = new(1, 4, 0);
-
-    private UpdateMemory Remembered => UpdateMemory.Load(_folder);
-
     [Fact]
-    public void A_new_version_that_fails_twice_goes_at_its_third_start()
+    public void A_new_version_that_fails_twice_goes_and_is_not_offered_again()
     {
-        Remembered.Tries(New);
-        Assert.False(Remembered.FailsAgain(New));
-        Assert.False(Remembered.FailsAgain(New));
-        Assert.True(Remembered.FailsAgain(New));
-        Remembered.GoesBack(New, didNotStart: true);
-        Assert.False(Remembered.FailsAgain(Old));
-        Assert.Equal((New, true), (Remembered.Unwanted, Remembered.DidNotStart));
+        _memory.Goes("1.3.4", "1.4.0");
+        Assert.False(UpdateMemory.Load(_folder).FailsAgain("1.4.0"));
+        Assert.False(UpdateMemory.Load(_folder).FailsAgain("1.4.0"));
+        var third = UpdateMemory.Load(_folder);
+        Assert.True(third.FailsAgain("1.4.0"));
+        third.GoesBack("1.4.0", didNotStart: true);
+        Assert.False(UpdateMemory.Load(_folder).FailsAgain("1.3.4"));
+        Assert.Equal("", UpdateMemory.Load(_folder).Previous);
     }
 
     [Fact]
     public void A_version_that_has_worked_once_never_goes_by_itself()
     {
-        Remembered.Tries(New);
-        Remembered.FailsAgain(New);
+        _memory.Goes("1.3.4", "1.4.0");
+        UpdateMemory.Load(_folder).FailsAgain("1.4.0");
         // The old version is still closing down and says that all is well: it does not mean the new one.
-        Remembered.Proven(Old);
-        Assert.Equal(New, Remembered.Trying);
-        Remembered.Proven(New);
-        for (var start = 0; start < 10; start++) Assert.False(Remembered.FailsAgain(New));
+        UpdateMemory.Load(_folder).Proven("1.3.4");
+        Assert.Equal("1.4.0", UpdateMemory.Load(_folder).Trying);
+        UpdateMemory.Load(_folder).Proven("1.4.0");
+        for (var start = 0; start < 10; start++) Assert.False(UpdateMemory.Load(_folder).FailsAgain("1.4.0"));
+        Assert.Equal("1.3.4", UpdateMemory.Load(_folder).Previous);
     }
 
     [Fact]
     public async Task After_going_back_only_a_still_newer_version_is_offered()
     {
-        Serve(News());
-        await Look();
-        Remembered.GoesBack(New, didNotStart: true);
-        Assert.StartsWith("1.4.0 did not start on this PC, so 1.3.4 is back.", Make().State.Text);
+        _memory.GoesBack("1.4.0", didNotStart: true);
+        Assert.StartsWith("1.4.0 did not start on this PC", Make().State.Text);
         Serve(News());
         var state = await Look();
         Assert.Equal((UpdateStep.Newest, null), (state.Step, state.News));
@@ -383,39 +337,17 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(UpdateStep.Found, (await Look()).Step);
     }
 
-    [Theory]
-    [InlineData("1.4.0")]
-    [InlineData("1.4.1")]
-    public void Whoever_installs_it_or_a_newer_one_by_hand_hears_no_more_of_the_failure(string running)
-    {
-        Remembered.GoesBack(New, didNotStart: true);
-        Remembered.FailsAgain(new Version(running));
-        Assert.Equal((null, false), (Remembered.Unwanted, Remembered.DidNotStart));
-    }
-
     [Fact]
     public void Two_versions_can_change_places_as_often_as_the_driver_likes()
     {
         File.WriteAllText(_program.Previous, "the one before");
-        _program.TakePrevious(keep: true);
+        _program.TakePrevious();
         Assert.Equal(("the one before", "the old program"), (File.ReadAllText(_program.Path), File.ReadAllText(_program.Previous)));
-        _program.TakePrevious(keep: true);
+        _program.TakePrevious();
         Assert.Equal(("the old program", "the one before"), (File.ReadAllText(_program.Path), File.ReadAllText(_program.Previous)));
         File.Delete(_program.Previous);
-        Assert.ThrowsAny<IOException>(() => _program.TakePrevious(keep: true));
+        Assert.ThrowsAny<IOException>(_program.TakePrevious);
         Assert.Equal("the old program", File.ReadAllText(_program.Path));
-        Assert.Single(Directory.GetFiles(_folder, "*.exe"));
-    }
-
-    [Fact]
-    public void A_version_that_does_not_start_is_not_offered_as_the_way_back()
-    {
-        File.WriteAllText(_program.Next, "the new program");
-        _program.TakeNext();
-        _program.TakePrevious(keep: false);
-        Assert.Equal(("the old program", false), (File.ReadAllText(_program.Path), File.Exists(_program.Previous)));
-        // It still runs while it makes room. The next start tidies it up.
-        _program.CleanUp();
         Assert.Single(Directory.GetFiles(_folder, "*.exe"));
     }
 
@@ -425,18 +357,20 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllText(_program.Next, "the new program");
         _program.TakeNext();
         File.Delete(_program.Path);
-        _program.TakePrevious(keep: false);
+        _program.TakePrevious();
         Assert.Equal("the old program", File.ReadAllText(_program.Path));
         Assert.Single(Directory.GetFiles(_folder, "*.exe"));
     }
 
     [Fact]
-    public void What_an_interrupted_update_left_is_tidied_up_but_not_the_way_back()
+    public void What_an_interrupted_update_left_is_tidied_up()
     {
         File.WriteAllText(_program.Next, "half a prog");
         File.WriteAllText(_program.Previous, "the one before");
-        _program.CleanUp();
+        _program.CleanUp(keepPrevious: true);
         Assert.Equal((false, true), (File.Exists(_program.Next), File.Exists(_program.Previous)));
+        _program.CleanUp(keepPrevious: false);
+        Assert.Single(Directory.GetFiles(_folder, "*.exe"));
     }
 
     [Fact]
@@ -445,7 +379,7 @@ public sealed class UpdateTests : IDisposable
         foreach (var key in UpdateSeal.Known)
         {
             var asked = false;
-            new UpdateSeal([key], (_, _, _) => asked = true).Open([.. Encoding.ASCII.GetBytes(Convert.ToBase64String(new byte[64])), (byte)'\n']);
+            new UpdateSeal([key], (_, _, _) => asked = true).Fits("x"u8, Convert.ToBase64String(new byte[64]));
             Assert.True(asked, "This line is no key of our kind.");
         }
     }

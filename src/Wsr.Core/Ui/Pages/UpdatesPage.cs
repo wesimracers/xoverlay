@@ -62,7 +62,7 @@ public interface IHelpDesk
 public sealed class UpdatesPage : Page
 {
     public const string Name = "Help and updates";
-    internal const string LookTitle = "Look for a new version once a day", LookHelp = "Only while no game runs, and nothing installs itself. GitHub sees your internet address.";
+    internal const string LookTitle = "Look for a new version once a day", LookHelp = "Only while no game runs, and nothing installs itself. GitHub sees your internet address, nothing else.";
     /// <summary>As it was when the user unfolded it: exactly what he reads is what he copies.</summary>
     private string _report = "";
 
@@ -86,14 +86,13 @@ public sealed class UpdatesPage : Page
         using var card = ui.Card("Ready to race?");
         if (checkUp.Ready && ui.Row("All is well", "Games, drive, power, monitors, controllers, sign-ins and other programs were looked at.", 40, out var mark))
             ui.List.Shape(IconIn(ui, mark with { X = mark.Right - ui.Px(28) }), Shapes.Check, UiTheme.Good);
-        // What this page is about stands below.
-        foreach (var finding in checkUp.Findings.Where(finding => finding.Help != Name))
+        foreach (var finding in checkUp.Findings)
             using (ui.Scope(finding.Title))
             {
                 if (!ui.Row(finding.Title, finding.Text, 128, out var control)) continue;
-                var leads = finding.Help.Length > 0;
-                if (finding.Serious) ui.List.Shape(IconIn(ui, leads ? control : control with { X = control.Right - ui.Px(28) }), Shapes.Warning, UiTheme.Warn);
-                if (!leads || !ui.ButtonAt(Box.FromEdges(control.X + ui.Px(40), control.Y + ((control.Height - ui.Px(34)) / 2), control.Right, control.Y + ((control.Height + ui.Px(34)) / 2)), "Show")) continue;
+                var elsewhere = finding.Help.Length > 0 && finding.Help != Name;
+                if (finding.Serious) ui.List.Shape(IconIn(ui, elsewhere ? control : control with { X = control.Right - ui.Px(28) }), Shapes.Warning, UiTheme.Warn);
+                if (!elsewhere || !ui.ButtonAt(Box.FromEdges(control.X + ui.Px(40), control.Y + ((control.Height - ui.Px(34)) / 2), control.Right, control.Y + ((control.Height + ui.Px(34)) / 2)), "Show")) continue;
                 if (finding.Help.Contains(':')) ui.Host.OpenLink(finding.Help);
                 else ui.GoTo = finding.Help;
             }
@@ -169,9 +168,8 @@ public sealed class UpdatesPage : Page
         ui.Paragraph("On GitHub everybody can read what you write.", UiTheme.Soft, ui.Small);
         if (pressed is 0 or 1)
         {
-            ui.Toast("The report is copied");
-            // Says so itself when another program holds the clipboard.
             ui.Host.WriteClipboard(_report);
+            ui.Toast("The report is copied");
         }
         if (pressed == 1) ui.Host.OpenLink(ProblemReport.AddressFor(_report));
         if (pressed >= 0) desk.ForgetCrash();
