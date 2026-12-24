@@ -61,8 +61,12 @@ internal static class OpenAiModels
     public static bool AlwaysThinks(string model) => Array.Exists(Brains, brain => brain.Model == model && brain.AlwaysThinks);
 
     /// <summary>The voice asked for, or one that speaks this language. OpenAI has none for Portugal: the Brazilian ones come closest.</summary>
-    public static string VoiceFor(string voice, string language) =>
-        voice.Length > 0 ? voice : (Voices.FirstOrDefault(known => known.Languages.Contains(language)) ?? Voices.First(known => known.Languages[0].StartsWith(language is "pt-PT" ? "pt" : "en", StringComparison.Ordinal))).Name;
+    public static string VoiceFor(string voice, string language)
+    {
+        if (voice.Length > 0) return voice;
+        var spoken = language == "pt-PT" ? "pt-BR" : language;
+        return (Voices.FirstOrDefault(known => known.Languages.Contains(spoken)) ?? Voices[0]).Name;
+    }
 
     /// <summary>Adds what it cost, as far as the price is known. A ChatGPT plan costs nothing per answer.</summary>
     public static AiUsage Priced(AiUsage used) => used with

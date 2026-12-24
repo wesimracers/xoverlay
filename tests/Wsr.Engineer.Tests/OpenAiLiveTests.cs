@@ -103,6 +103,14 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         return (await Next<LiveQuestion>()).Id;
     }
 
+    /// <summary>In seconds.</summary>
+    private static (double Loud, double Quiet) Heard(IEnumerable<LiveVoiceEvent> delivered)
+    {
+        var sound = delivered.OfType<LiveSound>().SelectMany(piece => piece.Pcm.ToArray()).ToArray();
+        var loud = sound.Count(part => part != 0);
+        return (Math.Round(loud / 48_000.0, 2), Math.Round((sound.Length - loud) / 48_000.0, 2));
+    }
+
     /// <summary>Lets the time pass until the app calls the service again, but slowly: after a few seconds without a question it would not want to any more.</summary>
     private async Task TriesAgain()
     {
@@ -134,6 +142,13 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         return all;
     }
 
+    /// <summary>The same, but only after one of this kind has come.</summary>
+    private async Task<LiveVoiceEvent[]> Until<T>() where T : LiveVoiceEvent
+    {
+        await FakeLine.Soon(() => _events.Any(happened => happened is T));
+        return await Delivered();
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _talk.DisposeAsync();
@@ -158,7 +173,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Hears(" do I have");
         await Pass(3);
 
-        var delivered = await Delivered();
+        var delivered = await Until<LiveQuestion>();
         Assert.Equal("how many laps of fuel do I have", Assert.Single(delivered.OfType<LiveQuestion>()).Text);
         Assert.Equal("how many laps of fuel do I have", delivered.OfType<LiveHeard>().Last().Text);
         // Cancels the automatic "let me check".
@@ -192,9 +207,10 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Says("You have eleven laps left.");
         await Speaks(1.5);
         await Speaks(1, loudness: 0);
-        var delivered = await Delivered();
+        var delivered = await Until<LiveSilent>();
         Assert.Equal("You have eleven laps left.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
-        Assert.Equal(1.5, delivered.OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
+        // The last word was there, so the end is noticed quickly.
+        Assert.Equal((1.5, 0.4), Heard(delivered));
         Assert.IsType<LiveSilent>(delivered[^1]);
     }
 
@@ -277,7 +293,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Says("We stop on lap");
         await Speaks(1);
         await Next<LiveSaid>();
-        Assert.NotEmpty((await Delivered()).OfType<LiveSound>());
+        await Until<LiveSound>();
 
         await _talk.BeginListenAsync(TimeSpan.FromSeconds(0.8), default);
         await Pass(Step, talking: true);
@@ -297,9 +313,9 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Says("Fuel is fine.");
         await Speaks(0.8, loudness: 5000);
         await Speaks(0.8, loudness: 0);
-        var delivered = await Delivered();
+        var delivered = await Until<LiveSilent>();
         Assert.Equal("Fuel is fine.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
-        Assert.All(delivered.OfType<LiveSound>(), sound => Assert.Equal(5000, BinaryPrimitives.ReadInt16LittleEndian(sound.Pcm.Span)));
+        Assert.All(delivered.OfType<LiveSound>(), sound => Assert.True(BinaryPrimitives.ReadInt16LittleEndian(sound.Pcm.Span) is 0 or 5000));
         Assert.IsType<LiveSilent>(delivered[^1]);
     }
 
@@ -390,7 +406,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await Pass(1.2);
         Assert.DoesNotContain(await Delivered(), happened => happened is LiveSilent or LiveFailed);
         await Pass(0.32);
-        var delivered = await Delivered();
+        var delivered = await Until<LiveFailed>();
         Assert.Equal((typeof(LiveSilent), "cut_off"), (delivered[^2].GetType(), Assert.IsType<LiveFailed>(delivered[^1]).Error.Code));
     }
 
@@ -404,7 +420,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Says("Fuel is fine");
         await Speaks(1);
         await _line.Break();
-        var delivered = await Delivered();
+        var delivered = await Until<LiveFailed>();
         Assert.Equal((typeof(LiveSilent), AiErrorKind.Network), (delivered[^2].GetType(), Assert.IsType<LiveFailed>(delivered[^1]).Error.Kind));
         // Nobody needs the line now, so nobody pays for one.
         for (var i = 0; i < 100; i++) _clock.Advance(Step);
@@ -510,7 +526,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await Speaks(0.5);
         await _line.Send("""{"type":"error","event_id":"e","error":{"type":"invalid_request_error","code":"moderation_blocked","message":"cut"}}""");
         await Pass(Step);
-        var delivered = await Delivered();
+        var delivered = await Until<LiveFailed>();
         Assert.IsType<LiveSilent>(delivered[^2]);
         Assert.Equal(AiErrorKind.Refused, Assert.IsType<LiveFailed>(delivered[^1]).Error.Kind);
 
@@ -521,6 +537,15 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         Assert.Equal(AiErrorKind.Refused, (await Next<LiveFailed>()).Error.Kind);
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
         Assert.DoesNotContain("think of him", (await Connect(talking: true)).GetRawText());
+
+        // Even while the driver talks. That question is gone, but the engineer is not.
+        await _line.Send("""{"type":"session.closed","event_id":"e","reason":"content","session":{},"usage":{"seconds":1}}""");
+        Assert.Equal(AiErrorKind.Refused, (await Next<LiveFailed>()).Error.Kind);
+        await _talk.EndListenAsync(true, default);
+        await _talk.SayAsync("Box this lap.", null, default);
+        await TriesAgain();
+        await Connect();
+        Assert.Contains("Box this lap.", Assert.Single(_line.Appended("commentary")).GetProperty("content").GetString());
     }
 
     [Fact]
@@ -631,13 +656,13 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.SayAsync("Fuel is fine until the end of the race, and you may push a little more in every corner.", id, default);
         await _line.Says("Fuel is");
         await Speaks(6);
-        var delivered = await Delivered();
-        Assert.InRange(delivered.OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2.4, 2.8);
+        var delivered = await Until<LiveFailed>();
+        Assert.InRange(Heard(delivered).Loud, 2.4, 2.8);
         Assert.Equal("unclear_voice", Assert.IsType<LiveFailed>(delivered[^1]).Error.Code);
     }
 
     [Fact]
-    public async Task Pauses_inside_an_answer_stay_and_the_one_at_its_end_goes()
+    public async Task Pauses_inside_an_answer_come_at_once_and_do_not_end_it()
     {
         Start();
         await Connect();
@@ -647,19 +672,23 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Says("Fuel is fine.");
         await Speaks(0.8);
         await Speaks(1, loudness: 0);
+        // Not held back until the next word: it would then be heard twice, once as a gap and once as sound.
+        await FakeLine.Soon(() => Heard(_events) == (0.8, 1));
+        _events.Clear();
         await _line.Says(" Box on lap");
         await Speaks(0.5);
         // So long that it looks like the end, but a word is still missing.
         await Speaks(1.8, loudness: 0);
+        var delivered = await Until<LiveSilent>();
+        Assert.Equal((0.5, 1.5), Heard(delivered));
+        Assert.IsType<LiveSilent>(delivered[^1]);
         await _line.Says(" thirty.");
         await Speaks(0.4);
         await Speaks(1, loudness: 0);
-        var delivered = await Delivered();
-        var ends = delivered.Select((happened, place) => (happened, place)).Where(one => one.happened is LiveSilent).Select(one => one.place).ToArray();
-        Assert.Equal(2, ends.Length);
-        Assert.Equal(2.3, delivered[..ends[0]].OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
-        Assert.Equal(0.4, delivered[ends[0]..].OfType<LiveSound>().Sum(sound => sound.Pcm.Length) / 48_000.0, 2);
-        Assert.Equal("Fuel is fine. Box on lap thirty.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
+        delivered = await Until<LiveSilent>();
+        Assert.Equal(" thirty.", Assert.Single(delivered.OfType<LiveSaid>()).Delta);
+        Assert.Equal((0.4, 0.4), Heard(delivered));
+        Assert.IsType<LiveSilent>(delivered[^1]);
     }
 
     [Fact]
@@ -673,8 +702,8 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await Speaks(1, loudness: 0);
         await _line.Says("Fuel is fine until lap thirty.");
         await Speaks(0.2, loudness: 0);
-        var delivered = await Delivered();
-        Assert.Equal("Fuel is fine until lap thirty.", Assert.IsType<LiveSaid>(delivered[^2]).Delta);
+        var delivered = await Until<LiveSilent>();
+        Assert.Equal("Fuel is fine until lap thirty.", Assert.Single(delivered.OfType<LiveSaid>()).Delta);
         Assert.IsType<LiveSilent>(delivered[^1]);
 
         await _talk.SayAsync("And the tyres are good.", id, default);

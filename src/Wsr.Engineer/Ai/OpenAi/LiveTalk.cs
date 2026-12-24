@@ -7,8 +7,9 @@ namespace Wsr.Engineer.Ai.OpenAi;
 /// <summary>
 /// One conversation over GPT-Live, whatever happens to the connection below it. Everything is decided on one loop: calls,
 /// messages and the clock post their work to it, so nothing here needs a lock.
-/// <para>GPT-Live knows no "button up" and no "stop": it hears silence and draws its own conclusions. So this decides when
-/// the driver has finished, and <see cref="LiveSpeech"/> which of the model's sound may be heard.</para>
+/// <para>GPT-Live knows no "button up" and no "stop", and cannot be told how much of an answer was heard: it hears silence
+/// and draws its own conclusions. So this decides when the driver has finished, and <see cref="LiveSpeech"/> which of the
+/// model's sound may be heard.</para>
 /// </summary>
 internal sealed class LiveTalk : ILiveVoiceSession
 {
@@ -56,7 +57,9 @@ internal sealed class LiveTalk : ILiveVoiceSession
     private Question? _question;
     private AiError _noLine = OpenAiErrors.NoConnection;
     private bool _building, _down, _warned, _repeated;
-    private int _now, _numbers, _failures;
+    private int _now, _numbers;
+    /// <summary>Lines in a row that could not be built or died young.</summary>
+    private int _failures;
     /// <summary>Place in the ring up to which the line has got the sound.</summary>
     private long _sent;
     private double _lineSince, _fedUntil, _tryAgain, _expected, _released = double.NegativeInfinity, _credit, _fedAt;
@@ -80,7 +83,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     public LiveTalk(GptLiveVoice voice, LiveVoiceRequest request, bool reading, TimeProvider clock)
     {
         (_voice, _request, _reading, _clock, _born, _ring) = (voice, request, reading, clock, clock.GetTimestamp(), voice.TakeRing());
-        _speech = new LiveSpeech(Emit);
+        _speech = new LiveSpeech(reading, Spoken);
         // Builds the line at once, the driver is about to talk.
         _expected = 10;
         _beat = clock.CreateTimer(_ => Post(Beat), null, TimeSpan.Zero, TimeSpan.FromSeconds(LiveLine.Step));
@@ -123,7 +126,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
         {
             Remember(driver: false, text);
             // As a fact, not as an order: there may be names in it.
-            _line?.Append("thinking", NextId(), null, $"You have just said this to the driver, so do not repeat it: \"{Cut(text, MostPerCommand)}\"");
+            _line?.Append("thinking", NextId(), null, $"You have just said this to the driver, so do not repeat it: \"{GptLiveVoice.Cut(text, MostPerCommand)}\"");
         });
         return default;
     }
@@ -190,24 +193,21 @@ internal sealed class LiveTalk : ILiveVoiceSession
         WatchSpeech(now);
     }
 
-    private void Emit(LiveVoiceEvent happened)
+    private void Emit(LiveVoiceEvent happened) => _events.Writer.TryWrite((_now, happened));
+
+    /// <summary>What <see cref="LiveSpeech"/> lets through.</summary>
+    private void Spoken(LiveVoiceEvent happened)
     {
-        if (happened is LiveSilent)
+        if (happened is LiveSilent && !_speech.Owes)
         {
-            // Half a clip is worth nothing.
-            if (_reading && _speech.Owes) happened = new LiveFailed(NotSpoken);
-            else if (!_speech.Owes)
-            {
-                Remember(driver: false, _speech.Text);
-                _expected = 0;
-            }
+            Remember(driver: false, _speech.Text);
+            _expected = 0;
         }
-        _events.Writer.TryWrite((_now, happened));
+        // Half a clip is worth nothing.
+        Emit(happened is LiveSilent && _reading && _speech.Owes ? new LiveFailed(NotSpoken) : happened);
     }
 
     private string NextId() => $"wsr-{++_numbers}";
-
-    private static string Cut(string text, int most) => text.Length > most ? text[..most] : text;
 
     // ---------- the line ----------
 
@@ -230,9 +230,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
         try
         {
             var line = await _voice.BuildLineAsync(_request, start, _stop.Token).ConfigureAwait(false);
-            if (Post(now => LineBuilt(line, now))) return;
-            line.Listen(_ => { });
-            line.Close();
+            if (!Post(now => LineBuilt(line, now))) GoodBye(line);
             return;
         }
         catch (AiException fault)
@@ -251,9 +249,21 @@ internal sealed class LiveTalk : ILiveVoiceSession
         Post(now => LineFailed(error, now));
     }
 
+    /// <summary>Nobody wants it any more, but it costs money until it is closed.</summary>
+    private static void GoodBye(LiveLine line)
+    {
+        line.Listen(_ => { });
+        line.Close();
+    }
+
     private void LineBuilt(LiveLine line, double now)
     {
-        (_line, _building, _failures, _warned, _lineSince, _fedUntil, _credit) = (line, false, 0, false, now, now, MostAtOnce);
+        if (_stop.IsCancellationRequested)
+        {
+            GoodBye(line);
+            return;
+        }
+        (_line, _building, _warned, _lineSince, _fedUntil, _credit) = (line, false, false, now, now, MostAtOnce);
         _speech.NewLine();
         line.Listen(news => Post(at => Arrived(line, news, at)));
         _sent = _ring.Head;
@@ -284,7 +294,9 @@ internal sealed class LiveTalk : ILiveVoiceSession
 
     private void LineEnded(AiError? error, double now)
     {
-        (_line, _tryAgain) = (null, now);
+        // The next one at once, but not one after the other without end.
+        _failures = now - _lineSince < 5 ? _failures + 1 : 0;
+        (_line, _tryAgain) = (null, _failures > 1 ? now + 1 : now);
         if (error?.Kind == AiErrorKind.Refused)
         {
             // Whatever the filter did not like must not go into the next line.
@@ -383,10 +395,9 @@ internal sealed class LiveTalk : ILiveVoiceSession
 
     private void Released(bool answer, double now)
     {
-        if (!_down || _question is not { } question) return;
         (_down, _released) = (false, now);
-        if (answer) (question.Released, question.Changed) = (now, now);
-        else (_question, _sent) = (null, _ring.Head);
+        if (!answer) (_question, _sent) = (null, _ring.Head);
+        else if (_question is { Asked: false } question) (question.Released, question.Changed) = (now, now);
     }
 
     private void Heard(string words, double now)
@@ -450,7 +461,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     private void Remember(bool driver, string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        _turns.Add((driver, Cut(text, MostPerTurn)));
+        _turns.Add((driver, GptLiveVoice.Cut(text, MostPerTurn)));
         if (_turns.Count > MostTurns) _turns.RemoveAt(0);
     }
 
@@ -508,7 +519,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
         {
             _repeated = true;
             if (line.Quiet >= NoStart) LoseLine(line, now);
-            else if (!_reading) line.Append("instructions", NextId(), null, $"Say this to the driver now, unless you have already said it: {Marked(Cut(string.Join(' ', _speech.Owed().Select(wish => wish.Text)), MostPerCommand))}");
+            else if (!_reading) line.Append("instructions", NextId(), null, $"Say this to the driver now, unless you have already said it: {Marked(GptLiveVoice.Cut(string.Join(' ', _speech.Owed().Select(wish => wish.Text)), MostPerCommand))}");
         }
     }
 
@@ -523,7 +534,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     /// <summary>What was to be said is lost. The talk loop finds another way.</summary>
     private void Abort(AiError error, double now)
     {
-        if (_speech.Running) Emit(new LiveSilent());
+        if (_speech.Running && !_reading) Emit(new LiveSilent());
         Hush("Stop talking now. Speak again when you get the next text.", now);
         _expected = 0;
         Emit(new LiveFailed(error));

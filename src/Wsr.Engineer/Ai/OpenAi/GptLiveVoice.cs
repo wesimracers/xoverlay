@@ -104,7 +104,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
         json.WriteEndObject();
     }
 
-    private static string Cut(string text, int most) => text.Length > most ? text[..most] : text;
+    internal static string Cut(string text, int most) => text.Length > most ? text[..most] : text;
 
     /// <summary>In the language itself: that keeps the model from slipping back into English.</summary>
     private static string InLanguage(string language) => language switch

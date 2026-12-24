@@ -18,13 +18,14 @@ internal sealed record Wish(string Id, string Text, bool Answer)
 /// so both are found here. Only sound that was asked for is let through: anything else is the rest of an interrupted
 /// answer, or something the model made up.
 /// </summary>
+/// <param name="reading">Makes a clip: it must not end with a pause, and nobody is listening yet.</param>
 /// <param name="emit">Takes sound, words and the end of a speech.</param>
-internal sealed class LiveSpeech(Action<LiveVoiceEvent> emit)
+internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
 {
     /// <summary>Of full scale. Silence is zeros, speech is at least ten times louder than this.</summary>
     private const double Audible = 0.001;
     // In seconds.
-    private const double Pause = 0.7, LongestBreath = 1.5, NothingArrives = 1.5, OldSpeechOver = 0.2, WithoutWords = 2.5;
+    private const double Pause = 0.7, EndWhenAllIsSaid = 0.4, LongestBreath = 1.5, NothingArrives = 1.5, OldSpeechOver = 0.2, WithoutWords = 2.5;
 
     private readonly List<Wish> _wishes = [];
     private readonly List<byte[]> _pause = [];
@@ -71,11 +72,13 @@ internal sealed class LiveSpeech(Action<LiveVoiceEvent> emit)
         {
             _quiet += seconds;
             SendsSilence |= _quiet >= 1;
-            // The very beginning of a word can be this quiet, so the last piece before it is kept.
-            if (!Running) _pause.Clear();
-            if (Running || sound is not null) _pause.Add(sound ?? new byte[bytes & ~1]);
-            // A breath between two sentences does not end it, and the last word may still be on its way.
-            if (Running && _quiet >= Pause && (_quiet >= LongestBreath || HasEverything)) End();
+            if (!Running) return true;
+            // The driver gets a pause at once, or it would be twice as long.
+            var silence = sound ?? new byte[bytes & ~1];
+            if (reading) _pause.Add(silence);
+            else emit(new LiveSound(silence));
+            // A breath between two sentences is not the end, and the last word may still be on its way.
+            if (_quiet >= LongestBreath || (_quiet >= EndWhenAllIsSaid && HasEverything)) End();
             return true;
         }
         OpenWhenQuiet(now);
@@ -85,13 +88,12 @@ internal sealed class LiveSpeech(Action<LiveVoiceEvent> emit)
             if (Running) _spoken += _quiet;
             Running = true;
             TellEarly();
-            // Short pauses belong to the melody. The one at the end is left out, so that the sound card can rest.
-            foreach (var quiet in _pause) emit(new LiveSound(quiet));
+            foreach (var silence in _pause) emit(new LiveSound(silence));
+            _pause.Clear();
             emit(new LiveSound(sound));
             _spoken += seconds;
             _wordless += seconds;
         }
-        _pause.Clear();
         _quiet = 0;
         // A known fault of 1.2: after an interruption it makes something up, for up to eleven seconds and without any words.
         return _wordless <= WithoutWords && _spoken <= (_wishes.Sum(wish => wish.Seconds) * 1.6) + 4;

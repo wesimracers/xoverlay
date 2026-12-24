@@ -57,5 +57,6 @@ public interface ILiveVoiceSession : IAsyncDisposable
 
     ValueTask StopSpeakingAsync(TimeSpan heard, CancellationToken stop);
 
+    /// <summary>Ends when the session is disposed. Throws an <see cref="AiException"/> when it is over for good: a refused key, no credit, a limit.</summary>
     IAsyncEnumerable<LiveVoiceEvent> EventsAsync(CancellationToken stop);
 }
