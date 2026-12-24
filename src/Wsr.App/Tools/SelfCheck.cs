@@ -269,7 +269,7 @@ internal sealed class SelfCheck
         });
         var chosen = dialog.Show(window);
         over.Cancel();
-        Expect(chosen is null && closing.IsCompletedSuccessfully, "it did not open");
+        Expect(chosen is null && Pump(TimeSpan.FromSeconds(1), () => closing.IsCompleted) && closing.IsCompletedSuccessfully, "it did not open");
         return "opens and closes";
     }
 
