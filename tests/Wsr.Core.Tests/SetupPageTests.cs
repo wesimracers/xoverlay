@@ -135,24 +135,27 @@ public sealed class SetupPageTests
         Assert.False(window.Settings.SetupLab.BoughtSetupsAllowed);
         Assert.Contains("Many shops do not allow", window.Text, StringComparison.Ordinal);
         window.Click("Leave it off");
-        Assert.Equal((false, 0), (window.Settings.SetupLab.BoughtSetupsAllowed, window.Saves));
+        Assert.False(window.Settings.SetupLab.BoughtSetupsAllowed);
         Assert.True(evening.View.Setups[1].Restricted);
 
         window.Click("The engineer may see them").Click("I have read them, allow it");
-        Assert.Equal((true, 1), (window.Settings.SetupLab.BoughtSetupsAllowed, window.Saves));
+        Assert.True(window.Settings.SetupLab.BoughtSetupsAllowed);
         Assert.False(evening.View.Setups[1].Restricted);
         // Off at once, and the note comes only once.
         window.Click("The engineer may see them");
         Assert.True(evening.View.Setups[1].Restricted);
         window.Click("The engineer may see them");
         Assert.False(evening.View.Setups[1].Restricted);
+        Assert.False(window.Undo().Settings.SetupLab.BoughtSetupsAllowed);
     }
 
     [Fact]
     public void What_the_app_keeps_after_a_drive_is_chosen_here()
     {
         var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("The numbers of every session");
-        Assert.Equal((RecordWhen.Never, false, 2), (window.Settings.SetupLab.Telemetry, window.Settings.SetupLab.Summaries, window.Saves));
+        Assert.Equal((RecordWhen.Never, false), (window.Settings.SetupLab.Telemetry, window.Settings.SetupLab.Summaries));
+        Assert.True(window.Undo().Settings.SetupLab.Summaries);
+        Assert.Equal(RecordWhen.TestingAndPractice, window.Undo().Settings.SetupLab.Telemetry);
     }
 
     [Fact]

@@ -10,12 +10,12 @@ public sealed class TimingFinishTests
     private sealed record Said(double Left, int Total, int Other, int Safe, float Certainty);
 
     /// <summary>Plays a race to the player's flag and writes down what was said about its length every ten seconds.</summary>
-    private static (List<Said> Said, int Truth, RaceState Race) Play(DemoScript script)
+    private static (List<Said> Said, int Truth, RaceState Race) Play(DemoScript script, double seconds = 750)
     {
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
         var (said, events, next, seen) = (new List<(double At, Said Said)>(), new List<RaceEvent>(), 0.0, 0L);
-        simulator.RunUntil(script.Formation + 1200, 0.5, new Frame(), now =>
+        simulator.RunUntil(script.Formation + seconds, 0.5, new Frame(), now =>
         {
             race.Update(now, simulator.Info);
             while (race.Events.TryNext(ref seen, out var happened)) events.Add(happened);
@@ -45,12 +45,12 @@ public sealed class TimingFinishTests
     [InlineData(3, 4)]
     public void The_total_of_a_timed_race_is_right_early(int seed, int player)
     {
-        var (said, truth, _) = Play(new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 2)], Player = player, Seed = seed, RaceSeconds = 1000, Formation = 30 });
+        var (said, truth, _) = Play(new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 2)], Player = player, Seed = seed, RaceSeconds = 600, Formation = 30 });
         Assert.All(said, line => Assert.True(line.Total > 0));
         Assert.All(said, line => Assert.InRange(line.Total, truth - 2, truth + 2));
         Assert.All(said, line => Assert.True(line.Safe >= truth, $"{line}"));
-        Assert.All(said.Where(line => line.Left < 750), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
-        Assert.All(said.Where(line => line.Certainty > 0.97 && line.Left < 750), line => Assert.Equal(truth, line.Total));
+        Assert.All(said.Where(line => line.Left < 450), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
+        Assert.All(said.Where(line => line.Certainty > 0.97 && line.Left < 450), line => Assert.Equal(truth, line.Total));
         Assert.InRange(said.Zip(said.Skip(1)).Count(pair => pair.First.Total != pair.Second.Total), 0, 5);
     }
 
@@ -91,19 +91,22 @@ public sealed class TimingFinishTests
     public void A_lapped_car_does_not_drive_all_laps_of_a_lap_race()
     {
         var script = new DemoScript { Track = Small, Field = [(Fast, 3), (Slow, 3)], Player = 5, RaceSeconds = 0, RaceLaps = 24, Formation = 30 };
-        var (said, truth, _) = Play(script);
+        var (said, truth, _) = Play(script, 1200);
         Assert.InRange(truth, 19, 22);
         Assert.All(said.Where(line => line.Left < 700), line => Assert.True(line.Total == truth || line.Other == truth, $"{line}, truth {truth}"));
-        var (leading, all, _) = Play(script with { Player = 0 });
+        var (leading, all, _) = Play(script with { Player = 0 }, 1200);
         Assert.Equal(24, all);
         Assert.All(leading, line => Assert.Equal((24, 24, 24), (line.Total, line.Other, line.Safe)));
     }
 
     /// <summary>Car 0 leads with laps of 60 seconds, car 1 follows 0.6 seconds behind, car 2 needs 70 seconds.</summary>
-    private static LapsStage Timed(double seconds, int player = 0, int limit = -1)
+    private static LapsStage Timed(double seconds, int player = 0, int limit = -1, Sim sim = Sim.IRacing, byte wetness = 1)
     {
-        var stage = LapsStage.Started(3);
-        stage.Step = 0.2;
+        var stage = new LapsStage(3, sim: sim, at: -0.3);
+        stage.Weather.Wetness = wetness;
+        foreach (var car in stage.Cars) car.Tyre = wetness > 1 ? 'W' : 'D';
+        stage.Run(12);
+        (stage.Phase, stage.Step) = (SessionPhase.Racing, 0.2);
         stage.Cars[2].LapTime = 70;
         var zero = stage.Time + seconds;
         stage.Info = stage.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "RACE", seconds, limit)] };
@@ -128,8 +131,13 @@ public sealed class TimingFinishTests
             Assert.False(stage.Race.Finish.LastLap);
             stage.RunTo(laps - 0.9);
             Assert.True(stage.Race.Finish.LastLap);
-            Assert.InRange(stage.Race.Finish.LapsToGo, 0.85f, 0.95f);
             Assert.InRange(stage.Race.Finish.SecondsToGo, 50, 58);
+            // The forecast is made once per second, but the laps to go are those of this frame.
+            for (var frame = 0; frame < 6; frame++)
+            {
+                stage.Run(0.2);
+                Assert.Equal(laps - stage.Cars[0].Distance, stage.Race.Finish.LapsToGo, 0.0001);
+            }
         }
     }
 
@@ -145,7 +153,10 @@ public sealed class TimingFinishTests
         var clear = Timed(636);
         clear.RunTo(5);
         Assert.Equal((11, 11, 11), (clear.Race.Finish.LapsTotal, clear.Race.Finish.LapsTotalOther, clear.Race.Finish.LapsTotalSafe));
-        Assert.True(clear.Race.Finish.Certainty > 0.97);
+        // Nothing is close here, but six laps are long enough for an accident and its repair.
+        Assert.InRange(clear.Race.Finish.Certainty, 0.95f, 0.97f);
+        clear.RunTo(9.5);
+        Assert.InRange(clear.Race.Finish.Certainty, 0.985f, 1);
     }
 
     /// <summary>iRacing shows the chequered flag seconds before the leader is there. Who crosses the line in that time has another lap to go.</summary>
@@ -177,7 +188,7 @@ public sealed class TimingFinishTests
         stage.RunTo(0.5);
         // 1440 laps without stops, about thirty stops of a minute.
         Assert.InRange(stage.Race.Finish.LapsTotal, 1390, 1430);
-        Assert.InRange(stage.Race.Finish.LapsTotalSafe, stage.Race.Finish.LapsTotal + 4, 1440);
+        Assert.InRange(stage.Race.Finish.LapsTotalSafe, stage.Race.Finish.LapsTotal + 30, 1520);
         Assert.InRange(stage.Race.Finish.Certainty, 0, 0.1f);
         Assert.NotEqual(stage.Race.Finish.LapsTotal, stage.Race.Finish.LapsTotalOther);
     }
@@ -243,6 +254,49 @@ public sealed class TimingFinishTests
         }
     }
 
+    /// <summary>A place a hair before the line is 1 as a float, and must not be taken for the beginning of the lap.</summary>
+    [Fact]
+    public void A_car_right_before_the_line_has_not_lost_a_lap()
+    {
+        var stage = Timed(636);
+        stage.RunTo(3.995);
+        Assert.Equal(11, stage.Race.Finish.LapsTotal);
+        (stage.Cars[0].Distance, stage.Cars[0].Stands) = (4 - 1e-9, true);
+        for (var look = 0; look < 6; look++)
+        {
+            stage.Run(0.2);
+            Assert.Equal(1, stage.Frame.Cars[0].LapFraction);
+            Assert.Equal(11, stage.Race.Finish.LapsTotal);
+            Assert.InRange(stage.Race.Finish.SecondsToGo, 400, 440);
+        }
+    }
+
+    /// <summary>LMU says one timing table after the winner has crossed the line that he has finished, perhaps the flag comes late too.</summary>
+    [Theory]
+    [InlineData(280, -1, 0)]
+    [InlineData(280, -1, 1)]
+    [InlineData(4000, 5, 0)]
+    [InlineData(4000, 5, 1)]
+    public void The_moment_between_the_line_and_the_result_changes_nothing(double seconds, int limit, int flagLate)
+    {
+        // The race is looked at once per second: in one of these five a look falls into that moment.
+        for (var shift = 0; shift < 5; shift++)
+        {
+            var stage = Timed(seconds, player: 2, limit, Sim.LeMansUltimate);
+            foreach (var car in stage.Cars) car.Distance -= shift * 0.2 / car.LapTime;
+            stage.RunTo(4);
+            var tables = 0;
+            stage.Run(120, () =>
+            {
+                Assert.Equal(5, stage.Race.Finish.LapsTotal);
+                if (stage.Cars[0].Distance >= 5) tables++;
+                if (tables > flagLate) stage.Phase = SessionPhase.Checkered;
+                if (tables > flagLate + 1) stage.Cars[0].Outcome = CarOutcome.Finished;
+            });
+            Assert.True(stage.Race.Finish.Finished);
+        }
+    }
+
     [Fact]
     public void A_player_who_is_not_there_has_no_total()
     {
@@ -259,9 +313,9 @@ public sealed class TimingFinishTests
         stage.Run(10);
         Assert.InRange(finish.LapsTotal, 55, 57);
         Assert.InRange(finish.Certainty, 0.1f, 1);
-        // A lost connection is no reason to forget it, but after some minutes he has left.
+        // A lost connection is no reason to forget it, but after a lap and a half he has left.
         stage.Cars[0].Away = true;
-        stage.Run(170);
+        stage.Run(80);
         Assert.InRange(finish.LapsTotal, 52, 57);
         stage.Run(20);
         Assert.Equal((-1, 1), (finish.LapsTotal, finish.Leader));
@@ -291,5 +345,159 @@ public sealed class TimingFinishTests
         Assert.Equal(10, stage.Race.Finish.LapsTotal);
         stage.RunTo(10.1);
         Assert.Equal((10, true), (stage.Race.Finish.LapsTotal, stage.Race.Finish.Finished));
+    }
+
+    /// <summary>The order of the classes in the game's list means nothing. All cars still stand at the line, so only their pace tells who will win.</summary>
+    [Fact]
+    public void The_fastest_class_ends_a_race_over_laps_wherever_it_stands_in_the_list()
+    {
+        var script = new DemoScript { Track = Small, Field = [(Slow, 2), (Fast, 2)], Player = 1, RaceSeconds = 0, RaceLaps = 24, Formation = 30 };
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(script);
+        simulator.RunUntil(28, 0.5, new Frame(), now => race.Update(now, simulator.Info));
+        Assert.InRange(race.Finish.Leader, 2, 3);
+        Assert.InRange(race.Finish.LapsTotal, 19, 22);
+        Assert.InRange(race.Finish.LapsTotalSafe, 22, 23);
+    }
+
+    /// <summary>These games have no reference lap: before the first laps are driven only the limit is known.</summary>
+    [Fact]
+    public void A_race_over_laps_has_a_total_before_anybody_has_driven_one()
+    {
+        var alone = new LapsStage(2, sim: Sim.LeMansUltimate, at: -0.3, limit: double.NaN) { LapLimit = 12 };
+        alone.Run(10);
+        Assert.Equal((12, 12, 12), (alone.Race.Finish.LapsTotal, alone.Race.Finish.LapsTotalOther, alone.Race.Finish.LapsTotalSafe));
+        Assert.InRange(alone.Race.Finish.LapsToGo, 12.1f, 12.2f);
+        // The slower one of two classes will be lapped, nobody knows how often. Its fuel is planned for all laps.
+        var lapped = new LapsStage(2, sim: Sim.LeMansUltimate, limit: double.NaN) { LapLimit = 12 };
+        lapped.Info = lapped.Info with { Drivers = [lapped.Info.Drivers[0]! with { ClassSpeed = 50 }, lapped.Info.Drivers[1]! with { ClassId = 2, ClassSpeed = 100 }] };
+        lapped.Run(10);
+        Assert.Equal((-1, 12), (lapped.Race.Finish.LapsTotal, lapped.Race.Finish.LapsTotalSafe));
+        Assert.True(float.IsNaN(lapped.Race.Finish.Certainty));
+    }
+
+    /// <summary>He leads by more than a lap and disconnects five minutes before the end: the second car will win.</summary>
+    [Fact]
+    public void A_leader_who_has_left_for_good_does_not_end_the_race()
+    {
+        var stage = Timed(1500, player: 2);
+        (stage.Cars[0].LapTime, stage.Cars[2].LapTime) = (55, 70);
+        stage.Run(1200);
+        Assert.Equal((0, 22), (stage.Race.Finish.Leader, stage.Race.Finish.LapsTotal));
+        stage.Cars[0].Away = true;
+        stage.Run(95);
+        stage.Run(200, () => Assert.Equal((1, 22), (stage.Race.Finish.Leader, stage.Race.Finish.LapsTotal)));
+    }
+
+    /// <summary>A number that has become unlikely must not stay on show only because no other one stands out: far from the end none does.</summary>
+    [Fact]
+    public void The_number_follows_the_pace_also_far_from_the_end()
+    {
+        var stage = Timed(6 * 3600);
+        stage.Step = 1;
+        foreach (var car in stage.Cars) car.LapTime = 60;
+        stage.RunTo(20);
+        var before = stage.Race.Finish.LapsTotal;
+        foreach (var car in stage.Cars) car.LapTime = 59.2;
+        stage.RunTo(60);
+        // 340 minutes were left. An hour without a stop shows that the tanks last a little longer too.
+        Assert.Equal(6, stage.Race.Finish.LapsTotal - before);
+        Assert.InRange(stage.Race.Finish.LapsTotalOther - stage.Race.Finish.LapsTotal, -1, 1);
+    }
+
+    [Fact]
+    public void Two_numbers_that_are_equally_likely_do_not_take_turns()
+    {
+        // The leader comes round within a second of the end of the clock, and his laps waver by half a second.
+        var stage = Timed(1806);
+        var shown = new List<int>();
+        for (var lap = 1; lap < 28; lap++)
+        {
+            stage.Cars[0].LapTime = 60 + (lap % 2 == 0 ? 0.25 : -0.25);
+            stage.RunTo(lap);
+            if (lap > 5) shown.Add(stage.Race.Finish.LapsTotal);
+        }
+        Assert.InRange(shown.Zip(shown.Skip(1)).Count(pair => pair.First != pair.Second), 0, 3);
+        Assert.Equal(31, stage.Race.Finish.LapsTotalSafe);
+    }
+
+    /// <summary>On wet tyres a lap takes a tenth longer. Fuel for the laps of a wet race would not last when the track dries.</summary>
+    [Fact]
+    public void On_a_wet_track_the_safe_number_counts_with_one_that_dries()
+    {
+        var stage = Timed(3600, wetness: 4);
+        foreach (var car in stage.Cars) car.LapTime = 66;
+        stage.RunTo(8);
+        // 51 minutes of 66 seconds, or after ten more minutes of 60 seconds.
+        Assert.InRange(stage.Race.Finish.LapsTotal, 53, 55);
+        Assert.InRange(stage.Race.Finish.LapsTotalSafe, 57, 60);
+        Assert.InRange(stage.Race.Finish.Certainty, 0.05f, 0.6f);
+        // Wet tyres on a track that is nearly dry come off soon.
+        stage.Weather.Wetness = 2;
+        stage.RunTo(12);
+        Assert.InRange(stage.Race.Finish.LapsTotal, 57, 59);
+    }
+
+    /// <summary>Three laps pass before a lap on the new tyres counts for the pace. Until then the old pace, a tenth too slow, must not cost five laps.</summary>
+    [Fact]
+    public void Changing_to_dry_tyres_does_not_shake_the_total()
+    {
+        var stage = Timed(3600, wetness: 2);
+        foreach (var car in stage.Cars) car.LapTime = 66;
+        stage.RunTo(8);
+        var before = stage.Race.Finish.LapsTotal;
+        foreach (var car in stage.Cars)
+        {
+            stage.Stop(Array.IndexOf(stage.Cars, car), 25, () => (car.Tyre, car.LapTime) = ('D', 60));
+            Assert.InRange(stage.Race.Finish.LapsTotal, before - 1, before + 1);
+        }
+        stage.Run(300, () => Assert.InRange(stage.Race.Finish.LapsTotal, before - 1, before + 1));
+    }
+
+    /// <summary>Two laps before the end the player comes in although his tank would last: a penalty, or a puncture.</summary>
+    [Fact]
+    public void Who_turns_into_the_pit_lane_loses_time_whether_he_needs_a_stop_or_not()
+    {
+        var stage = Timed(636, player: 1);
+        stage.Cars[1].LapTime = 61;
+        stage.RunTo(8.94, 1);
+        Assert.Equal(11, stage.Race.Finish.LapsTotal);
+        var said = stage.Race.Finish.SecondsToGo;
+        stage.RunTo(8.96, 1);
+        (stage.Cars[1].Spot, stage.Cars[1].OnPitRoad, stage.Cars[1].Slower) = (TrackSpot.PitLane, true, 2);
+        stage.Run(8);
+        Assert.InRange(stage.Race.Finish.SecondsToGo - (said - 9), 20, 60);
+    }
+
+    /// <summary>Tanks for ten minutes: once half of the class has stopped the next stops are counted, long before the first of them.</summary>
+    [Fact]
+    public void The_length_of_a_tank_is_learned_from_the_class()
+    {
+        var stage = Timed(3600);
+        stage.Step = 0.5;
+        stage.Cars[2].LapTime = 60;
+        for (var car = 0; car < 3; car++)
+        {
+            stage.RunTo(10 + car, car);
+            stage.Stop(car, 40);
+        }
+        stage.RunTo(16);
+        // Sixty laps of a minute less six stops of 46 seconds, one of them behind us. Without the others it would be 59.
+        Assert.InRange(stage.Race.Finish.LapsTotal, 55, 57);
+    }
+
+    /// <summary>The app is started in the middle of a race in LMU: nobody has seen a lap, but the game shows the last one of every car.</summary>
+    [Fact]
+    public void Whoever_joins_a_running_race_has_a_total_at_once()
+    {
+        var stage = new LapsStage(3, sim: Sim.LeMansUltimate, at: 20.4, phase: SessionPhase.Racing) { Left = 1200 };
+        foreach (var car in stage.Cars) (car.LastLap, car.BestLap) = (60.2f, 59.5f);
+        // This one has just come out of the pits.
+        stage.Cars[1].LastLap = 131;
+        stage.Run(8, () => stage.Left -= stage.Step);
+        // 20.5 laps, 1192 seconds left. Where the tanks are in their stint nobody knows, a stop would cost a lap.
+        Assert.InRange(stage.Race.Finish.LapsTotal, 40, 41);
+        Assert.Equal(41, stage.Race.Finish.LapsTotalSafe);
+        Assert.InRange(stage.Race.Finish.Certainty, 0.3f, 0.95f);
     }
 }

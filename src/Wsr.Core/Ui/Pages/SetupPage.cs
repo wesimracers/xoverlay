@@ -1,16 +1,19 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 using Wsr.Core.Setup;
 
 namespace Wsr.Core.Ui.Pages;
 
 /// <summary>
-/// The setup lab: plan an evening, be led through it, keep setups apart, see what is proven. While a test runs, the next
-/// step stands there in large letters, because the driver reads it from the seat and answers with his wheel.
+/// The setup lab: plan an evening, be led through it, keep setups apart, see what is proven, and what is known about the car.
+/// While a test runs, the next step stands there in large letters, because the driver reads it from the seat and answers with
+/// his wheel.
 /// </summary>
 public sealed partial class SetupPage : Page
 {
-    private enum Tab : byte { Test, Setups, Results }
+    private enum Tab : byte { Test, Setups, Results, Car }
 
+    private readonly CarPanel _car = new();
     private Tab _tab;
 
     public override string Title => "Setup";
@@ -21,20 +24,16 @@ public sealed partial class SetupPage : Page
     {
         var lab = app.Service<SetupLab>();
         var view = lab.View;
-        // The rest of the page is no setting that somebody could look for.
-        if (ui.Filter.Length > 0)
+        var isSearch = ui.Filter.Length > 0;
+        if (!isSearch) ui.PageTitle("Setup");
+        if (isSearch || view.Place is not { } place)
         {
-            DrawBought(ui, app, lab);
-            DrawKept(ui, app);
-            return;
-        }
-        ui.PageTitle("Setup");
-        if (view.Place is not { } place)
-        {
-            ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
+            // Without a car there is nothing to test yet, and in the search only what somebody could look for.
+            if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
             DrawKept(ui, app);
+            _car.Draw(ui, app, view.Place?.Sim ?? Sim.None, view.Place?.Car ?? "", view.Place?.CarName ?? "");
             return;
         }
         DrawPlace(ui, lab, view, place);
@@ -44,6 +43,7 @@ public sealed partial class SetupPage : Page
         {
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, lab, view); break;
+            case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
                 if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
                 else if (view.Trial is { } trial) DrawTrial(ui, lab, view, trial);
@@ -69,15 +69,24 @@ public sealed partial class SetupPage : Page
     private void DrawTabs(Ui ui)
     {
         var line = ui.Take(ui.Px(42));
+        var (menu, x) = (ui.Id("parts"), line.X);
         ui.List.Fill(new Box(line.X, line.Bottom - ui.Px(1), line.Width, ui.Px(1)), UiTheme.Border);
-        var x = line.X;
-        foreach (var tab in Enum.GetValues<Tab>())
-        {
-            var box = new Box(x, line.Y, ui.ButtonWidth(tab.ToString(), -1) + ui.Px(8), ui.Px(34));
-            if (ui.ButtonAt(box, tab.ToString(), ButtonLook.Quiet)) (_tab, _) = (tab, ui.Changed());
-            if (tab == _tab) ui.List.Fill(new Box(box.X + ui.Px(8), line.Bottom - ui.Px(3), box.Width - ui.Px(16), ui.Px(3)), UiTheme.Accent, ui.Px(1.5f));
-            x = box.Right + ui.Px(4);
-        }
+        ui.Describe(menu, UiRole.Menu, "Parts of this page", line, focusable: false);
+        using (ui.OneStop("parts", follows: true))
+            foreach (var tab in Enum.GetValues<Tab>())
+            {
+                var (name, isOn) = (tab.ToString(), tab == _tab);
+                var box = new Box(x, line.Y, ui.ButtonWidth(name, -1) + ui.Px(8), ui.Px(34));
+                var touch = ui.Interact(ui.Id(name), box, chosen: isOn);
+                ui.Describe(ui.Id(name), UiRole.Entry, name, box, on: isOn, parent: menu);
+                if (touch.Hover) ui.Cursor = UiCursor.Hand;
+                if (touch.Hover) ui.List.Fill(box, UiTheme.Hover, ui.Px(6));
+                if (touch.Focused) ui.FocusRing(box, ui.Px(6));
+                ui.List.Text(box, name, ui.BodyBold, UiTheme.Strong, TextAlign.Center);
+                if (isOn) ui.List.Fill(new Box(box.X + ui.Px(8), line.Bottom - ui.Px(3), box.Width - ui.Px(16), ui.Px(3)), UiTheme.Accent, ui.Px(1.5f));
+                if (touch.Clicked) (_tab, _) = (tab, ui.Changed());
+                x = box.Right + ui.Px(4);
+            }
         ui.Space(14);
     }
 

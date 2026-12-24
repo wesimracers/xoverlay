@@ -65,6 +65,11 @@ internal static unsafe partial class Kernel32
 
     [LibraryImport("kernel32")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
+    /// <summary>Times in units of 100 nanoseconds since 1601.</summary>
+    [LibraryImport("kernel32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetProcessTimes(nint process, out long started, out long ended, out long inWindows, out long inProgram);
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -81,6 +86,8 @@ internal unsafe struct ProcessEntry
 /// <summary>Which programs run, from one look at Windows' own list. Quick and without garbage, because it happens every second while no game runs.</summary>
 internal static unsafe partial class Programs
 {
+    private const uint LimitedInformation = 0x1000;
+
     [LibraryImport("kernel32")]
     private static partial nint CreateToolhelp32Snapshot(uint what, uint process);
 
@@ -94,7 +101,18 @@ internal static unsafe partial class Programs
     private static partial int CloseHandle(nint handle);
 
     /// <param name="names">Names without ".exe".</param>
-    public static bool Runs(IReadOnlyList<string> names)
+    public static bool Runs(IReadOnlyList<string> names) => FirstOf(names, null);
+
+    /// <summary>Those of the names that run now, from one look.</summary>
+    public static IReadOnlyCollection<string> Running(IReadOnlyList<string> names)
+    {
+        var found = new HashSet<string>();
+        FirstOf(names, found);
+        return found;
+    }
+
+    /// <summary>Stops at the first one, unless all are to be collected.</summary>
+    private static bool FirstOf(IReadOnlyList<string> names, HashSet<string>? all)
     {
         const uint processes = 2;
         var list = CreateToolhelp32Snapshot(processes, 0);
@@ -107,9 +125,13 @@ internal static unsafe partial class Programs
                 var file = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.File);
                 if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) file = file[..^4];
                 for (var i = 0; i < names.Count; i++)
-                    if (file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) return true;
+                {
+                    if (!file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) continue;
+                    if (all is null) return true;
+                    all.Add(names[i]);
+                }
             }
-            return false;
+            return all is { Count: > 0 };
         }
         finally
         {
@@ -120,14 +142,23 @@ internal static unsafe partial class Programs
     /// <summary>Full path of a program, empty when Windows does not tell, for example because it has more rights than we do.</summary>
     public static string PathOf(uint process)
     {
-        const uint limitedInformation = 0x1000;
-        var handle = Kernel32.OpenProcess(limitedInformation, 0, process);
+        var handle = Kernel32.OpenProcess(LimitedInformation, 0, process);
         if (handle == 0) return "";
         var text = stackalloc char[1024];
         var length = 1024u;
         var found = Kernel32.QueryFullProcessImageName(handle, 0, text, ref length);
         CloseHandle(handle);
         return found ? new string(text, 0, (int)length) : "";
+    }
+
+    /// <summary>For how many seconds it runs. Infinity when Windows does not tell.</summary>
+    public static double AgeOf(uint process)
+    {
+        var handle = Kernel32.OpenProcess(LimitedInformation, 0, process);
+        if (handle == 0) return double.PositiveInfinity;
+        var known = Kernel32.GetProcessTimes(handle, out var started, out _, out _, out _);
+        CloseHandle(handle);
+        return known ? (DateTime.UtcNow.ToFileTimeUtc() - started) / 1e7 : double.PositiveInfinity;
     }
 
     /// <summary>Watches a program until it ends. The handle must be closed with <see cref="Release"/>.</summary>
@@ -138,6 +169,14 @@ internal static unsafe partial class Programs
     }
 
     public static bool HasEnded(nint watched) => watched == 0 || Kernel32.WaitForSingleObject(watched, 0) == 0;
+
+    /// <summary>Returns at once when there is no such program (any more).</summary>
+    public static void WaitForEnd(uint process, uint milliseconds)
+    {
+        var watched = Watch(process);
+        if (watched != 0) Kernel32.WaitForSingleObject(watched, milliseconds);
+        Release(watched);
+    }
 
     public static void Release(nint watched)
     {
