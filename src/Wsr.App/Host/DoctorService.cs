@@ -61,12 +61,11 @@ internal sealed class DoctorService : IAppService
 
     private bool RaceIsOn => _loop.Status is { Connected: true, Driving: true, Racing: true };
 
-    /// <summary>What was found on the grid says nothing about the race.</summary>
-    public CheckUp Result => _result is null || RaceIsOn ? CheckUp.Fine : _result;
+    public CheckUp Result => _result ?? CheckUp.Fine;
 
-    public ServiceState State => RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
-        : _result is not { } result ? new(ServiceHealth.Waiting, "Not looked yet.")
-        : new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short);
+    public ServiceState State => _result is { } result ? new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short)
+        : RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
+        : new(ServiceHealth.Waiting, "Not looked yet.");
 
     /// <summary>Another check, before the app starts. It runs on the background thread and must not wait for anything.</summary>
     public void Add(Func<IEnumerable<Finding?>> check) => _checks.Add(check);
@@ -80,6 +79,8 @@ internal sealed class DoctorService : IAppService
     {
         var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         var status = _loop.Status;
+        // What was found on the grid says nothing about the race, and nothing about the time after it.
+        if (RaceIsOn) _result = null;
         // After a crash of the game the other facts are those of its last moment.
         if (RaceIsOn || status is { Connected: true, Moving: true }) return;
         // In the first second no part has said yet how it is.
