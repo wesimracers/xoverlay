@@ -63,7 +63,7 @@ internal sealed class SelfCheck
         Must("Clipboard", Clipboard);
         Must("Keys stay secret", Secret);
         Must("Screen reader", Reader);
-        Note("Screen reader in an open box", ReaderInOpenBox);
+        Must("Screen reader in an open box", ReaderInOpenBox);
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
