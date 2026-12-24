@@ -13,22 +13,33 @@ public static class RaceBills
     /// when the driver has won, then the others by place.
     /// </summary>
     /// <param name="placeOf">Class place of a car as the game says it, 0 when it does not.</param>
-    /// <param name="notes">Where on the lap over the whole race; without them the last laps have to do.</param>
-    public static Func<IReadOnlyList<RaceBill>> Of(RaceState race, int me, Func<int, int> placeOf, SectionNotes? notes = null)
+    public static Func<IReadOnlyList<RaceBill>> Of(RaceState race, int me, Func<int, int> placeOf)
     {
         if (race.Info.Driver(me) is not { } driver) return static () => [];
         var cars = race.Info.Drivers.OfType<DriverEntry>().Where(other => other.ClassId == driver.ClassId && !other.IsPaceCar && race.Laps[other.CarIndex].All.Length > 0)
-            .Select(other => (Car: other.CarIndex, Place: placeOf(other.CarIndex), Last: race.Laps[other.CarIndex].All[^1]))
+            .Select(other => (other.CarNumber, Car: other.CarIndex, Place: placeOf(other.CarIndex), Last: race.Laps[other.CarIndex].All[^1]))
             .OrderBy(other => other.Place == 0).ThenBy(other => other.Place).ThenByDescending(other => other.Last.Number).ThenBy(other => other.Last.EndedAt).ToList();
         var mine = cars.FindIndex(other => other.Car == me);
         if (mine < 0) return static () => [];
         var (my, green, road) = (BillCar.Of(race, me), race.Session.GreenAt, RoadBesideTheLane(race, driver.ClassId));
-        var others = cars.Where((_, i) => i != mine && (i < First || Math.Abs(i - mine) <= Around)).Select(other =>
+        var others = cars.Where((other, i) => other.Car != me && (i < First || Math.Abs(i - mine) <= Around)).Select(other =>
         {
-            var sections = notes?.Against(other.Car) is { Length: > 0 } known ? known : SectionNotes.Between(race, me, other.Car);
-            return (Car: BillCar.Of(race, other.Car, other.Place), Sections: sections, Places: PlacesIn(race.Track, sections));
+            var sections = LostBySection(race.Curves.CellTimes(me), race.Curves.CellTimes(other.Car));
+            return (other.CarNumber, other.Place, Car: BillCar.Of(race, other.Car), Sections: sections, Places: PlacesIn(race.Track, sections));
         }).ToList();
-        return () => [.. others.Select(other => RaceBill.Between(my, other.Car, green, road) is { } bill ? bill with { Sections = other.Sections, Places = other.Places } : null).OfType<RaceBill>()];
+        return () => [.. others.Select(other => RaceBill.Between(my, other.Car, green, road) is { } bill ? bill with { Number = other.CarNumber, Place = other.Place, Sections = other.Sections, Places = other.Places } : null).OfType<RaceBill>()];
+    }
+
+    /// <summary>
+    /// Seconds per lap by twentieths of the lap, from the last laps of both. Like <see cref="DrivingAnalysis.LossBySection"/>, but
+    /// for a car that may not be the driver's any more: the last look comes when the frame belongs to the next session already.
+    /// </summary>
+    private static float[] LostBySection(ReadOnlySpan<float> mine, ReadOnlySpan<float> theirs)
+    {
+        if (mine.IsEmpty || theirs.IsEmpty) return [];
+        var lost = new float[20];
+        for (var cell = 0; cell < mine.Length; cell++) lost[cell * lost.Length / mine.Length] += mine[cell] - theirs[cell];
+        return lost;
     }
 
     /// <summary>Its share of a normal lap in time, 0 when the lane or the pace is not known.</summary>
@@ -49,17 +60,16 @@ public static class RaceBills
 
     /// <summary>
     /// Where the loss sits, when it sits somewhere: at most two corners with their straights that together hold 40% of it, each
-    /// at least twice as much as its share of the lap. Without corners the twentieths of the lap stand for themselves. The same
-    /// for a gain when the driver was the faster one.
+    /// at least twice as much as its share of the lap. Without corners the twentieths of the lap stand for themselves.
     /// </summary>
     internal static IReadOnlyList<Place> PlacesIn(TrackModel track, IReadOnlyList<float> sections)
     {
         const float much = 0.4f, dense = 2, least = 0.1f;
         var corners = new Dictionary<int, (float Lost, int Sections, float Worst, float At)>();
-        var (all, sign) = (0f, sections.Sum() < 0 ? -1 : 1);
+        var all = 0f;
         for (var i = 0; i < sections.Count; i++)
         {
-            var (at, lost) = ((i + 0.5f) / sections.Count, float.MaxNumber(0, sign * sections[i]));
+            var (at, lost) = ((i + 0.5f) / sections.Count, float.MaxNumber(0, sections[i]));
             var corner = track.CornerBefore(at)?.Number ?? -1 - i;
             var known = corners.GetValueOrDefault(corner);
             corners[corner] = (known.Lost + lost, known.Sections + 1, Math.Max(known.Worst, lost), lost > known.Worst ? at : known.At);

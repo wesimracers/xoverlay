@@ -95,16 +95,6 @@ public sealed class CockpitSignsTests
         Assert.Empty(BarsOf(stage.Run(0.2).Draw(radar)));
     }
 
-    /// <summary>The clocks of two races have nothing to do with each other: the example for arranging the screen is one of them.</summary>
-    [Fact]
-    public void A_bar_does_not_stay_from_another_race()
-    {
-        var radar = new RadarOverlay();
-        var example = new CockpitStage(seconds: 200) { Game = frame => CockpitStage.Beside(frame, SideBySide.Left) }.Run(1);
-        Assert.Single(BarsOf(example.Draw(radar)));
-        Assert.Empty(BarsOf(Side(SideBySide.Clear, 2).Draw(radar)));
-    }
-
     [Fact]
     public void A_much_quicker_car_close_behind_is_a_sign_in_the_middle()
     {

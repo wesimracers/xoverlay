@@ -80,9 +80,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     public double PassedAt(int car, int part) => _runners[car]?.EndedAt[part] ?? double.NaN;
 
     /// <summary>
-    /// The same part on the car's best clean lap of this session on dry tyres and a dry track (measured). Without one, an
-    /// estimate: the normal dry lap of its class here, from this or an earlier session, else the game's reference lap of its
-    /// model at this moment.
+    /// The same part on the car's best clean dry lap of this session (measured). Without one, an estimate: the normal dry lap
+    /// of its class here, from this or an earlier session, else the game's reference lap of its model at this moment.
     /// </summary>
     public Reading DryTime(int car, int part)
     {
@@ -254,13 +253,16 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         for (var part = 0; part < Parts; part++)
         {
             var level = LevelOf(part, out var cars);
+            if (cars > 0) known[count++] = level;
             _level[part] = cars >= FewestCars || IsNoticed(part) ? level : float.NaN;
-            if (!float.IsNaN(_level[part])) known[count++] = level;
         }
         _middle = count >= Parts / 2 ? Middle(known[..count]) : float.NaN;
         _lately = LevelLately();
         for (var part = 0; part < Parts; part++)
-            if (IsNoticed(part) && (IsNormalAgain(part) || IsForgotten(part))) (_slipperySince[part], _countFrom[part]) = (double.NaN, EchoOf(part, 2).At);
+        {
+            if (!IsNoticed(part) || (!IsOver(part) && Frame.SessionTime - EchoOf(part, 0).At < Forgotten && !float.IsNaN(Elsewhere))) continue;
+            (_slipperySince[part], _countFrom[part]) = (double.NaN, EchoOf(part, 2).At);
+        }
         for (var part = 0; part < Parts && Race.Session.IsRace; part++)
         {
             var next = (part + 1) % Parts;
@@ -271,9 +273,9 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         CollectStretches();
     }
 
-    /// <summary>Two neighbouring parts are slower than the rest of the lap, and at least four cars show it.</summary>
-    private bool IsNews(int part, int next) =>
-        _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars;
+    /// <summary>Two neighbouring parts are slower than the rest of the lap, at least four cars show it, and it is not over already.</summary>
+    private bool IsNews(int part, int next) => _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy
+        && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars && !IsOver(part) && !IsOver(next);
 
     private int CountOnTrack()
     {
@@ -341,16 +343,13 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         return cars;
     }
 
-    /// <summary>The newest three were as quick as usual.</summary>
-    private bool IsNormalAgain(int part)
+    /// <summary>The newest three were normal again.</summary>
+    private bool IsOver(int part)
     {
         for (var back = 0; back < 3; back++)
             if (!(EchoOf(part, back).At >= _countFrom[part] && EchoOf(part, back).Slower - Elsewhere < SlowerBy / 2)) return false;
         return true;
     }
-
-    /// <summary>Nobody has come by for a long time, or nobody knows how the rest of the lap is.</summary>
-    private bool IsForgotten(int part) => Frame.SessionTime - EchoOf(part, 0).At >= Forgotten || float.IsNaN(Elsewhere);
 
     private void CollectStretches()
     {

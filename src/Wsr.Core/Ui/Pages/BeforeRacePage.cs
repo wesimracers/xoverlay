@@ -12,7 +12,7 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What this page needs from the running session.</summary>
 public interface IPreparation
 {
-    /// <summary>At most a second or two old. Null when nobody has asked for a while: a moment later it is there.</summary>
+    /// <summary>At most a second old. Null until somebody has looked for the first time.</summary>
     Preparation? Now { get; }
 }
 
@@ -23,25 +23,20 @@ public interface IPreparation
 public sealed class BeforeRacePage : Page
 {
     private static readonly string[] Numbers = ["No", "One", "Two", "Three", "Four", "Five"];
-    private bool _waiting;
 
     public override string Title => "Before the race";
     public override int Icon => Shapes.Check;
-    public override double RefreshEvery => _waiting ? 0.05 : 1;
+    public override double RefreshEvery => 1;
 
     public override void Draw(Ui ui, IAppModel app)
     {
-        var known = app.Status.Connected ? app.Service<IPreparation>().Now : Preparation.Empty;
-        _waiting = known is null;
-        var now = known ?? Preparation.Empty;
+        var now = app.Status.Connected ? app.Service<IPreparation>().Now ?? Preparation.Empty : Preparation.Empty;
         if (ui.Filter.Length > 0)
         {
             DrawRules(ui, app, now);
             return;
         }
         ui.PageTitle(Title);
-        // Nothing for a moment is better than something wrong.
-        if (_waiting) return;
         DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp, now);
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
@@ -165,7 +160,7 @@ public sealed class BeforeRacePage : Page
         var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
-            Trust.Measured => $"measured{(need.Known.Laps > 0 ? $" on {need.Known.Laps} laps" : "")}{when}",
+            Trust.Measured => $"measured{when}",
             Trust.Unknown => "missing",
             _ => when.Length == 0 && need.Known.Laps > 0 ? $"{need.Known.Laps} of {need.Wanted} laps" : $"estimated{when}",
         };

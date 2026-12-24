@@ -51,7 +51,7 @@ internal static class ReviewStage
         [
             new RaceBill
             {
-                Number = "10", Name = "Bernhard Keller", Place = 1, Laps = 112, TheirLaps = 113, Gap = 96.4f,
+                Number = "10", Place = 1, Laps = 112, TheirLaps = 113, Gap = 96.4f,
                 Lines =
                 [
                     new(BillPart.Pace, 78.4f, 82.1f, 81.4f, 112, 112), new(BillPart.SlowLaps, 21.7f, 38.9f, 17.2f, 6, 3), new(BillPart.LapToLap, 3.1f, 9, 5.9f, 97, 100), new(BillPart.PitLane, -12.6f, 98.3f, 110.9f, 3, 3),
@@ -59,8 +59,8 @@ internal static class ReviewStage
                 ],
                 Sections = [0.01f, 0.02f, 0.03f, 0.02f, 0.05f, 0.02f, 0.01f, 0, -0.02f, -0.03f, 0.01f, 0.02f, 0.02f, 0.01f, 0.03f, 0.22f, 0.12f, 0.01f, 0.13f, 0.03f], Places = [new Place(PlaceKind.Turn, 10, "", 0.775f), new Place(PlaceKind.StraightAfterTurn, 12, "", 0.925f)],
             },
-            new RaceBill { Number = "17", Name = "Eva Silva", Place = 2, Laps = 112, Gap = 41.2f, Lines = [new(BillPart.Pace, 50.4f, 82.1f, 81.65f, 112, 112), new(BillPart.SlowLaps, -9.2f, 38.9f, 48.1f, 6, 5)] },
-            new RaceBill { Number = "24", Name = "Cyril Novak", Place = 3, Laps = 112, Gap = 12.8f, Lines = [new(BillPart.Pace, 5.6f, 82.1f, 82.05f, 112, 112), new(BillPart.PitLane, 7.2f, 98.3f, 91.1f, 3, 3)] },
+            new RaceBill { Number = "17", Place = 2, Laps = 112, Gap = 41.2f, Lines = [new(BillPart.Pace, 50.4f, 82.1f, 81.65f, 112, 112), new(BillPart.SlowLaps, -9.2f, 38.9f, 48.1f, 6, 5)] },
+            new RaceBill { Number = "24", Place = 3, Laps = 112, Gap = 12.8f, Lines = [new(BillPart.Pace, 5.6f, 82.1f, 82.05f, 112, 112), new(BillPart.PitLane, 7.2f, 98.3f, 91.1f, 3, 3)] },
         ],
         Calls =
         [
@@ -70,7 +70,7 @@ internal static class ReviewStage
         Smoothness = new SmoothnessReport(161, [new Hitch(14, 84, 120, float.NaN, OwnWork.AsAlways, 0.9f, 94), new Hitch(31, 79, 120, float.NaN, OwnWork.AsAlways, 1.1f, 94, "Windows Update")]),
     };
 
-    public static SessionRecord Out() => Race() with { End = SessionEnd.Retired, Laps = 45, ClassPlace = 12, Stops = 1, Bills = [new RaceBill { Number = "24", Name = "Cyril Novak", Place = 3, Laps = 45, TheirLaps = 112, Gap = 12.8f, Lines = [new(BillPart.Pace, 5.6f, 82.17f, 82.05f, 45, 45), new(BillPart.PitLane, 7.2f, 35.3f, 28.1f, 1, 1)] }], Smoothness = null, Calls = [] };
+    public static SessionRecord Out() => Race() with { End = SessionEnd.Retired, Laps = 45, ClassPlace = 12, Stops = 1, Bills = [Race().Bills[2] with { Laps = 45, TheirLaps = 112 }], Smoothness = null, Calls = [] };
 
     public static SessionRecord Won() => Race() with
     {
@@ -79,7 +79,7 @@ internal static class ReviewStage
         [
             new RaceBill
             {
-                Number = "17", Name = "Eva Silva", Place = 2, Laps = 112, Gap = -8.7f,
+                Number = "17", Place = 2, Laps = 112, Gap = -8.7f,
                 Lines =
                 [
                     new(BillPart.Pace, -22.4f, 81.4f, 81.6f, 112, 112), new(BillPart.SlowLaps, 4.9f, 21, 16.1f, 4, 3), new(BillPart.LapToLap, -0.7f, 5.2f, 5.9f, 97, 100), new(BillPart.PitLane, 13.1f, 120, 106.9f, 4, 3), new(BillPart.InAndOutLaps, 0.8f, 13.4f, 12.6f, 8, 6),

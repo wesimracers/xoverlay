@@ -30,9 +30,7 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
 /// <summary>Looks at the race once per second, and only while somebody looks at the page.</summary>
 public sealed class PreparationWatch : IPreparation
 {
-    /// <summary>Milliseconds. What was made for somebody who looked an hour ago is not shown.</summary>
-    private const long Fresh = 3000;
-    private volatile Look? _last;
+    private volatile Preparation? _now;
     private volatile bool _wanted;
     private double _nextLook;
     private Remembered? _earlier;
@@ -43,7 +41,7 @@ public sealed class PreparationWatch : IPreparation
         get
         {
             _wanted = true;
-            return _last is { } last && Environment.TickCount64 - last.At < Fresh ? last.Seen : null;
+            return _now;
         }
     }
 
@@ -54,8 +52,6 @@ public sealed class PreparationWatch : IPreparation
         (_wanted, _nextLook) = (false, race.Now + 1);
         var here = (race.Epoch, race.Info.Track.Key, race.Info.PlayerCar.Path, race.Track.IsWet);
         if (_earlier is null || here != _of) (_earlier, _of) = (Remembered.Of(race), here);
-        _last = new Look(Preparation.Of(race, _earlier), Environment.TickCount64);
+        _now = Preparation.Of(race, _earlier);
     }
-
-    private sealed record Look(Preparation Seen, long At);
 }

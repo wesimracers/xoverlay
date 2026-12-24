@@ -18,8 +18,7 @@ public sealed class RadarOverlay : Overlay
     private const float Slowest = 10;
     private const double Hold = 0.3;
     private const int Steps = 12;
-    /// <summary>Our clock when the game last said that somebody is there.</summary>
-    private double _leftAt = double.NaN, _rightAt = double.NaN;
+    private double _leftUntil, _rightUntil;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -40,11 +39,11 @@ public sealed class RadarOverlay : Overlay
         var (near, others) = Nearest(race.Relative);
         var side = player.Beside;
         var sure = side is SideBySide.Left or SideBySide.Right && others == 1;
-        if (side is SideBySide.Left or SideBySide.Both or SideBySide.TwoLeft) _leftAt = race.Now;
-        if (side is SideBySide.Right or SideBySide.Both or SideBySide.TwoRight) _rightAt = race.Now;
+        if (side is SideBySide.Left or SideBySide.Both or SideBySide.TwoLeft) _leftUntil = race.Now + Hold;
+        if (side is SideBySide.Right or SideBySide.Both or SideBySide.TwoRight) _rightUntil = race.Now + Hold;
         // The word goes for a moment while both still drive side by side.
         var holds = side is not SideBySide.Clear and not SideBySide.Unknown || MathF.Abs(near) < StillBeside;
-        var (left, right) = (holds && race.Now - _leftAt is >= 0 and < Hold, holds && race.Now - _rightAt is >= 0 and < Hold);
+        var (left, right) = (holds && race.Now < _leftUntil, holds && race.Now < _rightUntil);
         // The part of the own car that has somebody beside it, from the nose: 0 to 1. The whole car when it is not clear who is meant.
         var (from, to) = sure ? (Share(-near), Share(CarLength - near)) : (0, 1);
         if (left) Bar(style, list, true, 0, from, to);
