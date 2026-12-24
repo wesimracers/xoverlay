@@ -80,6 +80,39 @@ public sealed class DirectorNoteTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_holds_the_button_while_he_still_asks_for_a_note_leaves_one()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 0, RaceLaps = 3 }, notes: Notes);
+        race.Until(() => race.Race.Laps[race.Race.Me].Finished, 600, 0.25);
+        race.Run(10);
+        race.Game = frame => frame.Player.Driving = false;
+        Assert.True(race.Until(() => race.Director.Calls.All.Any(remark => remark is { Call: "note.ask", Fate: Fate.Speaks }), 60), race.Story());
+        race.Run(2);
+        // He holds the button at the word "button".
+        Assert.True(race.Director.ListensForNote);
+        race.Line.Stop();
+        race.Line.Listening = true;
+        race.Run(0.5);
+        Assert.True(race.Director.ListensForNote);
+    }
+
+    [Fact]
+    public void His_note_is_read_once_and_not_with_every_new_text_of_the_game()
+    {
+        var race = OnTheGrid();
+        Notes.Keep(race.Info, Voice(20), 16000, new DateTime(2026, 12, 1, 21, 0, 0));
+        race.Run(3);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 20; i++)
+        {
+            race.Info = race.Info with { Version = race.Info.Version + 1 };
+            race.Run(1.1);
+        }
+        var used = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(used < 4_000_000, $"{used / 1000} kB for twenty new texts");
+    }
+
+    [Fact]
     public void A_broken_note_is_passed_over()
     {
         var info = new DirectorRace().Info;

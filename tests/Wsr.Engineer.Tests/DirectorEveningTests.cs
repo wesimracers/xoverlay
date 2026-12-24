@@ -18,7 +18,7 @@ public sealed class DirectorEveningTests
          9 after T1   Push. The car behind is a threat.
         11 after T1   Thirty-four litres and slicks. Press confirm.
         12 after T3   Fuel for this lap only. Box.
-        12 after T11  Fuel for this lap only. Box.
+        12 T11        Fuel for this lap only. Box.
         12 after T11  Three.
         12 after T11  Two.
         12 after T11  One.
