@@ -1,4 +1,3 @@
-using Wsr.Core.Model;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Buttons;
@@ -10,8 +9,7 @@ public readonly record struct AppJob(AppCommand Command, string Group, string Ti
 public static class ButtonWords
 {
     private static readonly (string Id, string Title)[] Questions =
-        [("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage"),
-        ("what-was-that", "what was that?"), ("what-did-i-miss", "what did I miss?")];
+        [("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage")];
 
     /// <summary>"Button 8", "Hat up", "Ctrl + F5", "Side button back".</summary>
     public static string NameOf(InputId input) => input.Kind switch
@@ -65,9 +63,6 @@ public static class ButtonWords
 
     /// <summary>Most drivers only ever have one layer and need not know the word.</summary>
     private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (layer {action.Layer})" : "";
-
-    /// <param name="other">For everything that is none of our games.</param>
-    public static string GameName(Sim game, string other) => game switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => other };
 
     /// <summary>The game runs with rights that keep our keys out, and Windows does not say so. The driver would look for the fault for hours.</summary>
     /// <param name="protectedByWindows">Not the rights, but the protection of Windows against keys that no real keyboard sends.</param>

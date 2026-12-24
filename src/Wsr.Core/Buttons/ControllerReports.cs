@@ -52,7 +52,7 @@ public sealed class ControllerReports
     /// <param name="number">Hats count from 0.</param>
     public void AddHat(byte report, int reportBytes, int bit, int bits, int min, int max, int number)
     {
-        if (max <= min || bits > 16 || bit + bits > reportBytes * 8) return;
+        if (max <= min || bits > 16) return;
         (_layouts[report] ??= new Layout(reportBytes)).Hats.Add(new Hat(number, bit, bits, min, max));
         Count++;
     }
