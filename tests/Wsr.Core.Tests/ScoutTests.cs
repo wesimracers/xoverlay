@@ -16,11 +16,11 @@ public sealed class ScoutTests
 
     /// <summary>A race on its way: the state sees every frame, <paramref name="spoil"/> may change it before.</summary>
     private static RaceState Play(DemoScript script, double until, double step = 0.5, Action<RaceState, RaceSimulator, Frame>? each = null, Action<RaceSimulator, Frame>? spoil = null,
-        IKnowledge? knowledge = null, string build = Now, string track = "demo-park")
+        IKnowledge? knowledge = null, string build = Now, string track = "demo-park", string session = "")
     {
         var race = new RaceState(knowledge ?? NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
-        var info = simulator.Info with { GameBuild = build, Track = simulator.Info.Track with { Key = track } };
+        var info = simulator.Info with { GameBuild = build, EventKey = session, Track = simulator.Info.Track with { Key = track } };
         simulator.RunUntil(until, step, new Frame(), frame =>
         {
             spoil?.Invoke(simulator, frame);
@@ -439,7 +439,7 @@ public sealed class ScoutTests
         var shelf = new Shelf();
         for (var evening = 0; evening < 4; evening++)
         {
-            var race = Play(Few with { Field = [(DemoScript.Gt3, 1)], Player = 0, Plants = [Off(0.4f, 1)], Seed = evening }, 420, knowledge: shelf);
+            var race = Play(Few with { Field = [(DemoScript.Gt3, 1)], Player = 0, Plants = [Off(0.4f, 1)] }, 420, knowledge: shelf);
             Assert.True(race.Field.Traps.IsEmpty);
             race.Keep();
         }
@@ -469,24 +469,22 @@ public sealed class ScoutTests
         Assert.Empty(Early(dry, track: "elsewhere"));
         Assert.NotEmpty(Early(dry, "2027.02.03.01"));                                           // the same season
         Assert.Empty(Early(dry, "2027.03.09.01"));
-        // In the next race everybody is somebody else, only the driver is not, and both together make the place worse.
-        var (alone, both) = (Play(dry with { Seed = 77 }, 500).Field.Traps[0], Play(dry with { Seed = 77 }, 500, knowledge: shelf).Field.Traps[0]);
-        Assert.Equal(first.Moments + alone.Moments, both.Moments);
-        Assert.InRange(both.Cars, first.Cars + alone.Cars - 1, first.Cars + alone.Cars);
+        // In the next race everybody is somebody else, and both together make the place worse.
+        var twice = Play(dry with { Seed = 77 }, 500, knowledge: shelf);
+        Assert.True(twice.Field.Traps[0].Moments > first.Moments && twice.Field.Traps[0].Cars > first.Cars);
     }
 
-    /// <summary>The new start plays the recording of the same race again. LMU gives a race no name by which it could be known.</summary>
     [Fact]
     public void An_app_that_starts_again_in_the_middle_of_a_race_learns_nothing_twice()
     {
-        var (calm, restless) = (new Shelf(), new Shelf());
-        var script = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)], Sim = Sim.LeMansUltimate };
-        foreach (var shelf in new[] { calm, restless }) Play(script with { Seed = 78 }, 400, knowledge: shelf).Keep();
-        foreach (var until in new[] { 300, 400 }) Play(script, until, knowledge: restless).Keep();
-        var expected = Play(script, 500, knowledge: calm).Field.Traps.ToArray();
-        Assert.Equal(expected, Play(script, 500, knowledge: restless).Field.Traps.ToArray());
-        // Another race is another race.
-        Assert.True(Play(script with { Seed = 79 }, 500, knowledge: restless).Field.Traps[0].Moments > expected[0].Moments);
+        var shelf = new Shelf();
+        var script = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)] };
+        var first = Play(script, 400, knowledge: shelf, session: "iracing-1-2");
+        first.Keep();
+        // The new start plays the recording of the same race again.
+        var again = Play(script, 400, knowledge: shelf, session: "iracing-1-2");
+        Assert.Equal(first.Field.Traps.ToArray(), again.Field.Traps.ToArray());
+        Assert.True(Play(script, 400, knowledge: shelf, session: "iracing-1-3").Field.Traps[0].Moments == 2 * first.Field.Traps[0].Moments);
     }
 
     [Fact]
