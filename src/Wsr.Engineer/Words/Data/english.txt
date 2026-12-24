@@ -116,7 +116,7 @@ side-car = car ahead | car in front | guy ahead | guy in front | one ahead | one
 
 fuel = fuel | can go # | make it to the window | get to the window | make it to the end | make the end | go to the end | get to the end | more than we have | more than you have | run dry | runs dry | running dry | petrol | gas | litre~ | gallon~ | refuel~ | tank
 energy = energy
-tyres = tyre~ | these last | they last | do these | these hold | this set | tread | rubber | slick~ | wets | fronts | rears | softs | mediums | hards | set of tyres | front tyre~ | rear tyre~
+tyres = been on these | on these $ | tyre~ | these last | they last | do these | these hold | this set | tread | rubber | slick~ | wets | fronts | rears | softs | mediums | hards | set of tyres | front tyre~ | rear tyre~
 stop = stop | stops | want me in | bring me in | call me in | stay out | stay on track | back on track | stopping | stopped | the plan | plan is | new plan | confirm | box | boxes | boxing | pit | pits | pitting | pit stop~ | pit lane | pit window | window | come in | coming in | service | next stop
 air = air | out there | outside | ambient | outside temperature
 track = track | drier | drying | wetter | asphalt | tarmac | surface
@@ -141,7 +141,7 @@ present = right now | in there now | at the moment | currently | on the road | o
 tank = full is | tank size | tank holds | full tank | capacity | tank takes | holds | size of the tank
 use = use | using | uses | burn~ | consum~ | a lap | per lap | each lap | every lap | fuel use
 save = fuel target | target * #use | #use * target | save~ | saving | down to #use | fuel number | aim for #use
-stint = since his stop | since his last stop | since your last stop | on these tyres | on this set | on this tyre | set has # | set has done #laps | after #laps | #laps old | laps old | stint | done #laps | #laps into | on them | since the stop | since your stop | tyre age | age | on the tyres | have done | on that set | on his tyres | in this stint | out for #laps
+stint = been on these | been on this set | on these $ | since his stop | since his last stop | since your last stop | on these tyres | on this set | on this tyre | set has # | set has done #laps | after #laps | #laps old | laps old | stint | done #laps | #laps into | on them | since the stop | since your stop | tyre age | age | on the tyres | have done | on that set | on his tyres | in this stint | out for #laps
 good-for = good for | more can i get from these | more from these | more out-of these | will last | should last | they last | these last | to last | lasts | last another | last for | life | more laps in | # in them | will hold | should hold | hold for | go another | will do | can do | before they drop | before they are gone | left in them | left in the tyres
   | live | more laps out-of | tyres for #laps | set for #laps
 to-go = to go | to do it | race has # | race still has # | race has another # | race has * # left | to the end | to the flag | to the finish | until the end | until the flag | left in the race | #laps * left in the race | #laps of racing | #laps of the race | still to go | still to do | # to do | still to come | to come | until the finish | to run | before the end | from the end | to the chequered
@@ -155,9 +155,8 @@ to-word = to | until | till
 until = until | till | by | later than
 rate = # faster | # quicker | # slower | # better | # worse | # a day | tak~ # | gain~ # | los~ # | found # | find~ # | clos~ * by # | faster * by # | quicker * by # | slower * by # | grow~ * by # | catch~ * by # | pull~ * by # | drop~ * by # | shrink~ * by # | reel~ * by #
   | extend~ * by # | clos~ in # | drop~ # | cut~ # | eat~ # | up * by # | down * by # | closing # a
-maybe-rate = open~ # | open~ up # | open~ another # | pull~ out # | pull~ out another # | stretch~ # | built # | build~ #
 overall = overall | all classes | whole field | outright | in the whole race
-net = net | projection | projected | effectively | really | in real terms | once everyone * stop~ | when everyone * stop~ | after everyone * stop~ | after all stops | on strategy | virtually | when they all stop | once they all stop | with the stops
+net = net | projection | projected | effectively | really | in real terms | once everyone * stop~ | when everyone * stop~ | after everyone * stop~ | once everybody * stop~ | when everybody * stop~ | after everybody * stop~ | all stops counted | counting all stops | after all stops | on strategy | virtually | when they all stop | once they all stop | with the stops
 after-stop = slot in | #stops now | #stops right now | stopping right now | stop right now | right now a stop | stop now | coming in now | come in now | pitting now | pit now | box now | drop you | would drop | puts you | put you | would put | come out | comes out | coming out | you return | return in | rejoin~ | come back out | out in | back out | if you stop | if you box | if you pit | if i stop | if i box | if i pit | if i come in | if we stop | if we box | if we pit | after the stop | after your stop | after a stop | you would be | puts you | drops you | out-of the pits | exit * pits | if you come in | stopping now | boxing now
 gained = gain~ | up # | #places up | #places gained | picked up | made up | won | plus #
 lost = dropping # there | compared to your best | compared with your best | against your best | give up # | gives up # | giving up # | giv~ away | leave # | leaving # | left # there | leaves # | lost | lose | loses | losing | dropped | down # | #places down | to find | there is # in | there is # at | there is # on | gave up | giving away | slower in | cost~ | costing | time loss | off your best | off the pace | bleeding
@@ -193,7 +192,7 @@ steady = steady | stable | static | holding at | holding steady | holding statio
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = #stops behind
-no-claim = since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
+no-claim = game has stopped | game stopped | stopped sending | data has stopped | since he stopped | since he pitted | since he boxed | since you stopped | since you pitted | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
   | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping

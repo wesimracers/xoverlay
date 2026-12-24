@@ -11,8 +11,8 @@ internal enum Subject : ulong
     None = 0,
     /// <summary>The next cars for position, the leader, the next cars on the road, and up to four others from look-ups.</summary>
     Ahead = 1, Behind = 2, Leader = 4, RoadAhead = 8, RoadBehind = 0x800_0000_0000, Car1 = 0x1000_0000_0000_0000, Car2 = 0x2000_0000_0000_0000, Car3 = 0x4000_0000_0000_0000, Car4 = 0x200_0000_0000_0000,
-    /// <summary>Only in sentences: the car is traffic, not a rival.</summary>
-    Road = 0x400_0000_0000,
+    /// <summary>Traffic, not a rival.</summary>
+    Road = RoadAhead | RoadBehind,
     Fuel = 0x10, Energy = 0x20, Tyres = 0x40, Stop = 0x80, Air = 0x100, Track = 0x200, Rain = 0x400, Wind = 0x800, Incidents = 0x1000, Penalty = 0x2000, Catch = 0x4000,
     /// <summary>The running lap.</summary>
     Now = 0x8000,
@@ -28,7 +28,7 @@ internal enum Subject : ulong
     /// <summary>Of tyres, words name an axle or a side; together they are one wheel.</summary>
     Front = LeftFront | RightFront, Rear = LeftRear | RightRear, LeftSide = LeftFront | LeftRear, RightSide = RightFront | RightRear,
     /// <summary>"Faltam nove voltas": to go in the race, short of fuel, left until a penalty. The topic decides.</summary>
-    Lacking = 0x2_0000_0000_0000,
+    Lacking = 0x400_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
     /// <summary>A path with a word nobody has explained here, or a number of the driver's own order: it can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
@@ -135,7 +135,8 @@ internal static class Meaning
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
         ["ahead role slower class"] = Claim.MeFaster | Claim.Closing, ["behind role faster class"] = Claim.HimFaster | Claim.Closing,
-        ["ahead role faster class"] = Claim.HimFaster | Claim.Growing, ["behind role slower class"] = Claim.MeFaster | Claim.Growing, ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
+        ["ahead role faster class"] = Claim.HimFaster | Claim.Growing, ["behind role slower class"] = Claim.MeFaster | Claim.Growing,
+        ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
     }.ToFrozenDictionary();
 
     /// <param name="words">A path, or its last part. The sheets use the same few hundred again and again.</param>

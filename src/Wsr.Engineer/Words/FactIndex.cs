@@ -111,10 +111,11 @@ internal sealed class FactIndex
         return length > 0 ? (found, length) : null;
     }
 
-    /// <summary>What a kind says without words: litres are fuel, points are incidents, the number of the running lap is about now.</summary>
+    /// <summary>What a kind says without words: litres are fuel, a percentage that is added is energy, points are incidents, the number of the running lap is about now.</summary>
     private static Subject ImpliedBy(FactKind kind, Subject subject) => kind switch
     {
         FactKind.Litres or FactKind.LitresPerLap => subject | Subject.Fuel,
+        FactKind.Percent when subject.HasFlag(Subject.Add) => subject | Subject.Energy,
         FactKind.Points => subject | Subject.Incidents | ((subject & Meaning.Amount) == 0 ? Subject.SoFar : Subject.None),
         FactKind.Count when subject.HasFlag(Subject.Stop) && (subject & Meaning.Amount) == 0 => subject | Subject.SoFar,
         FactKind.Place when (subject & (Meaning.WhichPlace | Meaning.Who)) == 0 => subject | Subject.InClass,

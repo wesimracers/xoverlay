@@ -213,6 +213,19 @@ en | no | Moreau did a one thirty-five one.
 en | no | He'll be right with you in two laps.
 en | no | Ease off, the car is damaged.
 en | no | Moreau's pitting, push now.
+en | yes | The leader's twenty-two seconds up the road, the car ahead three point eight.
+en | no | The leader's twenty-two seconds up the road, the car ahead twenty-two seconds.
+en | yes | You'll have Moreau in front of you with thirty-five laps to go.
+en | yes | Moreau is three point eight ahead and it's twenty-seven degrees on track.
+en | yes | Ruiz is six point one back with thirty-five laps to go.
+en | yes | Weber leads, twenty-two seconds up the road, thirty-five laps to go.
+en | no | Ruiz has thirty-five laps on his tyres.
+en | no | Ruiz has eleven laps of fuel.
+en | no | The stop costs forty-one seconds, Ruiz is forty-one seconds behind.
+en | no | He stops in thirteen laps.
+en | no | The tyres are good for fourteen laps. The car behind is faster than you.
+en | yes | You're P4, but P3 once everybody has stopped.
+en | yes | The game has stopped sending. Last I saw it was three point eight ahead.
 pt-BR | yes | Diferença pro da frente, {ahead.gap_s}.
 pt-BR | yes | Combustível para {fuel.left_laps}. Box na {stop.on_lap}.
 pt-BR | yes | Carro da frente, três vírgula oito, e você está chegando.
@@ -376,6 +389,9 @@ pt-BR | no | O Moreau entrou nos boxes.
 pt-BR | no | Meio segundo e você pega ele.
 pt-BR | no | O carro tá danificado, vai devagar.
 pt-BR | no | Na parada vão uns sessenta litros.
+pt-BR | yes | O líder tá vinte e dois segundos na frente, o carro da frente a três vírgula oito.
+pt-BR | yes | Você está em P4, mas P3 contando todas as paradas.
+pt-BR | yes | Ele está a três vírgula oito, ainda está em aberto.
 pt-PT | yes | Paramos perto da volta setenta e dois.
 pt-PT | yes | Estás a três vírgula oito do Moreau e tens seis vírgula um para o Ruiz.
 pt-PT | no | Estás a seis vírgula um do Moreau e tens três vírgula oito para o Ruiz.
@@ -580,6 +596,9 @@ es-ES | no | Está lloviendo un poco.
 es-ES | no | Moreau está en boxes.
 es-ES | yes | Tu última ha sido uno treinta y cinco uno, a uno coma tres de tu mejor.
 es-ES | no | Llevas dieciséis puntos.
+es-ES | yes | El líder está a veintidós segundos, el de delante a tres coma ocho.
+es-ES | no | El líder está a veintidós segundos, el de delante a veintidós.
+es-ES | yes | Vas P4, pero P3 contando todas las paradas.
 es-419 | yes | En la salida se te va de atrás.
 es-419 | no | Moreau se te va.
 es-419 | yes | Paramos cerca de la vuelta setenta y dos.
