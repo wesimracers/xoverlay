@@ -80,9 +80,15 @@ public sealed class CockpitAlertsTests
         _mine = CarFlags.Warning;
         Assert.InRange(SecondsOf(Watch(12), "SLOW DOWN"), 7.9, 8.1);
         _mine = CarFlags.Black;
-        // At once: the old card must not be followed by an empty place.
-        Assert.Equal("PENALTY", After(0.2));
-        Assert.InRange(SecondsOf(Watch(12), "PENALTY"), 7.7, 7.9);
+        Assert.InRange(SecondsOf(Watch(14), "PENALTY"), 7.9, 8.1);
+        // From one card to the next there is no empty place.
+        _mine = CarFlags.None;
+        Watch(5);
+        _mine = CarFlags.Warning;
+        var seen = Watch(4);
+        _mine = CarFlags.Repair;
+        seen.AddRange(Watch(4));
+        Assert.Equal(["", "SLOW DOWN", "REPAIR"], Texts(seen));
     }
 
     [Fact]
