@@ -32,6 +32,7 @@ internal sealed class OldRecording(string path)
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
+                if (_info.PlayerCar.TankLitres is not > 0 && frame.Player.FuelFraction > 0.1f) _info = _info with { PlayerCar = _info.PlayerCar with { TankLitres = MathF.Round(frame.Player.FuelLitres / frame.Player.FuelFraction) } };
                 Shown = sample.TryGetProperty("_widgets", out var shown) ? shown : default;
                 yield return (frame, _info);
             }
@@ -151,6 +152,7 @@ internal sealed class OldRecording(string path)
         player.InPitStall = Bool(s, "PlayerCarInPitStall");
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
+        player.PitFuelRequest = Single(s, "PitSvFuel");
         frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];
         for (var wheel = 0; wheel < 4; wheel++)
