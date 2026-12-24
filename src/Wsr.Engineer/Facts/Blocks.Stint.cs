@@ -11,17 +11,17 @@ internal sealed partial class Blocks
     public void Fuel()
     {
         Sheet.Block("fuel");
-        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "save");
+        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save");
         Put("tank", race.Fuel.Capacity, FactKind.Litres);
     }
 
     public void Energy()
     {
         Sheet.Block("energy");
-        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "save_per_lap");
+        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap");
     }
 
-    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string save)
+    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string target, string save)
     {
         if (!plan.Available) return;
         // Without a lap of today everything rests on earlier sessions.
@@ -39,9 +39,11 @@ internal sealed partial class Blocks
             if (plan.ToAdd > 0)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
-                Yes("add_is_a_full_tank_and_not_enough", plan.ToAddIsFullTank);
+                Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
             }
-            Put(save, plan.SaveTarget, rate, 2, trust);
+            // What a lap may use to get to the end, and how much less than now that is.
+            Put(target, plan.SaveTarget, rate, 2, trust);
+            Put(save, MathF.Round(plan.PerLap, 2) - MathF.Round(plan.SaveTarget, 2), rate, 2, trust);
         }
         Yes("runs_out_first", plan.Limiting && race.Fuel.Available && race.Energy.Available);
     }

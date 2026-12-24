@@ -26,7 +26,6 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     private readonly Task _worker;
     private readonly ChatFeed _feed = new(new ChatText([], "en"));
     private AppSettings _settings = new();
-    /// <summary>What the cleaning was last set up with.</summary>
     private string _rules = "";
     private volatile ChatView _view = ChatView.Empty;
 
@@ -216,7 +215,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         _hurry = true;
     }
 
-    private bool IsThere(ChatTarget? target) => target is not null && CanWrite(target.Platform) && (target.MessageId.Length == 0 || _feed.Has(target.Platform, target.MessageId));
+    private bool IsThere(ChatTarget? target) => target is not null && CanWrite(target.Platform) && (target.MessageId.Length == 0 || _feed.Find(target.Platform, target.MessageId) >= 0);
 
     /// <summary>
     /// As long as the driver has not chosen, an answer goes to the message he heard last, or to the newest one he can have
@@ -225,7 +224,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     /// <returns>Whom, and when the next one counts.</returns>
     private (ChatTarget? Found, double Later) Newest(double now)
     {
-        var (found, later) = (_heard is { } heard && now - _heardAt < 60 && _feed.Has(heard.Platform, heard.Id) && CanWrite(heard.Platform) ? ChatTarget.For(heard) : null, double.PositiveInfinity);
+        var (found, later) = (_heard is { } heard && now - _heardAt < 60 && _feed.Find(heard.Platform, heard.Id) >= 0 && CanWrite(heard.Platform) ? ChatTarget.For(heard) : null, double.PositiveInfinity);
         for (var i = _feed.Messages.Count - 1; found is null && i >= Math.Max(0, _feed.Messages.Count - PanelLines); i--)
         {
             var message = _feed.Messages[i];
@@ -239,14 +238,15 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     /// <summary>Moderators delete something. If it was the message that gets the answer, or the one that is being read, let go of it.</summary>
     private void Delete(Action deletion)
     {
-        // What a flood has pushed out of the feed before was not deleted.
-        var held = _target is { MessageId.Length: > 0 } target && TargetHeld && _feed.Has(target.Platform, target.MessageId) ? target : null;
-        var read = _reading?.Lines is [{ Message: { } message }, ..] && _feed.Has(message.Platform, message.Id) ? message : null;
+        var held = _target is { MessageId.Length: > 0 } target && TargetHeld && IsHere(target.Platform, target.MessageId) ? target : null;
+        var read = _reading?.Lines is [{ Message: { } message }, ..] && IsHere(message.Platform, message.Id) ? message : null;
         deletion();
-        if (read is not null && !_feed.Has(read.Platform, read.Id)) StopReading();
-        if (held is null || _feed.Has(held.Platform, held.MessageId)) return;
+        if (read is not null && !IsHere(read.Platform, read.Id)) StopReading();
+        if (held is null || IsHere(held.Platform, held.MessageId)) return;
         (_target, _picked) = (null, false);
         if (TargetHeld) Say($"The message of {held.Author} was deleted. Choose who gets the answer.");
+
+        bool IsHere(ChatPlatform platform, string id) => _feed.Find(platform, id) >= 0;
     }
 
     private string WhyNobody() => !_settings.Chat.Replies ? "Answers are switched off on the chat page." : Everyone().Count > 0 ? "Nobody is chosen. Pick a message on the chat page." : "You cannot write anywhere yet. See the chat page.";

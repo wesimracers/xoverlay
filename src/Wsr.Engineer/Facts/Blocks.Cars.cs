@@ -132,7 +132,8 @@ internal sealed partial class Blocks
         if (!InRace || !HasMe) return;
         var (front, back) = race.Standings.TryRow(car, out var his) && race.Standings.TryRow(race.Me, out var mine) && his.ClassPosition < mine.ClassPosition ? (car, race.Me) : (race.Me, car);
         var change = GapHistory.PerLap(race, front, back);
-        if (float.IsNaN(change)) return;
+        // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
+        if (float.IsNaN(change) || Between(front, back).Laps > 0) return;
         Span<LapGap> last = stackalloc LapGap[1];
         const float jump = 1;
         if (GapHistory.Read(race, front, back, last) > 0 && Between(front, back) is { Laps: 0, Seconds: > 0 } now && MathF.Abs(now.Seconds - last[0].Seconds) > jump + MathF.Abs(change)) return;

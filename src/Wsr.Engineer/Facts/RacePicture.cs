@@ -47,7 +47,7 @@ public static class RacePicture
         blocks.Energy();
         blocks.Tyres();
         blocks.Damage();
-        blocks.Health();
+        blocks.Health(alsoUnknown: false);
         blocks.Penalty();
         blocks.Limits();
         blocks.Stop();
