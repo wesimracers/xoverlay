@@ -43,6 +43,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     /// <summary>Passes seen in this session and before, all classes together.</summary>
     public int Known { get; private set; }
 
+    private bool IsWet => Frame.Weather.Wetness >= 3;
+
     /// <summary>
     /// Seconds a car of <paramref name="myClass"/> loses when it meets one of <paramref name="otherClass"/> here. Whether it
     /// passes or is passed follows from the class speeds. Unknown with fewer than ten passes at this place.
@@ -51,8 +53,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return Reading.Unknown;
         var place = (int)((fraction - MathF.Floor(fraction)) * Places) % Places;
-        var price = TableOf(myClass, otherClass, Race.Field.IsWet).At(place);
-        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !Race.Field.IsWet).At(place) : price);
+        var price = TableOf(myClass, otherClass, IsWet).At(place);
+        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !IsWet).At(place) : price);
     }
 
     /// <summary>
@@ -142,8 +144,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         if (!IsFaster(faster, slower)) return;
         Known++;
         var place = part * Places / FieldScout.Parts;
-        passer.Meet(TableOf(faster.ClassId, slower.ClassId, Race.Field.IsWet), place, passerBack, PartsBefore);
-        passed.Meet(TableOf(slower.ClassId, faster.ClassId, Race.Field.IsWet), place, passedBack, before: 0);
+        passer.Meet(TableOf(faster.ClassId, slower.ClassId, IsWet), place, passerBack, PartsBefore);
+        passed.Meet(TableOf(slower.ClassId, faster.ClassId, IsWet), place, passedBack, before: 0);
     }
 
     private static bool IsFaster(DriverEntry one, DriverEntry other) =>
@@ -277,11 +279,11 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
 
         private void Charge(int slot) => ThisLap += float.IsNaN(_lost[slot]) ? 0 : _lost[slot];
 
-        /// <summary>When the car was in this part of the lap, and how many parts back that is: 1 = it has just finished it. NaN when that was not clean or is too long ago to look at the parts before it.</summary>
+        /// <summary>When the car was in this part of the lap, and how many parts back that is: 1 = it has just finished it. NaN when it was not clean, or more than four parts ago: then one of the two cars nearly stands.</summary>
         public (double From, double Until, int Back) WasIn(int part)
         {
             var back = ((_part - part + FieldScout.Parts) % FieldScout.Parts) + 1;
-            var (from, until) = back <= Steps - PartsBefore - PartsCompared ? _times[Slot(_step - back)] : (double.NaN, double.NaN);
+            var (from, until) = back <= 4 ? _times[Slot(_step - back)] : (double.NaN, double.NaN);
             return (from, until, back);
         }
 
