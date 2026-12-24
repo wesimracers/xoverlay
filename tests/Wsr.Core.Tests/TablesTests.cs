@@ -53,8 +53,11 @@ public sealed class TablesTests
     {
         var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
         foreach (var overlay in TablesStage.Tables)
-            foreach (var text in TablesStage.Draw(overlay, Wide, AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts).Texts)
-                Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id}: \"{text.Text}\" is cut off.");
+        {
+            var picture = TablesStage.Draw(overlay, Wide, AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts);
+            foreach (var text in picture.Texts) Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id}: \"{text.Text}\" is cut off.");
+            NothingCovers(picture);
+        }
     }
 
     [Theory]

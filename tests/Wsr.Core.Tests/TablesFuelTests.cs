@@ -154,7 +154,7 @@ public sealed class TablesFuelTests
     public void Numbers_from_an_earlier_evening_are_estimates()
     {
         var picture = Draw(Tank(11.4f, 24, known: 0));
-        Assert.Equal("~ 11.4 24.0 24 L 2.91 ~ 2.87", picture.Lines[1]);
+        Assert.Equal("~ 11.4 24.0 ~ 24 L 2.91 ~ 2.87", picture.Lines[1]);
         Assert.Equal("STOP BY ~ L28", picture.Lines[^1]);
         Assert.Equal("SHORT ~2.6 L TARGET ~ 2.66", Draw(Tank(11.4f, 12.3f, 2.66f, known: 0)).Lines[^1]);
         // After every stop on other tyres it is one again: the number must not become smaller for that.

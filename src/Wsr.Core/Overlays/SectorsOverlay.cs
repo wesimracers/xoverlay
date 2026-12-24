@@ -143,6 +143,8 @@ public sealed class SectorsOverlay : Overlay
                 case "lap":
                     TableParts.Time(list, style, cell, lap.Time, 3, theme.Text, lap.Time <= race.Laps.ClassBest(driver.ClassId) ? BestOf.Class : mine && lap.Time <= TableParts.BestLap(race, car) ? BestOf.Driver : BestOf.Nobody);
                     break;
+                // Bright are only the sectors of the running lap.
+                case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Mark(car), theme.Text); break;
                 default: cells.Draw(column.Spec.Id, cell); break;
             }
         }

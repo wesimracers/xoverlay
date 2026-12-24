@@ -32,7 +32,7 @@ public sealed class FuelOverlay : Overlay
         [
             new("resource", "", "Fuel or energy (an arrow: this one ends first)", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
             new("left", "LAPS LEFT", "Laps you can still drive", 7.8f),
-            new("to-go", "TO GO", "Laps to the finish", 6.6f),
+            new("to-go", "TO GO", "Laps to the finish (+1: planned for one more than is likely)", 6.6f),
             new("add", "ADD", "What to add at the next stop", 6),
             new("last", "LAST", "Used on the last lap", 5.2f),
             new("average", "AVG", "Used per lap (every plan is made with it)", 5.2f),
@@ -122,7 +122,7 @@ public sealed class FuelOverlay : Overlay
                     break;
                 case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, isFirst ? style.Hero : style.Key); break;
                 case "to-go": Laps(style, list, cell, plan.LapsLeft - plan.Margin, Trust.Measured, bright, style.Key); break;
-                case "add": Add(style, list, cell, plan, bright); break;
+                case "add": Add(style, list, cell, plan, trust, bright); break;
                 case "last": Use(plan.LastLap, Trust.Measured); break;
                 case "average": Use(plan.PerLap, trust); break;
                 case "level": Amount(plan.Level); break;
@@ -135,7 +135,7 @@ public sealed class FuelOverlay : Overlay
                 TableParts.Value(list, style, cell, Format.Number(text, InUnits(style, plan, amount), isFuel && !style.Units.Metric ? 3 : 2), float.IsNaN(amount) ? Trust.Unknown : known, quiet);
             }
 
-            void Amount(float amount) => WithUnit(style, list, cell, InUnits(style, plan, amount), 1, Unit(style, plan), quiet, style.Value);
+            void Amount(float amount) => WithUnit(style, list, cell, InUnits(style, plan, amount), 1, Unit(style, plan), Trust.Measured, quiet, style.Value);
         }
     }
 
@@ -148,20 +148,20 @@ public sealed class FuelOverlay : Overlay
     }
 
     /// <summary>Rounded up. A game that counts in gallons takes tenths of them.</summary>
-    private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, Rgba color)
+    private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, Trust trust, Rgba color)
     {
         var isGallons = plan.Kind == ResourceKind.Fuel && !style.Units.Metric;
         var amount = isGallons ? MathF.Ceiling((style.Units.Volume(plan.ToAdd) * 10) - 0.01f) / 10 : plan.ToAdd;
-        WithUnit(style, list, cell, amount, isGallons ? 1 : 0, Unit(style, plan), plan.ToAdd > 0 ? color : style.Theme.Label, style.Key);
+        WithUnit(style, list, cell, amount, isGallons ? 1 : 0, Unit(style, plan), trust, plan.ToAdd > 0 ? color : style.Theme.Label, style.Key);
     }
 
     /// <summary>The unit is small and quiet, at the right edge, so that numbers stand below each other.</summary>
-    private static void WithUnit(OverlayStyle style, DisplayList list, Box cell, float amount, int decimals, string unit, Rgba color, SizedFont font)
+    private static void WithUnit(OverlayStyle style, DisplayList list, Box cell, float amount, int decimals, string unit, Trust trust, Rgba color, SizedFont font)
     {
         Span<char> buffer = stackalloc char[16];
         var width = (int)MathF.Ceiling(style.Label.Measure(unit));
         if (!float.IsNaN(amount)) list.Text(cell, unit, style.Label, style.Theme.Label, TextAlign.Right);
-        TableParts.Value(list, style, cell with { Width = cell.Width - width - (style.Unit / 2) }, Format.Number(buffer, amount, decimals), float.IsNaN(amount) ? Trust.Unknown : Trust.Measured, color, font);
+        TableParts.Value(list, style, cell with { Width = cell.Width - width - (style.Unit / 2) }, Format.Number(buffer, amount, decimals), float.IsNaN(amount) ? Trust.Unknown : trust, color, font);
     }
 
     // ---- the sentence ----
