@@ -19,10 +19,8 @@ internal static class NowReport
         var race = new RaceState(NoKnowledge.Instance);
         var context = new OverlayContext(race);
         var (now, alerts) = (new Watched(new NowOverlay()), new Watched(new AlertsOverlay()));
-        var (minutes, before, lost) = (0.0, double.NaN, StopLoss.Unknown);
-        var script = OverlaySheet.Script(scene);
-        if (player >= 0) script = script with { Player = player };
-        foreach (var (frame, info) in sources is ["demo"] ? Demo(script, until) : sources.SelectMany(path => new OldRecording(path).Read()))
+        var (minutes, before) = (0.0, double.NaN);
+        foreach (var (frame, info) in sources is ["demo"] ? Demo(player < 0 ? OverlaySheet.Script(scene) : OverlaySheet.Script(scene) with { Player = player }, until) : sources.SelectMany(path => new OldRecording(path).Read()))
         {
             race.Update(frame, info);
             if (race.Now - before is > 0 and < 2 and var step && frame.Player.Driving) minutes += step / 60;
@@ -35,18 +33,13 @@ internal static class NowReport
             }
             now.Look(context, race.Moment.Topic.Kind.ToString());
             alerts.Look(context, "alert");
-            if (race.Pits.Lost == lost) continue;
-            lost = race.Pits.Lost;
-            if (float.IsNaN(lost.Total)) continue;
-            Console.WriteLine($"{TimeSpan.FromSeconds(race.Now):h\\:mm\\:ss}          this stop has cost {lost.Total:F1} s too much: {lost.Approach:F1} on the way in, {lost.Wait:F1} waiting, {lost.Exit:F1} on the way out");
         }
         now.End(race);
         alerts.End(race);
         Console.WriteLine($"{minutes:F0} minutes in the car");
         now.Print("panel", minutes);
         alerts.Print("alerts", minutes);
-        foreach (var stop in race.Me < 0 ? [] : race.Pits[race.Me].Stops.ToArray())
-            Console.WriteLine($"stop on lap {stop.Lap}: lane {stop.LaneSeconds:F1} s, standing {stop.StandSeconds:F1} s, waited {stop.WaitSeconds:F1} s");
+        foreach (var stop in race.Me < 0 ? [] : race.Pits[race.Me].Stops.ToArray()) Console.WriteLine($"stop on lap {stop.Lap}: lane {stop.LaneSeconds:F1} s, standing {stop.StandSeconds:F1} s, waited {stop.WaitSeconds:F1} s");
         return 0;
     }
 
@@ -121,11 +114,9 @@ internal static class NowReport
 
         public void Print(string title, double minutes)
         {
-            var (lit, paints) = (_kinds.Sum(kind => kind.Value.Seconds), Math.Max(1.0, _paints));
-            Console.WriteLine($"{title}: lit {lit / minutes / 0.6:F0}% of the time, the shortest {_shortest:F1} s");
-            Console.WriteLine($"  {_paints / minutes:F1} repaints a minute ({_paintsWhileBusy} of {_paints} while he was busy), {_boxes / paints:F1} places and {_pixels / paints:F0} pixels each");
-            foreach (var (kind, (count, seconds)) in _kinds.OrderByDescending(kind => kind.Value.Seconds))
-                Console.WriteLine($"  {kind,-22} {count,4} times, {count / minutes * 60,5:F1} an hour, {seconds / count,5:F1} s each");
+            var lit = _kinds.Sum(kind => kind.Value.Seconds);
+            Console.WriteLine($"{title}: lit {lit / minutes / 0.6:F0}% of the time, {_paints / minutes:F1} repaints a minute ({_paintsWhileBusy} of {_paints} while he was busy), {(_paints == 0 ? 0 : _boxes / (double)_paints):F1} places and {(_paints == 0 ? 0 : _pixels / _paints)} pixels each, the shortest {_shortest:F1} s");
+            foreach (var (kind, (count, seconds)) in _kinds.OrderByDescending(kind => kind.Value.Seconds)) Console.WriteLine($"  {kind,-22} {count,4} times, {count / minutes * 60,5:F1} an hour, {seconds / count,5:F1} s each");
         }
     }
 }

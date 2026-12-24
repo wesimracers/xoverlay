@@ -48,10 +48,9 @@ internal sealed class StopNotice() : Notice("stops")
         ref readonly var car = ref race.Frame.PlayerCar;
         var way = WayToPits(race);
         var seconds = way > 0 ? SecondsTo(race, car.LapFraction + way) : float.NaN;
+        var dry = RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way);
         var next = race.Strategy.Plan is { Stops: [var first, ..] } ? first.Lap : -1;
-        // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
-        var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
-        if (empty || (next >= 0 && next <= car.Lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)))) CallIn(race, car.Lap, seconds, empty);
+        if (dry || (next >= 0 && next <= car.Lap)) CallIn(race, car.Lap, seconds, dry);
         else if (_told == car.Lap && way > 0 && race.Strategy.Plan is not null)
         {
             // He was told to come in on this lap, and now the plan says something else.
@@ -63,14 +62,13 @@ internal sealed class StopNotice() : Notice("stops")
         if (Waits is { Urgency: 0 } remark) remark.Latest = race.Now + seconds - OverBefore - remark.Needs - Lead;
     }
 
-    /// <param name="empty">Another lap is impossible: he hears that, and he hears it as often as it takes.</param>
-    private void CallIn(RaceState race, int lap, float seconds, bool empty)
+    private void CallIn(RaceState race, int lap, float seconds, bool dry)
     {
-        if (!(seconds < CalledFrom) || (_laps >= MostLaps && !empty)) return;
+        if (!(seconds < CalledFrom) || (_laps >= MostLaps && !dry)) return;
         if (_told != lap)
         {
             if (seconds < TooLate) return;
-            Want(race, empty ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
+            Want(race, dry ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: dry ? "" : "box.now");
         }
         else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.clean-air" ? "box.now" : _toldAs, seconds);
     }
@@ -156,8 +154,8 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
             Drop();
             if (stop.Step == StopStep.In) (_counted, _worked) = (3, false);
             _worked |= stop.Step is StopStep.Work or StopStep.Optional;
-            // A penalty is served without a crew: nobody waves him off. In practice he may stand as long as he likes.
-            if (stop.Step == StopStep.Go && _worked && race.Session.IsRace) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
+            // A penalty is served without a crew: nobody waves him off.
+            if (stop.Step == StopStep.Go && _worked) Want(race, stop.Enough ? "stop.enough" : "stop.go", 3, latest: 0);
             if (stop.Step == StopStep.Optional) Want(race, PaysOff(race) ? "repair.do" : "repair.skip", 15);
             (_step, _since, _toldAt) = (stop.Step, race.Now, double.NegativeInfinity);
         }

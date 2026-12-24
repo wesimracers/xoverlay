@@ -25,7 +25,16 @@ internal static class EngineerReport
         ["gt3"] = DemoScript.Busy with { Player = 45, Seed = 31 },
         ["drying"] = DemoScript.Drying with { Field = DemoScript.Busy.Field },
         ["rain"] = DemoScript.RainBegins with { Field = DemoScript.Busy.Field },
-        ["trouble"] = Planted.Trouble,
+        ["trouble"] = DemoScript.Busy with
+        {
+            Player = 9, Seed = 41, Incidents = [new(500, 4, IncidentCause.CarContact), new(900, 4, IncidentCause.LossOfControl), new(1500, 4, IncidentCause.CarContact), new(2300, 2, IncidentCause.OffTrack)],
+            Plants =
+            [
+                new(PlantKind.SlowPlace, 1300, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f), new(PlantKind.OffTrack, 100, 3600, Place: 0.33f, Strength: 0.03f), new(PlantKind.OffTrack, 100, 3600, Place: 0.88f, Strength: 0.03f),
+                new(PlantKind.LateLaunch, 0, 3600, Car: 9, Strength: 8), new(PlantKind.SlowApproach, 0, 3600, Car: 9, Strength: 5), new(PlantKind.Penalty, 2900, 2960, Car: 9, Place: (float)PenaltyReason.PitSpeeding),
+                new(PlantKind.RepairFlag, 2000, 2300, Car: 10, Strength: 20),
+            ],
+        },
     };
 
     public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why)

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -27,36 +26,13 @@ public sealed record Need(NeedKind Kind, Known Known, int Wanted, float Worth)
     public string Word => Kind switch { NeedKind.PitLane => "pit_lane", NeedKind.Fuel => "fuel", NeedKind.Pace => "pace", NeedKind.Map => "map", _ => "stall" };
 }
 
-/// <summary>What earlier sessions have left about this car on this track. Trust Unknown = nothing.</summary>
-public sealed record Remembered(Known Fuel, Known Pace, Known Map, Known Steering)
-{
-    /// <summary>Reads four small files, and a recording notes them each time: once per session is enough. On the race thread.</summary>
-    public static Remembered Of(RaceState race)
-    {
-        var (track, car) = (race.Info.Track.Key, race.Info.PlayerCar.Path);
-        if (track.Length == 0 || car.Length == 0) return new Remembered(default, default, default, default);
-        return new Remembered(
-            Look("fuel", track, car, ResourceJson.Default.UseNote, note => (race.Track.IsWet ? note.Wet : note.Dry).Laps), Look(race.Track.IsWet ? "lap-wet" : "lap-dry", track, car, TrackJson.Default.TrackPaceDocument, null),
-            Look("track", track, "", TrackJson.Default.TrackDocument, null), Look("slip", "", car, DrivingJson.Default.SlipDocument, null));
-
-        Known Look<T>(string topic, string track, string car, JsonTypeInfo<T> type, Func<T, int>? laps) where T : KnowledgeDocument
-        {
-            if (race.Knowledge.Load(new KnowledgeKey(topic, race.Info.Sim, track, car), type) is not { } note) return default;
-            // Numbers of an older game are a first idea, no more.
-            return new Known(GameUpdate.Between(race.Info.Sim, note.GameBuild, race.Info.GameBuild) ? Trust.Estimated : Trust.Measured, laps?.Invoke(note) ?? 0, note.SavedAt);
-        }
-    }
-}
-
 /// <summary>What the app still needs from the driver before the race: only what the coming race makes worth it, and never more than a quarter of an hour of it.</summary>
 public static class Readiness
 {
     private const float MostMinutes = 15, UsualLap = 100, UsualStint = 3000;
 
-    public static IReadOnlyList<Need> Of(RaceState race) => Of(race, Remembered.Of(race));
-
-    /// <summary>The most valuable first, then what is known already. Empty without a car. On the race thread.</summary>
-    public static IReadOnlyList<Need> Of(RaceState race, Remembered earlier)
+    /// <summary>The most valuable first, then what is known already. Empty without a car. On the race thread; it takes a fraction of a millisecond, so only when somebody asks.</summary>
+    public static IReadOnlyList<Need> Of(RaceState race)
     {
         var me = race.Me;
         if (me < 0 || race.Info.Driver(me) is not { } driver || race.Info.Track.Key.Length == 0) return [];
@@ -64,20 +40,15 @@ public static class Readiness
         var some = SomeLaps(lap);
         // Nobody can get more laps out of the fuel book than the driver has asked it to use.
         var fuel = Math.Min(some, Math.Max(1, race.Settings.FuelLaps));
-        var used = earlier.Fuel.Laps >= some ? earlier.Fuel : earlier.Fuel with { Trust = earlier.Fuel.Laps > 0 ? Trust.Estimated : Trust.Unknown };
         var needs = new List<Need>(5)
         {
-            New(NeedKind.Fuel, Better(InLaps(race.Fuel.LapsKnown, fuel, race.Fuel.PerLap), used), fuel, stops), New(NeedKind.Pace, Better(InLaps(pace.CleanLaps, some, pace.Typical), earlier.Pace), some, stops),
-            New(NeedKind.Map, Whole(race.Track.Ready, earlier.Map), 2, stops), New(NeedKind.Steering, Whole(race.Driving.Calibrated, earlier.Steering), 1, stops),
+            New(NeedKind.Fuel, InLaps(race.Fuel.LapsKnown, fuel, race.Fuel.PerLap), fuel, stops), New(NeedKind.Pace, InLaps(pace.CleanLaps, some, pace.Typical), some, stops),
+            New(NeedKind.Map, new(race.Track.Ready ? Trust.Measured : Trust.Unknown), 2, stops), New(NeedKind.Steering, new(race.Driving.Calibrated ? Trust.Measured : Trust.Unknown), 1, stops),
         };
         if (stops > 0) needs.Add(New(NeedKind.PitLane, LaneOf(race, driver), 1, stops));
         return Sort(needs, lap);
 
         static Known InLaps(int laps, int wanted, float value) => new(laps >= wanted ? Trust.Measured : laps > 0 || !float.IsNaN(value) ? Trust.Estimated : Trust.Unknown, laps);
-        // Laps of today count from the first one on when what is remembered is not good enough.
-        static Known Better(Known now, Known before) => now.Trust != Trust.Measured && before.Trust != Trust.Unknown && (before.Trust == Trust.Measured || now.Laps == 0) ? before : now;
-        // The module has taken over what is remembered itself, or it knows why not.
-        static Known Whole(bool known, Known before) => known ? before with { Trust = Trust.Measured } : before with { Trust = before.Trust == Trust.Unknown ? Trust.Unknown : Trust.Estimated };
     }
 
     /// <summary>

@@ -116,8 +116,7 @@ public sealed class CockpitSignsTests
         {
             var list = stage.Run(4).Draw(overlay);
             var delta = stage.Race.Delta.Against(DeltaAgainst.SessionBest);
-            var text = CockpitStage.TextsOf(list);
-            var bar = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && (command.Color == Colors.Gain || command.Color == Colors.Loss)).ToArray();
+            var (text, bar) = (CockpitStage.TextsOf(list), list.Commands.ToArray().Where(command => command.Kind == DrawKind.Fill && (command.Color == Colors.Gain || command.Color == Colors.Loss)).ToArray());
             if (float.IsNaN(delta))
             {
                 Assert.Equal("--", text);
@@ -149,7 +148,7 @@ public sealed class CockpitSignsTests
     }
 
     private static CockpitStage Windy(float degrees, float speed) =>
-        new CockpitStage(seconds: 75) { Game = frame => CockpitStage.Blow(frame, degrees, speed) }.Run(1);
+        new CockpitStage(seconds: 75) { Game = frame => (frame.Weather.WindFrom, frame.Weather.WindSpeed) = (frame.Player.Heading + float.DegreesToRadians(degrees), speed) }.Run(1);
 
     [Fact]
     public void A_wind_that_wavers_changes_nothing_and_a_game_without_wind_has_no_overlay()
@@ -158,7 +157,7 @@ public sealed class CockpitSignsTests
         for (var i = 0; i < 20; i++)
         {
             var (degrees, speed) = (80 + (i % 2 * 8f), 6 + (i % 3 * 0.25f));
-            stage.Game = frame => CockpitStage.Blow(frame, degrees, speed);
+            stage.Game = frame => (frame.Weather.WindFrom, frame.Weather.WindSpeed) = (frame.Player.Heading + float.DegreesToRadians(degrees), speed);
             var now = string.Join(" ", stage.Run(0.5).Draw(wind).Commands.ToArray().Select(command => command.Hash));
             if (i > 0) Assert.Equal(picture, now);
             picture = now;
@@ -231,8 +230,7 @@ public sealed class CockpitSignsTests
     [Fact]
     public void Braking_and_working_abs_have_shapes_of_their_own()
     {
-        var stage = new CockpitStage(seconds: 90);
-        stage.Game = frame => (frame.Player.Throttle, frame.Player.Brake, frame.Player.AbsActive) = frame.SessionTime is > 95 and < 97 ? (0, 0.8f, true) : (1, 0, false);
+        var stage = new CockpitStage(seconds: 90) { Game = frame => (frame.Player.Throttle, frame.Player.Brake, frame.Player.AbsActive) = frame.SessionTime is > 95 and < 97 ? (0, 0.8f, true) : (1, 0, false) };
         var list = stage.Run(10).Draw(new InputsOverlay());
         var field = list.Commands.ToArray();
         var abs = Assert.Single(field, command => command.Kind == DrawKind.Fill && command.Color == Colors.Caution);
