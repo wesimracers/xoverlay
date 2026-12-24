@@ -18,7 +18,7 @@ public sealed partial class SetupPage
 
     private void DrawSetups(Ui ui, IAppModel app, SetupLab lab, LabView view)
     {
-        if (view.Setups.Any(entry => entry.Origin == SetupOrigin.Unknown)) ui.Notice("Say where your setups are from. Until then the engineer treats them like bought ones and does not get to see them.", UiTheme.Warn, Shapes.Shield);
+        if (view.Setups.Any(entry => entry.Origin == SetupOrigin.Unknown)) ui.Notice("Say where your setups are from. As long as one could be bought, the engineer does not get to see it.", UiTheme.Warn, Shapes.Shield);
         using (ui.Card("Setups of this car"))
         {
             if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
