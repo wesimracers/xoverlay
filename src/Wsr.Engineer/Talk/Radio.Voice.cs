@@ -103,7 +103,7 @@ public sealed partial class Radio
             Settle();
             if (double.IsNaN(patience)) patience = urgency switch { 0 => 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
             // An answer to what he has just asked, in the voice he is talking with. A clip of that one would come too late.
-            if (urgency == 1 && ready is null && question is { Line: { IsClosed: false } open } && !open.Voice.Traits.SpeaksExactly) speech.Line = open;
+            if (urgency == 1 && ready is null && call.Name != Moment && question is { Line: { IsClosed: false } open } && !open.Voice.Traits.SpeaksExactly) speech.Line = open;
             if (call.Note is not null) speech.Owed++;
             Give(speech, line.Text, ready, patience);
             // The driver's own voice belongs to it, and the button ends both.
@@ -149,7 +149,7 @@ public sealed partial class Radio
         else if (speech.Line is { IsClosed: false } line)
         {
             speech.Given.Add(text);
-            Go(() => OverLineAsync(line, speech, text, isFirst: speech.Owed == 1));
+            speech.Making = OverLineAsync(line, speech, speech.Making, text, isFirst: speech.Owed == 1);
         }
         else speech.Making = DeliverAsync(speech, speech.Making, ClipAsync(text, ready, patience, speech.Stop), text);
         if (speech.IsBeginning) return;
@@ -157,13 +157,14 @@ public sealed partial class Radio
         Go(() => BeginAsync(speech));
     }
 
-    private async Task OverLineAsync(Link line, Speech speech, string text, bool isFirst)
+    private async Task OverLineAsync(Link line, Speech speech, Task before, string text, bool isFirst)
     {
+        await before;
         while (line.Owner is { IsOver: false } other && other != speech) await other.Over;
         if (speech.IsOver || speech.Line != line) return;
         line.Asked = Now;
         line.Say(speech, text, speech.Question);
-        if (isFirst) await WatchAsync(line, speech);
+        if (isFirst) Go(() => WatchAsync(line, speech));
     }
 
     /// <summary>The chosen voice when it is quick enough, else Windows. Late is better than never when Windows has no voice either.</summary>
@@ -180,7 +181,15 @@ public sealed partial class Radio
 
     private async Task DeliverAsync(Speech speech, Task before, Task<Clip?> making, string text)
     {
-        var clip = await making;
+        Clip? clip = null;
+        try
+        {
+            clip = await making;
+        }
+        catch (Exception error)
+        {
+            if (error is not OperationCanceledException) Log.Error("voice of the engineer", error);
+        }
         await before;
         if (speech.IsOver) return;
         if (clip is null) speech.IsLost = true;
