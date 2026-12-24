@@ -23,22 +23,7 @@ public sealed class CockpitMemoryTests
         foreach (var (title, overlay, stage, settings) in CockpitPictureTests.All())
         {
             var (list, style) = (new DisplayList(), CockpitStage.Dress(overlay, stage.Info, 15, settings));
-            Assert.True(BytesOf(() => stage.Draw(overlay, style, list)) == 0, title);
+            Assert.True(Garbage.OnceTranslated(() => stage.Draw(overlay, style, list)) == 0, title);
         }
-    }
-
-    /// <summary>In ten pictures, once nothing is new any more. After a whole evening of tests the translator has a long list to work through first.</summary>
-    private static long BytesOf(Action draw)
-    {
-        var least = long.MaxValue;
-        for (var round = 0; round < 1500 && least > 0; round++)
-        {
-            if (round > 2) Thread.Sleep(20);
-            least = Math.Min(least, Garbage.Of(() =>
-            {
-                for (var i = 0; i < 10; i++) draw();
-            }));
-        }
-        return least;
     }
 }

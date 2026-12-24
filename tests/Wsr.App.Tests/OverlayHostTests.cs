@@ -1,0 +1,133 @@
+using Wsr.App.Host;
+using Wsr.App.Native;
+using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+
+namespace Wsr.App.Tests;
+
+/// <summary>The real windows of the overlays.</summary>
+public sealed class OverlayHostTests
+{
+    [Fact]
+    public void Who_starts_the_app_in_the_middle_of_a_race_sees_what_belongs_to_his_game_at_once()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        using var host = new OverlayHost([new FuelOverlay(), new RelativeOverlay()]);
+        host.Attach(race);
+        host.Apply(new AppSettings());
+        host.Step(0.5);
+        Assert.Empty(host.Shown());
+
+        var simulator = new RaceSimulator(DemoScript.Busy with { Sim = Sim.LeMansUltimate });
+        var frame = new Frame();
+        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
+        Assert.True(frame.Player.Driving && frame.Player.Speed > 1);
+        for (var clock = 1.0; clock < 2; clock += 0.05) host.Step(clock);
+        var texts = host.Shown().Select(shown => shown.Text).ToArray();
+        // Both lines of Fuel are there, and the column that only iRacing has is not.
+        Assert.Superset(new HashSet<string> { "FUEL", "NRG" }, texts.ToHashSet());
+        Assert.DoesNotContain("iR", texts);
+    }
+
+    /// <summary>iRacing's first picture in the car does not say yet that he drives. That one made the table of the garage, with a heading for each class, stay for the whole stint.</summary>
+    [Fact]
+    public void Who_drives_never_keeps_the_table_of_the_garage()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        using var host = new OverlayHost([new StandingsOverlay()]);
+        host.Attach(race);
+        host.Apply(new AppSettings());
+        host.Step(0.5);
+
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        var frame = new Frame();
+        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
+        frame.Player.Driving = false;
+        frame.Player.Speed = float.NaN;
+        host.Step(1);
+        Assert.True(host.Context.Garage);
+        simulator.RunUntil(300.1, 0.05, frame, now => race.Update(now, simulator.Info));
+        for (var clock = 1.05; clock < 2; clock += 0.05) host.Step(clock);
+        Assert.False(host.Context.Garage);
+        Assert.DoesNotContain(host.Shown(), shown => shown.Text.Contains("CARS", StringComparison.Ordinal));
+
+        // He gets out: after two seconds everybody is there, also those who come later.
+        for (var clock = 2.0; clock < 8; clock += 0.05)
+        {
+            (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
+            host.Step(clock);
+        }
+        Assert.Equal(2, host.Shown().Count(shown => shown.Text.Contains("CARS", StringComparison.Ordinal)));
+    }
+
+    /// <summary>Drivers come and go while he arranges his overlays. The window jumped back under his hand, and the old place was saved.</summary>
+    [Fact]
+    public void What_he_holds_in_his_hand_stays_there_while_the_table_grows()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        using var host = new OverlayHost([new StandingsOverlay()]);
+        host.Attach(race);
+        host.Apply(new AppSettings());
+        host.Edit(true, "");
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        var frame = new Frame();
+        var clock = 1.0;
+        Go(3);
+        var window = User32.FindWindow("wesimracers.overlay", "wesimracers Standings");
+        Assert.NotEqual(0, window);
+        var places = new List<Box>();
+        host.Moved += (_, place, _) => places.Add(place);
+        Drag(0);
+        Drag(12);
+        Assert.Equal((places[0].X, places[0].Y), (places[1].X, places[1].Y));
+        Assert.True(places[1].Height > places[0].Height, $"{places[0].Height} and then {places[1].Height}");
+
+        void Drag(double seconds)
+        {
+            User32.SendMessage(window, User32.WM_LBUTTONDOWN, 1, 0);
+            User32.SendMessage(window, User32.WM_MOUSEMOVE, 1, 0);
+            Go(seconds);
+            User32.SendMessage(window, User32.WM_LBUTTONUP, 0, 0);
+        }
+
+        void Go(double seconds)
+        {
+            for (var until = clock + seconds; clock < until; clock += 0.05)
+            {
+                simulator.Step(0.05, frame);
+                (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
+                race.Update(frame, simulator.Info);
+                host.Step(clock);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_table_of_the_garage_grows_with_the_field()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        using var host = new OverlayHost([new StandingsOverlay()]);
+        host.Attach(race);
+        host.Apply(new AppSettings());
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        var frame = new Frame();
+        var rows = new List<int>();
+        // The session has just begun: for six seconds nothing is known about anybody.
+        for (var clock = 1.0; clock < 14; clock += 0.05)
+        {
+            simulator.Step(0.05, frame);
+            (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
+            race.Update(frame, simulator.Info);
+            host.Step(clock);
+            rows.Add(host.Shown().Count(shown => shown.Text == "DEM"));
+        }
+        Assert.Equal(0, rows[20]);
+        // While he drives there are twelve.
+        Assert.True(rows[^1] > 20, $"{rows[^1]} rows");
+    }
+}
