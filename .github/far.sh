@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v m 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|rror\(s\)" | sort -u; out/app/wesimracers.exe --check out/check; echo "check $?"; rm -rf out/app
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m --no-build 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v m --no-build 2>&1 | grep "^  Failed\|Passed!\|Failed!\|error\|Expected\|Actual" | cut -c1-300 | tail -40
