@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Setup;
 
@@ -94,7 +95,50 @@ public sealed record WordsForAi(string Setup, FeelingNote Note);
 /// <param name="Answers">What Better, Same and Worse mean at the moment, in this order; empty when nothing is asked.</param>
 /// <param name="Next">What the button for the next step means at the moment, empty when it means nothing special.</param>
 /// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
-public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Feel, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging, float SecondsLeft);
+public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Feel, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging, float SecondsLeft)
+{
+    /// <summary>A complete setup is driven or comes next, and no change of the first one.</summary>
+    public bool IsWhole { get; init; }
+    /// <summary>What is asked for now was driven before in this test, and is not the first setup.</summary>
+    public bool IsAgain { get; init; }
+    /// <summary>The first setup again, after something new.</summary>
+    public bool IsWayBack { get; init; }
+    /// <summary>The part of the car that this run changes: says where it can be felt. Null when nothing is changed, and when it would tell something about a restricted setup.</summary>
+    public Area? Area { get; init; }
+    /// <summary>What he wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</summary>
+    public Feeling Complaint { get; init; } = Feeling.Good;
+    public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
+    /// <summary>What he has changed besides. From then on it belongs to the test. Null when it would tell something about a restricted setup.</summary>
+    public IReadOnlyList<SettingChange>? Also { get; init; } = [];
+    /// <summary>What shall be driven is on the car, in the end what he keeps.</summary>
+    public bool IsOnCar { get; init; }
+    /// <summary>What was tried last is what he goes on with.</summary>
+    public bool IsLastKept { get; init; }
+    /// <summary>The last lap was driven with another setup than the one that was asked for.</summary>
+    public bool IsOtherSetup { get; init; }
+    /// <summary>What is on the car is still what he has driven in the run before.</summary>
+    public bool IsUnchanged { get; init; }
+    /// <summary>Laps of this run that did not count although nobody had expected that.</summary>
+    public int Lost { get; init; }
+    /// <summary>How it felt against the run before, null as long as he has not said it.</summary>
+    public Feeling? Answer { get; init; }
+    /// <summary>What is on trial feels better than the first setup, or cures his complaint: that decides where the clock cannot.</summary>
+    public bool IsLiked { get; init; }
+    /// <summary>What splits the two most likely causes of his complaint, as long as that is asked.</summary>
+    public EitherOr? Either { get; init; }
+    /// <summary>What became of his complaint: known many laps before the lap time is, so say which of the two is proven. Null like Found, and when it cannot be measured.</summary>
+    public Evidence? Felt { get; init; }
+    /// <summary>The answer that the numbers speak for, while he decides how to go on: what the button for the next step does then.</summary>
+    public CommandKind Suggested { get; init; } = CommandKind.NextTestStep;
+    /// <summary>What was tried against the first setup so far, without the one that is asked about now.</summary>
+    public IReadOnlyList<TriedForAi> Tried { get; init; } = [];
+    /// <summary>What the first setup is now against the one the evening began with: he has kept something. Null when it would tell something about a restricted setup.</summary>
+    public IReadOnlyList<SettingChange>? Kept { get; init; } = [];
+}
+
+/// <summary>Something that was tried in a test.</summary>
+/// <param name="Changes">The main one first. Empty for a complete setup, null when it would tell something about a restricted one.</param>
+public sealed record TriedForAi(string Setup, IReadOnlyList<SettingChange>? Changes, Evidence Found);
 
 /// <summary>A plan as an AI may see it. When the driver agrees it goes back to <see cref="SetupLab.Start(PlanForAi)"/>.</summary>
 public sealed class PlanForAi
@@ -113,15 +157,32 @@ public sealed class PlanForAi
 /// <summary>The setup lab as an AI may see it. Nothing in here can lead back to a value of a restricted setup.</summary>
 public sealed record LabForAi
 {
+    /// <summary>The car, as the game writes it, and the key of the track that all this is about. Empty when there is none.</summary>
+    public (string Car, string Track) Place { get; init; } = ("", "");
+    /// <summary>A car on a track and a setup for it are known. Without them there is nothing to plan yet.</summary>
+    public bool IsReady { get; init; }
+    /// <summary>The series has a fixed setup: nothing can be changed in the garage, only corners can be tried.</summary>
+    public bool IsFixed { get; init; }
     public SetupForAi? OnCar { get; init; }
+    /// <summary>His other setups of this car.</summary>
+    public int Others { get; init; }
+    /// <summary>For the shortest fair comparison: there, over to the other setup, and back.</summary>
+    public int LeastMinutes { get; init; }
+    /// <summary>The settings in the order in which the manual of the car goes through them, where it is another one than ours: "front heave spring".</summary>
+    public IReadOnlyList<string> ManualOrder { get; init; } = [];
     /// <summary>What a corner is called, by the number it has everywhere in here.</summary>
     public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
+    /// <summary>What he does in a corner today, by the same number: the gear at the slowest point, and the metres before the corner where he brakes.</summary>
+    public IReadOnlyDictionary<int, (int Gear, float BrakePoint)> Habits { get; init; } = new Dictionary<int, (int, float)>();
     /// <summary>Label of the setup that the results are compared with, the best one for a race first.</summary>
     public string Reference { get; init; } = "";
     public IReadOnlyList<ResultForAi> Results { get; init; } = [];
     public TestForAi? Test { get; init; }
     public TrialPlan? Trial { get; init; }
     public TrialResult? TrialResult { get; init; }
+    /// <summary>The next pass of the corner under test is one with the second way, and the last one has counted.</summary>
+    public bool WantsSecond { get; init; }
+    public bool LastPassCounted { get; init; } = true;
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
     public IReadOnlyList<WordsForAi> Said { get; init; } = [];

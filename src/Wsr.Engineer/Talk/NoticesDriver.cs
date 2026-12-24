@@ -74,7 +74,8 @@ internal sealed class PraiseNotice() : Notice("praise")
         {
             case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
             case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween): Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
-            case RaceEventKind.ClassBest: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
+            // Alone on the track every best lap of his is the best of his class.
+            case RaceEventKind.ClassBest when race.Standings.Mine is { Count: > 1 }: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
                 _clean = last.IsClean ? _clean + 1 : 0;
                 if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
@@ -111,49 +112,11 @@ internal sealed class CoachNotice() : Notice("coaching")
         if (happened.Kind != RaceEventKind.LapAnalysed) return;
         _race = race.Session.IsRace;
         var lap = LapOf(race);
-        // Against a target lap somebody else speaks of the corners: two teachers are one too many.
-        if (!_race && race.Target.Corners.Count > 0) return;
         if (race.Session.Kind == SessionKind.Qualifying || race.Session.Neutralised || lap - _last < LapsBetween || lap >= race.Finish.LapsTotal - 1 && _race) return;
         CornerSummary? worst = null;
         foreach (var corner in race.Driving.Corners)
             if (corner.Passes >= EnoughPasses && corner.TypicalLoss >= WorthTelling && !(corner.TypicalLoss <= worst?.TypicalLoss) && (uint)corner.Corner < (uint)_told.Length && lap - _told[corner.Corner] >= SameCornerAfter) worst = corner;
         if (worst is { } found && PlaceOfCorner(race, found.Corner) is var place && HasName(place)) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
-    }
-
-    protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
-}
-
-/// <summary>In practice: the corner that clearly costs him more than the others against his target lap, and what the target does otherwise there.</summary>
-internal sealed class TargetNotice() : Notice("target-lap")
-{
-    private const int LapsBetween = 2, SameCornerAfter = 8;
-    private readonly int[] _told = new int[64];
-    private int _last;
-    private IReadOnlyList<TargetCorner>? _seen;
-
-    public override TalkLevel From(int urgency) => TalkLevel.Normal;
-
-    public override void Reset()
-    {
-        Array.Fill(_told, -SameCornerAfter);
-        (_last, _seen) = (-LapsBetween, null);
-    }
-
-    /// <summary>After every lap there is a new comparison, a moment later.</summary>
-    public override void Look(RaceState race)
-    {
-        // While the road is wet nothing is compared, and once it has dried the last comparison is no news.
-        if (race.Target.IsTooWet || ReferenceEquals(race.Target.Corners, _seen)) return;
-        _seen = race.Target.Corners;
-        var lap = LapOf(race);
-        if (race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing) || lap - _last < LapsBetween) return;
-        foreach (var corner in race.Target.Worst)
-        {
-            var number = corner.Corner.Number;
-            if (!corner.Clear || (uint)number >= (uint)_told.Length || lap - _told[number] < SameCornerAfter || PlaceOfCorner(race, number) is var place && !HasName(place)) continue;
-            Want(race, "target.corner", 150, new(-1, place, new RaceEvent { Number = number }));
-            return;
-        }
     }
 
     protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
@@ -188,6 +151,8 @@ internal sealed class GarageNotice() : Notice("notes")
     /// <summary>What would help the plan for the race most.</summary>
     public Need? Missing { get; private set; }
     public bool CanKeep { get; set; }
+    /// <summary>He and the engineer are working on the setup.</summary>
+    public bool HasToWait { get; set; }
 
     public override bool InGarage => true;
     public override bool Counts => false;
@@ -213,7 +178,7 @@ internal sealed class GarageNotice() : Notice("notes")
             return;
         }
         if (double.IsNaN(_outSince)) _outSince = race.Now;
-        if (race.Now - _outSince < Settled) return;
+        if (race.Now - _outSince < Settled || HasToWait) return;
         if (!_asked && CanKeep && laps > (session.IsRace ? 0 : EnoughLaps) && (!session.IsRace || race.Laps[race.Me].Finished || session.Phase >= SessionPhase.Checkered)) Want(race, "note.ask", 120);
         else if (!_looked && session.Kind is SessionKind.Practice or SessionKind.Testing)
         {

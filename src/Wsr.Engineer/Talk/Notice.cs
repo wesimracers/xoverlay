@@ -54,6 +54,15 @@ internal abstract class Notice(string kind)
     {
     }
 
+    /// <summary>Another session. What waits is held back, and what is being said just now belongs to nobody any more: it would be "being said" for ever.</summary>
+    internal void Begin()
+    {
+        Drop("another session began");
+        Waits = null;
+        Reset();
+        (NextLook, Faults) = (0, 0);
+    }
+
     /// <summary>Everything that happens, once.</summary>
     public virtual void Hear(RaceState race, in RaceEvent happened)
     {
@@ -99,10 +108,12 @@ internal abstract class Notice(string kind)
 
     private bool _isNoted;
 
-    /// <summary>The reason is gone. What is being said just now goes on.</summary>
+    /// <summary>The reason is gone. What is being said just now goes on, but when the driver cuts it off it is not said again.</summary>
     public void Drop(string why = "not true any more")
     {
-        if (Waits is not { Fate: Fate.Waits } gone) return;
+        if (Waits is not { } gone) return;
+        gone.Again = true;
+        if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
     }

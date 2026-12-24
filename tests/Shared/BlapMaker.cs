@@ -7,18 +7,14 @@ namespace Wsr.Tests;
 /// <summary>Writes invented laps in the form of iRacing's best-lap files. The real ones belong to those who drove them.</summary>
 internal static class BlapMaker
 {
-    /// <param name="driverId">Of whoever drove it.</param>
-    /// <param name="bend">How the road turns, 1 / metres by metres from the line, positive to the left. Null = straight on.</param>
-    /// <param name="side">Metres to the left of the middle of the road by metres from the line. Null = always in the middle.</param>
     /// <param name="borders">Where the sectors begin, as lap fractions; the first is 0.</param>
-    public static byte[] Write(TargetLap lap, string car = "testcar", string track = @"invented\gp", string driver = "Test Driver", string build = "2026.12.08.01", int driverId = 100001, Func<float, float>? bend = null, Func<float, float>? side = null, params float[] borders)
+    public static byte[] Write(TargetLap lap, string car = "testcar", string track = @"invented\gp", string driver = "Test Driver", string build = "2026.12.08.01", params float[] borders)
     {
         if (borders.Length == 0) borders = [0, 0.3f, 0.7f];
         var file = new MemoryStream();
         var head = new byte[1472];
         "BLAP"u8.CopyTo(head);
         BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(4), 3);
-        BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(12), driverId);
         Encoding.Latin1.GetBytes(driver).CopyTo(head, 16);
         Encoding.Latin1.GetBytes(car).CopyTo(head, 144);
         Encoding.Latin1.GetBytes(track).CopyTo(head, 1342);
@@ -47,24 +43,13 @@ internal static class BlapMaker
                 var place = from + ((until - from) * row / (count - 1));
                 var (throttle, brake, gear) = lap.PedalsAt(place);
                 Float(rows, lap.SecondsAt(place) - began);
-                Float(rows, side?.Invoke(place * lap.Length) ?? 0);
-                Float(rows, HeadingAt(place * lap.Steps));
-                for (var i = 0; i < 3; i++) Int(rows, 0);
+                Float(rows, lap.Side.Length > 0 ? lap.Side[(int)MathF.Round(place * lap.Steps)] : 0);
+                for (var i = 0; i < 4; i++) Int(rows, 0);
                 rows.Write([throttle, brake, 255, (byte)(gear + 1)]);
             }
         }
         rows.WriteTo(file);
         return file.ToArray();
-
-        // The way the road goes, and how the car moves across it. Within half a turn, as the game writes it.
-        float HeadingAt(float step)
-        {
-            var metres = lap.Length / lap.Steps;
-            double road = 0;
-            for (var i = 0f; bend is not null && i < step; i++) road += bend((i + 0.5f) * metres) * metres;
-            var across = side is null ? 0 : (side((step + 1) * metres) - side((step - 1) * metres)) / (2 * metres);
-            return (float)Math.IEEERemainder(road + Math.Atan(across), Math.Tau);
-        }
 
         void Float(Stream to, float value)
         {

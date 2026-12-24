@@ -53,7 +53,7 @@ public sealed class Remark
     internal Call? Made { get; set; }
     internal float Needs { get; set; } = 1.5f;
     internal double NotBefore { get; set; }
-    /// <summary>It was cut off once and is said again in its short form.</summary>
+    /// <summary>It was cut off once and is said again in its short form, or its reason is gone: when it is cut off now, that was it.</summary>
     internal bool Again { get; set; }
     internal Forecast? Forecast { get; init; }
 }

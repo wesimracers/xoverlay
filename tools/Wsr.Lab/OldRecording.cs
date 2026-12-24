@@ -24,8 +24,10 @@ internal sealed class OldRecording(string path)
             if (line.Length < 10) continue;
             using var block = JsonDocument.Parse(line);
             if (!block.RootElement.TryGetProperty("meta", out var meta)) continue;
-            UpdateInfo(meta);
-            foreach (var sample in block.RootElement.GetProperty("samples").EnumerateArray())
+            var samples = block.RootElement.GetProperty("samples");
+            // At the end of an event the texts of the next one come some samples early.
+            if (_info.Track.Key.Length == 0 || KeyOf(meta) == _info.Track.Key || samples.EnumerateArray().FirstOrDefault() is not { ValueKind: JsonValueKind.Object } first || Int(first, "SessionUniqueID") != frame.SessionId) UpdateInfo(meta);
+            foreach (var sample in samples.EnumerateArray())
             {
                 Fill(frame, sample, ++tick);
                 ReportPoints(frame);
@@ -46,6 +48,8 @@ internal sealed class OldRecording(string path)
         if (_points >= 0 && points > _points) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, points - _points));
         _points = points;
     }
+
+    private static string KeyOf(JsonElement meta) => $"iracing-{(int)Loose(meta.GetProperty("WeekendInfo"), "TrackID")}";
 
     private void UpdateInfo(JsonElement meta)
     {
@@ -78,7 +82,7 @@ internal sealed class OldRecording(string path)
         _info = new RaceInfo
         {
             Sim = Sim.IRacing, Version = _info.Version + 1, Drivers = drivers, Sessions = sessions,
-            Track = new TrackInfo { Key = $"iracing-{(int)Loose(weekend, "TrackID")}", Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
+            Track = new TrackInfo { Key = KeyOf(meta), Name = Text(weekend, "TrackDisplayName") is { Length: > 0 } shown ? shown : Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
             PlayerCar = new PlayerCarInfo { Path = me < 0 ? "" : drivers[me]?.CarPath ?? "", Name = me < 0 ? "" : drivers[me]?.CarName ?? "" },
         };
     }
@@ -153,6 +157,9 @@ internal sealed class OldRecording(string path)
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
         player.PitFuelRequest = Single(s, "PitSvFuel");
+        // The old app kept no repair times. In ten of twelve stops the crew ended with the last order; in the others it went on for 9 and 23 seconds.
+        var repairs = player is { InPitStall: true, PitServiceActive: true } && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
+        (player.RepairSeconds, player.OptionalRepairSeconds) = (repairs ? 1 : 0, 0);
         frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];
         for (var wheel = 0; wheel < 4; wheel++)
