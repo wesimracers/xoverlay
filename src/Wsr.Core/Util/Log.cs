@@ -37,9 +37,17 @@ public static class Log
         Add("error", $"{text}\n{error.StackTrace}");
     }
 
-    /// <summary>Error messages of Windows and .NET like to contain folders with the user's name in them.</summary>
-    private static string Clean(string text)
+    /// <summary>Error messages of Windows and .NET like to contain folders with the user's name in them, or that of another user of this PC.</summary>
+    public static string Clean(string text)
     {
+        const string users = @"\Users\";
+        for (var at = text.IndexOf(users, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(users, at + users.Length, StringComparison.OrdinalIgnoreCase))
+        {
+            // Without another folder behind it nobody knows where the name ends, so the rest of the line goes too.
+            var name = at + users.Length;
+            var end = text.AsSpan(name).IndexOfAny('\\', '\n');
+            text = string.Concat(text.AsSpan(0, name), "~", end < 0 ? "" : text.AsSpan(name + end));
+        }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return home.Length > 3 ? text.Replace(home, "~", StringComparison.OrdinalIgnoreCase) : text;
     }

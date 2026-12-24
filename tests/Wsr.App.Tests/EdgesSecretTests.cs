@@ -91,9 +91,24 @@ public sealed class EdgesSecretTests : IDisposable
         Directory.CreateDirectory(File + ".new");
         Assert.ThrowsAny<Exception>(() => store.Write("twitch", "fresh"));
         Assert.Equal("fresh", store.Read("twitch"));
+        Assert.Contains("could not be saved", store.Problem, StringComparison.Ordinal);
         Assert.Equal((null, "old"), (new SecretStore(_folder).Read("twitch"), new SecretStore(_folder).Read("obs")));
         Directory.Delete(File + ".new");
         store.Write("twitch", "fresh");
-        Assert.Equal("fresh", new SecretStore(_folder).Read("twitch"));
+        Assert.Equal(("fresh", ""), (new SecretStore(_folder).Read("twitch"), store.Problem));
+    }
+
+    [Fact]
+    public void Logins_that_could_not_be_opened_at_the_start_are_not_lost_when_they_can_be_later()
+    {
+        new SecretStore(_folder).Write("twitch", "refresh");
+        var file = System.IO.File.ReadAllBytes(File);
+        System.IO.File.WriteAllBytes(File, [1, 2, 3]);
+        var store = new SecretStore(_folder);
+        Assert.False(store.Has("twitch"));
+        System.IO.File.WriteAllBytes(File, file);
+        store.Write("openai", "sk-1");
+        var again = new SecretStore(_folder);
+        Assert.Equal(("refresh", "sk-1", ""), (again.Read("twitch"), again.Read("openai"), store.Problem));
     }
 }

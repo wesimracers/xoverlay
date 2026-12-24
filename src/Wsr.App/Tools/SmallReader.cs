@@ -5,7 +5,7 @@ namespace Wsr.App.Tools;
 
 /// <summary>What Windows tells a screen reader about one thing in a window.</summary>
 /// <param name="Value">Null when it has none or keeps it to itself.</param>
-internal sealed record HeardThing(int Type, string Name, string? Value, string Help, bool Password, bool Enabled);
+internal sealed record HeardThing(int Type, string Name, string? Value, string Help, bool Password);
 
 /// <summary>
 /// A very small screen reader. It asks Windows about one of our own windows from a thread of its own, as Narrator does from
@@ -13,6 +13,8 @@ internal sealed record HeardThing(int Type, string Name, string? Value, string H
 /// </summary>
 internal static unsafe partial class SmallReader
 {
+    /// <summary>Ways to use a thing: their number at Windows, and the interface that has the method for it at place 3.</summary>
+    public static readonly (int Number, Guid Face) Button = (10000, new("FB377FBE-8EA6-46D5-9C73-6499642D3059")), Switch = (10015, new("94CF8058-9B8D-4AB9-8BFD-4CD0A33C8C70"));
     private static readonly Guid Client = new("FF48DBA4-60EF-4201-AA87-54103EEF594E"), ClientFace = new("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE");
 
     [LibraryImport("ole32")]
@@ -29,19 +31,21 @@ internal static unsafe partial class SmallReader
         return heard;
     }
 
-    /// <summary>Uses one of the ways in which Windows lets a screen reader press something. False when there is no such thing.</summary>
-    /// <param name="pattern">10000 press, 10015 switch, 10005 open, 10010 choose.</param>
-    public static bool Press(nint window, string name, int pattern)
+    /// <summary>False when there is no such thing, or when it cannot be used in this way.</summary>
+    public static bool Press(nint window, string name, (int Number, Guid Face) how)
     {
         var done = false;
         Visit(window, (element, thing) =>
         {
             if (thing.Name != name) return false;
-            nint way = 0;
-            ((delegate* unmanaged<nint, int, nint*, int>)Com.Method(element, 16))(element, pattern, &way);
-            if (way == 0) return false;
-            done = ((delegate* unmanaged<nint, int>)Com.Method(way, 3))(way) >= 0;
+            nint found = 0, way = 0;
+            var face = how.Face;
+            ((delegate* unmanaged<nint, int, nint*, int>)Com.Method(element, 16))(element, how.Number, &found);
+            if (found == 0) return false;
+            ((delegate* unmanaged<nint, Guid*, nint*, int>)Com.Method(found, 0))(found, &face, &way);
+            done = way != 0 && ((delegate* unmanaged<nint, int>)Com.Method(way, 3))(way) >= 0;
             Com.Release(way);
+            Com.Release(found);
             return true;
         });
         return done;
@@ -79,8 +83,8 @@ internal static unsafe partial class SmallReader
 
     private static bool Walk(nint walker, nint element, Func<nint, HeardThing, bool> visit)
     {
-        const int type = 30003, name = 30005, enabled = 30010, help = 30013, password = 30019, value = 30045;
-        if (visit(element, new HeardThing(Number(element, type), Text(element, name) ?? "", Text(element, value), Text(element, help) ?? "", Number(element, password) != 0, Number(element, enabled) != 0))) return true;
+        const int type = 30003, name = 30005, help = 30013, password = 30019, value = 30045;
+        if (visit(element, new HeardThing(Number(element, type), Text(element, name) ?? "", Text(element, value), Text(element, help) ?? "", Number(element, password) != 0))) return true;
         nint child = 0;
         ((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(walker, 4))(walker, element, &child);
         while (child != 0)

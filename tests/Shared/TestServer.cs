@@ -93,8 +93,11 @@ internal sealed class TestVisitor(TcpClient client, Stream stream)
     /// <summary>Empty when missing.</summary>
     public string Header(string name) => Head.Split("\r\n").FirstOrDefault(line => line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..].Trim() ?? "";
 
+    /// <summary>Waits for the first question, or for the next one after a question without a body. False when the caller hangs up.</summary>
     public async Task<bool> ReadHeadAsync()
     {
+        _buffer.AsSpan(_bodyStart, _length - _bodyStart).CopyTo(_buffer);
+        (_length, _bodyStart) = (_length - _bodyStart, 0);
         int end;
         while ((end = _buffer.AsSpan(0, _length).IndexOf("\r\n\r\n"u8)) < 0)
         {
