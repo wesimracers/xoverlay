@@ -26,4 +26,7 @@ public interface ITelemetryFiles
     Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop);
 
     Task<IReadOnlyList<RecordedLap>> LapsAsync(RecordedSession session, CancellationToken stop);
+
+    /// <summary>What there is to learn from an older session. Meant for the background: it stops within a second when asked to.</summary>
+    Task<IReadOnlyList<RecordedRun>> RunsAsync(RecordedSession session, CancellationToken stop);
 }
