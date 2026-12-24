@@ -1,6 +1,7 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
+using Wsr.Core.Shops;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -25,7 +26,7 @@ public sealed partial class SetupPage
         using (ui.Card("Setups of this car"))
         {
             if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
-            foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, lab, view, entry);
+            foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, app.Settings.Look, lab, view, entry);
             if (view.Setups.Count > MostEntries && !_showsAll && ui.Button($"Show all {view.Setups.Count}", ButtonLook.Quiet)) _showsAll = ui.Changed();
         }
         if (view.Setups.Count > 1) DrawComparison(ui, view);
@@ -33,11 +34,14 @@ public sealed partial class SetupPage
         DrawKept(ui, app);
     }
 
-    private static void DrawEntry(Ui ui, SetupLab lab, LabView view, ShelfEntry entry)
+    private static void DrawEntry(Ui ui, LookSettings look, SetupLab lab, LabView view, ShelfEntry entry)
     {
         var name = entry.Title;
         using var scope = ui.Scope(entry.Setup.Print.ToString());
-        if (!ui.Row(name, AboutOf(entry, view), 250, out var place)) return;
+        var words = SetupName.Of(entry.Setup.Name).InWords(look.MetricUnits, look.Celsius);
+        // "race_v3" says it itself.
+        if (!words.Contains(',') && name.Contains(words.Split(' ')[0], StringComparison.OrdinalIgnoreCase)) words = "";
+        if (!ui.Row(name, $"{words}{(words.Length > 0 ? ". " : "")}{AboutOf(entry, view)}", 250, out var place)) return;
         var height = ui.Px(32);
         var line = place with { Y = place.Y + ((place.Height - height) / 2), Height = height };
         var origin = entry.Origin;
@@ -52,6 +56,7 @@ public sealed partial class SetupPage
         var parts = new List<string>();
         if (entry.Setup.Print == view.OnCar) parts.Add("on the car now");
         parts.Add(entry.LapsHere > 0 ? $"{Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
+        if (entry.Shop.Length > 0) parts.Add($"from {entry.Shop}");
         if (entry.Restricted) parts.Add("the engineer does not see it");
         return Sentence(string.Join(", ", parts));
     }
@@ -97,7 +102,7 @@ public sealed partial class SetupPage
         using var card = ui.Card("Kept after a drive");
         var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
             $"They hold the ride heights and pressures that iRacing shows nowhere else.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Count(settings.KeepTelemetryDays, "day")}." : "")}");
-        changed |= ui.Toggle("A summary of every session", ref settings.Summaries, "After more than ten laps: a page of text beside its numbers, by track and car in a folder of their own. When your engineer has an AI, it writes the text.");
+        changed |= ui.Toggle("The numbers of every session", ref settings.Summaries, "After more than ten laps, by track and car in a folder of their own.");
         if (changed) app.Save();
     }
 
