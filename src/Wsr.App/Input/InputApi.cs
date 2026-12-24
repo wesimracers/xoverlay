@@ -59,14 +59,10 @@ internal struct HidButtons
 {
     [FieldOffset(0)] public ushort Page;
     [FieldOffset(2)] public byte Report;
-    [FieldOffset(4)] public ushort Kind;
     [FieldOffset(6)] public ushort Link;
     [FieldOffset(12)] public byte IsRange;
     [FieldOffset(56)] public ushort First;
     [FieldOffset(58)] public ushort Last;
-
-    /// <summary>The report holds the numbers of the pressed buttons, not one bit for each.</summary>
-    public readonly bool IsList => (Kind & 2) == 0;
 }
 
 /// <summary>An axis or a hat (HIDP_VALUE_CAPS).</summary>
@@ -202,10 +198,6 @@ internal static unsafe partial class InputApi
 
     [LibraryImport("hid", EntryPoint = "HidP_SetUsages")]
     public static partial int SetButtons(int reportKind, ushort page, ushort link, ushort* usages, ref uint count, nint description, byte* bytes, uint length);
-
-    /// <param name="count">In: room for so many numbers. Out: how many buttons are pressed.</param>
-    [LibraryImport("hid", EntryPoint = "HidP_GetUsages")]
-    public static partial int GetButtons(int reportKind, ushort page, ushort link, ushort* usages, ref uint count, nint description, byte* bytes, uint length);
 
     [LibraryImport("hid", EntryPoint = "HidP_SetUsageValue")]
     public static partial int SetValue(int reportKind, ushort page, ushort link, ushort usage, uint value, nint description, byte* bytes, uint length);

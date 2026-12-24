@@ -19,8 +19,7 @@ internal static class ManualPage
             if (end < 0) break;
             var next = html.IndexOf(start, end, StringComparison.Ordinal);
             var address = WebUtility.HtmlDecode(html[at..end]);
-            // The picture and the button below it lead to the same file, but only one of them has a caption.
-            if (IsManual(address) && links.GetValueOrDefault(address, "").Length == 0) links[address] = Caption(html[end..(next < 0 ? html.Length : next)]);
+            if (IsManual(address)) links[address] = Caption(html[end..(next < 0 ? html.Length : next)]);
             at = next;
         }
         return links;
@@ -62,5 +61,5 @@ internal static class ManualPage
         static bool IsVersion(string part) => part[0] == 'v' && part.Length < 4 && part.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
     }
 
-    private static HashSet<string> Words(string name) => [.. name.ToLowerInvariant().Split([' ', '-', '_', '(', ')', '.', '<', '>'], StringSplitOptions.RemoveEmptyEntries)];
+    private static HashSet<string> Words(string name) => [.. name.ToLowerInvariant().Split([' ', '-', '_', '(', ')', '.'], StringSplitOptions.RemoveEmptyEntries)];
 }

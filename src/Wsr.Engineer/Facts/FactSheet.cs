@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -37,8 +36,6 @@ public readonly record struct Fact(string Path, FactKind Kind, float Value, stri
 /// </summary>
 public sealed class FactSheet(Units units, bool sendNames)
 {
-    /// <summary>Accents stay letters: written as numbers a name is three times as long, and the AI reads it worse.</summary>
-    private static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly List<Fact> _facts = [];
     private string _block = "";
 
@@ -96,28 +93,9 @@ public sealed class FactSheet(Units units, bool sendNames)
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
 
-    /// <summary>Something nobody can know from this game: the AI is told so, and to a sentence it is the same as missing.</summary>
-    public FactSheet Unknown(string key) => Keep(key, FactKind.NotReported, float.NaN, "");
-
-    /// <summary>Takes a fact out again, for a call that knows it better.</summary>
-    public FactSheet Drop(string path)
-    {
-        _facts.RemoveAll(fact => fact.Path == path);
-        return this;
-    }
-
-    /// <summary>
-    /// Adds what a look-up has found: everything the AI has seen for one answer, in one sheet. The newer value of a path that is there
-    /// twice comes first. When a block is about another car now, the older one goes: his gap must not stand beside another name.
-    /// </summary>
+    /// <summary>Adds what a look-up has found: everything the AI has seen for one answer, in one sheet. The newer value of a path that is there twice comes first.</summary>
     public FactSheet Join(FactSheet newer)
     {
-        foreach (var fact in newer._facts)
-        {
-            if (!fact.Path.EndsWith(".car", StringComparison.Ordinal) || !_facts.Exists(old => old.Path == fact.Path && old.Text != fact.Text)) continue;
-            var block = fact.Path[..^"car".Length];
-            _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
-        }
         _facts.InsertRange(0, newer._facts);
         return this;
     }
@@ -126,7 +104,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     public string ToJson()
     {
         var bytes = new ArrayBufferWriter<byte>(4096);
-        using var json = new Utf8JsonWriter(bytes, Plain);
+        using var json = new Utf8JsonWriter(bytes);
         json.WriteStartObject();
         var open = "";
         foreach (var fact in _facts)
@@ -146,11 +124,9 @@ public sealed class FactSheet(Units units, bool sendNames)
             else json.WriteNumber(key, (decimal)fact.Value);
         }
         if (open.Length > 0) json.WriteEndObject();
-        List(json, "estimated", Trust.Estimated);
-        List(json, "old", Trust.Old);
-        json.WriteStartArray("not_reported");
-        foreach (var fact in _facts) if (fact.Kind == FactKind.NotReported) json.WriteStringValue(fact.Path);
-        json.WriteEndArray();
+        List(json, "estimated", _facts.Where(fact => fact.Trust == Trust.Estimated));
+        List(json, "old", _facts.Where(fact => fact.Trust == Trust.Old));
+        List(json, "not_reported", _facts.Where(fact => fact.Kind == FactKind.NotReported));
         json.WriteEndObject();
         json.Flush();
         return Encoding.UTF8.GetString(bytes.WrittenSpan);
@@ -187,16 +163,10 @@ public sealed class FactSheet(Units units, bool sendNames)
         return clean.ToString();
     }
 
-    /// <summary>The numbers that are not measured now, "stop.*" when it is all of a block.</summary>
-    private void List(Utf8JsonWriter json, string name, Trust trust)
+    private static void List(Utf8JsonWriter json, string name, IEnumerable<Fact> facts)
     {
         json.WriteStartArray(name);
-        foreach (var block in _facts.Where(fact => !float.IsNaN(fact.Value)).GroupBy(fact => fact.Path[..(fact.Path.IndexOf('.', StringComparison.Ordinal) + 1)]))
-        {
-            var such = block.Where(fact => fact.Trust == trust).ToList();
-            if (such.Count > 1 && such.Count == block.Count()) json.WriteStringValue(block.Key + "*");
-            else foreach (var fact in such) json.WriteStringValue(fact.Path);
-        }
+        foreach (var fact in facts) json.WriteStringValue(fact.Path);
         json.WriteEndArray();
     }
 
