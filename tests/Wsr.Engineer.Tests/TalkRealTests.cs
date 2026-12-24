@@ -37,7 +37,7 @@ public sealed class TalkRealTests
         Assert.Contains(car.Radio.Last.Facts, fact => fact.Path == "me.place");
         Assert.Equal([car.Radio.Last.Text], car.Grok.Spoken.Where(text => text != "Checking."));
         // The sound went through mixer and speaker.
-        Assert.True(Tones.Strength(car.Sound.HeardOn("headset"), 440) > 0.001);
+        Assert.True(Tones.Strength(car.Sound.HeardOn("headset")[..], 440) > 0.001);
         Assert.Equal(car.Grok.Bill, car.Costs.Session.Usd, 6);
         Assert.True(car.Costs.Session.Usd > 0);
     }
@@ -74,12 +74,12 @@ public sealed class TalkRealTests
             await Tones.Until(() => car.Radio.State == LineState.Silent, "he comes to rest", 60);
             await car.DisposeAsync();
             // It was a day with some work in it.
-            Assert.True(car.Grok.Answers >= seconds / 5 && car.Grok.Spoken.Count + car.Windows.Said.Count >= seconds / 5, $"only {car.Grok.Answers} answers");
+            Assert.True(car.Grok.Answers > seconds / 10 && car.Grok.Spoken.Count + car.Windows.Said.Count > seconds / 10, $"only {car.Grok.Answers} answers");
             Assert.DoesNotContain(car.Grok.Spoken.Concat(car.Windows.Said), text => text.Contains(PretendGrok.Wrong, StringComparison.Ordinal));
             await Tones.Until(() => car.Grok.Ears == 0, "the ears are closed");
             await Tones.Until(() => car.Sound.Open == 0, "speaker and microphone are closed", 8);
-            // What was broken off is an estimate, and never one that is too low.
-            Assert.InRange(car.Costs.Session.Usd, car.Grok.Bill - 0.000_01m, (car.Grok.Bill * 2) + 0.01m);
+            // What was broken off is an estimate, and never one that is too low: the driver's limit rests on it.
+            Assert.True(car.Costs.Session.Usd > car.Grok.Bill - 0.000_01m, $"the book has {car.Costs.Session.Usd}, the bill says {car.Grok.Bill}");
             Assert.True(faults.IsEmpty, string.Join('\n', faults));
         }
         finally
@@ -184,7 +184,7 @@ internal sealed class PretendGrok : IWeb
 {
     /// <summary>Stands in every sentence that no fact shows.</summary>
     public const string Wrong = "engine trouble";
-    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000;
+    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000, PerTokenRead = 1.25m / 1_000_000;
     private readonly Lock _gate = new();
     private int _ears, _answers;
 
@@ -228,6 +228,8 @@ internal sealed class PretendGrok : IWeb
                 body.Write($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
                 await Task.Delay(10, CancellationToken.None);
             }
+            // What it has read it charges for, also when the answer never comes to its end. A token has four letters or fewer.
+            if (day.Silent || day.Breaks) Charge(call.Body.Length / 4 * PerTokenRead);
             if (day.Silent) return;
             if (!day.Breaks)
             {

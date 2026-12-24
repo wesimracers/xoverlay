@@ -19,12 +19,17 @@ public sealed class CockpitBook : RaceModule
     /// <summary>What costs time for a whole stint when it is forgotten, the dearest first.</summary>
     private static readonly InCarControl[] Watched = [InCarControl.TractionControl, InCarControl.Abs, InCarControl.FuelMixture, InCarControl.EngineMap, InCarControl.BrakeBias];
     private readonly List<float>[] _dry = [.. Watched.Select(_ => new List<float>(Kept))], _wet = [.. Watched.Select(_ => new List<float>(Kept))];
-    /// <summary>For each of them: the lap in which the driver last turned it, whether he has done so since the stop or the yellow began, and the value he was already asked about.</summary>
+    /// <summary>For each of them: the lap and the session time in which the driver last turned it, and the value he was already asked about.</summary>
     private readonly int[] _turnedIn = new int[Watched.Length];
-    private readonly bool[] _turned = new bool[Watched.Length];
+    private readonly double[] _turnedAt = new double[Watched.Length];
     private readonly float[] _asked = new float[Watched.Length];
     private long _seen;
-    private bool _waits, _news;
+    /// <summary>
+    /// Since the last stop began (new tyres, a full tank) or the last yellow ended he may have to change something, and it is easy to
+    /// forget. NaN = he was asked about it, or there was nothing.
+    /// </summary>
+    private double _since;
+    private bool _news;
 
     public CockpitBook(RaceState race) : base(race) => Clear();
 
@@ -48,9 +53,9 @@ public sealed class CockpitBook : RaceModule
     {
         foreach (var laps in (ReadOnlySpan<List<float>>)[.. _dry, .. _wet]) laps.Clear();
         Array.Fill(_turnedIn, -1);
-        Array.Clear(_turned);
+        Array.Fill(_turnedAt, double.NegativeInfinity);
         Array.Fill(_asked, float.NaN);
-        (_waits, _news, Forgotten) = (false, false, InCarControl.Count);
+        (_since, _news, Forgotten) = (double.NaN, false, InCarControl.Count);
     }
 
     private KnowledgeKey Key => new("cockpit", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
@@ -82,25 +87,19 @@ public sealed class CockpitBook : RaceModule
         while (Race.Events.TryNext(ref _seen, out var news))
         {
             var mine = news.Car >= 0 && news.Car == Race.Me;
-            // In practice he tries things out, and in the garage nobody sees what he turns.
-            if (Race.Session.IsRace && (news.Kind == RaceEventKind.CautionEnded || (mine && news.Kind == RaceEventKind.PitEntered))) Expect();
-            if (!mine) continue;
             switch (news.Kind)
             {
-                case RaceEventKind.ControlChanged when Array.IndexOf(Watched, (InCarControl)news.Other) is >= 0 and var i:
-                    (_turned[i], _turnedIn[i]) = (true, news.Lap);
+                // In practice he tries things out, and in the garage nobody sees what he turns.
+                case RaceEventKind.CautionEnded when Race.Session.IsRace: _since = news.SessionTime; break;
+                // That he has come in is only sure some seconds after the line, and he may have turned something meanwhile.
+                case RaceEventKind.PitEntered when mine && Race.Session.IsRace: _since = Race.Pits[news.Car].EnteredAt is > 0 and var line ? line : news.SessionTime; break;
+                case RaceEventKind.ControlChanged when mine && Array.IndexOf(Watched, (InCarControl)news.Other) is >= 0 and var i:
+                    (_turnedAt[i], _turnedIn[i]) = (news.SessionTime, news.Lap);
                     if (Forgotten == Watched[i]) Forgotten = InCarControl.Count;
                     break;
-                case RaceEventKind.LapCompleted when Race.Laps[news.Car].All is [.., var lap]: TakeLap(lap); break;
+                case RaceEventKind.LapCompleted when mine && Race.Laps[news.Car].All is [.., var lap]: TakeLap(lap); break;
             }
         }
-    }
-
-    /// <summary>New tyres, a full tank or the end of a yellow: from here on he may have to change something, and it is easy to forget.</summary>
-    private void Expect()
-    {
-        _waits = true;
-        Array.Clear(_turned);
     }
 
     private void TakeLap(in LapRecord lap)
@@ -108,8 +107,8 @@ public sealed class CockpitBook : RaceModule
         Forgotten = InCarControl.Count;
         var tyre = Race.Tyres.Kind(Race.Me) is not TyreKind.Unknown and var kind ? kind : TyreMark.KindOf(lap.Tyre);
         if (tyre == TyreKind.Unknown || !lap.IsClean) return;
-        if (_waits) Forgotten = LookFor(tyre);
-        _waits = false;
+        if (!double.IsNaN(_since)) Forgotten = LookFor(tyre);
+        _since = double.NaN;
         for (var i = 0; i < Watched.Length; i++)
         {
             var value = Frame.Player.Control(Watched[i]);
@@ -127,7 +126,7 @@ public sealed class CockpitBook : RaceModule
         for (var i = 0; i < Watched.Length; i++)
         {
             var value = Frame.Player.Control(Watched[i]);
-            if (_turned[i] || value.Equals(_asked[i]) || !IsUnusual(value, CollectionsMarshal.AsSpan(LapsOf(i, tyre)))) continue;
+            if (_turnedAt[i] >= _since || value.Equals(_asked[i]) || !IsUnusual(value, CollectionsMarshal.AsSpan(LapsOf(i, tyre)))) continue;
             _asked[i] = value;
             return Watched[i];
         }
