@@ -2,6 +2,7 @@ using System.Text.Json;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 
 namespace Wsr.Lab;
 
@@ -19,18 +20,24 @@ internal sealed class TimingReport
     private readonly Dictionary<int, List<(double At, int Total, int Other, int Safe, float Certainty)>> _said = [];
     private readonly List<(double At, int Total)> _oldSaid = [];
     private readonly RaceState _race = new(NoKnowledge.Instance);
-    private readonly List<(int Car, int Ahead, int Lap, int AheadLap, float Gap, float Old, bool Lapped)> _gaps = [];
+    private readonly List<(int Car, int Ahead, int Lap, int AheadLap, float Gap, float Old, bool Lapped, double At)> _gaps = [];
+    /// <summary>When every car was where on its way, as far as it has ever come.</summary>
+    private readonly Dictionary<int, List<(double At, double Distance)>> _ways = [];
+    /// <summary>When every car was in the pits: from, until.</summary>
+    private readonly Dictionary<int, List<(double From, double Until)>> _stops = [];
     private readonly List<(int Car, int Lap, float Now, float Forecast)> _pace = [];
     private readonly List<float> _sectors = [], _delta = [];
     private readonly Dictionary<RaceEventKind, int> _events = [];
     private float _lastDelta = float.NaN, _bestLap = float.NaN;
     private long _seen;
-    private int _me = -1;
+    private int _me = -1, _looks, _odd;
 
     /// <param name="sectorStarts">The recordings do not hold them. Fitted ones make it possible to compare with the sector times the old app showed.</param>
-    public static int Run(string[] paths, float[] sectorStarts)
+    /// <param name="live">See <see cref="RaceSettings.LiveGaps"/>.</param>
+    public static int Run(string[] paths, float[] sectorStarts, bool live)
     {
         var report = new TimingReport();
+        report._race.Settings = new RaceSettings { LiveGaps = live };
         var (track, samples) = ("", 0);
         foreach (var path in paths)
         {
@@ -62,6 +69,15 @@ internal sealed class TimingReport
         while (_race.Events.TryNext(ref _seen, out var happened)) Note(happened);
         if (_me >= 0 && frame.Cars[_me].LapFraction > 0.1f) _lastDelta = _race.Delta.Against(DeltaAgainst.SessionBest);
         if (_race.Session is not { IsRace: true, Phase: >= SessionPhase.Racing }) return;
+        for (var car = 0; car < frame.CarCount; car++)
+        {
+            if (!_ways.TryGetValue(car, out var way)) _ways[car] = way = [];
+            if (frame.Cars[car].RaceDistance is var distance && !double.IsNaN(distance) && (way.Count == 0 || (distance > way[^1].Distance && distance < way[^1].Distance + 0.5))) way.Add((frame.SessionTime, distance));
+            if (!frame.Cars[car].OnPitRoad && frame.Cars[car].InWorld) continue;
+            if (!_stops.TryGetValue(car, out var stops)) _stops[car] = stops = [];
+            if (stops.Count > 0 && frame.SessionTime - stops[^1].Until < 5) stops[^1] = (stops[^1].From, frame.SessionTime);
+            else stops.Add((frame.SessionTime, frame.SessionTime));
+        }
         Hear(_me, _race.Finish);
         if (Path(shown, "fuel", "finish_projection", "finish_lap") is { ValueKind: JsonValueKind.Number } old && !_race.Finish.Finished) _oldSaid.Add((frame.SessionTime, (int)old.GetDouble()));
         if (sample % 4 == 0 && _race.Session.Phase == SessionPhase.Racing) NoteGaps(frame, shown);
@@ -158,12 +174,17 @@ internal sealed class TimingReport
             foreach (var row in rows.EnumerateArray())
                 if (row.TryGetProperty("_idx", out var car) && float.TryParse(row.GetProperty("gap").GetString(), out var gap)) old[car.GetInt32()] = gap;
         foreach (var table in _race.Standings.Classes)
+        {
+            for (var i = 2; i < table.Count; i++)
+                if (table.Rows[i] is { LapsDown: 0, GapToLeader: > 0 } below && table.Rows[i - 1] is { LapsDown: 0, GapToLeader: > 0 } above)
+                    (_looks, _odd) = (_looks + 1, below.GapToLeader < above.GapToLeader - 0.1f ? _odd + 1 : _odd);
             for (var i = 1; i < table.Count; i++)
             {
                 var (row, leader) = (table.Rows[i], table.Rows[0].Car);
                 ref readonly var car = ref frame.Cars[row.Car];
-                if (car.InWorld && car.LapsCompleted > 0) _gaps.Add((row.Car, leader, car.LapsCompleted, frame.Cars[leader].LapsCompleted, row.GapToLeader, old.GetValueOrDefault(row.Car, float.NaN), row.LapsDown > 0));
+                if (car.InWorld && car.LapsCompleted > 0) _gaps.Add((row.Car, leader, car.LapsCompleted, frame.Cars[leader].LapsCompleted, row.GapToLeader, old.GetValueOrDefault(row.Car, float.NaN), row.LapsDown > 0, frame.SessionTime));
             }
+        }
     }
 
     /// <summary>The truth: both cars at the line after the same number of laps. It is known only later, therefore afterwards.</summary>
@@ -186,8 +207,50 @@ internal sealed class TimingReport
             double? TruthAt(int lap) => line.TryGetValue((gap.Car, lap), out var mine) && line.TryGetValue((gap.Ahead, lap), out var ahead) ? mine - ahead : null;
         }
         Print("gap to the class leader against the clock at the line, cars on his lap", ours);
+        PrintLiveGaps();
+        Console.WriteLine($"  a row with a smaller gap than the row above it: {100f * _odd / Math.Max(1, _looks):F1}% of {_looks}");
         Print("  the old app, both cars in the same lap", oldSame);
         Print("  the old app, leader one lap further for a moment", oldOther);
+    }
+
+    /// <summary>
+    /// The same against the road: how long the car really took to where the leader was at that moment, and how long ago the leader had been
+    /// where the car was. A stop changes a gap at once here, at the line only a lap later. What fits none of the three was wrong.
+    /// </summary>
+    private void PrintLiveGaps()
+    {
+        var (road, noStop, exact, wrong) = (new List<float>(), new List<float>(), new List<float>(), new List<(double At, int Car, int Ahead, float Said, double Forward, double Back)>());
+        foreach (var gap in _gaps)
+        {
+            if (gap.Lapped || float.IsNaN(gap.Gap) || Where(gap.Car, gap.At) is not { } mine || Where(gap.Ahead, gap.At) is not { } his) continue;
+            if (When(gap.Car, his) - gap.At is not { } forward || gap.At - When(gap.Ahead, mine) is not { } back) continue;
+            // Between the two is right as well: one says what he needs, the other what he has lost.
+            var off = gap.Gap < Math.Min(forward, back) ? Math.Min(forward, back) - gap.Gap : Math.Max(0, gap.Gap - Math.Max(forward, back));
+            road.Add((float)off);
+            if (Stopped(gap.Car, gap.At - back, gap.At + forward) || Stopped(gap.Ahead, gap.At - back, gap.At + 1)) continue;
+            noStop.Add((float)off);
+            exact.Add((float)Math.Abs(gap.Gap - back));
+            if (off > 2) wrong.Add((gap.At, gap.Car, gap.Ahead, gap.Gap, forward, back));
+        }
+        Print("  the same gap against the road", road);
+        Print("  the same, nobody in the pits in between", noStop);
+        Print("  how long ago the leader was there, nobody in the pits", exact);
+        foreach (var line in wrong.Where((_, i) => i % Math.Max(1, wrong.Count / 12) == 0)) Console.WriteLine($"    at {line.At:F0} s car {line.Car} behind {line.Ahead}: said {line.Said:F1}, he needed {line.Forward:F1}, he had lost {line.Back:F1}");
+
+        bool Stopped(int car, double from, double until) => _stops.TryGetValue(car, out var stops) && stops.Exists(stop => stop.Until > from && stop.From < until);
+        double? Where(int car, double at) => Between(_ways[car], at, static step => step.At, static step => step.Distance);
+        double? When(int car, double distance) => Between(_ways[car], distance, static step => step.Distance, static step => step.At);
+
+        static double? Between(List<(double At, double Distance)> way, double wanted, Func<(double At, double Distance), double> by, Func<(double At, double Distance), double> value)
+        {
+            var (low, high) = (0, way.Count - 1);
+            if (high < 1 || wanted < by(way[0]) || wanted > by(way[high])) return null;
+            while (high - low > 1)
+                if (by(way[(low + high) / 2]) <= wanted) low = (low + high) / 2;
+                else high = (low + high) / 2;
+            var step = by(way[high]) - by(way[low]);
+            return value(way[low]) + ((value(way[high]) - value(way[low])) * (step > 0 ? (wanted - by(way[low])) / step : 0));
+        }
     }
 
     private void NoteSectors(JsonElement shown)
