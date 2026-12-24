@@ -31,8 +31,11 @@ public sealed record HeartRate(int Beats, double Clock)
     public static readonly HeartRate None = new(0, double.NegativeInfinity);
 }
 
-/// <param name="Channel">Discord only.</param>
-public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight);
+/// <param name="Platform">"Twitch", "YouTube", "Discord"; empty = a line of our own.</param>
+/// <param name="Channel">Where it was written, when that is worth a word: "#team".</param>
+/// <param name="Highlight">Meant for the driver, or somebody paid for it.</param>
+/// <param name="Target">The one who gets the answer.</param>
+public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight, bool Target = false);
 
 /// <summary>The last few messages of the race chat.</summary>
 /// <param name="ReplyTo">Who gets the draft, in words: "Mark on Twitch". Empty = nobody chosen, so nothing can be sent.</param>
