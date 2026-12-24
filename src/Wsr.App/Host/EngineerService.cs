@@ -59,9 +59,10 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
                 if (choice.Provider.Length > 0 && missing.Length > 0) return Attention(missing);
             var speaks = parts.Mouth.Part switch { null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}" };
             var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
+            var spent = _costs.Session.Usd;
             return new ServiceState(ServiceHealth.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
-                { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}",
+                { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 { } => $"{speaks}. {parts.Ears.Missing}",
                 _ when parts.Quick.Missing.Length > 0 => $"{speaks}. With a key it also answers your questions.",
                 _ => $"{speaks}, only fixed sentences",
