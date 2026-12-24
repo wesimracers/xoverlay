@@ -54,5 +54,8 @@ public static class SetupShops
         return ("", zip);
     }
 
+    /// <summary>The shop with this web page, empty when we do not know it.</summary>
+    public static string OfAddress(string address) => Uri.TryCreate(address, UriKind.Absolute, out var page) ? OfSite(page.Host) : "";
+
     private static string OfSite(string host) => Table.FirstOrDefault(one => Array.Exists(one.Sites, site => host.Equals(site, StringComparison.OrdinalIgnoreCase) || host.EndsWith($".{site}", StringComparison.OrdinalIgnoreCase))).Shop?.Id ?? "";
 }

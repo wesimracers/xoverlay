@@ -29,13 +29,15 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
     /// <summary>
     /// The folder for a track. One that is there already wins: by its code first, then by a name that says only this track, then
     /// a short code of the driver's own in which laps of this track lie. The one written to last when there are several.
+    /// Null when the usual one is a link to somewhere else.
     /// </summary>
-    public static string TrackFolder(DirectoryInfo car, SetupTrack track)
+    public static string? TrackFolder(DirectoryInfo car, SetupTrack track)
     {
         var all = Folders(car.FullName).ToList();
         var fits = all.Where(folder => SetupTracks.OfFolder(folder.Name) == track).ToList();
         if (fits.Count == 0) fits = [.. all.Where(folder => IsOwnCode(folder.Name) && TrackOfLaps(folder) == track)];
-        return fits.MinBy(folder => (SetupTracks.PlaceOfCode(track, folder.Name), -folder.LastWriteTimeUtc.Ticks))?.FullName ?? Path.Combine(car.FullName, track.Code);
+        var usual = new DirectoryInfo(Path.Combine(car.FullName, track.Code));
+        return fits.MinBy(folder => (SetupTracks.PlaceOfCode(track, folder.Name), -folder.LastWriteTimeUtc.Ticks))?.FullName ?? (usual.LinkTarget is null ? usual.FullName : null);
     }
 
     /// <summary>"MNZ". The folders of shops and of their programs have longer names, or their own.</summary>

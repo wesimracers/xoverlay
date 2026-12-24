@@ -251,7 +251,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         if (batch is null || isTwice)
         {
             batch = new WaitingBatch { Id = ++book.LastId, Shop = item.Shop, AddOn = addOn, Bundle = parcel.Bundle, Lmu = parcel.IsLmu, Car = car, Track = track, Cars = [.. item.Cars], CarWord = item.CarWord, TrackWord = item.TrackWord };
-            if (item.IsClear) batch.Missing = parcel.IsLmu ? $"Le Mans Ultimate has no folder for {item.Track!.Name} yet. It makes one when you have been there." : $"iRacing has no folder for the {NameOf(car)} yet. It makes one when you start it.";
+            if (item.IsClear) batch.Missing = parcel.IsLmu ? $"Le Mans Ultimate has no folder for {item.Track!.Name} yet. It makes one when you have been there."
+                : places.CarFolder(car) is null ? $"iRacing has no folder for the {NameOf(car)} yet. It makes one when you start it." : $"The folder {track} of the {NameOf(car)} is a link to another place, so nothing is put there.";
             book.Waiting.Add(batch);
         }
         batch.At = Now;

@@ -12,10 +12,12 @@ internal sealed record Download(string File, string State, IReadOnlyList<Parcel>
 /// Finds new setups in the Windows folder "Downloads", also in zips. A file counts when the browser has finished it: its name
 /// has no ending of an unfinished one, it does not grow any more and nobody writes to it. The downloads are only read.
 /// </summary>
-internal sealed class DownloadBox(string folder, SorterBook book)
+internal sealed class DownloadBox(string folder, SorterBook book, TimeProvider time)
 {
     private const int MostEntries = 400, LargestSum = 60 << 20;
     private const string Mark = ":Zone.Identifier";
+    /// <summary>A file that still cannot be read then is not looked at again before something happens in the folder.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
     /// <summary>What was new at the last look, and how it was then.</summary>
     private Dictionary<string, string> _before = [];
 
@@ -33,8 +35,9 @@ internal sealed class DownloadBox(string folder, SorterBook book)
         var (found, more) = (new List<Download>(), false);
         foreach (var (name, state) in fresh)
         {
-            if (_before.GetValueOrDefault(name) == state && !state.StartsWith("0 ", StringComparison.Ordinal) && Open(name) is { } parcels) found.Add(new Download(name, state, parcels));
-            else more = true;
+            if (_before.GetValueOrDefault(name) != state) more = true;
+            else if (!state.StartsWith("0 ", StringComparison.Ordinal) && Open(name) is { } parcels) found.Add(new Download(name, state, parcels));
+            else more |= time.GetUtcNow() - File.GetLastWriteTimeUtc(Path.Combine(folder, name)) < Patience;
         }
         _before = fresh;
         return (found, more);
@@ -97,18 +100,17 @@ internal sealed class DownloadBox(string folder, SorterBook book)
         try
         {
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
-            var sum = 0;
+            var (room, sum) = (new byte[Parcel.LargestFile + 1], 0);
             foreach (var entry in zip.Entries.Where(entry => Parcel.IsWanted(entry.FullName)).Take(MostEntries))
             {
                 var way = entry.FullName.Split('/', '\\');
                 // A Mac puts a second file of its own beside every file.
                 if (way.Contains("__MACOSX") || way[^1].StartsWith("._", StringComparison.Ordinal) || Parcel.CleanName(way[^1], fromBrowser: false) is not { Length: > 0 } clean) continue;
                 using var packed = entry.Open();
-                var content = new byte[Parcel.LargestFile + 1];
-                var length = packed.ReadAtLeast(content, content.Length, throwOnEndOfStream: false);
+                var length = packed.ReadAtLeast(room, room.Length, throwOnEndOfStream: false);
                 sum += length;
                 if (sum > LargestSum) break;
-                if (length <= Parcel.LargestFile) parcels.Add(new Parcel(clean, content[..length], [.. way[..^1].Reverse(), name], shop, $"zip {name}", entry.LastWriteTime.UtcDateTime));
+                if (length <= Parcel.LargestFile) parcels.Add(new Parcel(clean, room[..length], [.. way[..^1].Reverse(), name], shop, $"zip {name}", entry.LastWriteTime.UtcDateTime));
             }
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
