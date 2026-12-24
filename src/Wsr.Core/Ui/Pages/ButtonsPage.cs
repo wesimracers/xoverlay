@@ -84,16 +84,7 @@ public sealed partial class ButtonsPage : Page
         var on = Settings.On;
         var key = Settings.Always.Find(line => line.On && AppCommand.Parse(line.Action.Command).Kind == CommandKind.ToggleButtons && InputId.TryParse(line.Input, out _));
         var help = key is null || !InputId.TryParse(key.Input, out var input) ? "" : $"{ButtonWords.NameOf(input)} does this too.";
-        if (_ui.Filter.Length > 0)
-        {
-            using (_ui.Card("Buttons"))
-                if (_ui.Toggle("Buttons on", ref on, help)) SwitchOn(on);
-            return;
-        }
-        var line = _ui.Take(_ui.Px(40));
-        _ui.List.Text(line, Title, _ui.Title, UiTheme.Strong);
-        if (_ui.ToggleAt(new Box(line.Right - _ui.Px(42), line.Y, _ui.Px(42), line.Height), "Buttons on", ref on)) SwitchOn(on);
-        _ui.List.Text(new Box(line.X, line.Y, line.Width - _ui.Px(54), line.Height), on ? "On" : "Off", _ui.BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
+        if (_ui.PageSwitch("Buttons", "Buttons on", ref on, help)) SwitchOn(on);
         _ui.Paragraph("Give the buttons of your wheel, keyboard and mouse a job: press a key in the game, talk to the engineer, show an overlay, start a program.", UiTheme.Soft);
         if (!on) _ui.Paragraph($"Off now: only the lines under \"Works everywhere\" do something. {help}", UiTheme.Warn);
         _ui.Space();
@@ -244,7 +235,7 @@ public sealed partial class ButtonsPage : Page
         if (lit) _ui.List.Fill(row, UiTheme.Accent.WithAlpha(0.16f), _ui.Px(5));
         else if (touch.Hover) _ui.List.Fill(row, UiTheme.Hover, _ui.Px(5));
         else _ui.List.Fill(new Box(row.X, row.Bottom - 1, row.Width, 1), UiTheme.Border.WithAlpha(0.5f));
-        if (touch.Focused) _ui.List.Stroke(row.Inset(_ui.Px(1)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(5));
+        if (touch.Focused) _ui.FocusRing(row.Inset(_ui.Px(3)), _ui.Px(3));
         if (inLayer) _ui.List.Fill(new Box(row.X + _ui.Px(16), row.Y, _ui.Px(2), row.Height), UiTheme.Accent.WithAlpha(0.45f));
 
         var (x, second, third, end) = (row.X + _ui.Px(inLayer ? 34 : 12), row.X + (row.Width * 31 / 100), row.X + (row.Width * 58 / 100), open.Right - _ui.Px(8));
@@ -282,7 +273,7 @@ public sealed partial class ButtonsPage : Page
         if (on) _ui.List.Fill(place, touch.Hover ? UiTheme.InputBorder : UiTheme.InputBorder.Mix(UiTheme.Card, 0.5f), radius);
         else _ui.List.Stroke(place, touch.Hover ? UiTheme.Soft : UiTheme.InputBorder.Mix(UiTheme.Card, 0.3f), Math.Max(1, _ui.Px(1)), radius);
         _ui.List.Fill(new Box(on ? place.Right - knob - _ui.Px(3) : place.X + _ui.Px(3), place.Y + _ui.Px(3), knob, knob), on ? UiTheme.Strong : UiTheme.Off, knob / 2f);
-        if (touch.Focused) _ui.List.Stroke(place.Inset(-_ui.Px(3)), UiTheme.Strong, _ui.Px(1.5f), radius + _ui.Px(3));
+        if (touch.Focused) _ui.FocusRing(place, radius);
         return touch.Clicked;
     }
 
@@ -302,7 +293,7 @@ public sealed partial class ButtonsPage : Page
     private void DrawJob(Box box, Mapping line, Rgba color)
     {
         var x = box.X;
-        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.Release => "let go", _ => "" };
+        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.DoublePress => "pressed twice", Trigger.Release => "let go", _ => "" };
         var icon = _ui.Px(18);
         _ui.List.Shape(new Box(x, box.Y + ((box.Height - icon) / 2), icon, icon), IconOf(line.Action), color == UiTheme.Off ? UiTheme.Off : UiTheme.Soft);
         x += icon + _ui.Px(10);
@@ -357,31 +348,5 @@ public sealed partial class ButtonsPage : Page
         if (on) _ui.List.Fill(lamp.Inset(-_ui.Px(size * 0.3f)), UiTheme.Card.Mix(UiTheme.Accent, 0.35f), _ui.Px(size));
         _ui.List.Fill(lamp, on ? UiTheme.Accent : UiTheme.Input, diameter / 2f);
         if (!on) _ui.List.Stroke(lamp, UiTheme.InputBorder.Mix(UiTheme.Card, 0.3f), Math.Max(1, _ui.Px(1)), diameter / 2f);
-    }
-
-    /// <summary>Words to choose from, all visible at once. Returns the one that was clicked, or -1.</summary>
-    private int Chips(string name, IReadOnlyList<string> titles, Func<int, bool> isChosen)
-    {
-        var (clicked, x) = (-1, 0);
-        var line = _ui.Take(_ui.Px(38));
-        for (var i = 0; i < titles.Count; i++)
-        {
-            var width = (int)MathF.Ceiling(_ui.BodyBold.Measure(titles[i])) + _ui.Px(26);
-            if (x > 0 && x + width > line.Width) (line, x) = (_ui.Take(_ui.Px(38)), 0);
-            if (Chip(new Box(line.X + x, line.Y + _ui.Px(3), width, _ui.Px(32)), HashCode.Combine(_ui.Id(name), i), titles[i], isChosen(i))) clicked = i;
-            x += width + _ui.Px(8);
-        }
-        return clicked;
-    }
-
-    private bool Chip(Box box, int id, string title, bool chosen)
-    {
-        var touch = _ui.Interact(id, box);
-        _ui.Describe(id, UiRole.Switch, title, box, on: chosen);
-        if (touch.Hover) _ui.Cursor = UiCursor.Hand;
-        _ui.List.Fill(box, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
-        if (touch.Focused) _ui.List.Stroke(box.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
-        _ui.List.Text(box, title, chosen ? _ui.BodyBold : _ui.Body, chosen ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
-        return touch.Clicked;
     }
 }

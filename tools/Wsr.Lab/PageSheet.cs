@@ -1,12 +1,18 @@
+using Wsr.Core.Buttons;
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
+using Wsr.Core.History;
+using Wsr.Core.Manuals;
 using Wsr.Core.Model;
+using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
@@ -42,7 +48,7 @@ internal static class PageSheet
 
     private static readonly AppStatus Racing = new()
     {
-        Game = "iRacing", Connected = true, Track = "Watkins Glen International", Session = "Race", Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, CpuPercent = 0.21f, MemoryMb = 38,
+        Sim = Sim.IRacing, Game = "iRacing", Connected = true, Track = "Watkins Glen International", Session = "Race", Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, CpuPercent = 0.21f, MemoryMb = 38,
         Parts =
         [
             new("Engineer", Health.Good, "Ready. $0.12 this session.", "Engineer"), new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons"), new("Quiet while racing", Health.Good, "On. Nothing has disturbed you so far.", "Quiet"),
@@ -71,16 +77,6 @@ internal static class PageSheet
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
-        ("overlays-strategy", at => Open(at, "Overlays").Click("Strategy")),
-        ("overlays-map", at => Open(at, "Overlays").Click("Map")),
-        ("overlays-strip", at => Open(at, "Overlays").Click("Map").Click("Strip")),
-        ("overlays-engineer", at =>
-        {
-            // The page of the same name comes first.
-            var stage = Open(at, "Overlays");
-            var rpm = stage.Find("RPM")!.Value;
-            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
-        }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-colour", at =>
         {
@@ -104,6 +100,34 @@ internal static class PageSheet
         ("engineer-cost", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1).ScrollTo("What it costs", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("What it costs").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -480))),
         ("race-more", at => Open(at, "Race").Click("More").ScrollTo("Exact values", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Exact values")),
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
+        ("races", at => Open(at, "Races")),
+        ("races-more", at => Open(at, "Races").ScrollTo("Erase this session", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Erase this session").Turn(at, 3)),
+        ("races-first", at => Open(at, "Races", app => app.Extras.Insert(0, new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance)))),
+        ("car", at => Open(at, "Car").Turn(at, 0)),
+        ("car-settings", at => Open(at, "Car").Click("All ").Click("Rear wing").Turn(at, 4)),
+        ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
+        ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = ButtonsSheet.Id("Joy:wheel-hub:Button 2"), Lit = new HashSet<InputId> { ButtonsSheet.Id("Joy:wheel-hub:Button 2") } })),
+        ("buttons-more", at => Open(at, "Buttons").Turn(at, 30)),
+        ("buttons-new", at => Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Press a key in the game")),
+        ("buttons-keys", at => Answer(Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Press a key in the game"), "Joy:wheel-hub:Button 2").Click("Take a free one").Click("Ctrl")),
+        ("buttons-jobs", at => Answer(Open(at, "Buttons", app => app.Settings.Buttons = new()).Click("Talk to the engineer"), "Joy:wheel-hub:Button 7")),
+        ("buttons-when", at => Open(at, "Buttons").Click("Button 5").Turn(at, 30)),
+        ("buttons-layer", at => Open(at, "Buttons").Click("Button 14").Turn(at, 30)),
+        ("buttons-profile", at => Open(at, "Buttons", app =>
+        {
+            app.Settings.Buttons = ButtonsSheet.WithProfiles();
+            Wheel(app).Now = Wheel(app).Now with { Profile = "Endurance", Situation = new Situation(Sim.LeMansUltimate, SessionKind.Race, "ferrari-499p", "HYPERCAR", "Ferrari 499P") };
+        }).Click("Settings of this profile")),
+        ("buttons-trouble", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Controllers = [], Missing = ["wheel-hub"], Problems = [ButtonWords.KeysDoNotArrive("Le Mans Ultimate", protectedByWindows: false)] })),
+        ("chat", at => Open(at, "Chat")),
+        ("chat-half", at => Chat(at, ChatSheet.HalfDone())),
+        ("chat-half-more", at => Chat(at, ChatSheet.HalfDone()).Turn(at, 9)),
+        ("chat-used", at => Chat(at, ChatSheet.InUse())),
+        ("chat-used-more", at => Chat(at, ChatSheet.InUse()).Turn(at, 8)),
+        ("stream", at => Open(at, "Stream and phone")),
+        ("stream-on", at => Open(at, "Stream and phone", app => (app.Settings.Stream.GarageCover, app.Settings.Stream.Page.On, app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true, true, true))),
+        ("stream-more", at => Open(at, "Stream and phone", app => (app.Settings.Stream.Phone.On, app.Settings.Stream.Door) = (true, true)).Turn(at, 7)),
+        ("quiet-more", at => Open(at, "Quiet").Click("Other games")),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
@@ -159,11 +183,80 @@ internal static class PageSheet
         app.Settings.General.FirstRunDone = true;
         app.Settings.Race.RedlineByCar["porsche992rgt3"] = 9100;
         app.Settings.Engineer.SilentKinds = ["GapBehind"];
+        app.Settings.Buttons = ButtonsSheet.Invented();
+        app.Extras.AddRange([new ButtonsSheet.Desk { Now = ButtonsSheet.Plugged(app.Settings.Buttons) }, new ChatSheet.Desk(ChatView.Empty), new Phones(), Races(), Manuals()]);
         prepare?.Invoke(app);
         app.Save();
-        return new Stage(app, [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()], at.Width, at.Height, at.Scale).Open(page);
+        IReadOnlyList<Page> pages = [new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
+        // What is read from the disk stands there with the next drawing.
+        return new Stage(app, pages, at.Width, at.Height, at.Scale).Open(page).Send(default);
     }
 
+    /// <summary>Turns the mouse wheel over the page.</summary>
+    private static Stage Turn(this Stage stage, (int Width, int Height, float Scale) at, int notches) =>
+        stage.Move((int)((at.Width - 240) * at.Scale), (int)((at.Height - 60) * at.Scale)).Send(new UiEvent(UiEventKind.Wheel, (int)((at.Width - 240) * at.Scale), (int)((at.Height - 60) * at.Scale), Wheel: -120 * notches));
+
+    private static ButtonsSheet.Desk Wheel(StandInApp app) => app.Extras.OfType<ButtonsSheet.Desk>().First();
+
+    private static Stage Answer(Stage stage, string button)
+    {
+        Wheel(stage.App).Answer(button);
+        return stage.Send(default);
+    }
+
+    private static Stage Chat((int Width, int Height, float Scale) at, ChatView view) => Open(at, "Chat", app =>
+    {
+        ChatSheet.SwitchOn(app.Settings);
+        app.Extras.Insert(0, new ChatSheet.Desk(view));
+    });
+
+    private static RaceMemory Races()
+    {
+        var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
+        List<Person> people = [new(1001, "Bernhard Keller", "", "10", "GT3", 1, [12, 40]), new(1002, "Eva Silva", "", "17", "GT3", 2, []), .. Enumerable.Range(3, 12).Select(place => new Person(1000 + place, $"Driver {place}", "", $"{place + 20}", "GT3", place, []))];
+        foreach (var (days, track, car, place) in ((int, string, string, int)[])[(9, "Road Atlanta", "Porsche 911 GT3 R", 7), (3, "Circuit de Spa-Francorchamps", "Acura ARX-06 GTP", 4), (1, "Watkins Glen International", "Acura ARX-06 GTP", 2)])
+            memory.History.Add(new SessionRecord
+            {
+                Id = $"2612{24 - days:00}-203015", At = DateTimeOffset.Now.Date.AddDays(-days).AddHours(20.5), Minutes = 164, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = track, TrackKey = track, Car = car, CarPath = car, Class = "GT3", End = SessionEnd.Finished,
+                ClassPlace = place, CarsInClass = 14, StartedFrom = place + 2, Laps = 112, BestLap = 80.418f, Stops = 3, Incidents = 11, Driest = 1, Wettest = 1, HottestTrack = 31, People = people,
+            });
+        memory.Marks.Set(new DriverMark(Sim.IRacing, 1002, "Eva Silva", "brakes late", DateTimeOffset.Now));
+        return memory;
+    }
+
+    private static ManualShelf Manuals()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Old.FullName, "manuals")).FullName;
+        foreach (var file in (string[])["Acura-ARX-06-V3.pdf", "Acura-ARX-06-V4.pdf", "Porsche.pdf"]) File.WriteAllText(Path.Combine(folder, file), "");
+        File.WriteAllText(Path.Combine(folder, "manuals.json"), """
+            { "Manuals": [
+              { "Car": "Acura ARX-06", "File": "Acura-ARX-06-V3.pdf", "Address": "https://example.com/a.pdf", "Added": "2026-11-01T20:00:00Z" }, { "Car": "Porsche 963", "File": "Porsche.pdf", "Added": "2026-11-02T20:00:00Z" },
+              { "Car": "Acura ARX-06", "File": "Acura-ARX-06-V4.pdf", "Address": "https://example.com/c.pdf", "Added": "2026-12-19T20:00:00Z", "Changes": ["Rear wing angle: range changed from 12-17 to 11-17", "Front heave spring: step changed from 10 to 5"] }
+            ] }
+            """);
+        return new ManualShelf(folder, NoCars.Instance, new DotNetWeb(), () => false, (_, _) => Task.FromResult(PdfOutcome.Good));
+    }
+
+    private sealed class Phones : IStreamPages
+    {
+        public string Problem => "";
+        public bool? CoverNow => false;
+        public string PhoneAddress => "http://192.168.178.20:8765/wall/k7qm2xh9pd";
+        public string DoorAddress => "http://192.168.178.20:8765/door/w3rt9kcvhb";
+        public string DoorSays => "RACING. Free at about 21:48. Short break in 9 min.";
+        public void NewPhoneCode() { }
+        public void NewDoorCode() { }
+        public void TestCover() { }
+        public void ShowExample() { }
+    }
+
+    private sealed class CarPage : Page
+    {
+        private readonly CarPanel _panel = new();
+        public override string Title => "Car";
+        public override int Icon => Shapes.Car;
+        public override void Draw(Ui ui, IAppModel app) => _panel.Draw(ui, app, app.Status.Sim, app.Status.CarPath, app.Status.Car);
+    }
 }
 
 /// <summary>Invented overlays in place of those that do not exist yet, so that the pages are judged with a full list.</summary>

@@ -36,6 +36,20 @@ public sealed partial class Ui
         Space();
     }
 
+    /// <summary>The title of a page with one switch for all of it. In the search it is an ordinary row. True when it was switched.</summary>
+    public bool PageSwitch(string title, string name, ref bool on, string help)
+    {
+        if (Filter.Length > 0)
+        {
+            using (Card()) return Toggle(name, ref on, help);
+        }
+        var line = Take(Px(40));
+        List.Text(line, title, Title, UiTheme.Strong);
+        DescribeText(title, line);
+        List.Text(line with { Width = line.Width - Px(54) }, on ? "On" : "Off", BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
+        return ToggleAt(new Box(line.Right - Px(42), line.Y, Px(42), line.Height), name, ref on);
+    }
+
     public void Paragraph(string text) => Paragraph(text, UiTheme.Text);
 
     public void Paragraph(string text, Rgba color, SizedFont? font = null)

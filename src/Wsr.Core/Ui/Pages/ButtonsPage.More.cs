@@ -23,7 +23,7 @@ public sealed partial class ButtonsPage
         var shown = Shown;
         using var card = _ui.Card("Profiles");
         var names = Settings.Profiles.Select(profile => profile.Name == _now.Profile ? $"{profile.Name}  (in use)" : profile.Name).ToArray();
-        if (Chips("profiles", names, i => Settings.Profiles[i] == shown) is >= 0 and var picked) _shownProfile = Settings.Profiles[picked].Name;
+        if (_ui.Chips("profiles", names, i => Settings.Profiles[i] == shown) is >= 0 and var picked) _shownProfile = Settings.Profiles[picked].Name;
         _ui.Paragraph(RuleOf(shown), UiTheme.Soft);
         _ui.Space(4);
         var canUse = ProfileChooser.IsManual(shown) && shown.Name != _now.Profile;
@@ -76,7 +76,7 @@ public sealed partial class ButtonsPage
         if (_ui.TextBox("Name", ref name, most: 40) && name.Trim().Length > 0) Rename(profile, FreeName(name.Trim(), profile));
         changed |= _ui.Choice("Game", ref when.Game, [(Sim.None, ProfileChooser.IsManual(profile) ? "None, by hand only" : "Every game"), .. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(game => (game, ButtonWords.GameName(game, "")))], "The profile switches on by itself in this game.");
         _ui.List.Text(_ui.Take(_ui.Px(28)), "Only in these sessions (none chosen = all)", _ui.Body, UiTheme.Strong);
-        if (Chips("sessions", [.. SessionNames.Select(session => session.Title)], i => when.Sessions.Contains(SessionNames[i].Kind)) is >= 0 and var session)
+        if (_ui.Chips("sessions", [.. SessionNames.Select(session => session.Title)], i => when.Sessions.Contains(SessionNames[i].Kind)) is >= 0 and var session)
         {
             if (!when.Sessions.Remove(SessionNames[session].Kind)) when.Sessions.Add(SessionNames[session].Kind);
             changed = true;
@@ -86,7 +86,7 @@ public sealed partial class ButtonsPage
         if (cars.Length > 0)
         {
             _ui.List.Text(_ui.Take(_ui.Px(28)), "Only with these cars or classes (none chosen = all)", _ui.Body, UiTheme.Strong);
-            if (Chips("cars", [.. cars.Select(car => car == _now.Situation.Car && _now.Situation.CarName.Length > 0 ? _now.Situation.CarName : car)], i => when.Cars.Contains(cars[i])) is >= 0 and var car)
+            if (_ui.Chips("cars", [.. cars.Select(car => car == _now.Situation.Car && _now.Situation.CarName.Length > 0 ? _now.Situation.CarName : car)], i => when.Cars.Contains(cars[i])) is >= 0 and var car)
             {
                 if (!when.Cars.Remove(cars[car])) when.Cars.Add(cars[car]);
                 changed = true;
@@ -197,6 +197,13 @@ public sealed partial class ButtonsPage
         if (_ui.Slider("Shortest key press", ref hold, 20, 150, 5, "ms", "A click of a knob is shorter than a game can see. The key is held this long. Longer is safer, shorter lets you turn faster."))
         {
             Settings.TapMilliseconds = (int)hold;
+            _app.Save(_ui.SameStep);
+        }
+        float held = Settings.LongPressMilliseconds;
+        if (Settings.Profiles.SelectMany(profile => profile.Mappings).Concat(Settings.Always).Any(line => line.When == Trigger.LongPress)
+            && _ui.Slider("Long press", ref held, 200, 2000, 50, "ms", "Hold a button for this long and it does its long job."))
+        {
+            Settings.LongPressMilliseconds = (int)held;
             _app.Save(_ui.SameStep);
         }
         if (_ui.Filter.Length > 0) return;
