@@ -6,6 +6,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
@@ -152,6 +153,35 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.Equal("The other one 1", second.Race.Info.Driver(1)!.Name);
         game.Run(800, 0.25, second);
         AssertHonest(game.Race, second.Race);
+    }
+
+    /// <summary>He is trying setups when the app falls over. Every lap is proof only once, and what he drives afterwards still belongs to the same session.</summary>
+    [Fact]
+    public void In_practice_the_setup_lab_counts_no_lap_twice()
+    {
+        var game = Game();
+        game.Facts = game.Facts with { Setup = SetupStage.Prototype("baseline") with { CarPath = game.Facts.PlayerCar.Path }, Sessions = [new(0, SessionKind.Practice, "PRACTICE", 7200, -1)] };
+        AppRun Open()
+        {
+            var app = Start(game);
+            app.Watcher = new SetupLab(app.Memory.Knowledge, NoCars.Instance, RunAtOnce.Instance, new WallClock(game)).Follow;
+            return app;
+        }
+
+        var first = Open();
+        game.Run(520, 0.25, first);
+        first.Race.Keep();      // he was out of the car for a moment
+        first.Crash();
+        game.Run(530, 0.25);
+        using var second = Open();
+        game.Run(900, 0.25, second);
+        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
+        second.Race.Keep();
+        var runs = new RunBook(second.Memory.Knowledge, Sim.IRacing, game.Facts.Track.Key, game.Facts.PlayerCar.Path).Runs;
+        var laps = runs.SelectMany(run => run.Laps).Select(lap => lap.Number).ToList();
+        Assert.Equal(laps.Distinct(), laps);
+        Assert.True(laps.Count >= second.Race.Laps[1].All.Length - 1 && laps[0] <= 2, string.Join(" ", laps));
+        Assert.Single(runs.Select(run => run.Session).Distinct());
     }
 
     /// <summary>In the pit stop, on the grid, in the last lap, behind the flag, again and again.</summary>

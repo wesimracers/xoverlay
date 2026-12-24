@@ -130,6 +130,8 @@ internal sealed class AppRun : IDisposable
     public int Slices { get; private set; }
     /// <summary>Frames that came through.</summary>
     public int Frames { get; private set; }
+    /// <summary>Other parts of the app that follow the race.</summary>
+    public Action<RaceState>? Watcher { get; set; }
 
     private double Clock => _clock() + (Comeback?.Ahead ?? 0);
 
@@ -158,6 +160,7 @@ internal sealed class AppRun : IDisposable
         Memory.Before(Race, _frame, _looksAt.Info);
         Race.Update(_frame, _looksAt.Info);
         Memory.After(Race);
+        Watcher?.Invoke(Race);
         Frames++;
     }
 
