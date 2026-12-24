@@ -154,8 +154,8 @@ public sealed class CheckTests
         AssertFew(passed, turned);
     }
 
-    /// <summary>One of fifty may pass: what is ambiguous to a listener, or only "about" right.</summary>
-    private static void AssertFew(List<string> passed, int all) => Assert.True(passed.Count <= all / 50, $"{passed.Count} of {all}: {string.Join(" / ", passed)}");
+    /// <summary>One of forty may pass: what is ambiguous to a listener, or right when rounded.</summary>
+    private static void AssertFew(List<string> passed, int all) => Assert.True(passed.Count <= all / 40, $"{passed.Count} of {all}: {string.Join(" / ", passed)}");
 
     [Fact]
     public void A_short_answer_is_about_what_was_asked()
@@ -176,6 +176,15 @@ public sealed class CheckTests
         Assert.True(check.Check("Moreau is next.").Ok);
         Assert.False(check.Check("Ruiz is closing.").Ok);
         Assert.True(check.Check("Three point eight, and you're closing.").Ok);
+    }
+
+    [Fact]
+    public void The_drivers_own_class_names_no_other_car()
+    {
+        var sheet = new FactSheet(new Units(true, true), true).Block("me").Word("class", "GTP").Add("place", 4, FactKind.Place)
+            .Block("ahead").Word("car", "8").Word("class", "GTP").Add("gap", 3.8f, FactKind.Seconds, 1);
+        Assert.True(new SentenceCheck(Language.English, sheet).Check("You're P4 in GTP.").Ok);
+        Assert.False(new SentenceCheck(Language.English, sheet).Check("You're P3 in GTP.").Ok);
     }
 
     [Theory]

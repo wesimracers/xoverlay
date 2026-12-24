@@ -127,9 +127,9 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
             var first = second != "not" ? word[..cut] : word[..cut] switch { "can" => "can", "won" => "will", var other => other.TrimEnd('n') };
             return second.Length > 0 ? (first, second, word.Length - cut) : null;
         }
-        foreach (var pronoun in lexicon.Pronouns)
-            if (word.Length >= pronoun.Length + 5 && word.EndsWith(pronoun, StringComparison.Ordinal) && word[..^pronoun.Length] is var verb && (IsInfinitive(verb) || verb.EndsWith("ndo", StringComparison.Ordinal))) // "alcanzarte", not "parte"
-                return (verb, pronoun, pronoun.Length);
+        foreach (var pronoun in lexicon.Pronouns) // "alcanzarte", not "parte"
+            if (word.Length >= pronoun.Length + 5 && word.EndsWith(pronoun, StringComparison.Ordinal) && word[..^pronoun.Length] is var verb
+                && (IsInfinitive(verb) || verb.EndsWith("ndo", StringComparison.Ordinal))) return (verb, pronoun, pronoun.Length);
         return null;
     }
 
