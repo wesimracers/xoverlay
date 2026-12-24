@@ -38,15 +38,6 @@ public static class SetupTracks
         return Find(words, new bool[words.Length], shopCodes: false)?.Track;
     }
 
-    /// <summary>A track that is newer than this version of the app gets the first letters of its name.</summary>
-    internal static SetupTrack New(string name) => new(string.Concat(name.Where(char.IsAsciiLetterOrDigit).Take(3)).ToUpperInvariant(), name);
-
-    /// <summary>Null for a code that is not in the table.</summary>
-    internal static SetupTrack? ByCode(string code) => All.FirstOrDefault(track => track.Code == code);
-
-    /// <summary>0 when the folder has the usual code of the track, more for its other codes, most for its name in words.</summary>
-    internal static int PlaceOfCode(SetupTrack track, string folder) => Array.Find(Table, known => known.Track == track)?.Codes is { } codes && Array.FindIndex(codes, code => code.Equals(folder, StringComparison.OrdinalIgnoreCase)) is >= 0 and var at ? at : int.MaxValue;
-
     /// <summary>Null when no track is named. When several are, the answer has no track: then nobody can know.</summary>
     /// <param name="taken">Words that mean something else already. Those that name the track are added.</param>
     /// <param name="shopCodes">The name is from a shop that writes tracks as codes.</param>

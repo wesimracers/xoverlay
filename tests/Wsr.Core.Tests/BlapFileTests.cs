@@ -22,6 +22,51 @@ public sealed class BlapFileTests
         }
     }
 
+    /// <summary>The file measures the way along the middle of the road. On the inside of a hairpin a car gets on faster than it drives, and nobody could compare that with his speedometer.</summary>
+    [Fact]
+    public void In_a_hairpin_the_speed_is_that_of_the_car_and_not_that_of_the_road()
+    {
+        // From the outside to the inside of a left turn of 30 m radius and out again, with 20 m/s all the way.
+        const float length = 1000, step = 2, speed = 20;
+        const int steps = (int)(length / step);
+        static float Bend(float metres) => metres is > 460 and < 540 ? 1 / 30f : 0;
+        var (side, seconds, speeds) = (new float[steps + 1], new float[steps + 1], new float[steps + 1]);
+        for (var i = 0; i <= steps; i++) (side[i], speeds[i]) = (6 * MathF.Exp(-MathF.Pow(((i * step) - 500) / 40, 2)) - 3, speed);
+        for (var i = 0; i < steps; i++)
+        {
+            var (across, along) = ((side[i + 1] - side[i]) / step, 1 - (Bend((i + 0.5f) * step) * (side[i] + side[i + 1]) / 2));
+            seconds[i + 1] = seconds[i] + (step * MathF.Sqrt((along * along) + (across * across)) / speed);
+        }
+        var driven = new TargetLap(length, seconds, new byte[steps + 1], new byte[steps + 1], [.. Enumerable.Repeat((sbyte)2, steps + 1)]) { Side = side };
+        var lap = BlapFile.Read(BlapMaker.Write(driven, bend: Bend))!.Value.Lap;
+
+        // By the clock alone he would be a tenth faster in the middle.
+        Assert.InRange(new TargetLap(length, seconds, new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]).SpeedAt(0.5f), 21.8f, 23);
+        for (var place = 0.41f; place < 0.59f; place += 0.01f)
+            if (MathF.Abs(place - 0.46f) > 0.015f && MathF.Abs(place - 0.54f) > 0.015f) Assert.Equal(speed, lap.SpeedAt(place), 0.5f);
+    }
+
+    [Fact]
+    public void The_file_says_whose_lap_it_is()
+    {
+        var file = BlapMaker.Write(BlapMaker.Lap(), car: @"stockcars\toyotacamry2022", driverId: 4711);
+        Assert.Equal((4711, "stockcars toyotacamry2022"), (BlapFile.ReadHead(file)!.DriverId, BlapFile.ReadHead(file)!.Car));
+        Assert.Equal((true, TargetSource.LapFile), (BlapFile.Read(file, 1234)!.Value.Lap.Bought, BlapFile.Read(file, 1234)!.Value.Lap.Source));
+        Assert.Equal((false, TargetSource.OwnBest), (BlapFile.Read(file, 4711)!.Value.Lap.Bought, BlapFile.Read(file, 4711)!.Value.Lap.Source));
+    }
+
+    [Fact]
+    public void A_file_is_only_whole_when_it_has_exactly_the_length_that_it_promises()
+    {
+        var file = BlapMaker.Write(BlapMaker.Lap());
+        Assert.Equal(file.Length, BlapFile.LengthOf(file.AsSpan(0, BlapFile.SureBytes)));
+        Assert.Null(BlapFile.Read(file.AsSpan(0, file.Length - 1)));
+        Assert.Null(BlapFile.Read([.. file, 0]));
+        // A kind of file that this version does not know.
+        file[1464] = 0;
+        Assert.Null(BlapFile.ReadHead(file));
+    }
+
     [Fact]
     public void While_he_shifts_the_gear_he_comes_from_counts()
     {

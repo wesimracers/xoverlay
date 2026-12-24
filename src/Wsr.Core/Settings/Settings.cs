@@ -21,7 +21,6 @@ public sealed class AppSettings
     public ButtonSettings Buttons = new();
     public EngineerSettings Engineer = new();
     public SetupLabSettings SetupLab = new();
-    public ShopSettings Shops = new();
     public ShieldSettings Shield = new();
     public ChatSettings Chat = new();
     public StreamSettings Stream = new();

@@ -69,20 +69,25 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         return (to - from) * length / (SecondsAt(to) - SecondsAt(from));
     }
 
-    /// <summary>What his feet and his hand did there.</summary>
+    /// <summary>What his feet and his hand did there. Two metres are a tenth of a second in a hairpin, so the pedals are worked out between two steps.</summary>
     public (byte Throttle, byte Brake, sbyte Gear) PedalsAt(float place)
     {
-        var step = Math.Clamp((int)MathF.Round(place * Steps), 0, Steps);
-        return (throttle[step], brake[step], gear[step]);
+        var at = Math.Clamp(place, 0, 1) * Steps;
+        var step = Math.Min((int)at, Steps - 1);
+        return (Between(throttle), Between(brake), gear[(int)MathF.Round(at)]);
+
+        byte Between(byte[] pedal) => (byte)MathF.Round(pedal[step] + ((at - step) * (pedal[step + 1] - pedal[step])));
     }
 
     /// <summary>A lap of the driver himself. Null when a piece of it is missing.</summary>
     /// <param name="samples">From the last one before the line to the first one behind the next line, see <see cref="TrackModel.TryLap"/>.</param>
     /// <param name="time">As the game counts it.</param>
-    internal static TargetLap? From(ReadOnlySpan<TraceSample> samples, float length, float time)
+    /// <param name="marks">What else was true, at every step.</param>
+    internal static TargetLap? From(ReadOnlySpan<TraceSample> samples, float length, float time, DateOnly? build, out TraceMarks[] marks)
     {
         var steps = StepsFor(length);
         var (seconds, speed, throttle, brake, gear) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
+        marks = new TraceMarks[steps + 1];
         var (next, began) = (0, double.NaN);
         sbyte engaged = 1;
         // In steps from the line. The place of a car wobbles a little: it waits instead of going back.
@@ -100,7 +105,7 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
                 var share = (float)((next - reached) / (place - reached));
                 var at = from.Time + ((to.Time - from.Time) * share);
                 if (next == 0) began = at;
-                (seconds[next], speed[next], gear[next]) = ((float)(at - began), from.Speed + ((to.Speed - from.Speed) * share), engaged);
+                (seconds[next], speed[next], gear[next], marks[next]) = ((float)(at - began), from.Speed + ((to.Speed - from.Speed) * share), engaged, to.Marks);
                 (throttle[next], brake[next]) = (PedalTrace.Share(from.Throttle + ((to.Throttle - from.Throttle) * share)), PedalTrace.Share(from.Brake + ((to.Brake - from.Brake) * share)));
             }
             reached = Math.Max(reached, place);
@@ -110,6 +115,6 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         var stretch = time / seconds[^1];
         for (var i = 0; i < seconds.Length; i++) seconds[i] *= stretch;
         seconds[^1] = time;
-        return new TargetLap(length, seconds, throttle, brake, gear) { Speed = speed };
+        return new TargetLap(length, seconds, throttle, brake, gear) { Speed = speed, Build = build };
     }
 }
