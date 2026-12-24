@@ -33,6 +33,10 @@ public sealed class QuietTests
         Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { SinceUserActed = 1 }, new ShieldSettings(), otherMonitor: true));
 
     [Fact]
+    public void What_a_button_of_the_driver_has_started_is_left_alone_even_when_nobody_may_come() =>
+        Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { AskedFor = true }, new ShieldSettings { BlockAll = true }, otherMonitor: true));
+
+    [Fact]
     public void Allowed_programs_may_come_to_the_front_until_nobody_may()
     {
         var settings = new ShieldSettings { AllowedApps = [new AllowedApp { Name = "Updater", Process = "updater" }] };

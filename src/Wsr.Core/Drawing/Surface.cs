@@ -87,7 +87,8 @@ public sealed unsafe class Surface : IDisposable
         }
         Fill(Box.FromEdges(box.X, box.Y + corner, box.Right, box.Bottom - corner), color);
         Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + corner), color);
-        Fill(Box.FromEdges(box.X + corner, box.Bottom - corner, box.Right - corner, box.Bottom), color);
+        // Half circles at both ends of an odd height share its middle row, and the piece above has painted it.
+        Fill(Box.FromEdges(box.X + corner, Math.Max(box.Y + corner, box.Bottom - corner), box.Right - corner, box.Bottom), color);
         var source = Premultiply(color);
         for (var y = 0; y < corner; y++)
         {
@@ -133,18 +134,9 @@ public sealed unsafe class Surface : IDisposable
         var area = Box.FromEdges((int)MathF.Floor(Math.Min(x0, x1) - half - 1), (int)MathF.Floor(Math.Min(y0, y1) - half - 1),
             (int)MathF.Ceiling(Math.Max(x0, x1) + half + 1), (int)MathF.Ceiling(Math.Max(y0, y1) + half + 1)).Intersect(_clip);
         var source = Premultiply(color);
-        // A long slanted line has a large box that is nearly empty: in every row only the pixels beside it are looked at.
-        var (dx, dy) = (x1 - x0, y1 - y0);
-        var reach = (half + 1) * MathF.Sqrt((dx * dx) + (dy * dy)) / MathF.Abs(dy);
         for (var y = area.Y; y < area.Bottom; y++)
         {
-            var (from, to) = (area.X, area.Right);
-            if (MathF.Abs(dy) > 0.01f)
-            {
-                var middle = x0 + ((y + 0.5f - y0) * dx / dy);
-                (from, to) = ((int)Math.Max(from, middle - reach - 1), (int)Math.Min(to, middle + reach + 1));
-            }
-            for (var x = from; x < to; x++)
+            for (var x = area.X; x < area.Right; x++)
             {
                 var coverage = Coverage(half + 0.5f - Distance(x + 0.5f, y + 0.5f, x0, y0, x1, y1));
                 if (coverage != 0) Plot(x, y, source, coverage);
