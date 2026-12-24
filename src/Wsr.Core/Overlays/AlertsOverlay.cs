@@ -152,7 +152,9 @@ public sealed class AlertsOverlay : Overlay
             case "blue": return (flags & TrackFlags.Blue) != 0 && !(race.Session.TimeGone < 30);
             case "last-lap": return race.Session.IsRace && (isOn || race.Finish.LastLap) && !race.Laps[race.Me].Finished;
             // In qualifying nobody takes more than he needs.
-            default: return race.Session.Kind != SessionKind.Qualifying && Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0) && !race.Pits[race.Me].InLane;
+            default:
+                return race.Session.Kind != SessionKind.Qualifying && !race.Pits[race.Me].InLane
+                    && Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0);
         }
     }
 

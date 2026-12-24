@@ -47,7 +47,8 @@ public sealed class CockpitPictureTests
         {
             var list = stage.Draw(new NowOverlay(), 15, narrow);
             foreach (var cut in CockpitStage.CutOff(list))
-                if (list.Commands.ToArray().Any(command => command.Kind == DrawKind.Text && command.Box.Bottom < list.Height / 2 && list.TextOf(command).SequenceEqual(cut))) missing.Add($"{title}: {cut}");
+                if (list.Commands.ToArray().Any(command => command.Kind == DrawKind.Text && command.Box.Bottom < list.Height / 2 && list.TextOf(command).SequenceEqual(cut)))
+                    missing.Add($"{title}: {cut}");
         }
         Assert.Equal([], missing);
     }
@@ -57,10 +58,12 @@ public sealed class CockpitPictureTests
     {
         foreach (var (title, overlay, stage, settings) in All())
             foreach (var size in (float[])[11, 15, 22.5f, 30])
-                Assert.True(CockpitStage.Covered(stage.Draw(overlay, size, settings)) is [], $"{title} at {size}: {string.Join(", ", CockpitStage.Covered(stage.Draw(overlay, size, settings)))}");
+                NothingIn(stage.Draw(overlay, size, settings), $"{title} at {size}");
         foreach (var (title, stage) in CockpitStage.Moments())
             foreach (var width in (string[])["70", "150"])
-                Assert.True(CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })) is [], $"{title}, {width}% wide: {string.Join(", ", CockpitStage.Covered(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } })))}");
+                NothingIn(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } }), $"{title}, {width}% wide");
+
+        static void NothingIn(DisplayList list, string title) => Assert.True(CockpitStage.Covered(list) is [], $"{title}: {string.Join(", ", CockpitStage.Covered(list))}");
     }
 
     [Fact]
@@ -179,7 +182,8 @@ public sealed class CockpitPictureTests
     [Fact]
     public void A_long_sentence_gets_the_lower_line_as_long_as_it_stands_there()
     {
-        var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None).Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LastLap, 41, 41, -1)));
+        var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None));
+        stage.Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LastLap, 41, 41, -1));
         Assert.Equal("Box this lap. Four new tyres and about sixty litres. | HOLD | 35 s / 53 s | TAP | say again",
             CockpitStage.TextsOf(stage.Says("Box this lap. Four new tyres and about sixty litres.", tap: "say again").Draw(panel)));
         Assert.Equal("Hold this pace. Thirty-five seconds to the car ahead and | fifty-three to the one behind. | TAP | say again",
@@ -284,7 +288,8 @@ public sealed class CockpitPictureTests
     public void The_plan_stays_with_the_driver()
     {
         Assert.Equal(Audience.DriverOnly, new NowOverlay().Spec.Audience);
-        Assert.All((Overlay[])[new AlertsOverlay(), new DeltaOverlay(), new RadarOverlay(), new InputsOverlay(), new WindOverlay(), new RpmOverlay()], overlay => Assert.Equal(Audience.Everybody, overlay.Spec.Audience));
+        Overlay[] others = [new AlertsOverlay(), new DeltaOverlay(), new RadarOverlay(), new InputsOverlay(), new WindOverlay(), new RpmOverlay()];
+        Assert.All(others, overlay => Assert.Equal(Audience.Everybody, overlay.Spec.Audience));
     }
 
     [Fact]
