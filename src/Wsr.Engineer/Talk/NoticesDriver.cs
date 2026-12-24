@@ -1,3 +1,4 @@
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -24,10 +25,18 @@ internal sealed class OrderNotice() : Notice("orders")
         var due = race.Orders.Due;
         for (var i = 0; i < due.Count; i++) _due.Enqueue(due[i]);
         if (Waits is not null || !_due.TryDequeue(out var order)) return;
-        var car = order.Side switch { Side.Ahead => Neighbour(race, -1), Side.Behind => Neighbour(race, 1), Side.Leader => race.Standings.Mine is { Rows: [var leader, ..] } ? leader.Car : -1, _ => -1 };
+        var (ahead, behind) = (Neighbour(race, -1), Neighbour(race, 1));
+        var car = order.Side switch { Side.Ahead => ahead, Side.Behind => behind, Side.Leader => race.Standings.Mine is { Rows: [var leader, ..] } ? leader.Car : -1, _ => -1 };
+        var about = new CallSubject(car, Event: new RaceEvent { Number = race.Events.LastNumber });
+        if (order.When == OrderWhen.RivalPits)
+        {
+            // "When he pits": whoever of the two came in first.
+            if (order.Side == Side.Unsaid) car = ahead >= 0 && race.Pits[ahead].InLane ? ahead : behind;
+            if (car >= 0) about = Pitted(race, car, about.Event);
+        }
         // Drinking and a turn have their moment, a gap or the fuel has some time.
         var lasts = order.When is OrderWhen.CanDrink or OrderWhen.AtTurn ? 4 : 45;
-        Want(race, CallFor(order), lasts, new CallSubject(car, Event: new RaceEvent { Number = race.Events.LastNumber }, Order: order), orElse: "order.due", urgency: 1);
+        Want(race, CallFor(order), lasts, about with { Order = order }, orElse: "order.due", urgency: 1);
     }
 
     private static string CallFor(Order order) => order.When switch
@@ -40,33 +49,43 @@ internal sealed class OrderNotice() : Notice("orders")
     };
 }
 
-/// <summary>What the driver has done well: his own best laps, and a long run without a mistake.</summary>
+/// <summary>What the driver has done well: his own best laps, and a long run without a mistake. In qualifying his place and his time, when the fast laps are over.</summary>
 internal sealed class PraiseNotice() : Notice("praise")
 {
     private const int CleanLaps = 10;
-    private int _clean;
-    private bool _flying;
+    /// <summary>The first laps on a track are always the best so far; and in a race every lap is a little faster while the tank gets empty.</summary>
+    private const int FirstLaps = 2, LapsBetween = 5;
+    /// <summary>Seconds. In qualifying he waits until the driver slows down, comes in or gets out.</summary>
+    private const double Fresh = 100, UntilHeSlows = 1500;
+    private int _clean, _praised;
+    private bool _flying, _racing;
 
-    /// <summary>In qualifying the lap time is what he wants to hear; in a race he has other things to think of.</summary>
-    public override TalkLevel From(int urgency) => _flying ? TalkLevel.Normal : TalkLevel.Talkative;
+    public override TalkLevel From(int urgency) => _racing ? TalkLevel.Talkative : TalkLevel.Normal;
     public override bool Counts => !_flying;
+    public override bool InGarage => _flying;
 
-    public override void Reset() => (_clean, _flying) = (0, false);
+    public override void Reset() => (_clean, _praised, _flying, _racing) = (0, -LapsBetween, false, false);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Car != race.Me || race.Me < 0) return;
-        _flying = race.Session.Kind == SessionKind.Qualifying;
+        (_flying, _racing) = (race.Session.Kind == SessionKind.Qualifying, race.Session.IsRace);
         switch (happened.Kind)
         {
-            case RaceEventKind.PersonalBest: Want(race, "lap.best", 100, new(-1, Event: happened)); break;
-            case RaceEventKind.ClassBest: Want(race, "lap.class-best", 100, new(-1, Event: happened)); break;
+            case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
+            case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween): Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
+            case RaceEventKind.ClassBest: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
                 _clean = last.IsClean ? _clean + 1 : 0;
                 if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
                 if (_clean == CleanLaps) _clean = 0;
                 break;
         }
+    }
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        if (remark.Fate == Fate.Said) _praised = LapOf(race);
     }
 }
 
@@ -125,10 +144,12 @@ internal sealed class GarageNotice() : Notice("notes")
     private const int EnoughLaps = 10;
     private const double Settled = 8;
     private double _outSince;
-    private bool _played, _asked, _needs, _looked;
+    private bool _played, _asked, _looked;
 
     /// <summary>Set by the director when it has read the files.</summary>
     public VoiceNote? Note { get; set; }
+    /// <summary>What would help the plan for the race most.</summary>
+    public Need? Missing { get; private set; }
     public bool CanKeep { get; set; }
 
     public override bool InGarage => true;
@@ -136,7 +157,7 @@ internal sealed class GarageNotice() : Notice("notes")
     public override bool AnyWords => false;
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
 
-    public override void Reset() => (_outSince, _played, _asked, _needs, _looked) = (double.NaN, false, false, false, false);
+    public override void Reset() => (_outSince, _played, _asked, _looked, Missing) = (double.NaN, false, false, false, null);
 
     public override void Look(RaceState race)
     {
@@ -157,10 +178,11 @@ internal sealed class GarageNotice() : Notice("notes")
         if (double.IsNaN(_outSince)) _outSince = race.Now;
         if (race.Now - _outSince < Settled) return;
         if (!_asked && CanKeep && laps > (session.IsRace ? 0 : EnoughLaps) && (!session.IsRace || race.Laps[race.Me].Finished || session.Phase >= SessionPhase.Checkered)) Want(race, "note.ask", 120);
-        else if (!_needs && !_looked && session.Kind is SessionKind.Practice or SessionKind.Testing && laps < EnoughLaps)
+        else if (!_looked && session.Kind is SessionKind.Practice or SessionKind.Testing)
         {
             _looked = true;
-            Want(race, "need.first", 120);
+            Missing = Readiness.Of(race) is [{ IsOpen: true } first, ..] ? first : null;
+            if (Missing is not null) Want(race, "need.first", 120);
         }
     }
 
@@ -168,43 +190,55 @@ internal sealed class GarageNotice() : Notice("notes")
     {
         _played |= remark.Call == "note.play";
         _asked |= remark.Call == "note.ask";
-        _needs |= remark.Call == "need.first";
     }
 }
 
 /// <summary>
 /// The settings for the next stop: put on the card one lap before, and said once, because nothing is set until the driver has pressed.
-/// Where the game takes no such orders he hears the numbers.
+/// Then he hears whether the game has taken it. Where the game takes no such orders he hears the numbers.
 /// </summary>
 internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts) : Notice("stops")
 {
     private const float WorthChanging = 2;
     private PitOrder? _order;
-    private int _toldFor;
+    private PitDeskState _state;
+    /// <summary>For which stop he has said it, and for which one the driver has said no. By the stops before it.</summary>
+    private int _toldFor, _refusedFor;
 
     public override double Every => 1;
     public override bool Counts => false;
     public override bool AnyWords => false;
     public override bool MayBeSilenced(Remark remark) => false;
 
-    public override void Reset() => (_order, _toldFor) = (null, -1);
+    public override void Reset() => (_order, _state, _toldFor, _refusedFor) = (null, PitDeskState.Nothing, -1, -1);
+
+    /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
+    public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
 
     public override void Look(RaceState race)
     {
+        if (pits.State != _state)
+        {
+            _state = pits.State;
+            if (_state == PitDeskState.Set) Want(race, "pit.set", 15, urgency: 1);
+            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 30, urgency: 1);
+        }
+        if (Waits is { Call: "pit.set" or "pit.failed" }) return;
         if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
         {
             Drop();
             _order = null;
             return;
         }
-        var isNews = _toldFor != race.Pits[race.Me].Stops.Length;
+        var stop = race.Pits[race.Me].Stops.Length;
+        var isNews = _toldFor != stop;
         if (!pits.Supported)
         {
             if (isNews) Want(race, "pit.tell", 100);
             return;
         }
         var order = OrderFor(race, next);
-        if (IsSet(race, order)) Drop();
+        if (IsSet(race, order) || _refusedFor == stop) Drop();
         else if (pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
         {
             _order = order;
@@ -236,5 +270,5 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             && (order.TyreIndex is not { } tyre || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
     }
 
-    protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].Stops.Length;
+    protected override void Over(RaceState race, Remark remark) => _toldFor = remark.Call is "pit.ask" or "pit.tell" ? race.Pits[race.Me].Stops.Length : _toldFor;
 }

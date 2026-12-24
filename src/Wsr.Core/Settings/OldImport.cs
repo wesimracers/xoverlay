@@ -74,7 +74,7 @@ public static class OldImport
     [
         ("relative_settings", "rows_ahead", 2, "relative", "ahead"), ("relative_settings", "rows_behind", 2, "relative", "behind"), ("relative_settings", "avg_laps", 5, "relative", "average-laps"),
         ("standings_settings", "rows_ahead", 3, "standings", "ahead"), ("standings_settings", "rows_behind", 3, "standings", "behind"), ("standings_settings", "top_per_class", 3, "standings", "top"),
-        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"),
+        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"), ("input_settings", "window_seconds", 12, "inputs", "seconds"),
     ];
 
     /// <summary>What starts anew here, with its old start values: whoever had changed it should know.</summary>
@@ -82,7 +82,6 @@ public static class OldImport
     [
         ("alert_settings", "the order of the alerts", [("priority_alert", 1), ("priority_yellow", 2), ("priority_dirty", 3), ("priority_blue", 4)]),
         ("tyre_settings", "the tyre temperatures", [("cold_temp", 60), ("warm_temp", 75), ("ideal_high", 95), ("hot_temp", 105)]),
-        ("input_settings", "the length of the input trace", [("window_seconds", 12)]),
     ];
 
     /// <summary>Allowed as long as the driver had not made a list of his own: name and program.</summary>
@@ -182,7 +181,7 @@ public static class OldImport
             var scale = (screen ?? screens[0]).Scale;
             (settings.Width, settings.Height) = ((int)(width * scale), (int)(height * scale));
         }
-        if (IsStartPlace(x, y, width, known, screens.FirstOrDefault(monitor => monitor.Primary) ?? screens[0])) return null;
+        if (IsStartPlace(x, y, width, height, known, screens.FirstOrDefault(monitor => monitor.Primary) ?? screens[0])) return null;
         if (screen is null) return false;
         var area = screen.Area;
         var place = new Box(area.X + (int)((x - area.X) * screen.Scale), area.Y + (int)((y - area.Y) * screen.Scale), (int)(width * screen.Scale), (int)(seen * screen.Scale));
@@ -197,10 +196,10 @@ public static class OldImport
     /// The old app moved windows too: its first start pushed all of them into the screen, and Relative and Standings grew to
     /// the left when their columns needed it. Such a place is no choice of the driver.
     /// </summary>
-    private static bool IsStartPlace(double x, double y, double width, OldWindow known, Screen main)
+    private static bool IsStartPlace(double x, double y, double width, double height, OldWindow known, Screen main)
     {
         var left = Math.Clamp(known.X, 0, Math.Max(0, (main.Work.Width / main.Scale) - known.Width));
-        var top = Math.Clamp(known.Y, 0, Math.Max(0, (main.Work.Height / main.Scale) - known.Height));
+        var top = Math.Clamp(known.Y, 0, Math.Max(0, (main.Work.Height / main.Scale) - height));
         return Math.Abs(y - top) <= 1 && (Math.Abs(x - left) <= 1 || Math.Abs(x - Math.Max(0, left + known.Width - width)) <= 1);
     }
 

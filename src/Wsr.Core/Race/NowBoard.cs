@@ -15,7 +15,7 @@ public enum NowKind : byte
     PitLane,
     /// <summary>The plan says so, or the tank does not last another lap. Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
     BoxThisLap,
-    /// <summary>Cars that the player meets. Count = how many together, Value = how many classes among them.</summary>
+    /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
     SlowerAhead,
     /// <summary>Place = where the stretch begins, Value = lap fraction where it ends, Count = cars that felt it. Seconds 0 = in it.</summary>
@@ -50,16 +50,21 @@ public readonly record struct NowTopic(NowKind Kind, int Car, int Count, float S
 /// </summary>
 public sealed class NowBoard(RaceState race) : RaceModule(race)
 {
-    /// <summary>Seconds. A topic stays Shortest; a fight changes its number less often than others, because it can last for an hour.</summary>
-    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, GapEvery = 2, ShowChange = 8, ShowNotYours = 10, DuelFrom = 8, DuelBreak = 2;
-    /// <summary>Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an accident.</summary>
-    private const float FasterFrom = 12, SlowerFrom = 8, SlipperyFrom = 20, BoxFrom = 40, LastCall = 6;
+    /// <summary>Seconds. A topic stays Shortest, and its numbers change once in NumbersEvery.</summary>
+    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, ShowChange = 8;
+    /// <summary>
+    /// Seconds. A duel is one from DuelFrom on and ends after DuelBreak. Two cars can drive behind each other for an hour, and the
+    /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
+    /// </summary>
+    private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180;
+    /// <summary>Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an accident, and slower cars nearer than InSight he sees himself.</summary>
+    private const float FasterFrom = 12, SlowerFrom = 8, InSight = 3, SlipperyFrom = 20, BoxFrom = 40, LastCall = 6;
     /// <summary>What is on the panel stays until the number is this much past its limit, or it would come and go.</summary>
     private const float Play = 2;
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f, WorthChanging = 0.3f;
-    private double _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _notYoursUntil;
+    private double _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _toldUntil;
     private long _seen;
-    private int _duel = -1, _quickerSince = -1;
+    private int _duel = -1, _told = -1, _quickerSince = -1;
     private Place _quicker;
     private float _standFor = float.NaN;
     private (int Place, int Leader, double At) _beforeStop, _beforeYellow, _before;
@@ -71,8 +76,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Topic = NowTopic.None;
-        (Since, _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _notYoursUntil) = (0, 0, 0, 0, 0, 0, 0);
-        (_seen, _duel, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, default, float.NaN);
+        (Since, _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _toldUntil) = (0, 0, 0, 0, 0, 0, 0);
+        (_seen, _duel, _told, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, -1, default, float.NaN);
         _beforeStop = _beforeYellow = _before = default;
     }
 
@@ -103,7 +108,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         }
         if (IsSame(wanted, Topic))
         {
-            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _numbersAt < (wanted.Kind == NowKind.Fight ? GapEvery : NumbersEvery))) return;
+            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _numbersAt < NumbersEvery)) return;
             (Topic, _numbersAt) = (wanted, Race.Now);
             return;
         }
@@ -192,15 +197,17 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private bool IsSlower(out NowTopic topic)
     {
         topic = NowTopic.None;
-        var isOn = Topic.Kind == NowKind.SlowerAhead;
         foreach (ref readonly var item in Race.Traffic.SlowerAhead)
-            if (item.MeetsIn <= SlowerFrom + (isOn ? Play : 0) && (isOn || item.GroupSize > 1 || item.MeetsCorner > 0)) return Meets(NowKind.SlowerAhead, item, out topic);
+        {
+            var isOn = Topic.Kind == NowKind.SlowerAhead && Topic.Car == item.Car;
+            if (isOn ? item.MeetsIn <= SlowerFrom + Play : item.MeetsIn is >= InSight and <= SlowerFrom && (item.GroupSize > 1 || Race.Track.CornerAt(item.MeetsAt) is not null)) return Meets(NowKind.SlowerAhead, item, out topic);
+        }
         return false;
     }
 
     private bool Meets(NowKind kind, in TrafficItem item, out NowTopic topic)
     {
-        topic = NowTopic.None with { Kind = kind, Car = item.Car, Count = item.GroupSize, Seconds = MathF.Round(item.MeetsIn), Place = item.PlaceSure ? Race.Track.PlaceAt(item.MeetsAt) : default, Value = 1, Trust = Trust.Estimated };
+        topic = NowTopic.None with { Kind = kind, Car = item.Car, Count = item.GroupSize, Seconds = MathF.Round(item.MeetsIn), Place = item.PlaceSure ? Race.Track.PlaceAt(item.MeetsAt) : default, Value = item.Mixed ? 2 : 1, Trust = Trust.Estimated };
         return true;
     }
 
@@ -221,12 +228,12 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
 
     // ---- who is close ----
 
-    /// <summary>A car of the own class within a second for eight seconds. One that was there stays the one until it is clearly gone.</summary>
+    /// <summary>A car of the own class within a second for eight seconds, not in the crowd of the first lap. One that was there stays the one until it is clearly gone.</summary>
     private void WatchDuel(int me)
     {
-        var car = Race.Session is { IsRace: true, Phase: SessionPhase.Racing, Neutralised: false } && !Race.Pits[me].InLane ? Closest() : -1;
+        var car = Race.Session is { IsRace: true, Phase: SessionPhase.Racing, Neutralised: false } && Frame.PlayerCar.LapsCompleted > 0 && !Race.Pits[me].InLane ? Closest() : -1;
         if (car >= 0) _duelSeen = Race.Now;
-        if (car != _duel && (car >= 0 || Race.Now - _duelSeen >= DuelBreak)) (_duel, _duelSince, _notYoursUntil, _quickerSince) = (car, Race.Now, 0, -1);
+        if (car != _duel && (car >= 0 || Race.Now - _duelSeen >= DuelBreak)) (_duel, _duelSince, _quickerSince) = (car, Race.Now, -1);
     }
 
     private int Closest()
@@ -255,17 +262,22 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         if (threat >= 0.1f || (float.IsNaN(threat) && row.LapsApart == 0 && place > 0 && Math.Abs(place - Frame.PlayerCar.ClassPosition) == 1))
         {
             topic = topic with { Place = Quicker(_duel) };
-            return true;
+            if (IsNews(_duel, ShowFight)) return true;
         }
         if (threat < 0.05f && row.LapsApart != 0)
         {
-            // Once he knows it, it is no news any more.
-            if (_notYoursUntil == 0 && !Race.Track.Busy) _notYoursUntil = Race.Now + ShowNotYours;
             topic = topic with { Kind = NowKind.NotYourRace };
-            if (Race.Now < _notYoursUntil) return true;
+            if (IsNews(_duel, ShowNotYours)) return true;
         }
         topic = NowTopic.None;
         return false;
+    }
+
+    /// <summary>The time for telling runs from the moment at which he can read it.</summary>
+    private bool IsNews(int car, double seconds)
+    {
+        if ((car != _told || Race.Now - _toldUntil > SameDuel) && !Race.Track.Busy) (_told, _toldUntil) = (car, Race.Now + seconds);
+        return car == _told && Race.Now < _toldUntil;
     }
 
     /// <summary>The twentieth of the lap where he beats the other by most on their last laps. Looked at once per lap.</summary>
@@ -302,10 +314,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
                 case RaceEventKind.PenaltyGiven when mine: _standFor = news.Value > 0 ? news.Value : float.NaN; break;
                 case RaceEventKind.PitEntered when mine: _beforeStop = Order(news.SessionTime); break;
                 case RaceEventKind.CautionStarted: _beforeYellow = Order(news.SessionTime); break;
-                case RaceEventKind.PitExited when mine: Tell(ref _beforeStop); break;
                 case RaceEventKind.CautionEnded: Tell(ref _beforeYellow); break;
             }
         }
+        // The news that he has left the pits comes a second late: another topic would have taken the panel by then.
+        if (_beforeStop.Place > 0 && me >= 0 && !Race.Pits[me].InLane) Tell(ref _beforeStop);
 
         (int, int, double) Order(double at) => me < 0 || !Race.Session.IsRace ? default : (Frame.PlayerCar.ClassPosition, Race.Standings.Mine is { Rows: [var leader, ..] } && leader.Car != me ? leader.Car : -1, at);
 
@@ -329,7 +342,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var tyres = Race.Weather.Crossover;
-        if (tyres.Better == TyreKind.Unknown || tyres.Better == Race.Tyres.Kind(me) || !(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging))) return false;
+        // For some laps after a change nobody believes the game what the car is on; whoever has just taken these tyres knows better.
+        if (tyres.Better == TyreKind.Unknown || tyres.Better == Race.Tyres.Kind(me) || tyres.Better == TyreMark.KindOf(Frame.PlayerCar.Tyre) || !(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging))) return false;
         topic = topic with { Kind = NowKind.OtherTyres, Count = tyres.Cars, Value = MathF.Round(tyres.Gain, 1), Before = (float)tyres.Better, Trust = tyres.Trust };
         return true;
     }

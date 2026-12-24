@@ -36,7 +36,7 @@ internal sealed class TrafficNotice() : Notice("traffic")
             }
         if (_place || Waits is not null || race.Now < _nextPlace) return;
         _nextPlace = race.Now + LookForPlace;
-        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(Cheapest(race)) is var place && HasName(place)) Want(race, "traffic.cheapest", 600, new(-1, place));
+        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(Cheapest(race)) is var place && HasName(place)) Want(race, "traffic.cheapest", AsLongAsTrue, new(-1, place));
     }
 
     /// <summary>Of the next faster class: it comes by most often.</summary>
@@ -120,12 +120,12 @@ internal sealed class TrapNotice() : Notice("traps")
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
         if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;
-        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), tries: true);
+        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && HasName(race.Track.PlaceAt(spot.Fraction))) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), urgency: 3, tries: true);
         else if (early)
             foreach (ref readonly var trap in race.Field.Traps)
             {
                 if (!IsNew(trap.Fraction) || !HasName(race.Track.PlaceAt(trap.Fraction)) || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
-                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), tries: true);
+                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), urgency: 3, tries: true);
                 return;
             }
     }
@@ -160,7 +160,7 @@ internal sealed class SunNotice() : Notice("low-sun")
         for (var i = 0; i < next.Count && !_told && IsRacing(race); i++)
             if (next[i].Kind == NextKind.LowSun && next[i].FirstLap - LapOf(race) <= LapsBefore)
             {
-                Want(race, "sun.low", 400);
+                Want(race, "sun.low", AsLongAsTrue);
                 return;
             }
         Drop();
@@ -199,13 +199,13 @@ internal sealed class TyreNotice() : Notice("tyres")
         var laps = stops is [var next, ..] ? next.Lap - lap + 1 : race.Finish.LapsToGo;
         if (isReal && other.Trust == Trust.Measured && other.Gain * laps > WorthTelling)
         {
-            if (_switch != other.Better) Want(race, "tyres.switch", 150, forecast: new(400, Low: (float)other.Better));
+            if (_switch != other.Better) Want(race, "tyres.switch", AsLongAsTrue, forecast: new(400, Low: (float)other.Better));
         }
         else if (isReal && other.Cars > 0)
         {
-            if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", 150);
+            if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
-        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", 150);
+        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" }) Drop();
     }
 

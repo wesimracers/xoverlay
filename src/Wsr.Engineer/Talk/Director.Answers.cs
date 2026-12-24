@@ -197,7 +197,11 @@ public sealed partial class Director
     /// <summary>A proposal, his own voice that is being played, or the order he gave last.</summary>
     private bool Refuse(RaceState race)
     {
-        if (_pits.State == PitDeskState.Waiting) _pits.Dismiss();
+        if (_pits.State == PitDeskState.Waiting)
+        {
+            _pits.Dismiss();
+            _card.Refuse(race);
+        }
         else if (_call?.Note is { } note)
         {
             Stop("the driver has deleted it");

@@ -93,7 +93,7 @@ internal sealed class StopNotice() : Notice("stops")
             else if (letter != '\0') Want(race, "plan.letter", 120, urgency: 2);
         }
         else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
-        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", 150);
+        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
         else if (isNew && race.Now - _planSince > 20 && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
     }
