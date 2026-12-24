@@ -60,7 +60,7 @@ public sealed class ChatDiscordTests : IDisposable
         var (chat, run) = Start("11");
         Assert.Contains("\"intents\":33280", await line.Sent());
         Ready(line);
-        line.Arrive(Message(2, "1", "11", "hello <@5> in <#12> <a:clap:123> **now** ~5 __laps__ ~~six~~ ||he wins||", ""","mentions":[{"id":"5","username":"jo","global_name":"Jo"}]"""));
+        line.Arrive(Message(2, "1", "11", "<3 <@5> in <#12> <a:clap:123> **now** ~5 __laps__ ~~six~~ ||he wins||", ""","mentions":[{"id":"5","username":"jo","global_name":"Jo"}]"""));
         line.Arrive(Message(3, "2", "12", "not chosen"));
         _web.On(Api + "channels/70", 200, """{"id":"70","type":11,"name":"Stint 3","parent_id":"11"}""").On(Api + "channels/71", 200, """{"id":"71","type":11,"name":"Other","parent_id":"12"}""");
         line.Arrive(Message(4, "3", "70", "in a thread"));
@@ -70,7 +70,7 @@ public sealed class ChatDiscordTests : IDisposable
         line.Arrive("""{"op":0,"t":"MESSAGE_DELETE_BULK","s":8,"d":{"ids":["1","2"],"channel_id":"11"}}""");
         await _time.Until(() => _to.All.Contains("remove 2"));
 
-        Assert.Equal(["Jo the Fast: hello @Jo in #garage :clap: now ~5 laps six (spoiler)", "Jo the Fast: in a thread", "Jo the Fast: (picture)", "change 3 corrected", "remove 1", "remove 2"], _to.All);
+        Assert.Equal(["Jo the Fast: <3 @Jo in #garage :clap: now ~5 laps six (spoiler)", "Jo the Fast: in a thread", "Jo the Fast: (picture)", "change 3 corrected", "remove 1", "remove 2"], _to.All);
         Assert.Equal(("#racing", "#Stint 3"), (_to.Messages.First().Room, _to.Messages.Last().Room));
         Assert.Equal([("#garage", false), ("#racing", true)], _to.Places.Select(place => (place.Name, place.Read)));
         Assert.Contains("client_id=77&scope=bot&permissions=274877975552", chat.Invitation);

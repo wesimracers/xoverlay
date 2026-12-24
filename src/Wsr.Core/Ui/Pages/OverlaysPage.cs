@@ -154,11 +154,9 @@ public sealed class OverlaysPage : Page
         List<(string, string)> names = [("", "Normal layout"), .. settings.Layouts.Select(known => (known.Name, known.Name))];
         if (ui.ChoiceAt(new Box(line.X, line.Y, line.Width - (layout is null ? 0 : ui.Px(40)), ui.Px(32)), "layout", ref name, names)) (_layout, _editsRule) = (name, _editsRule && name.Length > 0);
         if (layout is not null && ui.IconAt(new Box(line.Right - ui.Px(32), line.Y, ui.Px(32), ui.Px(32)), "When this layout comes by itself", Shapes.Gear, _editsRule ? UiTheme.Accent : null)) _editsRule = !_editsRule;
-        if (settings.FixedLayout.Length == 0) return;
+        if (!settings.Layouts.Exists(known => known.Name == settings.FixedLayout)) return;
         ui.Paragraph($"{settings.FixedLayout} was switched on by hand and stays.", UiTheme.Soft, ui.Small);
-        var link = ui.Take(ui.Px(32));
-        ui.LinkAt(link.X, link.Y, link.Height, "Let the app choose again", out var release);
-        if (!release) return;
+        if (!ui.Link("Let the app choose again")) return;
         settings.FixedLayout = "";
         app.Save();
     }
