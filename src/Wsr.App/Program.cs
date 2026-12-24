@@ -76,7 +76,7 @@ internal static class Program
         var folders = Folders.Open(OwnFolder, Version);
         if (folders.Left.Length > 0) Task.Run(() => Leave(folders.Left));
         int result;
-        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1)))
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
         {
             result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
             Crash.End();
