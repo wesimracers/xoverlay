@@ -7,7 +7,7 @@ return args switch
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
     ["pages", var folder, .. var more] => PageSheet.Run(folder, Option(more, "only", ""), Option(more, "size", "1180x820,860x560"), Option(more, "scale", "1")),
     ["icon", var output] => IconSheet.Run(output),
-    ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", "")),
+    ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", ""), int.Parse(Option(more, "width", "1180"))),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
     ["chat", var folder] => ChatSheet.Run(folder),
@@ -30,7 +30,7 @@ static int Usage()
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
     Console.WriteLine("wsr-lab pages <folder for pictures> [only=home,look] [size=1180x820,860x560] [scale=1,1.5]");
     Console.WriteLine("wsr-lab icon <app.ico>");
-    Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [import=<config.json of InputForge>]");
+    Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [width=1180] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab chat <output folder>");
