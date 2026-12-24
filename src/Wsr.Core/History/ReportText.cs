@@ -6,7 +6,7 @@ using Wsr.Core.Race;
 namespace Wsr.Core.History;
 
 /// <summary>One text on the screen and where it stood in its overlay.</summary>
-public readonly record struct ShownText(string Overlay, Box Box, string Text)
+public sealed record ShownText(string Overlay, Box Box, string Text)
 {
     public static IEnumerable<ShownText> In(string overlay, DisplayList list)
     {

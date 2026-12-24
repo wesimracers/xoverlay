@@ -3,8 +3,6 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wsr.Core.Model;
-using Wsr.Core.Race;
-using Wsr.Core.Settings;
 
 namespace Wsr.Core.Recording;
 
@@ -90,38 +88,11 @@ internal static class RecordingFile
     }
 }
 
-/// <summary>What people put into the race state besides the frames of the game. A replay needs it to come to the same results.</summary>
-internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Orders, IReadOnlyList<RainPoint> Forecast)
-{
-    public static RaceInputs Of(RaceState race) => new(race.Settings, [.. race.Orders.Open], race.Weather.Forecast);
-
-    /// <summary>Compares without allocating: it runs with every frame.</summary>
-    public bool Are(RaceState race)
-    {
-        var open = race.Orders.Open;
-        if (!ReferenceEquals(Settings, race.Settings) || !ReferenceEquals(Forecast, race.Weather.Forecast) || Orders.Count != open.Count) return false;
-        for (var i = 0; i < open.Count; i++)
-            if (!ReferenceEquals(Orders[i], open[i])) return false;
-        return true;
-    }
-
-    /// <param name="before">What was given to the race state last.</param>
-    public void GiveTo(RaceState race, RaceInputs? before)
-    {
-        race.Settings = Settings;
-        if (before is null ? Forecast.Count > 0 : !Forecast.SequenceEqual(before.Forecast)) race.Weather.Take(Forecast);
-        foreach (var gone in race.Orders.Open.Except(Orders).ToList()) race.Orders.Remove(gone);
-        foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.Add(added);
-    }
-}
-
 /// <summary>A document from the knowledge store that the race state had at hand, as it was.</summary>
 internal sealed record LearnedText(string Topic, Sim Sim, string Track, string Car, JsonElement Document);
 
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, UseStringEnumConverter = true, IncludeFields = true)]
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(RecordingAbout))]
 [JsonSerializable(typeof(RaceInfo))]
-[JsonSerializable(typeof(RaceInputs))]
 [JsonSerializable(typeof(LearnedText))]
-[JsonSerializable(typeof(List<RaceEvent>))]
 internal sealed partial class RecordingJson : JsonSerializerContext;

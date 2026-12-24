@@ -23,7 +23,9 @@ public sealed record RecorderStatus(string File, long Bytes, string Problem)
 /// </summary>
 public sealed class Recorder(string folder, IWorker worker) : IDisposable
 {
-    private const double BlackBoxSeconds = 120, LeastDriven = 60;
+    private const double BlackBoxSeconds = 120;
+    /// <summary>Seconds in the car that make a session worth keeping.</summary>
+    internal const double LeastDriven = 60;
     /// <summary>When the worker is busy that long (half a minute), new frames are left out.</summary>
     private const int MostPieces = 6;
     private const long LeastFree = 1L << 30;
@@ -52,9 +54,10 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     private bool _marked, _askedFor, _failed;
     private FileStream? _file;
     private long _mostBytes = long.MaxValue;
+    private volatile RecorderStatus _status = RecorderStatus.Idle;
 
     public string Folder => folder;
-    public RecorderStatus Status { get; private set; } = RecorderStatus.Idle;
+    public RecorderStatus Status => _status;
     /// <summary>Name of the recording of the session that ended last, empty when none was kept. Only for jobs on the worker.</summary>
     internal string LastFile { get; private set; } = "";
 
@@ -75,7 +78,8 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     {
         if (_piece is { } full && full.Block.IsFullFor(frame)) HandOver();
         if ((_piece ??= NextPiece()) is not { } piece) return;
-        if (frame.SessionId != _running) (_running, _byHand) = (frame.SessionId, null);
+        // Every recording stands alone, so what counts already is written down once more.
+        if (frame.SessionId != _running) (_running, _byHand, _inputs) = (frame.SessionId, null, null);
         if (piece.Block.Frames == 0) (piece.First, piece.At, piece.Sim) = (_number, DateTimeOffset.Now, frame.Sim);
         if (info.SessionId == frame.SessionId)
         {
@@ -89,7 +93,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
 
     private void Note(Piece piece, RaceInfo info) => piece.Texts.Add((PartKind.Info, _number, () => JsonSerializer.SerializeToUtf8Bytes(info, RecordingJson.Default.RaceInfo)));
 
-    private void Note(Piece piece, RaceInputs inputs) => piece.Texts.Add((PartKind.Inputs, _number, () => JsonSerializer.SerializeToUtf8Bytes(inputs, RecordingJson.Default.RaceInputs)));
+    private void Note(Piece piece, RaceInputs inputs) => piece.Texts.Add((PartKind.Inputs, _number, inputs.ToText));
 
     /// <summary>Takes in what the race state made of the frame.</summary>
     public void After(RaceState race)
@@ -187,7 +191,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
             if (block.SessionId != _session) BeginSession(piece);
             if (piece.Info is { } info) _name = RecordingFolder.NameFor(_startedAt, info, piece.Kind);
             foreach (var (kind, first, json) in piece.Texts) _parts.Add(RecordingFile.Text(kind, first, json()));
-            if (piece.Events.Count > 0) _parts.Add(RecordingFile.Text(PartKind.Events, piece.First, JsonSerializer.SerializeToUtf8Bytes(piece.Events, RecordingJson.Default.ListRaceEvent)));
+            if (piece.Events.Count > 0) _parts.Add(RecordingFile.Text(PartKind.Events, piece.First, EventText.From(piece.Events)));
             _numbers.Clear();
             block.Put(_numbers);
             _parts.Add(new Part(PartKind.Frames, piece.First, block.EndedAt, block.SessionTime, _numbers.Pack()));
@@ -208,7 +212,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
         Finish();
         (_session, _startedAt, _name, _driven) = (piece.Block.SessionId, piece.At, "", 0);
         _marked = _askedFor = _failed = false;
-        (LastFile, Status) = ("", RecorderStatus.Idle);
+        (LastFile, _status) = ("", RecorderStatus.Idle);
         var about = new RecordingAbout($"{typeof(Recorder).Assembly.GetName().Version?.ToString(3)}", piece.At, piece.Block.StartedAt, piece.Sim);
         _parts = [RecordingFile.Text(PartKind.About, piece.First, JsonSerializer.SerializeToUtf8Bytes(about, RecordingJson.Default.RecordingAbout))];
     }
@@ -240,7 +244,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
             _file!.Flush();
             const int aboutAMinute = 12;
             if (++_blocks % aboutAMinute == 0) CheckRoom(_file.Name);
-            if (_file is not null) Status = new RecorderStatus(Path.GetFileName(_file.Name), _file.Length, "");
+            if (_file is not null) _status = new RecorderStatus(Path.GetFileName(_file.Name), _file.Length, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -287,7 +291,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     {
         _failed = true;
         Finish();
-        Status = RecorderStatus.Idle with { Problem = problem };
+        _status = RecorderStatus.Idle with { Problem = problem };
     }
 
     /// <summary>Closes the file. A session in which nobody drove leaves none, unless the driver asked for it.</summary>
@@ -295,7 +299,7 @@ public sealed class Recorder(string folder, IWorker worker) : IDisposable
     {
         if (_file is not { } file) return;
         _file = null;
-        Status = RecorderStatus.Idle;
+        _status = RecorderStatus.Idle;
         try
         {
             file.Dispose();

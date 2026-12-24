@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -65,7 +64,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
             var info = _present;
             if (_race is not { } race || info.SessionId == 0 || !race.Live) return null;
             var me = info.Driver(_me);
-            var people = SessionNotes.Present(info).Concat(race.Session.IsRace ? race.Entrants.All : []).DistinctBy(entrant => (entrant.DriverId, entrant.Name, entrant.Car)).Where(entrant => entrant.Car != _me);
+            var people = SessionNotes.Present(info).Concat(race.Session.IsRace ? race.Entrants.All : []).DistinctBy(entrant => $"{entrant.DriverId} {entrant.Car} {entrant.Name}").Where(entrant => entrant.Car != _me);
             return new SessionRecord
             {
                 At = DateTimeOffset.Now, Sim = info.Sim, Kind = race.Session.Kind, Track = SessionNotes.TrackName(info.Track), TrackKey = info.Track.Key, Car = info.PlayerCar.Name, CarPath = info.PlayerCar.Path, Class = me?.ClassName ?? "",
@@ -164,7 +163,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         History.Add(record, entry => recording() is { Length: > 0 } file ? entry with { Recordings = [file] } : entry);
         CountRecorded();
         if (numbers is null) return;
-        _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", record.Numbers), JsonSerializer.SerializeToUtf8Bytes(numbers, SessionNumbersJson.Default.SessionNumbers), keepOld: false));
+        _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", record.Numbers), numbers.ToJson(), keepOld: false));
     }
 
     /// <summary>

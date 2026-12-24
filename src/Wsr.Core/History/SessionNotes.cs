@@ -1,5 +1,6 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 
 namespace Wsr.Core.History;
 
@@ -37,7 +38,7 @@ internal sealed class SessionNotes
     public int Me => _me;
     public string Id => $"{_at:yyMMdd-HHmmss}";
     /// <summary>Worth an entry: the driver raced, or drove at least one lap.</summary>
-    public bool Counts(RaceState race) => Driven >= 60 && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0);
+    public bool Counts(RaceState race) => Driven >= Recorder.LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0);
 
     public void Follow(RaceState race)
     {
@@ -111,10 +112,10 @@ internal sealed class SessionNotes
     {
         if (_me < 0) return;
         ref readonly var mine = ref race.Frame.Cars[_me];
-        var before = new List<RaceEventKind>();
+        var before = new List<string>();
         var number = 0L;
         while (race.Events.TryNext(ref number, out var happened))
-            if (happened.Clock > race.Now - MarkSeconds && (happened.Car == _me || happened.Car < 0) && happened.Kind is not (RaceEventKind.DriverMark or RaceEventKind.LapAnalysed)) before.Add(happened.Kind);
+            if (happened.Clock > race.Now - MarkSeconds && (happened.Car == _me || happened.Car < 0) && happened.Kind is not (RaceEventKind.DriverMark or RaceEventKind.LapAnalysed)) before.Add(happened.Kind.ToString());
         _marks.Add(new MarkedMoment(race.Frame.SessionTime, mine.Lap, mine.LapFraction, race.Track.CornerAt(mine.LapFraction)?.Number ?? 0, before, clip));
     }
 

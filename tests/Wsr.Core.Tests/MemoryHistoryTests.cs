@@ -110,7 +110,7 @@ public sealed class MemoryHistoryTests : IDisposable
         evening.Run(130);
         evening.Race.End();
         var mark = Assert.Single(evening.Memory.History.All[0].Marks);
-        Assert.Contains(RaceEventKind.PositionLost, mark.Before);
+        Assert.Contains("PositionLost", mark.Before);
         Assert.InRange(mark.SessionTime, 99.9, 100.3);
         using var clip = new ReplayReader(Path.Combine(evening.Memory.Recordings, mark.Clip));
         Assert.InRange(clip.EndSessionTime - clip.NextSessionTime, 30, 36);
@@ -283,6 +283,38 @@ public sealed class MemoryHistoryTests : IDisposable
             Lap(5, 140, LapMarks.Out, 2.0f, 'W'), Lap(6, 120, LapMarks.FreshTyres, 2.9f, 'W'), Lap(7, 119, LapMarks.None, 2.8f, 'W'),
         ]);
         Assert.Equal([new StintNumbers(1, 4, 'M', 2, 101, 100, 3.1f), new StintNumbers(5, 7, 'W', 1, 119, 119, 2.9f)], stints);
+    }
+
+    [Fact]
+    public void A_session_of_more_than_ten_laps_leaves_its_numbers_without_names()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(100);
+        for (var lap = 1; lap <= 12; lap++) evening.Race.Laps[4].Add(new LapRecord(lap, 100 + (lap / 10f), lap == 1 ? LapMarks.First | LapMarks.Out : LapMarks.None, lap * 100, 'M', 1, (short)lap, (short)lap, float.NaN, 60 - lap, float.NaN, 30, 0));
+        evening.Race.End();
+        var entry = evening.Memory.History.All[0];
+        var text = File.ReadAllText(Path.Combine(_folder, "summaries", entry.Numbers));
+        Assert.Equal(Path.Combine("demo-park-full", "demo-gt3", entry.Id + ".json"), entry.Numbers);
+        Assert.Contains("    {\"lap\":12,\"seconds\":101.2,\"tyre\":\"medium\",\"tyreLaps\":12,\"fuelLeftLitres\":48,\"trackCelsius\":30,\"wetnessStep\":1}", text, StringComparison.Ordinal);     // the unknown fuel use is left out
+        Assert.Contains("\"marks\":\"Out, First\"", text, StringComparison.Ordinal);
+        foreach (var driver in evening.Simulator.Info.Drivers) Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal);
+        evening.Memory.Erase(entry);
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void Ten_laps_are_too_few_for_a_summary_and_a_switch_turns_them_off()
+    {
+        foreach (var (laps, on) in new[] { (10, true), (12, false) })
+        {
+            var folder = Path.Combine(_folder, $"{laps}");
+            using var evening = new Evening(folder, Small);
+            evening.Memory.Apply(new AppSettings { SetupLab = new SetupLabSettings { Summaries = on } });
+            evening.Run(100);
+            for (var lap = 1; lap <= laps; lap++) evening.Race.Laps[4].Add(new LapRecord(lap, 100, LapMarks.None, lap * 100, 'M', 1, 1, 1, 3, 50, float.NaN, 30, 0));
+            evening.Race.End();
+            Assert.False(Directory.Exists(Path.Combine(folder, "summaries")));
+        }
     }
 
     // ---- helpers ----

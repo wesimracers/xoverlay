@@ -46,9 +46,8 @@ public static class Nameless
 
     private static Part WithoutWords(Part part)
     {
-        var inputs = JsonSerializer.Deserialize(RecordingFile.TextOf(part), RecordingJson.Default.RaceInputs)!;
-        inputs = inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] };
-        return RecordingFile.Text(PartKind.Inputs, part.First, JsonSerializer.SerializeToUtf8Bytes(inputs, RecordingJson.Default.RaceInputs));
+        var inputs = RaceInputs.FromText(RecordingFile.TextOf(part));
+        return RecordingFile.Text(PartKind.Inputs, part.First, (inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] }).ToText());
     }
 
     /// <summary>1 for the first one that is asked for, 2 for the next.</summary>

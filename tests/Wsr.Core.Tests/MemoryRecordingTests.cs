@@ -72,6 +72,18 @@ public sealed class MemoryRecordingTests : IDisposable
     }
 
     [Fact]
+    public void Nothing_left_on_the_clock_stays_exactly_nothing()
+    {
+        var frame = new Frame { SessionId = 1, SessionTime = 3600.0004321, Clock = 10, TimeRemaining = 0 };
+        var block = new FrameBlock();
+        block.Write(frame);
+        Assert.Equal(0, frame.TimeRemaining);
+        var back = new Frame();
+        Unpacked(block).Read(back);
+        Assert.Equal(0, back.TimeRemaining);
+    }
+
+    [Fact]
     public void A_car_just_before_the_line_stays_before_it()
     {
         var frame = new Frame { SessionId = 1, SessionTime = 10, Clock = 10, CarCount = 1 };
@@ -278,6 +290,28 @@ public sealed class MemoryRecordingTests : IDisposable
     }
 
     [Fact]
+    public void Packing_leaves_little_behind_so_that_a_long_race_needs_no_clean_up()
+    {
+        var (simulator, frame, block, numbers) = (new RaceSimulator(DemoScript.Busy), new Frame(), new FrameBlock(), new NumberBuffer());
+        long garbage = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            block.Clear();
+            do
+            {
+                simulator.Step(1 / 60.0, frame);
+                block.Write(frame);
+            }
+            while (!block.IsFullFor(frame));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            numbers.Clear();
+            block.Put(numbers);
+            garbage = GC.GetAllocatedBytesForCurrentThread() - before + numbers.Pack().Length;
+        }
+        Assert.InRange(garbage, 1, 60_000);     // 64 cars, five seconds
+    }
+
+    [Fact]
     public void A_worker_that_is_stuck_costs_frames_but_the_race_never_waits()
     {
         var worker = new Later();
@@ -314,6 +348,41 @@ public sealed class MemoryRecordingTests : IDisposable
         live.End();
         using var replay = new ReplayReader(OnlyFile());
         Assert.InRange(Play(replay).Now, 69.9, 70.1);
+    }
+
+    [Fact]
+    public void The_second_recording_of_an_evening_knows_the_settings_too()
+    {
+        var live = new Live(_folder, Small);
+        live.Race.Settings = new() { FuelLaps = 9 };
+        live.Run(5, 0.1);
+        live.Frame.SessionId = 99;
+        live.Take(live.Simulator.Info with { SessionId = 99 });
+        for (var i = 0; i < 700; i++)
+        {
+            live.Frame.Clock += 0.1;
+            live.Take(live.Simulator.Info with { SessionId = 99 });
+        }
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        Assert.Equal(9, Play(replay).Settings.FuelLaps);
+    }
+
+    [Fact]
+    public void A_forecast_the_driver_read_aloud_comes_at_the_same_moment_in_a_replay()
+    {
+        var live = new Live(_folder, Small);
+        live.Run(50, 0.1);
+        live.Race.Weather.Take([new RainPoint(600, 1200, 0.7f, float.NaN, FromDriver: true)]);
+        var taken = live.Race.Weather.ForecastAt;
+        live.Run(70, 0.1);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        var before = 0.0;
+        var race = Play(replay, race => before = race.Weather.Forecast.Count == 0 ? race.Now : before);
+        Assert.Equal(0.7f, race.Weather.Forecast[0].Chance);
+        Assert.Equal(before, taken);
+        Assert.Equal(before, race.Weather.ForecastAt, 0.1001);
     }
 
     [Fact]

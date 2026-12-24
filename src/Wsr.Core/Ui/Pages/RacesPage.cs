@@ -236,12 +236,15 @@ public sealed class RacesPage : Page
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
-        ui.Choice("Forget which track", ref _track, [("", "All tracks"), .. places.Select(place => place.Track).Distinct().Where(names.ContainsKey).Select(track => (track, names[track])).OrderBy(track => track.Item2, StringComparer.OrdinalIgnoreCase)]);
-        ui.Choice("Forget which car", ref _car, [("", "All cars"), .. places.Select(place => place.Car).Distinct().Where(names.ContainsKey).Select(car => (car, names[car])).OrderBy(car => car.Item2, StringComparer.OrdinalIgnoreCase)]);
+        ui.Choice("Forget which track", ref _track, Choices("All tracks", places.Select(place => place.Track)));
+        ui.Choice("Forget which car", ref _car, Choices("All cars", places.Select(place => place.Car)));
         if (!AskRow(ui, "Erase what was learned", "What the app learns in the running session is lost too. Recordings and past sessions stay.")) return;
         memory.Knowledge.Erase(track: _track, car: _car);
         (_track, _car) = ("", "");
         ui.Toast("Erased");
+
+        List<(string, string)> Choices(string all, IEnumerable<string> folders) =>
+            [("", all), .. folders.Distinct().Where(names.ContainsKey).OrderBy(folder => names[folder], StringComparer.OrdinalIgnoreCase).Select(folder => (folder, names[folder]))];
     }
 
     /// <summary>The learned files know tracks and cars only by the names of their folders; the past sessions know what people call them.</summary>

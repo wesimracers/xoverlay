@@ -37,7 +37,7 @@ public sealed class DriverMarks
     public void Set(DriverMark mark) => Store([mark, .. _all.Where(known => !IsSame(known, mark))]);
 
     /// <summary>Several at once, for example from the old app. Who is marked already keeps his note.</summary>
-    public void Add(IEnumerable<DriverMark> marks) => Store([.. _all, .. marks.Where(mark => !_all.Any(known => IsSame(known, mark))).DistinctBy(mark => (mark.Sim, mark.DriverId, mark.DriverId > 0 ? "" : mark.Name))]);
+    public void Add(IEnumerable<DriverMark> marks) => Store([.. _all, .. marks.Where(mark => !_all.Any(known => IsSame(known, mark))).DistinctBy(mark => $"{mark.Sim} {mark.DriverId} {(mark.DriverId > 0 ? "" : mark.Name)}")]);
 
     public void Remove(DriverMark mark) => Store([.. _all.Where(known => !IsSame(known, mark))]);
 

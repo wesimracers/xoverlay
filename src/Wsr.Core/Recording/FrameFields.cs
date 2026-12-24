@@ -45,7 +45,7 @@ internal static class FrameFields
         visit.Often(ref weather.TrackTemp, 6);
         visit.Rare(ref weather.Wetness);
         visit.Rare(ref weather.DeclaredWet);
-        visit.Often(ref weather.Rain, 9);
+        visit.Often(ref weather.Rain, 12);
         visit.Often(ref weather.WindSpeed, 5);
         visit.Often(ref weather.WindFrom, 9);
         visit.Often(ref weather.Humidity, 9);

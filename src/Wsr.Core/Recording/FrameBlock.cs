@@ -14,7 +14,8 @@ internal sealed class FrameBlock
     private const double MostSeconds = 5;
     /// <summary>Own columns before the fields: session time, our clock, tick, end of the session, start of the lap, time of the game's replay. Car columns: when it was seen.</summary>
     private const int OwnTimes = 6, CarTimes = 1;
-    private const int Unknown = int.MinValue, SeenNow = int.MaxValue;
+    /// <summary>Codes in place of a number: not known; seen in this very frame; exactly nothing left on the clock.</summary>
+    private const int Unknown = int.MinValue, SeenNow = int.MaxValue, OutOfTime = int.MaxValue;
     private static readonly List<int> SliceColumns = [];
     private static readonly Counts Mine = Count();
 
@@ -39,6 +40,9 @@ internal sealed class FrameBlock
     private long _tick, _session, _clock;
     // Reading only.
     private int _next, _nextRow, _nextChange;
+    // Packing only, kept so that a long race leaves no garbage.
+    private int[] _places = [], _slices = [], _ofCars = [];
+    private readonly int[] _firstOfCar = new int[Frame.MaxCars + 1];
 
     public long SessionId { get; private set; }
     public int Frames { get; private set; }
@@ -71,7 +75,7 @@ internal sealed class FrameBlock
         row[1] = Micro(ref frame.Clock, _clock);
         row[2] = (int)Math.Clamp(frame.Tick - _tick, int.MinValue, int.MaxValue);
         // Both stand still while the clocks run: the session ends at a fixed time, the lap began at one.
-        row[3] = Milli(frame.TimeRemaining + frame.SessionTime);
+        row[3] = frame.TimeRemaining == 0 ? OutOfTime : Milli(frame.TimeRemaining + frame.SessionTime);
         row[4] = Milli(frame.SessionTime - frame.Player.CurrentLapTime);
         row[5] = Milli(frame.ReplayTime);
         SetLinkedTimes(frame, row);
@@ -137,11 +141,11 @@ internal sealed class FrameBlock
         return (int)Math.Clamp(micro - start, int.MinValue + 1, int.MaxValue);
     }
 
-    private static int Milli(double value) => double.IsNaN(value) ? Unknown : (int)Math.Clamp(Math.Round(value * 1e3), int.MinValue + 1, int.MaxValue);
+    private static int Milli(double value) => double.IsNaN(value) ? Unknown : (int)Math.Clamp(Math.Round(value * 1e3), int.MinValue + 1, int.MaxValue - 1);
 
     private static void SetLinkedTimes(Frame frame, ReadOnlySpan<int> row)
     {
-        frame.TimeRemaining = row[3] == Unknown ? double.NaN : (row[3] / 1e3) - frame.SessionTime;
+        frame.TimeRemaining = row[3] switch { Unknown => double.NaN, OutOfTime => 0, _ => (row[3] / 1e3) - frame.SessionTime };
         frame.Player.CurrentLapTime = row[4] == Unknown ? float.NaN : (float)(frame.SessionTime - (row[4] / 1e3));
         frame.ReplayTime = row[5] == Unknown ? double.NaN : row[5] / 1e3;
     }
@@ -227,10 +231,10 @@ internal sealed class FrameBlock
             last = change;
         }
         foreach (var change in _changes) to.Put(change.Value);
-        foreach (var (column, places) in OwnPlaces()) to.PutColumn(_own, places, column);
-        var carRows = RowsOfCars();
+        FindPlaces();
+        for (var column = 0; column < Mine.OwnColumns; column += ColumnsTogether(column)) to.PutColumn(_own, OwnPlaces(column), column);
         for (var column = 0; column < Mine.CarColumns; column++)
-            foreach (var ofCar in carRows) to.PutColumn(_cars, ofCar, column);
+            for (var car = 0; car < Frame.MaxCars; car++) to.PutColumn(_cars, CarPlaces(car), column);
     }
 
     public void Take(NumberBuffer from)
@@ -247,43 +251,46 @@ internal sealed class FrameBlock
         var last = default(Change);
         for (var i = 0; i < changes; i++) _changes.Add(last = new Change(last.Frame + (int)from.Take(), last.Field + (int)from.Take(), 0));
         for (var i = 0; i < changes; i++) _changes[i] = _changes[i] with { Value = (int)from.Take() };
-        foreach (var (column, places) in OwnPlaces()) from.TakeColumn(_own, places, column);
-        var carRows = RowsOfCars();
+        FindPlaces();
         Grow(ref _cars, _carNumbers);
+        for (var column = 0; column < _counts.OwnColumns; column += ColumnsTogether(column)) from.TakeColumn(_own, OwnPlaces(column), column);
         for (var column = 0; column < _counts.CarColumns; column++)
-            foreach (var ofCar in carRows) from.TakeColumn(_cars, ofCar, column);
+            for (var car = 0; car < Frame.MaxCars; car++) from.TakeColumn(_cars, CarPlaces(car), column);
     }
 
-    /// <summary>Every own column with the places of its numbers in the order of time.</summary>
-    private IEnumerable<(int Column, int[] Places)> OwnPlaces()
+    /// <summary>Works out where the numbers of every column stand, in the order of time.</summary>
+    private void FindPlaces()
     {
         const int slices = PlayerSample.FastSlices;
-        var single = Enumerable.Range(0, Frames).Select(frame => frame * _counts.OwnColumns).ToArray();
-        var sliced = Enumerable.Range(0, Frames * slices).Select(i => (i / slices * _counts.OwnColumns) + (i % slices)).ToArray();
-        for (var column = 0; column < _counts.OwnColumns; column++)
-        {
-            var isSliced = SliceColumns.Contains(column);
-            yield return (column, isSliced ? sliced : single);
-            if (isSliced) column += slices - 1;
-        }
-    }
+        Grow(ref _places, Frames);
+        Grow(ref _slices, Frames * slices);
+        for (var i = 0; i < Frames; i++) _places[i] = i * _counts.OwnColumns;
+        for (var i = 0; i < Frames * slices; i++) _slices[i] = (i / slices * _counts.OwnColumns) + (i % slices);
 
-    /// <summary>Where the numbers of each car are, in the order of time.</summary>
-    private int[][] RowsOfCars()
-    {
-        var rows = new List<int>[Frame.MaxCars];
-        for (var car = 0; car < rows.Length; car++) rows[car] = [];
+        // The rows of the cars lie as they came, frame by frame. Sorted by car: first how many each one has, then where they are.
+        Array.Clear(_firstOfCar);
+        foreach (var measured in _measured.AsSpan(0, Frames))
+            for (var left = measured; left != 0; left &= left - 1) _firstOfCar[(int)UInt128.TrailingZeroCount(left) + 1]++;
+        for (var car = 0; car < Frame.MaxCars; car++) _firstOfCar[car + 1] += _firstOfCar[car];
+        Grow(ref _ofCars, _firstOfCar[^1]);
+        Span<int> filled = stackalloc int[Frame.MaxCars];
+        _firstOfCar.AsSpan(0, Frame.MaxCars).CopyTo(filled);
         _carNumbers = 0;
         foreach (var measured in _measured.AsSpan(0, Frames))
         {
             for (var left = measured; left != 0; left &= left - 1)
             {
-                rows[(int)UInt128.TrailingZeroCount(left)].Add(_carNumbers);
+                _ofCars[filled[(int)UInt128.TrailingZeroCount(left)]++] = _carNumbers;
                 _carNumbers += _counts.CarColumns;
             }
         }
-        return [.. rows.Select(ofCar => ofCar.ToArray())];
     }
+
+    private static int ColumnsTogether(int column) => SliceColumns.Contains(column) ? PlayerSample.FastSlices : 1;
+
+    private ReadOnlySpan<int> OwnPlaces(int column) => SliceColumns.Contains(column) ? _slices.AsSpan(0, Frames * PlayerSample.FastSlices) : _places.AsSpan(0, Frames);
+
+    private ReadOnlySpan<int> CarPlaces(int car) => _ofCars.AsSpan(_firstOfCar[car].._firstOfCar[car + 1]);
 
     // ---- fields ----
 

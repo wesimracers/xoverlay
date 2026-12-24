@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -51,11 +50,16 @@ public sealed class KnowledgeStore : IKnowledge
     /// <summary>Files that could not be read or come from a newer version. They can only be erased.</summary>
     public int LeftAlone => _entries.Count(entry => entry.Value.State == State.LeftAlone);
 
-    public IReadOnlyList<KnownPlace> Places =>
-    [
-        .. _entries.Where(entry => entry.Value.Exists).Select(entry => entry.Key.Split('/')).Where(parts => parts.Length == 4)
-            .GroupBy(parts => (parts[0], parts[1], parts[2])).Select(place => new KnownPlace(place.Key.Item1, place.Key.Item2, place.Key.Item3, place.Count())),
-    ];
+    public IReadOnlyList<KnownPlace> Places
+    {
+        get
+        {
+            var files = new Dictionary<string, int>();
+            foreach (var (path, entry) in _entries)
+                if (entry.Exists) files[path[..path.LastIndexOf('/')]] = files.GetValueOrDefault(path[..path.LastIndexOf('/')]) + 1;
+            return [.. files.Select(place => (Parts: place.Key.Split('/'), place.Value)).Select(place => new KnownPlace(place.Parts[0], place.Parts[1], place.Parts[2], place.Value))];
+        }
+    }
 
     public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
     {
@@ -136,24 +140,9 @@ public sealed class KnowledgeStore : IKnowledge
     {
         // Erased or saved again in the meantime.
         if (!_entries.TryGetValue(path, out var now) || !ReferenceEquals(now, fresh)) return;
-        var json = Readable(JsonSerializer.SerializeToUtf8Bytes((T)fresh.Fresh!, type));
+        var json = ReadableJson.From(JsonSerializer.SerializeToUtf8Bytes((T)fresh.Fresh!, type));
         TryTo("saving knowledge", () => SafeFile.Write(Path.Combine(_folder, path), json));
         _entries.TryUpdate(path, new Entry(json, null, State.Open), fresh);
-    }
-
-    /// <summary>One line per fact, and one per entry of a list.</summary>
-    private static byte[] Readable(byte[] json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var text = new StringBuilder("{");
-        foreach (var fact in document.RootElement.EnumerateObject())
-        {
-            text.Append(text.Length > 1 ? ",\n  \"" : "\n  \"").Append(JsonEncodedText.Encode(fact.Name)).Append("\": ");
-            if (fact.Value.ValueKind == JsonValueKind.Array && fact.Value.GetArrayLength() > 0 && fact.Value[0].ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                text.Append("[\n    ").AppendJoin(",\n    ", fact.Value.EnumerateArray().Select(entry => entry.GetRawText())).Append("\n  ]");
-            else text.Append(fact.Value.GetRawText());
-        }
-        return Encoding.UTF8.GetBytes(text.Append("\n}\n").ToString());
     }
 
     private static void TryTo(string what, Action step)
@@ -173,7 +162,7 @@ public sealed class KnowledgeStore : IKnowledge
         TryTo("reading knowledge", () =>
         {
             if (!Directory.Exists(_folder)) return;
-            var files = new DirectoryInfo(_folder).EnumerateFiles("*" + Ending, SearchOption.AllDirectories).OrderByDescending(file => file.LastWriteTimeUtc).ToList();
+            var files = new DirectoryInfo(_folder).EnumerateFiles("*" + Ending, SearchOption.AllDirectories).Where(file => PathIn(file.FullName).Split('/').Length == 4).OrderByDescending(file => file.LastWriteTimeUtc).ToList();
             foreach (var file in files.Skip(MostFiles))
             {
                 File.Delete(file.FullName);

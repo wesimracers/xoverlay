@@ -52,7 +52,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
         if (record.EventKey.Length > 0 && Newest(5).FirstOrDefault(known => known.Id != record.Id && known.EventKey == record.EventKey && known.SessionIndex == record.SessionIndex) is { } earlier) record = record.After(earlier);
         try
         {
-            SafeFile.Write(PathOf(record.Id), JsonSerializer.SerializeToUtf8Bytes(record, HistoryJson.Default.SessionRecord), keepOld: false);
+            SafeFile.Write(PathOf(record.Id), ReadableJson.From(JsonSerializer.SerializeToUtf8Bytes(record, HistoryJson.Default.SessionRecord)), keepOld: false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

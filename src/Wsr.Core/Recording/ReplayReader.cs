@@ -160,9 +160,9 @@ public sealed class ReplayReader : IGameReader
             {
                 case PartKind.About: About = Text(part, RecordingJson.Default.RecordingAbout); break;
                 case PartKind.Info: _infos.Enqueue((part.First, Text(part, RecordingJson.Default.RaceInfo))); break;
-                case PartKind.Inputs: _inputs.Enqueue((part.First, Text(part, RecordingJson.Default.RaceInputs))); break;
+                case PartKind.Inputs: _inputs.Enqueue((part.First, RaceInputs.FromText(RecordingFile.TextOf(part)))); break;
                 case PartKind.Learned: _knowledge.Add(Text(part, RecordingJson.Default.LearnedText)); break;
-                case PartKind.Events: Events.AddRange(Text(part, RecordingJson.Default.ListRaceEvent)); break;
+                case PartKind.Events: Events.AddRange(EventText.To(RecordingFile.TextOf(part))); break;
                 case PartKind.Frames:
                     _numbers.Unpack(new MemoryStream(part.Bytes.ToArray()));
                     _block.Take(_numbers);
@@ -170,7 +170,7 @@ public sealed class ReplayReader : IGameReader
                     break;
             }
         }
-        catch (Exception error) when (error is InvalidDataException or JsonException or IndexOutOfRangeException or ArgumentException or EndOfStreamException)
+        catch (Exception error) when (error is InvalidDataException or JsonException or FormatException or IndexOutOfRangeException or ArgumentException or EndOfStreamException)
         {
             Damaged++;
             _block.Clear();

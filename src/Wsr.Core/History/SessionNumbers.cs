@@ -1,73 +1,55 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.History;
 
-/// <summary>Laps in a row on one set of tyres between two stops.</summary>
+/// <summary>Laps in a row between two stops.</summary>
 /// <param name="Average">Mean of the laps that count for pace, NaN when there are none.</param>
 /// <param name="FuelPerLap">Litres, median of the laps that count for fuel.</param>
-public sealed record StintNumbers(int FromLap, int ToLap, char Tyre, int PaceLaps, float Average, float Best, float FuelPerLap);
+internal sealed record StintNumbers(int FromLap, int ToLap, char Tyre, int PaceLaps, float Average, float Best, float FuelPerLap);
 
 /// <summary>A car of the driver's class, by its number: names have no place here.</summary>
-public sealed record RivalNumbers(string Number, string Car, int Place, int Laps, float BestLap, float TypicalLap, int Stops, float PitLaneSeconds);
+internal sealed record RivalNumbers(string Number, string Car, int Place, int Laps, float BestLap, float TypicalLap, int Stops, float LaneSeconds);
 
 /// <summary>
-/// One session in numbers, for the summary that the engineer writes afterwards and for people who like numbers. One file per
-/// session of more than ten laps in summaries / track / car. Seconds, litres, Celsius, m/s; unknown = null.
+/// One session in numbers, for the summary that the engineer writes later and for people who like numbers: one file per
+/// session of more than ten laps in summaries / track / car. The unit is part of every name; what is unknown is left out.
 /// It holds no names of people. Of the setup it says only the name: the values of a bought setup must not travel this way.
 /// </summary>
-public sealed record SessionNumbers
+internal sealed record SessionNumbers
 {
-    public int Format { get; init; } = 1;
-    public string GameBuild { get; init; } = "";
-    /// <summary>What the list of races shows, without the people.</summary>
-    public SessionRecord Session { get; init; } = new();
-    public string Setup { get; init; } = "";
-    public bool FixedSetup { get; init; }
-    public IReadOnlyList<LapRecord> Laps { get; init; } = [];
-    public IReadOnlyList<StintNumbers> Stints { get; init; } = [];
-    public IReadOnlyList<PitStop> Stops { get; init; } = [];
-    /// <summary>A normal lap, what was possible on a free lap, and the spread from lap to lap.</summary>
-    public float TypicalLap { get; init; } = float.NaN;
-    public float PossibleLap { get; init; } = float.NaN;
-    public float Spread { get; init; } = float.NaN;
-    public float ClassBestLap { get; init; } = float.NaN;
-    /// <summary>Best sectors added up.</summary>
-    public float IdealLap { get; init; } = float.NaN;
-    /// <summary>The first three of the class and the three before and behind the driver.</summary>
-    public IReadOnlyList<RivalNumbers> Rivals { get; init; } = [];
-    /// <summary>Seconds per lap lost to the class in each twentieth of the lap.</summary>
-    public IReadOnlyList<float> LostBySection { get; init; } = [];
-    public LapDriving? BestLapDriving { get; init; }
-    public IReadOnlyList<CornerSummary> Corners { get; init; } = [];
-    public int Slides { get; init; }
-    public int Spins { get; init; }
-    public IReadOnlyList<IncidentRecord> Incidents { get; init; } = [];
-    public IReadOnlyList<HotSpot> HotSpots { get; init; } = [];
-    /// <summary>Litres per lap that the plans were based on at the end.</summary>
-    public float FuelPerLap { get; init; } = float.NaN;
-    /// <summary>Estimated seconds lost in traffic.</summary>
-    public float LostInTraffic { get; init; }
+    public required SessionRecord Session { get; init; }
+    public required RaceInfo Info { get; init; }
+    public required LapRecord[] Laps { get; init; }
+    public required PitStop[] Stops { get; init; }
+    public required IReadOnlyList<RivalNumbers> Rivals { get; init; }
+    public required float Typical { get; init; }
+    public required float Possible { get; init; }
+    public required float Spread { get; init; }
+    public required float ClassBest { get; init; }
+    public required float Ideal { get; init; }
+    public required float FuelPerLap { get; init; }
+    public required float LostInTraffic { get; init; }
+    public required IReadOnlyList<float> LostBySection { get; init; }
+    public required LapDriving? BestLapDriving { get; init; }
+    public required IReadOnlyList<CornerSummary> Corners { get; init; }
+    public required IReadOnlyList<Slide> Slides { get; init; }
+    public required IReadOnlyList<IncidentRecord> Incidents { get; init; }
+    public required IReadOnlyList<HotSpot> HotSpots { get; init; }
 
-    /// <summary>Copies everything out of the race state, on the race thread and before it is forgotten.</summary>
-    internal static SessionNumbers Of(RaceState race, int me, SessionRecord record)
+    /// <summary>Copies everything out of the race state: on the race thread, before the session is forgotten.</summary>
+    public static SessionNumbers Of(RaceState race, int me, SessionRecord session) => new()
     {
-        var (info, laps, stops) = (race.Info, race.Laps[me].All.ToArray(), race.Pits[me].Stops.ToArray());
-        return new SessionNumbers
-        {
-            GameBuild = info.GameBuild, Session = record with { People = [] }, Setup = info.PlayerCar.SetupName, FixedSetup = info.Rules.FixedSetup,
-            Laps = laps, Stints = StintsOf(laps), Stops = stops,
-            TypicalLap = race.Pace[me].Typical, PossibleLap = race.Pace[me].Potential, Spread = race.Pace[me].Noise, ClassBestLap = race.Laps.ClassBest(info.Driver(me)?.ClassId ?? -1), IdealLap = race.Sectors.Ideal(me),
-            Rivals = RivalsOf(race, me), LostBySection = [.. race.Driving.LossBySection()], BestLapDriving = race.Driving.BestLap, Corners = [.. race.Driving.Corners],
-            Slides = race.Driving.Slides.Count, Spins = race.Driving.Slides.Count(slide => slide.Spin), Incidents = [.. race.Incidents.Session], HotSpots = [.. race.Incidents.HotSpots],
-            FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost,
-        };
-    }
+        Session = session, Info = race.Info, Laps = race.Laps[me].All.ToArray(), Stops = race.Pits[me].Stops.ToArray(), Rivals = RivalsOf(race, me),
+        Typical = race.Pace[me].Typical, Possible = race.Pace[me].Potential, Spread = race.Pace[me].Noise, ClassBest = race.Laps.ClassBest(race.Info.Driver(me)?.ClassId ?? -1), Ideal = race.Sectors.Ideal(me),
+        FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Driving.LossBySection(), BestLapDriving = race.Driving.BestLap, Corners = race.Driving.Corners, Slides = race.Driving.Slides,
+        Incidents = race.Incidents.Session, HotSpots = race.Incidents.HotSpots,
+    };
 
-    internal static List<StintNumbers> StintsOf(ReadOnlySpan<LapRecord> laps)
+    public static List<StintNumbers> StintsOf(ReadOnlySpan<LapRecord> laps)
     {
         var stints = new List<StintNumbers>();
         for (var from = 0; from < laps.Length;)
@@ -87,6 +69,7 @@ public sealed record SessionNumbers
         return stints;
     }
 
+    /// <summary>The first three of the class and the three before and behind the driver.</summary>
     private static List<RivalNumbers> RivalsOf(RaceState race, int me)
     {
         var rivals = new List<RivalNumbers>();
@@ -106,8 +89,219 @@ public sealed record SessionNumbers
         }
         return rivals;
     }
-}
 
-[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true, IgnoreReadOnlyProperties = true, Converters = [typeof(ShortNumber), typeof(ShortTime)])]
-[JsonSerializable(typeof(SessionNumbers))]
-public sealed partial class SessionNumbersJson : JsonSerializerContext;
+    // ---- the file, written on the worker ----
+
+    public byte[] ToJson()
+    {
+        var bytes = new MemoryStream();
+        using (var json = new Utf8JsonWriter(bytes))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("format", 1);
+            json.WriteString("note", "What is missing is unknown. Lap marks say why a lap is not comparable. Fractions run from 0 at the line to 1.");
+            WriteSession(json);
+            WriteLaps(json);
+            WriteDriving(json);
+            WriteIncidents(json);
+            json.WriteEndObject();
+        }
+        return ReadableJson.From(bytes.ToArray());
+    }
+
+    private void WriteSession(Utf8JsonWriter json)
+    {
+        json.WriteStartObject("session");
+        json.WriteString("date", Session.At.ToString("yyyy-MM-dd HH:mm"));
+        json.WriteString("game", Session.Sim.ToString());
+        json.WriteString("gameVersion", Info.GameBuild);
+        json.WriteString("kind", Session.Kind.ToString());
+        json.WriteString("track", Session.Track);
+        json.WriteString("car", Session.Car);
+        json.WriteString("class", Session.Class);
+        json.WriteString("setup", Info.PlayerCar.SetupName);
+        json.WriteBoolean("fixedSetup", Info.Rules.FixedSetup);
+        Known(json, "minutes", Session.Minutes);
+        json.WriteEndObject();
+
+        json.WriteStartObject("result");
+        json.WriteString("end", Session.End.ToString());
+        Known(json, "place", Session.ClassPlace);
+        json.WriteNumber("carsInClass", Session.CarsInClass);
+        Known(json, "startedFrom", Session.StartedFrom);
+        json.WriteNumber("laps", Session.Laps);
+        json.WriteNumber("stops", Session.Stops);
+        if (Session.Incidents >= 0) json.WriteNumber("incidentPoints", Session.Incidents);
+        json.WriteEndObject();
+
+        json.WriteStartObject("conditions");
+        Known(json, "airCelsius", Session.AirTemp);
+        Known(json, "trackCelsiusLowest", Session.CoolestTrack);
+        Known(json, "trackCelsiusHighest", Session.HottestTrack);
+        Known(json, "wetnessStepLowest", Session.Driest);
+        Known(json, "wetnessStepHighest", Session.Wettest);
+        json.WriteBoolean("rain", Session.Rain);
+        json.WriteEndObject();
+
+        json.WriteStartObject("pace");
+        Known(json, "bestSeconds", Session.BestLap);
+        Known(json, "typicalSeconds", Typical);
+        Known(json, "possibleOnAFreeLapSeconds", Possible);
+        Known(json, "spreadSeconds", Spread);
+        Known(json, "bestSectorsTogetherSeconds", Ideal);
+        Known(json, "classBestSeconds", ClassBest);
+        Known(json, "fuelPerLapLitres", FuelPerLap);
+        Known(json, "lostInTrafficSecondsEstimated", LostInTraffic);
+        json.WriteEndObject();
+    }
+
+    private void WriteLaps(Utf8JsonWriter json)
+    {
+        List(json, "stints", StintsOf(Laps), stint =>
+        {
+            json.WriteNumber("fromLap", stint.FromLap);
+            json.WriteNumber("toLap", stint.ToLap);
+            Tyre(json, "tyre", stint.Tyre);
+            json.WriteNumber("lapsThatCount", stint.PaceLaps);
+            Known(json, "averageSeconds", stint.Average);
+            Known(json, "bestSeconds", stint.Best);
+            Known(json, "fuelPerLapLitres", stint.FuelPerLap);
+        });
+        List(json, "stops", Stops, stop =>
+        {
+            json.WriteNumber("lap", stop.Lap);
+            Known(json, "laneSeconds", stop.LaneSeconds);
+            Known(json, "standingSeconds", stop.StandSeconds);
+            Tyre(json, "tyreBefore", stop.TyreBefore);
+            Tyre(json, "tyreAfter", stop.TyreAfter);
+            Known(json, "fuelAddedLitres", stop.FuelAdded);
+            Known(json, "energyAddedPercent", stop.EnergyAdded);
+        });
+        List(json, "classRivals", Rivals, rival =>
+        {
+            json.WriteString("number", rival.Number);
+            json.WriteString("car", rival.Car);
+            json.WriteNumber("place", rival.Place);
+            json.WriteNumber("laps", rival.Laps);
+            Known(json, "bestSeconds", rival.BestLap);
+            Known(json, "typicalSeconds", rival.TypicalLap);
+            json.WriteNumber("stops", rival.Stops);
+            Known(json, "pitLaneSeconds", rival.LaneSeconds);
+        });
+        List(json, "laps", Laps, lap =>
+        {
+            json.WriteNumber("lap", lap.Number);
+            Known(json, "seconds", lap.Time);
+            if (lap.Marks != LapMarks.None) json.WriteString("marks", lap.Marks.ToString());
+            Tyre(json, "tyre", lap.Tyre);
+            Known(json, "tyreLaps", lap.TyreLaps);
+            Known(json, "fuelUsedLitres", lap.FuelUsed);
+            Known(json, "energyUsedPercent", lap.EnergyUsed);
+            Known(json, "trackCelsius", lap.TrackTemp);
+            Known(json, "wetnessStep", lap.Wetness);
+            if (lap.TrafficCost > 0) Known(json, "trafficSecondsEstimated", lap.TrafficCost);
+        });
+    }
+
+    private void WriteDriving(Utf8JsonWriter json)
+    {
+        if (LostBySection.Count > 0)
+        {
+            json.WriteStartArray("lostToTheClassSecondsPerTwentiethOfTheLap");
+            foreach (var lost in LostBySection)
+            {
+                if (float.IsFinite(lost)) json.WriteNumberValue(Short(lost));
+                else json.WriteNullValue();
+            }
+            json.WriteEndArray();
+        }
+        List(json, "corners", Corners, corner =>
+        {
+            json.WriteNumber("corner", corner.Corner);
+            json.WriteNumber("passes", corner.Passes);
+            Known(json, "typicalSeconds", corner.TypicalTime);
+            Known(json, "bestSeconds", corner.BestTime);
+            Known(json, "typicalLossSeconds", corner.TypicalLoss);
+            Known(json, "brakePointSpreadMetres", corner.BrakePointSpread);
+            json.WriteNumber("slides", corner.Slides);
+            Known(json, "balanceDegreesPositiveIsUndersteer", corner.Balance);
+        });
+        if (BestLapDriving is { } best)
+        {
+            json.WriteStartObject("bestLapDriving");
+            json.WriteNumber("lap", best.Lap);
+            Known(json, "fullThrottleShare", best.FullThrottle);
+            Known(json, "brakingShare", best.Braking);
+            Known(json, "coastingShare", best.Coasting);
+            Known(json, "balanceDegreesPositiveIsUndersteer", best.Balance);
+            Known(json, "slideSeconds", best.SlideSeconds);
+            json.WriteEndObject();
+        }
+        json.WriteNumber("slides", Slides.Count);
+        json.WriteNumber("spins", Slides.Count(slide => slide.Spin));
+    }
+
+    private void WriteIncidents(Utf8JsonWriter json)
+    {
+        List(json, "incidents", Incidents, incident =>
+        {
+            json.WriteNumber("lap", incident.Lap);
+            Known(json, "fraction", incident.Fraction);
+            Known(json, "corner", incident.Corner);
+            if (incident.CloseCall) json.WriteBoolean("onlyACloseCall", true);
+            if (incident.Points >= 0) json.WriteNumber("points", incident.Points);
+            if (incident.Cause != IncidentCause.Unknown) json.WriteString("gameSays", incident.Cause.ToString());
+            Known(json, "tyreLaps", incident.TyreLaps);
+            Known(json, "secondsToCarAhead", incident.GapAhead);
+            Known(json, "secondsToCarBehind", incident.GapBehind);
+            if (incident.Chain.Count > 0) json.WriteString("before", string.Join(", ", incident.Chain));
+        });
+        List(json, "placesWithRepeatedTrouble", HotSpots, spot =>
+        {
+            Known(json, "corner", spot.Corner);
+            Known(json, "fraction", spot.Fraction);
+            json.WriteNumber("times", spot.Count);
+            json.WriteNumber("sessions", spot.Sessions);
+            Known(json, "chanceThatItIsLuck", spot.ByChance);
+            if (spot.Condition != Condition.None) json.WriteString("moreOftenWhen", spot.Condition.ToString());
+        });
+        List(json, "momentsMarkedByTheDriver", Session.Marks, mark =>
+        {
+            json.WriteNumber("lap", mark.Lap);
+            Known(json, "fraction", mark.Fraction);
+            Known(json, "corner", mark.Corner);
+            if (mark.Before.Count > 0) json.WriteString("before", string.Join(", ", mark.Before));
+        });
+    }
+
+    private static void List<T>(Utf8JsonWriter json, string name, IReadOnlyList<T> entries, Action<T> write)
+    {
+        if (entries.Count == 0) return;
+        json.WriteStartArray(name);
+        foreach (var entry in entries)
+        {
+            json.WriteStartObject();
+            write(entry);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
+    private static double Short(float value) => Math.Round((double)value, 3);
+
+    private static void Known(Utf8JsonWriter json, string name, float value)
+    {
+        if (float.IsFinite(value)) json.WriteNumber(name, Short(value));
+    }
+
+    /// <summary>Places, laps and steps count from 1.</summary>
+    private static void Known(Utf8JsonWriter json, string name, int value)
+    {
+        if (value > 0) json.WriteNumber(name, value);
+    }
+
+    private static void Tyre(Utf8JsonWriter json, string name, char tyre)
+    {
+        if (tyre != TyreMark.Unknown) json.WriteString(name, tyre switch { 'S' => "soft", 'M' => "medium", 'H' => "hard", 'W' => "wet", _ => "dry" });
+    }
+}
