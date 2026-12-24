@@ -83,12 +83,11 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
         var model = mouth.Provider == settings.Voice.Provider ? settings.Voice.Model : "";
         var name = VoiceNameFor(mouth.Voices, settings);
-        // OpenAI's live voice hears the driver itself. It also makes the clips: another model could be another person.
+        // OpenAI's live voice hears the driver itself, and its model is not one for clips.
         if (mouth.Provider == "openai")
         {
             var live = others.OpenAiVoice();
-            if (model.Length == 0 && live.Models is [var usual, ..]) model = usual;
-            return new(quick, deep, new(live, model, silent), new(mouth, model, silent), ears with { Missing = "" }, name);
+            return new(quick, deep, new(live, model.Length == 0 && live.Models is [var usual, ..] ? usual : model, silent), new(mouth, "", silent), ears with { Missing = "" }, name);
         }
         // Two sentences at once only where the mouth is ours: whether others can do it is not known.
         var voice = new CascadeVoice(ears.Part, ears.Model, mouth, mouth.Provider == "windows" ? 1 : 2);
