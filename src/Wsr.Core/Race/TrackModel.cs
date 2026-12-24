@@ -11,7 +11,10 @@ public sealed record Corner
 {
     /// <summary>From 1 in driving order. Our own count: to show or say it use <see cref="Official"/> or <see cref="TrackModel.PlaceAt"/>.</summary>
     public int Number { get; init; }
-    /// <summary>The number everybody knows it by, 0 when that is not certain. The two halves of one turn have the same.</summary>
+    /// <summary>
+    /// The number everybody knows it by, from our list of circuits; 0 when that is not certain. Our own count is no proof, even
+    /// when it is as high as the game's: on seven of eight circuits the turns had other numbers. The two halves of one turn have the same.
+    /// </summary>
     public int Official { get; init; }
     /// <summary>Empty when no name is known or the driver has not given one.</summary>
     public string Name { get; init; } = "";
@@ -136,8 +139,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public Place PlaceAt(float fraction)
     {
         if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
-        // In a draft only a list of turns that fits is certain.
-        var corner = Ready || _isListed ? CornerBefore(fraction) : null;
+        var corner = CornerBefore(fraction);
         var name = corner is null || (corner.Official > 0 && !corner.HasOwnName) ? "" : corner.Name;
         if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
@@ -166,14 +168,15 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         var late = Length > 0 ? (float)Math.Clamp(Frame.SessionTime - me.SeenAt, 0, 1) * player.Speed / Length : 0;
         Here = me.LapFraction + (late > 0 ? late : 0);
         Here -= MathF.Floor(Here);
-        var rolls = Race.Session.Neutralised || (Race.Session.IsRace && (Race.Session.Phase != SessionPhase.Racing || Race.Laps[Race.Me].Finished));
+        // When the winner is home the others still race to the line.
+        var rolls = Race.Session.Neutralised || (Race.Session.IsRace && (Race.Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Race.Laps[Race.Me].Finished));
         _effort.Feel(player, Race.Now, me.OnPitRoad, me.OnPitRoad || rolls, Race.Driving.Sliding);
         if (IsWet != _wet)
         {
             _wet = !_wet;
             NameAndTime();
         }
-        if (Length > 0) Record(player, me);
+        if (Length > 0) Record(player, me, rolls);
         SecondsToBraking = !LooksAhead(out var pace, out var slower, out var earlier) ? float.NaN : Zone == TrackZone.Braking ? 0 : Math.Max(0, (pace.ToBraking(Here) * slower) - earlier);
     }
 

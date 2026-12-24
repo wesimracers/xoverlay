@@ -79,8 +79,8 @@ internal sealed class TrackTrace
             // Between the line of the distance and the line of the clock LMU lets the car wait at the end of the lap.
             if (moved == 0 && !stands && passed is > 0 and <= Farthest) return false;
             _broken = passed < 0 || (passed > Farthest && !stands) || moved > (Math.Max(sample.Speed, Last.Speed) * passed * 1.2) + 5;
-            // A car that stands needs only two samples: since when, and until when.
-            if (stands && !_broken && Count - 1 > First && this[Count - 2].Speed < 0.3f) Count--;
+            // A car that stands needs only two samples: since when, and until when. Where it was put down it also began to stand.
+            if (stands && !_broken && !Last.Is(TraceMarks.Gap) && Count - 1 > First && this[Count - 2].Speed < 0.3f) Count--;
         }
         if (_broken) sample.Marks |= TraceMarks.Gap;
         _broken = false;

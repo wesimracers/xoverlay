@@ -134,7 +134,7 @@ internal sealed class DrivingTyreCurve
     public void Note(float speed, float angle, float force)
     {
         var (row, column) = ((int)((speed - SlowestSpeed) / SpeedStep), (int)(angle / AngleStep));
-        if (speed < SlowestSpeed || row >= Speeds || angle < 0 || column >= Angles || float.IsNaN(force)) return;
+        if (speed < SlowestSpeed || row >= Speeds || angle < 0 || column >= Angles || float.IsNaN(angle + force)) return;
         Count[(row * Angles) + column]++;
         Force[(row * Angles) + column] += force;
     }

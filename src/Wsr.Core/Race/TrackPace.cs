@@ -8,8 +8,10 @@ internal sealed class TrackPace
 {
     /// <summary>Speech ends so many seconds before the driver has to work again.</summary>
     private const float Guard = 1.5f;
-    private readonly float[] _at;
-    private readonly float _metres;
+    /// <summary>How strongly the air brakes a racing car: v squared times this, in 1/m. On real laps of three cars it was 4.6 to 6.</summary>
+    private const float Drag = 5e-4f;
+    private readonly float[] _at, _missing;
+    private readonly float _metres, _wholeLoss;
     /// <summary>Seconds from the line, in driving order: braking until the slowest point, and calm stretches. The last of them may end behind the lap.</summary>
     private readonly List<(float From, float Until)> _braking = [], _calm = [];
 
@@ -26,16 +28,39 @@ internal sealed class TrackPace
             _braking.Add((from, from + ((TimeAt(corner.Apex) - from + Lap) % Lap)));
         }
         FindCalm(normal.Work);
-        var fastest = normal.Metres / normal.Seconds.Min();
-        for (var i = 0; i < normal.Steps; i++)
-            if ((normal.Work[i] & TrackLap.Lifting) == 0) TopSpeedCosts += normal.Seconds[i] * MathF.Pow(normal.SpeedAt(i) / fastest, 2) / fastest;
+        (_missing, _wholeLoss) = MoreDrag(normal);
     }
 
     /// <summary>Seconds.</summary>
     public float Lap => _at[^1];
     public IReadOnlyList<(float From, float Until)> Calm => _calm;
-    /// <summary>Seconds per lap that one m/s of top speed is worth. What takes it away, air or a tired engine, is felt with the square of the speed.</summary>
-    public float TopSpeedCosts { get; }
+    /// <summary>
+    /// Seconds per lap that every m/s costs which a hurt car misses at this place, NaN where the driver lifts. Within a tenth of
+    /// a car model fitted to real laps of three cars.
+    /// </summary>
+    public float CostOfSpeed(float place) => _missing[StepAt(place)] is > 0 and var missing ? _wholeLoss / missing : float.NaN;
+
+    /// <summary>
+    /// What a little more drag does to this lap: speed missing at every step, and seconds missing at the end, both in the same
+    /// unit of drag. The car leaves every corner as fast as before; along the straight it loses more and more, and as it gets
+    /// slower engine and air take less from it.
+    /// </summary>
+    private static (float[] Missing, float Seconds) MoreDrag(TrackLap normal)
+    {
+        var (steps, fastest) = (normal.Steps, normal.Metres / normal.Seconds.Min());
+        var (missing, energy, lost) = (new float[steps], 0f, 0f);
+        // Twice round: the last straight goes on behind the line.
+        for (var i = 0; i < 2 * steps; i++)
+        {
+            var step = i % steps;
+            var speed = normal.SpeedAt(step);
+            var regain = MathF.Exp(-Drag * normal.Metres * (MathF.Pow(fastest / speed, 3) + 2));
+            energy = (normal.Work[step] & TrackLap.Lifting) != 0 ? 0 : (energy + (speed * speed * normal.Metres)) * regain;
+            missing[step] = energy / speed;
+            if (i >= steps) lost += normal.Seconds[step] * missing[step] / speed;
+        }
+        return (missing, lost);
+    }
 
     /// <summary>The longest stretches at full throttle, by the place where the driver begins to brake at their end.</summary>
     public IEnumerable<float> LongestStraights(IReadOnlyList<Corner> corners, int count, float leastSeconds) => corners.Where(corner => corner.Slows)

@@ -15,7 +15,7 @@ public sealed class DrivingTests
     private static TrackEvening Measured(DemoScript script, double perSecond = 20)
     {
         var (shelf, turn) = (new TrackShelf(), new SlowTurn(ToRear, Steering, 60));
-        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], [], [], [], [], []), DrivingJson.Default.SlipDocument);
+        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], "12.0", [], [], [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
         evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
         return evening;
@@ -116,6 +116,24 @@ public sealed class DrivingTests
     }
 
     [Fact]
+    public void Laps_behind_the_safety_car_do_not_change_what_is_normal_in_a_corner()
+    {
+        // Seven quick laps, then five at two thirds of the speed.
+        var plant = new Plant(PlantKind.SlowPlace, 660, 9999, 0, 0, 1, 0.5f);
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp with { FuelPerLap = 0.1f }, plant));
+        evening.RunLaps(7.2);
+        var normal = evening.Race.Driving.Corners[5];
+        Assert.InRange(normal.TypicalLoss, 0, 0.05f);
+        evening.Edit = frame => frame.Flags = frame.SessionTime > 660 ? TrackFlags.Caution : frame.Flags;
+        evening.RunLaps(12.2);
+        Assert.True(evening.Race.Driving.LastPasses[5].Time > normal.TypicalTime * 1.4f);
+        // Nobody loses time there, and everybody drives.
+        Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost)));
+        Assert.Equal(normal.TypicalTime, evening.Race.Driving.Corners[5].TypicalTime, 0.05f);
+        Assert.InRange(evening.Race.Driving.Corners[5].TypicalLoss, 0, 0.05f);
+    }
+
+    [Fact]
     public void What_the_game_does_not_tell_stays_unknown()
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
@@ -213,6 +231,53 @@ public sealed class DrivingTests
         Turn(calibration, ref time, 9, 0.4f, 40, slip: 0.03f);
         Assert.Equal(Steering, calibration.Result.Steering, 0.8f);
         Assert.Equal(ToRear, calibration.Result.ToRear, 0.03f);
+    }
+
+    [Fact]
+    public void Another_steering_ratio_in_the_setup_is_measured_again()
+    {
+        static SetupSheet Setup(string ratio) => new("demogtp", "race", 1, new Dictionary<string, string> { ["Chassis/Front/SteeringRatio"] = ratio, ["Chassis/Front/ArbSize"] = "11.0" });
+        // Measured on an earlier evening with a ratio of 12.
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp));
+        evening.Run(10);
+        Assert.True(evening.Race.Driving.Calibrated);
+        evening.Info = evening.Info with { Setup = Setup("12.0") };
+        evening.Run(12);
+        Assert.True(evening.Race.Driving.Calibrated);
+        evening.Info = evening.Info with { Setup = Setup("11.0") };
+        evening.Run(14);
+        Assert.False(evening.Race.Driving.Calibrated);
+        Assert.True(float.IsNaN(evening.Race.Driving.FrontSlip));
+    }
+
+    // ---- the floor ----
+
+    [Fact]
+    public void A_ride_over_the_kerbs_does_not_make_us_deaf_for_the_floor()
+    {
+        var stage = new LapsStage(1) { Step = 0.02, Phase = SessionPhase.Racing };
+        var driving = stage.Race.Driving;
+        bool Hits(float pressed, float push, GroundKind ground, double seconds)
+        {
+            stage.Cockpit = player =>
+            {
+                (player.Speed, player.VertAccel) = (60, push);
+                Array.Fill(player.ShockDeflection, pressed);
+                Array.Fill(player.Ground, ground);
+            };
+            var hits = false;
+            stage.Run(seconds, () => hits |= driving.Bottoming);
+            return hits | driving.Bottoming;
+        }
+        // As a prototype really does it: 38 mm on the road, 48 mm when it lands behind the kerb.
+        Assert.False(Hits(0.030f, 9.8f, GroundKind.Road, 10));
+        Assert.False(Hits(0.048f, 32, GroundKind.Kerb, 0.1));
+        Assert.False(Hits(0.047f, 30, GroundKind.Road, 0.1));
+        Assert.False(Hits(0.030f, 9.8f, GroundKind.Road, 2));
+        // A bump while the springs have room left is only a bump.
+        Assert.False(Hits(0.020f, 28, GroundKind.Road, 0.04));
+        Assert.False(Hits(0.030f, 9.8f, GroundKind.Road, 2));
+        Assert.True(Hits(0.038f, 28, GroundKind.Road, 0.04));
     }
 
     // ---- slides ----
@@ -316,6 +381,10 @@ public sealed class DrivingTests
         Assert.True(float.IsNaN(Tyre(4, 7.5f, 0).Best(CornerSpeed.Medium)));
         Assert.True(float.IsNaN(Tyre(4, 4.3f, 0.04f).Best(CornerSpeed.Medium)));
         Assert.True(float.IsNaN(Tyre(4, 7.5f, 0.04f).Best(CornerSpeed.Fast)));
+        // Before the car has been measured there are no angles: they are not zero.
+        var unmeasured = new DrivingTyreCurve();
+        unmeasured.Note(40, float.NaN, 20);
+        Assert.Equal(0, unmeasured.Count.Sum());
     }
 
     // ---- damage ----
@@ -346,15 +415,15 @@ public sealed class DrivingTests
         Assert.Equal(lost, health.TopSpeedLoss, 0.2f);
         Assert.Equal(claimed, health.TopSpeedLoss >= 0.6f);
         Assert.Equal(0, health.Pull, 0.2f);
-        var truth = evening.Truth.PerLap(0, plant).Seconds;
-        if (claimed) Assert.InRange(health.SecondsPerLap / truth, 0.7f, 1.3f);
+        // The planted damage is there from the first metre of every straight, a dent works slowly: it costs less.
+        if (claimed) Assert.InRange(health.SecondsPerLap / evening.Truth.PerLap(0, plant).Seconds, 0.3f, 1);
         else Assert.Equal(0, health.SecondsPerLap);
     }
 
     private static LapRecord LapOf(int number, LapMarks marks = 0, byte wetness = 1, float fuel = 50) => new(number, 100, marks, 0, 'D', wetness, 5, 5, 3, fuel, float.NaN, 30, 0);
 
     private static void Lap(DrivingHealth health, int number, float speed, float wind = 0, float fuel = 50, byte wetness = 1, int power = 0, LapMarks marks = 0, bool isFree = true) =>
-        health.Take(LapOf(number, marks, wetness, fuel), [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], power, 0.5f);
+        health.Take(LapOf(number, marks, wetness, fuel), [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], power, [0.5f, 0.5f, 0.5f]);
 
     [Fact]
     public void Whatever_else_makes_a_car_slower_does_not_count_as_damage()
@@ -401,7 +470,7 @@ public sealed class DrivingTests
         var health = new DrivingHealth();
         health.Reset();
         // The longest one ends in a bend. How fast the car is on the other one also depends on the corner before it.
-        void Drive(int lap, float shorter, float steering) => health.Take(LapOf(lap), [new(80, float.NaN, 0, true), new(shorter, steering, 0, true), default], [0, 0, 0], 0, 0.5f);
+        void Drive(int lap, float shorter, float steering) => health.Take(LapOf(lap), [new(80, float.NaN, 0, true), new(shorter, steering, 0, true), default], [0, 0, 0], 0, [0.5f, 0.5f, 0.5f]);
         for (var lap = 1; lap < 6; lap++) Drive(lap, 70, 1);
         health.Contact(6);
         for (var lap = 7; lap < 10; lap++) Drive(lap, 68, 4);

@@ -11,7 +11,10 @@ public sealed partial class TrackModel
     /// <summary>Samples before a lap that may still be needed: its first corner begins on the straight before the line.</summary>
     private const int BeforeTheLap = 1500;
     /// <summary>A lap the game calls invalid still shows how the driver gets round.</summary>
-    private const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow;
+    private const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow
+        | LapMarks.TrackChanged;
+    /// <summary>m/s2. A lap that never pushes the car harder to the side says nothing about what is hard.</summary>
+    private const float LeastForce = 10;
 
     private readonly Road _dryRoad = new("lap-dry"), _wetRoad = new("lap-wet");
     /// <summary>The first clean laps of this session in any weather: the road is always the same.</summary>
@@ -24,10 +27,10 @@ public sealed partial class TrackModel
     private IReadOnlyList<Corner> _fromLastTime = [];
     private KnownTurn[] _turns = [];
     private int _restsOn, _lineCount;
-    /// <summary>The unbroken stretch on the track that the car is on, in laps, and its first sample.</summary>
-    private float _stretch;
-    private long _stretchFrom, _seen;
-    private bool _drafting, _recalled, _isListed;
+    /// <summary>The unbroken stretch on the track that the car is on, and the part of it driven at racing speed: in laps, and the first sample.</summary>
+    private (float Laps, long From) _stretch, _raced;
+    private long _seen;
+    private bool _drafting, _recalled;
 
     private Road RoadNow => _wet ? _wetRoad : _dryRoad;
 
@@ -63,7 +66,7 @@ public sealed partial class TrackModel
 
     // ---- driving ----
 
-    private void Record(PlayerSample player, in CarSample me)
+    private void Record(PlayerSample player, in CarSample me, bool rolls)
     {
         var before = Trace.Count > 0 ? Trace.Last.Place : 0;
         var driving = Race.Driving;
@@ -76,14 +79,18 @@ public sealed partial class TrackModel
             Pitch = player.Pitch, Steering = player.Steering, Throttle = _effort.ThrottleOf(player), Brake = player.Brake, Gear = player.Gear, Load = Load, Marks = marks,
         }, Length);
         if (!isNew) return;
-        var place = Trace.Last.Place;
-        if (Trace.Last.Is(TraceMarks.Gap | TraceMarks.Pits)) (_stretch, _stretchFrom) = (0, Trace.Count - 1);
-        else _stretch += place - before - MathF.Round(place - before);
-        if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (Trace.Count - 1, Frame.SessionTime);
-        Trace.Keep = _lineCount > 1 ? _lines[(_lineCount - 2) % _lines.Length].Sample - BeforeTheLap : _stretchFrom;
+        var (place, now) = (Trace.Last.Place, Trace.Count - 1);
+        var way = place - before - MathF.Round(place - before);
+        _stretch = Trace.Last.Is(TraceMarks.Gap | TraceMarks.Pits) ? (0, now) : (_stretch.Laps + way, _stretch.From);
+        _raced = _stretch.From == now || rolls ? (0, now) : (_raced.Laps + way, _raced.From);
+        if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (now, Frame.SessionTime);
+        Trace.Keep = _lineCount > 1 ? _lines[(_lineCount - 2) % _lines.Length].Sample - BeforeTheLap : _stretch.From;
         if (_bends.Count > 0 || _drafting) return;
-        Trace.Keep = Math.Min(Trace.Keep, _stretchFrom);
-        if (_stretch > 1.002f) Draft();
+        Trace.Keep = Math.Min(Trace.Keep, Math.Min(_stretch.From, _raced.From));
+        const float whole = 1.002f;
+        // Behind the safety car and before the start drivers weave: that shows the way, but no corners and no braking.
+        if (_raced.Laps > whole) Draft(_raced.From, corners: true);
+        else if (_stretch.Laps > whole && Outline.Count == 0) Draft(_stretch.From, corners: false);
     }
 
     /// <summary>The samples of a finished lap from line to line, with one more at both ends. False when it was not seen as a whole.</summary>
@@ -118,24 +125,22 @@ public sealed partial class TrackModel
     }
 
     /// <summary>A new track, and the car has been everywhere once: enough for a first idea, whatever kind of lap it was.</summary>
-    private void Draft()
+    private void Draft(long from, bool corners)
     {
+        var (samples, length, turns) = (Trace.Borrow(from, Trace.Count), Length, _turns);
         _drafting = true;
-        // Behind the safety car drivers weave: that shows the way, but no corners.
-        var rolls = Race.Session.IsRace && Race.Session.Phase < SessionPhase.Racing;
-        var (samples, length, turns) = (Trace.Borrow(_stretchFrom, Trace.Count), Length, _turns);
+        _stretch = (0, Trace.Count - 1);
+        if (corners) _raced = _stretch;
         Race.InBackground(() => Study(samples, length, [], [], turns), lesson =>
         {
-            Again();
+            _drafting = false;
             if (lesson is null || _bends.Count > 0) return;
             _outline.Take(lesson.Lap);
-            if (rolls) return;
+            if (!corners) return;
             RoadNow.Add(lesson.Lap, lesson.Normal);
             Use(lesson.Bends);
             RoadNow.Laps.Clear();
-        }, Again);
-
-        void Again() => (_drafting, _stretch, _stretchFrom) = (false, 0, Trace.Count - 1);
+        }, () => _drafting = false);
     }
 
     private static Lesson? Study(ArraySegment<TraceSample> samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
@@ -157,7 +162,7 @@ public sealed partial class TrackModel
     {
         if (lesson is null) return;
         road.Add(lesson.Lap, lesson.Normal);
-        if (lesson.HardestForce > Walking) _effort.HardestForce = lesson.HardestForce;
+        if (lesson.HardestForce > LeastForce) _effort.HardestForce = lesson.HardestForce;
         if (_laps.Count < EnoughLaps)
         {
             _laps.Add(lesson.Lap);
@@ -221,7 +226,6 @@ public sealed partial class TrackModel
         if (corners.Length != _bends.Count) return corners;
         var count = Info.Track.TurnCount;
         var known = TrackTurns.Fit(_turns, _bends, Length / TrackLap.StepsFor(Length));
-        _isListed = known.Length > 0;
         // Where the game counts otherwise than the circuit, its drivers see other numbers. Then only the names are certain.
         var agreed = known.Length > 0 && (count <= 0 || _turns.Max(turn => turn.Number) == count);
         for (var i = 0; i < corners.Length; i++)
@@ -230,8 +234,7 @@ public sealed partial class TrackModel
             var own = _names.Find(name => Belongs(name, corner))?.Name;
             corners[i] = corner with
             {
-                Official = agreed ? known[i]?.Number ?? 0 : known.Length == 0 && Ready && corners.Length == count ? i + 1 : 0,
-                Name = own ?? (known.Length > 0 ? known[i]?.Name : null) ?? "", HasOwnName = own is not null,
+                Official = agreed ? known[i]?.Number ?? 0 : 0, Name = own ?? (known.Length > 0 ? known[i]?.Name : null) ?? "", HasOwnName = own is not null,
             };
         }
         return corners;
@@ -278,8 +281,8 @@ public sealed partial class TrackModel
         _laps.Clear();
         Trace.Reset();
         (_bends, _found, _turns, _fromLastTime, Corners) = ([], [], [], [], []);
-        (_restsOn, _lineCount, _stretch, _stretchFrom) = (0, 0, 0, 0);
-        (Ready, _wet, _drafting, _recalled, _isListed) = (false, false, false, false, false);
+        (_restsOn, _lineCount, _stretch, _raced) = (0, 0, default, default);
+        Ready = _wet = _drafting = _recalled = false;
         (Here, SecondsToBraking) = (float.NaN, float.NaN);
         _seen = Race.Events.LastNumber;
         Version++;
@@ -297,7 +300,7 @@ public sealed partial class TrackModel
         var steps = TrackLap.StepsFor(Length);
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
         {
-            if (Race.Knowledge.Load(KeyOf(road.Topic, Info.PlayerCar.Path), TrackJson.Default.PaceDocument) is not { Seconds: { } seconds, Work: { } work }
+            if (Race.Knowledge.Load(KeyOf(road.Topic, Info.PlayerCar.Path), TrackJson.Default.TrackPaceDocument) is not { Seconds: { } seconds, Work: { } work }
                 || seconds.Length != steps || work.Length != steps || !seconds.All(step => step > 0)) continue;
             var lap = new TrackLap(Length / steps, seconds, work);
             road.Add(lap, lap);
@@ -331,8 +334,8 @@ public sealed partial class TrackModel
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
         {
             if (road is not { Normal: { } normal, Laps.Count: > 0 } || Info.PlayerCar.Path.Length == 0) continue;
-            var pace = new PaceDocument([.. normal.Seconds.Select(seconds => MathF.Round(seconds, 4))], normal.Work) { GameBuild = Info.GameBuild };
-            Race.Knowledge.Save(KeyOf(road.Topic, Info.PlayerCar.Path), pace, TrackJson.Default.PaceDocument);
+            var pace = new TrackPaceDocument([.. normal.Seconds.Select(seconds => MathF.Round(seconds, 4))], normal.Work) { GameBuild = Info.GameBuild };
+            Race.Knowledge.Save(KeyOf(road.Topic, Info.PlayerCar.Path), pace, TrackJson.Default.TrackPaceDocument);
         }
         var restsOn = Math.Max(_laps.Count, _restsOn);
         if (restsOn == 0 && Outline.Count == 0 && float.IsNaN(PitEntry) && float.IsNaN(PitExit)) return;

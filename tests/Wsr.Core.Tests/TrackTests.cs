@@ -40,8 +40,8 @@ public sealed class TrackTests
         Assert.False(track.Ready);
         Assert.Equal(11, track.Corners.Count);
         Assert.Equal(400, track.Outline.Count);
-        // Nobody has confirmed the count yet: a number could still be wrong.
-        Assert.Equal((PlaceKind.Share, 0), (track.PlaceAt(track.Corners[4].Apex).Kind, track.PlaceAt(track.Corners[4].Apex).Turn));
+        // The list of the circuit fits already: its numbers are right at once.
+        Assert.Equal((PlaceKind.Turn, 5), (track.PlaceAt(track.Corners[4].Apex).Kind, track.PlaceAt(track.Corners[4].Apex).Turn));
         Assert.False(float.IsNaN(track.SecondsToBraking));
         evening.RunLaps(3.1);
         Assert.True(track.Ready);
@@ -49,6 +49,24 @@ public sealed class TrackTests
         var speed = DemoTrack.Default.SpeedOf(DemoScript.Gtp);
         // A full tank makes the car a little slower than the track allows.
         Assert.All(track.Corners, corner => Assert.InRange(corner.ApexSpeed / DemoTrack.Default.At(speed, corner.Apex), 0.96f, 1.01f));
+    }
+
+    [Fact]
+    public void Laps_behind_the_safety_car_show_the_way_but_promise_nothing()
+    {
+        // The formation lap ends just before the line, as in a real rolling start. Nobody has been here before.
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Formation = 188 });
+        var (track, sim) = (evening.Race.Track, evening.Truth);
+        Assert.InRange(sim.Distance(0), -0.01, 0);
+        evening.RunLaps(1.1);
+        Assert.Equal((400, 0), (track.Outline.Count, track.Corners.Count));
+        // Where he rolled along on the formation lap he brakes hard now.
+        evening.RunLaps(1.95, _ => Assert.Equal((true, QuietStretch.Unknown), (float.IsNaN(track.SecondsToBraking), track.NextQuiet(3))));
+        Assert.True(sim.Time > 188 + 80);
+        // One lap after the start there is a draft.
+        evening.RunLaps(2);
+        Assert.Equal((false, 11), (track.Ready, track.Corners.Count));
+        Assert.InRange(track.Pace!.Lap, 80, 100);
     }
 
     [Fact]
@@ -88,7 +106,7 @@ public sealed class TrackTests
         var practice = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         practice.RunLaps(1.2);
         practice.Race.End();
-        Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.PaceDocument));
+        Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.TrackPaceDocument));
         var qualifying = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         qualifying.Run(20);
         // The shape of any lap is good enough for a map, its corners are not.
@@ -196,6 +214,17 @@ public sealed class TrackTests
         Assert.Empty(TrackTurns.Fit(TrackTurns.Of(Sim.LeMansUltimate, new TrackInfo { Name = "Autodromo Nazionale Monza" }), bends, 5));
         Assert.Empty(TrackTurns.Of(Sim.IRacing, new TrackInfo { Key = "iracing-99999" }));
         Assert.Equal(19, TrackTurns.Of(Sim.LeMansUltimate, new TrackInfo { Name = "circuit de spa-francorchamps" }).Length);
+    }
+
+    [Fact]
+    public void As_many_corners_as_the_game_counts_are_no_proof_for_their_numbers()
+    {
+        // Road America: the game counts fourteen, and so do we, but turn 2 is a kink and the Carousel two bends. This track is on no list.
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = Small });
+        evening.RunLaps(4.1);
+        var track = evening.Race.Track;
+        Assert.Equal((true, 3, 3), (track.Ready, track.Corners.Count, evening.Info.Track.TurnCount));
+        Assert.All(track.Corners, corner => Assert.Equal((0, PlaceKind.Share), (corner.Official, track.PlaceAt(corner.Apex).Kind)));
     }
 
     [Fact]
@@ -314,11 +343,11 @@ public sealed class TrackTests
         evening.Edit = null;
         evening.Run(evening.Truth.Time + 0.05);
         Assert.InRange(asIfDry - track.SecondsToBraking, 0.5f, 1.6f);
-        evening.Run(500);
+        evening.Run(760);
         Assert.InRange(track.Pace!.Lap / dry, 1.08f, 1.35f);
         Assert.Equal(corners.Select(corner => corner.Entry), track.Corners.Select(corner => corner.Entry));
         evening.Edit = frame => (frame.Weather.Wetness, frame.PlayerCar.Tyre) = (2, 'D');
-        evening.Run(501);
+        evening.Run(761);
         Assert.Equal(dry, track.Pace!.Lap);
     }
 
@@ -341,6 +370,49 @@ public sealed class TrackTests
         evening.Edit = null;
         evening.RunLaps(8.1);
         AssertBends(track);
+    }
+
+    [Fact]
+    public void A_corner_that_was_overshot_once_is_not_slow_for_ever()
+    {
+        // On the first clean lap he runs wide in the hairpin and crawls back: no game calls that lap slow, there is no other yet.
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp, new Plant(PlantKind.SlowPlace, 100, 190, 0, 0.48f, 0.005f, 12)));
+        evening.RunLaps(3.1);
+        var track = evening.Race.Track;
+        var laps = evening.Race.Laps[0].All;
+        Assert.True(track.Ready && laps[1].Time > laps[2].Time + 8 && laps[1].IsClean, $"{laps[1].Time:F1} and {laps[2].Time:F1} s");
+        AssertBends(track);
+        Assert.InRange(track.Corners[5].ApexSpeed, 15, 30);
+        Assert.Equal(laps[2].Time, track.Pace!.Lap, 0.5f);
+    }
+
+    [Fact]
+    public void The_lap_on_which_the_rain_begins_is_neither_dry_nor_wet()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Weather = [new(0, 1, 0), new(260, 3, 0.2f)] });
+        var track = evening.Race.Track;
+        evening.RunLaps(3.2);
+        Assert.True((evening.Race.Laps[0].All[^1].Marks & LapMarks.TrackChanged) != 0);
+        // Most of that lap was driven in the dry: nobody brakes like that in the rain.
+        Assert.Null(track.Pace);
+        evening.RunLaps(4.2);
+        Assert.Equal(evening.Race.Laps[0].All[^1].Time, track.Pace!.Lap, 0.3f);
+    }
+
+    [Fact]
+    public void A_car_that_is_put_down_elsewhere_has_been_moved_also_when_it_stands_there()
+    {
+        var trace = new TrackTrace();
+        var time = 0.0;
+        void Stand(float place, int readings)
+        {
+            for (var i = 0; i < readings; i++) trace.Add(new TraceSample { Time = time += 1 / 60.0, Place = place }, 4000);
+        }
+        Stand(0.3f, 100);
+        Stand(0.8f, 100);
+        Assert.Equal(4, trace.Count);
+        Assert.Equal([true, false, true, false], Enumerable.Range(0, 4).Select(i => trace[i].Is(TraceMarks.Gap)));
+        Assert.Equal((0.8f, time), (trace.Last.Place, trace.Last.Time));
     }
 
     [Fact]
@@ -392,6 +464,24 @@ public sealed class TrackTests
     }
 
     [Fact]
+    public void Missing_speed_costs_what_a_car_with_more_drag_really_loses()
+    {
+        // The same car twice, once with more air against it: slower only where the air decides.
+        var (track, type) = (DemoTrack.Default, DemoScript.Gtp);
+        var hurt = type with { Id = 77, TopSpeed = type.TopSpeed - 4 };
+        var (fast, slow, steps) = (track.SpeedOf(type), track.SpeedOf(hurt), TrackLap.StepsFor(Metres));
+        float SpeedAt(int step) => track.At(fast, (step % steps) / (float)steps);
+        var seconds = Enumerable.Range(0, steps).Select(step => Metres / steps / SpeedAt(step)).ToArray();
+        var work = Enumerable.Range(0, steps).Select(step => SpeedAt(step + 1) < SpeedAt(step) - 0.01f || track.At(track.Curve, step / (float)steps) != 0 ? TrackLap.Lifting : (byte)0).ToArray();
+        var pace = new TrackPace(new TrackLap(Metres / steps, seconds, work), []);
+        // Fifty metres before the end of the longest straight, where the damage check looks.
+        var place = (Array.IndexOf(fast, fast.Max()) / (float)DemoTrack.Points) - (50 / Metres);
+        var truth = (track.LapTimeOf(hurt) - track.LapTimeOf(type)) / (track.At(fast, place) - track.At(slow, place));
+        Assert.InRange(pace.CostOfSpeed(place) / truth, 0.75f, 1.25f);
+        Assert.True(float.IsNaN(pace.CostOfSpeed(0.475f)));
+    }
+
+    [Fact]
     public void On_the_grid_with_the_foot_on_the_brake_the_driver_has_time()
     {
         var stage = new LapsStage(1) { Step = 0.02 };
@@ -399,6 +489,20 @@ public sealed class TrackTests
         stage.Cockpit = player => (player.Speed, player.Throttle, player.Brake, player.YawRate, player.Steering, player.AbsActive) = (0, 0, 1, 0, 0, false);
         stage.Run(8);
         Assert.Equal(((byte)0, TrackZone.Straight, true), (stage.Race.Track.Load, stage.Race.Track.Zone, float.IsNaN(stage.Race.Track.SecondsToBraking)));
+    }
+
+    [Fact]
+    public void When_the_winner_is_home_the_driver_still_races_to_the_line()
+    {
+        var stage = LapsStage.Started(2);
+        stage.Cockpit = player => (player.Speed, player.Throttle, player.Brake, player.YawRate, player.Steering) = (30, 0.4f, 0, 0, 0);
+        stage.RunTo(2.5);
+        Assert.True(stage.Race.Track.Busy);
+        (stage.Phase, stage.Cars[1].Outcome) = (SessionPhase.Checkered, CarOutcome.Finished);
+        stage.Run(2);
+        Assert.True(stage.Race.Track.Busy);
+        stage.RunTo(3.05);
+        Assert.False(stage.Race.Track.Busy);
     }
 
     [Fact]

@@ -127,24 +127,30 @@ internal sealed class TrackLap(float metres, float[] seconds, byte[] work)
         }
     }
 
-    /// <summary>The middle value of all laps at every place: one bad moment in one of them leaves no trace.</summary>
+    /// <summary>
+    /// The middle value of all laps at every place: one bad moment in one of them leaves no trace. Of two laps the quicker one
+    /// counts at every place: with the mean a driver who once overshot a corner and stopped would be slow there for ever.
+    /// </summary>
     public static TrackLap Middle(IReadOnlyList<TrackLap> laps)
     {
         if (laps.Count == 1) return laps[0];
         var middle = new TrackLap(laps[0].Steps, laps[0].Metres);
-        Take(laps, lap => lap.Seconds);
         Take(laps, lap => lap.Curve);
+        var times = new float[laps.Count];
         Span<byte> loads = stackalloc byte[laps.Count];
         for (var step = 0; step < middle.Steps; step++)
         {
             var (braking, lifting) = (0, 0);
             for (var i = 0; i < loads.Length; i++)
             {
+                times[i] = laps[i].Seconds[step];
                 var one = laps[i].Work[step];
                 loads[i] = (byte)(one & LoadBits);
                 if ((one & Braking) != 0) braking++;
                 if ((one & Lifting) != 0) lifting++;
             }
+            Array.Sort(times);
+            middle.Seconds[step] = times[(times.Length - 1) / 2];
             loads.Sort();
             middle.Work[step] = (byte)(loads[loads.Length / 2] | (braking * 2 >= laps.Count ? Braking : 0) | (lifting * 2 >= laps.Count ? Lifting : 0));
         }

@@ -18,9 +18,9 @@ internal sealed record TrackDocument(float Length, int Laps, IReadOnlyList<KeptC
     : KnowledgeDocument;
 
 /// <summary>A normal lap of one car, see <see cref="TrackLap"/>.</summary>
-internal sealed record PaceDocument(float[] Seconds, byte[] Work) : KnowledgeDocument;
+internal sealed record TrackPaceDocument(float[] Seconds, byte[] Work) : KnowledgeDocument;
 
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
 [JsonSerializable(typeof(TrackDocument))]
-[JsonSerializable(typeof(PaceDocument))]
+[JsonSerializable(typeof(TrackPaceDocument))]
 internal sealed partial class TrackJson : JsonSerializerContext;
