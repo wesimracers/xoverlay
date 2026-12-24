@@ -1,0 +1,91 @@
+using Wsr.Core.Games.RFactor2;
+using Wsr.Core.Model;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Games.Lmu;
+
+/// <summary>
+/// The setup that is on the player's car now. LMU keeps it in a small text file of its own and writes that anew when the car
+/// leaves the garage; it is read on the background thread, some seconds after every change between garage and car.
+/// </summary>
+internal sealed class SetupOnCar(IWorker worker, Func<double> now)
+{
+    private const double WriteSeconds = 3;
+    private const long LargestFile = 256 * 1024;
+    private static readonly string[] Kinds = ["Evo", "LMP2", "LMP3", "LMDh", "LMH"];
+    private volatile SetupSheet? _read;
+    private double _due = double.NegativeInfinity;
+    private bool _driving;
+    private int _changes;
+
+    /// <summary>Null until it is known. <see cref="SetupSheet.UpdateCount"/> counts the setups seen on this car.</summary>
+    public SetupSheet? Sheet { get; private set; }
+
+    /// <summary>Another car: its setup is not known yet.</summary>
+    public void Forget() => (_read, Sheet, _changes, _due) = (null, null, 0, now() + WriteSeconds);
+
+    /// <summary>With every timing table. True when there is another setup on the car.</summary>
+    /// <param name="userData">LMU's own folder, as the game names it.</param>
+    public bool Look(bool driving, ReadOnlySpan<byte> userData, string car)
+    {
+        if (driving != _driving) (_driving, _due) = (driving, now() + WriteSeconds);
+        if (now() > _due && car.Length > 0 && !userData.IsEmpty)
+        {
+            _due = double.NaN;
+            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car);
+        }
+        if (_read is not { } read) return false;
+        _read = null;
+        // The driver can have taken another car while the file was read.
+        if (read.CarPath != car || (Sheet is { } sheet && Same(sheet, read))) return false;
+        Sheet = read with { UpdateCount = ++_changes };
+        return true;
+    }
+
+    /// <summary>A method of its own: a lambda in <see cref="Look"/> would cost memory on every call.</summary>
+    private void ReadLater(string path, string car) => worker.Run(() => Read(path, car));
+
+    private void Read(string path, string car)
+    {
+        try
+        {
+            if (!File.Exists(path) || new FileInfo(path).Length > LargestFile) return;
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var content = new byte[file.Length];
+            file.ReadExactly(content);
+            if (SvmFile.Read(content, "") is { } sheet && Fits(sheet.CarPath, car)) _read = sheet with { CarPath = car };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The game writes it just now. The next change between garage and car brings another chance.
+            Log.Error("reading the setup on the car", error);
+        }
+    }
+
+    /// <summary>
+    /// The file names the car in its own way: "Corvette_Z06_LMGT3R" for "Chevrolet Corvette Z06 LMGT3.", which the game cuts.
+    /// It is not left over from another car when more than half of its words are in the name of this one. Words that only
+    /// say what kind of car it is do not count.
+    /// </summary>
+    internal static bool Fits(string inFile, string car)
+    {
+        var name = string.Concat(car.Where(char.IsAsciiLetterOrDigit));
+        var (words, found) = (0, 0);
+        foreach (var word in inFile.Split(['_', ' ', '-', '.'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (word.Length == 1 || word.Contains("GT", StringComparison.OrdinalIgnoreCase) || Kinds.Contains(word, StringComparer.OrdinalIgnoreCase)) continue;
+            words++;
+            if (name.Contains(word, StringComparison.OrdinalIgnoreCase)) found++;
+        }
+        return found * 2 > words;
+    }
+
+    /// <summary>Fuel and tyre compound do not make another setup.</summary>
+    private static bool Same(SetupSheet one, SetupSheet two)
+    {
+        if (one.Values.Count != two.Values.Count) return false;
+        foreach (var (key, value) in one.Values)
+            if (!SvmFile.IsRaceChoice(key) && (!two.Values.TryGetValue(key, out var other) || other != value)) return false;
+        return true;
+    }
+}
