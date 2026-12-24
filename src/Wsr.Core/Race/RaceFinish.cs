@@ -32,8 +32,8 @@ public sealed class RaceFinish : RaceModule
     internal const float JustBefore = 0.9999999f;
     private readonly (double Distance, double At)[] _seen = new (double, double)[Frame.MaxCars];
     private readonly Plan[] _plans = new Plan[Frame.MaxCars];
-    /// <summary>What the stops of a class have shown so far, collected anew at every look.</summary>
-    private readonly Dictionary<int, (double Stint, double Loss)> _stops = [];
+    /// <summary>What is usual in every class so far, collected anew at every look.</summary>
+    private readonly Dictionary<int, Usual> _classes = [];
     /// <summary>What came out of every race that was played: laps of the winner, how far the player was at that moment, and how wrong that may be.</summary>
     private readonly (double Winner, double Mine, double Spread)[] _runs = new (double, double, double)[Runs];
     /// <summary>When to look again, the session time at which the clock runs out, and when the number on show was the most likely one for the last time.</summary>
@@ -123,7 +123,7 @@ public sealed class RaceFinish : RaceModule
     /// </summary>
     private void Look()
     {
-        _stops.Clear();
+        _classes.Clear();
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
@@ -351,14 +351,14 @@ public sealed class RaceFinish : RaceModule
     /// </summary>
     private Plan PlanOf(int car, DriverEntry driver)
     {
-        var pace = PaceOf(car, driver, out var doubt);
+        var usual = UsualOf(driver.ClassId);
+        var pace = PaceOf(car, driver, usual, out var doubt);
         var (distance, at) = _seen[car];
         var away = Frame.SessionTime - at;
         if (!(away < LongAway * (pace > 0 ? pace : 120))) return default;
         if (away > 1 && pace > 0) distance = Math.Min(distance + (away / pace), Math.Floor(distance) + 0.999);
 
-        var pits = Race.Pits[car];
-        var (stint, loss) = StopsOf(driver.ClassId);
+        var (pits, stint, loss) = (Race.Pits[car], usual.Stint, usual.Loss);
         var fresh = pits.StintLaps < 0 ? stint / 2 : stint - ((pits.StintLaps + distance - Math.Floor(distance)) * pace);
         if (car == Race.Me) TakeOwnTank(pace, ref stint, ref fresh);
         var rival = Race.Strategy.PlanOf(car);
@@ -375,7 +375,7 @@ public sealed class RaceFinish : RaceModule
     /// the start and says nothing.
     /// Doubt is how many seconds per lap it may be wrong.
     /// </summary>
-    private double PaceOf(int car, DriverEntry driver, out double doubt)
+    private double PaceOf(int car, DriverEntry driver, in Usual usual, out double doubt)
     {
         var (pace, wet) = (Race.Pace[car], Frame.Weather.Wetness >= 3);
         var known = pace.Forecast;
@@ -383,7 +383,7 @@ public sealed class RaceFinish : RaceModule
         doubt = pace.Noise / Math.Sqrt(Math.Clamp(pace.CleanLaps, 1, 19));
         if (!(known > 0))
         {
-            known = pace.Early > 0 ? pace.Early : Race.Pace.ClassGuess(driver.ClassId);
+            known = pace.Early > 0 ? pace.Early : usual.Pace;
             if (!(known > 0)) known = Race.Pace.Learned(driver.ClassId) * (wet ? 1 + PaceBook.DryGain : 1);
             doubt = known * 0.01;
         }
@@ -407,15 +407,20 @@ public sealed class RaceFinish : RaceModule
         if (full < double.PositiveInfinity) (stint, fresh) = (full * pace, now * pace);
     }
 
+    /// <param name="Pace">Seconds per lap of a normal car of the class, NaN when unknown.</param>
+    /// <param name="Stint">Seconds that a full tank lasts.</param>
+    /// <param name="Loss">Seconds that a full stop costs.</param>
+    private readonly record struct Usual(float Pace, double Stint, double Loss);
+
     /// <summary>
     /// How long a full tank lasts in this class: the longest stint of every car, the running one included, and of these the middle
     /// one. It is believed once half of the cars have come in for fuel: the first ones have damage and say nothing about it, and in
     /// changing weather all come for tyres. And what a full stop costs: the strategist's number, else the usual time in the lane.
     /// Braking, starting and cold tyres cost as much as the road beside the lane, within two seconds in two recorded races.
     /// </summary>
-    private (double Stint, double Loss) StopsOf(int classId)
+    private Usual UsualOf(int classId)
     {
-        if (_stops.TryGetValue(classId, out var known)) return known;
+        if (_classes.TryGetValue(classId, out var known)) return known;
         Span<float> stints = stackalloc float[Frame.MaxCars], lanes = stackalloc float[Frame.MaxCars * 2];
         var (stintCount, laneCount, emptied) = (0, 0, 0);
         for (var car = 0; car < Frame.CarCount; car++)
@@ -437,7 +442,7 @@ public sealed class RaceFinish : RaceModule
         stints[..stintCount].Sort();
         lanes[..laneCount].Sort();
         var stint = stintCount == 0 ? UsualStint : stints[stintCount / 2];
-        return _stops[classId] = (emptied >= 3 && emptied * 2 >= stintCount ? stint : Math.Max(UsualStint, stint),
+        return _classes[classId] = new Usual(Race.Pace.ClassGuess(classId), emptied >= 3 && emptied * 2 >= stintCount ? stint : Math.Max(UsualStint, stint),
             Race.Strategy.PitLoss is { IsKnown: true, Value: > 0 } told ? told.Value : laneCount < 3 ? UsualLoss : lanes[laneCount / 2]);
     }
 
