@@ -126,10 +126,11 @@ public sealed class TrackTests
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         var track = evening.Race.Track;
-        evening.RunLaps(2.05);
-        Assert.Equal(11, track.Corners.Count);
+        evening.RunLaps(1);
         evening.Edit = frame => frame.Player.YawRate = 0;
-        evening.RunLaps(5.1, _ => Assert.Equal(11, track.Corners.Count));
+        evening.RunLaps(1.2);
+        Assert.Equal(11, track.Corners.Count);
+        evening.RunLaps(5, _ => Assert.Equal(11, track.Corners.Count));
         evening.Edit = null;
         evening.RunLaps(8.1);
         Assert.True(track.Ready);

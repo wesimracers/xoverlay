@@ -161,7 +161,8 @@ public sealed partial class TrackModel
 
     private void Take(Lesson? lesson, Road road)
     {
-        if (lesson is null) return;
+        // No track is without corners: on such a lap nobody could see them.
+        if (lesson is null || lesson.Bends.Count == 0) return;
         road.Add(lesson.Lap, lesson.Normal);
         if (lesson.HardestForce > LeastForce) _effort.HardestForce = lesson.HardestForce;
         if (_laps.Count < EnoughLaps)
@@ -171,8 +172,8 @@ public sealed partial class TrackModel
             if (_laps.Count > _restsOn) _outline.Take(lesson.Whole);
         }
         var known = _laps.Count >= FirstLaps;
-        // The track may have been rebuilt since last time. But no track loses all its corners: that was a lap on which nobody could see them.
-        if (_found.Count > 0 && (!Ready || (_recalled && known && AreOthers(_found, _bends))))
+        // The track may have been rebuilt since last time.
+        if (!Ready || (_recalled && known && AreOthers(_found, _bends)))
         {
             (Ready, _restsOn) = (known, known ? _laps.Count : 0);
             Use(_found);
