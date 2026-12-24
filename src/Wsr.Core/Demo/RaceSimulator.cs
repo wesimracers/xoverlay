@@ -280,8 +280,9 @@ public sealed partial class RaceSimulator
         if (lapsOfFuel < 1.6f || (planned ? car.Wet != WantsWet(car, weather) : wrongTyre && car.TyreLaps >= car.Patience) || (car.Damaged && _time >= car.RepairAfter)) car.WantsStop = true;
         if (racing && !car.InLane && !car.WantsStop && car.Punished && _time >= car.ServesAfter) car.WantsStop = car.Serving = true;
         if (!racing || car.Finished) return;
-        var over = _script.RaceLaps > 0 ? car.Distance >= _script.RaceLaps : _clockOver;
-        if (!over) return;
+        // Over laps the first car that has driven them all wins, and everybody else finishes at the next line too.
+        _clockOver |= _script.RaceLaps > 0 && car.Distance >= _script.RaceLaps;
+        if (!_clockOver) return;
         car.Finished = true;
         car.FinishDistance = Math.Floor(car.Distance);
         car.FinishOrder = ++_finishers;
