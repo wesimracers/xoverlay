@@ -4,8 +4,8 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>
-/// Where the wind comes from, seen from the car, with a word so that nobody has to work out the arrow. Dim as long as it is
-/// too weak to change a braking point.
+/// Where the wind comes from, seen from the car: the arrow stands on that side and blows at the car, and a word says it too. Dim
+/// as long as the wind is too weak to change a braking point.
 /// </summary>
 public sealed class WindOverlay : Overlay
 {
@@ -25,13 +25,14 @@ public sealed class WindOverlay : Overlay
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
-        var words = (int)MathF.Ceiling(style.Value.Measure("FROM RIGHT"));
-        return IsLine(style) ? (words + style.RowHeight + (int)style.ValueBold.Measure("  100 km/h") + (4 * style.Unit), (style.RowHeight + style.Unit + 1) / 2 * 2) : (words + (4 * style.Unit), (Radius(style) * 2) + (2 * style.RowHeight));
+        if (!IsLine(style)) return (Math.Max(Radius(style) * 2, (int)(style.Label.Measure("RIGHT") + style.ValueBold.Measure("100") + style.Label.Measure("km/h"))) + (6 * style.Unit), (Radius(style) * 2) + style.RowHeight + (2 * style.Unit));
+        // An even height, so that the two round halves of the background meet without a seam.
+        return ((int)(style.Value.Measure("FROM RIGHT") + style.ValueBold.Measure("  100 km/h")) + style.RowHeight + (5 * style.Unit), (style.RowHeight + style.Unit + 1) / 2 * 2);
     }
 
     public override bool HasData(OverlayContext context) => !float.IsNaN(context.Race.Frame.Weather.WindSpeed);
 
-    private static int Radius(OverlayStyle style) => (int)(style.Value.Size * 2.1f);
+    private static int Radius(OverlayStyle style) => (int)(style.Value.Size * 2.4f);
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
@@ -43,9 +44,10 @@ public sealed class WindOverlay : Overlay
         var (ink, quiet) = (strong ? theme.Key : theme.Label, strong ? theme.Text : theme.Off);
         var word = float.IsNaN(_from) ? "WIND" : MathF.Abs(_from) < FromAhead ? "HEAD" : MathF.Abs(_from) > MathF.PI - FromAhead ? "TAIL" : _from < 0 ? "FROM LEFT" : "FROM RIGHT";
         Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
-        var speed = float.IsNaN(_speed) ? Format.Missing : Format.Line(buffer, $"{Format.Number(number, style.Units.Speed(_speed))} {style.Units.SpeedUnit}");
+        var speed = float.IsNaN(_speed) ? Format.Missing : Format.Number(number, style.Units.Speed(_speed));
         if (IsLine(style))
         {
+            speed = Format.Line(buffer, $"{speed} {style.Units.SpeedUnit}");
             var icon = new Box(style.Unit, 0, list.Height, list.Height).Inset(style.Unit);
             if (!float.IsNaN(_from)) list.Shape(icon, Shapes.ArrowUp, ink, _from + MathF.PI);
             list.Text(Box.FromEdges(icon.Right + style.Unit, 0, list.Width, list.Height), word, style.Value, quiet);
@@ -54,19 +56,25 @@ public sealed class WindOverlay : Overlay
         }
         var radius = Radius(style);
         var (x, y) = (list.Width / 2, radius + style.Unit);
-        var car = (int)(radius * 0.95f);
+        var car = (int)(radius * 1.05f);
         list.Shape(new Box(x - (car / 2), y - (car / 2), car, car), Car, quiet);
         if (!float.IsNaN(_from))
         {
             // The arrow stands where the wind comes from and points at the car.
-            var arrow = (int)(radius * 0.62f);
+            var arrow = (int)(radius * 0.55f);
             var (sin, cos) = MathF.SinCos(_from);
             var reach = radius - (arrow / 2f);
             list.Shape(new Box((int)MathF.Round(x + (reach * sin) - (arrow / 2f)), (int)MathF.Round(y - (reach * cos) - (arrow / 2f)), arrow, arrow), Shapes.ArrowUp, ink, _from + MathF.PI);
         }
-        var row = new Box(0, (2 * radius) + style.Unit, list.Width, style.HeaderHeight);
-        list.Text(row, word, style.Label, quiet, TextAlign.Center);
-        list.Text(new Box(0, row.Bottom, list.Width, style.RowHeight), speed, style.ValueBold, ink, TextAlign.Center);
+        // The arrow already shows the side, so the word can be short.
+        if (word.StartsWith("FROM ", StringComparison.Ordinal)) word = word == "FROM LEFT" ? "LEFT" : "RIGHT";
+        int first = (int)MathF.Ceiling(style.Label.Measure(word)), second = (int)MathF.Ceiling(style.ValueBold.Measure(speed)), third = (int)MathF.Ceiling(style.Label.Measure(style.Units.SpeedUnit));
+        var row = new Box((list.Width - first - second - third - (2 * style.Unit)) / 2, (2 * radius) + (2 * style.Unit), list.Width, style.RowHeight - style.Unit);
+        // Small letters stand on the same ground as the number.
+        var drop = (style.ValueBold.CapHeight - style.Label.CapHeight) / 2;
+        list.Text(row.Offset(0, drop), word, style.Label, quiet);
+        list.Text(row.Offset(first + style.Unit, 0), speed, style.ValueBold, ink);
+        list.Text(row.Offset(first + second + (2 * style.Unit), drop), style.Units.SpeedUnit, style.Label, quiet);
     }
 
     /// <summary>The car turns all the time and the wind wavers: only real changes reach the screen.</summary>

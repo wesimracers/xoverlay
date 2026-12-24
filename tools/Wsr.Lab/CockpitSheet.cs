@@ -23,7 +23,13 @@ internal static class CockpitSheet
         if (what is "" or "now")
             foreach (var (title, stage) in Moments()) pictures.Add((title, stage.Draw(new NowOverlay(), 15 * scale, null, look)));
         if (what is "" or "small")
-            foreach (var (title, overlay, stage, settings) in Small()) pictures.Add((title, stage.Draw(overlay, 15 * scale, settings, look)));
+            foreach (var (title, overlay, stage, settings) in Small())
+            {
+                // Some remember what they have seen, and what is there for a moment only is no warning.
+                stage.Draw(overlay, 15 * scale, settings, look);
+                stage.Run(0.4).Draw(overlay, 15 * scale, settings, look);
+                pictures.Add((title, stage.Run(0.8).Draw(overlay, 15 * scale, settings, look)));
+            }
         CockpitStage.Paint(Sheet(pictures, scale, ground == "bright"), output);
         Console.WriteLine($"{pictures.Count} pictures");
         return 0;
@@ -94,7 +100,8 @@ internal static class CockpitSheet
         yield return ("Pit lane, too fast", new RpmOverlay(), Stage(Sim.IRacing, frame => InLane(frame, 24)), null);
         yield return ("Limiter forgotten", new RpmOverlay(), Stage(Sim.IRacing, frame => frame.Player.PitLimiter = true), null);
         yield return ("Delta, nothing known", new DeltaOverlay(), Stage(), null);
-        yield return ("Delta with everything", new DeltaOverlay(), Stage(), new OverlaySettings { Options = { ["lap"] = "on", ["last-race"] = "on" } });
+        foreach (var seconds in (float[])[260, 300, 330])
+            yield return ("Delta with everything", new DeltaOverlay(), new CockpitStage(seconds: seconds), new OverlaySettings { Options = { ["lap"] = "on", ["last-race"] = "on" } });
         yield return ("Inputs", new InputsOverlay(), new CockpitStage(seconds: 160), null);
         foreach (var from in (float[])[0, 40, 170, 250])
             yield return ($"Wind from {from}", new WindOverlay(), Stage(Sim.IRacing, frame => (frame.Weather.WindFrom, frame.Weather.WindSpeed) = (frame.Player.Heading + float.DegreesToRadians(from), from == 0 ? 9 : 4)), null);

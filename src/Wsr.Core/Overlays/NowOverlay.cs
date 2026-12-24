@@ -223,7 +223,7 @@ public sealed class NowOverlay : Overlay
         list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, theme.Label);
     }
 
-    private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box with { Y = box.Y + ((style.Hero.CapHeight - font.CapHeight) / 2 * 2) };
+    private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
 
     /// <summary>In the largest size that fits: without its end a word could be taken for another one.</summary>
     private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color, TextAlign align)

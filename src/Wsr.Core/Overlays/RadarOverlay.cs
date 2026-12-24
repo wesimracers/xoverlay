@@ -85,8 +85,16 @@ public sealed class RadarOverlay : Overlay
     private static float Share(float metres) => MathF.Round(Math.Clamp(metres / CarLength, 0, 1) * Steps) / Steps;
 
     /// <summary>The classic accident between two classes: the game's word comes when it is too late. Which side he chooses nobody can know.</summary>
-    private static bool IsRushed(RaceState race) =>
-        race.Relative.Behind is [var row, ..] && -row.Metres < ComesFrom && race.Frame.Cars[row.Car].Speed - race.Frame.Player.Speed > ComesFaster && race.Session is { Neutralised: false, Racing: true };
+    private static bool IsRushed(RaceState race)
+    {
+        if (race.Session is not { Neutralised: false, Racing: true }) return false;
+        foreach (ref readonly var row in race.Relative.Behind)
+        {
+            if (!(-row.Metres < ComesFrom)) return false;
+            if (race.Frame.Cars[row.Car].Speed - race.Frame.Player.Speed > ComesFaster && !race.Pits[row.Car].InLane) return true;
+        }
+        return false;
+    }
 
     private static int Wide(OverlayStyle style) => 4 * style.Unit;
 
