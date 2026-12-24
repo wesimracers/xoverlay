@@ -60,8 +60,13 @@ public sealed class DayOneHostTests : IDisposable
         Assert.InRange(((IRaceAccess)loop).Clock - overlay.Last!.Clock, -0.1, 2);
         Assert.InRange(overlay.Last.Clock - Clock, 5290, 5400);
 
+        void Say(string words) => loop.Post(() => overlays.Context.Card = EngineerCard.Empty with { Text = words, Clock = ((IRaceAccess)loop).Clock });
+        Say("Three laps of fuel.");
+        Wait(() => overlay.Last is { IsPast: false, Said: "Three laps of fuel." }, "he says something about the race");
         game.Replay = new ReplayMoment(game.Info.EventKey, 200, 5);
-        Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5 }, "the replay is followed");
+        Wait(() => overlay.Last is { IsPast: true, Time: > 199.8 and < 200.1, Pointed: 5, Said: "" }, "the replay is followed");
+        Say("There you braked too late.");
+        Wait(() => overlay.Last is { IsPast: true, Said: "There you braked too late." }, "his answer stands beside the replay");
         Wait(() => loop.Status is { Problem: "", Note: "The overlays show the moment in the replay, from your own recording." }, "Home says it");
         game.Replay = new ReplayMoment(game.Info.EventKey, 60, 1);
         Wait(() => overlay.Last is { IsPast: true, Time: > 59.8 and < 60.1, Pointed: 1 }, "it goes back");
@@ -122,7 +127,7 @@ public sealed class DayOneHostTests : IDisposable
         }
     }
 
-    private sealed record Seen(bool IsPast, double Time, double Clock, int Laps, int Pointed);
+    private sealed record Seen(bool IsPast, double Time, double Clock, int Laps, int Pointed, string Said);
 
     /// <summary>Remembers what it was given to show.</summary>
     private sealed class Watching : Overlay
@@ -140,7 +145,7 @@ public sealed class DayOneHostTests : IDisposable
         {
             var race = context.Race;
             Painted++;
-            _last = new Seen(race.IsPast, race.Frame.SessionTime, race.Now, race.Laps[race.Me].All.Length, context.Pointed.Car);
+            _last = new Seen(race.IsPast, race.Frame.SessionTime, race.Now, race.Laps[race.Me].All.Length, context.Pointed.Car, context.Card.Text);
         }
     }
 
