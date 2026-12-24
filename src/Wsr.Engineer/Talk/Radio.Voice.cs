@@ -26,8 +26,6 @@ public sealed partial class Radio
 
     private Speech? _onAir;
     private Prepared? _prepared;
-    /// <summary>Another voice needs other sounds.</summary>
-    private CancellationTokenSource _stocking = new();
     private bool _toldOfSpare;
 
     private sealed class Prepared(Call call)
@@ -50,13 +48,6 @@ public sealed partial class Radio
     }
 
     public void Stop() => Post(Interrupt);
-
-    /// <summary>
-    /// "Go" cannot wait for the internet: what is urgent and holds no number is made when he begins to drive, one sentence after the
-    /// other, and kept for all later evenings.
-    /// </summary>
-    private Task StockAsync() => _clips.StockAsync(
-        [.. ((float[])[3, 2, 1]).Select(count => _phrases.Say("stop.count", NoFacts.Block("stop").Add("count", count, FactKind.Count))!.Text), .. _phrases.CannotWait()], _stocking.Token);
 
     /// <summary>For the settings page: one sentence in the chosen voice, however long that takes.</summary>
     public void Hello() => Post(() => Go(() =>
@@ -121,11 +112,9 @@ public sealed partial class Radio
             speech.Begin();
             Show(shown.Length > 0 ? shown : line.Text, shown.Length > 0 ? "" : Engineer);
             Settle();
-            // "Go" and "three, two, one" belong to their moment.
-            if (double.IsNaN(patience)) patience = urgency switch { 0 => call.Name.StartsWith("stop.", StringComparison.Ordinal) ? 0 : 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
-            if (urgency > 0 && ready is null && call is { Name: not Moment, Note: null }) speech.Line = LineFor(line.Text, question);
-            // The driver waits for it, and over a line it is only the first sound that he waits for.
-            if (urgency == 1 && speech.Line is not null) patience = FirstSound / 2;
+            if (double.IsNaN(patience)) patience = urgency switch { 0 => 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
+            // An answer to what he has just asked, in the voice he is talking with. A clip of that one would come too late.
+            if (urgency == 1 && ready is null && call.Name != Moment && question is { Line: { IsClosed: false } open } && !open.Voice.Traits.SpeaksExactly) speech.Line = open;
             if (call.Note is not null) speech.Owed++;
             Give(speech, line.Text, ready, patience);
             // The driver's own voice belongs to it, and the button ends both.
@@ -156,20 +145,8 @@ public sealed partial class Radio
 
     // ---- one speech ----
 
-    /// <summary>
-    /// Nobody has made a clip of it. Over a line its first sound is there before a whole clip could be: for an answer in the voice he is
-    /// talking with, and for everything when that voice says exactly what it is given.
-    /// </summary>
-    /// <param name="question">The one it answers. While another one is still being understood the line is not free.</param>
-    private Link? LineFor(string text, Question? question) => !_setup.WindowsSpeaks && _clips.Find(text) is null
-        && Usable(question?.Line ?? (_question is null ? _link : null)) is { } line && (question is not null || line.Voice.Traits.SpeaksExactly) ? line : null;
-
-    /// <summary>An exact voice that has just failed gets its rest here too, so that nobody waits for it again. OpenAI's line is another one than that of its clips.</summary>
-    private Link? Usable(Link? line) => line is { IsClosed: false } && !(line.Voice.Traits.SpeaksExactly && _clips.Rests) ? line : null;
-
     /// <summary>Hands a sentence to whoever speaks it.</summary>
     /// <param name="ready">The clip, when it was made early.</param>
-    /// <param name="patience">How long the chosen voice may take. 0: it is not even asked.</param>
     private void Give(Speech speech, string text, Task<Clip?>? ready = null, double patience = 1.2)
     {
         if (speech.IsOver) return;
@@ -183,7 +160,7 @@ public sealed partial class Radio
         else if (speech.Line is { IsClosed: false } line)
         {
             speech.Given.Add(text);
-            speech.Making = OverLineAsync(line, speech, speech.Making, text, speech.Owed == 1 ? patience : 0);
+            speech.Making = OverLineAsync(line, speech, speech.Making, text, isFirst: speech.Owed == 1);
         }
         else speech.Making = DeliverAsync(speech, speech.Making, ClipAsync(text, ready, patience, speech.Stop), text);
         if (speech.IsBeginning) return;
@@ -191,15 +168,14 @@ public sealed partial class Radio
         Go(() => BeginAsync(speech));
     }
 
-    /// <param name="patience">For the first sentence, 0 for those behind it.</param>
-    private async Task OverLineAsync(Link line, Speech speech, Task before, string text, double patience)
+    private async Task OverLineAsync(Link line, Speech speech, Task before, string text, bool isFirst)
     {
         await before;
         while (line.Owner is { IsOver: false } other && other != speech) await other.Over;
         if (speech.IsOver || speech.Line != line) return;
         line.Asked = Now;
         line.Say(speech, text, speech.Question);
-        if (patience > 0) Go(() => WatchAsync(line, speech, patience));
+        if (isFirst) Go(() => WatchAsync(line, speech));
     }
 
     /// <summary>The chosen voice when it is quick enough, else Windows. Late is better than never when Windows has no voice either.</summary>
@@ -209,9 +185,10 @@ public sealed partial class Radio
         if (_clips.Find(text) is { } kept) return kept;
         if (ready is { IsCompletedSuccessfully: true, Result: { } early }) return early;
         var spare = _clips.SpareAsync(text, stop);
-        var own = ready ?? (patience > 0 && _setup.Parts.Mouth.Part!.Exact && !_clips.Rests ? _clips.MakeAsync(text, _gone.Token) : null);
-        if (own is not null && await Task.WhenAny(own, Wait(patience)) == own && await own is { } clip) return clip;
-        return await spare ?? await (own ?? _clips.MakeAsync(text, _gone.Token));
+        var own = ready ?? (_setup.Parts.Mouth.Part!.Exact && !_clips.Rests ? _clips.MakeAsync(text, _gone.Token) : null);
+        if (own is null) return await spare;
+        if (await Task.WhenAny(own, Wait(patience)) == own && await own is { } clip) return clip;
+        return await spare ?? await own;
     }
 
     private async Task DeliverAsync(Speech speech, Task before, Task<Clip?> making, string text)
@@ -279,27 +256,24 @@ public sealed partial class Radio
         TryToEnd(speech);
     }
 
-    /// <summary>A service that says nothing and no reason either. In a call the first sound is only late, and nobody has to hear of that.</summary>
-    private async Task WatchAsync(Link line, Speech speech, double patience)
+    /// <summary>A service that says nothing and no reason either.</summary>
+    private async Task WatchAsync(Link line, Speech speech)
     {
-        var longest = _setup.WindowsSpeaks ? FirstSoundOfWindows : FirstSound;
+        var patience = _setup.WindowsSpeaks ? FirstSoundOfWindows : speech.Call is null ? FirstSound : FirstSound / 2;
         while (!speech.IsOver && speech.Line == line && speech.Owed > 0)
         {
-            await Wait(0.1);
-            if (speech.Owed == 0) continue;
-            var isLate = speech is { Call: not null, HasSound: false } && Now - line.Asked > patience;
-            if (isLate || Now - Math.Max(line.Asked, line.Fed) > longest) ByOthers(speech, isLate ? null : AiFaults.New(AiErrorKind.Timeout, line.Voice.Provider, "not_spoken").Error);
+            await Wait(0.25);
+            if (speech.Owed > 0 && Now - Math.Max(line.Asked, line.Fed) > patience) ByOthers(speech, AiFaults.New(AiErrorKind.Timeout, line.Voice.Provider, "not_spoken").Error);
         }
     }
 
     /// <summary>The line has let us down: what is missing is said by somebody else.</summary>
-    /// <param name="why">Null when it was only late.</param>
-    private void ByOthers(Speech speech, AiError? why)
+    private void ByOthers(Speech speech, AiError why)
     {
         if (speech.IsOver || speech.Line is not { } line) return;
         line.Hush(speech, _speaker.Heard);
-        if (why is not null) _clips.Failed(why);
-        foreach (var text in speech.BreakOff()) Give(speech, text, patience: 0);
+        _clips.Failed(why);
+        foreach (var text in speech.BreakOff()) Give(speech, text);
         TryToEnd(speech);
     }
 
