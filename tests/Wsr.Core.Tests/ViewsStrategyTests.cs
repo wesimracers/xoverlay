@@ -103,6 +103,18 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.StartsWith("L25|P5|0.8 s behind GT3", rows[2]);
     }
 
+    /// <summary>In the first laps of a full-course yellow a stop would cost a penalty, and the voice says "stay out".</summary>
+    [Fact]
+    public void Nobody_is_called_into_a_closed_pit_lane()
+    {
+        int Calls(Outlook now) => Draw(now).Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution);
+        var last = Moment with { Lap = 24 };
+        Assert.Equal(("BOX THIS LAP", 2), (Rows(last)[0], Calls(last)));
+        Assert.Equal(("PITS CLOSED", 0), (Rows(last with { PitsClosed = true })[0], Calls(last with { PitsClosed = true })));
+        // It only matters on the lap of the stop.
+        Assert.Equal("ANY LAP 22–27", Rows(Moment with { PitsClosed = true })[0]);
+    }
+
     [Fact]
     public void A_stop_that_was_missed_is_grey_until_there_is_a_new_plan()
     {
@@ -226,6 +238,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         // He has made his first stop, so the one that is left is the second one of plan A.
         ViewsStage.Put(stage.Race.Pits[stage.Race.Me], nameof(CarPits.Count), 1);
         Assert.StartsWith("A|BOX L", ViewsStage.Rows(stage.Draw(Overlay))[0]);
+        stage.Frame.PitsOpen = false;
+        Assert.True(Outlook.Of(stage.Race).PitsClosed);
         // A lap that comes with a chance of one in ten is still there.
         ViewsStage.Put(finish, nameof(finish.LapsTotal), lap + 3);
         ViewsStage.Put(finish, nameof(finish.LapsTotalSafe), lap + 4);

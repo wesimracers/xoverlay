@@ -23,6 +23,8 @@ public readonly record struct Outlook(int Lap, int MostLaps)
     public IReadOnlyList<Order> Orders { get; init; } = [];
     public PaceGoal Goal { get; init; } = PaceGoal.None;
     public int NetPosition { get; init; } = 0;
+    /// <summary>Whoever came in now would get a penalty: the first laps of a full-course yellow in iRacing.</summary>
+    public bool PitsClosed { get; init; } = false;
 
     /// <summary>The next stop, null when none is left or nobody has a plan.</summary>
     public PlannedStop? Stop => Plan?.Stops is [var next, ..] ? next : null;
@@ -42,7 +44,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         var now = new Outlook(Math.Max(1, me < 0 ? 0 : race.Frame.PlayerCar.Lap), race.Finish.LapsTotalSafe)
         {
             Plan = desk.Plan, Options = desk.Options, Letters = desk.Letters, Made = me < 0 ? -1 : race.Pits[me].Count, Window = desk.Window, Rejoin = desk.Rejoin, Next = desk.Next, Doors = desk.Doors,
-            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition,
+            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen,
         };
         return me >= 0 && race.Pits[me].InLane ? now.InTheLane() : now;
     }
@@ -142,15 +144,16 @@ public sealed class StrategyOverlay : Overlay
         var (here, old) = (stop?.Lap == now.Lap, stop?.Lap < now.Lap);
         var text = now.Plan is null ? "NO PLAN YET"
             : stop is not { } next ? "TO THE FLAG"
-            : here ? "BOX THIS LAP"
+            : here ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
             : !old && first < last && next.Lap >= first && next.Lap <= last ? Format.Line(buffer, $"ANY LAP {Math.Max(first, now.Lap)}\u2013{last}")
             : Format.Line(buffer, $"BOX L{next.Lap}");
         var place = Box.FromEdges(row.X, row.Y, Goal(now.Goal, race, style, list, row) - (2 * unit), row.Bottom);
         if (now.Plan is { } plan && now.LetterOf(plan) is not '\0' and var letter) place = Box.FromEdges(place.X + Letter(list, style, row, letter, theme.Key) + (2 * unit), place.Y, place.Right, place.Bottom);
         var font = style.Key.Measure(text) <= place.Width ? style.Key : style.ValueBold;
         // The same words on the same colour as on the Now panel.
-        if (here) list.Fill((place with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
-        list.Text(place, text, font, here ? theme.Panel : now.Plan is null || old ? theme.Off : theme.Key);
+        var call = here && !now.PitsClosed;
+        if (call) list.Fill((place with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
+        list.Text(place, text, font, call ? theme.Panel : now.Plan is null || old ? theme.Off : theme.Key);
 
         if (now.Plan is null) list.Text(second, "It needs a few clean laps", style.Value, theme.Label);
         else if (stop is { } planned && !old)
@@ -303,7 +306,7 @@ public sealed class StrategyOverlay : Overlay
         {
             var (lap, planned) = (now.Lap + i, now.StopsOn(now.Lap + i));
             var box = new Box(Math.Max(0, row.X + (i * cell) - ((wide - cell) / 2)), row.Y, wide, row.Height);
-            if (planned || i == 0) list.Fill(box.Inset(1, 0), !planned ? theme.Mine : i == 0 ? theme.Caution : theme.Key, unit * 0.6f);
+            if (planned || i == 0) list.Fill(box.Inset(1, 0), !planned ? theme.Mine : i == 0 && !now.PitsClosed ? theme.Caution : theme.Key, unit * 0.6f);
             if (planned || wide == cell || (i == 0 && lap < 999) || (i % 2 == 0 && !now.StopsOn(lap - 1) && !now.StopsOn(lap + 1)))
                 list.Text(box, Format.Whole(buffer, lap), style.Label, planned ? theme.Panel : i == 0 || (lap >= now.Window.First && lap <= now.Window.Last) ? theme.Key : theme.Label, TextAlign.Center);
             if (lap == flag) Flag(list, new Box(row.X + ((i + 1) * cell) - 1, row.Y, unit * 2, row.Height), unit, theme);

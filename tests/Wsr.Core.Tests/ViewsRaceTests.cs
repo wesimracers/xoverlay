@@ -8,7 +8,7 @@ using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>Whole races from the grid to the pits after the flag: whatever happens, the overlays draw something sensible.</summary>
+/// <summary>Whole races from the grid to the pits after the flag, in every game.</summary>
 public sealed class ViewsRaceTests
 {
     [Theory]
@@ -18,7 +18,7 @@ public sealed class ViewsRaceTests
     // He starts the app in the middle of the race, the largest field there is, and rain.
     [InlineData(Sim.LeMansUltimate, 17, 230)]
     [InlineData(Sim.IRacing, 128, 200)]
-    public void Nothing_sticks_out_and_nobody_is_drawn_who_is_not_there(Sim game, int cars, double from)
+    public void Whatever_happens_in_a_race_everything_stays_inside_its_window(Sim game, int cars, double from)
     {
         var script = DemoScript.Busy with
         {
