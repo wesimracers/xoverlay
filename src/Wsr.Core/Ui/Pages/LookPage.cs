@@ -18,6 +18,8 @@ public interface IDesktop
 /// <summary>How all overlays look: size for this driver's eyes, font, colours, units, calm. One picture shows every choice at once.</summary>
 public sealed class LookPage : Page
 {
+    public const string DistanceHelp = "From your eyes: an outstretched arm is about 65 cm. The size of all numbers follows.";
+
     private readonly ColourCheck _check = new();
 
     public override string Title => "Look";
@@ -79,7 +81,7 @@ public sealed class LookPage : Page
         var changed = false;
         using (ui.Card("Size"))
         {
-            changed |= ui.Slider("Distance to the screen", ref look.EyeDistance, 40, 250, "cm", "From your eyes. The size of all numbers follows from it.");
+            changed |= ui.Slider("Distance to the screen", ref look.EyeDistance, 40, 250, "cm", DistanceHelp);
             var percent = (int)MathF.Round(look.TextSize * 100);
             if (ui.Slider("Text size", ref percent, 70, 200, "%", SizeInWords(app, look)))
             {

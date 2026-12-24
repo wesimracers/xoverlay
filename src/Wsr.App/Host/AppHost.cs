@@ -29,6 +29,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Tray _tray;
     private readonly Parts _parts;
     private readonly Shell _shell;
+    private readonly bool _demo;
     private int _savedMark;
     private bool _arranging, _hidden;
     private string _pastProblem = "";
@@ -36,6 +37,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public AppHost(string folder, bool demo)
     {
         _instance = this;
+        _demo = demo;
         _store = new SettingsStore(folder);
         Bus = new CommandBus();
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
@@ -199,7 +201,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.Flush();
         var loop = _parts.Loop.Status;
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
-        if (_arranging && loop.Moving) Arrange(false, "");
+        if (_arranging && loop.Moving && !_demo) Arrange(false, "");
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));

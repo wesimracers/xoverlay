@@ -67,6 +67,78 @@ public sealed class PagesTests
         }
     }
 
+    private sealed class Broken(string title, bool covers) : Page
+    {
+        public override string Title => title;
+        public override int Icon => covers ? -1 : Shapes.Flag;
+        public override bool Covers(IAppModel app) => covers;
+
+        public override void Draw(Ui.Ui ui, IAppModel app)
+        {
+            using (ui.Card("Half")) throw new InvalidOperationException("on purpose");
+        }
+    }
+
+    [Fact]
+    public void A_page_with_a_fault_does_not_take_the_others_with_it()
+    {
+        var stage = new Stage(App(), [new Broken("Welcome", covers: true), new HomePage(), new Broken("Odd", covers: false), new RacePage()], forgiving: true);
+        Assert.True(stage.Send(default).Shows("Ready when you are"));
+        Assert.True(stage.Click("Odd").Shows("The page Odd has a fault. Everything else still works."));
+        Assert.True(stage.Click("Find a setting").Type("fuel").Shows("Left over at the finish"));
+        Assert.True(stage.Click("Race").Shows("Shift light"));
+    }
+
+    [Fact]
+    public void Escape_in_the_search_box_brings_the_page_back()
+    {
+        var stage = Open("Home").Click("Find a setting").Type("calm");
+        Assert.True(stage.Shows("Results"));
+        Assert.True(stage.Key(UiKey.Escape).Shows("Ready when you are"));
+    }
+
+    /// <summary>A child at the mouse, a cat on the keyboard: every page keeps working and every setting stays one that the app understands.</summary>
+    [Theory]
+    [InlineData(1, 1180, 820, 1f)]
+    [InlineData(2, 860, 560, 1f)]
+    [InlineData(3, 860, 560, 1.75f)]
+    public void Wild_clicking_and_typing_breaks_nothing(int seed, int width, int height, float scale)
+    {
+        var random = new Random(seed);
+        var app = App(app =>
+        {
+            app.OtherUsers = [new("1", "Maria")];
+            app.Overlays = [.. app.Overlays, new AllKinds()];
+            app.Status = new AppStatus { Connected = true, Car = "Porsche 963", CarPath = "porsche963", ShiftRpm = 8000 };
+        });
+        var stage = new Stage(app, Pages(), width, height, scale).Wait();
+        var keys = Enum.GetValues<UiKey>();
+        for (var i = 0; i < 1000; i++)
+        {
+            switch (random.Next(12))
+            {
+                case 0: stage.Send(new UiEvent(UiEventKind.Wheel, stage.Width * 2 / 3, stage.Height / 2, Wheel: random.Next(-3, 4) * 120)); break;
+                case 1: stage.Key(keys[random.Next(keys.Length)], random.Next(4) == 0, random.Next(3) == 0, random.Next(4) == 0); break;
+                case 2: stage.Type(random.Next(3) == 0 ? "#12abEF" : ((char)random.Next(32, 126)).ToString()); break;
+                case 3: stage.Move(random.Next(stage.Width), random.Next(stage.Height)).Press().Move(random.Next(stage.Width), random.Next(stage.Height)).Release(); break;
+                case 4: stage.Send(new UiEvent(UiEventKind.Leave)); break;
+                case 5 when random.Next(8) == 0: app.Undo(); break;
+                case 6 when random.Next(8) == 0: stage.Clock += 10; break;
+                default: stage.Click(random.Next(stage.Width), random.Next(stage.Height)); break;
+            }
+            Assert.True(stage.Passes < 5, $"The page never comes to rest after event {i}.");
+        }
+        var kept = JsonSerializer.Serialize(app.Settings, SettingsJson.Default.AppSettings);
+        Assert.Equal(kept, JsonSerializer.Serialize(app.Settings.Copy(), SettingsJson.Default.AppSettings));
+        foreach (var overlay in app.Overlays)
+            foreach (var layout in (LayoutSettings?[])[null, .. app.Settings.Layouts])
+            {
+                var settings = app.Settings.Overlay(overlay.Spec, layout);
+                Assert.InRange(settings.TextSize, 0.6f, 2);
+                Assert.All(settings.ColumnsInOrder(overlay.Spec), column => Assert.InRange(column.Digits, 1, 60));
+            }
+    }
+
     [Fact]
     public void The_search_finds_a_setting_and_its_control_works_there()
     {
@@ -361,6 +433,21 @@ public sealed class PagesTests
         Assert.True(app.Settings.General.FirstRunDone);
         Assert.Equal(EngineerPage.WarningVersion, app.Settings.Engineer.WarningAccepted);
         Assert.True(stage.Shows("Ready when you are"));
+    }
+
+    [Fact]
+    public void In_the_picture_of_the_first_start_an_overlay_says_its_name_and_goes_with_a_click()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Wait();
+        var tick = stage.Find("Relative")!.Value;
+        // The Relative starts in the lower left corner, so its name stands above it.
+        var name = stage.Move(tick.X + 5, tick.Y + 5).Find("Relative")!.Value;
+        Assert.True(name.Bottom < tick.Y);
+        stage.Click(name.X + 5, name.Bottom + 20);
+        Assert.False(Relative(app).On);
+        stage.Click(tick.X + 5, tick.Y + 5);
+        Assert.True(Relative(app).On);
     }
 
     [Fact]

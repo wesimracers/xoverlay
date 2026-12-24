@@ -74,6 +74,7 @@ internal static class PageSheet
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
         ("first-overlays", at => First(at, old: false)),
+        ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
         ("search", at => Open(at, "Home").Click("Find a setting").Type("size")),
     ];

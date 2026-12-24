@@ -248,7 +248,7 @@ public sealed class FirstRunPage : Page
 
     private void DrawOverlays(Ui ui, IAppModel app, int room)
     {
-        ui.PageTitle("Pick your overlays", "This is your screen. Everything can be moved and changed later.");
+        ui.PageTitle("Pick your overlays", "This is your screen. Point at anything to see what it is. Everything can be moved and changed later.");
         var settings = app.Settings;
         var set = Array.FindIndex(Sets, candidate => app.Overlays.All(overlay => settings.Overlay(overlay.Spec).On == candidate.Has(overlay.Spec)));
         if (ui.Segments("Start with", ref set, [.. Sets.Select((candidate, i) => (i, candidate.Title))]))
@@ -277,10 +277,10 @@ public sealed class FirstRunPage : Page
             app.Save();
         }
         if (before != _pointed) ui.Changed();
-        if (ui.Slider("Distance to the screen", ref settings.Look.EyeDistance, 40, 250, "cm", "From your eyes. The size of all numbers follows from it.")) app.Save(ui.SameStep);
+        if (ui.Slider("Distance to the screen", ref settings.Look.EyeDistance, 40, 250, "cm", LookPage.DistanceHelp)) app.Save(ui.SameStep);
     }
 
-    /// <summary>The driver's monitor, small, with the real overlays at their places.</summary>
+    /// <summary>The driver's monitor, small, with the real overlays at their places. What the pointer is on says its name; a click takes it away.</summary>
     private void DrawScreen(Ui ui, IAppModel app, Box room)
     {
         var screen = app.Service<IDesktop>().Screens[0];
@@ -296,17 +296,39 @@ public sealed class FirstRunPage : Page
         }
         var clip = ui.List.Clip;
         ui.List.Clip = clip.Intersect(picture);
+        var (name, spot) = ("", default(Box));
         foreach (var overlay in app.Overlays)
         {
             var settings = app.Settings.Overlay(overlay.Spec);
-            if (!settings.On) continue;
+            // One that is off appears while the pointer is on its tick box: that is what the driver would get.
+            var pointed = _pointed == overlay.Spec.Id;
+            if (!settings.On && !pointed) continue;
             var drawn = Preview.Compose(ui, race, overlay, settings, app.Settings.Look, screen.ValuePixels(app.Settings.Look));
             var place = Placement.Resolve(settings, screen.Area, drawn.List.Width, drawn.List.Height).Offset(-screen.Area.X, -screen.Area.Y);
-            var (x, y) = (picture.X + (int)(place.X * scale), picture.Y + (int)(place.Y * scale));
-            Preview.Shrink(ui, drawn.List, ui.List, x, y, scale);
-            if (_pointed == overlay.Spec.Id || drawn.Empty) ui.List.Stroke(new Box(x, y, (int)(place.Width * scale), (int)(place.Height * scale)).Inset(-ui.Px(2)), _pointed == overlay.Spec.Id ? UiTheme.Accent : UiTheme.Soft, ui.Px(1.5f), ui.Px(2));
+            var box = new Box(picture.X + (int)(place.X * scale), picture.Y + (int)(place.Y * scale), (int)(place.Width * scale), (int)(place.Height * scale));
+            Preview.Shrink(ui, drawn.List, ui.List, box.X, box.Y, scale);
+            var touch = ui.Interact(ui.Id("picture of " + overlay.Spec.Id), box.Inset(-ui.Px(3)), focusable: false);
+            if (touch.Hover) ui.Cursor = UiCursor.Hand;
+            pointed |= touch.Hover;
+            if (pointed) (name, spot) = (overlay.Spec.Title, box);
+            if (pointed || drawn.Empty) ui.List.Stroke(box.Inset(-ui.Px(2)), pointed ? UiTheme.Accent : UiTheme.Soft, ui.Px(1.5f), ui.Px(2));
+            if (!touch.Clicked) continue;
+            app.Settings.EditOverlay(overlay.Spec).On = false;
+            app.Save();
+            ui.Changed();
         }
+        if (name.Length > 0) DrawName(ui, picture, spot, name);
         ui.List.Clip = clip;
+    }
+
+    /// <summary>Below the overlay, or above it when there is no room.</summary>
+    private static void DrawName(Ui ui, Box picture, Box spot, string name)
+    {
+        var tag = new Box(0, 0, (int)ui.Small.Measure(name) + ui.Px(14), ui.Px(22));
+        var y = spot.Bottom + ui.Px(6) + tag.Height <= picture.Bottom ? spot.Bottom + ui.Px(6) : spot.Y - ui.Px(6) - tag.Height;
+        tag = tag.Offset(Math.Clamp(spot.X + ((spot.Width - tag.Width) / 2), picture.X + ui.Px(2), picture.Right - tag.Width - ui.Px(2)), y);
+        ui.List.Fill(tag, UiTheme.Accent, ui.Px(4));
+        ui.List.Text(tag, name, ui.Small, UiTheme.OnAccent, TextAlign.Center);
     }
 
     // ---- engineer ----

@@ -73,12 +73,18 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 /// <summary>A settings window that a test uses like a person: it reads what is written on it, clicks, drags and types.</summary>
 internal sealed class Stage : IUiHost
 {
+    private static string _lastFault = "";
     private readonly Ui _ui;
     private readonly Shell _shell;
+    private readonly bool _forgiving;
     private int _x, _y;
 
-    public Stage(StandInApp app, IReadOnlyList<Page> pages, int width = 1180, int height = 820, float scale = 1)
+    static Stage() => Log.Written += line => _lastFault = line.Contains(" error page ", StringComparison.Ordinal) ? line : _lastFault;
+
+    /// <param name="forgiving">The app shows a fault of a page as a sentence and goes on. Tests stop there, unless they want to see that.</param>
+    public Stage(StandInApp app, IReadOnlyList<Page> pages, int width = 1180, int height = 820, float scale = 1, bool forgiving = false)
     {
+        _forgiving = forgiving;
         Fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         (App, Width, Height, _shell) = (app, (int)(width * scale), (int)(height * scale), new Shell(pages));
         _ui = new Ui(Fonts, this, scale);
@@ -118,6 +124,7 @@ internal sealed class Stage : IUiHost
         {
             _shell.Draw(_ui, App, List, Width, Height, happened);
             happened = default;
+            if (!_forgiving && Shows("has a fault.")) throw new InvalidOperationException(_lastFault);
             if (!_ui.Again || Passes == 5) return this;
         }
     }

@@ -196,7 +196,7 @@ public sealed partial class Ui
         {
             case UiKey.Enter: return true;
             case UiKey.Escape:
-                _edit = _editBefore;
+                (_edit, _caret, _mark) = (_editBefore, _editBefore.Length, _editBefore.Length);
                 return true;
             case UiKey.Left: Move(_event.Ctrl ? WordLeft() : _caret - 1); break;
             case UiKey.Right: Move(_event.Ctrl ? WordRight() : _caret + 1); break;

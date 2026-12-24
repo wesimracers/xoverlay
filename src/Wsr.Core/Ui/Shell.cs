@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui;
 
@@ -8,6 +9,8 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     private readonly Page[] _menu = [.. pages.Where(page => page.Icon >= 0)];
     private int _page;
     private string _search = "";
+    /// <summary>A covering page with a fault: without it the driver at least gets into the app.</summary>
+    private Page? _skipped;
 
     public IReadOnlyList<Page> Pages => pages;
 
@@ -25,10 +28,13 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     {
         ui.Filter = "";
         ui.Begin(list, width, height, happened);
-        foreach (var page in pages)
+        if (pages.FirstOrDefault(page => page != _skipped && page.Covers(app)) is { } cover)
         {
-            if (!page.Covers(app)) continue;
-            using (ui.Scope(page.Title)) page.Draw(ui, app);
+            if (!DrawPage(ui, app, cover))
+            {
+                _skipped = cover;
+                ui.Changed();
+            }
             ui.End();
             return;
         }
@@ -45,14 +51,30 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16))))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
-            else
-                using (ui.Scope(Current.Title)) Current.Draw(ui, app);
+            else DrawPage(ui, app, Current);
         }
         ui.End();
         if (ui.GoTo.Length == 0) return;
         Open(ui.GoTo);
         ui.GoTo = "";
         ui.Changed();
+    }
+
+    /// <summary>A fault in one page must not take the others, or the whole search, with it.</summary>
+    private static bool DrawPage(Ui ui, IAppModel app, Page page)
+    {
+        try
+        {
+            using (ui.Scope(page.Title)) page.Draw(ui, app);
+            return true;
+        }
+        catch (Exception error)
+        {
+            Log.Error($"page {page.Title}", error);
+            ui.Filter = "";
+            ui.Notice($"The page {page.Title} has a fault. Everything else still works.", UiTheme.Bad, Shapes.Warning);
+            return false;
+        }
     }
 
     private void DrawSide(Ui ui, IAppModel app)
@@ -84,13 +106,9 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         var top = ui.Rest.Y;
         foreach (var page in _menu.OrderBy(page => page.ManyResults))
         {
-            ui.Filter = "";
-            using (ui.Scope(page.Title))
-            {
-                ui.Path = page.Title;
-                ui.Filter = _search.Trim();
-                page.Draw(ui, app);
-            }
+            ui.Path = page.Title;
+            ui.Filter = _search.Trim();
+            DrawPage(ui, app, page);
         }
         ui.Filter = "";
         if (ui.Rest.Y == top) ui.Paragraph("Nothing found. Try another word, for example \"size\", \"fuel\" or \"voice\".", UiTheme.Soft);
