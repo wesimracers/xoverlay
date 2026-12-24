@@ -40,7 +40,7 @@ public sealed class HomePage : Page
             : !check.Ready ? (Shapes.Warning, UiTheme.Warn, "Before you race", check.Line)
             : status.Connected ? (Shapes.Check, UiTheme.Good, $"{status.Game} is connected", string.Join("  \u00B7  ", new[] { status.Session, status.Track, status.Car }.Where(part => part.Length > 0)))
             : (Shapes.Flag, UiTheme.Accent, "Ready when you are", status.Game.Length > 0 ? $"{status.Game} is running. The overlays come as soon as you are in a session." : "Start iRacing, Le Mans Ultimate or rFactor 2. The overlays come by themselves.");
-        var past = trouble.Length == 0 && status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
+        var past = trouble.Length > 0 ? "" : status.Note.Length > 0 ? status.Note : status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
         var side = ui.Px(76);
         var width = ui.Width - side;
         var height = (ui.CountLines(title, ui.Title, width) * ui.Px(36)) + (ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (past.Length > 0 ? ui.Px(8) + (ui.CountLines(past, ui.Small, width) * ui.Px(18)) : 0);

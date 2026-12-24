@@ -38,7 +38,7 @@ public enum LapMarks : ushort
 
 /// <summary>One finished lap of one car.</summary>
 /// <param name="Time">Lap time in seconds as the game reports it, or measured by us when it does not. NaN when unknown.</param>
-/// <param name="EndedAt">Session time of the line crossing, from <see cref="RaceState.Passed"/>. When it was not seen (Incomplete): when the game counted the lap.</param>
+/// <param name="EndedAt">Session time of the line crossing, from <see cref="RaceState.Passed"/>. When it was not seen (Incomplete): worked out from where the car was when its lap was found counted.</param>
 /// <param name="Tyre">The compound it was driven on as far as we believe the game, see <see cref="TyreBook.Mark"/>.</param>
 /// <param name="StintLap">1 for the first lap after a stop.</param>
 /// <param name="TyreLaps">Laps on these tyres, 1 = first; not StintLap after a stop for fuel only. -1 when unknown.</param>
@@ -264,7 +264,7 @@ public sealed class LapBook : RaceModule
         // The place stands still at the line, so the counter is all there is. In iRacing it only does for a single picture.
         else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt);
         // Nobody saw the line: a tow, or the car was out of sight.
-        else if (now - watch.RoseAt > Patience) End(car, ref watch, watch.RoseAt, LapMarks.Incomplete);
+        else if (now - watch.RoseAt > Patience) End(car, ref watch, Math.Max(watch.From, watch.RoseAt - float.MaxNumber(0, watch.RisePlace * _cars[car].Best)), LapMarks.Incomplete);
     }
 
     /// <summary>Closes the lap and begins the next one. Its time comes later.</summary>
@@ -329,7 +329,9 @@ public sealed class LapBook : RaceModule
         // The game's best lap gets here with the lap itself. Only one that no lap explains was driven while we did not look.
         if (!(sample.BestLap > 0) || sample.BestLap >= laps.Best) watch.BetterFrom = Frame.SessionTime;
         else if (Frame.SessionTime - watch.BetterFrom > Unexplained) Improve(car, sample.BestLap);
-        if (session.IsRace && double.IsNaN(watch.FinishedAt) && (sample.Outcome == CarOutcome.Finished || watch.Done.EndedAt >= session.WonAt)) watch.FinishedAt = Frame.SessionTime;
+        // Who crossed the line first while nobody looked is only worked out. iRacing does not say who has finished, the others do.
+        var isSure = Frame.Sim == Sim.IRacing || (watch.Done.Marks & LapMarks.Incomplete) == 0;
+        if (session.IsRace && double.IsNaN(watch.FinishedAt) && (sample.Outcome == CarOutcome.Finished || (isSure && watch.Done.EndedAt >= session.WonAt))) watch.FinishedAt = Frame.SessionTime;
         (laps.RunningSince, laps.RunningMarks, laps.Finished) = (watch.Began, watch.Marks, !double.IsNaN(watch.FinishedAt));
     }
 
