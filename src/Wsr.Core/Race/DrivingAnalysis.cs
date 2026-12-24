@@ -55,9 +55,15 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 {
     /// <summary>Angles can be trusted for this car.</summary>
     public bool Calibrated { get; private set; }
+    /// <summary>Slip angle of the rear and front axle now, degrees, positive = normal cornering. NaN until calibrated.</summary>
+    public float RearSlip { get; private set; } = float.NaN;
+    public float FrontSlip { get; private set; } = float.NaN;
+    public bool OnKerb { get; private set; }
+    /// <summary>The floor touches the ground now.</summary>
+    public bool Bottoming { get; private set; }
     public LapDriving? LastLap { get; private set; }
     public LapDriving? BestLap { get; private set; }
-    /// <summary>Corner passes of the last finished lap in driving order.</summary>
+    /// <summary>Corner passes of the last finished lap in driving order. The last corner ends half way down the next straight, so they come some seconds after the line: LapAnalysed is raised then.</summary>
     public IReadOnlyList<CornerPass> LastPasses { get; private set; } = [];
     /// <summary>Every corner of the track seen over the session.</summary>
     public IReadOnlyList<CornerSummary> Corners { get; private set; } = [];
@@ -72,6 +78,10 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// of both. Length 20, empty when unknown.
     /// </summary>
     public IReadOnlyList<float> LossBySection(int againstCar = -1) => [];
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

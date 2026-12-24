@@ -20,7 +20,10 @@ public sealed class RaceState
     private readonly long[] _entries = new long[Frame.MaxCars];
     private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
     private readonly IWorker _worker;
+    private const int MostFailures = 20;
+    private readonly int[] _failures;
     private long _sessionId;
+    private int _begun = -1;
 
     public RaceState(IKnowledge knowledge, IWorker? worker = null)
     {
@@ -32,8 +35,8 @@ public sealed class RaceState
             Events = new(this),
             Pedals = new(this),
             Track = new(this),
-            Laps = new(this),
             Pits = new(this),
+            Laps = new(this),
             Curves = new(this),
             Pace = new(this),
             Finish = new(this),
@@ -52,6 +55,7 @@ public sealed class RaceState
             Strategy = new(this),
             Entrants = new(this),
         ];
+        _failures = new int[_modules.Length];
         Array.Fill(_now, (float.NaN, double.NaN));
     }
 
@@ -114,23 +118,60 @@ public sealed class RaceState
         }
         Session.Update();
         if (Session.Settling) return;
+        if (_begun != Epoch)
+        {
+            _begun = Epoch;
+            Each(static module => module.Begin());
+        }
         while (_finished.TryDequeue(out var done))
             if (done.Epoch == Epoch) Guard("result", done.Take);
-        Each(static module => module.Update(), from: 1);
+        for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
+    }
+
+    /// <summary>
+    /// A module that fails again and again must not leave its last numbers standing as if they were live: they become unknown,
+    /// and it rests until the next session.
+    /// </summary>
+    private void UpdateOne(int i)
+    {
+        if (_failures[i] >= MostFailures) return;
+        try
+        {
+            _modules[i].Update();
+            _failures[i] = 0;
+        }
+        catch (Exception error)
+        {
+            Log.Error(_modules[i].GetType().Name, error);
+            if (++_failures[i] == MostFailures) Guard("reset", _modules[i].Reset);
+        }
+    }
+
+    /// <summary>What was learned goes to the knowledge store. The loop calls it when the game closes: nobody knows whether another session follows.</summary>
+    public void Keep()
+    {
+        if (_begun == Epoch) Each(static module => module.Store());
+    }
+
+    /// <summary>The app ends, and with it the last session of the evening.</summary>
+    public void End()
+    {
+        Keep();
+        if (Epoch > 0 && Ending is { } ending) Guard("end of session", () => ending(this));
     }
 
     /// <summary>One broken module goes quiet and is written to the log; the others carry on.</summary>
-    private void Each(Action<RaceModule> step, int from = 0)
+    private void Each(Action<RaceModule> step)
     {
-        for (var i = from; i < _modules.Length; i++)
+        foreach (var module in _modules)
         {
             try
             {
-                step(_modules[i]);
+                step(module);
             }
             catch (Exception error)
             {
-                Log.Error(_modules[i].GetType().Name, error);
+                Log.Error(module.GetType().Name, error);
             }
         }
     }
@@ -149,15 +190,24 @@ public sealed class RaceState
 
     /// <summary>
     /// Works something out on the background thread. <paramref name="work"/> gets only copies, never this state or a frame.
-    /// <paramref name="take"/> runs here on the race thread before the next frame, or never when the session changed meanwhile.
+    /// <paramref name="take"/> runs here on the race thread before the next frame; when the work failed, <paramref name="failed"/>
+    /// runs instead, so that a module which waits for its answer can ask again. Neither runs when the session changed meanwhile.
     /// </summary>
-    public void InBackground<T>(Func<T> work, Action<T> take)
+    public void InBackground<T>(Func<T> work, Action<T> take, Action? failed = null)
     {
         var epoch = Epoch;
         _worker.Run(() =>
         {
-            var result = work();
-            _finished.Enqueue((epoch, () => take(result)));
+            try
+            {
+                var result = work();
+                _finished.Enqueue((epoch, () => take(result)));
+            }
+            catch (Exception error)
+            {
+                Log.Error("background work", error);
+                if (failed is not null) _finished.Enqueue((epoch, failed));
+            }
         });
     }
 
@@ -204,8 +254,9 @@ public sealed class RaceState
 
     public void Reset()
     {
-        if (Epoch > 0 && Ending is { } ending) Guard("end of session", () => ending(this));
+        End();
         Epoch++;
+        Array.Clear(_failures);
         Info = RaceInfo.Empty;
         Array.Clear(_entries);
         Array.Fill(_now, (float.NaN, double.NaN));

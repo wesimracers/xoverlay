@@ -100,6 +100,8 @@ public sealed record PlayerCarInfo
     public float TankLitres { get; init; } = float.NaN;
     public float FuelKgPerLitre { get; init; } = float.NaN;
     public int ForwardGears { get; init; }
+    /// <summary>Metres. The reader takes it from the car library; NaN when there is no manual: then balance angles are estimates.</summary>
+    public float Wheelbase { get; init; } = float.NaN;
     public string SetupName { get; init; } = "";
     public bool SetupModified { get; init; }
     public bool SetupPassedTech { get; init; } = true;

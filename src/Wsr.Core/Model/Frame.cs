@@ -140,6 +140,10 @@ public struct CarSample
     public float SimTimeAtPosition;
     /// <summary>Gap to the overall leader as the game reports it. iRacing updates it only at the line. Races only: elsewhere iRacing puts the fastest lap here. 0 for anybody but the leader, and below 0, is NaN.</summary>
     public float TimeBehindLeader;
+    /// <summary>
+    /// The newest lap time the game has published. It comes later than the line: in iRacing 1.6 s after <see cref="LapsCompleted"/>
+    /// went up, up to 3.7 s in our recordings, in LMU sometimes one update. Until it changes it is still the lap BEFORE.
+    /// </summary>
     public float LastLap;
     public float BestLap;
     /// <summary>

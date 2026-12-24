@@ -101,6 +101,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _worstStep = Math.Max(_worstStep, Clock - started);
             if (started >= _nextStatus) Publish(started);
         }
+        Try("keeping what was learned", _race.End);
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -165,6 +166,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
+                _race.Keep();
                 return;
         }
         frame.Clock = Clock;

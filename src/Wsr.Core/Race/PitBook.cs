@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Wsr.Core.Model;
 
 namespace Wsr.Core.Race;
@@ -5,7 +6,9 @@ namespace Wsr.Core.Race;
 /// <summary>One visit to the pit lane.</summary>
 /// <param name="LaneSeconds">From the pit entry line to the exit line.</param>
 /// <param name="StandSeconds">Standing still in or near the box; 0 for a drive-through.</param>
-public readonly record struct PitStop(int Lap, double EnteredAt, float LaneSeconds, float StandSeconds, char TyreBefore, char TyreAfter, bool Neutralised)
+/// <param name="FuelAdded">Litres, own car only. With StandSeconds it gives the filling speed.</param>
+/// <param name="EnergyAdded">Percent, every car (LMU).</param>
+public readonly record struct PitStop(int Lap, double EnteredAt, float LaneSeconds, float StandSeconds, char TyreBefore, char TyreAfter, bool Neutralised, float FuelAdded, float EnergyAdded)
 {
     public bool DriveThrough => StandSeconds < 2;
 }
@@ -14,7 +17,7 @@ public sealed class CarPits
 {
     private readonly List<PitStop> _stops = new(8);
 
-    public IReadOnlyList<PitStop> Stops => _stops;
+    public ReadOnlySpan<PitStop> Stops => CollectionsMarshal.AsSpan(_stops);
     /// <summary>We have watched this car since the green flag. False = <see cref="Stops"/> is only what we saw, and <see cref="StintLaps"/> is -1 until its next stop.</summary>
     public bool Complete { get; internal set; }
     public bool InLane { get; internal set; }

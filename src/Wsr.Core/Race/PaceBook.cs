@@ -15,7 +15,7 @@ public sealed class CarPace
     public float Potential { get; internal set; } = float.NaN;
     /// <summary>Lap-to-lap spread in seconds, blended with what is normal for the class.</summary>
     public float Noise { get; internal set; } = float.NaN;
-    /// <summary>Seconds per lap the car gets slower (+) or faster (-) within the running stint.</summary>
+    /// <summary>Seconds per lap the car gets slower (+) or faster (-) within the running stint, fuel and tyres together: burning fuel hides most of the wear. For the tyres alone see <see cref="TyreBook.Fade"/>.</summary>
     public float Slope { get; internal set; } = float.NaN;
     /// <summary>Clean laps behind these numbers.</summary>
     public int CleanLaps { get; internal set; }

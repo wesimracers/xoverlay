@@ -46,6 +46,10 @@ public sealed class TrafficRadar(RaceState race) : RaceModule(race)
     /// <summary>Seconds the traffic has cost the player so far, an estimate.</summary>
     public float TimeLost { get; private set; }
 
+    public override void Reset()
+    {
+    }
+
     public override void Update()
     {
     }

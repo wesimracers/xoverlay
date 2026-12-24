@@ -40,6 +40,10 @@ public sealed class WeatherTrend(RaceState race) : RaceModule(race)
     /// <summary>Rubber on the track in the game's words, empty when unknown.</summary>
     public string Rubber { get; private set; } = "";
 
+    public override void Reset()
+    {
+    }
+
     public override void Update()
     {
     }

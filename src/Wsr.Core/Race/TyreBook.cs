@@ -16,6 +16,11 @@ public sealed class TyreBook(RaceState race) : RaceModule(race)
     public Reading Tread(Wheel wheel) => Reading.Unknown;
     /// <summary>Tread lost per lap, 0..1, of the compound now fitted.</summary>
     public Reading WearPerLap(Wheel wheel) => Reading.Unknown;
+    /// <summary>
+    /// Seconds per lap that one more lap on these tyres costs, without the effect of fuel, track and traffic. Unknown until
+    /// stops for fuel only or different fills have separated tyres from fuel.
+    /// </summary>
+    public Reading Fade => Reading.Unknown;
     /// <summary>Laps until the worst tyre is worn to the point where it costs real time.</summary>
     public Reading LapsLeft => Reading.Unknown;
     /// <summary>Laps on the player's current tyres, -1 when unknown.</summary>
@@ -32,6 +37,10 @@ public sealed class TyreBook(RaceState race) : RaceModule(race)
     public TyreKind Kind(int car) => TyreMark.KindOf(Mark(car));
     /// <summary>Laps on the current tyres of any car, assuming new tyres at every real stop. -1 when unknown.</summary>
     public int LapsOf(int car) => -1;
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

@@ -27,6 +27,10 @@ public sealed class IncidentBook(RaceState race) : RaceModule(race)
     /// <summary>A known hot spot is coming up within ten seconds and today's conditions match it.</summary>
     public HotSpot? Approaching { get; private set; }
 
+    public override void Reset()
+    {
+    }
+
     public override void Update()
     {
     }

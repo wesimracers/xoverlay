@@ -14,6 +14,8 @@ public enum RaceEventKind : byte
     WetnessChanged, RainStarted, RainStopped, DeclaredWet, DeclaredDry,
     // Conclusions
     StrategyChanged, CrossoverNear, TyresAging,
+    /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
+    LapAnalysed,
 }
 
 /// <summary>Something that happened. Small on purpose: whoever reads it looks up the details in the race state.</summary>
@@ -55,6 +57,10 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         }
         next = _ring[++number % Size];
         return true;
+    }
+
+    public override void Reset()
+    {
     }
 
     public override void Update()
