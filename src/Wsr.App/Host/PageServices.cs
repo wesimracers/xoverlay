@@ -105,7 +105,7 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
     }
 }
 
-/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: marked drivers, engineer and sign-in.</summary>
+/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: engineer and sign-in.</summary>
 internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn
 {
     public Crew Crew { get; } = new("Windows voice", "", "", "", "");
