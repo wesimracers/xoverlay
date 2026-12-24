@@ -50,7 +50,7 @@ internal sealed class DoctorService : IAppService
         Add(() => Checks.SharedData(data.Problem, data.Ahead));
         Add(() => [Checks.Drive(Path.GetPathRoot(data.Data)!.TrimEnd('\\'), FreeBytes(data.Data))]);
         Add(() => [Checks.Power(PowerNow())]);
-        Add(() => [Checks.Monitors(_settings, app.Overlays, _screens, loop.Status.Sim), Checks.Controllers([.. _missing.Select(NameOf)], loop.Status.Connected)]);
+        Add(() => [Checks.Monitors(_settings, app.Overlays, _screens), Checks.Controllers([.. _missing.Select(NameOf)], loop.Status.Connected)]);
         Add(() => Checks.Parts(_parts));
         Add(() => Checks.OtherPrograms(Programs.Running(Checks.OtherProgramNames), EngineerTalks));
         Add(() => [Checks.Microphone(MicrophoneIsBlocked(), EngineerTalks && app.Service<IEngineerDesk>().Crew.Ears.Length > 0)]);

@@ -119,35 +119,6 @@ public sealed class PagesTests
         Assert.True(stage.Click("Race").Shows("Shift light"));
     }
 
-    /// <summary>He uses other windows in Le Mans Ultimate than in iRacing.</summary>
-    [Fact]
-    public void The_overlays_page_shows_the_places_of_the_game_that_runs_and_can_show_those_of_the_other()
-    {
-        var app = App(app =>
-        {
-            app.Settings.Meet(Sim.IRacing);
-            app.Settings.Meet(Sim.LeMansUltimate);
-            app.Status = app.Status with { Sim = Sim.LeMansUltimate };
-        });
-        var spec = app.Overlays.Single(overlay => overlay.Spec.Id == "rpm").Spec;
-        var stage = Open("Overlays", app);
-        Assert.True(stage.Shows("Places in Le Mans Ultimate"));
-        var name = stage.Find("RPM")!.Value;
-        stage.Click(name.Right + 30, name.Y + 10);
-        Assert.Equal((true, false), (app.Settings.Overlay(spec, null, Sim.IRacing).On, app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On));
-        stage.Click("Move overlays on screen");
-        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.LeMansUltimate)), app.Commands[^1]);
-
-        stage.Click("Places in Le Mans Ultimate").Click("Places in iRacing");
-        stage.Click("Move overlays on screen");
-        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.IRacing)), app.Commands[^1]);
-
-        stage.Click("Places in iRacing").Click("Same places in all games");
-        Assert.True(app.Settings.SamePlaces && app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On);
-        stage.Click("Same places in all games").Click("Own places in every game");
-        Assert.False(app.Settings.SamePlaces || app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On);
-    }
-
     [Fact]
     public void A_wheel_button_for_a_deleted_layout_does_not_switch_off_the_automatic_choice()
     {
