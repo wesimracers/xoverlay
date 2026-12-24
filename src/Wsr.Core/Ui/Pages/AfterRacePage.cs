@@ -127,7 +127,7 @@ public sealed class AfterRacePage : Page
             SessionEnd.Left => $"You left on lap {race.Laps + 1}.",
             _ => "",
         };
-        if (race.Bills is not [var bill, ..]) return (over.Length > 0 ? over : race.CarsInClass < 2 ? "You were alone in your class." : "Too short to say where the time went.", "");
+        if (race.Bills is not [var bill, ..]) return (over.Length > 0 ? over : race.CarsInClass < 2 ? "You were alone in your class." : "I have seen too little of this race.", race.CarsInClass < 2 ? "" : "It takes a few whole laps to say where the time went.");
         var result = $"{BillWords.Result(bill, race.ClassPlace)}.";
         return over.Length > 0 ? (over, $"At that time: {char.ToLowerInvariant(result[0])}{result[1..]} {BillWords.Reason(bill)}") : (result, BillWords.Reason(bill));
     }
@@ -217,7 +217,7 @@ public sealed class AfterRacePage : Page
     {
         using var card = ui.Card("Where on the lap");
         var each = bill.Sections.Sum();
-        ui.Paragraph($"{(each >= 0 ? "You lost" : "You won")} {MathF.Abs(each):F1} s a lap in the last laps. {BillWords.OnTheLap(bill)}");
+        ui.Paragraph($"On a usual lap you {(each >= 0 ? "lost" : "won")} {MathF.Abs(each):F1} s. {BillWords.OnTheLap(bill)}");
         ui.Space(8);
         // It takes a tenth of a second to fill the height: a few hundredths must not look like a disaster.
         const float tenth = 0.1f;
