@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Demo;
-using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -82,6 +81,16 @@ public sealed class EngineerServiceTests
         room.Service.Handle(new AppCommand(CommandKind.ProveIt));
         room.Until(() => room.Screen.Card.Proof.Count > 0, "the proof");
         Assert.Empty(room.Race.Faults);
+    }
+
+    [Fact]
+    public void A_question_before_any_game_has_run_gets_an_honest_word()
+    {
+        using var room = new EngineerRoom();
+        room.Apply();
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "fuel")));
+        room.Until(() => room.Voice.Spoken.Count == 1, "a word");
+        Assert.StartsWith("There is no game running.", room.Voice.Spoken.Single(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -281,7 +290,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
 {
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly AutoResetEvent _wake = new(false);
-    private readonly DemoReader? _reader;
+    private readonly RaceSimulator? _race;
     private readonly Frame _frame = new();
     private readonly Thread _thread;
     private volatile bool _stop;
@@ -290,7 +299,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
 
     public RaceThread(bool isLive)
     {
-        if (isLive) _reader = new DemoReader(DemoScript.Dry, startAt: 200);
+        if (isLive) _race = new RaceSimulator(DemoScript.Dry);
         _thread = new Thread(Run) { IsBackground = true };
         _thread.Start();
     }
@@ -321,16 +330,19 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
 
     private void Run()
     {
+        const double frame = 1 / 60.0;
+        _race?.RunUntil(200, 0.5, _frame, _ => State.Update(_frame, _race.Info));
         while (!_stop)
         {
-            _wake.WaitOne(_reader is null ? 1000 : _reader.CatchingUp ? 0 : 5);
+            _wake.WaitOne(_race is null ? 1000 : (int)(frame * 1000));
             try
             {
                 while (_posts.TryDequeue(out var post)) post();
-                if (_reader?.Read(_frame) != ReadResult.Fresh) continue;
+                if (_race is null) continue;
+                _race.Step(frame, _frame);
                 _frame.Clock = Clock;
-                State.Update(_frame, _reader.Info);
-                Frames += _reader.CatchingUp ? 0 : 1;
+                State.Update(_frame, _race.Info);
+                Frames++;
                 _follower?.Invoke(State);
             }
             catch (Exception error)

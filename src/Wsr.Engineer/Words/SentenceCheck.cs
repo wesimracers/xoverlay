@@ -350,8 +350,7 @@ public sealed partial class SentenceCheck
     /// <summary>For a value put in by its {path}: the driver would take it for something else, and that has another value.</summary>
     private bool IsMisplaced(FactEntry entry, View view, Subject said)
     {
-        // Whatever else it is, time that was lost is not won.
-        if (entry.Subject.HasFlag(Subject.Unknown)) return (view.Own & Meaning.Move) != 0 && (entry.Subject & Meaning.Move) != 0 && (view.Own & entry.Subject & Meaning.Move) == 0;
+        if (entry.Subject.HasFlag(Subject.Unknown)) return false;
         var conflicts = Conflicts(entry, view);
         if (!conflicts && Missing(entry, entry.Fact.Kind, view, said) == 0) return false;
         var meant = _facts.Entries.FindAll(other => other.Fact.Kind == entry.Fact.Kind && !float.IsNaN(other.Fact.Value) && Meaning.CountedBy(other.Fact.Path) == Meaning.CountedBy(entry.Fact.Path)

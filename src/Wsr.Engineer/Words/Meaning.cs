@@ -106,7 +106,7 @@ internal static class Meaning
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
         ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
-        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["won"] = Subject.Gained, ["lost"] = Subject.Lost,
+        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
         ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,

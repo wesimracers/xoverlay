@@ -305,6 +305,37 @@ public sealed class TalkVoiceTests
         Assert.Empty(stage.Mouth.Made.Intersect(stage.Speaker.Said));
     }
 
+    /// <summary>A quick voice says it in half the time. Only when its line breaks is a short sentence a broken one.</summary>
+    [Fact]
+    public void A_quick_voice_is_not_taken_for_one_that_broke_off()
+    {
+        const string first = "Fuel for eleven and a half laps.", second = "That is enough to the end of the race.";
+        var stage = new TalkStage();
+        var speech = new Speech(stage.Speaker, new SpeakingTime(Language.English), 0);
+        speech.Given.AddRange([first, second]);
+        speech.Begin();
+        foreach (var sentence in speech.Given)
+        {
+            speech.Said(sentence + " ");
+            speech.Words(sentence + " ");
+            speech.Sound(stage.SoundOf(sentence, count: 3), StageSpeaker.Rate);
+        }
+        Assert.Empty(speech.Unsaid());
+        Assert.Equal([second], speech.BreakOff());
+    }
+
+    [Fact]
+    public void What_is_ready_is_said_without_waking_the_voice_of_Windows()
+    {
+        var stage = new TalkStage();
+        var call = new Call("gap.ahead", stage.Facts, Line: new Line("gap.ahead", 3, "Gap is two seconds.", [], 2));
+        stage.Radio.Prepare(call);
+        stage.Run(3).Radio.Say(call);
+        stage.UntilSilent();
+        Assert.Equal(["Gap is two seconds."], stage.Speaker.Said);
+        Assert.Empty(stage.Windows.Made);
+    }
+
     [Fact]
     public void An_answer_the_director_gives_after_the_corner_still_comes_in_the_live_voice()
     {

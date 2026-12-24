@@ -18,13 +18,13 @@ internal sealed partial class Blocks
     {
         const int worst = 3;
         var driving = race.Driving;
+        if (driving.Corners.Count == 0)
+        {
+            Problem("no_data_yet", "I need two or three clean laps before I can say where he loses time.");
+            return;
+        }
         if (turn > 0)
         {
-            if (driving.Corners.Count == 0)
-            {
-                NotMeasured();
-                return;
-            }
             if (race.Track.Corners.FirstOrDefault(corner => race.Track.PlaceAt(corner.Apex).Turn == turn) is not { } asked)
             {
                 var known = race.Track.Corners.Select(corner => race.Track.PlaceAt(corner.Apex).Turn).Where(number => number > 0).Distinct().ToList();
@@ -38,8 +38,7 @@ internal sealed partial class Blocks
             var most = driving.Corners.Where(corner => corner.TypicalLoss >= 0.05f).OrderByDescending(corner => corner.TypicalLoss).Take(worst).ToList();
             for (var i = 0; i < most.Count; i++) Turn(most[i].Corner, $"corner_{i + 1}", everything: false);
             AgainstTheClass();
-            if (Sheet.Facts.Count == 0 && driving.Corners.Count == 0) NotMeasured();
-            else if (Sheet.Facts.Count == 0) Sheet.Block("problem").Word("why", "nothing_stands_out").Word("say", "He loses no clear time in any corner, against his own best or against his class.");
+            if (Sheet.Facts.Count == 0) Sheet.Block("problem").Word("why", "nothing_stands_out").Word("say", "He loses no clear time in any corner, against his own best or against his class.");
         }
         Sheet.Block("driving");
         if (HasMe) Put("spread", race.Pace[race.Me].Noise, FactKind.Seconds, 1);
@@ -48,14 +47,6 @@ internal sealed partial class Blocks
         Put("coasting", lap.Coasting, FactKind.Share);
         Number("slides_last_lap", lap.Slides, FactKind.Count);
         Word("balance", BalanceWord(lap.Balance));
-    }
-
-    /// <summary>After a few laps "wait for clean laps" would be no answer any more: then pedals and steering do not reach us, as in a replay.</summary>
-    private void NotMeasured()
-    {
-        const int enough = 5;
-        if (HasMe && race.Pace[race.Me].CleanLaps >= enough) Problem("not_measured", "I get no measurements of his driving here, so I cannot say what he does in the corners.");
-        else Problem("no_data_yet", "I need two or three clean laps before I can say where he loses time.");
     }
 
     private void Turn(int corner, string block, bool everything)

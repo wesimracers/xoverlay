@@ -80,8 +80,6 @@ internal sealed partial class Blocks
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
-        // "He is in the pits" holds for the whole visit.
-        if (call == "rival.pits" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box")) Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
     private void PenaltyFor(in CallSubject subject)
@@ -276,7 +274,7 @@ internal sealed partial class Blocks
     private void StopFor(string call)
     {
         Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane) return;
         // Whoever cannot do another lap after this one comes in, whatever the plan says.
         var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);

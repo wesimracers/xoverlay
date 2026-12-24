@@ -104,8 +104,6 @@ public sealed partial class SentenceCheck
     private Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view, List<Item> clause)
     {
         var ahead = (_facts.SidesOf(cars) & (Subject.Ahead | Subject.RoadAhead | Subject.Leader)) != 0;
-        // "You have lost 33 seconds to him": what was lost stands in the sentence, and is checked there.
-        if (claim is Claim.Gaining or Claim.Losing or Claim.PlacesGained or Claim.PlacesLost && clause.Exists(item => item.Fact is { } time && (time.Subject & Meaning.Move) != 0)) return Claim.None;
         switch (claim)
         {
             case Claim.FasterNow or Claim.SlowerNow:

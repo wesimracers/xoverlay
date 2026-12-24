@@ -111,6 +111,12 @@ pt-PT any  Não sei dizer.
 es    any  Eso no lo sé.
 es    any  No te sé decir.
 
+[radio.no-game] 1
+en    any  There is no game running. Ask me again on the track.
+pt-BR any  Não tem nenhum jogo aberto. Me pergunta de novo na pista.
+pt-PT any  Não há nenhum jogo aberto. Pergunta-me outra vez em pista.
+es    any  No hay ningún juego abierto. Pregúntame otra vez en la pista.
+
 [radio.not-reported] 1
 en    any  The game doesn't tell me that.
 pt-BR any  O jogo não me diz isso.

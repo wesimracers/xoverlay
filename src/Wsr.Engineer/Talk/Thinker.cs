@@ -17,7 +17,7 @@ internal enum Outcome : byte
 
 /// <summary>One question on its way through the brains.</summary>
 /// <param name="Say">Takes a sentence that has passed the check.</param>
-/// <param name="PassedOn">The brain that takes its time has it now.</param>
+/// <param name="PassedOn">The brain that takes its time has it now, or has it from the beginning.</param>
 /// <param name="Forecast">Learns that a forecast was noted, and what stood there before. On the race thread.</param>
 internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say, Action PassedOn, Action<RaceState, IReadOnlyList<RainPoint>> Forecast, CancellationToken Stop);
 
@@ -85,8 +85,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             catch (AiException) when (!said && deep.Part is not null && deep.Part.Provider != quick.Part.Provider)
             {
             }
-            inquiry.PassedOn();
         }
+        inquiry.PassedOn();
         try
         {
             return await RunAsync(deep, isDeep: true, watched, facts, driving, canPassOn: false) ?? Outcome.Nothing;
@@ -139,13 +139,14 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 if (isNoted) return Outcome.Noted;
                 continue;
             }
-            if (wrong is not var (sentence_, why) || repaired)
+            if (wrong is not var (refusedWords, why) || repaired)
             {
+                // What was refused does not stay in the story, or he would build on it.
                 story.Add(repaired || wrong is not null ? new EngineerSaid(written.ToString()) : done.Turn);
                 return Ended();
             }
             repaired = true;
-            refused = [done.Turn, Story.Data(("not_spoken", sentence_), ("because", why), ("he_has_heard", written.ToString())), new OperatorNote(Rules.Repair)];
+            refused = [done.Turn, Story.Data(("not_spoken", refusedWords), ("because", why), ("he_has_heard", written.ToString())), new OperatorNote(Rules.Repair)];
 
             void Take(string sentence)
             {
@@ -163,26 +164,29 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         Outcome Ended() => written.Length > 0 ? Outcome.Answered : Outcome.Nothing;
     }
 
+    /// <summary>A look-up on its way, or a form, with what is wrong about it.</summary>
+    private readonly record struct Begun(ToolCall Call, string Complaint, Task<FactSheet>? Sheet);
+
     /// <summary>All look-ups of one round see the same moment of the race.</summary>
+    /// <returns>The answers, and whether there was nothing but forms that were taken.</returns>
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
-        var started = await race.AskAsync(race => calls.Select(call => (Call: call, Form: Fill(call, race, inquiry), Sheet: IsForm(call) ? null : setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or PassOn
+            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
-        foreach (var (call, form, looking) in started)
+        foreach (var (call, complaint, looking) in begun)
         {
             if (looking is null)
             {
-                answers.Add(new ToolAnswered(call.Id, call.Name, form.Length == 0 ? """{"noted":"yes"}""" : Story.Data(("noted", "no"), ("why", form)).Json, IsError: form.Length > 0));
+                answers.Add(new ToolAnswered(call.Id, call.Name, complaint.Length == 0 ? """{"noted":"yes"}""" : Story.Data(("noted", "no"), ("why", complaint)).Json, IsError: complaint.Length > 0));
                 continue;
             }
             var sheet = await looking;
             answers.Add(new ToolAnswered(call.Id, call.Name, sheet.ToJson(), IsError: false));
             known.Join(sheet);
         }
-        return (answers, started.TrueForAll(one => one.Sheet is null && one.Form.Length == 0));
+        return (answers, begun.TrueForAll(one => one.Sheet is null && one.Complaint.Length == 0));
     }
-
-    private static bool IsForm(ToolCall call) => call.Name is Forms.RemindName or Forms.ForecastName or PassOn;
 
     /// <returns>What is wrong with the form. Empty = it was taken.</returns>
     private string Fill(ToolCall call, RaceState race, Inquiry inquiry)
@@ -198,8 +202,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 race.Weather.Take(forecast);
                 inquiry.Forecast(race, before);
                 return "";
-            case PassOn: return "Nobody else is there. Answer with what the data shows.";
-            default: return "";
+            default: return "Nobody else is there. Answer with what the data shows.";
         }
     }
 
