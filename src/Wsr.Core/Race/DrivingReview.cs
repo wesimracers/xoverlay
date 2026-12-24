@@ -84,25 +84,18 @@ internal sealed class DrivingReview
         foreach (var (from, until) in lap.Slides)
             for (var i = 0; i < count; i++)
                 if (_samples[i].Time >= from && _samples[i].Time <= until) _slides[i] = true;
+        FindAngles();
     }
 
     public static LapReview Of(LapToReview lap)
     {
         var review = new DrivingReview(lap);
-        review.FindAngles();
         var passes = new List<CornerPass>();
         for (var i = 0; i < lap.Corners.Count; i++)
             if (review.Pass(i) is { } pass) passes.Add(pass);
         var found = new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
         TrackTrace.GiveBack(lap.Samples);
         return found;
-    }
-
-    /// <summary>Only the corners, null for one that was not driven as a whole; without anything that needs the angles of the tyres.</summary>
-    public static CornerPass?[] PassesOf(LapToReview lap)
-    {
-        var review = new DrivingReview(lap);
-        return [.. lap.Corners.Select((_, i) => review.Pass(i))];
     }
 
     /// <summary>1 when the car came over the line just before this sample.</summary>
@@ -173,7 +166,7 @@ internal sealed class DrivingReview
         return new CornerPass
         {
             Corner = corner.Number, Lap = _lap.Lap.Number, Time = (float)(TimeAt(ends, until) - TimeAt(begins, from)), Lost = float.NaN,
-            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, SlowestAt = _samples[slowest].Place, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
+            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
             BrakePoint = brakes ? entry - Where(brakeFrom, sample => sample.Brake, BrakeOn) : float.NaN, PeakBrake = _samples[hardest].Brake,
             TrailBraking = Share(turnedIn, slowest, i => _samples[i].Brake > BrakeOn),
             ThrottlePoint = opens < 0 ? float.NaN : Where(opens, sample => sample.Throttle, ThrottleOn) - _metres[slowest],

@@ -108,9 +108,7 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            // In a race the time is lost to others too, and a brain can weigh that.
-            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
-            case HeardKind.Question: return Ask(race, heard.Topic, heard.Corner);
+            case HeardKind.Question: return Ask(race, heard.Topic);
             case HeardKind.SayAgain: SayAgain(race); return true;
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
@@ -122,8 +120,7 @@ public sealed partial class Director
         }
     }
 
-    /// <param name="corner">Official number of the corner it is about, 0 = none.</param>
-    private bool Ask(RaceState race, string topic, int corner = 0)
+    private bool Ask(RaceState race, string topic)
     {
         if (!Phrases.Calls.Contains("answer." + topic)) return false;
         if (!race.Live) Answer(race, "radio.old-data");
@@ -136,7 +133,7 @@ public sealed partial class Director
             case "what-did-i-miss":
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
-            default: Answer(race, "answer." + topic, corner > 0 ? new CallSubject(-1, new Place(PlaceKind.Turn, corner, "", float.NaN)) : null); break;
+            default: Answer(race, "answer." + topic); break;
         }
         return true;
     }
