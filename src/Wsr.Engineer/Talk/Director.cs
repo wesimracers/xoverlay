@@ -354,8 +354,7 @@ public sealed partial class Director
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
             "box.changed" => new FactSheet(default, sendNames: false).Block("stop").Word("call", "stay_out"),
             "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
-            // What the game has taken, not what would be right by now.
-            "pit.set" when _pits.Proposal is { } set => set.Facts,
+            "pit.set" when _card.Taken is { } taken => taken,
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
             "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),

@@ -17,7 +17,7 @@ internal sealed class StopNotice() : Notice("stops")
     private const int MostLaps = 2;
     private const int WorthTelling = 3, ChangesPerStint = 2;
 
-    private int _told = -1, _times, _laps, _changes;
+    private int _told = -1, _times, _laps, _changes, _made;
     /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
     private (int First, int Last) _window = (-1, -1);
     private double _toldAt;
@@ -34,7 +34,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The driver has said "copy".</summary>
     public void Answer() => Waiting = false;
 
-    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', false);
+    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, _made, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', 0, false);
 
     public override void Look(RaceState race)
     {
@@ -42,9 +42,11 @@ internal sealed class StopNotice() : Notice("stops")
         {
             Drop();
             Waiting = false;
-            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps, _window, _changes, _plan) = (-1, 0, (-1, -1), 0, (-1, -1));
+            if (race.Me >= 0 && race.Pits[race.Me].InLane) (_told, _laps) = (-1, 0);
             return;
         }
+        // After a drive-through all he was told about the stop is still right.
+        if (StopsMade(race) is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
         var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
         var next = race.Strategy.Plan is { Stops: [var first, ..] } ? first.Lap : -1;
         // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
@@ -106,9 +108,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres. Those he has made already are only in the plans of before the race.</summary>
     private static char LetterOf(RaceState race, StopOption plan)
     {
-        var (letters, made) = (race.Strategy.Letters, 0);
-        foreach (var stop in race.Pits[race.Me].Stops)
-            if (!stop.DriveThrough) made++;
+        var (letters, made) = (race.Strategy.Letters, StopsMade(race));
         for (var i = 0; i < letters.Count; i++)
         {
             var (letter, agreed) = letters[i];
@@ -117,6 +117,14 @@ internal sealed class StopNotice() : Notice("stops")
             if (same) return letter;
         }
         return '\0';
+    }
+
+    private static int StopsMade(RaceState race)
+    {
+        var made = 0;
+        foreach (ref readonly var stop in race.Pits[race.Me].Stops)
+            if (!stop.DriveThrough) made++;
+        return made;
     }
 
     protected override void Over(RaceState race, Remark remark)

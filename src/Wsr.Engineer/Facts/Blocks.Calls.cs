@@ -43,7 +43,7 @@ internal sealed partial class Blocks
         ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),
         ["weather"] = static (blocks, _, call, in subject) => blocks.WeatherFor(call, subject),
         ["limits"] = static (blocks, _, _, in _) => blocks.Limits(),
-        ["penalty"] = static (blocks, _, _, in subject) => blocks.PenaltyFor(subject),
+        ["penalty"] = static (blocks, _, call, in subject) => blocks.PenaltyFor(call, subject),
         ["damage"] = static (blocks, _, _, in _) => blocks.Damage(),
         ["health"] = static (blocks, _, _, in _) => blocks.Health(),
         ["event"] = static (blocks, _, _, in subject) => blocks.Event(subject.Event),
@@ -82,8 +82,10 @@ internal sealed partial class Blocks
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
     }
 
-    private void PenaltyFor(in CallSubject subject)
+    private void PenaltyFor(string call, in CallSubject subject)
     {
+        // "What was that" asks for the last thing that happened, not for a penalty of an hour ago.
+        if (call == "answer.what-was-that" && subject.Event.Kind != RaceEventKind.PenaltyGiven && (subject.Event.Kind != RaceEventKind.None || !HasMe || race.Status.OpenPenalties(race.Me) <= 0)) return;
         Penalty();
         if (subject.Event.Kind == RaceEventKind.PenaltyServed) Sheet.Drop("penalty.served").Word("served", "yes");
     }
@@ -273,13 +275,20 @@ internal sealed partial class Blocks
 
     private void StopFor(string call)
     {
+        var (fuel, energy) = (race.Fuel, race.Energy);
+        var isEnergy = energy.Limiting && energy.Available && fuel.Available;
+        var left = isEnergy ? energy.LapsLeft : fuel.LapsLeft;
+        if (call == "box.empty")
+        {
+            // What it rests on, for "prove it".
+            Sheet.Block(isEnergy ? "energy" : "fuel");
+            Put("left", left, FactKind.Laps, 1);
+        }
         Stop();
         if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane) return;
         // Whoever cannot do another lap after this one comes in, whatever the plan says.
         var rest = 1 - Mine.LapFraction;
-        var (fuel, energy) = (race.Fuel, race.Energy);
-        var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest) return;
+        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 

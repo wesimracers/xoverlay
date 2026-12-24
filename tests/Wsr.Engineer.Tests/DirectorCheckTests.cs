@@ -192,6 +192,125 @@ public sealed class DirectorCheckTests
     }
 
     [Fact]
+    public void S18_whoever_has_set_the_stop_himself_is_not_asked_to_press()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.02f);
+        race.Game = frame => frame.Player.Beside = SideBySide.Left;
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Desk.State == PitDeskState.Waiting, 60));
+        race.Game = frame =>
+        {
+            frame.Known |= KnownFacts.PitRequest;
+            (frame.Player.PitRequest, frame.Player.PitFuelRequest) = (PitService.AllTyres | PitService.Fuel, 40);
+        };
+        race.Run(60);
+        Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
+    }
+
+    [Fact]
+    public void S19_a_switch_that_was_forgotten_after_the_stop_is_asked_about_once()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.6f, RaceSeconds = 7200, Plants = [new(PlantKind.Control, 1480, 7200, Car: DirectorRace.Calm.Player, Place: (float)InCarControl.TractionControl, Strength: 7)] });
+        race.Modules = Planted.Strategy;
+        // Without a shelf every setup counts as a bought one. He may speak of it when nobody outside of this PC hears it.
+        race.Director.StaysHere = true;
+        Assert.True(race.Until(() => race.Times("cockpit.forgotten") == 1, 4000, 0.25), race.Story());
+        Assert.Equal("Traction control is on seven. Normally four.", race.Line.Heard[^1].Text);
+        race.Run(600);
+        Assert.Equal(1, race.Times("cockpit.forgotten"));
+    }
+
+    [Fact]
+    public void S20_gallons_stay_gallons_in_everything_he_says_on_his_own()
+    {
+        var race = new DirectorRace(set: settings => settings.Look.MetricUnits = false);
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1));
+        Assert.Matches("^Eleven gallons", race.Line.Heard[^1].Text);
+        race.Director.Handle(new AppCommand(CommandKind.Confirm), race.Race);
+        Assert.True(race.Until(() => race.Times("pit.set") == 1, 60), race.Story());
+        Assert.Matches("eleven gallons", race.Line.Heard[^1].Text);
+    }
+
+    [Fact]
+    public void S21_after_a_drive_through_the_window_is_not_told_again()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Plants = [new(PlantKind.Penalty, 500, 520, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] }) { Window = (4, 16) };
+        race.Stops(16);
+        Assert.True(race.Until(() => race.Times("penalty.served") == 1, 1200), race.Story());
+        race.Run(300);
+        Assert.True(race.Times("window.any") == 1, race.Story());
+    }
+
+    [Fact]
+    public void S22_what_was_that_explains_a_blue_flag_that_is_gone_again()
+    {
+        var race = OnTrack();
+        race.Game = frame => frame.PlayerCar.ClassPosition = 1;
+        race.Run(70);
+        race.Game = frame => (frame.Flags, frame.PlayerCar.ClassPosition) = (frame.Flags | TrackFlags.Blue, 1);
+        race.Run(2);
+        race.Game = frame => frame.PlayerCar.ClassPosition = 1;
+        race.Run(10);
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "what-was-that"), race.Race);
+        race.Run(8);
+        Assert.Equal("A blue flag, for a faster car.", race.Line.Heard[^1].Text);
+        // It happens fifty times in a race: a touch of the button keeps its other meanings.
+        Assert.NotEqual("what was that", race.Director.Tap);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void S23_the_proof_of_a_sentence_without_a_number(bool empty)
+    {
+        var race = new DirectorRace(empty ? DirectorRace.Calm with { FuelAtStart = 0.22f } : null);
+        if (empty) race.Stops(20);
+        else race.To(5, 0.05f);
+        if (!empty) race.Goal = Push;
+        Assert.True(race.Until(() => race.Line.Last is { Whole: true, Call.Name: "box.empty" or "goal.push" }, 900), race.Story());
+        race.Director.Handle(new AppCommand(CommandKind.ProveIt), race.Race);
+        Assert.Matches(empty ? "^fuel left [0-9.]+ laps$" : "^~net gap ahead 9 s$", race.Director.Proof[0]);
+    }
+
+    [Fact]
+    public void S24_what_was_that_is_about_the_last_thing_and_not_about_an_old_penalty()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Plants = [new(PlantKind.Penalty, 300, 330, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] });
+        Assert.True(race.Until(() => race.Times("penalty.served") == 1, 900), race.Story());
+        race.Game = frame => frame.PlayerCar.ClassPosition = 2;
+        race.Run(200);
+        race.Game = frame => frame.PlayerCar.ClassPosition = 4;
+        race.Run(6);
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "what-was-that"), race.Race);
+        race.Run(8);
+        Assert.StartsWith("You lost", race.Line.Heard[^1].Text, StringComparison.Ordinal);
+        // Ten minutes later that is no news either.
+        race.Run(600);
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "what-was-that"), race.Race);
+        race.Run(8);
+        Assert.Equal("Nothing happened that I know of.", race.Line.Heard[^1].Text);
+    }
+
+    [Fact]
+    public void S25_a_place_that_he_has_won_back_needs_no_explanation()
+    {
+        var race = OnTrack();
+        race.Game = frame => frame.PlayerCar.ClassPosition = 2;
+        race.Run(70);
+        race.Game = frame => frame.PlayerCar.ClassPosition = 3;
+        race.Run(8);
+        race.Game = frame => frame.PlayerCar.ClassPosition = 2;
+        race.Run(8);
+        Assert.NotEqual("what was that", race.Director.Tap);
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "what-was-that"), race.Race);
+        race.Run(8);
+        Assert.Equal("Nothing happened that I know of.", race.Line.Heard[^1].Text);
+    }
+
+    [Fact]
     public void S13_the_note_is_read_once_and_not_with_every_new_text_of_the_game()
     {
         var folder = Path.Combine(Path.GetTempPath(), "wsr-check-" + Guid.NewGuid().ToString("N"));

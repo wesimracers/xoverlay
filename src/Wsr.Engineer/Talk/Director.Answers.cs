@@ -35,8 +35,8 @@ public sealed partial class Director
     /// <summary>His sentence that the driver has cut off with the button, and how many seconds of it he had heard; and the last one he has heard to its end.</summary>
     private (Notice? Notice, Remark? Remark, double At, float Heard) _cut;
     private (Notice? Notice, Remark? Remark, double At) _spokenOf;
-    /// <summary>Something has happened to him and nobody has said what.</summary>
-    private RaceEvent _puzzle;
+    /// <summary>Something has happened to him and nobody has said what. A blue flag comes fifty times in a race: it is explained when he asks, and that is all.</summary>
+    private RaceEvent _puzzle, _blue;
     /// <summary>He was away or busy: since when, with his class place then, and until when.</summary>
     private (double Clock, double SessionTime, int Place) _away;
     private double _backAt = double.NegativeInfinity;
@@ -67,7 +67,7 @@ public sealed partial class Director
     {
         _answers.Clear();
         (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
-        (_cut, _spokenOf, _puzzle, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, double.NegativeInfinity, 0, double.NaN);
+        (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
     }
 
@@ -128,8 +128,8 @@ public sealed partial class Director
         else switch (topic)
         {
             case "what-was-that":
-                Answer(race, "answer.what-was-that", new CallSubject(-1, Event: _puzzle));
-                _puzzle = default;
+                Answer(race, "answer.what-was-that", new CallSubject(-1, Event: IsFresh(_puzzle) ? _puzzle : IsFresh(_blue) ? _blue : default));
+                _puzzle = _blue = default;
                 break;
             case "what-did-i-miss":
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
@@ -307,7 +307,7 @@ public sealed partial class Director
         if (race.Track.Busy && !_moment.Free) return;
         var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
-            : _puzzle.Kind != RaceEventKind.None && _now - _puzzle.Clock < Unexplained ? TapMeaning.WhatWasThat
+            : IsFresh(_puzzle) ? TapMeaning.WhatWasThat
             : _now - _backAt < Missed ? TapMeaning.WhatDidIMiss
             : _again is not null && _now - _silentSince < Repeatable ? TapMeaning.SayAgain
             : TapMeaning.Mark;
@@ -315,6 +315,8 @@ public sealed partial class Director
     }
 
     // ---- what is worth remembering for his next question ----
+
+    private bool IsFresh(in RaceEvent happened) => happened.Kind != RaceEventKind.None && _now - happened.Clock < Unexplained;
 
     private void NoteOwn(RaceState race, in RaceEvent happened)
     {
@@ -328,6 +330,8 @@ public sealed partial class Director
             case RaceEventKind.PenaltyGiven: _puzzle = happened; break;
             // On the lap out of the pits it is the stop that has cost them.
             case RaceEventKind.PositionLost when race.Pits[race.Me] is { InLane: false, StintLaps: not 0 }: _puzzle = happened; break;
+            case RaceEventKind.PositionGained when _puzzle.Kind == RaceEventKind.PositionLost && happened.Value <= _puzzle.Before: _puzzle = default; break;
+            case RaceEventKind.BlueFlag: _blue = happened; break;
             case RaceEventKind.PitEntered: _away = Here(race); break;
             case RaceEventKind.PitExited: _backAt = _now; break;
         }
@@ -391,39 +395,59 @@ public sealed partial class Director
 
     private void ProveIt()
     {
-        var facts = _last is { Facts.Count: > 0 } last ? last.Facts : _again?.Line?.Facts ?? [];
         var lines = new List<string>(ProofLines);
-        for (var i = 0; i < facts.Count && lines.Count < ProofLines; i++)
-            if (ProofLine.Of(facts[i]) is { Length: > 0 } line && !lines.Contains(line)) lines.Add(line);
+        if (_last is { Facts.Count: > 0 } last) Take(last.Facts);
+        else if (_again is { } call)
+        {
+            Take(call.Line!.Facts);
+            // "Push. The car behind is a threat." names no number, but it rests on some.
+            if (lines.Count == 0) Take(call.Facts.Facts.Where(fact => Phrases.Speaks(call.Name, fact.Path)));
+            if (lines.Count == 0) Take(call.Facts.Facts.Where(fact => !float.IsNaN(fact.Value) && fact.Path.Split('.')[0] is "goal" or "fuel" or "energy" or "stop"));
+        }
         (Proof, _proofUntil) = (lines, _now + ProofFor);
+
+        void Take(IEnumerable<Fact> facts)
+        {
+            foreach (var fact in facts)
+                if (lines.Count < ProofLines && ProofLine.Of(fact) is { Length: > 0 } line && !lines.Contains(line)) lines.Add(line);
+        }
     }
 }
 
 /// <summary>A fact as the panel shows it: "gap ahead 6.4 s", "~stop on lap 31". Estimates carry a "~", old values their age.</summary>
 internal static class ProofLine
 {
-    private static readonly HashSet<string> Units = ["s", "l", "gal", "pct", "c", "f", "m", "mm", "kmh", "mph", "deg", "min", "per", "time", "lap", "laps", "points"];
+    /// <summary>What the value says itself: its unit, or what it is.</summary>
+    private static readonly string[] Endings = ["_s_per_lap", "_l_per_lap", "_gal_per_lap", "_laps", "_lap", "_time", "_min", "_pct", "_kmh", "_mph", "_deg", "_gal", "_mm", "_s", "_l", "_c", "_f", "_m", "points", "place", "where", "kind", "name"];
 
     public static string Of(in Fact fact)
     {
         if (fact.Kind == FactKind.NotReported) return "";
         var dot = fact.Path.IndexOf('.', StringComparison.Ordinal);
-        var block = fact.Path[..Math.Max(0, dot)].Replace('_', ' ');
-        var name = string.Join(' ', fact.Path[(dot + 1)..].Split('_').Where(word => !Units.Contains(word)));
-        // "gap ahead", but "fuel left".
-        var label = block is "ahead" or "behind" or "road ahead" or "road behind" or "leader" ? $"{name} {block}" : $"{block} {name}";
+        var (block, name) = (fact.Path[..Math.Max(0, dot)].Replace('_', ' '), fact.Path[(dot + 1)..]);
+        if (Array.Find(Endings, name.EndsWith) is { } ending) name = name[..^ending.Length];
+        name = name.Replace('_', ' ').Trim();
+        var label = block switch
+        {
+            // "gap ahead", but "fuel left".
+            "ahead" or "behind" or "road ahead" or "road behind" or "leader" => $"{name} {block}",
+            "goal" => $"net gap {name}",
+            // Of him, of what has just happened, or of a thing whose name says enough.
+            "me" or "event" or "session" or "missed" or "review" or "limits" or "weather" or "corner" or "trap" or "spot" or "cheap" => name,
+            _ => name.StartsWith(block, StringComparison.Ordinal) ? name : $"{block} {name}",
+        };
         var age = fact.Trust == Trust.Old && fact.AgeSeconds >= 60 ? $" ({fact.AgeSeconds / 60:F0} min old)" : "";
-        return $"{(fact.Trust == Trust.Estimated ? "~" : "")}{label.Trim()} {ValueOf(fact)}{age}";
+        return $"{(fact.Trust == Trust.Estimated ? "~" : "")}{$"{label.Trim()} {ValueOf(fact)}".Trim()}{age}";
     }
 
     private static string ValueOf(in Fact fact)
     {
         var number = fact.Value.ToString("0.##", CultureInfo.InvariantCulture);
-        var imperial = fact.Path.EndsWith("_gal", StringComparison.Ordinal) || fact.Path.EndsWith("_mph", StringComparison.Ordinal) || fact.Path.EndsWith("_f", StringComparison.Ordinal);
+        var imperial = fact.Path.Contains("_gal", StringComparison.Ordinal) || fact.Path.EndsWith("_mph", StringComparison.Ordinal) || fact.Path.EndsWith("_f", StringComparison.Ordinal);
         return fact.Kind switch
         {
-            FactKind.Seconds => $"{number} s", FactKind.SecondsPerLap => $"{number} s a lap", FactKind.Laps => $"{number} laps", FactKind.LapNumber => $"lap {number}", FactKind.Place => $"P{number}",
-            FactKind.Litres or FactKind.LitresPerLap => $"{number} {(imperial ? "gal" : "L")}", FactKind.Celsius => $"{number} {(imperial ? "F" : "C")}", FactKind.Speed => $"{number} {(imperial ? "mph" : "km/h")}",
+            FactKind.Seconds => $"{number} s", FactKind.SecondsPerLap => $"{number} s a lap", FactKind.Laps => $"{number} laps", FactKind.LapNumber => $"lap {number}", FactKind.Place => $"P{number}", FactKind.Points => $"{number} points",
+            FactKind.Litres => $"{number} {(imperial ? "gal" : "L")}", FactKind.LitresPerLap => $"{number} {(imperial ? "gal" : "L")} a lap", FactKind.Celsius => $"{number} {(imperial ? "F" : "C")}", FactKind.Speed => $"{number} {(imperial ? "mph" : "km/h")}",
             FactKind.Metres => $"{number} m", FactKind.Percent or FactKind.Share => $"{number}%", FactKind.Minutes => $"{number} min", FactKind.Angle => $"{number} deg",
             FactKind.LapTime => $"{(int)(fact.Value / 60)}:{fact.Value % 60:00.0}", _ => float.IsNaN(fact.Value) ? fact.Text.Replace('_', ' ') : number,
         };

@@ -205,6 +205,9 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// <summary>For which stop he has said it, and for which one the driver has said no. By the stops before it.</summary>
     private int _toldFor, _refusedFor;
 
+    /// <summary>What was proposed when the game took it: by the time he hears of it other numbers may be right.</summary>
+    public FactSheet? Taken { get; private set; }
+
     public override double Every => 1;
     public override bool Counts => false;
     public override bool AnyWords => false;
@@ -221,8 +224,10 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         if (pits.State != _state)
         {
             _state = pits.State;
-            if (_state == PitDeskState.Set) Want(race, "pit.set", 15, urgency: 1);
-            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 30, urgency: 1);
+            Taken = pits.Proposal?.Facts;
+            // He has pressed and waits for it, however long it takes until there is a place for it.
+            if (_state == PitDeskState.Set) Want(race, "pit.set", 90, urgency: 1);
+            if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
         }
         if (Waits is { Call: "pit.set" or "pit.failed" }) return;
         if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
@@ -239,9 +244,15 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             return;
         }
         var (fuel, services, tyre) = OrderFor(race, next);
-        if (IsSet(race, fuel, services, tyre) || _refusedFor == stop) Drop();
+        if (IsSet(race, fuel, services, tyre) || _refusedFor == stop)
+        {
+            // He has set it himself: then there is nothing to press.
+            if (pits.State == PitDeskState.Waiting) pits.Dismiss();
+            Drop();
+            return;
+        }
         // The card changes only while he has eyes for it.
-        else if (!race.Track.Busy && (pits.State == PitDeskState.Nothing || (pits.State == PitDeskState.Waiting && (_order is null || _order.Services != services || (_order.TyreIndex ?? -1) != tyre || MathF.Abs((_order.FuelLitres ?? 0) - fuel) >= WorthChanging))))
+        if (!race.Track.Busy && (pits.State == PitDeskState.Nothing || (pits.State == PitDeskState.Waiting && (_order is null || _order.Services != services || (_order.TyreIndex ?? -1) != tyre || MathF.Abs((_order.FuelLitres ?? 0) - fuel) >= WorthChanging))))
         {
             _order = new PitOrder(fuel > 0 ? fuel : null, services, tyre < 0 ? null : tyre);
             pits.Propose(new PitProposal(_order, facts("pit.ask", race)));
