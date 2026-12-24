@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Model;
 
@@ -26,19 +25,12 @@ public interface IKnowledge
     void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument;
 }
 
-/// <summary>
-/// Every stored document says when and with which game version it was made: a new build can make old numbers wrong.
-/// What an older file does not have arrives as null or 0 in an init-only property, whatever its start value is.
-/// </summary>
+/// <summary>Every stored document says when and with which game version it was made: a new build can make old numbers wrong.</summary>
 public abstract record KnowledgeDocument
 {
     public string GameBuild { get; init; } = "";
-    /// <summary>Filled in by the store, like <see cref="Format"/>.</summary>
     public DateTimeOffset SavedAt { get; init; }
     public int Format { get; init; } = 1;
-    /// <summary>The newest format this version of the app can read. A document whose numbers get another meaning overrides it with the next number; older ones then arrive with their old <see cref="Format"/>.</summary>
-    [JsonIgnore]
-    public virtual int Understands => 1;
 }
 
 /// <summary>Remembers nothing. For tests and for people who switch learning off.</summary>

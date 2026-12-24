@@ -78,10 +78,8 @@ public sealed class TimingStandingsTests
         stage.Run(6 + 420, scoring.Step);
         Assert.Equal(0, Row(stage, 1).LapsDown);
         Assert.Equal(2, Row(stage, 2).LapsDown);
-        // The flag comes five seconds before the leader has done his eighth lap.
-        stage.Run(55, scoring.Step);
         stage.Phase = SessionPhase.Checkered;
-        stage.Run(145, scoring.Step);
+        stage.Run(200, scoring.Step);
         Assert.True(stage.Race.Laps[2].Finished);
         Assert.Equal(0, Row(stage, 1).LapsDown);
         Assert.Equal(3, Row(stage, 2).LapsDown);

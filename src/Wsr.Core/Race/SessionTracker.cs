@@ -57,7 +57,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         if (IsRace && Racing && double.IsNaN(GreenAt))
         {
             // While a game loads, a race that is long under way can look like one before the start.
-            _late = _late || LapsAreDone();
+            _late = _late || SomebodyHasDoneALap();
             if (!_late) GreenAt = Frame.SessionTime;
             else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
         }
@@ -83,16 +83,11 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         Race.Events.Add(RaceEventKind.LastLap, Race.Me);
     }
 
-    /// <summary>By more than a quarter of the cars: at the start iRacing counts one too many for some of them.</summary>
-    private bool LapsAreDone()
+    private bool SomebodyHasDoneALap()
     {
-        var (all, done) = (0, 0);
         for (var car = 0; car < Frame.CarCount; car++)
-        {
-            all += Frame.Cars[car].InWorld ? 1 : 0;
-            done += Frame.Cars[car].LapsCompleted > 0 ? 1 : 0;
-        }
-        return done > all / 4;
+            if (Frame.Cars[car].LapsCompleted > 0) return true;
+        return false;
     }
 
     /// <summary>The forecast says so, or this lap must be the last: by the lap limit, begun under the white flag, or begun after the clock had run out.</summary>
@@ -106,9 +101,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     }
 
     /// <summary>
-    /// LMU says it for every car. iRacing shows the flag some seconds before the leader is at the line, so his crossing counts:
-    /// a car that crosses the line before him has another lap to go. A leader who has just begun a lap when the flag appears
-    /// has won already: it came with him, or the game stood still.
+    /// LMU says it for every car. iRacing only shows the flag when the leader is about to finish, so his crossing counts:
+    /// a car that crosses the line before him has another lap to go.
     /// </summary>
     private void LookForWinner()
     {
@@ -119,22 +113,14 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             if (Info.Driver(car) is not { IsPaceCar: false }) continue;
             if (sample.Outcome == CarOutcome.Finished)
             {
-                WonAt = LineOf(car);
+                WonAt = Frame.SessionTime;
                 return;
             }
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < 0.3f) WonAt = LineOf(first);
         // Compared with the leader of the frame before: position and lap count may change a moment apart.
-        else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
+        if (_leader >= 0 && Race.Passed(_leader, 0, out var at)) WonAt = at;
+        else if (_leader >= 0 && Frame.Cars[_leader].LapsCompleted > _leaderLaps) WonAt = Frame.SessionTime;
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
-    }
-
-    /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago.</summary>
-    private double LineOf(int car)
-    {
-        if (Race.Passed(car, 0, out var at)) return at;
-        var since = Race.Laps[car].RunningSince;
-        return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }
 }
