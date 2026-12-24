@@ -17,8 +17,8 @@ internal sealed record EngineerSurroundings
     public required OverlayContext Screen { get; init; }
     public required IPitCommands Pits { get; init; }
     public required IWorker Worker { get; init; }
-    /// <summary>Where the notes the driver has spoken for himself are kept: a folder of this Windows user alone.</summary>
-    public required string Notes { get; init; }
+    /// <summary>The folder of this Windows user alone: for the notes the driver has spoken for himself, and for the sentences that cannot wait.</summary>
+    public required string Folder { get; init; }
     /// <summary>Knows which setup is a bought one. Null: every setup that is not a fixed one counts as bought.</summary>
     public ISetupShelf? Shelf { get; init; }
     /// <summary>Changes the settings on the thread they belong to, and saves them.</summary>
@@ -55,7 +55,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         (_with, _settings, _newSession) = (with, settings, newSession);
         _radio = new Radio(speaker, microphone, with.Race, setup);
         _pits = new PitDesk(with.Pits, () => with.Race.Clock);
-        _director = new Director(_radio, _pits, settings) { Notes = new VoiceNotes(with.Notes, with.Worker), Shelf = with.Shelf };
+        _director = new Director(_radio, _pits, settings) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Shelf };
         _radio.Direct = _director.Handle;
         _radio.IsForHimself = () => _director.ListensForNote;
         _radio.Noted += (sound, rate) => OnRaceThread(_ => _director.KeepNote(sound, rate));
