@@ -290,7 +290,7 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | entry=on the way in | kerbs=on the kerbs | straight=on the straight | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
   | locks rear=locking rears | no traction=wheelspin | bottoms=touching the ground | bouncy=a car that jumps
   | pace=pace | slow laps=slow laps | small things=small things from lap to lap | pit lane=the pit lane | in and out laps=the laps in and out of the pits | first lap=the first lap | yellow=the laps under yellow
-title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track
+title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track | race=Race | practice=Practice | testing=Testing | qualifying=Qualifying | warmup=Warm-up
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
 # name goes. What is missing here is never said, the list on the card has it.

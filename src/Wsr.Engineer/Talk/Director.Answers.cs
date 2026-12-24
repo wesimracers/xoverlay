@@ -105,6 +105,12 @@ public sealed partial class Director
             Reply(race);
             return true;
         }
+        // "How was it?" "Good." There is nothing in it to understand, but it is an answer. A longer one is better off with a brain.
+        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(race, CanThink && heard.Kind == HeardKind.Unsure) == true)
+        {
+            Reply(race);
+            return true;
+        }
         // "Ahead or behind?" "Behind."
         if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
         {

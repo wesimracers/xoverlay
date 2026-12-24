@@ -18,6 +18,8 @@ internal static class RaceStory
     private const int MostCorners = 3, MostSpots = 3;
     /// <summary>Seconds: less than this on a usual lap is no place to look for time.</summary>
     private const float WorthLooking = 0.08f;
+    /// <summary>Metres between his brake points from which it is worth a word: less than a car length nobody can do better.</summary>
+    private const float WorthAWord = 5;
 
     /// <param name="numbers">The numbers file, null when there is none: short races have none.</param>
     public static FactSheet Of(SessionRecord race, string? numbers, Units units)
@@ -108,7 +110,7 @@ internal static class RaceStory
         foreach (var (number, corner) in worst.Index())
         {
             sheet.Block($"corner_{number + 1}").Where("where", PlaceOf(corner)!.Value).Add("lost", Number(corner, "typicalLossSeconds"), FactKind.Seconds, 1);
-            if (Number(corner, "brakePointSpreadMetres") is > 0 and var spread) sheet.Add("brake_apart", spread, FactKind.Metres);
+            if (Number(corner, "brakePointSpreadMetres") is >= WorthAWord and var spread) sheet.Add("brake_apart", spread, FactKind.Metres);
             if (Number(corner, "slides") is > 0 and var slides) sheet.Add("slides", slides, FactKind.Count);
         }
     }

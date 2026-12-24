@@ -770,10 +770,10 @@ pt-BR any  Pra próxima vez: cuidado {spot_1.where}. | Pra próxima vez: cuidado
 pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: cuidado {spot_1.where}. Lá correu mal {spot_1.times} vezes, e isso não é acaso.
 es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí salió mal {spot_1.times} veces, y no es casualidad.
 ? corner_1.where corner_1.lost_s
-en    any  For next time: look {corner_1.where}. | For next time: look {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there.
-pt-BR any  Pra próxima vez: olha {corner_1.where}. | Pra próxima vez: olha {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} lá.
-pt-PT any  Para a próxima vez: olha {corner_1.where}. | Para a próxima vez: olha {corner_1.where}. Numa volta normal perdes {corner_1.lost_s} lá.
-es    any  Para la próxima vez: mira {corner_1.where}. | Para la próxima vez: mira {corner_1.where}. En una vuelta normal pierdes {corner_1.lost_s} allí.
+en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there.
+pt-BR any  Pra próxima vez: tem tempo {corner_1.where}. | Pra próxima vez: tem tempo {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} lá.
+pt-PT any  Para a próxima vez: há tempo {corner_1.where}. | Para a próxima vez: há tempo {corner_1.where}. Numa volta normal perdes {corner_1.lost_s} lá.
+es    any  Para la próxima vez: hay tiempo {corner_1.where}. | Para la próxima vez: hay tiempo {corner_1.where}. En una vuelta normal pierdes {corner_1.lost_s} allí.
 
 [debrief.old] 1 race.track
 en    any  Your last race was at {race.track}.
@@ -852,9 +852,9 @@ pt-BR any  Não aconteceu nada com você.
 pt-PT any  Não te aconteceu nada.
 es    any  No te pasó nada.
 ? race.points race.laps
-en    any  {race.points} in {race.laps}.
-pt    any  {race.points} em {race.laps}.
-es    any  {race.points} en {race.laps}.
+en    any  Incidents: {race.points} in {race.laps}.
+pt    any  Incidentes: {race.points} em {race.laps}.
+es    any  Incidentes: {race.points} en {race.laps}.
 
 [sum.trouble-spot] 4
 ? spot_1.where spot_1.times spot_1.verdict=proven

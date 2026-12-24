@@ -307,7 +307,7 @@ say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyr
   | entry=en la entrada | kerbs=en los pianos | straight=en la recta | understeer=subviraje | oversteer=sobreviraje | snappy=una trasera nerviosa / una cola nerviosa | slow to react=reacciones lentas | unstable braking=un coche inquieto al frenar / un auto inquieto al frenar
   | locks front=bloqueos delante / bloqueos adelante | locks rear=bloqueos detrás / bloqueos atrás | no traction=falta de tracción | bottoms=un coche que roza el suelo / un auto que roza el piso | bouncy=un coche que rebota / un auto que rebota
   | pace=el ritmo | slow laps=las vueltas lentas | small things=los detalles de vuelta a vuelta | pit lane=la calle de boxes | in and out laps=las vueltas de entrada y salida de boxes | first lap=la primera vuelta | yellow=las vueltas con bandera amarilla
-title = good=Lo que salió bien | time=Dónde está el tiempo | trouble=Lo que salió mal | next=Para la próxima vez | learned=Lo que aprendimos del coche y la pista / Lo que aprendimos del auto y la pista
+title = good=Lo que salió bien | time=Dónde está el tiempo | trouble=Lo que salió mal | next=Para la próxima vez | learned=Lo que aprendimos del coche y la pista / Lo que aprendimos del auto y la pista | race=Carrera | practice=Práctica | testing=Pruebas | qualifying=Clasificación | warmup=Warm-up
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
 # name goes. What is missing here is never said, the list on the card has it.

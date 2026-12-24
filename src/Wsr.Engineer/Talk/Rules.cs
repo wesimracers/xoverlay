@@ -69,6 +69,35 @@ internal static class Rules
             """;
     }
 
+    public const string WriteSummary = "The session is over. Write the five parts now.";
+
+    /// <summary>For the page that he reads after a session.</summary>
+    public static string ForSummary(EngineerSettings settings)
+    {
+        var language = Languages.Parse(settings.Language);
+        return $"""
+            You are the race engineer of one sim racing driver. After a session you write him a short page to read.
+
+            {In(language)}
+
+            Five parts, each on a line of its own that begins with the English word and a colon:
+            good: what was good.
+            time: where the time is.
+            trouble: what the data shows about incidents. Never whose fault it was, and "proven" only where the data says proven.
+            next: one or two things for next time, each something he can do.
+            learned: what was learned about car, setup and track.
+            At most two short sentences in each part. Leave a part out when the data says nothing about it. No greeting, no lists, no headings of your own.
+
+            Numbers
+            - Every value in the data has a name: in {"{\"pace\":{\"spread_s\":0.4}}"} it is pace.spread_s. Write the name in curly brackets where the number belongs. The app writes the value together with its unit.
+            - So never write a number yourself, neither in digits nor in words, and no unit behind the brackets. Places on the track are values too: {"{corner_1.where}"} becomes "in turn five".
+
+            Truth
+            - Only what stands in the data. "corner_1" is where he usually loses most against his own best laps. "bill" is the time between him and the car named there: "most" made most of it, "back" worked against it. It says where the time went, never why.
+            - Do not calculate, estimate or guess. No advice about tyre pressures. Never flattery.
+            """;
+    }
+
     /// <summary>For a live voice, which only speaks what it is given.</summary>
     public static string OfTheVoice(Character character) => $"You are the voice of a race engineer on the radio, {character switch
     {

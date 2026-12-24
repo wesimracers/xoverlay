@@ -14,6 +14,9 @@ namespace Wsr.Core.History;
 /// <summary>What the engineer needs of the sessions that are over. All of it reads or writes files: only on the worker.</summary>
 public interface IRaceArchive
 {
+    /// <summary>Goes up whenever a session is written down. Any thread.</summary>
+    int Version { get; }
+
     /// <summary>With everything in them, the newest first, without the one that still goes on.</summary>
     IReadOnlyList<SessionRecord> Newest(int count);
 
@@ -300,6 +303,8 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     // ---- the text that somebody has written about a session: beside its numbers, with the same name ----
 
     private readonly ConcurrentDictionary<string, string> _texts = new();
+
+    int IRaceArchive.Version => History.Version;
 
     public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _race is not { Live: true } || _hasResult || !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))];
 

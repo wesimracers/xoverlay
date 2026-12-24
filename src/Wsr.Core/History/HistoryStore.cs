@@ -17,6 +17,10 @@ public sealed class HistoryStore(string folder, IWorker worker)
     /// <summary>What an earlier run of the app had noted of the session with this name. Only for jobs on the worker.</summary>
     private (string Id, SessionRecord? Earlier) _before = ("", null);
     private volatile bool _asked, _complete;
+    private volatile int _version;
+
+    /// <summary>Goes up whenever an entry is written.</summary>
+    internal int Version => _version;
 
     /// <summary>False while more are being read.</summary>
     public bool IsComplete => _complete;
@@ -66,6 +70,7 @@ public sealed class HistoryStore(string folder, IWorker worker)
             Log.Error("saving a session", error);
         }
         if (_opened?.Id == record.Id) _opened = record;
+        _version++;
         _all = [.. _all.Where(known => known.Id != record.Id).Append(record.Short()).OrderByDescending(known => known.Id, StringComparer.Ordinal)];
     });
 

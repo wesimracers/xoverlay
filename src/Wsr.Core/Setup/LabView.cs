@@ -150,6 +150,8 @@ public sealed class PlanForAi
 /// <summary>The setup lab as an AI may see it. Nothing in here can lead back to a value of a restricted setup.</summary>
 public sealed record LabForAi
 {
+    /// <summary>The car, as the game writes it, and the key of the track that all this is about. Empty when there is none.</summary>
+    public (string Car, string Track) Place { get; init; } = ("", "");
     /// <summary>A car on a track and a setup for it are known. Without them there is nothing to plan yet.</summary>
     public bool IsReady { get; init; }
     /// <summary>The series has a fixed setup: nothing can be changed in the garage, only corners can be tried.</summary>

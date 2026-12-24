@@ -122,7 +122,7 @@ public sealed partial class Director
         _moment.Look(race, settings.Engineer);
         if (!_moment.InBox) _toldInBox = 0;
         if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
-        _garage.HasToWait = _desk?.IsAtWork == true;
+        _garage.HasToWait = _desk?.IsAtWork(race) == true;
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
