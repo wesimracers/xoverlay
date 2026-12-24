@@ -80,6 +80,9 @@ public static class Keys
     /// <summary>For people: "Page up".</summary>
     public static string TitleOf(int key) => Titles[key] ?? $"Key {key}";
 
+    /// <summary>The signs on the keys differ between countries: the key that is "`" here says "\u00D1" in Spain. Windows is asked once, at the start.</summary>
+    public static void Retitle(int key, string title) => Titles[key] = title;
+
     /// <summary>What games read, 0 = ask Windows.</summary>
     public static ushort ScanOf(int key) => Scans[key];
 
