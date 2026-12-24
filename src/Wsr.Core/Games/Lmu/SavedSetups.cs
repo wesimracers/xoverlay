@@ -11,8 +11,8 @@ namespace Wsr.Core.Games.Lmu;
 internal sealed class SavedSetups
 {
     private const long LargestFile = 256 * 1024;
-    /// <summary>Two setups with less in common are two setups.</summary>
-    private const float Near = 0.8f;
+    /// <summary>Two setups of one car always have much in common. With less than this it is another one, and no name is better than a wrong one.</summary>
+    private const float Near = 0.9f;
     private readonly Dictionary<string, (DateTime Written, SetupSheet? Sheet)> _read = [];
     private string _car = "";
 

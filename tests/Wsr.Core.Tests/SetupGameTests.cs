@@ -51,7 +51,8 @@ public sealed class SetupGameTests
         Assert.Equal(("race_v3", "race_v4"), (game.NameOf(saved), game.NameOf(turned)));
         game.Save("Another Track/copy.svm", saved, day: 4);
         Assert.Equal("copy", game.NameOf(saved));                            // twice the same: the one he saved last
-        Assert.Equal("", game.NameOf(Lmu(changes: [.. saved.Values.Keys.Select(path => (path, "another value", 77))])));
+        // The setup of a series is like his own in most things, and still another one.
+        Assert.Equal("", game.NameOf(Lmu(changes: [("REARWING/RW", "4.3 deg", 12), ("SUSPENSION/RearAntiSway", "P4", 4), ("DRIVELINE/DiffPreload", "80 Nm", 16)])));
     }
 
     /// <summary>With the first setup the car is slow in the fourth bend. The track, its corners and how they were driven come from the real modules.</summary>
