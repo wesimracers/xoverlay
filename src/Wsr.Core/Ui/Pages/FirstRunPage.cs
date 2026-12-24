@@ -205,7 +205,7 @@ public sealed class FirstRunPage : Page
 
     private void DrawPeople(Ui ui)
     {
-        var names = _others.Count == 1 ? _others[0].Name : $"{string.Join(", ", _others.Take(_others.Count - 1).Select(user => user.Name))} and {_others[^1].Name}";
+        var names = Format.List([.. _others.Select(user => user.Name)]);
         ui.PageTitle("Do you share your setup?", _joins ? $"You can use the setup of {names}, with everything it has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
@@ -220,9 +220,7 @@ public sealed class FirstRunPage : Page
             ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
             if (_overlayManager is { } manager) Found(ui, $"Overlay Manager, last changed on {manager.Changed:d MMMM yyyy}", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
             if (_inputForge is { } forge) Found(ui, $"InputForge, last changed on {forge.Changed:d MMMM yyyy}", "Your button mappings, profiles and layers.", Shapes.Keys);
-            var link = ui.Take(ui.Px(36));
-            ui.LinkAt(link.X, link.Y, link.Height, "Mine are in another folder", out var clicked);
-            if (clicked) Choose(ui);
+            if (ui.Link("Mine are in another folder")) Choose(ui);
             return;
         }
         ui.PageTitle(report.Taken.Count > 0 ? "Your old setup is here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");

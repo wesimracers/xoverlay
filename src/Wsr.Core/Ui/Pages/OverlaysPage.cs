@@ -156,9 +156,7 @@ public sealed class OverlaysPage : Page
         if (layout is not null && ui.IconAt(new Box(line.Right - ui.Px(32), line.Y, ui.Px(32), ui.Px(32)), "When this layout comes by itself", Shapes.Gear, _editsRule ? UiTheme.Accent : null)) _editsRule = !_editsRule;
         if (!settings.Layouts.Exists(known => known.Name == settings.FixedLayout)) return;
         ui.Paragraph($"{settings.FixedLayout} was switched on by hand and stays.", UiTheme.Soft, ui.Small);
-        var link = ui.Take(ui.Px(32));
-        ui.LinkAt(link.X, link.Y, link.Height, "Let the app choose again", out var release);
-        if (!release) return;
+        if (!ui.Link("Let the app choose again")) return;
         settings.FixedLayout = "";
         app.Save();
     }
