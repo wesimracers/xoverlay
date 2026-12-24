@@ -30,7 +30,8 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         {
             using var list = JsonDocument.Parse(await answer.ReadAllAsync(stop).ConfigureAwait(false));
             // A plan has its own list, already chosen and sorted by OpenAI.
-            if (list.RootElement.Inner("models") is { ValueKind: JsonValueKind.Array } offered) return [.. offered.EnumerateArray().Where(model => model.Text("visibility") == "list").Select(model => model.Text("slug"))];
+            if (list.RootElement.Inner("models") is { ValueKind: JsonValueKind.Array } offered)
+                return [.. offered.EnumerateArray().Where(model => model.Text("visibility") == "list").Select(model => model.Text("slug"))];
             string[] known = [.. OpenAiModels.Quick.Union(OpenAiModels.Deep)];
             return [.. list.RootElement.GetProperty("data").EnumerateArray().Select(model => model.Text("id")).Where(CanThink)
                 .OrderBy(name => Array.IndexOf(known, name) is >= 0 and var place ? place : known.Length).ThenByDescending(name => name, StringComparer.Ordinal)];

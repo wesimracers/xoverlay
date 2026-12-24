@@ -29,7 +29,8 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
             WebAnswer? answer = null;
             try
             {
-                answer = await _calls.SendAsync(new WebCall("POST", "https://api.openai.com/v1/audio/transcriptions") { Body = form, ContentType = contentType, Patience = TimeSpan.FromSeconds(15) }, stop).ConfigureAwait(false);
+                var call = new WebCall("POST", "https://api.openai.com/v1/audio/transcriptions") { Body = form, ContentType = contentType, Patience = TimeSpan.FromSeconds(15) };
+                answer = await _calls.SendAsync(call, stop).ConfigureAwait(false);
                 using var text = JsonDocument.Parse(await answer.ReadAllAsync(stop).ConfigureAwait(false));
                 return text.RootElement.Text("text").Trim();
             }
@@ -77,7 +78,7 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
             Field("model", model);
             Field("languages[]", language.Split('-')[0]);
             // OpenAI refuses the whole call because of one word with a sign like this.
-            foreach (var word in words.Select(word => word.AsSpan().Trim().ToString()).Where(word => word.Length is > 0 and <= 60 && word.AsSpan().IndexOfAny("<>\r\n") < 0).Take(MostWords)) Field("keywords[]", word);
+            foreach (var word in words.Select(word => word.Trim()).Where(word => word.Length is > 0 and <= 60 && word.AsSpan().IndexOfAny("<>\r\n") < 0).Take(MostWords)) Field("keywords[]", word);
             Write($"--{border}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"question.wav\"\r\nContent-Type: audio/wav\r\n\r\n");
             WriteWaveHead(form.GetSpan(44), bytes);
             form.Advance(44);

@@ -71,7 +71,7 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         if (sound is null || Loudness(sound) < Audible)
         {
             _quiet += seconds;
-            SendsSilence |= _quiet >= 1;
+            SendsSilence |= _quiet >= 0.5;
             if (!Running) return true;
             // The driver gets a pause at once, or it would be twice as long.
             var silence = sound ?? new byte[bytes & ~1];

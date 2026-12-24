@@ -73,10 +73,9 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         {
             throw Failed(AiErrorKind.Timeout, "sign_in_timeout", "The sign-in took too long. Please try again.");
         }
-        if (back.TryGetValue("error", out var no))
-            throw no == "access_denied" ? Failed(AiErrorKind.SignInNeeded, no, "You did not allow it, so nothing was changed.") : Failed(AiErrorKind.Unknown, "sign_in_failed", "OpenAI did not finish the sign-in. Please try again.");
+        if (back.TryGetValue("error", out var no)) throw no == "access_denied" ? Failed(AiErrorKind.SignInNeeded, no, "You did not allow it, so nothing was changed.") : NotFinished();
         var issued = back.GetValueOrDefault("client_id", app.Client);
-        if (issued.Length == 0 || !back.TryGetValue("code", out var code)) throw Failed(AiErrorKind.Unknown, "sign_in_incomplete", "OpenAI did not finish the sign-in. Please try again.");
+        if (issued.Length == 0 || !back.TryGetValue("code", out var code)) throw NotFinished();
         if (app.Client.Length > 0 && issued != app.Client) throw OtherAccount();
         // Before anything can go wrong below, or the next attempt would register a second time.
         Save(app = app with { Client = issued });
@@ -171,8 +170,10 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         decided.TrySetResult(request.Query);
         return Page(request.Query.ContainsKey("error") ? "Nothing was changed. You can close this page." : "Thank you. You can close this page and go back to wesimracers.");
 
-        static LocalAnswer Page(string text, int status = 200) =>
-            LocalAnswer.Text($"<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><title>wesimracers</title><body style=\"font:20px sans-serif;margin:15vh auto;max-width:30em;text-align:center\"><p>{text}</p></body></html>", status: status);
+        static LocalAnswer Page(string text, int status = 200) => LocalAnswer.Text($"""
+            <!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>wesimracers</title>
+            <body style="font:20px sans-serif;margin:15vh auto;max-width:30em;text-align:center"><p>{text}</p></body></html>
+            """, status: status);
     }
 
     private string Address(App app, string callback, string state, string nonce, string verifier)
@@ -234,7 +235,8 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     {
         try
         {
-            using var answer = await AskAsync("oauth/token", CancellationToken.None, ("grant_type", "refresh_token"), ("client_id", login.Client), ("refresh_token", login.Refresh), ("resource", Resource)).ConfigureAwait(false);
+            using var answer = await AskAsync("oauth/token", CancellationToken.None, ("grant_type", "refresh_token"), ("client_id", login.Client),
+                ("refresh_token", login.Refresh), ("resource", Resource)).ConfigureAwait(false);
             var renewed = Taken(answer.RootElement, login);
             Keep(renewed);
             return renewed;
@@ -256,7 +258,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     /// <summary>What is missing in the answer stays as it was.</summary>
     private Login Taken(JsonElement tokens, Login before)
     {
-        if (tokens.Text("access_token") is not { Length: > 0 } access) throw Failed(AiErrorKind.Unknown, "sign_in_incomplete", "OpenAI did not finish the sign-in. Please try again.");
+        if (tokens.Text("access_token") is not { Length: > 0 } access) throw NotFinished();
         return before with
         {
             Access = access,
@@ -365,7 +367,8 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
             var key = keys.RootElement.GetProperty("keys").EnumerateArray().FirstOrDefault(key => key.Text("kid") == head.RootElement.Text("kid") && key.Text("kty") == "RSA");
             using var rsa = RSA.Create(new RSAParameters { Modulus = Base64Url.DecodeFromChars(key.Text("n")), Exponent = Base64Url.DecodeFromChars(key.Text("e")) });
-            var genuine = head.RootElement.Text("alg") == "RS256" && rsa.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), Base64Url.DecodeFromChars(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            var genuine = head.RootElement.Text("alg") == "RS256"
+                && rsa.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), Base64Url.DecodeFromChars(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             var who = claims.RootElement;
             var forUs = who.Inner("aud") is { ValueKind: JsonValueKind.Array } several ? several.EnumerateArray().Any(one => one.GetString() == client) : who.Text("aud") == client;
             if (!genuine || !forUs || who.Text("iss") != Issuer || who.Text("nonce") != nonce || who.Text("sub").Length == 0) throw NotGenuine();
@@ -383,6 +386,8 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
 
         static AiException NotGenuine() => Failed(AiErrorKind.Unknown, "not_genuine", "This sign-in could not be verified, so it is not used. Please try again.");
     }
+
+    private static AiException NotFinished() => Failed(AiErrorKind.Unknown, "sign_in_failed", "OpenAI did not finish the sign-in. Please try again.");
 
     private static AiException Failed(AiErrorKind kind, string code, string text) => OpenAiCalls.Failed(new AiError(kind, code, text, null, false));
 }

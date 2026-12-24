@@ -324,6 +324,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
 
     private void Finish()
     {
+        if (_stop.IsCancellationRequested) return;
         _listening = false;
         _beat.Dispose();
         _stop.Cancel();
@@ -519,7 +520,11 @@ internal sealed class LiveTalk : ILiveVoiceSession
         {
             _repeated = true;
             if (line.Quiet >= NoStart) LoseLine(line, now);
-            else if (!_reading) line.Append("instructions", NextId(), null, $"Say this to the driver now, unless you have already said it: {Marked(GptLiveVoice.Cut(string.Join(' ', _speech.Owed().Select(wish => wish.Text)), MostPerCommand))}");
+            else if (!_reading)
+            {
+                var missing = GptLiveVoice.Cut(string.Join(' ', _speech.Owed().Select(wish => wish.Text)), MostPerCommand);
+                line.Append("instructions", NextId(), null, $"Say this to the driver now, unless you have already said it: {Marked(missing)}");
+            }
         }
     }
 
