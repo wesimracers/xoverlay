@@ -716,16 +716,6 @@ en    any  You left the race after {race.laps}.
 pt-BR any  Você saiu da corrida depois de {race.laps}.
 pt-PT any  Saíste da corrida depois de {race.laps}.
 es    any  Dejaste la carrera después de {race.laps}.
-? bill.result=won bill.won_by_s race.start_place
-en    any  You won, from {race.start_place}, by {bill.won_by_s}.
-pt-BR any  Você venceu, largando de {race.start_place}, por {bill.won_by_s}.
-pt-PT any  Venceste, partindo de {race.start_place}, por {bill.won_by_s}.
-es    any  Ganaste, saliendo {race.start_place}, por {bill.won_by_s}.
-? bill.result=won bill.won_by_s
-en    any  You won, by {bill.won_by_s}.
-pt-BR any  Você venceu, por {bill.won_by_s}.
-pt-PT any  Venceste, por {bill.won_by_s}.
-es    any  Ganaste, por {bill.won_by_s}.
 ? race.place race.gained
 en    any  {race.place}, {race.gained} gained since the start.
 pt    any  {race.place}, {race.gained} ganhas desde o início.
@@ -743,25 +733,6 @@ es    any  {race.place}, donde saliste.
 en    any  {race.place} at the end.
 pt    any  {race.place} no final.
 es    any  {race.place} al final.
-
-# Where the time went, never why.
-[debrief.bill] 1
-? bill.behind_s bill.against=winner bill.most
-en    any  {bill.behind_s} behind the winner. | {bill.behind_s} behind the winner. What cost you most: {bill.most}, {bill.most_s}.
-pt    any  {bill.behind_s} atrás do vencedor. | {bill.behind_s} atrás do vencedor. O que mais custou: {bill.most}, {bill.most_s}.
-es    any  {bill.behind_s} por detrás del ganador. | {bill.behind_s} por detrás del ganador. Lo que más costó: {bill.most}, {bill.most_s}.
-? bill.behind_s bill.against_place bill.most
-en    any  {bill.behind_s} behind {bill.against_place}. | {bill.behind_s} behind {bill.against_place}. What cost you most: {bill.most}, {bill.most_s}.
-pt    any  {bill.behind_s} atrás de {bill.against_place}. | {bill.behind_s} atrás de {bill.against_place}. O que mais custou: {bill.most}, {bill.most_s}.
-es    any  {bill.behind_s} por detrás de {bill.against_place}. | {bill.behind_s} por detrás de {bill.against_place}. Lo que más costó: {bill.most}, {bill.most_s}.
-? bill.behind_s bill.against=winner
-en    any  {bill.behind_s} behind the winner.
-pt    any  {bill.behind_s} atrás do vencedor.
-es    any  {bill.behind_s} por detrás del ganador.
-? bill.most bill.most_s
-en    any  What brought you most: {bill.most}, {bill.most_s}.
-pt    any  O que mais rendeu: {bill.most}, {bill.most_s}.
-es    any  Lo que más te dio: {bill.most}, {bill.most_s}.
 
 [debrief.next] 1
 ? spot_1.where spot_1.times spot_1.verdict=proven

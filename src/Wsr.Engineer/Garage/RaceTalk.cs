@@ -47,6 +47,7 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
         if (race.Frame.Player.Driving)
         {
             (_outSince, _askedAt) = (double.NaN, double.NegativeInfinity);
+            _next.Clear();
             Drop();
             return;
         }
@@ -124,14 +125,14 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
 
     private void Say(RaceState race, string call, FactSheet facts, int urgency = 1) => Want(race, call, 600, new CallSubject(-1, Event: new RaceEvent { Number = ++_number }) { Facts = facts }, urgency: urgency);
 
-    /// <summary>Two or three sentences: more than that he asks for.</summary>
+    /// <summary>Two or three sentences: more than that he asks for. The gap to the winner only when he has not heard it after the flag.</summary>
     private void Tell(FactSheet story, bool isOld)
     {
         _next.Clear();
         if (isOld) _next.Enqueue(("debrief.old", story));
         _next.Enqueue(("debrief.result", story));
-        if (story.Facts.Any(fact => fact.Path is "bill.behind_s" or "bill.most")) _next.Enqueue(("debrief.bill", story));
-        if (story.Facts.Any(fact => fact.Path is "corner_1.where") || story.Facts.Any(fact => fact.Path == "spot_1.verdict" && fact.Text == "proven")) _next.Enqueue(("debrief.next", story));
+        if (isOld || !Log.All.Any(remark => remark is { Call: "race.bill", Fate: Fate.Said })) _next.Enqueue(("race.bill", story));
+        _next.Enqueue(("debrief.next", story));
     }
 
     protected override void Over(RaceState race, Remark remark)
@@ -145,6 +146,6 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     {
         if (_story is null || race.Now - _overAt > Fresh || race.Frame.Player.Driving) return;
         foreach (var fact in _story.Facts)
-            if (fact.Path.Split('.')[0] is "race" or "bill" or "corner_1" or "corner_2" or "spot_1" or "trouble") picture.Take(fact);
+            if (fact.Path.Split('.')[0] is var block && (block is "race" or "corner_1" or "corner_2" or "spot_1" or "trouble" || block.StartsWith("bill", StringComparison.Ordinal))) picture.Take(fact);
     }
 }

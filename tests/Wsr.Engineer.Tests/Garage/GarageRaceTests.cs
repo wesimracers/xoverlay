@@ -80,9 +80,9 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Equal("How was it?", Heard);
         Assert.True(Tell("Good."));
         Run(60);
-        Assert.Equal(["debrief.ask", "debrief.result", "debrief.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
+        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
         Assert.StartsWith("P two, two places gained since the start.", _line.Heard[1].Text, StringComparison.Ordinal);
-        Assert.Contains("behind the winner. What cost you most:", _line.Heard[2].Text, StringComparison.Ordinal);
+        Assert.Contains("behind the winner.", _line.Heard[2].Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class GarageRaceTests : IDisposable
         _desk.Hears = false;
         Race();
         Run(80);
-        Assert.Equal(["debrief.result", "debrief.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
+        Assert.Equal(["debrief.result", "race.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class GarageRaceTests : IDisposable
         Race();
         Run(40);
         var picture = _desk.Knows.Picture(_race, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false)).ToJson();
-        Assert.Contains("\"bill\":{\"against_car\"", picture, StringComparison.Ordinal);
+        Assert.Contains("\"bill\":{\"behind_s\"", picture, StringComparison.Ordinal);
         Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && picture.Contains(driver.Name, StringComparison.Ordinal));
         var part = RaceStory.Part(_memory.NumbersOf(_memory.Newest(1)[0]), "rivals", 0, 5, new Units(true, true)).ToJson();
         Assert.Contains("usual_time", part, StringComparison.Ordinal);

@@ -32,7 +32,6 @@ public static class SampleFacts
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_traction", "bouncy", "locks_front"]),
-        ("bill.most", ["pace", "pit_lane", "slow_laps", "first_lap", "small_things", "yellow"]), ("bill.back", ["pit_lane", "pace", "first_lap", "slow_laps", "yellow", "pace"]), ("bill.against", ["winner", "second", "winner", "other", "winner", "winner"]),
         ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
     ];
 

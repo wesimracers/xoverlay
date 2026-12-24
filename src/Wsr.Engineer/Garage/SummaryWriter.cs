@@ -127,7 +127,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 if (Value("pace.spread_s") <= 0.005f * Value("pace.usual_time")) Add("sum.good-steady", facts);
                 break;
             case "time":
-                Add("debrief.bill", facts);
+                Add("race.bill", facts);
                 Add("sum.time-corners", facts);
                 if (Value("pace.best_time") - Value("pace.ideal_time") >= 0.2f) Add("sum.time-ideal", facts);
                 if (said.Count < MostInPart) Add("sum.time-class", facts);

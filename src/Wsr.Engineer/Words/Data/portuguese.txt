@@ -311,8 +311,6 @@ say = tyre dry=slicks | tyre wet=pneus de chuva | tyre soft=macios | tyre medium
   | entry=na entrada | kerbs=nas zebras / nos corretores | straight=na reta | understeer=saída de frente / subviragem | oversteer=saída de traseira / sobreviragem | snappy=traseira arisca / traseira nervosa | slow to react=reações lentas
   | unstable braking=um carro inquieto na freada / um carro inquieto na travagem | locks front=dianteiras travando / rodas da frente a bloquear | locks rear=traseiras travando / rodas de trás a bloquear | no traction=falta de tração
   | bottoms=um carro raspando no chão / um carro a raspar no chão | bouncy=um carro que pula / um carro que salta
-  | pace=o ritmo | slow laps=as voltas lentas | small things=as pequenas perdas de volta a volta | pit lane=o pit lane | in and out laps=as voltas de entrada e saída do box / as voltas de entrada e saída da box | first lap=a primeira volta
-  | yellow=as voltas com bandeira amarela
 title = good=O que foi bom | time=Onde está o tempo | trouble=O que deu errado / O que correu mal | next=Pra próxima vez / Para a próxima vez | learned=O que aprendemos sobre carro e pista | race=Corrida | practice=Treino | testing=Teste | qualifying=Classificação / Qualificação | warmup=Warm-up
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the

@@ -53,7 +53,7 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         var language = Languages.Parse(setup.Settings.Language);
         var facts = RaceStory.Of(session, archive.NumbersOf(session), setup.Rules.Units);
         var phrases = new Phrases(language, setup.Settings.Character, new SpeakingTime(language));
-        return string.Join(' ', new[] { "debrief.result", "debrief.bill", "debrief.next" }.Select(call => phrases.Say(call, facts)?.Text).OfType<string>().Select(text => CardText.Of(text, language)));
+        return string.Join(' ', new[] { "debrief.result", "race.bill", "debrief.next" }.Select(call => phrases.Say(call, facts)?.Text).OfType<string>().Select(text => CardText.Of(text, language)));
     }
 
     /// <summary>What a brain answers to a question about it, checked like everything he says. Empty when there is nothing the race shows.</summary>

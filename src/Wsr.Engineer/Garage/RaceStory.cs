@@ -54,33 +54,15 @@ internal static class RaceStory
         else sheet.Word("moved", "no");
     }
 
-    private static readonly (BillPart Part, string Word)[] Parts =
-    [
-        (BillPart.Pace, "pace"), (BillPart.SlowLaps, "slow_laps"), (BillPart.LapToLap, "small_things"), (BillPart.PitLane, "pit_lane"), (BillPart.InAndOutLaps, "in_and_out_laps"), (BillPart.FirstLap, "first_lap"), (BillPart.Yellow, "yellow"),
-    ];
-
-    /// <summary>Against the winner of the class, or the second for whoever has won: the gap, what made most of it and what worked against that.</summary>
+    /// <summary>Against the winner of the class, or the second for whoever has won: once in two numbers for a sentence, once line by line for a brain.</summary>
     private static void Bill(FactSheet sheet, SessionRecord race, RaceBill bill)
     {
-        const float much = 0.25f, least = 1;
-        sheet.Block("bill");
-        if (bill.Number.Length > 0) sheet.Word("against_car", bill.Number);
-        if (bill.Place > 0) sheet.Add("against_place", bill.Place, FactKind.Place);
-        sheet.Word("against", bill.Place == 1 ? "winner" : bill.Place == 2 && race.ClassPlace == 1 ? "second" : "other").Word("result", bill.Gap > 0 ? "behind" : race is { End: SessionEnd.Finished, ClassPlace: 1 } ? "won" : "in_front");
-        sheet.Add(bill.Gap > 0 ? "behind" : race is { End: SessionEnd.Finished, ClassPlace: 1 } ? "won_by" : "ahead", MathF.Abs(bill.Gap), FactKind.Seconds, 1);
-        // When too many laps were not seen, every other line can mislead.
-        var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
-        if (Math.Max(unseen.MyCount, unseen.TheirCount) > bill.Laps * much) return;
-        var lines = bill.Lines.Where(line => !line.IsEstimate && line.Part != BillPart.NotSeen).ToList();
-        if (lines.Count == 0) return;
-        var (lost, won) = (lines.MaxBy(line => line.Seconds), lines.MinBy(line => line.Seconds));
-        var (most, back) = bill.Gap > 0 ? (lost, won) : (won, lost);
-        if (MathF.Abs(most.Seconds) < least) return;
-        sheet.Word("most", WordOf(most.Part)).Add("most", MathF.Abs(most.Seconds), FactKind.Seconds);
-        if (most.Part == BillPart.Pace && bill.Laps > 0) sheet.Add("pace", MathF.Abs(most.Seconds) / bill.Laps, FactKind.SecondsPerLap, 1);
-        if (MathF.Abs(back.Seconds) >= Math.Max(least, much * MathF.Abs(most.Seconds)) && MathF.Sign(back.Seconds) != MathF.Sign(most.Seconds)) sheet.Word("back", WordOf(back.Part)).Add("back", MathF.Abs(back.Seconds), FactKind.Seconds);
-
-        static string WordOf(BillPart part) => Array.Find(Parts, known => known.Part == part).Word ?? "small_things";
+        var hasWon = race is { End: SessionEnd.Finished, ClassPlace: 1 };
+        if (bill.Place != (hasWon ? 2 : 1)) return;
+        Blocks.InTwoNumbers(sheet.Block("bill"), bill, hasWon);
+        if (bill.Number.Length > 0) Blocks.EveryLine(sheet, bill, bill.Number);
+        // Where on the lap most of it went, when it sits somewhere.
+        if (bill.Gap > 0 && bill.Places is [var most, ..]) sheet.Where("most_of_it_where", most);
     }
 
     private static void Pace(FactSheet sheet, JsonElement all)
