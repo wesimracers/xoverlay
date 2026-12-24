@@ -1,15 +1,12 @@
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
-using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
-using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
-using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
@@ -90,18 +87,6 @@ internal static class PageSheet
         ("look", at => Open(at, "Look")),
         ("look-check", at => Open(at, "Look").Wait().ScrollTo("Not sure?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Not sure?")),
         ("race", at => Open(at, "Race")),
-        ("before", at => Before(at, ReviewStage.Practice())),
-        ("before-known", at => Before(at, ReviewStage.Known())),
-        ("before-grid", at => Before(at, ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules())),
-        ("before-trouble", at => Before(at, ReviewStage.Practice(), app => app.Extras.Insert(0, new StandInDesk { CheckUp = Trouble }))),
-        ("before-nothing", at => Before(at, null, app => app.Status = Calm)),
-        ("after", at => After(at, ReviewStage.Race())),
-        ("after-more", at => After(at, ReviewStage.Race()).ScrollTo("How it is counted", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("How it is counted").ScrollTo("Every one of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Every one of them")
-            .ScrollTo("All of them", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("All of them").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -2400))),
-        ("after-won", at => After(at, ReviewStage.Won(), ReviewStage.Race() with { Id = "261223-203015", Track = "Circuit de Spa-Francorchamps", At = DateTimeOffset.Now.AddDays(-1) })),
-        ("after-out", at => After(at, ReviewStage.Out())),
-        ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
-        ("after-first", at => After(at)),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -113,7 +98,11 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("general", at => Open(at, "General", app =>
+        {
+            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
+            app.Settings.Recording.OldTelemetry = true;
+        })),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -124,6 +113,7 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
+        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -147,23 +137,9 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
+            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
-
-    private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
-    {
-        app.Extras.Add(new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance));
-        app.Extras.Add(new StandInPreparation(now));
-        prepare?.Invoke(app);
-    });
-
-    private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
-    {
-        var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
-        foreach (var race in races) memory.History.Add(race);
-        app.Extras.Add(memory);
-    }).Send(default);       // what was read from the disk stands there with the next drawing
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {
@@ -181,7 +157,7 @@ internal static class PageSheet
         app.Settings.Engineer.SilentKinds = ["GapBehind"];
         prepare?.Invoke(app);
         app.Save();
-        return new Stage(app, [new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()], at.Width, at.Height, at.Scale).Open(page);
+        return new Stage(app, [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()], at.Width, at.Height, at.Scale).Open(page);
     }
 
 }
