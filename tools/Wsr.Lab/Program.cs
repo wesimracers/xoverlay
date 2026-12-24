@@ -18,14 +18,13 @@ return args switch
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["views", var folder, .. var more] => ViewSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", ""), Option(more, "colours", "") == "blind", Option(more, "ground", "")),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
-    ["comeback", .. var more] when more.Any(text => !text.Contains('=')) => ComebackReport.Run([.. more.Where(text => !text.Contains('='))], [.. Option(more, "falls", "600,1800,3000").Split(',').Select(double.Parse)], double.Parse(Option(more, "away", "0")), Option(more, "named", "yes") == "yes"),
-    ["learn", var folder, .. var more] => LearningReport.Run(folder, Option(more, "keep", "")),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
@@ -49,14 +48,13 @@ static int Usage()
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
+    Console.WriteLine("wsr-lab views <folder> [scale=1] [only=strategy,map,engineer] [colours=blind] [ground=bright|dark]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
-    Console.WriteLine("wsr-lab comeback <old recording.jsonl> [its next part.jsonl], or demo <seconds> [falls=600,1800,3000] [away=0] [named=yes|no]");
-    Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }

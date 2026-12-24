@@ -18,7 +18,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private const double ReportSeconds = 120, EntryEvery = 300;
     private readonly string _folder;
     private readonly IWorker _worker;
-    private readonly SessionNotes _notes;
+    private readonly SessionNotes _notes = new();
     private RaceState? _race;
     private long _seenEvent;
     private RaceInfo _present = RaceInfo.Empty;
@@ -27,24 +27,19 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private volatile IReadOnlyDictionary<string, long>? _files;
     private volatile bool _keep = true, _numbers = true;
 
-    /// <param name="time">For the tests.</param>
-    public RaceMemory(string folder, IWorker worker, TimeProvider? time = null)
+    public RaceMemory(string folder, IWorker worker)
     {
         (_folder, _worker) = (folder, worker);
         Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
-        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker, time);
-        _notes = new SessionNotes(() => Recorder.Now);
+        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker);
         History = new HistoryStore(Path.Combine(folder, "history"), worker);
         Marks = new DriverMarks(folder, worker);
-        Comeback = new Comeback(Recorder, worker, time) { Each = race => _notes.Follow(race, _keep), Done = GoOn };
     }
 
     public KnowledgeStore Knowledge { get; }
     public Recorder Recorder { get; }
     public HistoryStore History { get; }
     public DriverMarks Marks { get; }
-    /// <summary>Brings the running session back after a restart of the app.</summary>
-    public Comeback Comeback { get; }
 
     /// <summary>Without the one that is running: it has an entry too, but so far only for the case that the PC fails.</summary>
     IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
@@ -181,17 +176,10 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         Store(race);
     }
 
-    /// <summary>The race state is where an earlier run of the app has left it. What happened then has been noted then.</summary>
-    private void GoOn(RaceState race, DateTimeOffset began)
-    {
-        _notes.BeganAt(began);
-        (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
-    }
-
     /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
     private void Mark(RaceState race)
     {
-        var clip = RecordingFolder.ClipFor(DateTimeOffset.Now);
+        var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
         Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
         _nextEntry = 0;     // into the entry at once
@@ -211,7 +199,6 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
         else Recorder.Drop(session);
-        Comeback.AllIsWell();
     }
 
     /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>
