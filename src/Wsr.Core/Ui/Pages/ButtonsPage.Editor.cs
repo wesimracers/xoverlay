@@ -105,8 +105,9 @@ public sealed partial class ButtonsPage
     private void DrawEditor(Mapping line)
     {
         var known = InputId.TryParse(line.Input, out var input);
-        DrawEnds(line, known, input);
+        DrawEnds(line, known);
         if (_message.Text is { } text) _ui.Notice(text, _message.Color, Shapes.Info);
+        if (ReplacedBy(line, _place.Always) is { } hint) _ui.Notice(hint, UiTheme.Warn, Shapes.Info);
         DrawButtonCard(line, known, input);
         // First things first: the button, then its job.
         if (!known) return;
@@ -121,11 +122,11 @@ public sealed partial class ButtonsPage
     }
 
     /// <summary>The way out is always at the top: back, add, remove.</summary>
-    private void DrawEnds(Mapping line, bool known, InputId input)
+    private void DrawEnds(Mapping line, bool known)
     {
-        var row = _ui.Take(_ui.Px(52));
+        var (row, title) = (_ui.Take(_ui.Px(52)), _draft is not null ? "New button" : NameOf(line));
         if (_ui.IconAt(new Box(row.X - _ui.Px(6), row.Y + _ui.Px(5), _ui.Px(34), _ui.Px(34)), "Back", BackIcon)) Close();
-        _ui.List.Text(new Box(row.X + _ui.Px(36), row.Y, row.Width - _ui.Px(36), _ui.Px(44)), _draft is not null ? "New button" : known ? ButtonWords.NameOf(input) : line.Input, _ui.Title, UiTheme.Strong);
+        _ui.List.Text(new Box(row.X + _ui.Px(36), row.Y, row.Width - _ui.Px(36), _ui.Px(44)), title, _ui.Title, UiTheme.Strong);
         var x = row.Right;
         bool Button(string text, ButtonLook look, int icon)
         {
@@ -162,7 +163,7 @@ public sealed partial class ButtonsPage
                 return;
             }
         }
-        if (problem is not null) _ui.List.Text(Box.FromEdges(row.X + _ui.Px(180), row.Y, x - _ui.Px(4), row.Y + _ui.Px(44)), problem, _ui.Body, _draft is null || _tooEarly ? UiTheme.Warn : UiTheme.Soft, TextAlign.Right);
+        if (problem is not null) _ui.List.Text(Box.FromEdges(row.X + _ui.Px(52) + (int)_ui.Title.Measure(title), row.Y, x - _ui.Px(4), row.Y + _ui.Px(44)), problem, _ui.Body, _draft is null || _tooEarly ? UiTheme.Warn : UiTheme.Soft, TextAlign.Right);
     }
 
     private void DrawButtonCard(Mapping line, bool known, InputId input)
@@ -184,20 +185,17 @@ public sealed partial class ButtonsPage
         {
             var job = line.Action.Kind == ActionKind.App ? $" for \"{ButtonWords.Does(line.Action, _jobs)}\"" : "";
             _ui.List.Text(text with { Height = _ui.Px(27) }, listening ? $"Press the button or key{job} now" : "Which button?", _ui.Heading, UiTheme.Strong);
-            _ui.List.Text(new Box(text.X, text.Y + _ui.Px(25), text.Width - width, _ui.Px(20)), "Any button of your wheel, a key, a combination of keys, or a mouse button. It does nothing else meanwhile.", _ui.Small, UiTheme.Soft);
+            _ui.List.Text(new Box(text.X, text.Y + _ui.Px(25), text.Width - width, _ui.Px(20)), "Any button of your wheel, a key, several keys together or a mouse button.", _ui.Small, UiTheme.Soft);
             return;
         }
         _ui.List.Text(text with { Height = _ui.Px(27) }, ButtonWords.NameOf(input), _ui.Heading, UiTheme.Strong);
         _ui.List.Text(new Box(text.X, text.Y + _ui.Px(25), text.Width - width, _ui.Px(20)),
-            input.Kind == InputKind.Controller ? $"{PlaceOf(input)}. The game sees this button too, so take one that is free there." : PlaceOf(input), _ui.Small, UiTheme.Soft);
+            input.Kind == InputKind.Controller ? $"{PlaceOf(input)}. The game sees it too, so take a free one." : PlaceOf(input), _ui.Small, UiTheme.Soft);
     }
-
-    private string PlaceOf(InputId input) => ButtonWords.PlaceOf(input, _now.Controllers.Select(controller => controller.Entry).Concat(Settings.Devices));
 
     private void DrawKinds(Mapping line)
     {
-        const int perRow = 4;
-        var gap = _ui.Px(8);
+        var (perRow, gap) = (_ui.Width < _ui.Px(760) ? 2 : 4, _ui.Px(8));
         for (var start = 0; start < Kinds.Length; start += perRow)
         {
             var row = _ui.Take(_ui.Px(64));
@@ -226,7 +224,9 @@ public sealed partial class ButtonsPage
         line.Action.Kind = kind;
         // Whatever controls this app should work everywhere, unless the driver wants it otherwise.
         if (_draft is not null) _place.Always = kind == ActionKind.App && line.Layer == 0;
-        if (kind == ActionKind.ShiftHold) line.Action.Layer = Enumerable.Range(1, ButtonSettings.MaxLayer).FirstOrDefault(layer => !Shown.Mappings.Exists(other => other != line && other.Action.Kind is ActionKind.ShiftHold or ActionKind.ShiftToggle && other.Action.Layer == layer), 1);
+        // Second jobs belong to the profile, and they are there from the moment the button goes down.
+        if (kind == ActionKind.ShiftHold && _place.Always) MoveTo(always: false, line);
+        if (kind == ActionKind.ShiftHold) (line.When, line.Action.Layer) = (Trigger.Press, Enumerable.Range(1, ButtonSettings.MaxLayer).FirstOrDefault(layer => !IsBrought(layer), 1));
         if (kind == ActionKind.SwitchProfile && line.Action.Profile.Length == 0) line.Action.Profile = ButtonAction.NextProfile;
         Keep();
     }
@@ -268,6 +268,7 @@ public sealed partial class ButtonsPage
         var row = _ui.Take(_ui.Px(56));
         var button = listening ? "Cancel" : "Record";
         var width = _ui.ButtonWidth(button, listening ? -1 : Shapes.Dot);
+        var keys = row with { Width = row.Width - width - _ui.Px(8) };
         if (_ui.ButtonAt(new Box(row.Right - width, row.Y + _ui.Px(11), width, _ui.Px(34)), button, chord is null && !listening ? ButtonLook.Primary : ButtonLook.Normal, listening ? -1 : Shapes.Dot))
         {
             if (listening) _desk.StopListening();
@@ -278,7 +279,12 @@ public sealed partial class ButtonsPage
                 Keep();
             });
         }
-        var keys = row with { Width = row.Width - width - _ui.Px(12) };
+        if (!listening)
+        {
+            width = _ui.ButtonWidth("Take a free one", -1);
+            if (_ui.ButtonAt(new Box(keys.Right - width, row.Y + _ui.Px(11), width, _ui.Px(34)), "Take a free one")) SetKeys(action, KeyMods.None, FreeKey());
+            keys = keys with { Width = keys.Width - width - _ui.Px(8) };
+        }
         if (listening && Chord.Parse(_now.KeysSoFar) is { } soFar) DrawKeys(keys, soFar, UiTheme.Accent, 38, _ui.BodyBold);
         else if (listening) _ui.List.Text(keys, "Press the keys together, then let go", _ui.Heading, UiTheme.Strong);
         else if (chord is not null) DrawKeys(keys, chord, UiTheme.Strong, 38, _ui.BodyBold);
@@ -290,19 +296,12 @@ public sealed partial class ButtonsPage
         var x = line.X;
         foreach (var (mod, name) in Modifiers)
         {
-            var on = (mods & mod) != 0;
             var chip = new Box(x, line.Y + _ui.Px(6), _ui.Px(64), _ui.Px(32));
-            var touch = _ui.Interact(_ui.Id(name), chip);
-            _ui.Describe(_ui.Id(name), UiRole.Switch, name, chip, on: on);
-            _ui.List.Fill(chip, on ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
-            if (touch.Focused) _ui.List.Stroke(chip.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
-            _ui.List.Text(chip, name, on ? _ui.BodyBold : _ui.Body, on ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
-            if (touch.Clicked) SetKeys(action, mods ^ mod, main);
+            if (Chip(chip, _ui.Id(name), name, (mods & mod) != 0)) SetKeys(action, mods ^ mod, main);
             x += chip.Width + _ui.Px(8);
         }
         if (_ui.ChoiceAt(new Box(x + _ui.Px(4), line.Y + _ui.Px(6), _ui.Px(200), _ui.Px(32)), "key", ref main, KeyChoices)) SetKeys(action, mods, main);
-        if (_ui.ButtonAt(new Box(x + _ui.Px(216), line.Y + _ui.Px(5), _ui.ButtonWidth("Take a free one", -1), _ui.Px(34)), "Take a free one", ButtonLook.Quiet)) SetKeys(action, KeyMods.None, FreeKey());
-        _ui.Paragraph("F13 to F24 are on no keyboard, so nothing else reacts to them. Choose one here, then set it in the game by pressing this button. If the game does not take it, record another key.", UiTheme.Soft, _ui.Small);
+        _ui.Paragraph("F13 to F24 are on no keyboard, so nothing else reacts to them. Take one, then set it in the game by pressing this button. If the game does not accept it, record another key.", UiTheme.Soft, _ui.Small);
     }
 
     private void SetKeys(ButtonAction action, KeyMods mods, byte main)
@@ -350,8 +349,7 @@ public sealed partial class ButtonsPage
     private void DrawLayerChoice(ButtonAction action, InputId input)
     {
         if (_ui.Segments("Second jobs", ref action.Kind, [(ActionKind.ShiftHold, "While held"), (ActionKind.ShiftToggle, "On and off")])) Keep();
-        var others = Shown.Mappings.Exists(line => line != Line && line.Action.Kind is ActionKind.ShiftHold or ActionKind.ShiftToggle);
-        if (others && _ui.Segments("Layer", ref action.Layer, [(1, "1"), (2, "2"), (3, "3")], "Buttons with the same number bring the same second jobs.")) Keep();
+        if (Enumerable.Range(1, ButtonSettings.MaxLayer).Any(IsBrought) && _ui.Segments("Layer", ref action.Layer, [(1, "1"), (2, "2"), (3, "3")], "Buttons with the same number bring the same second jobs.")) Keep();
         _ui.Paragraph(action.Kind == ActionKind.ShiftHold
             ? $"While you hold {ButtonWords.NameOf(input)}, other buttons do their second job. Those without one keep their normal job."
             : $"Press {ButtonWords.NameOf(input)} once and other buttons do their second job. Press it again and all is normal.", UiTheme.Soft);
@@ -364,16 +362,16 @@ public sealed partial class ButtonsPage
     {
         using var card = _ui.Card("When");
         var changed = false;
-        var isShift = line.Action.Kind is ActionKind.ShiftHold or ActionKind.ShiftToggle;
+        var isShift = IsShift(line);
         if (!input.IsNotch && !isShift) changed |= _ui.Segments("Moment", ref line.When, [(Trigger.Press, "Pressed"), (Trigger.LongPress, "Held long"), (Trigger.Release, "Let go")], line.When switch
         {
             Trigger.LongPress => "After half a second. A short press can have another job.",
-            Trigger.Release => "Good for the off side of a toggle switch.",
+            Trigger.Release => JobsOf(line).Exists(IsShift) ? "Only when no other button was pressed meanwhile." : "Good for the off side of a toggle switch.",
             _ => "",
         });
-        var layers = _place.Always ? [] : Enumerable.Range(1, ButtonSettings.MaxLayer).Where(layer => line.Layer == layer || Shown.Mappings.Exists(other => other != line && other.Action.Kind is ActionKind.ShiftHold or ActionKind.ShiftToggle && other.Action.Layer == layer)).ToArray();
+        var layers = _place.Always ? [] : Enumerable.Range(1, ButtonSettings.MaxLayer).Where(layer => line.Layer == layer || IsBrought(layer)).ToArray();
         if (layers.Length > 0) changed |= _ui.Choice("Layer", ref line.Layer, [(0, "Always, this is its normal job"), .. layers.Select(layer => (layer, LayerName(layer)))]);
-        if (line.Action.Kind == ActionKind.SendKeys && !input.IsNotch) changed |= _ui.Toggle("Only a short press", ref line.Action.Tap, "For switches and knobs that keep their button down. Off: the key stays down as long as the button.");
+        if (line.Action.Kind == ActionKind.SendKeys && line.When != Trigger.Release && !input.IsNotch) changed |= _ui.Toggle("Only a short press", ref line.Action.Tap, "For switches and knobs that keep their button down. Off: the key stays down as long as the button.");
         if (input.Kind != InputKind.Controller) changed |= _ui.Toggle($"Keep {(input.Kind == InputKind.Key ? "the key" : "the click")} from other programs", ref line.Block,
             input.Kind == InputKind.Mouse ? "While this is on, Windows asks this app about every move of the mouse." : "Off: the key also does what it always did.");
         var everywhere = _place.Always;
@@ -387,11 +385,21 @@ public sealed partial class ButtonsPage
         }
     }
 
+    private static bool IsShift(Mapping line) => line.Action.Kind is ActionKind.ShiftHold or ActionKind.ShiftToggle;
+
+    /// <summary>Another button brings this layer.</summary>
+    private bool IsBrought(int layer) => Shown.Mappings.Exists(line => line != Line && IsShift(line) && line.Action.Layer == layer);
+
+    /// <summary>Everything this button does in this layer.</summary>
+    private List<Mapping> JobsOf(Mapping line) => ListOf(_place.Always).FindAll(other => other.Input == line.Input && other.Layer == line.Layer);
+
     /// <summary>The next moment at which this button has no job yet.</summary>
     private Trigger? FreeMoment(Mapping line)
     {
-        foreach (var moment in (ReadOnlySpan<Trigger>)[Trigger.Press, Trigger.LongPress, Trigger.Release])
-            if (!ListOf(_place.Always).Exists(other => other.Input == line.Input && other.Layer == line.Layer && other.When == moment)) return moment;
+        var jobs = JobsOf(line);
+        // A button that brings second jobs is held for longer than a long press takes.
+        foreach (var moment in (ReadOnlySpan<Trigger>)(jobs.Exists(IsShift) ? [Trigger.Release] : [Trigger.Press, Trigger.LongPress, Trigger.Release]))
+            if (!jobs.Exists(other => other.When == moment)) return moment;
         return null;
     }
 
