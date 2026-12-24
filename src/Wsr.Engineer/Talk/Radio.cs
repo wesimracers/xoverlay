@@ -92,6 +92,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     public void Use(RadioSetup setup) => Post(() =>
     {
         Quieten();
+        // The story goes along with every question, so what must not leave any more must not be in it.
+        if (setup.Rules.Forbids(_setup.Rules)) _story = new Story();
         (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(setup);
         (_moment, _lineLostAt) = (null, double.NegativeInfinity);
         Settle();

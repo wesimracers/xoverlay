@@ -50,7 +50,7 @@ public sealed class ReviewPageTests : IDisposable
         stage.Click("P1  #10  Bernhard Keller").Click("P2  #17  Eva Silva");
         Assert.True(stage.Shows("+41.2 s"));
         Assert.True(stage.Shows("96.4 s behind the winner."));      // the result does not change with it
-        _memory.History.Add(ReviewStage.Race() with { Id = "261225-203015", Track = "Watkins Glen", At = DateTimeOffset.Now.AddHours(1) });
+        _memory.History.Add(ReviewStage.Race() with { Id = "261225-203015", Track = "Watkins Glen", At = DateTimeOffset.Now.Date.AddHours(9) });
         stage.Send(default).Send(default);      // the first drawing asks for it, the second one has it
         Assert.True(stage.Shows("P1  #10  Bernhard Keller"));
         Assert.True(stage.Shows("+96.4 s"));

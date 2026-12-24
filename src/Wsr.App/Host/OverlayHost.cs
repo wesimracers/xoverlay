@@ -113,9 +113,12 @@ internal sealed class OverlayHost : IDisposable
         foreach (var item in _items) item.Window?.SetMovable(on);
     }
 
-    /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it.</summary>
-    public List<ShownText> Shown() =>
-        [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+    /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
+    public List<ShownText> Shown()
+    {
+        var hasBought = Context.Race.Target.Lap is { Bought: true };
+        return [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+    }
 
     public void Apply(AppSettings settings)
     {

@@ -19,16 +19,18 @@ public enum CuePace : byte { StepByStep, LikeTheTarget }
 /// <summary>Driving against another lap.</summary>
 public sealed class TargetSettings
 {
-    /// <summary>Empty = the fastest lap file that fits, otherwise his own best lap. "off" = none. Anything else: <see cref="Race.TargetChoice.Id"/>.</summary>
+    public const string None = "off";
+
+    /// <summary>Empty = the fastest lap that fits, of all lap files and his own best; <see cref="None"/>; or a <see cref="Race.TargetChoice.Id"/>.</summary>
     public string Lap = "";
     /// <summary>Ticks that lead to the braking point.</summary>
     public bool Sound;
-    /// <summary>A tone also where the foot goes down again. Counts only with <see cref="Sound"/>.</summary>
+    /// <summary>Also two notes where the foot goes down again.</summary>
     public bool ThrottleSound;
-    /// <summary>0..1.</summary>
+    /// <summary>Also in races. Off at first: no rule book of a game says a word about such sounds.</summary>
+    public bool SoundInRaces;
+    /// <summary>0..1, the middle is a little quieter than the engineer.</summary>
     public float Volume = 0.5f;
-    /// <summary>Milliseconds that wireless headphones need after Windows has handed over the sound: it comes so much earlier.</summary>
-    public int HeadsetDelay;
     public CuePace Pace = CuePace.StepByStep;
     /// <summary>Only in the corners that cost him most, so that he works on something and is not led by the hand. Off = everywhere.</summary>
     public bool OnlyTheWorst = true;

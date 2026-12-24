@@ -5,6 +5,7 @@
 # en calm Short form. | Long form.
 #
 # Languages: en, pt-BR, pt-PT, es-ES, es-419. "pt" and "es" are right in both countries. Characters: calm, warm, tough, or any.
+# = coach                         all cases of another call that stands before it
 # {path} becomes the value with its unit, a place with its preposition ("in turn five"). [Falta/Faltam] agrees with the value after it.
 # Lines with the same language and character are other wordings for the same thing: they take turns.
 # The character changes words, never facts. Nobody is ever insulted, blamed or told more than the facts say.
@@ -1261,6 +1262,169 @@ pt-PT tough {corner.where}, {corner.lost_s} de perda. Trabalha nisso.
 es    calm  {corner.where}, {corner.lost_s} de pérdida.
 es    warm  Fíjate {corner.where}, hay {corner.lost_s} ahí.
 es    tough {corner.where}, {corner.lost_s} de pérdida. Trabájalo.
+
+[target.corner] 4
+? against_target.is=own_best target_corner.cause=brakes_later target_corner.lost_s target_corner.where target_corner.brake_later_m
+en    calm  {target_corner.lost_s} {target_corner.where}. You braked {target_corner.brake_later_m} later on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you braked {target_corner.brake_later_m} later.
+en    warm  {target_corner.lost_s} {target_corner.where}. You braked {target_corner.brake_later_m} later on your best. | There's {target_corner.lost_s} to find {target_corner.where}. On your best lap you braked {target_corner.brake_later_m} later.
+en    tough {target_corner.lost_s} {target_corner.where}. You braked {target_corner.brake_later_m} later on your best. | {target_corner.lost_s} lost {target_corner.where}. On your best lap you braked {target_corner.brake_later_m} later.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde. | Você perde {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde. | Tem {target_corner.lost_s} pra achar {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde. | Perdeu {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou {target_corner.brake_later_m} mais tarde.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde. | Perdes {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde. | Há {target_corner.lost_s} para encontrar {target_corner.where}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde. | {target_corner.where} perdes {target_corner.lost_s}. Na tua melhor volta travaste {target_corner.brake_later_m} mais tarde.
+es    calm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde. | Pierdes {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde.
+es    warm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde.
+es    tough {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde. | {target_corner.where} pierdes {target_corner.lost_s}. En tu mejor vuelta frenaste {target_corner.brake_later_m} más tarde.
+? against_target.is=own_best target_corner.cause=brakes_less target_corner.lost_s target_corner.where
+en    calm  {target_corner.lost_s} {target_corner.where}. You braked less on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you braked less on the way in.
+en    warm  {target_corner.lost_s} {target_corner.where}. You braked less on your best. | There's {target_corner.lost_s} to find {target_corner.where}. On your best lap you braked less on the way in.
+en    tough {target_corner.lost_s} {target_corner.where}. You braked less on your best. | {target_corner.lost_s} lost {target_corner.where}. On your best lap you braked less on the way in.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou menos na entrada. | Você perde {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou menos na entrada.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou menos na entrada. | Tem {target_corner.lost_s} pra achar {target_corner.where}. Na sua melhor volta você freou menos na entrada.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou menos na entrada. | Perdeu {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você freou menos na entrada.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste menos na entrada. | Perdes {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste menos na entrada.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste menos na entrada. | Há {target_corner.lost_s} para encontrar {target_corner.where}. Na tua melhor volta travaste menos na entrada.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. Na tua melhor volta travaste menos na entrada. | {target_corner.where} perdes {target_corner.lost_s}. Na tua melhor volta travaste menos na entrada.
+es    calm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste menos en la entrada. | Pierdes {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste menos en la entrada.
+es    warm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste menos en la entrada. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. En tu mejor vuelta frenaste menos en la entrada.
+es    tough {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta frenaste menos en la entrada. | {target_corner.where} pierdes {target_corner.lost_s}. En tu mejor vuelta frenaste menos en la entrada.
+? against_target.is=own_best target_corner.cause=more_speed_inside target_corner.lost_s target_corner.where
+en    calm  {target_corner.lost_s} {target_corner.where}. You carried more speed on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you carried more speed through the middle.
+en    warm  {target_corner.lost_s} {target_corner.where}. You carried more speed on your best. | There's {target_corner.lost_s} to find {target_corner.where}. On your best lap you carried more speed through the middle.
+en    tough {target_corner.lost_s} {target_corner.where}. You carried more speed on your best. | {target_corner.lost_s} lost {target_corner.where}. On your best lap you carried more speed through the middle.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio. | Você perde {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio. | Tem {target_corner.lost_s} pra achar {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio. | Perdeu {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você levou mais velocidade no meio.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta levaste mais velocidade no meio. | Perdes {target_corner.lost_s} {target_corner.where}. Na tua melhor volta levaste mais velocidade no meio.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta levaste mais velocidade no meio. | Há {target_corner.lost_s} para encontrar {target_corner.where}. Na tua melhor volta levaste mais velocidade no meio.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. Na tua melhor volta levaste mais velocidade no meio. | {target_corner.where} perdes {target_corner.lost_s}. Na tua melhor volta levaste mais velocidade no meio.
+es    calm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta llevaste más velocidad en el centro. | Pierdes {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta llevaste más velocidad en el centro.
+es    warm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta llevaste más velocidad en el centro. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. En tu mejor vuelta llevaste más velocidad en el centro.
+es    tough {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta llevaste más velocidad en el centro. | {target_corner.where} pierdes {target_corner.lost_s}. En tu mejor vuelta llevaste más velocidad en el centro.
+? against_target.is=own_best target_corner.cause=throttle_earlier target_corner.lost_s target_corner.where target_corner.throttle_earlier_m
+en    calm  {target_corner.lost_s} {target_corner.where}. Throttle {target_corner.throttle_earlier_m} earlier on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you were on the throttle {target_corner.throttle_earlier_m} earlier.
+en    warm  {target_corner.lost_s} {target_corner.where}. Throttle {target_corner.throttle_earlier_m} earlier on your best. | There's {target_corner.lost_s} to find {target_corner.where}. On your best lap you were on the throttle {target_corner.throttle_earlier_m} earlier.
+en    tough {target_corner.lost_s} {target_corner.where}. Throttle {target_corner.throttle_earlier_m} earlier on your best. | {target_corner.lost_s} lost {target_corner.where}. On your best lap you were on the throttle {target_corner.throttle_earlier_m} earlier.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes. | Você perde {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes. | Tem {target_corner.lost_s} pra achar {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes. | Perdeu {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você acelerou {target_corner.throttle_earlier_m} antes.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes. | Perdes {target_corner.lost_s} {target_corner.where}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes. | Há {target_corner.lost_s} para encontrar {target_corner.where}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes. | {target_corner.where} perdes {target_corner.lost_s}. Na tua melhor volta aceleraste {target_corner.throttle_earlier_m} antes.
+es    calm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes. | Pierdes {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes.
+es    warm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes.
+es    tough {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes. | {target_corner.where} pierdes {target_corner.lost_s}. En tu mejor vuelta aceleraste {target_corner.throttle_earlier_m} antes.
+? against_target.is=own_best target_corner.cause=other_gear target_corner.lost_s target_corner.where target_corner.gear
+en    calm  {target_corner.lost_s} {target_corner.where}. You used {target_corner.gear} on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you used {target_corner.gear}.
+en    warm  {target_corner.lost_s} {target_corner.where}. You used {target_corner.gear} on your best. | There's {target_corner.lost_s} to find {target_corner.where}. On your best lap you used {target_corner.gear}.
+en    tough {target_corner.lost_s} {target_corner.where}. You used {target_corner.gear} on your best. | {target_corner.lost_s} lost {target_corner.where}. On your best lap you used {target_corner.gear}.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}. | Você perde {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}. | Tem {target_corner.lost_s} pra achar {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}. | Perdeu {target_corner.lost_s} {target_corner.where}. Na sua melhor volta você usou a {target_corner.gear}.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta usaste a {target_corner.gear}. | Perdes {target_corner.lost_s} {target_corner.where}. Na tua melhor volta usaste a {target_corner.gear}.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. Na tua melhor volta usaste a {target_corner.gear}. | Há {target_corner.lost_s} para encontrar {target_corner.where}. Na tua melhor volta usaste a {target_corner.gear}.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. Na tua melhor volta usaste a {target_corner.gear}. | {target_corner.where} perdes {target_corner.lost_s}. Na tua melhor volta usaste a {target_corner.gear}.
+es    calm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta usaste la {target_corner.gear}. | Pierdes {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta usaste la {target_corner.gear}.
+es    warm  {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta usaste la {target_corner.gear}. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. En tu mejor vuelta usaste la {target_corner.gear}.
+es    tough {target_corner.lost_s} {target_corner.where}. En tu mejor vuelta usaste la {target_corner.gear}. | {target_corner.where} pierdes {target_corner.lost_s}. En tu mejor vuelta usaste la {target_corner.gear}.
+? target_corner.cause=brakes_later target_corner.lost_s target_corner.where target_corner.brake_later_m
+en    calm  {target_corner.lost_s} {target_corner.where}. The target brakes {target_corner.brake_later_m} later. | You lose {target_corner.lost_s} {target_corner.where}. The target brakes {target_corner.brake_later_m} later.
+en    warm  {target_corner.lost_s} {target_corner.where}. The target brakes {target_corner.brake_later_m} later. | There's {target_corner.lost_s} to find {target_corner.where}. The target brakes {target_corner.brake_later_m} later.
+en    tough {target_corner.lost_s} {target_corner.where}. The target brakes {target_corner.brake_later_m} later. | {target_corner.lost_s} lost {target_corner.where}. The target brakes {target_corner.brake_later_m} later.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde. | Você perde {target_corner.lost_s} {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde. | Tem {target_corner.lost_s} pra achar {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde. | Perdeu {target_corner.lost_s} {target_corner.where}. A referência freia {target_corner.brake_later_m} mais tarde.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. A referência trava {target_corner.brake_later_m} mais tarde. | Perdes {target_corner.lost_s} {target_corner.where}. A referência trava {target_corner.brake_later_m} mais tarde.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. A referência trava {target_corner.brake_later_m} mais tarde. | Há {target_corner.lost_s} para encontrar {target_corner.where}. A referência trava {target_corner.brake_later_m} mais tarde.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. A referência trava {target_corner.brake_later_m} mais tarde. | {target_corner.where} perdes {target_corner.lost_s}. A referência trava {target_corner.brake_later_m} mais tarde.
+es    calm  {target_corner.lost_s} {target_corner.where}. La referencia frena {target_corner.brake_later_m} más tarde. | Pierdes {target_corner.lost_s} {target_corner.where}. La referencia frena {target_corner.brake_later_m} más tarde.
+es    warm  {target_corner.lost_s} {target_corner.where}. La referencia frena {target_corner.brake_later_m} más tarde. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. La referencia frena {target_corner.brake_later_m} más tarde.
+es    tough {target_corner.lost_s} {target_corner.where}. La referencia frena {target_corner.brake_later_m} más tarde. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia frena {target_corner.brake_later_m} más tarde.
+? target_corner.cause=brakes_less target_corner.lost_s target_corner.where
+en    calm  {target_corner.lost_s} {target_corner.where}. The target brakes less. | You lose {target_corner.lost_s} {target_corner.where}. The target brakes less on the way in.
+en    warm  {target_corner.lost_s} {target_corner.where}. The target brakes less. | There's {target_corner.lost_s} to find {target_corner.where}. The target brakes less on the way in.
+en    tough {target_corner.lost_s} {target_corner.where}. The target brakes less. | {target_corner.lost_s} lost {target_corner.where}. The target brakes less on the way in.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. A referência freia menos na entrada. | Você perde {target_corner.lost_s} {target_corner.where}. A referência freia menos na entrada.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. A referência freia menos na entrada. | Tem {target_corner.lost_s} pra achar {target_corner.where}. A referência freia menos na entrada.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. A referência freia menos na entrada. | Perdeu {target_corner.lost_s} {target_corner.where}. A referência freia menos na entrada.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. A referência trava menos na entrada. | Perdes {target_corner.lost_s} {target_corner.where}. A referência trava menos na entrada.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. A referência trava menos na entrada. | Há {target_corner.lost_s} para encontrar {target_corner.where}. A referência trava menos na entrada.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. A referência trava menos na entrada. | {target_corner.where} perdes {target_corner.lost_s}. A referência trava menos na entrada.
+es    calm  {target_corner.lost_s} {target_corner.where}. La referencia frena menos en la entrada. | Pierdes {target_corner.lost_s} {target_corner.where}. La referencia frena menos en la entrada.
+es    warm  {target_corner.lost_s} {target_corner.where}. La referencia frena menos en la entrada. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. La referencia frena menos en la entrada.
+es    tough {target_corner.lost_s} {target_corner.where}. La referencia frena menos en la entrada. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia frena menos en la entrada.
+? target_corner.cause=more_speed_inside target_corner.lost_s target_corner.where
+en    calm  {target_corner.lost_s} {target_corner.where}. The target carries more speed. | You lose {target_corner.lost_s} {target_corner.where}. The target carries more speed through the middle.
+en    warm  {target_corner.lost_s} {target_corner.where}. The target carries more speed. | There's {target_corner.lost_s} to find {target_corner.where}. The target carries more speed through the middle.
+en    tough {target_corner.lost_s} {target_corner.where}. The target carries more speed. | {target_corner.lost_s} lost {target_corner.where}. The target carries more speed through the middle.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | Você perde {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | Tem {target_corner.lost_s} pra achar {target_corner.where}. A referência leva mais velocidade no meio.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | Perdeu {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | Perdes {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | Há {target_corner.lost_s} para encontrar {target_corner.where}. A referência leva mais velocidade no meio.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. A referência leva mais velocidade no meio. | {target_corner.where} perdes {target_corner.lost_s}. A referência leva mais velocidade no meio.
+es    calm  {target_corner.lost_s} {target_corner.where}. La referencia lleva más velocidad en el centro. | Pierdes {target_corner.lost_s} {target_corner.where}. La referencia lleva más velocidad en el centro.
+es    warm  {target_corner.lost_s} {target_corner.where}. La referencia lleva más velocidad en el centro. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. La referencia lleva más velocidad en el centro.
+es    tough {target_corner.lost_s} {target_corner.where}. La referencia lleva más velocidad en el centro. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia lleva más velocidad en el centro.
+? target_corner.cause=throttle_earlier target_corner.lost_s target_corner.where target_corner.throttle_earlier_m
+en    calm  {target_corner.lost_s} {target_corner.where}. The target's on the throttle {target_corner.throttle_earlier_m} earlier. | You lose {target_corner.lost_s} {target_corner.where}. The target is on the throttle {target_corner.throttle_earlier_m} earlier.
+en    warm  {target_corner.lost_s} {target_corner.where}. The target's on the throttle {target_corner.throttle_earlier_m} earlier. | There's {target_corner.lost_s} to find {target_corner.where}. The target is on the throttle {target_corner.throttle_earlier_m} earlier.
+en    tough {target_corner.lost_s} {target_corner.where}. The target's on the throttle {target_corner.throttle_earlier_m} earlier. | {target_corner.lost_s} lost {target_corner.where}. The target is on the throttle {target_corner.throttle_earlier_m} earlier.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | Você perde {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | Tem {target_corner.lost_s} pra achar {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | Perdeu {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | Perdes {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | Há {target_corner.lost_s} para encontrar {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. A referência acelera {target_corner.throttle_earlier_m} antes. | {target_corner.where} perdes {target_corner.lost_s}. A referência acelera {target_corner.throttle_earlier_m} antes.
+es    calm  {target_corner.lost_s} {target_corner.where}. La referencia acelera {target_corner.throttle_earlier_m} antes. | Pierdes {target_corner.lost_s} {target_corner.where}. La referencia acelera {target_corner.throttle_earlier_m} antes.
+es    warm  {target_corner.lost_s} {target_corner.where}. La referencia acelera {target_corner.throttle_earlier_m} antes. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. La referencia acelera {target_corner.throttle_earlier_m} antes.
+es    tough {target_corner.lost_s} {target_corner.where}. La referencia acelera {target_corner.throttle_earlier_m} antes. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia acelera {target_corner.throttle_earlier_m} antes.
+? target_corner.cause=other_gear target_corner.lost_s target_corner.where target_corner.gear
+en    calm  {target_corner.lost_s} {target_corner.where}. The target uses {target_corner.gear}. | You lose {target_corner.lost_s} {target_corner.where}. The target uses {target_corner.gear}.
+en    warm  {target_corner.lost_s} {target_corner.where}. The target uses {target_corner.gear}. | There's {target_corner.lost_s} to find {target_corner.where}. The target uses {target_corner.gear}.
+en    tough {target_corner.lost_s} {target_corner.where}. The target uses {target_corner.gear}. | {target_corner.lost_s} lost {target_corner.where}. The target uses {target_corner.gear}.
+pt-BR calm  {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | Você perde {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}.
+pt-BR warm  {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | Tem {target_corner.lost_s} pra achar {target_corner.where}. A referência usa a {target_corner.gear}.
+pt-BR tough {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | Perdeu {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}.
+pt-PT calm  {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | Perdes {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}.
+pt-PT warm  {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | Há {target_corner.lost_s} para encontrar {target_corner.where}. A referência usa a {target_corner.gear}.
+pt-PT tough {target_corner.lost_s} {target_corner.where}. A referência usa a {target_corner.gear}. | {target_corner.where} perdes {target_corner.lost_s}. A referência usa a {target_corner.gear}.
+es    calm  {target_corner.lost_s} {target_corner.where}. La referencia usa la {target_corner.gear}. | Pierdes {target_corner.lost_s} {target_corner.where}. La referencia usa la {target_corner.gear}.
+es    warm  {target_corner.lost_s} {target_corner.where}. La referencia usa la {target_corner.gear}. | Hay {target_corner.lost_s} por encontrar {target_corner.where}. La referencia usa la {target_corner.gear}.
+es    tough {target_corner.lost_s} {target_corner.where}. La referencia usa la {target_corner.gear}. | {target_corner.where} pierdes {target_corner.lost_s}. La referencia usa la {target_corner.gear}.
+? target_corner.cause=on_the_straight target_corner.lost_s target_corner.where
+en    any   You lose {target_corner.lost_s} on the straight after {target_corner.where}.
+pt-BR any   Você perde {target_corner.lost_s} na reta após {target_corner.where}.
+pt-PT any   Perdes {target_corner.lost_s} na reta após {target_corner.where}.
+es    any   Pierdes {target_corner.lost_s} en la recta tras {target_corner.where}.
+? against_target.is=own_best target_corner.lost_s target_corner.where
+en    calm  You lose {target_corner.lost_s} to your best lap {target_corner.where}.
+en    warm  There's {target_corner.lost_s} to find {target_corner.where}, against your best lap.
+en    tough {target_corner.lost_s} lost {target_corner.where}, against your best lap.
+pt-BR calm  Você perde {target_corner.lost_s} pra sua melhor volta {target_corner.where}.
+pt-BR warm  Tem {target_corner.lost_s} pra achar {target_corner.where}, contra a sua melhor volta.
+pt-BR tough Perdeu {target_corner.lost_s} {target_corner.where}, contra a sua melhor volta.
+pt-PT calm  Perdes {target_corner.lost_s} para a tua melhor volta {target_corner.where}.
+pt-PT warm  Há {target_corner.lost_s} para encontrar {target_corner.where}, contra a tua melhor volta.
+pt-PT tough {target_corner.where} perdes {target_corner.lost_s} para a tua melhor volta.
+es    calm  Pierdes {target_corner.lost_s} con tu mejor vuelta {target_corner.where}.
+es    warm  Hay {target_corner.lost_s} por encontrar {target_corner.where}, contra tu mejor vuelta.
+es    tough {target_corner.where} pierdes {target_corner.lost_s} con tu mejor vuelta.
+? target_corner.lost_s target_corner.where
+en    calm  You lose {target_corner.lost_s} to the target {target_corner.where}.
+en    warm  There's {target_corner.lost_s} to find {target_corner.where}, against the target.
+en    tough {target_corner.lost_s} lost {target_corner.where}, against the target.
+pt-BR calm  Você perde {target_corner.lost_s} pra referência {target_corner.where}.
+pt-BR warm  Tem {target_corner.lost_s} pra achar {target_corner.where}, contra a referência.
+pt-BR tough Perdeu {target_corner.lost_s} {target_corner.where}, contra a referência.
+pt-PT calm  Perdes {target_corner.lost_s} para a referência {target_corner.where}.
+pt-PT warm  Há {target_corner.lost_s} para encontrar {target_corner.where}, contra a referência.
+pt-PT tough {target_corner.where} perdes {target_corner.lost_s} para a referência.
+es    calm  Pierdes {target_corner.lost_s} con la referencia {target_corner.where}.
+es    warm  Hay {target_corner.lost_s} por encontrar {target_corner.where}, contra la referencia.
+es    tough {target_corner.where} pierdes {target_corner.lost_s} con la referencia.
 
 [hotspot] 4 spot.where
 en    calm  Careful {spot.where}. | Careful {spot.where}. You've had trouble there before.
