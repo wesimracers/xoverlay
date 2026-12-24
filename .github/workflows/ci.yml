@@ -69,10 +69,10 @@ jobs:
         shell: pwsh
         run: |
           $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
-          if (-not (Test-Path $scanner)) { Write-Output '::warning::There is no virus scanner on this machine.'; exit 0 }
-          $said = & $scanner -Scan -ScanType 3 -File "$pwd/out/app/wesimracers.exe" -DisableRemediation | Out-String
+          # With any other slashes in the path it answers "was skipped", and nobody has looked at the program.
+          $said = & $scanner -Scan -ScanType 3 -File "$pwd\out\app\wesimracers.exe" -DisableRemediation | Out-String
           Write-Output $said
-          if ($said -match 'found [1-9]\d* threat') { throw 'The virus scanner does not like the program. Do not release it.' }
+          if ($said -notmatch 'found no threats') { throw 'The virus scanner did not call the program clean. Do not release it.' }
           exit 0
       - name: Benchmark on a real desktop
         if: ${{ !cancelled() }}
@@ -121,7 +121,9 @@ jobs:
       - name: The app beside a pretend iRacing, Le Mans Ultimate and rFactor 2
         if: ${{ !cancelled() }}
         shell: powershell
-        run: ./tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games
+        run: |
+          dotnet build tools/Wsr.Pretender -c Release -v q
+          ./tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
