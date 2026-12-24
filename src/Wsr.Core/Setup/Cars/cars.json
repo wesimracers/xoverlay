@@ -878,7 +878,12 @@
     },
     "Chevrolet Corvette C8.R (LMU)": { "kind": "lmu-gte", "names": ["Chevrolet Corvette C8.R", "Corvette C8.R"], "wheelbase": 2723 },
     "Ferrari 488 GTE Evo (LMU)": { "kind": "lmu-gte", "names": ["Ferrari 488 GTE"], "wheelbase": 2710 },
-    "Porsche 911 RSR-19 (LMU)": { "kind": "lmu-gte", "names": ["Porsche 911 RSR"] },
+    "Porsche 911 RSR-19 (LMU)": {
+      "kind": "lmu-gte", "names": ["Porsche 911 RSR"],
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
     "Aston Martin Vantage LMGT3 (LMU)": {
       "kind": "lmu-gt3", "names": ["Aston Martin Vantage AMR LMGT", "Aston Martin Vantage LMGT3", "AMR_LMGT3"], "wheelbase": 2769,
       "settings": {
@@ -889,7 +894,12 @@
     "Chevrolet Corvette Z06 LMGT3.R (LMU)": { "kind": "lmu-gt3", "names": ["Chevrolet Corvette Z06 LMGT3", "Corvette Z06 LMGT3"], "wheelbase": 2718 },
     "Ferrari 296 LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Ferrari 296 LMGT3"], "wheelbase": 2660 },
     "Ford Mustang LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Ford Mustang LMGT3"], "wheelbase": 2777 },
-    "Lamborghini Huracan LMGT3 Evo2 (LMU)": { "kind": "lmu-gt3", "names": ["Lamborghini Huracan LMGT3", "Lamborghini Huracán LMGT3", "Lamborghini_Huracan_GT3_Evo2"], "wheelbase": 2645 },
+    "Lamborghini Huracan LMGT3 Evo2 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Lamborghini Huracan LMGT3", "Lamborghini Huracán LMGT3", "Lamborghini_Huracan_GT3_Evo2"], "wheelbase": 2645,
+      "settings": {
+        "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
+      }
+    },
     "Lexus RC F LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Lexus RC F LMGT3", "Lexus_RCF_GT3"], "wheelbase": 2730 },
     "McLaren 720S LMGT3 Evo (LMU)": {
       "kind": "lmu-gt3", "names": ["McLaren 720S LMGT3", "McLaren 720S GT3 Challenge"], "wheelbase": 2696,
@@ -897,7 +907,12 @@
         "{}-camber": { "step": null }, "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
       }
     },
-    "Mercedes-AMG LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Mercedes-AMG LMGT3", "Mercedes_AMG_GT3"], "wheelbase": 2630 },
+    "Mercedes-AMG LMGT3 (LMU)": {
+      "kind": "lmu-gt3", "names": ["Mercedes-AMG LMGT3", "Mercedes_AMG_GT3"], "wheelbase": 2630,
+      "settings": {
+        "{}-brake-duct": { "unit": "mm", "higher": "unknown" }
+      }
+    },
     "Porsche 911 GT3 R LMGT3 (LMU)": {
       "kind": "lmu-gt3", "names": ["Porsche 911 GT3 R LMGT3", "Porsche 911 LMGT3 R"], "wheelbase": 2507,
       "settings": {

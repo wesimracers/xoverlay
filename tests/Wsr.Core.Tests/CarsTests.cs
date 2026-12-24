@@ -73,6 +73,8 @@ public sealed class CarsTests : IDisposable
     [InlineData("acuransxevo22gt3", "front-slow-bump", Direction.HigherIsMore)]
     [InlineData("mclaren720sgt3", "front-bar", Direction.Unknown)]
     [InlineData("acuraarx06gtp", "front-heave-perch", Direction.HigherIsLess)]
+    [InlineData("Lexus RC F LMGT3", "front-slow-bump", Direction.HigherIsMore)]
+    [InlineData("Lamborghini Huracan LMGT3 Evo", "front-slow-bump", Direction.Unknown)]
     public void The_same_dial_counts_up_on_one_car_and_down_on_the_next(string car, string id, Direction higher) => Assert.Equal(higher, Setting(Car(car), id).Amount);
 
     [Fact]
@@ -236,7 +238,7 @@ public sealed class CarsTests : IDisposable
               "Ferrari 296 GT3": {
                 "wheelbase": "long", "colour": "red", "abs": 1,
                 "settings": { "front-bar": { "higher": "stiffer", "step": -1, "balance": "less" }, "abs": { "min": 30, "max": 3 }, "frontbar": { "step": 1 }, "rear-bar": 5 },
-                "wing": { "up": [1], "upp": 2 }, "cockpit": ["brake-bias", "horn"], "controls": { "dcHorn": "Horn" }
+                "wing": { "up": [1], "upp": 2, "down": [1e99, 2], "most": "all" }, "cockpit": ["brake-bias", "horn"], "controls": { "dcHorn": "Horn" }
               },
               "Porsche 963": 12,
               "New car": { "kind": "gt5", "paths": "newcar" }
@@ -256,13 +258,26 @@ public sealed class CarsTests : IDisposable
             "Ferrari 296 GT3: \"abs\" must be true or false. Skipped.",
             "Ferrari 296 GT3, wing: \"upp\" is unknown here. Possible are up, down, most. Skipped.",
             "Ferrari 296 GT3, wing: \"up\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.",
+            "Ferrari 296 GT3, wing: \"down\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.",
+            "Ferrari 296 GT3, wing: \"most\" must be a number. Skipped.",
             "Ferrari 296 GT3: there is no setting \"horn\". Skipped.",
             "Ferrari 296 GT3: there is no control \"Horn\". Skipped.",
         ], cars.Problems.SkipLast(2));
         Assert.StartsWith("New car: \"kind\" must be one of gtp, lmp2, ", cars.Problems[^2], StringComparison.Ordinal);
-        Assert.Equal((16, "New car: \"paths\" must be a list of texts: [\"one\", \"two\"]. Skipped."), (cars.Problems.Count, cars.Problems[^1]));
+        Assert.Equal((18, "New car: \"paths\" must be a list of texts: [\"one\", \"two\"]. Skipped."), (cars.Problems.Count, cars.Problems[^1]));
         var ferrari = cars.Find("ferrari296gt3")!;
         Assert.Equal((2.66f, true, Direction.HigherIsMore, -1), (ferrari.Wheelbase, ferrari.HasAbs, Setting(ferrari, "front-bar").Amount, ferrari.Wing!.FrontPerStepUp));
+    }
+
+    [Fact]
+    public void Whatever_he_calls_a_car_our_names_go_on_finding_it_and_no_car_is_still_no_car()
+    {
+        var cars = WithOwn("""{ "Ferrari 296 GT3": { "paths": [] }, "Porsche 963": { "paths": ["porsche963new"] }, "Mine": { "class": "X", "paths": ["", " ", "\\"], "names": ["", "Ferrari 499P"] } }""");
+        Assert.Equal("Ferrari 296 GT3", cars.Find("ferrari296gt3")?.Name);
+        Assert.Equal(("Porsche 963", "Porsche 963"), (cars.Find("porsche963gtp")?.Name, cars.Find("porsche963new")?.Name));
+        Assert.All((string[])["", " ", "\\"], nothing => Assert.Null(cars.Find(nothing)));
+        // He has another idea of this car, so his counts, however much of the name the game shows.
+        Assert.Equal(("Mine", "Mine"), (cars.Find("Ferrari 499P")?.Name, cars.Find("Ferrari 499P Evo")?.Name));
     }
 
     [Fact]

@@ -41,7 +41,7 @@ public sealed record PdfText(string Text, int Pages, PdfOutcome Outcome)
         {
             if (new FileInfo(pdf).Length > PdfLimits.LargestFile) return (int)PdfOutcome.TooHeavy;
             var read = Read(File.ReadAllBytes(pdf));
-            if (read.Outcome == PdfOutcome.Good) SafeFile.Write(text, Encoding.UTF8.GetBytes(read.Text), keepOld: false);
+            if (read.Outcome == PdfOutcome.Good) SafeFile.Write(Path.GetFullPath(text), Encoding.UTF8.GetBytes(read.Text), keepOld: false);
             return (int)read.Outcome;
         }
         catch (Exception)

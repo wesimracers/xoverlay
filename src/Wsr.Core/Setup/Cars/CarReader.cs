@@ -55,7 +55,7 @@ internal sealed class CarReader
 
     public CarFacts? Find(string carPath)
     {
-        if (_names.TryGetValue(Plain(carPath), out var exact)) return exact.Value;
+        if (Plain(carPath) is { Length: > 0 } path && _names.TryGetValue(path, out var exact)) return exact.Value;
         // iRacing writes its names in small letters only, LMU never does.
         if (!carPath.Any(char.IsAsciiLetterUpper)) return null;
         var asked = Letters(carPath);
@@ -65,17 +65,18 @@ internal sealed class CarReader
     /// <param name="places">All places that describe the car, the most general first.</param>
     private void Add(string name, Layer[] places)
     {
-        var car = new Lazy<CarFacts>(() => Build(name, places));
+        // Two threads that ask at the same moment both build it: nobody waits for the other.
+        var car = new Lazy<CarFacts>(() => Build(name, places), LazyThreadSafetyMode.PublicationOnly);
         _cars.Add(car);
         foreach (var path in NamesOf(name, places)) _names[Plain(path)] = car;
-        foreach (var beginning in List(name, places, "names")) _beginnings.Add((Letters(beginning), car));
+        foreach (var beginning in places.SelectMany(place => List(name, [place], "names"))) _beginnings.Add((Letters(beginning), car));
         if (places[^1].IsOwn) _ = car.Value;
     }
 
-    /// <summary>The user may leave them out when he already calls the car as the game does.</summary>
-    private IReadOnlyList<string> NamesOf(string car, Layer[] places)
+    /// <summary>From all places: a further name costs none of the others. The user may leave them out when he already calls the car as the game does.</summary>
+    private List<string> NamesOf(string car, Layer[] places)
     {
-        IReadOnlyList<string> names = [.. List(car, places, "paths"), .. List(car, places, "names")];
+        List<string> names = [.. places.SelectMany(place => List(car, [place], "paths").Concat(List(car, [place], "names")))];
         return names.Count > 0 ? names : [car];
     }
 
@@ -205,29 +206,21 @@ internal sealed class CarReader
 
     private RideHeightTarget? RideHeight(string car, Layer[] layers)
     {
-        var target = Inside(car, layers, "rideHeight");
-        CheckWords($"{car}, rideHeight", target, HeightWords);
-        return target.Length == 0 ? null : new RideHeightTarget(Number(car, target, "front"), Number(car, target, "rear"), Text(car, target, "note")) { Checked = IsChecked(target, "front", "rear") };
+        var (where, target) = ($"{car}, rideHeight", Inside(car, layers, "rideHeight"));
+        CheckWords(where, target, HeightWords);
+        return target.Length == 0 ? null : new RideHeightTarget(Number(where, target, "front"), Number(where, target, "rear"), Text(where, target, "note")) { Checked = IsChecked(target, "front", "rear") };
     }
 
     private WingRule? Wing(string car, Layer[] layers)
     {
-        var rule = Inside(car, layers, "wing");
-        CheckWords($"{car}, wing", rule, WingWords);
+        var (where, rule) = ($"{car}, wing", Inside(car, layers, "wing"));
+        CheckWords(where, rule, WingWords);
         if (rule.Length == 0) return null;
         var (up, down) = (Pair("up"), Pair("down"));
-        return new WingRule(up.Front, up.Rear, down.Front, down.Rear, Number(car, rule, "most")) { Checked = IsChecked(rule, "up", "down") };
+        return new WingRule(up.Front, up.Rear, down.Front, down.Rear, Number(where, rule, "most")) { Checked = IsChecked(rule, "up", "down") };
 
-        (float Front, float Rear) Pair(string key)
-        {
-            for (var i = rule.Length - 1; i >= 0; i--)
-            {
-                if (!rule[i].Json.TryGetProperty(key, out var pair)) continue;
-                if (pair.ValueKind == JsonValueKind.Array && pair.GetArrayLength() == 2 && pair.EnumerateArray().All(number => number.ValueKind == JsonValueKind.Number)) return (pair[0].GetSingle(), pair[1].GetSingle());
-                Tell($"{car}, wing: \"{key}\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.");
-            }
-            return (float.NaN, float.NaN);
-        }
+        (float Front, float Rear) Pair(string key) => Last(where, rule, key, (float.NaN, float.NaN), "two numbers in millimetres, front and rear: [-1.5, 4.5]", json =>
+            json.ValueKind == JsonValueKind.Array && json.GetArrayLength() == 2 && IsNumber(json[0], out var front) && IsNumber(json[1], out var rear) ? (true, (front, rear)) : (false, default));
     }
 
     private Layer[] Inside(string where, Layer[] layers, string key)
@@ -263,7 +256,14 @@ internal sealed class CarReader
 
     private float Number(string where, Layer[] layers, string key, float least = float.MinValue, float most = float.MaxValue) =>
         Last(where, layers, key, float.NaN, least == float.MinValue ? "a number" : most == float.MaxValue ? "a number above 0" : $"a number from {least} to {most}", json =>
-            json.ValueKind == JsonValueKind.Number && json.TryGetSingle(out var number) && number >= least && number <= most ? (true, number) : (false, 0));
+            IsNumber(json, out var number) && number >= least && number <= most ? (true, number) : (false, 0));
+
+    /// <summary>1e99 is a number too, but nothing that anybody can set.</summary>
+    private static bool IsNumber(JsonElement json, out float number)
+    {
+        number = 0;
+        return json.ValueKind == JsonValueKind.Number && json.TryGetSingle(out number) && float.IsFinite(number);
+    }
 
     private bool Yes(string where, Layer[] layers, string key) =>
         Last(where, layers, key, false, "true or false", json => (json.ValueKind is JsonValueKind.True or JsonValueKind.False, json.ValueKind == JsonValueKind.True));
