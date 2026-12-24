@@ -32,7 +32,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
             {
                 answer = await web.SendAsync(call with { Headers = [.. call.Headers, With(key)] }, stop);
             }
-            catch (WebFault fault)
+            catch (IOException fault)
             {
                 throw Failed(OpenAiErrors.From(fault, plan));
             }
@@ -50,7 +50,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
                 {
                     body = await answer.ReadAllAsync(stop, most: 1 << 16);
                 }
-                catch (WebFault)
+                catch (IOException)
                 {
                     // The status alone has to do.
                 }
@@ -62,11 +62,11 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
 
     /// <summary>
     /// Waits before the next try, for as long as the caller still wants the answer. False when another try makes no sense:
-    /// the fault will not go away by itself, or the wait would be longer than the driver's patience.
+    /// the fault will not go away by itself, or the driver has waited long enough or would have to.
     /// </summary>
     public async ValueTask<bool> WaitAsync(AiError error, int tries, CancellationToken stop)
     {
-        if (!error.Retryable || tries >= MostTries) return false;
+        if (!error.Retryable || error.Kind == AiErrorKind.Timeout || tries >= MostTries) return false;
         var wait = error.RetryAfter ?? TimeSpan.FromSeconds((error.Kind == AiErrorKind.Network ? 0.2 : 0.7) * tries * (1 + (Random.Shared.NextDouble() * 0.3)));
         if (wait > LongestWait) return false;
         await Task.Delay(wait, clock, stop);
