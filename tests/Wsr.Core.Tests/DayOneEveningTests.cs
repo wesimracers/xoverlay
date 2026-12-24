@@ -21,6 +21,11 @@ public sealed class DayOneEveningTests : IDisposable
 
     [Theory]
     [InlineData(1)]
+    [InlineData(9)]
+    [InlineData(20)]
+    [InlineData(81)]
+    [InlineData(91)]
+    [InlineData(248)]
     public void Whatever_happens_on_an_evening_nothing_is_made_up(int evening)
     {
         var random = new Random(evening);
@@ -71,7 +76,8 @@ public sealed class DayOneEveningTests : IDisposable
                     app.Memory.Record(true);
                     break;
             }
-            Go(5, both: true);
+            // Some things the games say only seconds after the line.
+            Go(8, both: true);
             Compare();
         }
         Go(1300 - game.Race.Time, both: true);
