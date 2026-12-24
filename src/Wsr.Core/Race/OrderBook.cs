@@ -149,7 +149,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     /// <summary>He who pits was ahead when he turned in; some seconds later the list may say something else.</summary>
     private bool Means(Side side, int car) => side switch { Side.Ahead => car == _ahead, Side.Behind => car == _behind, Side.Leader => car == _leader, _ => car == _ahead || car == _behind };
 
-    /// <summary>The cars for position. Somebody who is in the pits stays who he was until he is out again.</summary>
+    /// <summary>The cars for position. Somebody who is in the pits stays what he was when he turned in until he is out again.</summary>
     private void FindRivals()
     {
         var rows = Race.Standings.Mine is { } mine ? mine.Rows : default;
@@ -162,7 +162,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
 
         void Take(ref int known, int car)
         {
-            if (known < 0 || !Race.Pits[known].InLane) known = car;
+            if ((known < 0 || !Race.Pits[known].InLane) && (car < 0 || !Race.Pits[car].InLane)) known = car;
         }
     }
 

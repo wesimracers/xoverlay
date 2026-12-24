@@ -4,6 +4,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Tests;
 
@@ -29,21 +30,22 @@ internal static class EngineerReport
             Player = 9, Seed = 41, Incidents = [new(500, 4, IncidentCause.CarContact), new(900, 4, IncidentCause.LossOfControl), new(1500, 4, IncidentCause.CarContact), new(2300, 2, IncidentCause.OffTrack)],
             Plants =
             [
-                new(PlantKind.SlowPlace, 1300, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f), new(PlantKind.OffTrack, 100, 3600, Place: 0.33f, Strength: 0.01f), new(PlantKind.OffTrack, 100, 3600, Place: 0.88f, Strength: 0.012f),
-                new(PlantKind.LateLaunch, 0, 3600, Car: 9, Strength: 8), new(PlantKind.SlowApproach, 0, 3600, Car: 9, Strength: 5), new(PlantKind.Penalty, 2500, 2560, Car: 9, Place: (float)PenaltyReason.PitSpeeding),
+                new(PlantKind.SlowPlace, 1300, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f), new(PlantKind.OffTrack, 100, 3600, Place: 0.33f, Strength: 0.03f), new(PlantKind.OffTrack, 100, 3600, Place: 0.88f, Strength: 0.03f),
+                new(PlantKind.LateLaunch, 0, 3600, Car: 9, Strength: 8), new(PlantKind.SlowApproach, 0, 3600, Car: 9, Strength: 5), new(PlantKind.Penalty, 2900, 2960, Car: 9, Place: (float)PenaltyReason.PitSpeeding),
                 new(PlantKind.RepairFlag, 2000, 2300, Car: 10, Strength: 20),
             ],
         },
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
         (settings.Engineer.SpeakPlace, settings.Engineer.SpeakDelay) = (Enum.Parse<SpeakPlace>(place, true), delay);
         var (line, pits) = (new StageLine(), new StageDesk());
         var director = new Director(line, pits, () => settings) { CanThink = true };
-        var show = new Show(director, line, held);
+        var show = new Show(director, line, held, numbers, why);
+        Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
             var script = Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
@@ -67,7 +69,9 @@ internal static class EngineerReport
         return 0;
     }
 
-    private sealed class Show(Director director, StageLine line, bool held)
+    /// <param name="numbers">Also what he knew about the fuel and the end of the race at the beginning of every lap: was he right?</param>
+    /// <param name="why">Also every new reason that lets a remark wait.</param>
+    private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why)
     {
         private readonly List<string> _lines = [];
         private readonly Dictionary<Remark, string> _open = [];
@@ -95,7 +99,12 @@ internal static class EngineerReport
             if (line.State == LineState.Speaking) _load = Math.Max(_load, race.Track.Load);
             if (race.Session is { IsRace: true, Phase: SessionPhase.Racing } && race.Now - _last is > 0 and < 5) _raced += race.Now - _last;
             _last = race.Now;
-            if (race.Me >= 0) _laps = Math.Max(_laps, race.Frame.PlayerCar.LapsCompleted);
+            if (race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted > _laps)
+            {
+                _laps = race.Frame.PlayerCar.LapsCompleted;
+                var (fuel, finish, plan) = (race.Fuel, race.Finish, race.Strategy.Plan);
+                if (numbers) Tell(race, race.Now, "", "", $"{fuel.Level:0.0} L, {fuel.PerLap:0.00} a lap, lasts {fuel.LapsLeft:0.0}, margin {fuel.Margin:0.0}; race {finish.LapsTotal} laps, at most {finish.LapsTotalSafe}, sure {finish.Certainty:0.00}; stops {(plan is null ? "?" : string.Join(", ", plan.Stops.Select(stop => stop.Lap)))}");
+            }
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
@@ -103,6 +112,12 @@ internal static class EngineerReport
             }
             if (!held) return;
             for (; _seen < director.Calls.All.Count; _seen++) _open[director.Calls.All[_seen]] = "";
+            foreach (var remark in why ? _open.Keys.ToList() : [])
+            {
+                if (remark.Fate != Fate.Waits || remark.Why == _open[remark]) continue;
+                _open[remark] = remark.Why;
+                Tell(race, race.Now, "waits", remark.Call, $"{remark.Why}; load {race.Track.Load}");
+            }
             foreach (var remark in _open.Keys.Where(remark => remark.Fate is Fate.HeldBack or Fate.Said or Fate.CutOff).ToList())
             {
                 _open.Remove(remark);

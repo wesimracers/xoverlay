@@ -16,9 +16,10 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        if (!IsRacing(race) || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
-        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", 300, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
-        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", 300, new(goal.Car));
+        // A stop changes everything around him: the word for the next stint comes on the track.
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * race.Pace[race.Me].Typical, Low: race.Strategy.NetPosition));
+        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
 
     protected override void Over(RaceState race, Remark remark) =>
@@ -125,7 +126,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me) || !IsRival(race, car)) return;
         switch (happened.Kind)
         {
-            case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, new(car, Event: happened)); break;
+            case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
             case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Beside: Want(race, "rival.back", 25, new(car, Event: happened)); break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }
@@ -200,7 +201,7 @@ internal sealed class DoorNotice() : Notice("last-chances")
             if (!(door.Worth > WorthTelling) || door.LastLap < lap || door.LastLap - lap > LapsBefore || Math.Abs(door.LastLap - _told[(int)door.Kind]) < SameDoor) continue;
             var call = door.Kind switch { DoorKind.SkipAStop => "door.skip-stop", DoorKind.OtherTyres => "door.tyres", DoorKind.Undercut => "door.undercut", DoorKind.CoverRival => "door.cover", _ => "" };
             if (call.Length == 0) continue;
-            Want(race, call, 300, new(door.Car));
+            Want(race, call, AsLongAsTrue, new(door.Car));
             return;
         }
         Drop();
@@ -228,9 +229,9 @@ internal sealed class SavingNotice() : Notice("saving")
             Drop();
             return;
         }
-        if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", 200);
-        else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", 200);
-        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", 200);
+        if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", AsLongAsTrue);
+        else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", AsLongAsTrue);
+        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
         else Drop();
     }
 
@@ -255,8 +256,8 @@ internal sealed class PointsNotice() : Notice("points")
     {
         var points = race.Incidents;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= Few) Want(race, "limits.count", 300);
-        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", 300);
+        else if (!_few && points.Left is >= 0 and <= Few) Want(race, "limits.count", AsLongAsTrue);
+        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }
 
@@ -271,7 +272,7 @@ internal sealed class PointsNotice() : Notice("points")
 internal sealed class PaceNotice() : Notice("pace")
 {
     private const float WorthTelling = 0.3f, Likely = 0.6f, Together = 1.2f;
-    private const int SoonIs = 8, EnoughLaps = 5;
+    private const int SoonIs = 8, EnoughLaps = 5, StillToGo = 5;
     private readonly int[] _caught = new int[Frame.MaxCars];
     private bool _down;
     private int _stint;
@@ -288,8 +289,8 @@ internal sealed class PaceNotice() : Notice("pace")
         switch (happened.Kind)
         {
             case RaceEventKind.PitExited: (_down, _stint) = (false, _stint + 1); break;
-            // On a track that gets wetter everybody is slower, and he knows it.
-            case RaceEventKind.PaceSlower when !_down && happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.GettingWetter: Want(race, "pace.down", 150, new(-1, Event: happened)); break;
+            // On a track that gets wetter everybody is slower, and who saves fuel wants to be. In the last laps nothing can be done about it.
+            case RaceEventKind.PaceSlower when !_down && happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.GettingWetter && race.Strategy.Goal.Kind != GoalKind.Save && race.Finish.LapsToGo > StillToGo: Want(race, "pace.down", 150, new(-1, Event: happened)); break;
             case RaceEventKind.PaceFaster when -happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.Drying: Want(race, "pace.up", 150, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when Waits is null:
                 Meet(race, race.Me, Neighbour(race, -1));
