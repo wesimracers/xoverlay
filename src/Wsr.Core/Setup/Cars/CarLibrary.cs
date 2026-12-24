@@ -27,7 +27,10 @@ public sealed class CarLibrary : ICarLibrary
     /// <summary>What could not be used in the user's own file, one plain sentence each. Empty = all is well.</summary>
     public IReadOnlyList<string> Problems => _cars.Problems;
 
-    /// <param name="carPath">As the game writes it. iRacing's names must fit exactly: a new car is another car. LMU adds words to its names ("Evo") and cuts long ones, so there the beginning counts.</param>
+    /// <param name="carPath">
+    /// As the game writes it. iRacing's names must fit exactly: a new car is another car. LMU adds words to its names ("Evo")
+    /// and cuts long ones, so there the beginning counts.
+    /// </param>
     public CarFacts? Find(string carPath) => _cars.Find(carPath);
 
     /// <summary>Reads the user's file again, after he has changed it. A mistake in it never costs one of our facts.</summary>

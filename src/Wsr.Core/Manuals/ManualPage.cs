@@ -56,7 +56,9 @@ internal static class ManualPage
     private static string Stem(string address)
     {
         var name = Path.GetFileNameWithoutExtension(address).ToLowerInvariant();
-        return string.Join(' ', name.Split('-', '_', ' ', '.').Where(part => part is not ("um" or "manual" or "") && !(part[0] == 'v' && part.Length < 4 && part.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0)));
+        return string.Join(' ', name.Split('-', '_', ' ', '.').Where(part => part is not ("um" or "manual" or "") && !IsVersion(part)));
+
+        static bool IsVersion(string part) => part[0] == 'v' && part.Length < 4 && part.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
     }
 
     private static HashSet<string> Words(string name) => [.. name.ToLowerInvariant().Split([' ', '-', '_', '(', ')', '.'], StringSplitOptions.RemoveEmptyEntries)];

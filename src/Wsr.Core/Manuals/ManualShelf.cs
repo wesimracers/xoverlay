@@ -206,7 +206,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         for (var steps = 0; ; steps++)
         {
             var answer = await web.SendAsync(mark.Length > 0 ? WebCall.Get(address, new WebHeader("If-None-Match", mark)) : WebCall.Get(address), CancellationToken.None).ConfigureAwait(false);
-            if (steps == 3 || answer.Status is not (301 or 302 or 307 or 308) || !Uri.TryCreate(new Uri(address), answer.Header("Location"), out var next) || next.Scheme != Uri.UriSchemeHttps) return answer;
+            var hasMoved = steps < 3 && answer.Status is 301 or 302 or 307 or 308;
+            if (!hasMoved || !Uri.TryCreate(new Uri(address), answer.Header("Location"), out var next) || next.Scheme != Uri.UriSchemeHttps) return answer;
             answer.Dispose();
             address = next.AbsoluteUri;
         }

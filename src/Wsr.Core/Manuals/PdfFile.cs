@@ -82,13 +82,14 @@ internal sealed class PdfFile
     {
         var pages = new List<Page>();
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        var newest = _objects.Values.Where(entry => entry.Value is Dictionary<string, object?> facts && Name(facts.GetValueOrDefault("Type")) == "Catalog").OrderBy(entry => entry.Place).LastOrDefault();
-        if (newest.Value is Dictionary<string, object?> catalog) Visit(catalog.GetValueOrDefault("Pages"), null, 0, 0);
+        if (OfType("Catalog").LastOrDefault() is { } newest) Visit(newest.GetValueOrDefault("Pages"), null, 0, 0);
         // The tree is lost: the pages in the order of the file.
         if (pages.Count == 0)
-            foreach (var entry in _objects.Values.OrderBy(entry => entry.Place))
-                if (entry.Value is Dictionary<string, object?> facts && Name(facts.GetValueOrDefault("Type")) == "Page") Visit(facts, null, 0, 0);
+            foreach (var page in OfType("Page")) Visit(page, null, 0, 0);
         return pages;
+
+        IEnumerable<Dictionary<string, object?>> OfType(string type) =>
+            _objects.Values.OrderBy(entry => entry.Place).Select(entry => entry.Value).OfType<Dictionary<string, object?>>().Where(facts => Name(facts.GetValueOrDefault("Type")) == type);
 
         void Visit(object? node, Dictionary<string, object?>? resources, int rotation, int depth)
         {
@@ -204,7 +205,8 @@ internal sealed class PdfFile
         if (start < _file.Length && _file[start] == 10) start++;
         // The length may stand in an object further back. Then the end is looked for.
         var length = facts.GetValueOrDefault("Length") is double said and >= 0 && said <= _file.Length - start ? (int)said : -1;
-        if (length < 0 || _file.AsSpan(start + length, Math.Min(20, _file.Length - start - length)).IndexOf("endstream"u8) < 0) length = Find("endstream"u8, start) is >= 0 and var end ? end - start : _file.Length - start;
+        var isRight = length >= 0 && _file.AsSpan(start + length, Math.Min(20, _file.Length - start - length)).IndexOf("endstream"u8) >= 0;
+        if (!isRight) length = Find("endstream"u8, start) is >= 0 and var end ? end - start : _file.Length - start;
         at = start + length;
         return new PdfStream(facts, start, length);
     }

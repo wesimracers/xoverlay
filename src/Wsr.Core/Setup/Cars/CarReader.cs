@@ -13,7 +13,8 @@ internal sealed class CarReader
 {
     private const string Manuals = "https://s100.iracing.com/wp-content/uploads/";
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
-        CarKeys = ["paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings", "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual"],
+        CarKeys = ["paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings", "order", "manualOrder", "cockpit", "controls", "dials", "notes",
+            "manual"],
         SettingKeys = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers];
     private readonly JsonElement _ours;
     /// <summary>By name of the car: all places that describe it, the most general first.</summary>
@@ -34,11 +35,15 @@ internal sealed class CarReader
         _ours = ours;
         var corrections = own is { } file ? OwnByCar(file) : [];
         foreach (var entry in ours.GetProperty("cars").EnumerateObject())
-            Add(entry.Name, corrections.Remove(entry.Name, out var correction) ? [.. Kinds(entry.Value), new Layer(entry.Value, false), correction] : [.. Kinds(entry.Value), new Layer(entry.Value, false)]);
+        {
+            Layer[] places = [.. Kinds(entry.Value), new Layer(entry.Value, false)];
+            Add(entry.Name, corrections.Remove(entry.Name, out var correction) ? [.. places, correction] : places);
+        }
         foreach (var (name, added) in corrections)
         {
             var kinds = Kinds(added.Json).ToList();
-            if (kinds.Count == 0 && added.Json.TryGetProperty("kind", out _)) Tell($"{name}: \"kind\" must be one of {string.Join(", ", ours.GetProperty("kinds").EnumerateObject().Select(kind => kind.Name))}. Skipped.");
+            var known = ours.GetProperty("kinds").EnumerateObject().Select(kind => kind.Name);
+            if (kinds.Count == 0 && added.Json.TryGetProperty("kind", out _)) Tell($"{name}: \"kind\" must be one of {string.Join(", ", known)}. Skipped.");
             Add(name, [.. kinds, added]);
         }
     }
@@ -101,9 +106,8 @@ internal sealed class CarReader
     /// <summary>The kinds a car belongs to, the most general first.</summary>
     private IEnumerable<Layer> Kinds(JsonElement car)
     {
-        var chain = new Stack<Layer>();
-        for (var (json, key) = (car, "kind"); json.TryGetProperty(key, out var name) && name.ValueKind == JsonValueKind.String && _ours.GetProperty("kinds").TryGetProperty(name.GetString()!, out var kind); (json, key) = (kind, "like"))
-            chain.Push(new Layer(kind, false));
+        var (chain, kinds) = (new Stack<Layer>(), _ours.GetProperty("kinds"));
+        for (var key = "kind"; car.TryGetProperty(key, out var name) && name.ValueKind == JsonValueKind.String && kinds.TryGetProperty(name.GetString()!, out car); key = "like") chain.Push(new Layer(car, false));
         return chain;
     }
 
@@ -218,7 +222,7 @@ internal sealed class CarReader
             for (var i = rule.Length - 1; i >= 0; i--)
             {
                 if (!rule[i].Json.TryGetProperty(key, out var pair)) continue;
-                if (pair.ValueKind == JsonValueKind.Array && pair.GetArrayLength() == 2 && pair[0].ValueKind == JsonValueKind.Number && pair[1].ValueKind == JsonValueKind.Number) return (pair[0].GetSingle(), pair[1].GetSingle());
+                if (pair.ValueKind == JsonValueKind.Array && pair.GetArrayLength() == 2 && pair.EnumerateArray().All(number => number.ValueKind == JsonValueKind.Number)) return (pair[0].GetSingle(), pair[1].GetSingle());
                 Tell($"{car}, wing: \"{key}\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.");
             }
             return (float.NaN, float.NaN);
@@ -265,7 +269,7 @@ internal sealed class CarReader
 
     private IReadOnlyList<string> List(string where, Layer[] layers, string key) =>
         Last<IReadOnlyList<string>>(where, layers, key, [], "a list of texts: [\"one\", \"two\"]", json =>
-            json.ValueKind == JsonValueKind.Array && json.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String) ? (true, [.. json.EnumerateArray().Select(item => item.GetString()!)]) : (false, []));
+            json.ValueKind != JsonValueKind.Array || json.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String) ? (false, []) : (true, [.. json.EnumerateArray().Select(item => item.GetString()!)]));
 
     /// <summary>Pairs of texts. A null takes one away that a kind has brought.</summary>
     private Dictionary<string, string> Map(string where, Layer[] layers, string key)

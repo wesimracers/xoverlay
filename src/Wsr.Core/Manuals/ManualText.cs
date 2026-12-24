@@ -170,7 +170,7 @@ public static class ManualText
 
     private static bool SpeaksOfRange(string words)
     {
-        return words.Contains("range") || words.Contains("ranging") || words.Contains("from #") || words.Contains("between #") || (Has("minimum", "softest", "least", "lowest") && Has("maximum", "stiffest", "most", "highest"));
+        return Has("range", "ranging", "from #", "between #") || (Has("minimum", "softest", "least", "lowest") && Has("maximum", "stiffest", "most", "highest"));
 
         bool Has(params ReadOnlySpan<string> names)
         {

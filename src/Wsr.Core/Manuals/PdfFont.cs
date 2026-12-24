@@ -9,24 +9,32 @@ internal sealed class PdfFont
     /// <summary>Bytes of the letters that one code may stand for: "ffi" are three, more than eight make no sense.</summary>
     private const int MostJoined = 16;
     private const int MostCodes = 65536;
-    // The letters of Windows (128 to 159) and of the old Macintosh (128 to 255), a point where there is none.
+    /// <summary>The letters from 128 to 159, a point where there is none.</summary>
     private const string Windows = "€.‚ƒ„…†‡ˆ‰Š‹Œ.Ž..‘’“”•–—˜™š›œ.žŸ";
-    private const string Macintosh = "ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»… ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ.ÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
-    // Names of letters in the order of their codes: from 32 to 126, then from 161 to 255. Letters and digits of plain English are left out where the name is the letter itself.
-    private static readonly Dictionary<string, char> Names = Named(32, "space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright asterisk plus comma hyphen period slash zero one two three four five six seven eight nine colon semicolon less equal greater question at")
+    /// <summary>From 128 to 255.</summary>
+    private const string Macintosh = "ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø"
+        + "¿¡¬√ƒ≈∆«»… ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ.ÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
+
+    /// <summary>What PDF calls the letters whose name is not the letter itself.</summary>
+    private static readonly Dictionary<string, char> Names = Named(32, "space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright asterisk plus comma hyphen period slash"
+            + " zero one two three four five six seven eight nine colon semicolon less equal greater question at")
         .Concat(Named(91, "bracketleft backslash bracketright asciicircum underscore grave")).Concat(Named(123, "braceleft bar braceright asciitilde"))
-        .Concat(Named(161, "exclamdown cent sterling currency yen brokenbar section dieresis copyright ordfeminine guillemotleft logicalnot . registered macron degree plusminus twosuperior threesuperior acute mu paragraph periodcentered cedilla onesuperior ordmasculine guillemotright onequarter onehalf threequarters questiondown"
-            + " Agrave Aacute Acircumflex Atilde Adieresis Aring AE Ccedilla Egrave Eacute Ecircumflex Edieresis Igrave Iacute Icircumflex Idieresis Eth Ntilde Ograve Oacute Ocircumflex Otilde Odieresis multiply Oslash Ugrave Uacute Ucircumflex Udieresis Yacute Thorn germandbls"
-            + " agrave aacute acircumflex atilde adieresis aring ae ccedilla egrave eacute ecircumflex edieresis igrave iacute icircumflex idieresis eth ntilde ograve oacute ocircumflex otilde odieresis divide oslash ugrave uacute ucircumflex udieresis yacute thorn ydieresis"))
-        .Concat([new("quoteright", '’'), new("quoteleft", '‘'), new("quotedblleft", '“'), new("quotedblright", '”'), new("endash", '–'), new("emdash", '—'), new("bullet", '•'), new("ellipsis", '…'), new("minus", '-'), new("Euro", '€'), new("trademark", '™'), new("fi", 'ﬁ'), new("fl", 'ﬂ'), new("ff", 'ﬀ'), new("ffi", 'ﬃ'), new("ffl", 'ﬄ')])
+        .Concat(Named(161, "exclamdown cent sterling currency yen brokenbar section dieresis copyright ordfeminine guillemotleft logicalnot . registered macron degree plusminus twosuperior threesuperior"
+            + " acute mu paragraph periodcentered cedilla onesuperior ordmasculine guillemotright onequarter onehalf threequarters questiondown"
+            + " Agrave Aacute Acircumflex Atilde Adieresis Aring AE Ccedilla Egrave Eacute Ecircumflex Edieresis Igrave Iacute Icircumflex Idieresis Eth Ntilde Ograve Oacute Ocircumflex Otilde"
+            + " Odieresis multiply Oslash Ugrave Uacute Ucircumflex Udieresis Yacute Thorn germandbls"
+            + " agrave aacute acircumflex atilde adieresis aring ae ccedilla egrave eacute ecircumflex edieresis igrave iacute icircumflex idieresis eth ntilde ograve oacute ocircumflex otilde"
+            + " odieresis divide oslash ugrave uacute ucircumflex udieresis yacute thorn ydieresis"))
+        .Concat([new("quoteright", '’'), new("quoteleft", '‘'), new("quotedblleft", '“'), new("quotedblright", '”'), new("endash", '–'), new("emdash", '—'), new("bullet", '•'), new("ellipsis", '…'),
+            new("minus", '-'), new("Euro", '€'), new("trademark", '™'), new("fi", 'ﬁ'), new("fl", 'ﬂ'), new("ff", 'ﬀ'), new("ffi", 'ﬃ'), new("ffl", 'ﬄ')])
         .DistinctBy(pair => pair.Key).ToDictionary();
 
     /// <summary>Old files leave out the widths of common fonts. These are Helvetica's from 32 to 126, in thousandths; other common fonts are close enough.</summary>
     private static ReadOnlySpan<short> CommonWidths =>
     [
-        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
-        556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722,
-        500, 500, 500, 334, 260, 334, 584,
+        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+        1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+        333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
     ];
 
     private readonly PdfLimits _limits;
