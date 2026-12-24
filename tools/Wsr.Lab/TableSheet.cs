@@ -101,6 +101,7 @@ internal static class TableSheet
     private static OverlayContext Leave(OverlayContext context)
     {
         context.Race.Frame.Player.Driving = false;
+        context.Garage = true;
         return context;
     }
 
