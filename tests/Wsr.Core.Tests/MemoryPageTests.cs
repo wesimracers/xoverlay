@@ -65,6 +65,7 @@ public sealed class MemoryPageTests : IDisposable
         Assert.Equal(2, window.Memory.History.All.Count);
         Assert.False(window.Shows("3 of 12"));
         Assert.True(window.Shows("until lap 8"));       // the next one is open now
+        Assert.True(window.Shows("Last seen"));         // his place then is no result
     }
 
     [Fact]
