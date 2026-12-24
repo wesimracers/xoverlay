@@ -193,6 +193,24 @@ public sealed class ResourcesTyreTests
     }
 
     [Fact]
+    public void A_race_without_a_stop_teaches_too()
+    {
+        // iRacing measures the tyres when the driver gets out after the flag.
+        var notes = new Notebook();
+        var race = new ResourcesStage(80, knowledge: notes).Start();
+        race.RunTo(20.2);
+        race.Stage.Phase = SessionPhase.Checkered;
+        race.RunTo(21.1);
+        (race.InTheCar, race.Stage.Cars[0].Away) = (false, true);
+        race.Tread.CopyTo(race.Shown, 0);
+        race.Stage.Run(3);
+        race.Race.End();
+        var next = new ResourcesStage(80, knowledge: notes).Start();
+        next.RunTo(5);
+        Assert.Equal(0.01, TyresOf(next).WearPerLap(Wheel.LeftRear).Value, 0.0005);
+    }
+
+    [Fact]
     public void Live_tyres_are_simply_shown()
     {
         var stage = new ResourcesStage(80, sim: Sim.LeMansUltimate).Start();
