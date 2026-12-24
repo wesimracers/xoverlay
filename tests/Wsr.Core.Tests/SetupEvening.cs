@@ -62,9 +62,17 @@ internal sealed class SetupEvening
         Run(10);
     }
 
+    /// <summary>He reads what is asked and presses a button.</summary>
+    public void Press(CommandKind command)
+    {
+        Time.Now = Time.Now.AddSeconds(2);
+        Lab.Handle(new AppCommand(command));
+    }
+
     /// <summary>An out lap, one on cold tyres and so many more, then back to the garage.</summary>
     /// <param name="late">The setup is known only some seconds after leaving, as in LMU.</param>
-    public void Drive(int laps, double lap = 60, SetupSheet? late = null, Action<int>? each = null)
+    /// <param name="stays">He is still on the track at the end.</param>
+    public void Drive(int laps, double lap = 60, SetupSheet? late = null, Action<int>? each = null, bool stays = false)
     {
         (Car.Spot, Car.Stands, Car.Slower) = (TrackSpot.PitLane, false, 1);
         Run(6);
@@ -76,7 +84,7 @@ internal sealed class SetupEvening
             each?.Invoke(i);
             RunTo(Math.Floor(Car.Distance) + 1.05);
         }
-        Park();
+        if (!stays) Park();
     }
 
     /// <summary>An hour later, in the garage of another session.</summary>

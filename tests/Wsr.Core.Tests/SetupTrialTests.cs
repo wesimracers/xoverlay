@@ -105,14 +105,26 @@ public sealed class SetupTrialTests
             if (lap == 10) withClass.Click(InCarControl.TractionControl, 4, 3, lap);
             // Half a second faster from lap 11 on, but the track has dried a little: the class is half a second faster too.
             var time = (float)(90 - (lap > 10 ? 0.5 : 0) + (0.15 * SetupStage.Bell(random)));
-            alone.Take(Lap(lap, time), classPace: float.NaN);
-            withClass.Take(Lap(lap, time), classPace: lap > 10 ? 90 : 90.5f);
+            alone.Take(Lap(lap, time), others: float.NaN);
+            withClass.Take(Lap(lap, time), others: lap > 10 ? 90 : 90.5f);
         }
         var effect = Assert.Single(alone.Effects);
         Assert.Equal((InCarControl.TractionControl, 4f, 3f, 10), (effect.Control, effect.From, effect.To, effect.Lap));
         Assert.Equal(Verdict.LeaningBetter, effect.Verdict);
         Assert.InRange(effect.Gain, 0.2f, 0.6f);
         Assert.InRange(withClass.Effects[0].Gain, -0.2f, 0.2f);
+    }
+
+    [Fact]
+    public void When_the_others_are_only_known_from_some_lap_on_they_are_left_out_of_it()
+    {
+        var clicks = new ClickBook();
+        for (var lap = 1; lap <= 16; lap++)
+        {
+            if (lap == 8) clicks.Click(InCarControl.TractionControl, 4, 3, lap);
+            clicks.Take(Lap(lap, 90 + (0.1f * (lap % 3))), others: lap < 8 ? float.NaN : 91);
+        }
+        Assert.InRange(Assert.Single(clicks.Effects).Gain, -0.2f, 0.2f);
     }
 
     [Fact]
@@ -136,11 +148,11 @@ public sealed class SetupTrialTests
         {
             if (lap % 8 == 0 && lap <= 32) clicks.Click(InCarControl.BrakeBias, 50 + (lap / 8), 50.5f + (lap / 8), lap);
             if (lap % 8 == 1 && lap is > 8 and <= 33) clicks.Click(InCarControl.BrakeBias, 50.5f + (lap / 8), 51 + (lap / 8), lap);
-            Assert.False(clicks.NothingHelps && lap < 32);
+            Assert.False(ClickBook.NothingHelps(clicks.Effects) && lap < 32);
             clicks.Take(Lap(lap, (float)(90 + (0.05 * lap) + (0.1 * SetupStage.Bell(random)))), float.NaN);
         }
         Assert.Equal(4, clicks.Effects.Count);
         Assert.Equal((51f, 52f), (clicks.Effects[0].From, clicks.Effects[0].To));
-        Assert.True(clicks.NothingHelps);
+        Assert.True(ClickBook.NothingHelps(clicks.Effects));
     }
 }

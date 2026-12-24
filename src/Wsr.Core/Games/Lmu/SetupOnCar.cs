@@ -1,5 +1,6 @@
 using Wsr.Core.Games.RFactor2;
 using Wsr.Core.Model;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Games.Lmu;
@@ -24,34 +25,38 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     /// <summary>Another car: its setup is not known yet.</summary>
     public void Forget() => (_read, Sheet, _changes, _due) = (null, null, 0, now() + WriteSeconds);
 
-    /// <summary>With every timing table. True when there is another setup on the car.</summary>
+    /// <summary>With every timing table. True when there is another setup on the car, or more is known about it.</summary>
+    /// <param name="isFixed">The session has one setup for everybody.</param>
     /// <param name="userData">LMU's own folder, as the game names it.</param>
-    public bool Look(bool driving, ReadOnlySpan<byte> userData, string car)
+    public bool Look(bool driving, bool isFixed, ReadOnlySpan<byte> userData, string car)
     {
         if (driving != _driving) (_driving, _due) = (driving, now() + WriteSeconds);
         if (now() > _due && car.Length > 0 && !userData.IsEmpty)
         {
             _due = double.NaN;
-            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car);
+            // As long as he sits in the garage the file can be from an earlier session, with a setup that is not the one of the series.
+            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car, driving && isFixed ? SetupOrigin.Series : SetupOrigin.Unknown);
         }
         if (_read is not { } read) return false;
         _read = null;
         // The driver can have taken another car while the file was read.
-        if (read.CarPath != car || (Sheet is { } sheet && Same(sheet, read))) return false;
-        Sheet = read with { UpdateCount = ++_changes };
+        if (read.CarPath != car) return false;
+        var isKnown = Sheet is { } sheet && Same(sheet, read);
+        if (isKnown && (read.Origin == SetupOrigin.Unknown || read.Origin == Sheet!.Origin)) return false;
+        Sheet = read with { UpdateCount = isKnown ? _changes : ++_changes };
         return true;
     }
 
     /// <summary>A method of its own: a lambda in <see cref="Look"/> would cost memory on every call.</summary>
-    private void ReadLater(string path, string car) => worker.Run(() => Read(path, car));
+    private void ReadLater(string path, string car, SetupOrigin origin) => worker.Run(() => Read(path, car, origin));
 
-    private void Read(string path, string car)
+    private void Read(string path, string car, SetupOrigin origin)
     {
         try
         {
             var file = new FileInfo(path);
             if (!file.Exists || SavedSetups.SheetIn(file) is not { } sheet || !Fits(sheet.CarPath, car)) return;
-            _read = sheet with { CarPath = car, Name = _saved.NameOf(sheet, new DirectoryInfo(Path.Combine(file.DirectoryName!, "Settings"))) };
+            _read = sheet with { CarPath = car, Origin = origin, Name = _saved.NameOf(sheet, new DirectoryInfo(Path.Combine(file.DirectoryName!, "Settings"))) };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

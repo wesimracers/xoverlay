@@ -36,6 +36,26 @@ public sealed class SetupGameTests
         Check(Drive(saved, turned, Sim.LeMansUltimate, game.Pass), "race_v3", "race_v3, rear wing 7.9 deg");
     }
 
+    /// <summary>Until the car leaves the garage LMU's file holds the setup of the session before. In a fixed session that must not open a bought one.</summary>
+    [Fact]
+    public void In_LMU_the_setup_of_a_series_is_known_when_the_car_leaves_the_garage_and_not_before()
+    {
+        using var game = new LmuGarage();
+        var (shop, series) = (Lmu("shop"), Lmu("", 2, ("REARWING/RW", "7.9 deg", 19), ("SUSPENSION/FrontAntiSway", "P5", 5), ("DRIVELINE/DiffPreload", "80 Nm", 16)));
+        game.Save("Demo Park/shop.svm", shop);
+        var evening = new SetupEvening(shop, sim: Sim.LeMansUltimate, through: game.Pass);
+        evening.Drive(2);
+        Assert.Equal(("shop", SetupOrigin.Unknown), Assert.Single(evening.View.Setups) is var before ? (before.Title, before.Origin) : default);
+
+        evening.NewSession(evening.Stage.Info with { Setup = series, Rules = evening.Stage.Info.Rules with { FixedSetup = true } });
+        Assert.True(evening.View.IsFixed);
+        Assert.Equal(("shop", true), Assert.Single(evening.View.Setups) is var still ? (still.Title, still.Restricted) : default);
+        evening.Drive(2);
+        Assert.Equal([SetupOrigin.Series, SetupOrigin.Unknown], evening.View.Setups.Select(entry => entry.Origin));
+        evening.Drive(2);
+        Assert.Equal(SetupOrigin.Series, evening.View.Setups[0].Origin);
+    }
+
     [Fact]
     public void LMU_does_not_say_which_file_is_on_the_car_but_its_content_does()
     {
@@ -183,6 +203,7 @@ internal sealed class LmuGarage : IDisposable
     public RaceState Pass(LapsStage stage)
     {
         var (car, me, drives) = (_game.Cars[0], stage.Frame.Cars[0], stage.Frame.Player.Driving);
+        (_game.Session, _game.FixedSetup) = ((int)stage.Info.SessionId, stage.Info.Rules.FixedSetup);
         if (drives && !_game.Driving) File.WriteAllText(_file, TextOf(stage.Info.Setup!));
         (_game.Driving, _game.Clock, _game.Now) = (drives, stage.Time, stage.Clock);
         (car.InGarage, car.InPits, car.InLane) = (!drives, me.OnPitRoad, me.OnPitRoad);

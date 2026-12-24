@@ -269,8 +269,7 @@ internal sealed class SessionText(ICarLibrary cars)
 
     private void ReadDrivers(ReadOnlySpan<byte> part, bool whole)
     {
-        var (tank, share, car, passed) = (double.NaN, 1.0, new PlayerCarInfo(), 1);
-        _origin = SetupOrigin.Unknown;
+        var (tank, share, car, passed, loaded) = (double.NaN, 1.0, new PlayerCarInfo(), 1, "");
         var lines = new TextLines(part, stackalloc char[TextParts.LongestKey]);
         while (lines.Next() && lines.Key is not "Drivers")
         {
@@ -286,8 +285,7 @@ internal sealed class SessionText(ICarLibrary cars)
                 case "DriverCarGearNumForward": car = car with { ForwardGears = Math.Max(0, lines.Whole()) }; break;
                 case "DriverSetupName": car = car with { SetupName = Text(lines) }; break;
                 case "DriverSetupIsModified": car = car with { SetupModified = lines.Yes() }; break;
-                // "user" may be his own or a bought one. "invalid" was seen in fixed races.
-                case "DriverSetupLoadTypeName": _origin = Text(lines) switch { "fixed" => SetupOrigin.Series, "iracing" or "baseline" => SetupOrigin.Game, _ => SetupOrigin.Unknown }; break;
+                case "DriverSetupLoadTypeName": loaded = Text(lines); break;
                 case "DriverSetupPassedTech": passed = lines.Whole(); break;
             }
         }
@@ -307,6 +305,8 @@ internal sealed class SessionText(ICarLibrary cars)
         if (!drivers.SequenceEqual(_drivers)) (_drivers, _changed) = (drivers, true);
         _incidents = incidents;
         ReadTyres(part);
+        // "user" may be his own or a bought one, and into one of the game's own he may have typed anything. "invalid" was seen in fixed races.
+        _origin = _rules.FixedSetup || loaded == "fixed" ? SetupOrigin.Series : loaded is "iracing" or "baseline" && !car.SetupModified ? SetupOrigin.Game : SetupOrigin.Unknown;
         var mine = _drivers.ElementAtOrDefault(_player);
         _facts = mine is null ? null : cars.Find(mine.CarPath);
         Keep(ref _car, car with

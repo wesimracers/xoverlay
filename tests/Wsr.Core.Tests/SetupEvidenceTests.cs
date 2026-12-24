@@ -208,6 +208,18 @@ public sealed class SetupEvidenceTests
         Assert.False(Judged(sides).IsProven);
     }
 
+    [Fact]
+    public void Slides_that_were_never_measured_are_unknown_and_not_none()
+    {
+        var run = Drive(new Random(13), "A", new Truth())[0].Run;
+        run = run with { Passes = [.. run.Laps.Select(lap => new CornerPass { Corner = 3, Lap = lap.Number, Time = 9, SlideSeconds = float.NaN })] };
+        Assert.True(double.IsNaN(Judge.MeanOf([run], Wsr.Core.Setup.Measure.SlideSeconds, FeelingPhase.Exit)));
+        // So nobody tells the driver that the numbers see no oversteer.
+        var book = new FeelingBook(new MemoryKnowledge());
+        Assert.Null(book.Check(new FeelingNote(default, 3, FeelingPhase.Exit, Feeling.Oversteer, 2, 3, "loose"), run, [run], count: true).Agrees);
+        Assert.Empty(book.Scores);
+    }
+
     // ---- over a race ----
 
     [Fact]

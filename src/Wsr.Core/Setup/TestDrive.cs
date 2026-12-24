@@ -33,18 +33,22 @@ internal sealed record EitherOr(string Question, string First, FeelingPhase Firs
 }
 
 /// <summary>What a running test shows. The answers belong to the buttons on the wheel.</summary>
+/// <param name="Runs">Who was driven, is driven and will be.</param>
 /// <param name="At">The run that is driven or comes next, from 0.</param>
+/// <param name="Laps">That have counted in it so far.</param>
+/// <param name="Wanted">Laps that must count in every run.</param>
 /// <param name="Loaded">What was asked for is on the car.</param>
 /// <param name="ToDo">What to change in the garage, and whether it has been done.</param>
 /// <param name="Also">What else is different on the car. From then on it belongs to the test.</param>
 /// <param name="Next">What the button for the next step does now, empty when it does nothing that has to be explained.</param>
-/// <param name="LapNote">Why the last lap did not count, empty when it did.</param>
 /// <param name="Found">Only once the driver has said how it felt.</param>
+/// <param name="LapNote">Why the last lap did not count, empty when it did.</param>
+/// <param name="EndsAt">Steady seconds at which his time is over.</param>
 /// <param name="Results">Of the contenders that are finished with.</param>
-internal sealed record TestView(Contender First, IReadOnlyList<PlannedRun> Runs, int At, TestPhase Phase, int Laps, bool Loaded, IReadOnlyList<(SettingChange Change, bool Done)> ToDo, IReadOnlyList<SettingChange> Also, string Question,
-    IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double SecondsLeft, IReadOnlyList<(Contender Who, Evidence Found)> Results)
+internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, int At, TestPhase Phase, int Laps, int Wanted, bool Loaded, IReadOnlyList<(SettingChange Change, bool Done)> ToDo, IReadOnlyList<SettingChange> Also,
+    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
 {
-    public Contender Now => Runs[Math.Min(At, Runs.Count - 1)].Who;
+    public Contender Now => Runs[At];
 }
 
 /// <summary>What a test needs from the lab.</summary>
@@ -54,15 +58,16 @@ internal interface ITestBench
     double Clock { get; }
     /// <summary>Seconds of a normal lap, as far as it is known by now.</summary>
     double LapSeconds { get; }
-    /// <summary>What is on the car, null while nobody knows. For a game that does not show its setups: a stand-in with the name of the one that was asked for.</summary>
-    ShelfSetup? OnCar(Contender asked);
+    /// <summary>The game has shown what is on the car.</summary>
     bool ShowsSetups { get; }
+    /// <summary>What is on the car. As long as the game does not show it: the one that was asked for, because the driver says so.</summary>
+    ShelfSetup OnCar(Contender asked);
     Evidence Compare(ShelfSetup first, ShelfSetup second);
     /// <summary>How bad a complaint is in the runs with a setup, as far as it can be measured. NaN when it cannot.</summary>
     float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup);
     /// <summary>The same change on another setup, null when it is at its end there.</summary>
     Contender? OnTopOf(Contender change, SetupSheet setup);
-    /// <summary>The driver has said something, before any number was shown.</summary>
+    /// <summary>The driver has said something with a button, before any number was shown.</summary>
     void Note(Feeling feeling, FeelingPhase phase);
     /// <summary>The numbers for his answer are there.</summary>
     /// <param name="found">The run he judged against the one before.</param>
@@ -71,26 +76,36 @@ internal interface ITestBench
 
 /// <summary>
 /// Leads through a test evening, from the first run to the last answer. It follows what really happens: a setup that is not
-/// quite the one that was asked for, lost laps, an answer that never comes. Belongs to the worker.
+/// quite the one that was asked for, lost laps, an answer that never comes. After something new the first setup is always
+/// driven again, whatever he presses, unless he keeps the new one or refuses the way back. Belongs to the worker.
 /// </summary>
 internal sealed class TestDrive
 {
     private const int Useless = 3;
+    /// <summary>Seconds. Nobody has read a new question sooner: such a press was meant for the one before, or the button was hit twice.</summary>
+    private const double TooSoon = 1;
     private readonly ITestBench _bench;
     private readonly Feeling _complaint;
     private readonly double _endsAt;
+    private readonly int _wanted;
     /// <summary>What was really on the car when a contender was driven.</summary>
     private readonly Dictionary<Contender, ShelfSetup> _driven = [];
     private readonly List<(Contender Who, Evidence Found)> _results = [];
     private readonly HashSet<Contender> _noHelp = [];
+    /// <summary>Who was driven, the present one last.</summary>
+    private readonly List<Contender> _runs = [];
+    /// <summary>Who still gets a turn. After each of them the first setup is driven again.</summary>
+    private List<Contender> _turns;
+    /// <summary>Something new was driven, and the first setup not since then.</summary>
+    private bool _isAway;
     /// <summary>What was different from the wanted setup when this run began: done things stay on the list with a tick.</summary>
     private IReadOnlyList<SettingChange> _toDo = [];
     private Contender _first;
-    private List<PlannedRun> _runs;
-    private int _at, _laps;
-    /// <summary>He has left the pits since this run was asked for.</summary>
-    private bool _wentOut;
+    private int _laps;
+    /// <summary>He has left the pits since this run was asked for, or has said that the setup is on the car.</summary>
+    private bool _wentOut, _saysLoaded;
     private TestPhase _phase;
+    private double _phaseSince;
     private FeelingPhase _where;
     private Feeling? _answer;
     private Evidence? _found;
@@ -99,31 +114,31 @@ internal sealed class TestDrive
     /// <param name="complaint">What the driver wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</param>
     public TestDrive(ITestBench bench, Route route, int minutes, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
     {
-        (_bench, _first, _runs, _complaint, _where) = (bench, route.First, [.. route.Runs], complaint, where);
+        (_bench, _first, _turns, _wanted, _complaint, _where) = (bench, route.First, [.. route.Turns], route.Laps, complaint, where);
         _endsAt = bench.Clock + (minutes * 60);
-        Begin();
+        Begin(_first);
     }
 
     /// <summary>Three changes against the same complaint, and none took a third of it away: the car is not the cause.</summary>
     public bool StopChanging => _noHelp.Count >= Useless;
 
+    public TestPhase Phase => _phase;
     public bool IsDone => _phase == TestPhase.Done;
 
     /// <summary>What shall be driven now.</summary>
-    public Contender Asked => Now;
+    public Contender Now => _runs[^1];
 
-    private Contender Now => _runs[_at].Who;
+    private Contender? Before => _runs.Count > 1 ? _runs[^2] : null;
     /// <summary>The setup that is on trial: the one driven now, or the one before when this is the way back.</summary>
-    private Contender? OnTrial => Now != _first ? Now : _at > 0 && _runs[_at - 1].Who != _first ? _runs[_at - 1].Who : null;
-    private double SecondsLeft => _endsAt - _bench.Clock;
+    private Contender? OnTrial => Now != _first ? Now : Before != _first ? Before : null;
 
     // ---- what happens ----
 
     /// <summary>Another setup is on the car, or the same one again.</summary>
     public void SetupChanged()
     {
-        if (_phase == TestPhase.Load && IsLoaded()) _phase = TestPhase.Drive;
-        else if (_phase == TestPhase.Drive && _laps == 0 && !IsLoaded()) _phase = TestPhase.Load;
+        if (_phase == TestPhase.Load && IsLoaded()) To(TestPhase.Drive);
+        else if (_phase == TestPhase.Drive && _laps == 0 && !_saysLoaded && !IsLoaded()) To(TestPhase.Load);
     }
 
     /// <summary>A lap was driven to the end.</summary>
@@ -132,43 +147,57 @@ internal sealed class TestDrive
     public void Lap(string why, bool isOut)
     {
         // He has loaded the next setup and driven on without an answer.
-        if (_phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose && _bench.ShowsSetups && _bench.OnCar(Now) is { } other && _driven.TryGetValue(Now, out var last) && other.Print != last.Print)
-            while (_phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose) Press(CommandKind.NextTestStep);
+        while (_phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose && _bench.ShowsSetups && _driven[Now].Print != _bench.OnCar(Now).Print) Answer(CommandKind.NextTestStep);
         if (_phase is not (TestPhase.Load or TestPhase.Drive)) return;
         _wentOut |= isOut;
-        if (_bench.OnCar(Now) is not { } onCar)
+        var onCar = _bench.OnCar(Now);
+        var isOld = Before is { } before && before != Now && _driven.TryGetValue(before, out var last) && last.Print == onCar.Print;
+        // An evening begins with the right setup. Later what he drives is what gets tested, as long as it is another one than before.
+        if (isOld || (_phase == TestPhase.Load && _runs.Count == 1 && _bench.ShowsSetups))
         {
-            _lapNote = "the game has not shown the setup yet";
+            // Rolling out the last run is fine, going out again like that is not.
+            if (_wentOut) _lapNote = isOld ? "still the setup from before" : "another setup is on the car";
             return;
         }
-        if (_phase == TestPhase.Load)
-        {
-            var before = _at > 0 ? _driven.GetValueOrDefault(_runs[_at - 1].Who) : null;
-            if (_bench.ShowsSetups && (before is null || onCar.Print == before.Print))
-            {
-                // Rolling out the last run is fine, going out again like that is not.
-                if (_wentOut) _lapNote = _at == 0 ? "another setup is on the car" : "still the setup from before";
-                return;
-            }
-            // Not exactly what was asked for, but it is what he drives: that is what gets tested.
-            _phase = TestPhase.Drive;
-        }
+        if (_phase == TestPhase.Load) To(TestPhase.Drive);
+        // He has turned something in the middle of the run: that is another setup, and it needs laps of its own.
+        if (_laps > 0 && _driven[Now].Print != onCar.Print) _laps = 0;
         _driven[Now] = onCar;
         _lapNote = why;
-        if (why.Length == 0 && ++_laps >= _runs[_at].Laps) EndRun();
+        if (why.Length == 0 && ++_laps >= _wanted) EndRun();
     }
 
-    /// <summary>True when the test has taken care of it.</summary>
-    public bool Press(CommandKind command)
+    /// <summary>A button on the wheel or on the page. True when the test has taken care of it.</summary>
+    public bool Press(CommandKind command) => _bench.Clock - _phaseSince < TooSoon || Answer(command);
+
+    /// <summary>He has said how it feels, in his own words. That answers an open question, but it never decides what happens next.</summary>
+    public void Say(Feeling feeling, FeelingPhase phase)
+    {
+        if (_phase == TestPhase.AskWhere && phase != FeelingPhase.Everywhere)
+        {
+            _where = phase;
+            Show();
+        }
+        else if (feeling is Feeling.Better or Feeling.Same or Feeling.Worse && OnTrial is not null && (_phase == TestPhase.Ask || (_phase == TestPhase.Drive && _laps > 0)))
+        {
+            _answer = feeling;
+            if (_phase == TestPhase.Ask) AskOrShow();
+        }
+    }
+
+    private bool Answer(CommandKind command)
     {
         var isAnswer = command is CommandKind.BetterThanBefore or CommandKind.SameAsBefore or CommandKind.WorseThanBefore;
         if (!isAnswer && command != CommandKind.NextTestStep) return false;
         switch (_phase)
         {
-            case TestPhase.Load when !isAnswer: _phase = TestPhase.Drive; break;
-            case TestPhase.Drive when isAnswer && OnTrial is not null: Hear(command); break;
+            case TestPhase.Load when !isAnswer:
+                _saysLoaded = true;
+                To(TestPhase.Drive);
+                break;
+            case TestPhase.Drive when isAnswer && _laps > 0 && OnTrial is not null: Hear(command); break;
             case TestPhase.Drive when !isAnswer && _laps > 0: EndRun(); break;
-            case TestPhase.Drive when !isAnswer && _at > 0: Skip(); break;
+            case TestPhase.Drive when !isAnswer && _runs.Count > 1: Skip(); break;
             case TestPhase.Ask:
                 if (isAnswer) Hear(command);
                 AskOrShow();
@@ -183,14 +212,7 @@ internal sealed class TestDrive
         return true;
     }
 
-    /// <summary>He does not want to drive this one, now or later. Nothing new was driven, so there is no way back either.</summary>
-    private void Skip()
-    {
-        var runs = Now == _first ? _runs : Without(Now);
-        if (Now != _first && _at + 1 < runs.Count && runs[_at + 1].Who == _first) runs.RemoveAt(_at + 1);
-        runs.RemoveAt(_at--);
-        GoOn(runs);
-    }
+    private void To(TestPhase phase) => (_phase, _phaseSince) = (phase, _bench.Clock);
 
     private void Hear(CommandKind command)
     {
@@ -208,26 +230,27 @@ internal sealed class TestDrive
     /// <summary>The laps are driven. After the first run there is nothing to compare with yet.</summary>
     private void EndRun()
     {
-        if (OnTrial is null) GoOn(_runs);
-        else if (_answer is null) _phase = TestPhase.Ask;
+        _isAway = Now != _first;
+        if (OnTrial is null) GoOn();
+        else if (_answer is null) To(TestPhase.Ask);
         else AskOrShow();
     }
 
     private void AskOrShow()
     {
-        if (Now != _first && EitherOr.For(_complaint, _where) is not null) _phase = TestPhase.AskWhere;
+        if (Now != _first && EitherOr.For(_complaint, _where) is not null) To(TestPhase.AskWhere);
         else Show();
     }
 
     private void Show()
     {
         var trial = OnTrial!;
-        _found = _driven.TryGetValue(_first, out var first) && _driven.TryGetValue(trial, out var second) ? _bench.Compare(first, second) : Evidence.Nothing(Measure.LapTime);
+        _found = _driven.TryGetValue(_first, out var first) ? _bench.Compare(first, _driven[trial]) : Evidence.Nothing(Measure.LapTime);
         _results.RemoveAll(result => result.Who == trial);
         _results.Add((trial, _found));
         if (_answer is { } answer) _bench.Check(answer, _where, Now == trial ? _found : _found with { Gain = -_found.Gain });
         if (Now == trial && first is not null) SeeWhetherItHelped(trial, first);
-        _phase = TestPhase.Choose;
+        To(TestPhase.Choose);
     }
 
     private void SeeWhetherItHelped(Contender trial, ShelfSetup first)
@@ -251,73 +274,76 @@ internal sealed class TestDrive
             {
                 Verdict.ProvenBetter => keep,
                 Verdict.ProvenWorse or Verdict.NoRealDifference => back,
-                _ when _at + 1 < _runs.Count && _runs[_at + 1].Who == OnTrial => repeat,
+                _ when HasNextTurn(OnTrial) => repeat,
                 Verdict.LikelyBetter or Verdict.LeaningBetter => keep,
                 _ => back,
             };
         }
     }
 
+    private bool HasNextTurn(Contender? who) => _turns.Count > 0 && _turns[0] == who;
+
     private void Choose(CommandKind choice)
     {
         var trial = OnTrial!;
-        if (choice == CommandKind.BetterThanBefore) GoOn(BuildOn(trial));
-        else if (choice == CommandKind.SameAsBefore)
+        if (choice == CommandKind.SameAsBefore)
         {
-            var isNext = _at + 1 < _runs.Count && _runs[_at + 1].Who == trial;
-            var laps = _runs[_at].Laps;
-            GoOn(isNext ? _runs : [.. _runs.Take(_at + 1), new PlannedRun(trial, laps), .. Now == _first ? new[] { new PlannedRun(_first, laps) } : [], .. _runs.Skip(_at + 1)]);
+            // From the way back it may have been its turn anyway.
+            if (Now == _first && HasNextTurn(trial)) _turns.RemoveAt(0);
+            Begin(trial);
+            return;
         }
-        // From something new the way back is always driven; from the way back this one is finished with.
-        else GoOn(Now == _first ? Without(trial) : _runs);
+        if (choice == CommandKind.BetterThanBefore) BuildOn(trial);
+        // From something new the way back comes first; from the way back this one is finished with.
+        else if (Now == _first) _turns.RemoveAll(who => who == trial);
+        GoOn();
     }
 
-    /// <summary>What comes later, without this contender and its ways back.</summary>
-    private List<PlannedRun> Without(Contender? who)
+    /// <summary>This one is what everything is compared with from now on, and the changes that are still to come are made on top of it.</summary>
+    private void BuildOn(Contender better)
     {
-        var ahead = _runs.Skip(_at + 1).ToList();
-        for (var i = ahead.Count - 1; i >= 0; i--)
-        {
-            if (ahead[i].Who != who) continue;
-            ahead.RemoveAt(i);
-            if (i < ahead.Count) ahead.RemoveAt(i);
-        }
-        return [.. _runs.Take(_at + 1), .. ahead];
-    }
-
-    /// <summary>The contender is what everything is compared with from now on, and the changes that are still to come are made on top of it.</summary>
-    private List<PlannedRun> BuildOn(Contender better)
-    {
-        var (old, setup) = (_first, _driven[better]);
-        var ahead = Without(better).Skip(_at + 1).SkipWhile(run => Now != old && run.Who == old).ToList();
+        var setup = _driven[better];
         // He may not have saved the change under a name of its own.
-        var name = better.Changes.Count == 0 ? better.Name : _driven.TryGetValue(old, out var was) && was.Name == setup.Name ? $"{old.Name}, {SettingNames.InSentence(better.Name).Replace(":", "", StringComparison.Ordinal)}" : setup.Name;
+        var name = better.Changes.Count == 0 ? better.Name : _driven.TryGetValue(_first, out var was) && was.Name == setup.Name ? $"{_first.Name}, {SettingNames.InSentence(better.Name).Replace(":", "", StringComparison.Ordinal)}" : setup.Name;
         _first = new Contender(name, setup.Sheet, [], better.Feel);
         _driven[_first] = setup;
-        var changed = ahead.Select(run => run.Who).Where(who => who != old).Distinct().ToDictionary(who => who, who => who.SettingId.Length > 0 ? _bench.OnTopOf(who, setup.Sheet) : who);
-        // It is on the car already unless this was the way back: then the next change is made on it at once.
-        var next = ahead.Where(run => run.Who == old || changed[run.Who] is not null).Select(run => run with { Who = run.Who == old ? _first : changed[run.Who]! }).ToList();
-        return [.. _runs.Take(_at + 1), .. next];
+        _isAway = false;
+        var onTop = _turns.Distinct().ToDictionary(who => who, who => who.SettingId.Length > 0 ? _bench.OnTopOf(who, setup.Sheet) : who);
+        _turns = [.. _turns.Where(who => who != better).Select(who => onTop[who]).OfType<Contender>()];
     }
 
-    private void GoOn(List<PlannedRun> runs)
+    /// <summary>He does not want to drive this one, now or later.</summary>
+    private void Skip()
     {
-        var ahead = StopChanging ? runs.Skip(_at + 1).Where(run => run.Who == _first).Take(Now == _first ? 0 : 1).ToList() : [.. TestPlanner.Shorten([.. runs.Skip(_at + 1)], _first, SecondsLeft, _bench.LapSeconds)];
-        _runs = [.. runs.Take(_at + 1), .. ahead];
-        (_laps, _answer, _found, _lapNote) = (0, null, null, "");
-        if (ahead.Count == 0) _phase = TestPhase.Done;
-        else
+        if (Now == _first) _isAway = false;
+        else _turns.RemoveAll(who => who == Now);
+        _runs.RemoveAt(_runs.Count - 1);
+        GoOn();
+    }
+
+    /// <summary>On to the next run: back to the first setup when something new was driven, else whoever has the next turn.</summary>
+    private void GoOn()
+    {
+        if (StopChanging) _turns.Clear();
+        // What there is no time for goes, the last ones first. One comparison is always begun: without it the evening would have been for nothing.
+        var (back, least) = (_isAway ? 1 : 0, _isAway || _results.Count > 0 ? 0 : 1);
+        while (_turns.Count > least && (back + (2 * _turns.Count)) * TestPlanner.RunSeconds(_bench.LapSeconds, _wanted) > _endsAt - _bench.Clock) _turns.RemoveAt(_turns.Count - 1);
+        if (_isAway) Begin(_first);
+        else if (_turns.Count > 0)
         {
-            _at++;
-            Begin();
+            var next = _turns[0];
+            _turns.RemoveAt(0);
+            Begin(next);
         }
+        else To(TestPhase.Done);
     }
 
-    private void Begin()
+    private void Begin(Contender who)
     {
-        _wentOut = false;
-        _toDo = _bench.ShowsSetups && _bench.OnCar(Now) is { } onCar ? Wanted(onCar.Sheet) : Route.ToDo(Now, _at == 0 ? null : _runs[_at - 1].Who, _first);
-        _phase = IsLoaded() ? TestPhase.Drive : TestPhase.Load;
+        _runs.Add(who);
+        (_laps, _answer, _found, _lapNote, _wentOut, _saysLoaded) = (0, null, null, "", false, false);
+        _toDo = _bench.ShowsSetups ? Wanted(_bench.OnCar(who).Sheet) : Route.ToDo(who, Before, _first);
+        To(IsLoaded() ? TestPhase.Drive : TestPhase.Load);
     }
 
     // ---- what is on the car ----
@@ -341,22 +367,21 @@ internal sealed class TestDrive
 
     private static bool IsExact(SettingChange change) => change.Until.Height.Length == 0 && !char.IsAsciiLetterLower(change.To.FirstOrDefault());
 
+    /// <summary>A complete setup, and one that was driven before, must be on the car as it is. A new change only has to be made.</summary>
     private bool IsLoaded()
     {
-        if (!_bench.ShowsSetups || _bench.OnCar(Now) is not { } onCar) return false;
-        // A setup that was loaded from its file again has the fuel of the file again.
-        return _driven.TryGetValue(Now, out var known) ? known.Print == onCar.Print && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
+        if (!_bench.ShowsSetups) return false;
+        var onCar = _bench.OnCar(Now).Sheet;
+        return Now.Changes.Count == 0 || _driven.ContainsKey(Now) ? SetupShelf.Alike(onCar, SheetOf(Now)) == 1 && _toDo.Where(change => change.SettingId == SetupDifference.Fuel).All(change => IsMade(change, onCar)) : _toDo.All(change => IsMade(change, onCar));
     }
 
     /// <summary>The change was made: exactly, or in any way where no exact number could be asked for.</summary>
-    private bool IsMade(SettingChange change, ShelfSetup onCar)
+    private bool IsMade(SettingChange change, SetupSheet onCar)
     {
-        var now = LineOf(onCar.Sheet);
-        if (change.SettingId == SetupDifference.Fuel) return !(MathF.Abs(SetupReader.FuelOf(SetupReader.Read(onCar.Sheet)) - SetupReader.FuelOf(SetupReader.Read(SheetOf(_first)))) > 2);
-        if (change.Until is { Height.Length: > 0 } until) return SetupReader.Read(onCar.Sheet).FirstOrDefault(line => line.Meaning.Id == until.Height) is { } height && MathF.Abs(height.Number - until.Number) <= 0.3f * SetupReader.PerMillimetre(height.Unit);
-        return IsExact(change) ? SetupReader.Same(LineOf(SheetOf(Now)), now, sameFuel: false) : now is not null && now.Text != change.From;
-
-        SetupLine? LineOf(SetupSheet sheet) => SetupReader.Read(sheet).FirstOrDefault(line => line.Path == change.Path);
+        var now = SetupReader.Read(onCar);
+        if (change.SettingId == SetupDifference.Fuel) return Route.SameFuel(onCar, SheetOf(_first)) is null;
+        if (change.Until is { Height.Length: > 0 } until) return now.All.FirstOrDefault(line => line.Meaning.Id == until.Height) is { } height && MathF.Abs(height.Number - until.Number) <= 0.3f * SetupReader.PerMillimetre(height.Unit);
+        return IsExact(change) ? SetupReader.Same(SetupReader.Read(SheetOf(Now))[change.Path], now[change.Path], sameFuel: false) : now[change.Path] is { } line && line.Text != change.From;
     }
 
     public TestView View()
@@ -376,11 +401,12 @@ internal sealed class TestDrive
         {
             TestPhase.Load => "It is on the car",
             TestPhase.Drive when _laps > 0 => "Enough laps",
-            TestPhase.Drive when _at > 0 => "Leave this one out",
+            TestPhase.Drive when _runs.Count > 1 => "Leave this one out",
             TestPhase.Ask or TestPhase.AskWhere => "I cannot tell",
             _ => "",
         };
-        return new TestView(_first, _runs, _at, _phase, _laps, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar)))] : [], also, question, answers, next, _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging,
-            SecondsLeft, _phase is TestPhase.Ask or TestPhase.AskWhere ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results]);
+        IReadOnlyList<Contender> runs = IsDone ? [.. _runs] : [.. _runs, .. Now != _first ? new[] { _first } : [], .. Route.ThereAndBack(_turns, _first)];
+        return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
+            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results]);
     }
 }

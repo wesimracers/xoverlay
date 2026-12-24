@@ -12,7 +12,7 @@ namespace Wsr.Core.Setup;
 internal sealed class RunBook
 {
     /// <summary>The store does not read files above a megabyte. Lap times are kept much longer than corners. Some drivers turn a knob on every other lap, so runs can be short.</summary>
-    private const int MostRuns = 200, MostLaps = 800, MostPasses = 6000;
+    private const int MostRuns = 200, MostLaps = 800, MostPasses = 6000, MostNotes = 1000;
     /// <summary>Share of the lap within which two corners are the same one: the slowest point is not in the same place on every evening.</summary>
     private const float SamePlace = 0.015f;
     private readonly IKnowledge _knowledge;
@@ -38,6 +38,7 @@ internal sealed class RunBook
         List<TestRun> runs = [.. Runs.Where(known => known.At != run.At).Append(run).OrderBy(known => known.At)];
         while (runs.Count > MostRuns || (runs.Count > 1 && runs.Sum(known => known.Laps.Count) > MostLaps)) runs.RemoveAt(0);
         for (var i = 0; i < runs.Count - 1 && runs.Sum(known => known.Passes.Count) > MostPasses; i++) runs[i] = runs[i] with { Passes = [] };
+        for (var i = 0; i < runs.Count - 1 && runs.Sum(known => known.Feelings.Count) > MostNotes; i++) runs[i] = runs[i] with { Feelings = [] };
         Runs = runs;
     }
 
@@ -96,13 +97,24 @@ internal sealed class RunBook
     /// <summary>A normal clean lap in seconds, NaN when there is none.</summary>
     public double UsualLap => Judge.MiddleOf(Runs.SelectMany(Judge.Counted).Select(lap => (double)lap.Time));
 
-    /// <summary>The second setup against the first.</summary>
-    public Evidence Compare(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf, Measure about = Measure.LapTime, FeelingPhase phase = FeelingPhase.Everywhere) =>
-        Judge.Compare(SidesOf(first, second, shelf), about, about == Measure.LapTime ? SetupDifference.ExpectedGain(SetupDifference.Between(first.Sheet, second.Sheet, null)) : Scale.Of(about).Noise * 2, about == Measure.LapTime ? Noise : double.NaN, phase,
-            shelf.Select(setup => Judge.SeasonOf(setup.Build)).DefaultIfEmpty().Max());
+    /// <summary>How much faster the second setup is than the first.</summary>
+    public Evidence Compare(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf) => TimeOf(SidesOf(first, second, shelf), first, second, shelf);
 
-    /// <summary>Both over a race distance.</summary>
-    public (RaceLap First, RaceLap Second) RaceLaps(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf, Evidence time) => RaceWorth.Of(SidesOf(first, second, shelf), time);
+    /// <summary>Everything the runs say about the second setup against the first.</summary>
+    public SetupResult ResultOf(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf)
+    {
+        var sides = SidesOf(first, second, shelf);
+        var time = TimeOf(sides, first, second, shelf);
+        var (other, race) = RaceWorth.Of(sides, time);
+        return new SetupResult(second, time, race, other, About(Measure.Balance), About(Measure.SlideSeconds));
+
+        Evidence About(Measure about) => Judge.Compare(sides, about, Scale.Of(about).Noise * 2, season: SeasonOf(shelf));
+    }
+
+    private Evidence TimeOf(IReadOnlyList<RunSide> sides, ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf) =>
+        Judge.Compare(sides, Measure.LapTime, SetupDifference.ExpectedGain(SetupDifference.Between(first.Sheet, second.Sheet, null)), Noise, season: SeasonOf(shelf));
+
+    private static int SeasonOf(IReadOnlyList<ShelfSetup> shelf) => shelf.Select(setup => Judge.SeasonOf(setup.Build)).DefaultIfEmpty().Max();
 
     /// <summary>
     /// The runs that say something about this pair. Not only those with exactly these two setups: when the same change was
@@ -110,24 +122,17 @@ internal sealed class RunBook
     /// </summary>
     private List<RunSide> SidesOf(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf)
     {
-        var lines = shelf.Append(first).Append(second).DistinctBy(setup => setup.Print).ToDictionary(setup => setup.Print, setup => SetupReader.Read(setup.Sheet).ToDictionary(line => line.Path));
-        var (one, two) = (lines[first.Print], lines[second.Print]);
-        var changed = one.Keys.Union(two.Keys).Where(path => !Same(one, two, path)).ToList();
-        var sides = new List<RunSide>();
-        foreach (var run in Runs)
+        var (one, two) = (SetupReader.Read(first.Sheet), SetupReader.Read(second.Sheet));
+        HashSet<string> changed = [.. SetupReader.Apart(one, two).Paths];
+        var places = new Dictionary<long, (bool Other, string Besides)>();
+        foreach (var setup in shelf.Append(first).Append(second).DistinctBy(setup => setup.Print))
         {
-            if (!lines.TryGetValue(run.Print, out var here)) continue;
-            var (isFirst, isSecond) = (changed.TrueForAll(path => Same(here, one, path)), changed.TrueForAll(path => Same(here, two, path)));
-            if (isFirst == isSecond) continue;
-            var rest = one.Keys.Union(here.Keys).Except(changed).Where(path => !Same(here, one, path)).Order(StringComparer.Ordinal).Select(path => $"{path}={here.GetValueOrDefault(path)?.Text}");
-            sides.Add(new RunSide(run, isSecond, string.Join(';', rest)));
+            var here = SetupReader.Read(setup.Sheet);
+            var apart = SetupReader.Apart(one, here).Paths;
+            var (isFirst, isSecond) = (!apart.Any(changed.Contains), !SetupReader.Apart(two, here).Paths.Any(changed.Contains));
+            if (isFirst != isSecond) places[setup.Print] = (isSecond, string.Join(';', apart.Where(path => !changed.Contains(path)).Order(StringComparer.Ordinal).Select(path => $"{path}={here[path]?.Text}")));
         }
-        return sides;
-
-        static bool Same(Dictionary<string, SetupLine> a, Dictionary<string, SetupLine> b, string path) =>
-            !(IsPart(a, path) || IsPart(b, path)) || SetupReader.Same(a.GetValueOrDefault(path), b.GetValueOrDefault(path), SetupReader.SameFuel(a.Values, b.Values));
-
-        static bool IsPart(Dictionary<string, SetupLine> lines, string path) => lines.TryGetValue(path, out var line) && SetupReader.IsPart(line);
+        return [.. Runs.Where(run => places.ContainsKey(run.Print)).Select(run => new RunSide(run, places[run.Print].Other, places[run.Print].Besides))];
     }
 }
 
@@ -145,12 +150,13 @@ internal sealed record RunsDocument : KnowledgeDocument
 /// <param name="Passes">Ten numbers for every pass, see <see cref="Of"/>.</param>
 internal sealed record StoredRun(string Setup, long Print, long Session, DateTimeOffset At, string GameBuild, IReadOnlyList<float> Controls, IReadOnlyList<LapRecord> Laps, IReadOnlyList<float> Passes, IReadOnlyList<FeelingNote> Feelings)
 {
-    private const int Size = 10;
+    private const int Size = 10, LongestNote = 200;
 
     public static StoredRun Of(TestRun run) => new(run.Setup, run.Print, run.Session, run.At, run.GameBuild,
         [.. run.Controls.SelectMany((value, i) => float.IsNaN(value) ? [] : new[] { i, Short(value) })],
         [.. run.Laps.Select(lap => lap with { Time = Short(lap.Time), EndedAt = Math.Round(lap.EndedAt, 1), FuelUsed = Short(lap.FuelUsed), FuelLeft = Short(lap.FuelLeft), EnergyUsed = Short(lap.EnergyUsed), TrackTemp = Short(lap.TrackTemp), TrafficCost = Short(lap.TrafficCost) })],
-        [.. run.Passes.SelectMany(pass => new[] { pass.Corner, pass.Lap, pass.Time, pass.BalanceEntry, pass.BalanceMiddle, pass.BalanceExit, pass.SlideSeconds, pass.BrakePoint, pass.Gear, pass.Traffic ? 1 : 0 }).Select(Short)], run.Feelings);
+        [.. run.Passes.SelectMany(pass => new[] { pass.Corner, pass.Lap, pass.Time, pass.BalanceEntry, pass.BalanceMiddle, pass.BalanceExit, pass.SlideSeconds, pass.BrakePoint, pass.Gear, pass.Traffic ? 1 : 0 }).Select(Short)],
+        [.. run.Feelings.Select(note => note.Words.Length > LongestNote ? note with { Words = note.Words[..LongestNote] } : note)]);
 
     public TestRun Open()
     {

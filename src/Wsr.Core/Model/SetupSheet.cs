@@ -4,17 +4,18 @@ using Wsr.Core.Setup;
 namespace Wsr.Core.Model;
 
 /// <summary>
-/// A car setup as a flat list of "Section/Item" to text with units. Its values can be read inside Wsr.Core only: the engineer
-/// lives in another project and gets setups through <see cref="ISetupShelf"/>, which knows what may leave this PC.
+/// A car setup as a flat list of "Section/Item" to text with units. Its name and values can be read inside Wsr.Core only: the
+/// engineer lives in another project and gets setups through <see cref="ISetupShelf"/>, which knows what may leave this PC.
 /// </summary>
 public sealed record SetupSheet
 {
     public SetupSheet(string carPath, string name, int updateCount, IReadOnlyDictionary<string, string> values) => (CarPath, Name, UpdateCount, Values) = (carPath, name, updateCount, values);
 
     public string CarPath { get; init; }
-    public string Name { get; init; }
+    [JsonInclude]
+    internal string Name { get; init; }
     public int UpdateCount { get; init; }
-    /// <summary>What the game itself says: fixed by the series, or delivered with the game. Unknown when it says nothing; the driver's own word is on the shelf.</summary>
+    /// <summary>What the game itself says: the setup of a fixed session, or one delivered with the game that nobody has changed. Unknown when it says nothing; the driver's own word is on the shelf.</summary>
     public SetupOrigin Origin { get; init; }
 
     [JsonInclude]

@@ -11,9 +11,9 @@ public sealed class SetupShelfTests
     private readonly MemoryKnowledge _knowledge = new();
     private readonly SetupShelf _shelf;
 
-    public SetupShelfTests() => _shelf = new SetupShelf(_knowledge);
+    public SetupShelfTests() => _shelf = new SetupShelf(_knowledge, new StageCars(SetupStage.Facts));
 
-    private ShelfSetup Take(SetupSheet sheet, ShelfSetup? before = null, bool isFixed = false, int minute = 0) => _shelf.Take(Sim.IRacing, sheet, before, isFixed, "2026.12.16.02", Now.AddMinutes(minute))!;
+    private ShelfSetup Take(SetupSheet sheet, ShelfSetup? before = null, int minute = 0) => _shelf.Take(Sim.IRacing, sheet, before, "2026.12.16.02", Now.AddMinutes(minute))!;
 
     private SetupOrigin OriginOf(SetupSheet sheet) => ((ISetupShelf)_shelf).OriginOf(sheet);
 
@@ -31,7 +31,7 @@ public sealed class SetupShelfTests
     [Fact]
     public void In_a_fixed_session_the_setup_is_that_of_the_series_also_when_it_is_loaded_later()
     {
-        Take(SetupStage.Gt3("fixed"), isFixed: true);
+        Take(SetupStage.Gt3("fixed") with { Origin = SetupOrigin.Series });
         Assert.Equal(SetupOrigin.Series, OriginOf(SetupStage.Gt3("my copy of it")));
     }
 
@@ -101,6 +101,28 @@ public sealed class SetupShelfTests
     }
 
     [Fact]
+    public void Two_setups_without_a_name_have_nothing_to_do_with_each_other()
+    {
+        // LMU does not say which file is on the car, and a file that was deleted has no name any more.
+        var own = Take(SetupStage.Lmu(""));
+        _shelf.Tell(Sim.IRacing, "demolmu", own.Print, SetupOrigin.Own);
+        var other = Take(SetupStage.Lmu("", 2, ("REARWING/RW", "7.9 deg", 19), ("SUSPENSION/FrontAntiSway", "P5", 5), ("DRIVELINE/DiffPreload", "80 Nm", 16)), before: own with { Laps = 3 }, minute: 1);
+        Assert.InRange(SetupShelf.Alike(own.Sheet, other.Sheet), 0.8f, 0.9f);
+        Assert.Equal(SetupOrigin.Unknown, OriginOf(other.Sheet));
+        Assert.True(_shelf.ForAi(other.Sheet).IsRestricted);
+    }
+
+    [Fact]
+    public void The_content_from_before_is_not_the_games_own_because_the_name_is_already_the_next_ones()
+    {
+        var shop = Take(SetupStage.Gt3("shop"));
+        // The driver loads the game's own setup, and its name is there a moment before its values.
+        Take(SetupStage.Gt3("baseline") with { Origin = SetupOrigin.Game }, before: shop, minute: 1);
+        Assert.Equal(SetupOrigin.Unknown, OriginOf(shop.Sheet));
+        Assert.Equal(SetupOrigin.Game, OriginOf(Take(SetupStage.Gt3("baseline", 2, ("Chassis/Rear/ArbBlades", "1")) with { Origin = SetupOrigin.Game }, before: shop, minute: 2).Sheet));
+    }
+
+    [Fact]
     public void When_the_driver_marks_a_setup_everything_made_from_it_follows()
     {
         var first = Take(SetupStage.Gt3("race"));
@@ -133,7 +155,7 @@ public sealed class SetupShelfTests
         _shelf.Tell(Sim.IRacing, "demogt3", bought.Print, SetupOrigin.Bought);
         _shelf.AddLaps(Sim.IRacing, "demogt3", bought.Print, 12);
         for (var i = 0; i < 80; i++) Take(SetupStage.Gt3("tinkering", i, ("Chassis/LeftFront/SpringRate", $"{100 + i} N/mm")), minute: i + 1);
-        var again = new SetupShelf(_knowledge).Of(Sim.IRacing, "demogt3");
+        var again = new SetupShelf(_knowledge, NoCars.Instance).Of(Sim.IRacing, "demogt3");
         Assert.Equal(40, again.Count);
         Assert.Equal("Chassis/LeftFront/SpringRate=179 N/mm", $"Chassis/LeftFront/SpringRate={again[0].Sheet.Values["Chassis/LeftFront/SpringRate"]}");
         // The driven one is kept although it is the oldest, with its laps and its origin.
@@ -215,14 +237,24 @@ public sealed class SetupShelfTests
         Assert.Equal("138 kPa", Assert.Single(SetupDifference.Between(one.Sheet, two.Sheet, null)).From);
     }
 
+    [Fact]
+    public void An_open_difference_says_which_way_it_goes_on_this_car()
+    {
+        // On this car a lower number is a stiffer front bar. Without that an AI would guess, and guess wrong.
+        var one = Take(SetupStage.Gt3("baseline") with { Origin = SetupOrigin.Game });
+        var two = Take(SetupStage.Gt3("mine", 1, ("Chassis/FrontBrakes/ArbBlades", "2"), ("Chassis/Rear/RearWingAngle", "8 degrees"), ("TiresAero/AeroBalanceCalc/RearWingAngle", "8 degrees")), minute: 1);
+        _shelf.Tell(Sim.IRacing, "demogt3", two.Print, SetupOrigin.Own);
+        Assert.Equal(["Rear wing: 1 step more wing", "Front anti-roll bar: 2 steps stiffer"], _shelf.ChangesForAi(one.Sheet, two.Sheet)!.Select(change => $"{change.Name}: {change.Words}"));
+    }
+
     /// <summary>The engineer is another project and sees public members only. None of them may give out a sheet with its values, or a difference that was not checked.</summary>
     [Fact]
     public void Other_projects_find_no_way_to_the_values()
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        Assert.DoesNotContain(typeof(SetupSheet).GetProperties(BindingFlags.Public | BindingFlags.Instance), property => property.Name is "Values" or "Positions");
+        Assert.DoesNotContain(typeof(SetupSheet).GetProperties(BindingFlags.Public | BindingFlags.Instance), property => property.Name is "Values" or "Positions" or "Name");
         Assert.DoesNotContain(typeof(SetupSheet).GetMethods(BindingFlags.Public | BindingFlags.Instance), method => method.Name == "Deconstruct");
-        Assert.DoesNotContain(Secret, SetupStage.Gt3(changes: ("Chassis/Rear/ArbBlades", Secret)).ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, SetupStage.Gt3($"{Secret} shop", 1, ("Chassis/Rear/ArbBlades", Secret)).ToString(), StringComparison.Ordinal);
 
         // Differences come out in four places, all of them behind the shelf: ChangesForAi, ResultForAi, TestForAi and PlanForAi.
         var ways = typeof(SetupSheet).Assembly.GetExportedTypes().SelectMany(type => type.GetMembers(all).Where(IsPublic).Where(member => Shows(member, typeof(SettingChange)) || Shows(member, typeof(TestStep)) || Shows(member, typeof(TestPlan)) || Shows(member, typeof(SettingForAi)))
@@ -249,7 +281,7 @@ public sealed class SetupShelfTests
     public void An_update_that_changes_the_garage_is_noticed()
     {
         var old = SetupStage.Gt3("race");
-        _shelf.Take(Sim.IRacing, old, null, isFixed: false, "2026.09.08.02", Now.AddDays(-60));
+        _shelf.Take(Sim.IRacing, old, null, "2026.09.08.02", Now.AddDays(-60));
         var values = new Dictionary<string, string>(old.Values) { ["Chassis/Front/HeaveSpring"] = "120 N/mm" };
         values.Remove("Dampers/RearDampers/LowSpeedReboundDamping");
         var now = Take(new SetupSheet("demogt3", "race", 1, values));
@@ -258,5 +290,24 @@ public sealed class SetupShelfTests
         Assert.Equal(["Rear slow rebound"], gone);
         // A patch in the middle of a season changes nothing.
         Assert.Empty(SetupShelf.GarageNews([now with { Build = "2027.01.12.01" }, now], now with { Build = "2027.01.12.01" }).New);
+        // With the next setup of the new season it is no news any more.
+        var next = Take(new SetupSheet("demogt3", "race 2", 1, new Dictionary<string, string>(values) { ["Chassis/Rear/ArbBlades"] = "1" }), minute: 1);
+        Assert.Empty(SetupShelf.GarageNews(_shelf.Of(Sim.IRacing, "demogt3"), next).New);
+    }
+
+    [Fact]
+    public void In_LMU_a_setting_at_its_lowest_position_is_not_taken_for_a_missing_one()
+    {
+        _shelf.Take(Sim.LeMansUltimate, SetupStage.Lmu("race", 1, ("SUSPENSION/RearAntiSway", "Detached", 0)), null, "1.4.2", Now.AddDays(-30));
+        var now = _shelf.Take(Sim.LeMansUltimate, SetupStage.Lmu("race"), null, "1.5.0.2", Now)!;
+        var (more, gone) = SetupShelf.GarageNews(_shelf.Of(Sim.LeMansUltimate, "demolmu"), now);
+        Assert.Empty(more.Concat(gone));
+    }
+
+    [Fact]
+    public void Heights_that_move_with_the_fuel_teach_no_step()
+    {
+        foreach (var (height, i) in ((string, int)[])[("50.0 mm", 0), ("50.7 mm", 1), ("52.0 mm", 2), ("53.3 mm", 3), ("49.5 mm", 4)]) Take(SetupStage.Gt3("race", i, ("Chassis/LeftFront/RideHeight", height), ("Chassis/RightFront/RideHeight", height)), minute: i);
+        Assert.DoesNotContain("front-ride-height", SetupShelf.LearnedSteps(_shelf.Of(Sim.IRacing, "demogt3")).Keys);
     }
 }

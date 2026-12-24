@@ -2,19 +2,28 @@ using Wsr.Core.Model;
 
 namespace Wsr.Core.Setup;
 
-/// <param name="Laps">That must count.</param>
-internal readonly record struct PlannedRun(Contender Who, int Laps);
-
-/// <summary>A test evening: who is driven when.</summary>
+/// <summary>A test evening: the first setup, then one of the others and the first again, and so on.</summary>
 /// <param name="First">What everything is compared with.</param>
+/// <param name="Turns">The others in their order, everyone as often as it gets a turn. After every turn comes the way back.</param>
+/// <param name="Laps">That must count, in every run.</param>
 /// <param name="SmallestGain">Seconds per lap that this evening alone can prove in four of five cases, NaN when it can prove nothing.</param>
 /// <param name="SmallestHint">Seconds per lap for which it points the right way in four of five cases.</param>
 /// <param name="Minutes">What it takes, garage included.</param>
-internal sealed record Route(Contender First, IReadOnlyList<PlannedRun> Runs, float SmallestGain, float SmallestHint, int Minutes)
+internal sealed record Route(Contender First, IReadOnlyList<Contender> Turns, int Laps, float SmallestGain, float SmallestHint, int Minutes)
 {
-    public IEnumerable<Contender> Others => Runs.Select(run => run.Who).Where(who => who != First).Distinct();
+    /// <summary>Who is driven when.</summary>
+    public IReadOnlyList<Contender> Runs => [First, .. ThereAndBack(Turns, First)];
 
-    public TestPlan Plan => new([.. Runs.Select((run, i) => new TestStep(i + 1, run.Who.Name, run.Laps, ToDo(run.Who, i == 0 ? null : Runs[i - 1].Who, First), run.Who.Feel))], SmallestGain, Minutes);
+    public TestPlan Plan
+    {
+        get
+        {
+            var runs = Runs;
+            return new TestPlan([.. runs.Select((who, i) => new TestStep(i + 1, who.Name, Laps, ToDo(who, i == 0 ? null : runs[i - 1], First), who.Feel))], SmallestGain, Minutes);
+        }
+    }
+
+    public static IEnumerable<Contender> ThereAndBack(IEnumerable<Contender> turns, Contender first) => turns.SelectMany(who => new[] { who, first });
 
     /// <summary>What to do in the garage before this contender drives. A complete setup is loaded, only its fuel may have to be changed.</summary>
     /// <param name="before">Who was on the car.</param>
@@ -27,10 +36,11 @@ internal sealed record Route(Contender First, IReadOnlyList<PlannedRun> Runs, fl
     /// <summary>Everybody drives with the fuel of the first setup: ten litres would be worth more than most changes. Null when it is the same already.</summary>
     public static SettingChange? SameFuel(SetupSheet who, SetupSheet first)
     {
+        if (!(MathF.Abs(SetupReader.Read(who).Fuel - SetupReader.Read(first).Fuel) > 2)) return null;
         var (mine, common) = (Fuel(who), Fuel(first));
-        return mine is null || common is null || !(MathF.Abs(SetupReader.LitresOf(mine) - SetupReader.LitresOf(common)) > 2) ? null : new SettingChange(mine.Path, "Fuel", SetupDifference.Fuel, mine.Text, common.Text, float.NaN, IsReading: false) { Words = "the same for everybody" };
+        return new SettingChange(mine.Path, "Fuel", SetupDifference.Fuel, mine.Text, common.Text, float.NaN, IsReading: false) { Words = "the same for everybody" };
 
-        static SetupLine? Fuel(SetupSheet sheet) => SetupReader.Read(sheet).FirstOrDefault(line => line.Meaning.Id == SetupDifference.Fuel);
+        static SetupLine Fuel(SetupSheet sheet) => SetupReader.Read(sheet).All.First(line => line.Meaning.Id == SetupDifference.Fuel);
     }
 }
 
@@ -53,58 +63,38 @@ internal static class TestPlanner
     /// <param name="noise">The driver's spread in percent of the lap.</param>
     public static Route Plan(Contender first, IReadOnlyList<Contender> others, int minutes, bool thorough, double lap, double noise)
     {
-        var (laps, turns) = (3, new List<int>());
+        var (laps, turns) = (3, new List<Contender>());
         if (thorough && others.Count > 0)
         {
             // One after the other, each in at least two turns: three swaps are the least for a proof. When time is short, one of them once.
-            var best = Enumerable.Range(2, 4).Select(each => (Laps: each, Pairs: Pairs(each))).Where(way => way.Pairs >= 1)
-                .OrderByDescending(way => way.Pairs >= 2).ThenByDescending(way => Judge.Foresee([false, .. Enumerable.Range(0, way.Pairs).SelectMany(_ => new bool?[] { true, false })], way.Laps, noise)).FirstOrDefault((Laps: 3, Pairs: 0));
-            var who = Math.Clamp(best.Pairs / 2, 1, others.Count);
+            var best = Enumerable.Range(2, 4).Select(each => (Laps: each, Turns: Room(each))).Where(way => way.Turns >= 1)
+                .OrderByDescending(way => way.Turns >= 2).ThenByDescending(way => Judge.Foresee([false, .. Enumerable.Range(0, way.Turns).SelectMany(_ => new bool?[] { true, false })], way.Laps, noise)).FirstOrDefault((Laps: 3, Turns: 0));
+            var who = Math.Clamp(best.Turns / 2, 1, others.Count);
             laps = best.Laps;
-            for (var i = 0; i < best.Pairs; i++) turns.Add(Math.Min(who - 1, i / Math.Max(1, best.Pairs / who)));
+            for (var i = 0; i < best.Turns; i++) turns.Add(others[Math.Min(who - 1, i / Math.Max(1, best.Turns / who))]);
         }
         else if (others.Count > 0)
         {
-            if (Math.Min(others.Count, Pairs(3)) < Math.Min(others.Count, Pairs(2))) laps = 2;
-            for (var i = 0; i < Pairs(laps); i++) turns.Add(i % others.Count);
+            if (Math.Min(others.Count, Room(3)) < Math.Min(others.Count, Room(2))) laps = 2;
+            for (var i = 0; i < Room(laps); i++) turns.Add(others[i % others.Count]);
         }
-        return Describe(first, [new PlannedRun(first, laps), .. turns.SelectMany(who => new[] { new PlannedRun(others[who], laps), new PlannedRun(first, laps) })], lap, noise);
 
-        // The first run needs no garage time, and every further contender costs two runs: its own and the way back.
-        int Pairs(int each) => Math.Max(0, (int)((((minutes * 60) + Garage) / RunSeconds(lap, each)) - 1) / 2);
-    }
-
-    /// <summary>What a list of runs takes and can show.</summary>
-    public static Route Describe(Contender first, IReadOnlyList<PlannedRun> runs, double lap, double noise)
-    {
         var (gain, hint) = (0.0, 0.0);
-        foreach (var who in runs.Select(run => run.Who).Where(who => who != first).Distinct())
+        foreach (var who in turns.Distinct())
         {
-            var tells = Judge.Foresee([.. runs.Select(run => run.Who == first ? false : run.Who == who ? true : (bool?)null)], runs[0].Laps, noise);
+            var tells = Judge.Foresee([false, .. turns.SelectMany(turn => new bool?[] { turn == who ? true : null, false })], laps, noise);
             // In four of five cases the chance to be better comes out above 70%.
             hint = Math.Max(hint, 1.37 / Math.Sqrt(tells));
-            gain = Math.Max(gain, runs.Count(run => run.Who == who) >= 2 ? Judge.Provable(tells, Expected, sure: 0.84) : double.PositiveInfinity);
+            gain = Math.Max(gain, turns.Count(turn => turn == who) >= 2 ? Judge.Provable(tells, Expected, sure: 0.84) : double.PositiveInfinity);
         }
-        var minutes = (int)Math.Ceiling((runs.Sum(run => RunSeconds(lap, run.Laps)) - Garage) / 60);
-        return new Route(first, runs, gain is 0 or double.PositiveInfinity ? float.NaN : (float)(gain * lap / 100), hint == 0 ? float.NaN : (float)(hint * lap / 100), minutes);
+        return new Route(first, turns, laps, gain is 0 or double.PositiveInfinity ? float.NaN : (float)(gain * lap / 100), hint == 0 ? float.NaN : (float)(hint * lap / 100), MinutesFor(turns.Count, lap, laps));
+
+        // The first run needs no garage time, and every turn costs two runs: its own and the way back.
+        int Room(int each) => Math.Max(0, (int)((((minutes * 60) + Garage) / RunSeconds(lap, each)) - 1) / 2);
     }
 
     /// <summary>Minutes for the shortest fair comparison: there, over to the other setup, and back.</summary>
-    public static int LeastMinutes(double lap) => (int)Math.Ceiling(((3 * RunSeconds(lap, 2)) - Garage) / 60);
+    public static int LeastMinutes(double lap) => MinutesFor(turns: 1, lap, laps: 2);
 
-    /// <summary>
-    /// What still fits after laps were lost: runs go from the end, always together with their way back. When only something
-    /// new would be left, and no time to come back from it, it is not begun.
-    /// </summary>
-    public static IReadOnlyList<PlannedRun> Shorten(IReadOnlyList<PlannedRun> ahead, Contender first, double seconds, double lap)
-    {
-        var runs = ahead.ToList();
-        while (runs.Count > 1 && runs.Sum(run => RunSeconds(lap, run.Laps)) > seconds)
-        {
-            runs.RemoveAt(runs.Count - 1);
-            if (runs[^1].Who != first) runs.RemoveAt(runs.Count - 1);
-        }
-        if (runs.Count == 1 && runs[0].Who != first) runs.Clear();
-        return runs;
-    }
+    private static int MinutesFor(int turns, double lap, int laps) => (int)Math.Ceiling((((1 + (2 * turns)) * RunSeconds(lap, laps)) - Garage) / 60);
 }

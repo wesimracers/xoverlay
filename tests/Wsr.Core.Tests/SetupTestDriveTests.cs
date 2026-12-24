@@ -23,7 +23,7 @@ public sealed class SetupTestDriveTests
         public double Clock { get; set; }
         public double LapSeconds => 100;
         public bool ShowsSetups { get; set; } = true;
-        public ShelfSetup? OnCar(Contender asked) => ShowsSetups ? Car : Known(asked.Sheet);
+        public ShelfSetup OnCar(Contender asked) => ShowsSetups ? Car! : Known(asked.Sheet);
         public Evidence Compare(ShelfSetup first, ShelfSetup second)
         {
             Compared.Add((first.Name, second.Name));
@@ -53,6 +53,13 @@ public sealed class SetupTestDriveTests
         return new TestDrive(_bench, TestPlanner.Plan(_first, others, minutes, thorough, 100, 0.35), minutes, complaint, where);
     }
 
+    /// <summary>He reads what is asked and presses a button.</summary>
+    private bool Press(TestDrive test, CommandKind command)
+    {
+        _bench.Clock += 2;
+        return test.Press(command);
+    }
+
     /// <summary>Out, a lap on cold tyres, laps that count, and in.</summary>
     private void Run(TestDrive test, int laps, string spoiled = "")
     {
@@ -63,7 +70,7 @@ public sealed class SetupTestDriveTests
         _bench.Clock += 90 + ((laps + 2) * 100);
     }
 
-    private static string Order(TestDrive test) => string.Join(' ', test.View().Runs.Select(run => run.Who.Name));
+    private static string Order(TestDrive test) => string.Join(' ', test.View().Runs.Select(who => who.Name));
 
     [Fact]
     public void A_whole_evening_works_with_the_buttons_of_the_wheel()
@@ -76,14 +83,14 @@ public sealed class SetupTestDriveTests
         Assert.Equal(TestPhase.Drive, test.View().Phase);
         Run(test, 3);
         Assert.Equal(TestPhase.Ask, test.View().Phase);
-        Assert.True(test.Press(Better));
+        Assert.True(Press(test, Better));
         Assert.Equal((TestPhase.Choose, Worse), (test.View().Phase, test.View().Suggested));
-        Assert.True(test.Press(Next));                    // as planned: back to the first one
+        Assert.True(Press(test, Next));                    // as planned: back to the first one
         _bench.Load(test, _first.Sheet);
         Run(test, 3);
-        Assert.True(test.Press(Worse));
+        Assert.True(Press(test, Worse));
         Assert.Equal((TestPhase.Choose, Better), (test.View().Phase, test.View().Suggested));      // it leans to better: keep it
-        Assert.True(test.Press(Next));
+        Assert.True(Press(test, Next));
         Assert.True(test.IsDone);
         Assert.Equal("race_v3", test.View().First.Name);
         Assert.Equal([(Feeling.Better, FeelingPhase.Everywhere), (Feeling.Worse, FeelingPhase.Everywhere)], _bench.Notes);
@@ -98,9 +105,9 @@ public sealed class SetupTestDriveTests
         Run(test, 3);
         Assert.Null(test.View().Found);
         Assert.Empty(test.View().Results);
-        test.Press(Same);
+        Press(test, Same);
         Assert.NotNull(test.View().Found);
-        test.Press(Next);
+        Press(test, Next);
         _bench.Load(test, _first.Sheet);
         Assert.Single(test.View().Results);
         Run(test, 3);
@@ -134,8 +141,8 @@ public sealed class SetupTestDriveTests
         Assert.Equal(TestPhase.Drive, test.View().Phase);
         Assert.Empty(test.View().Also);
         Run(test, 3);
-        test.Press(Better);
-        test.Press(Next);
+        Press(test, Better);
+        Press(test, Next);
         // On the way back the numbers are known, and the driver may load the first setup or turn the screw.
         Assert.Equal(("-20.5 mm", "-24.0 mm"), Assert.Single(test.View().ToDo).Change is var back ? (back.From, back.To) : default);
 
@@ -163,8 +170,8 @@ public sealed class SetupTestDriveTests
         _bench.Load(test, Other.Sheet);
         _bench.Clock += 25 * 60;                          // the phone rang
         Run(test, 3);
-        test.Press(Better);
-        test.Press(Next);
+        Press(test, Better);
+        Press(test, Next);
         Assert.Equal(7, before);
         Assert.Equal("fixed race_v3 fixed", Order(test));
     }
@@ -193,14 +200,14 @@ public sealed class SetupTestDriveTests
         var wing = Wing.Sheet with { Name = "fixed + wing" };
         _bench.Load(test, wing);
         Run(test, 3);
-        test.Press(Better);
-        test.Press(Better);                               // keep it, without the way back
+        Press(test, Better);
+        Press(test, Better);                               // keep it, without the way back
         var view = test.View();
         Assert.Equal(("fixed + wing", "Rear anti-roll bar: 2 steps stiffer", TestPhase.Load), (view.First.Name, view.Now.Name, view.Phase));
         Assert.Equal("8 degrees", view.Now.Sheet.Values["Chassis/Rear/RearWingAngle"]);
         Assert.Equal(["3 > 5"], view.ToDo.Select(item => $"{item.Change.From} > {item.Change.To}"));
         // After it the way back leads to the new first setup, not to the old one.
-        Assert.Equal("fixed + wing", view.Runs[view.At + 1].Who.Name);
+        Assert.Equal("fixed + wing", view.Runs[view.At + 1].Name);
     }
 
     [Fact]
@@ -211,16 +218,16 @@ public sealed class SetupTestDriveTests
         var test = Begin([full], 90, thorough: true);
         for (var round = 0; round < 2; round++)
         {
-            Run(test, test.View().Runs[0].Laps);
-            if (round > 0) test.Press(Same);
-            if (round > 0) test.Press(Same);
+            Run(test, test.View().Wanted);
+            if (round > 0) Press(test, Same);
+            if (round > 0) Press(test, Same);
             _bench.Load(test, full.Sheet);
             Assert.Equal((TestPhase.Load, "104.0 L", "50.0 L", false), test.View() is var view && view.ToDo.Single(item => item.Change.SettingId == "fuel") is var fuel ? (view.Phase, fuel.Change.From, fuel.Change.To, fuel.Done) : default);
             _bench.Load(test, light);
             Assert.Equal(TestPhase.Drive, test.View().Phase);
-            Run(test, test.View().Runs[0].Laps);
-            test.Press(Same);
-            test.Press(Next);
+            Run(test, test.View().Wanted);
+            Press(test, Same);
+            Press(test, Next);
             _bench.Load(test, _first.Sheet);
         }
     }
@@ -232,8 +239,8 @@ public sealed class SetupTestDriveTests
         Run(test, 3);
         _bench.Load(test, Wing.Sheet);
         Run(test, 3);
-        test.Press(Better);
-        test.Press(Better);
+        Press(test, Better);
+        Press(test, Better);
         Assert.Equal("fixed, rear wing 1 step more wing", test.View().First.Name);
     }
 
@@ -244,12 +251,12 @@ public sealed class SetupTestDriveTests
         Run(test, 3);
         _bench.Load(test, Wing.Sheet);
         Run(test, 3);
-        test.Press(Better);
-        test.Press(Next);
+        Press(test, Better);
+        Press(test, Next);
         _bench.Load(test, _first.Sheet);
         Run(test, 3);
-        test.Press(Worse);
-        test.Press(Better);
+        Press(test, Worse);
+        Press(test, Better);
         Assert.Equal(["rear-wing", "rear-ride-height", "rear-bar"], test.View().ToDo.Select(item => item.Change.SettingId).Order(StringComparer.Ordinal).Reverse());
     }
 
@@ -261,13 +268,13 @@ public sealed class SetupTestDriveTests
         Run(test, 5);
         _bench.Load(test, Other.Sheet);
         Run(test, 5);
-        test.Press(Same);
-        test.Press(Next);
+        Press(test, Same);
+        Press(test, Next);
         _bench.Load(test, _first.Sheet);
         Run(test, 5);
-        test.Press(Same);
+        Press(test, Same);
         Assert.Equal(Same, test.View().Suggested);        // the plan goes on with it until it is proven
-        test.Press(Worse);
+        Press(test, Worse);
         Assert.Equal(("Rear anti-roll bar: 2 steps stiffer", 3), (test.View().Now.Name, test.View().At));
     }
 
@@ -280,11 +287,11 @@ public sealed class SetupTestDriveTests
             _bench.Load(test, sheet);
             Run(test, 5);
             if (sheet == _first.Sheet && test.View().At > 0) _bench.Says = Verdict.ProvenBetter;
-            test.Press(Better);
-            if (test.View().Phase == TestPhase.Choose && test.View().At == 1) test.Press(Next);
+            Press(test, Better);
+            if (test.View().Phase == TestPhase.Choose && test.View().At == 1) Press(test, Next);
         }
         Assert.Equal((TestPhase.Choose, Better), (test.View().Phase, test.View().Suggested));
-        test.Press(Next);
+        Press(test, Next);
         Assert.True(test.IsDone);
     }
 
@@ -298,7 +305,7 @@ public sealed class SetupTestDriveTests
             Run(test, 3);
         }
         Assert.Equal((4, TestPhase.Ask), (test.View().At, test.View().Phase));
-        Assert.Equal(2, test.View().Runs.Take(4).Count(run => run.Who != _first && run.Who.Name is "race_v3" or "Rear anti-roll bar: 2 steps stiffer"));
+        Assert.Equal(2, test.View().Runs.Take(4).Count(who => who != _first && who.Name is "race_v3" or "Rear anti-roll bar: 2 steps stiffer"));
         Assert.Empty(_bench.Notes);
     }
 
@@ -308,12 +315,167 @@ public sealed class SetupTestDriveTests
         var test = Begin([Other, Bar], 60);
         Run(test, 1);
         Assert.Equal(TestPhase.Drive, test.View().Phase);
-        test.Press(Next);                                 // one lap is enough for him
+        Press(test, Next);                                 // one lap is enough for him
         Assert.Equal(("race_v3", TestPhase.Load), (test.View().Now.Name, test.View().Phase));
-        test.Press(Next);                                 // "it is loaded"
+        Press(test, Next);                                 // "it is loaded"
         Assert.Equal(TestPhase.Drive, test.View().Phase);
-        test.Press(Next);                                 // not this one: on to the next, without a way back from nothing
+        Press(test, Next);                                 // not this one: on to the next, without a way back from nothing
         Assert.Equal("Rear anti-roll bar: 2 steps stiffer", test.View().Now.Name);
+    }
+
+    // ---- the wrong button, or the right one twice ----
+
+    /// <summary>The first run and the one with something new, up to the question.</summary>
+    private TestDrive Asked(IReadOnlyList<Contender> others, int minutes = 60)
+    {
+        var test = Begin(others, minutes);
+        Run(test, 3);
+        _bench.Load(test, others[0].Sheet);
+        Run(test, 3);
+        Assert.Equal(TestPhase.Ask, test.View().Phase);
+        return test;
+    }
+
+    [Fact]
+    public void A_button_hit_twice_is_one_answer_and_does_not_keep_the_setup()
+    {
+        var test = Asked([Other]);
+        Press(test, Better);
+        Assert.True(test.Press(Better));                  // half a moment later: nobody has read the numbers yet
+        Assert.Equal((TestPhase.Choose, "fixed"), (test.View().Phase, test.View().First.Name));
+        Press(test, Worse);                               // back to the first one
+        _bench.Load(test, _first.Sheet);
+        test.Press(Worse);
+        Press(test, Worse);                               // nothing was driven yet, so there is nothing to say
+        Run(test, 3);
+        Assert.Equal(TestPhase.Ask, test.View().Phase);
+    }
+
+    [Fact]
+    public void Who_does_not_want_the_extra_run_after_all_still_drives_back()
+    {
+        var test = Asked([Other], 32);
+        Press(test, Same);
+        Press(test, Same);                                // once more
+        Assert.Equal("fixed race_v3 race_v3 fixed", Order(test));
+        Press(test, Next);                                // or rather not
+        Assert.Equal(("fixed race_v3 fixed", "fixed"), (Order(test), test.View().Now.Name));
+    }
+
+    [Fact]
+    public void Once_more_is_driven_there_and_back_also_when_the_time_is_over()
+    {
+        var test = Asked([Other], 32);
+        _bench.Clock += 3600;
+        Press(test, Same);
+        Press(test, Same);
+        Assert.Equal("fixed race_v3 race_v3 fixed", Order(test));
+    }
+
+    [Fact]
+    public void An_evening_that_starts_late_still_brings_one_comparison()
+    {
+        var test = Begin([Other, Bar], 60);
+        _bench.Clock += 3600;                             // dinner was ready
+        Run(test, 3);
+        Assert.Equal("fixed race_v3 fixed", Order(test));
+    }
+
+    [Fact]
+    public void A_setup_is_never_compared_with_itself()
+    {
+        var test = Begin([Other]);
+        Run(test, 3);
+        Press(test, Next);                                // "it is on the car", but he has forgotten to load it
+        Run(test, 3);
+        Assert.Equal((0, "still the setup from before"), (test.View().Laps, test.View().LapNote));
+        _bench.Load(test, Other.Sheet);
+        Run(test, 3);
+        Assert.Equal(TestPhase.Ask, test.View().Phase);
+    }
+
+    [Fact]
+    public void Who_turns_something_in_the_middle_of_a_run_needs_laps_with_that()
+    {
+        var test = Begin([Other]);
+        Run(test, 3);
+        _bench.Load(test, Other.Sheet);
+        Run(test, 2);
+        _bench.Load(test, Gt3("race_v3", 2, ("Chassis/Rear/ArbBlades", "6"), ("Chassis/LeftRear/SpringRate", "180 N/mm"), ("Chassis/RightRear/SpringRate", "180 N/mm")));
+        Run(test, 1);
+        Assert.Equal((TestPhase.Drive, 1), (test.View().Phase, test.View().Laps));
+        Run(test, 2);
+        Assert.Equal(TestPhase.Ask, test.View().Phase);
+    }
+
+    [Fact]
+    public void What_he_says_answers_the_question_and_never_decides_what_happens_next()
+    {
+        var test = Asked([Bar, Wing]);
+        test.Say(Feeling.Better, FeelingPhase.Exit);
+        Assert.Equal(TestPhase.Choose, test.View().Phase);
+        test.Say(Feeling.Better, FeelingPhase.Entry);     // he goes on talking about it
+        test.Say(Feeling.Worse, FeelingPhase.Exit);
+        Assert.Equal((TestPhase.Choose, "fixed"), (test.View().Phase, test.View().First.Name));
+
+        // The question where it happens is answered by the place he names, not by "better".
+        test = new TestDrive(_bench, TestPlanner.Plan(_first, [Bar], 60, thorough: false, 100, 0.35), 60, Feeling.Understeer);
+        _bench.Load(test, _first.Sheet);
+        Run(test, 3);
+        _bench.Load(test, Bar.Sheet);
+        Run(test, 3);
+        test.Say(Feeling.Same, FeelingPhase.Everywhere);
+        test.Say(Feeling.Better, FeelingPhase.Everywhere);
+        Assert.Equal(TestPhase.AskWhere, test.View().Phase);
+        test.Say(Feeling.Understeer, FeelingPhase.Exit);
+        Assert.Equal(TestPhase.Choose, test.View().Phase);
+    }
+
+    /// <summary>Somebody presses anything, loads anything and loses laps. Whatever happens, the evening does not end on something new, or a driver who is getting better would take that for a better setup.</summary>
+    [Fact]
+    public void Whatever_he_does_the_way_back_is_never_lost()
+    {
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var random = new Random(seed);
+            (_bench.Car, _bench.Clock) = (Bench.Known(_first.Sheet), 0);
+            var test = Begin([.. new[] { Other, Wing, Bar, Diff }.OrderBy(_ => random.Next()).Take(1 + random.Next(3))], 40 + random.Next(100), random.Next(2) == 0, random.Next(2) == 0 ? Feeling.Good : Feeling.Understeer);
+            // What the last lap was driven with that counted, and what the last run that was finished; the first setup counts as well.
+            var (story, refused, driven, end, isBack) = ("", false, _first.Sheet, _first.Sheet, true);
+            for (var step = 0; step < 60 && !test.IsDone; step++)
+            {
+                var before = test.View();
+                switch (random.Next(8))
+                {
+                    case 0:
+                        test.Lap("off the track", isOut: false);
+                        break;
+                    case < 4:
+                        test.Lap("out lap", isOut: true);
+                        before = test.View();
+                        test.Lap("", isOut: false);
+                        if (before.Phase is TestPhase.Load or TestPhase.Drive && test.View().LapNote.Length == 0) driven = _bench.Car!.Sheet;
+                        break;
+                    case < 6:
+                        var command = new[] { Better, Same, Worse, Next }[random.Next(4)];
+                        refused |= command == Next && before is { Phase: TestPhase.Drive, Laps: 0 } && before.Now == before.First;
+                        _bench.Says = (Verdict)random.Next(9);
+                        Press(test, command);
+                        story += $"{command} in {before.Phase} {before.At}, ";
+                        break;
+                    case 6:
+                        _bench.Load(test, random.Next(4) == 0 ? Gt3("fixed", 7, ("Chassis/Rear/ArbBlades", $"{random.Next(1, 8)}")) : before.Now.Sheet);
+                        break;
+                    default:
+                        _bench.Clock += random.Next(900);
+                        break;
+                }
+                var now = test.View();
+                if (before.Phase is TestPhase.Load or TestPhase.Drive && now.Phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose) (end, isBack) = (driven, before.Now == before.First);
+                Assert.True(test.IsDone || now.Runs[^1] == now.First || refused, $"{seed}: {story}{Order(test)}");
+            }
+            Assert.True(!test.IsDone || refused || isBack || test.View().First.Sheet == end, $"{seed}: {story}{Order(test)}");
+        }
     }
 
     [Fact]
@@ -324,7 +486,7 @@ public sealed class SetupTestDriveTests
         _bench.Load(test, Other.Sheet);
         test.Lap("out lap", isOut: true);
         test.Lap("", isOut: false);
-        Assert.True(test.Press(Worse));
+        Assert.True(Press(test, Worse));
         test.Lap("", isOut: false);
         test.Lap("", isOut: false);
         Assert.Equal(TestPhase.Choose, test.View().Phase);
@@ -338,11 +500,11 @@ public sealed class SetupTestDriveTests
         Run(test, 3);
         _bench.Load(test, Bar.Sheet);
         Run(test, 3);
-        test.Press(Better);
+        Press(test, Better);
         var view = test.View();
         Assert.Equal((TestPhase.AskWhere, "Before or after you touch the throttle?"), (view.Phase, view.Question));
         Assert.Equal([(Better, "Before"), (Worse, "After")], view.Answers);
-        test.Press(Worse);
+        Press(test, Worse);
         Assert.Contains((Feeling.Understeer, FeelingPhase.Exit), _bench.Notes);
         Assert.Equal(TestPhase.Choose, test.View().Phase);
     }
@@ -365,14 +527,14 @@ public sealed class SetupTestDriveTests
             Assert.False(test.StopChanging);
             _bench.Load(test, change.Sheet);
             Run(test, 3);
-            test.Press(Same);
+            Press(test, Same);
             tried++;
             Assert.Equal(stops && tried == 3, test.StopChanging);
-            test.Press(Worse);
+            Press(test, Worse);
             _bench.Load(test, _first.Sheet);
             Run(test, 3);
-            test.Press(Same);
-            test.Press(Worse);
+            Press(test, Same);
+            Press(test, Worse);
         }
         Assert.Equal(stops, test.IsDone);
         Assert.Equal(stops, test.View().StopChanging);
@@ -387,12 +549,12 @@ public sealed class SetupTestDriveTests
         {
             _bench.Load(test, change.Sheet);
             Run(test, 3);
-            test.Press(answer);
-            test.Press(Worse);
+            Press(test, answer);
+            Press(test, Worse);
             _bench.Load(test, _first.Sheet);
             Run(test, 3);
-            test.Press(Same);
-            test.Press(Worse);
+            Press(test, Same);
+            Press(test, Worse);
         }
         Assert.False(test.StopChanging);
     }
@@ -405,28 +567,19 @@ public sealed class SetupTestDriveTests
         _bench.ShowsSetups = false;
         var test = Begin([Other], 32);
         Assert.Equal(TestPhase.Load, test.View().Phase);
-        test.Press(Next);
+        Press(test, Next);
         Run(test, 3);
         Run(test, 3);                                     // he loaded the other one and simply drove out
-        test.Press(Worse);
+        Press(test, Worse);
         Assert.Equal(("fixed", "race_v3"), Assert.Single(_bench.Compared));
-    }
-
-    [Fact]
-    public void As_long_as_the_setup_is_not_known_no_lap_counts()
-    {
-        var test = Begin([Other]);
-        _bench.Car = null;
-        Run(test, 3);
-        Assert.Equal((0, "the game has not shown the setup yet"), (test.View().Laps, test.View().LapNote));
     }
 
     [Fact]
     public void Buttons_that_mean_nothing_now_are_left_to_others()
     {
         var test = Begin([Other]);
-        Assert.False(test.Press(Better));                 // nothing to compare with yet
-        Assert.False(test.Press(CommandKind.Talk));
-        Assert.True(test.Press(Next) || test.View().At == 0);
+        Assert.False(Press(test, Better));                 // nothing to compare with yet
+        Assert.False(Press(test, CommandKind.Talk));
+        Assert.True(Press(test, Next) || test.View().At == 0);
     }
 }

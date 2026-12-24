@@ -8,7 +8,7 @@ namespace Wsr.Core.Setup;
 /// <param name="Rest">What else was different from the first setup, as text. Only runs with the same rest stand against each other.</param>
 internal readonly record struct RunSide(TestRun Run, bool Other, string Rest = "");
 
-/// <summary>What is normal for a measure, in percent of the lap, degrees, seconds or metres. "Spread" = how far off the expectation may be.</summary>
+/// <summary>What is normal for a measure, in percent of the lap, degrees or seconds. "Spread" = how far off the expectation may be.</summary>
 /// <param name="Noise">From lap to lap.</param>
 /// <param name="RunNoise">From run to run with nothing changed.</param>
 /// <param name="Learning">What a driver may gain or lose per lap during an evening.</param>
@@ -21,8 +21,7 @@ internal sealed record Scale(double Noise, double RunNoise, double Learning, dou
         // Measured in recorded races and simulators, except temperature, tyre age and warm-up: careful guesses that the laps correct.
         Measure.LapTime => new(0.35, 0.12, 0.05, 0.3, 0.5, 0.03, 0.015, 0.03, 0.02, 0.03, 0.1),
         Measure.Balance => new(0.15, 0.05, 0.01, 0, 0.15, 0, 0.004, 0.015, 0, 0.015, 0.1),
-        Measure.SlideSeconds => new(0.4, 0.15, 0.01, 0, 0.3, 0, 0.005, 0.02, 0, 0.01, 0.1),
-        _ => new(2.5, 1, 0.05, 1, 2, 0, 0.02, 0.05, 0, 0.03, 0.5),
+        _ => new(0.4, 0.15, 0.01, 0, 0.3, 0, 0.005, 0.02, 0, 0.01, 0.1),
     };
 
     /// <summary>For a piece of the lap.</summary>
@@ -114,13 +113,8 @@ internal static class Judge
         return sorted.Count == 0 ? double.NaN : (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]) / 2;
     }
 
-    /// <summary>Mean of a measure over the laps that count, in its own unit. NaN when it was never measured.</summary>
-    public static double MeanOf(IEnumerable<TestRun> runs, Measure about, FeelingPhase phase, int corner = 0) => MeanOf(runs.SelectMany(run => run.Passes.Where(pass => !pass.Traffic && (corner == 0 || pass.Corner == corner)).GroupBy(pass => pass.Lap)), lap => about switch
-    {
-        Measure.Balance => MeanOf(lap, pass => BalanceIn(pass, phase)),
-        Measure.SlideSeconds => lap.Sum(pass => Known(pass.SlideSeconds)),
-        _ => double.NaN,
-    });
+    /// <summary>Mean of balance or slides over the laps, in its own unit. NaN when it was never measured.</summary>
+    public static double MeanOf(IEnumerable<TestRun> runs, Measure about, FeelingPhase phase, int corner = 0) => MeanOf(runs.SelectMany(run => run.Passes.Where(pass => !pass.Traffic && (corner == 0 || pass.Corner == corner)).GroupBy(pass => pass.Lap)), lap => about == Measure.Balance ? MeanOf(lap, pass => BalanceIn(pass, phase)) : SlidesIn(lap));
 
     // ---- how many laps ----
 
@@ -174,15 +168,13 @@ internal static class Judge
         {
             var run = sides[i].Run;
             var passes = run.Passes.Where(pass => !pass.Traffic).ToLookup(pass => pass.Lap);
-            var points = about != Measure.BrakePointSpread ? [] : run.Passes.GroupBy(pass => pass.Corner).ToDictionary(corner => corner.Key, corner => MiddleOf(corner.Select(pass => (double)pass.BrakePoint).Where(double.IsFinite)));
             foreach (var lap in Counted(run))
             {
                 var value = about switch
                 {
                     Measure.LapTime => (((lap.Time - Known(lap.TrafficCost)) / usual) - 1) * 100,
-                    Measure.SlideSeconds => passes[lap.Number].Any() ? passes[lap.Number].Sum(pass => Known(pass.SlideSeconds)) : double.NaN,
                     Measure.Balance => MeanOf(passes[lap.Number], pass => BalanceIn(pass, phase) - balances[pass.Corner]),
-                    _ => MeanOf(passes[lap.Number], pass => Math.Abs(pass.BrakePoint - points[pass.Corner])),
+                    _ => SlidesIn(passes[lap.Number]),
                 };
                 if (double.IsFinite(value)) rows.Add(new Row(i, 0, lap, value));
             }
@@ -197,6 +189,9 @@ internal static class Judge
         FeelingPhase.Exit => pass.BalanceExit,
         _ => (pass.BalanceEntry + pass.BalanceMiddle + pass.BalanceExit) / 3,
     };
+
+    /// <summary>Seconds of sliding in these passes together, NaN when it was measured in none of them.</summary>
+    private static double SlidesIn(IEnumerable<CornerPass> passes) => passes.Select(pass => (double)pass.SlideSeconds).Where(double.IsFinite).ToList() is { Count: > 0 } known ? known.Sum() : double.NaN;
 
     /// <summary>Only laps on a track as wet as in most of them: a setup for the rain is another question.</summary>
     private static List<Row> InOneWeather(List<Row> rows, IReadOnlyList<RunSide> sides) =>
@@ -258,18 +253,14 @@ internal static class Judge
             var (side, lap) = (sides[row.Side], row.Lap);
             var session = 1 + sessions.IndexOf(side.Run.Session);
             var tyre = (lap.TyreLaps > 0 ? lap.TyreLaps : lap.StintLap) / 10.0;
-            var causes = new double[old + 1];
-            causes[0] = side.Other ? -1 : 0;
-            causes[1 + row.Block] = 1;
-            causes[learning] = causes[learning + session] = lap.Number / 10.0;
-            causes[warmUp] = causes[warmUp + session] = Math.Exp(-(lap.Number - 1) / 4.0);
-            causes[fuel] = Known(FuelOf(row) - litres) / 10;
-            causes[age] = tyre;
-            causes[wear] = tyre * tyre;
-            causes[heat] = Known(lap.TrackTemp - degrees) / 10;
-            causes[old] = side.Other && SeasonOf(side.Run.GameBuild) < season ? -1 : 0;
+            (int At, double Size)[] causes =
+            [
+                (0, side.Other ? -1 : 0), (1 + row.Block, 1), (learning, lap.Number / 10.0), (learning + session, lap.Number / 10.0), (warmUp, Math.Exp(-(lap.Number - 1) / 4.0)), (warmUp + session, Math.Exp(-(lap.Number - 1) / 4.0)),
+                (fuel, Known(FuelOf(row) - litres) / 10), (age, tyre), (wear, tyre * tyre), (heat, Known(lap.TrackTemp - degrees) / 10), (old, side.Other && SeasonOf(side.Run.GameBuild) < season ? -1 : 0),
+            ];
             model.Add(row.Value, row.Side, causes);
-            for (var i = learning; i < fuel; i++) learned[i] += causes[i] * (side.Other ? -1.0 / others : 1.0 / (rows.Count - others));
+            foreach (var (at, size) in causes)
+                if (at >= learning && at < fuel) learned[at] += size * (side.Other ? -1.0 / others : 1.0 / (rows.Count - others));
         }
         return (model, learned);
     }

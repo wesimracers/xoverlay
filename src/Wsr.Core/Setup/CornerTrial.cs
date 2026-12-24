@@ -76,14 +76,14 @@ public sealed class CornerTrial(TrialPlan plan)
 
 /// <summary>Did that click help? One change of an in-car control and up to eight clean laps before and after it.</summary>
 /// <param name="Lap">On which it was changed.</param>
-/// <param name="Gain">Seconds per lap, positive = better. What the whole class gained or lost at the same time is taken off.</param>
+/// <param name="Gain">Seconds per lap, positive = better. What the others of his class gained or lost at the same time is taken off.</param>
 public sealed record ClickEffect(InCarControl Control, float From, float To, int Lap, float Gain, float Low, float High, Verdict Verdict, int Laps);
 
 /// <summary>Every change in the cockpit during a drive and what came of it. Never announced; it answers when asked and is listed afterwards.</summary>
 public sealed class ClickBook
 {
-    private const int Around = 8, Useless = 4;
-    private readonly List<(int Lap, double Time)> _laps = [];
+    private const int Around = 8, Least = 3, Useless = 4;
+    private readonly List<(int Lap, double Time, float Others)> _laps = [];
     private readonly List<(InCarControl Control, float From, float To, int Lap)> _clicks = [];
 
     public void Clear()
@@ -92,10 +92,10 @@ public sealed class ClickBook
         _clicks.Clear();
     }
 
-    /// <param name="classPace">What a lap of the class takes at the moment, NaN when unknown.</param>
-    public void Take(in LapRecord lap, float classPace)
+    /// <param name="others">What the others of his class need for a lap at the moment, NaN when unknown. Never with his own pace in it: that would take his gain off again.</param>
+    public void Take(in LapRecord lap, float others)
     {
-        if (lap.CountsForPace && (lap.Marks & LapMarks.Traffic) == 0) _laps.Add((lap.Number, lap.Time - (float.IsFinite(lap.TrafficCost) ? lap.TrafficCost : 0) - (float.IsFinite(classPace) ? classPace : 0)));
+        if (lap.CountsForPace && (lap.Marks & LapMarks.Traffic) == 0) _laps.Add((lap.Number, lap.Time - (float.IsFinite(lap.TrafficCost) ? lap.TrafficCost : 0), others));
     }
 
     public void Click(InCarControl control, float from, float to, int lap)
@@ -117,15 +117,20 @@ public sealed class ClickBook
         var before = _laps.Where(lap => lap.Lap > from && lap.Lap < click.Lap).TakeLast(Around).ToList();
         var after = _laps.Where(lap => lap.Lap > click.Lap && lap.Lap < to).Take(Around).ToList();
         var effect = new ClickEffect(click.Control, click.From, click.To, click.Lap, float.NaN, float.NaN, float.NaN, Verdict.TooEarly, before.Count + after.Count);
-        if (before.Count < 3 || after.Count < 3) return effect;
-        var middle = Judge.MiddleOf(before.Concat(after).Select(lap => lap.Time));
-        var found = LineOfLaps.Solve([.. before.Select(lap => (false, lap.Time - middle, (double)lap.Lap)), .. after.Select(lap => (true, lap.Time - middle, (double)lap.Lap))], expected, usualNoise, out _);
+        if (before.Count < Least || after.Count < Least) return effect;
+        // Known for all of these laps or taken off none of them: anything else would be a gain of a whole lap.
+        var known = before.Concat(after).All(lap => float.IsFinite(lap.Others));
+        List<(bool Second, double Time, double Lap)> laps = [.. before.Select(lap => (false, Alone(lap), (double)lap.Lap)), .. after.Select(lap => (true, Alone(lap), (double)lap.Lap))];
+        var middle = Judge.MiddleOf(laps.Select(lap => lap.Time));
+        var found = LineOfLaps.Solve([.. laps.Select(lap => lap with { Time = lap.Time - middle })], expected, usualNoise, out _);
         // There is no way back in a click, so it is never proven.
         return effect with { Gain = (float)found.Mean, Low = (float)found.Low, High = (float)found.High, Verdict = Judge.VerdictOf(found, swaps: 1, evenings: 1, small) };
+
+        double Alone((int Lap, double Time, float Others) lap) => known ? lap.Time - lap.Others : lap.Time;
     })];
 
-    /// <summary>Four clicks that brought nothing: time to go back to what worked.</summary>
-    public bool NothingHelps => Effects.Where(effect => !float.IsNaN(effect.Gain)).TakeLast(Useless).ToList() is { Count: Useless } last && last.TrueForAll(effect => effect.Verdict != Verdict.LeaningBetter);
+    /// <summary>Four clicks in a row that brought nothing: time to go back to what worked.</summary>
+    public static bool NothingHelps(IReadOnlyList<ClickEffect> effects) => effects.Where(effect => !float.IsNaN(effect.Gain)).TakeLast(Useless).ToList() is { Count: Useless } last && last.TrueForAll(effect => effect.Verdict != Verdict.LeaningBetter);
 }
 
 /// <summary>Two ways compared over laps in a row: a difference, and the drift of tyres, fuel and driver under it.</summary>
@@ -139,7 +144,7 @@ internal static class LineOfLaps
         model.Expect(0, 0, expected);
         model.Expect(2, 0, driftPerLap * 10);
         var middle = laps.Average(lap => lap.Lap);
-        foreach (var (second, time, lap) in laps) model.Add(time, 0, [second ? -1 : 0, 1, (lap - middle) / 10]);
+        foreach (var (second, time, lap) in laps) model.Add(time, 0, (0, second ? -1 : 0), (1, 1), (2, (lap - middle) / 10));
         var found = model.Solve(usualNoise, 0.5, runNoise: 0);
         known = model.Sharpness(found.Noise, 0);
         return found;

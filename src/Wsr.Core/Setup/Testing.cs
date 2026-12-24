@@ -3,7 +3,7 @@ using Wsr.Core.Race;
 namespace Wsr.Core.Setup;
 
 /// <summary>What a comparison is about. A change of balance is proven many laps before a gain in time.</summary>
-public enum Measure : byte { LapTime, Balance, SlideSeconds, BrakePointSpread }
+public enum Measure : byte { LapTime, Balance, SlideSeconds }
 
 /// <param name="Gain">Seconds, positive = better, already pulled towards zero by its own noise.</param>
 public sealed record CornerGain(int Corner, float Gain, float Noise);
@@ -43,7 +43,7 @@ public enum Doubt : byte
 /// <summary>How one setup or change compares with another over all runs of all sessions.</summary>
 /// <param name="About">What Gain, Low and High measure.</param>
 /// <param name="Corners">Where the lap time comes from; empty when About is not LapTime.</param>
-/// <param name="Gain">Seconds per lap, positive = better. Corrected for fuel, tyre age, temperature and learning. Balance: degrees, positive = less understeer. Spread of the braking point: metres. NaN when the two were never driven in one session.</param>
+/// <param name="Gain">Seconds per lap, positive = better. Corrected for fuel, tyre age, temperature and learning. Balance: degrees, positive = less understeer. Slides: seconds of sliding per lap, positive = less. NaN when the two were never driven in one session.</param>
 /// <param name="Low">The true gain is between Low and High in 9 of 10 cases.</param>
 /// <param name="ChanceBetter">0..1.</param>
 /// <param name="Laps">Laps that count, both setups together.</param>

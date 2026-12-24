@@ -5,8 +5,8 @@ using Wsr.Core.Model;
 namespace Wsr.Core.Setup;
 
 /// <summary>One line of the garage, understood.</summary>
-/// <param name="Number">NaN when the line is a word ("Medium") or two numbers that mean one thing ("40/65").</param>
-/// <param name="Unit">As the game writes it, without the name of a dial: "N/mm", "mm", "%", empty for clicks and dials.</param>
+/// <param name="Number">NaN when the line is a word ("Medium") or two numbers that mean one thing ("40/65", "55.0:45.0").</param>
+/// <param name="Unit">As the game writes it: "N/mm", "mm", "%". Empty for clicks and dials, which go one by one.</param>
 /// <param name="Decimals">Of the number as it is shown.</param>
 /// <param name="Position">LMU counts the positions of every setting, -1 elsewhere. One step in the garage is one position.</param>
 internal sealed record SetupLine(string Path, LineMeaning Meaning, string Text, float Number, string Unit, int Decimals, int Position, int Lowest, int Highest)
@@ -15,18 +15,32 @@ internal sealed record SetupLine(string Path, LineMeaning Meaning, string Text, 
     public bool HasRealUnit => Unit is "N/mm" or "mm" or "cm" or "in" or "deg" or "Nm" or "ft" or "%" or "kPa" or "psi" or "bar" or "lbf/in" or "Turns" or "kW" && !Meaning.Id.EndsWith("-bar", StringComparison.Ordinal) || Meaning.Id == "brake-bias";
 }
 
+/// <summary>A setup, understood. A sheet never changes, so all of this is worked out once.</summary>
+/// <param name="All">In the order of the garage. A setting that the garage shows on two pages comes once.</param>
+/// <param name="Print">
+/// The setup by its content: the same number for the same settings, whatever the file is called. What moves by itself, fuel,
+/// tyres and lights are left out. Never 0.
+/// </param>
+/// <param name="Fuel">Litres, NaN when the garage does not show it.</param>
+internal sealed record SetupLines(IReadOnlyList<SetupLine> All, IReadOnlyDictionary<string, SetupLine> ByPath, long Print, float Fuel)
+{
+    public SetupLine? this[string path] => ByPath.GetValueOrDefault(path);
+
+    /// <summary>All paths of two setups, those of this one first.</summary>
+    public IEnumerable<string> PathsWith(SetupLines other) => All.Concat(other.All).Select(line => line.Path).Distinct();
+}
+
 /// <summary>Turns the garage texts of the games into settings with numbers.</summary>
 internal static class SetupReader
 {
-    /// <summary>Newtons. No car is lighter on one wheel.</summary>
-    private const float LeastCornerWeight = 1000;
-    /// <summary>Every comparison asks for the same sheets again and again. They never change, and what was read of them goes away with them.</summary>
-    private static readonly ConditionalWeakTable<SetupSheet, IReadOnlyList<SetupLine>> Known = [];
+    /// <summary>Newtons on the lightest wheel of a car that stands. A formula car for beginners has about a thousand, the smallest dirt cars half of that.</summary>
+    private const float LeastCornerWeight = 300;
+    /// <summary>Every comparison asks for the same sheets again and again. What was read of them goes away with them.</summary>
+    private static readonly ConditionalWeakTable<SetupSheet, SetupLines> Known = [];
 
-    /// <summary>All lines in the order of the garage. A setting that the garage shows on two pages comes once.</summary>
-    public static IReadOnlyList<SetupLine> Read(SetupSheet sheet) => Known.GetValue(sheet, ReadNow);
+    public static SetupLines Read(SetupSheet sheet) => Known.GetValue(sheet, ReadNow);
 
-    private static List<SetupLine> ReadNow(SetupSheet sheet)
+    private static SetupLines ReadNow(SetupSheet sheet)
     {
         var lines = new List<SetupLine>(sheet.Values.Count);
         var seen = new HashSet<(string, Corner4, string)>();
@@ -38,12 +52,13 @@ internal static class SetupReader
             var (number, unit, decimals) = Number(text);
             lines.Add(new SetupLine(path, meaning, text, number, unit, decimals, position.Now, position.Lowest, position.Highest));
         }
-        return lines;
+        var fuel = lines.Find(line => line.Meaning.Id == SetupDifference.Fuel);
+        return new SetupLines(lines, lines.ToDictionary(line => line.Path), PrintOf(lines), fuel is null ? float.NaN : fuel.Number * (fuel.Unit.StartsWith("gal", StringComparison.OrdinalIgnoreCase) ? 3.785f : 1));
     }
 
     /// <summary>
     /// The first number of a text and its unit: "-21.5 mm", "+0.1 mm", "51.00%", "4 (TC B)", "9.5°", "D3", "Position 5",
-    /// "13.2 mm 82.5 mm". Two answers in one ("40/65", "1-2") are no number, and neither is a word.
+    /// "13.2 mm 82.5 mm". Two answers in one ("40/65", "1-2", "55.0:45.0") are no number, and neither is a word.
     /// </summary>
     public static (float Number, string Unit, int Decimals) Number(string text)
     {
@@ -52,7 +67,7 @@ internal static class SetupReader
         if (from < 0) return none;
         var to = from;
         while (IsDigit(to) || (text[to..].StartsWith('.') && IsDigit(to + 1))) to++;
-        if ((text[to..].StartsWith('/') || text[to..].StartsWith('-')) && IsDigit(to + 1)) return none;
+        if (to < text.Length && text[to] is '/' or '-' or ':' && IsDigit(to + 1)) return none;
         if (!float.TryParse(text.AsSpan(from, to - from), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)) return none;
         var dot = text.IndexOf('.', from, to - from);
         return (from > 0 && text[from - 1] is '-' or '\u2212' ? -number : number, UnitAfter(text.AsSpan(to).TrimStart()), dot < 0 ? 0 : to - dot - 1);
@@ -66,44 +81,52 @@ internal static class SetupReader
         if (rest.StartsWith("%")) return "%";
         var end = 0;
         while (end < rest.Length && (char.IsAsciiLetter(rest[end]) || rest[end] == '/')) end++;
-        return rest[..end].ToString();
+        return rest[..end] is "clicks" ? "" : rest[..end].ToString();
     }
 
-    /// <summary>
-    /// The setup by its content: the same number for the same settings, whatever the file is called. What moves by itself,
-    /// fuel, tyres and lights are left out. Never 0.
-    /// </summary>
-    public static long PrintOf(SetupSheet sheet)
+    public static long PrintOf(SetupSheet sheet) => Read(sheet).Print;
+
+    private static long PrintOf(List<SetupLine> lines)
     {
         var hash = 14695981039346656037UL;
-        foreach (var line in Read(sheet).Where(line => IsPart(line)).OrderBy(line => line.Path, StringComparer.Ordinal))
+        foreach (var line in lines.Where(IsPart).OrderBy(line => line.Path, StringComparer.Ordinal))
             foreach (var letter in line.Position >= 0 ? $"{line.Path}={line.Position}\n" : $"{line.Path}={line.Text}\n") hash = (hash ^ letter) * 1099511628211UL;
         return hash == 0 ? 1 : (long)hash;
     }
 
     /// <summary>Belongs to the setup itself. LMU lists settings that a car does not have at position 0, and leaves them out in its recordings; those have some lines of their own.</summary>
-    public static bool IsPart(SetupLine line) => line.Meaning.Kind is LineKind.Setting or LineKind.Unknown && line.Position != 0 && !line.Path.StartsWith("OTHER/", StringComparison.Ordinal);
+    public static bool IsPart(SetupLine? line) => line?.Meaning.Kind is LineKind.Setting or LineKind.Unknown && line.Position != 0 && !line.Path.StartsWith("OTHER/", StringComparison.Ordinal);
 
-    /// <summary>
-    /// Two lines say the same. With another amount of fuel the car stands a little higher or lower, and iRacing then shows
-    /// slightly different heights and angles although nobody has touched them.
-    /// </summary>
+    /// <summary>Two lines say the same.</summary>
     public static bool Same(SetupLine? one, SetupLine? two, bool sameFuel)
     {
-        if (one is null || two is null) return (one ?? two) is not { } single || !IsPart(single);
+        if (one is null || two is null) return !IsPart(one ?? two);
         if (one.Position >= 0 && two.Position >= 0) return one.Position == two.Position;
         if (one.Text == two.Text) return true;
-        if (one.Unit != two.Unit || float.IsNaN(one.Number) || float.IsNaN(two.Number)) return false;
-        var free = sameFuel || one.Meaning.Area is not (Area.RideHeight or Area.Alignment or Area.Springs) ? 0 : one.Unit switch { "deg" => 0.15f, "mm" or "in" when one.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => 1.5f * PerMillimetre(one.Unit), "Turns" => 0.05f, _ => 0 };
-        return MathF.Abs(one.Number - two.Number) <= free + 0.0001f;
+        return one.Unit == two.Unit && MathF.Abs(one.Number - two.Number) <= (sameFuel ? 0 : DriftOf(one)) + 0.0001f;
     }
 
-    public static bool SameFuel(IEnumerable<SetupLine> one, IEnumerable<SetupLine> two) => !(MathF.Abs(FuelOf(one) - FuelOf(two)) > 1);
+    /// <summary>
+    /// How far a line moves by itself: with another amount of fuel the car stands a little higher or lower, and iRacing then
+    /// shows slightly different heights and angles although nobody has touched them. 0 = it does not.
+    /// </summary>
+    public static float DriftOf(SetupLine line) => line.Position >= 0 || line.Meaning.Area is not (Area.RideHeight or Area.Alignment or Area.Springs) ? 0 : line.Unit switch
+    {
+        "deg" => 0.15f,
+        "Turns" => 0.05f,
+        "mm" or "in" when line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => 1.5f * PerMillimetre(line.Unit),
+        _ => 0,
+    };
 
-    /// <summary>NaN when the garage does not show the fuel.</summary>
-    public static float FuelOf(IEnumerable<SetupLine> lines) => lines.FirstOrDefault(line => line.Meaning.Id == SetupDifference.Fuel) is { } fuel ? LitresOf(fuel) : float.NaN;
+    /// <summary>What belongs to the setups and is not the same in both: the paths in the order of the garage, and how many could have been.</summary>
+    public static (IReadOnlyList<string> Paths, int Of) Apart(SetupLines one, SetupLines two)
+    {
+        var sameFuel = SameFuel(one, two);
+        List<string> parts = [.. one.PathsWith(two).Where(path => IsPart(one[path]) || IsPart(two[path]))];
+        return ([.. parts.Where(path => !Same(one[path], two[path], sameFuel))], parts.Count);
+    }
 
-    public static float LitresOf(SetupLine fuel) => fuel.Number * (fuel.Unit.StartsWith("gal", StringComparison.OrdinalIgnoreCase) ? 3.785f : 1);
+    public static bool SameFuel(SetupLines one, SetupLines two) => !(MathF.Abs(one.Fuel - two.Fuel) > 1);
 
     /// <summary>One millimetre in the unit of the garage.</summary>
     public static float PerMillimetre(string unit) => unit switch { "cm" => 0.1f, "in" => 1 / 25.4f, _ => 1 };

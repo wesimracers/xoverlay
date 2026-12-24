@@ -23,11 +23,14 @@ internal sealed record ShelfDocument : KnowledgeDocument
 /// because it was made from one that is known, and it alone decides what may be told to an AI. The worker changes it; any
 /// thread may ask, because the lists are replaced and never changed.
 /// </summary>
-internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
+internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetupShelf
 {
     private const int Most = 40;
     private readonly ConcurrentDictionary<(Sim Sim, string Car), IReadOnlyList<ShelfSetup>> _cars = new();
     private volatile bool _boughtAllowed;
+    private volatile Labels? _labels;
+
+    private sealed record Labels(IReadOnlyList<ShelfSetup> Setups, bool BoughtAllowed, IReadOnlyDictionary<long, string> ByPrint);
 
     /// <summary>The driver has allowed that values of bought setups go to the AI.</summary>
     public bool BoughtAllowed { get => _boughtAllowed; set => _boughtAllowed = value; }
@@ -41,12 +44,13 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     /// <summary>Takes in the setup that is on the car now and gives it back as the shelf knows it. Null while the car does not stand on its wheels yet.</summary>
     /// <param name="before">What was on the car before in this session, with all its laps. The same name and other values: the driver has changed it in the garage.</param>
     /// <param name="now">When it was seen: for one from an old recording that may be long ago.</param>
-    public ShelfSetup? Take(Sim sim, SetupSheet sheet, ShelfSetup? before, bool isFixed, string build, DateTimeOffset now)
+    public ShelfSetup? Take(Sim sim, SetupSheet sheet, ShelfSetup? before, string build, DateTimeOffset now)
     {
         if (sheet.Values.Count == 0 || !SetupReader.StandsOnItsWheels(sheet)) return null;
-        var said = isFixed ? SetupOrigin.Series : sheet.Origin;
         var setups = Of(sim, sheet.CarPath);
         var known = Find(setups, sheet);
+        // iRacing tells the name of a setup and its content in two places. The content from before does not become the game's own because the name is already the next one's.
+        var said = sheet.Origin == SetupOrigin.Game && known is not null && known.Print == before?.Print ? SetupOrigin.Unknown : sheet.Origin;
         var (from, isCopy) = known is null && said == SetupOrigin.Unknown ? ParentOf(setups, sheet, before) : (0, false);
         // Every turn in the garage is another setup. One that was only passed on the way to the next, and never driven, is not worth keeping.
         var passed = before is { Laps: 0 } && before.Name == sheet.Name ? setups.FirstOrDefault(setup => setup is { Laps: 0, Told: SetupOrigin.Unknown, From: not 0 } && setup.Print == before.Print && setup != known) : null;
@@ -136,10 +140,21 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     /// <summary>The name for an AI: a restricted setup only gets a number, and it is not used to describe others either.</summary>
     public string LabelOf(IReadOnlyList<ShelfSetup> setups, ShelfSetup setup)
     {
-        var origin = OriginOf(setups, setup);
-        if (!IsRestricted(origin)) return Titles(setups.Where(other => !IsRestricted(OriginOf(setups, other))))[setup.Print];
-        var number = 1 + setups.Count(other => OriginOf(setups, other) == origin && other.First < setup.First);
-        return origin == SetupOrigin.Bought ? $"bought setup {number}" : $"setup {number} of unknown origin";
+        // Asked for every setup and every word about it, but it only changes with the shelf.
+        var known = _labels;
+        if (known?.Setups != setups || known.BoughtAllowed != BoughtAllowed) _labels = known = new Labels(setups, BoughtAllowed, LabelsFor(setups));
+        return known.ByPrint[setup.Print];
+    }
+
+    private Dictionary<long, string> LabelsFor(IReadOnlyList<ShelfSetup> setups)
+    {
+        var closed = setups.Select(setup => (Setup: setup, Origin: OriginOf(setups, setup))).Where(pair => IsRestricted(pair.Origin)).ToLookup(pair => pair.Origin, pair => pair.Setup);
+        var labels = new Dictionary<long, string>(Titles(setups.Except(closed.SelectMany(alike => alike))));
+        foreach (var alike in closed)
+            foreach (var setup in alike) labels[setup.Print] = alike.Key == SetupOrigin.Bought ? $"bought setup {Number(alike, setup)}" : $"setup {Number(alike, setup)} of unknown origin";
+        return labels;
+
+        static int Number(IEnumerable<ShelfSetup> alike, ShelfSetup setup) => 1 + alike.Count(other => other.First < setup.First);
     }
 
     // ---- what other projects may ask ----
@@ -152,11 +167,15 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
         var origin = OriginOf(setups, setup);
         // Tyre pressures are left out everywhere: nobody shall give advice on them.
         return new SetupForAi(LabelOf(setups, setup), origin, IsRestricted(origin) ? null :
-            [.. SetupReader.Read(sheet).Where(line => line.Meaning is { Kind: LineKind.Setting or LineKind.Reading, Area: not Area.Pressure }).Select(line => new SettingForAi(line.Meaning.Id, line.Meaning.Name, line.Text, line.Meaning.Kind == LineKind.Reading))]);
+            [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting or LineKind.Reading, Area: not Area.Pressure }).Select(line => new SettingForAi(line.Meaning.Id, line.Meaning.Name, line.Text, line.Meaning.Kind == LineKind.Reading))]);
     }
 
-    public IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to) => ForAi(from).IsRestricted || ForAi(to).IsRestricted ? null
-        : [.. SetupDifference.Between(from, to, null).Where(change => !change.SettingId.EndsWith("tyre-pressure", StringComparison.Ordinal))];
+    public IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to)
+    {
+        if (Entry(from) is not var (setups, one) || Entry(to) is not var (_, two) || IsRestricted(OriginOf(setups, one)) || IsRestricted(OriginOf(setups, two))) return null;
+        var steps = LearnedSteps(setups);
+        return [.. SetupDifference.Between(from, to, cars.Find(from.CarPath), id => steps.GetValueOrDefault(id, float.NaN)).Where(change => !SetupDifference.IsPressure(change))];
+    }
 
     /// <summary>Where it stands on the shelf, null when it was never on a car.</summary>
     public (IReadOnlyList<ShelfSetup> Setups, ShelfSetup Setup)? Entry(SetupSheet sheet)
@@ -167,23 +186,24 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     }
 
     /// <summary>
-    /// The settings of a car that are new or gone since the last season of the game: its older setups do not compare any more.
-    /// Empty when nothing has changed, or when there is no older setup to compare with.
+    /// The settings of a car that are new or gone since the setup before this one, when a season of the game lies between
+    /// them: older setups do not compare any more. Empty when nothing has changed. Not in LMU, where all cars have the same list.
     /// </summary>
     public static (IReadOnlyList<string> New, IReadOnlyList<string> Gone) GarageNews(IReadOnlyList<ShelfSetup> setups, ShelfSetup now)
     {
-        if (setups.FirstOrDefault(setup => Judge.SeasonOf(setup.Build) < Judge.SeasonOf(now.Build)) is not { } old) return ([], []);
+        if (now.Sheet.Positions.Count > 0 || setups.FirstOrDefault(setup => setup.Print != now.Print) is not { } old || Judge.SeasonOf(old.Build) >= Judge.SeasonOf(now.Build)) return ([], []);
         var (before, today) = (Names(old), Names(now));
         return ([.. today.Except(before)], [.. before.Except(today)]);
 
-        static HashSet<string> Names(ShelfSetup setup) => [.. SetupReader.Read(setup.Sheet).Where(SetupReader.IsPart).Select(line => line.Meaning.Id.Length > 0 ? SettingNames.NameOf(line.Meaning.Id) : line.Meaning.Name)];
+        static HashSet<string> Names(ShelfSetup setup) => [.. SetupReader.Read(setup.Sheet).All.Where(SetupReader.IsPart).Select(line => line.Meaning.Id.Length > 0 ? SettingNames.NameOf(line.Meaning.Id) : line.Meaning.Name)];
     }
 
-    /// <summary>Smallest step of every setting as far as the setups of this season show it, by id.</summary>
+    /// <summary>Smallest step of every setting as far as the setups of this season show it, by id. What moves by itself shows no steps.</summary>
     public static IReadOnlyDictionary<string, float> LearnedSteps(IReadOnlyList<ShelfSetup> setups)
     {
         var season = setups.Select(setup => Judge.SeasonOf(setup.Build)).DefaultIfEmpty().Max();
-        return setups.Where(setup => Judge.SeasonOf(setup.Build) == season).SelectMany(setup => SetupReader.Read(setup.Sheet)).Where(line => line.Meaning is { Kind: LineKind.Setting, Id.Length: > 0 }).GroupBy(line => line.Meaning.Id)
+        return setups.Where(setup => Judge.SeasonOf(setup.Build) == season).SelectMany(setup => SetupReader.Read(setup.Sheet).All)
+            .Where(line => line.Meaning is { Kind: LineKind.Setting, Id.Length: > 0 } && SetupReader.DriftOf(line) == 0).GroupBy(line => line.Meaning.Id)
             .Select(lines => (lines.Key, Step: SetupDifference.StepOf(lines))).Where(pair => pair.Step > 0).ToDictionary(pair => pair.Key, pair => pair.Step);
     }
 
@@ -204,7 +224,8 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     {
         var parent = setups.Select(other =>
         {
-            var (alike, isNamesake, isClosed) = (Alike(other.Sheet, sheet), other.Name == sheet.Name, OriginOf(setups, other) is SetupOrigin.Unknown or SetupOrigin.Bought);
+            // LMU does not always know a name, and two setups without one have nothing to do with each other.
+            var (alike, isNamesake, isClosed) = (Alike(other.Sheet, sheet), sheet.Name.Length > 0 && other.Name == sheet.Name, OriginOf(setups, other) is SetupOrigin.Unknown or SetupOrigin.Bought);
             var isCopy = alike >= (isNamesake ? 0.8f : 0.97f);
             return (Setup: other, Alike: alike, IsCopy: isCopy, IsClosed: isClosed, IsNear: isCopy || (isClosed && alike >= (isNamesake ? 0.6f : 0.85f)), WasOnCar: isNamesake && other.Print == before?.Print);
         }).Where(other => other.IsNear).OrderByDescending(other => other.WasOnCar).ThenByDescending(other => other.IsClosed).ThenByDescending(other => other.Alike).FirstOrDefault();
@@ -212,22 +233,7 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     }
 
     /// <summary>Share of the settings that are equal, 0..1. 1 = the same setup.</summary>
-    public static float Alike(SetupSheet one, SetupSheet two)
-    {
-        var (a, b) = (SetupReader.Read(one), SetupReader.Read(two));
-        var sameFuel = SetupReader.SameFuel(a, b);
-        var others = b.ToDictionary(line => line.Path);
-        var (equal, all) = (0, 0);
-        foreach (var line in a)
-        {
-            others.Remove(line.Path, out var other);
-            if (!SetupReader.IsPart(line) && (other is null || !SetupReader.IsPart(other))) continue;
-            all++;
-            if (SetupReader.Same(line, other, sameFuel)) equal++;
-        }
-        all += others.Values.Count(SetupReader.IsPart);
-        return all == 0 ? 0 : (float)equal / all;
-    }
+    public static float Alike(SetupSheet one, SetupSheet two) => SetupReader.Apart(SetupReader.Read(one), SetupReader.Read(two)) is { Of: > 0 } apart ? 1 - ((float)apart.Paths.Count / apart.Of) : 0;
 
     private static KnowledgeKey Key(Sim sim, string car) => new("setups", sim, Car: car);
 }

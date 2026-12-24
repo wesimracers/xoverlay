@@ -25,7 +25,8 @@ internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Or
 
 /// <summary>A setup against the one that everything is compared with.</summary>
 /// <param name="Other">A race lap of the one it is compared with, from the same evenings. Never compare race laps of different results.</param>
-internal sealed record SetupResult(ShelfSetup Setup, Evidence Time, RaceLap Race, RaceLap Other)
+/// <param name="Balance">Another balance shows many laps before another lap time does, and so do slides.</param>
+internal sealed record SetupResult(ShelfSetup Setup, Evidence Time, RaceLap Race, RaceLap Other, Evidence Balance, Evidence Slides)
 {
     /// <summary>Seconds per lap over a race distance, mistakes included. Positive = better.</summary>
     public float RaceGain => Other.Total - Race.Total;
@@ -66,6 +67,9 @@ internal sealed record LabView
     public IReadOnlyList<float> Controls { get; init; } = [];
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
+    /// <summary>What the clicks in the cockpit brought in this session.</summary>
+    public IReadOnlyList<ClickEffect> Clicks { get; init; } = [];
+    public bool ClicksDoNotHelp { get; init; }
     /// <summary>Settings that an update of the game has brought or taken away since the last visit.</summary>
     public (IReadOnlyList<string> New, IReadOnlyList<string> Gone) GarageNews { get; init; } = ([], []);
 
@@ -74,8 +78,9 @@ internal sealed record LabView
 
 /// <summary>A result as an AI may see it.</summary>
 /// <param name="Race">A lap over a race distance, and beside it one with the setup it is compared with, from the same evenings.</param>
+/// <param name="Balance">Often known before a gain in time is: say which of the two is proven.</param>
 /// <param name="Changes">Null when one of the two setups is restricted.</param>
-public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time, RaceLap Race, RaceLap Other, IReadOnlyList<SettingChange>? Changes);
+public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time, RaceLap Race, RaceLap Other, Evidence Balance, Evidence Slides, IReadOnlyList<SettingChange>? Changes);
 
 /// <summary>What the driver has said about a setup, in his own words. It may have been weeks ago.</summary>
 public sealed record WordsForAi(string Setup, FeelingNote Note);
@@ -83,6 +88,7 @@ public sealed record WordsForAi(string Setup, FeelingNote Note);
 /// <summary>The running test as an AI may see it.</summary>
 /// <param name="Setup">Label of the setup that is driven or comes next.</param>
 /// <param name="ToDo">What to change in the garage, null when it would tell something about a restricted setup: then say that the list is on the screen.</param>
+/// <param name="Feel">What to pay attention to. Empty when it would tell what was changed on a restricted setup.</param>
 /// <param name="Answers">What Better, Same and Worse mean at the moment, in this order; empty when nothing is asked.</param>
 /// <param name="Next">What the button for the next step means at the moment, empty when it means nothing special.</param>
 /// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
@@ -117,7 +123,7 @@ public sealed record LabForAi
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
     public IReadOnlyList<WordsForAi> Said { get; init; } = [];
-    /// <summary>What the clicks in the cockpit brought in this session.</summary>
+    /// <summary>What the clicks in the cockpit brought in this session, and that the last four brought nothing.</summary>
     public IReadOnlyList<ClickEffect> Clicks { get; init; } = [];
     public bool ClicksDoNotHelp { get; init; }
 }

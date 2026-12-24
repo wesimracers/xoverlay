@@ -25,7 +25,7 @@ public sealed class SetupPageTests
 
     private static void Press(SetupEvening evening, SetupWindow window, CommandKind command)
     {
-        evening.Lab.Handle(new AppCommand(command));
+        evening.Press(command);
         window.Wait();
     }
 
@@ -33,8 +33,8 @@ public sealed class SetupPageTests
     public void An_evening_from_the_plan_to_the_setup_to_go_on_with()
     {
         var evening = Two();
-        var window = new SetupWindow(evening.Lab);
-        Assert.Contains("This shows a direction", window.Text, StringComparison.Ordinal);
+        var window = new SetupWindow(evening);
+        Assert.Contains("A direction, no proof", window.Text, StringComparison.Ordinal);
         window.Click("Start");
         Assert.Contains("Drive 3 clean laps", window.Text, StringComparison.Ordinal);
 
@@ -75,7 +75,7 @@ public sealed class SetupPageTests
     public void Every_answer_of_the_wheel_can_also_be_clicked()
     {
         var evening = Two();
-        var window = new SetupWindow(evening.Lab).Click("Start");
+        var window = new SetupWindow(evening).Click("Start");
         evening.Drive(3);
         window.Wait().Click("It is on the car");                          // the app may be wrong about what is on the car
         Assert.Equal(TestPhase.Drive, evening.View.Test!.Phase);
@@ -97,11 +97,11 @@ public sealed class SetupPageTests
     public void A_complaint_brings_ideas_and_the_driver_can_add_his_own()
     {
         var evening = new SetupEvening(Fixed);
-        var window = new SetupWindow(evening.Lab, height: 1400).Click("Changes").Click("Nothing special, make it faster").Click("It does not turn (understeer)");
+        var window = new SetupWindow(evening, height: 1400).Click("Changes").Click("Nothing special, make it faster").Click("It does not turn (understeer)");
         Assert.Contains("Rear wing: 1 step less wing", window.Text, StringComparison.Ordinal);
         Assert.Contains("7 degrees \u2192 6 degrees", window.Text, StringComparison.Ordinal);
         window.Click("Choose").Click("Rear ride height: 66.0 mm \u2192 63.0 mm").Click("Start");
-        Assert.Equal(["fixed", "Rear ride height: 6 steps lower", "fixed"], evening.View.Test!.Runs.Take(3).Select(run => run.Who.Name));
+        Assert.Equal(["fixed", "Rear ride height: 6 steps lower", "fixed"], evening.View.Test!.Runs.Take(3).Select(who => who.Name));
         evening.Drive(3);
         Assert.Contains("66.0 mm \u2192 63.0 mm", window.Wait().Text, StringComparison.Ordinal);
     }
@@ -109,7 +109,7 @@ public sealed class SetupPageTests
     [Fact]
     public void Nobody_is_ever_told_to_change_a_tyre_pressure()
     {
-        var window = new SetupWindow(Two().Lab, height: 2400).Click("Changes");
+        var window = new SetupWindow(Two(), height: 2400).Click("Changes");
         Assert.DoesNotContain("pressure", window.Text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("pressure", window.Click("Choose").Text, StringComparison.OrdinalIgnoreCase);
     }
@@ -118,7 +118,7 @@ public sealed class SetupPageTests
     public void Bought_setups_are_only_opened_after_the_note_about_the_shops()
     {
         var evening = Two();
-        var window = new SetupWindow(evening.Lab, height: 1200).Click("Setups");
+        var window = new SetupWindow(evening, height: 1200).Click("Setups");
         evening.Lab.Tell(evening.View.Setups[1].Setup.Print, SetupOrigin.Bought);
         window.Wait().Click("The engineer may see them");
         Assert.False(window.Settings.SetupLab.BoughtSetupsAllowed);
@@ -141,7 +141,7 @@ public sealed class SetupPageTests
     public void The_driver_says_where_a_setup_is_from_and_a_slip_with_the_bin_can_be_undone()
     {
         var evening = new SetupEvening(Fixed);
-        var window = new SetupWindow(evening.Lab).Click("Setups");
+        var window = new SetupWindow(evening).Click("Setups");
         Assert.Contains("Say where your setups are from", window.Text, StringComparison.Ordinal);
         window.Click("Not said yet").Click("My own");
         Assert.Equal((SetupOrigin.Own, false), (evening.View.Setups[0].Origin, evening.View.Setups[0].Restricted));
@@ -158,7 +158,7 @@ public sealed class SetupPageTests
     {
         var evening = Two();
         KnowCorners(evening);
-        var window = new SetupWindow(evening.Lab).Click("One corner").Click("Turn 1").Click("The Loop").Click("Start");
+        var window = new SetupWindow(evening).Click("One corner").Click("Turn 1").Click("The Loop").Click("Start");
         Assert.Contains("Next lap: gear 2", window.Text, StringComparison.Ordinal);
         for (var lap = 1; lap <= 8; lap++) Pass(evening, lap, lap is > 2 and < 7);
         Assert.Contains("Gear 3: proven better", window.Wait().Text, StringComparison.Ordinal);
@@ -182,7 +182,7 @@ public sealed class SetupPageTests
         KnowCorners(evening);
         var lap = evening.Stage.Laps(0).All[^2].Number;
         Analysed(evening, new CornerPass { Corner = 1, Lap = lap, Time = 7, Gear = 4, BrakePoint = 83 });
-        var window = new SetupWindow(evening.Lab).Click("One corner");
+        var window = new SetupWindow(evening).Click("One corner");
         Assert.Contains("Measured in your last laps.", window.Text, StringComparison.Ordinal);
         Assert.Contains("\n4\n", window.Text, StringComparison.Ordinal);
         Assert.Contains("\n5\n", window.Text, StringComparison.Ordinal);
@@ -219,7 +219,7 @@ public sealed class SetupPageTests
     public void A_game_that_hides_its_setups_gets_names()
     {
         var evening = new SetupEvening(null, sim: Sim.RFactor2, car: "rf2car");
-        var window = new SetupWindow(evening.Lab).Click("Its name").Type("soft rear").Click("Its name").Type("stiff rear");
+        var window = new SetupWindow(evening).Click("Its name").Type("soft rear").Click("Its name").Type("stiff rear");
         Assert.Equal(["stiff rear", "soft rear"], evening.View.Setups.Select(entry => entry.Setup.Name));
         window.Click("Start");
         evening.Drive(3);
@@ -232,7 +232,7 @@ public sealed class SetupPageTests
     public void The_hint_about_the_wheel_goes_away_with_the_last_of_the_four_buttons()
     {
         var evening = Two();
-        var window = new SetupWindow(evening.Lab, height: 1200);
+        var window = new SetupWindow(evening, height: 1200);
         Assert.Contains("\"Feels better\", \"Feels the same\", \"Feels worse\", \"Next test step\"", window.Sentences, StringComparison.Ordinal);
         foreach (var command in new[] { "better-than-before", "same-as-before", "worse-than-before" }) window.Settings.Buttons.Profiles[0].Mappings.Add(new Mapping { Input = "x", Action = new() { Kind = ActionKind.App, Command = command } });
         Assert.DoesNotContain("Feels better", window.Wait().Sentences, StringComparison.Ordinal);
@@ -249,7 +249,7 @@ public sealed class SetupPageTests
     {
         var evening = Two();
         KnowCorners(evening);
-        var window = new SetupWindow(evening.Lab, width, height, scale);
+        var window = new SetupWindow(evening, width, height, scale);
         Look();
         foreach (var tab in new[] { "Setups", "Results", "Test" }) Look(tab);
         Look("Changes");
@@ -289,7 +289,7 @@ public sealed class SetupPageTests
     {
         var window = new SetupWindow(new SetupLab(new MemoryKnowledge(), new StageCars(), RunAtOnce.Instance));
         Assert.Contains("Get into a car once", window.Text, StringComparison.Ordinal);
-        window = new SetupWindow(Two().Lab).Search("bought");
+        window = new SetupWindow(Two()).Search("bought");
         Assert.Contains("The engineer may see them", window.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Start", window.Text, StringComparison.Ordinal);
     }

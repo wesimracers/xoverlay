@@ -46,7 +46,7 @@ public sealed class SetupReaderTests
         Assert.All(HeightsOf(SetupStage.Prototype()), line => Assert.Equal(LineKind.Reading, line.Meaning.Kind));
         Assert.All(HeightsOf(SetupStage.Lmu()), line => Assert.Equal(LineKind.Setting, line.Meaning.Kind));
 
-        static IEnumerable<SetupLine> HeightsOf(SetupSheet sheet) => SetupReader.Read(sheet).Where(line => line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal));
+        static IEnumerable<SetupLine> HeightsOf(SetupSheet sheet) => SetupReader.Read(sheet).All.Where(line => line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal));
     }
 
     /// <summary>Sections and last words of the newest garage of 24 iRacing cars and of LMU's setup files. ~ = the game works it out.</summary>
@@ -167,8 +167,8 @@ public sealed class SetupReaderTests
     {
         var change = ("Chassis/FrontBrakes/ArbBlades", "2");
         Assert.Equal("2 steps stiffer", SetupDifference.Between(SetupStage.Gt3(), SetupStage.Gt3(changes: change), SetupStage.Facts)[0].Words);
-        // Without facts nobody knows, and nothing is claimed.
-        Assert.Equal("", SetupDifference.Between(SetupStage.Gt3(), SetupStage.Gt3(changes: change), null)[0].Words);
+        // Without facts nobody knows, and only the number is told.
+        Assert.Equal("2 steps down", SetupDifference.Between(SetupStage.Gt3(), SetupStage.Gt3(changes: change), null)[0].Words);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public sealed class SetupReaderTests
         Assert.Equal(5f, SetupDifference.StepOf(Heights("100 Nm", "75 Nm", "80 Nm", "150 Nm")));
         Assert.True(float.IsNaN(SetupDifference.StepOf(Heights("50.0 mm", "51.5 mm", "53.0 mm", "50.0 mm"))));
 
-        static IEnumerable<SetupLine> Heights(params string[] texts) => texts.SelectMany(text => SetupReader.Read(SetupStage.Gt3(changes: ("Chassis/LeftFront/RideHeight", text))).Where(line => line.Path == "Chassis/LeftFront/RideHeight"));
+        static IEnumerable<SetupLine> Heights(params string[] texts) => texts.SelectMany(text => SetupReader.Read(SetupStage.Gt3(changes: ("Chassis/LeftFront/RideHeight", text))).All.Where(line => line.Path == "Chassis/LeftFront/RideHeight"));
     }
 
     [Fact]

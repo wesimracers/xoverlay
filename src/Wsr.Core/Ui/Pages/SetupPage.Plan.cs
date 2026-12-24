@@ -57,7 +57,11 @@ public sealed partial class SetupPage
             DrawCornerPlan(ui, lab, view);
             return;
         }
-        if (view.IsFixed) ui.Notice("This session has a fixed setup, so nothing can be changed in the garage. A test of one corner works here too.", UiTheme.Warn, Shapes.Info);
+        if (view.IsFixed)
+        {
+            ui.Notice("This session has a fixed setup, so nothing can be changed in the garage. A test of one corner works here too.", UiTheme.Warn, Shapes.Info);
+            return;
+        }
         if (view.Setups.Count == 0)
         {
             using (ui.Card()) DrawNoSetups(ui, lab, view);
@@ -162,7 +166,7 @@ public sealed partial class SetupPage
         IReadOnlyList<Contender> offers = _wish == Wish.Setups ? Proposals.Setups(view, entry)
             : [.. _ownIdeas.Select(idea => Proposals.Change(view, first.Sheet, idea.Id, idea.Up)).OfType<Contender>().Concat(Proposals.Changes(view, entry, _complaint, HasPlace ? _where : FeelingPhase.Everywhere)).DistinctBy(change => change.Name)];
         // Without a word from the driver as many as there is time for.
-        var room = Math.Max(1, Plan(offers).Others.Count());
+        var room = Math.Max(1, Plan(offers).Turns.Distinct().Count());
         var chosen = offers.Where((offer, i) => _wanted.TryGetValue(offer.Name, out var wish) ? wish : i < room).ToList();
         _plan = (key, offers, chosen, Plan(chosen), _wish == Wish.Changes ? IdeasFor(first.Sheet, view) : []);
 
@@ -173,7 +177,7 @@ public sealed partial class SetupPage
     {
         var route = _plan.Route;
         using var card = ui.Card();
-        if (route.Runs.Count < 3)
+        if (route.Turns.Count == 0)
         {
             Headline(ui, _plan.Chosen.Count == 0 ? "Choose what to try" : "Too short", largest: 26);
             if (_plan.Chosen.Count > 0) ui.Paragraph($"There, over to the other one and back takes at least {TestPlanner.LeastMinutes(view.Lap)} minutes here. Without the way back you would only see that you are getting faster yourself.", UiTheme.Soft);
@@ -181,8 +185,8 @@ public sealed partial class SetupPage
         }
         if (float.IsNaN(route.SmallestGain))
         {
-            Headline(ui, "This shows a direction", largest: 26);
-            ui.Paragraph($"It sees differences from about {route.SmallestHint:0.0} s a lap. To be sure, go there and back twice, or drive the same again on another evening.", UiTheme.Soft);
+            Headline(ui, "A direction, no proof", largest: 26);
+            ui.Paragraph($"Differences from about {route.SmallestHint:0.0} s a lap show. To be sure, go there and back twice, or drive the same again on another evening.", UiTheme.Soft);
         }
         else
         {
@@ -192,8 +196,8 @@ public sealed partial class SetupPage
         ui.Space(8);
         DrawRuns(ui, route.Runs, route.First, -1);
         ui.Space(6);
-        var left = _plan.Chosen.Count - route.Others.Count();
-        ui.Paragraph($"About {route.Minutes} minutes.{(left > 0 ? $" No time for {left} of them." : "")}{(double.IsNaN(view.Noise) ? " It is not known yet how much your laps vary, so this counts with what is usual." : "")}", UiTheme.Soft);
+        var left = _plan.Chosen.Count - route.Turns.Distinct().Count();
+        ui.Paragraph($"{Count(route.Laps, "clean lap")} each, about {route.Minutes} minutes in all.{(left > 0 ? $" No time for {left} of them." : "")}{(double.IsNaN(view.Noise) ? " It is not known yet how much your laps vary, so this counts with what is usual." : "")}", UiTheme.Soft);
         ui.Space(4);
         if (!ui.Button("Start", ButtonLook.Primary, Shapes.Play)) return;
         Ask(ui, () => lab.Start(route, _minutes, _wish == Wish.Changes ? _complaint : Feeling.Good, HasPlace ? _where : FeelingPhase.Everywhere));

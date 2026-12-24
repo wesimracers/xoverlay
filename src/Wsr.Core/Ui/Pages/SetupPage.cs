@@ -193,7 +193,7 @@ public sealed partial class SetupPage : Page
 
     /// <summary>The evening from top to bottom: what is done, what is on, what comes.</summary>
     /// <param name="at">The run that is on, -1 before the first.</param>
-    private static void DrawRuns(Ui ui, IReadOnlyList<PlannedRun> runs, Contender first, int at)
+    private static void DrawRuns(Ui ui, IReadOnlyList<Contender> runs, Contender first, int at)
     {
         for (var i = 0; i < runs.Count; i++)
         {
@@ -202,10 +202,7 @@ public sealed partial class SetupPage : Page
             var mark = line with { Width = ui.Px(20) };
             if (i < at) ui.List.Shape(mark.Inset(ui.Px(2), (line.Height - ui.Px(16)) / 2), Shapes.Check, UiTheme.Accent);
             else ui.List.Text(mark, $"{i + 1}", ui.Small, i == at ? UiTheme.Strong : UiTheme.Soft, TextAlign.Center);
-            var laps = ui.Px(60);
-            var ink = i == at ? UiTheme.Strong : i < at || runs[i].Who == first ? UiTheme.Soft : UiTheme.Text;
-            ui.List.Text(Box.FromEdges(mark.Right + ui.Px(10), line.Y, line.Right - laps, line.Bottom), runs[i].Who.Name, i == at ? ui.BodyBold : ui.Body, ink);
-            ui.List.Text(line with { X = line.Right - laps, Width = laps }, Count(runs[i].Laps, "lap"), ui.Small, i == at ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
+            ui.List.Text(Box.FromEdges(mark.Right + ui.Px(10), line.Y, line.Right, line.Bottom), runs[i].Name, i == at ? ui.BodyBold : ui.Body, i == at ? UiTheme.Strong : i < at || runs[i] == first ? UiTheme.Soft : UiTheme.Text);
         }
     }
 }

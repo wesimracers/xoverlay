@@ -13,7 +13,7 @@ public sealed partial class SetupPage
         {
             var top = ui.Take(ui.Px(24));
             ui.List.Text(top, test.Phase == TestPhase.Done ? $"{Count(test.Runs.Count, "run")} driven" : $"Run {test.At + 1} of {test.Runs.Count}", ui.Body, UiTheme.Soft);
-            if (test.Phase != TestPhase.Done) ui.List.Text(top, test.SecondsLeft >= 60 ? $"{test.SecondsLeft / 60:0} min left" : "Time is up", ui.Body, UiTheme.Soft, TextAlign.Right);
+            if (test.Phase != TestPhase.Done) ui.List.Text(top, test.EndsAt - lab.Clock is >= 60 and var left ? $"{left / 60:0} min left" : "Time is up", ui.Body, UiTheme.Soft, TextAlign.Right);
             switch (test.Phase)
             {
                 case TestPhase.Load: DrawLoad(ui, test); break;
@@ -53,11 +53,11 @@ public sealed partial class SetupPage
         foreach (var (change, done) in test.ToDo)
             if (isChange || change.SettingId == SetupDifference.Fuel) DrawToDo(ui, change, done, test.Now.Name.EndsWith(change.Words, StringComparison.Ordinal) ? "" : change.Words);
         if (isChange) ui.Paragraph("Save it under a new name, so that you can come back to it.", UiTheme.Soft);
-        else if (test.At > 0 && test.ToDo.Where(item => item.Change.SettingId != SetupDifference.Fuel).ToList() is { Count: > 0 and < 6 } back)
-            ui.Paragraph($"Or put back: {string.Join(", ", back.Select(item => $"{SettingNames.InSentence(item.Change.Name)} {item.Change.To}"))}.", UiTheme.Soft);
+        else if (test.At > 0 && test.ToDo.Where(item => item.Change.SettingId != SetupDifference.Fuel).ToList() is { Count: > 0 and < 6 } other && !other.Exists(item => SetupDifference.IsPressure(item.Change)))
+            ui.Paragraph($"Or change it by hand: {string.Join(", ", other.Select(item => $"{SettingNames.InSentence(item.Change.Name)} {item.Change.To}"))}.", UiTheme.Soft);
         DrawAlso(ui, test);
         if (test.LapNote.Length > 0) ui.Paragraph($"That lap was not for this run: {test.LapNote}.", UiTheme.Warn, ui.Heading);
-        else ui.Paragraph($"Then {Count(test.Runs[test.At].Laps, "clean lap")}.", UiTheme.Text, ui.Heading);
+        else ui.Paragraph($"Then {Count(test.Wanted, "clean lap")}.", UiTheme.Text, ui.Heading);
     }
 
     /// <summary>One change, large enough to be read from the seat.</summary>
@@ -94,12 +94,11 @@ public sealed partial class SetupPage
 
     private static void DrawDrive(Ui ui, TestView test)
     {
-        var wanted = test.Runs[test.At].Laps;
-        Headline(ui, $"Drive {Count(wanted, "clean lap")}");
+        Headline(ui, $"Drive {Count(test.Wanted, "clean lap")}");
         ui.List.Text(ui.Take(ui.Px(26)), $"with {test.Now.Name}", ui.Heading, UiTheme.Text);
         var line = ui.Take(ui.Px(40));
-        for (var i = 0; i < wanted; i++) Circle(ui, line, i, 18, i < test.Laps);
-        if (test.LapNote.Length > 0) ui.List.Text(Box.FromEdges(line.X + (wanted * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), $"Not counted: {test.LapNote}.", ui.Heading, UiTheme.Soft);
+        for (var i = 0; i < test.Wanted; i++) Circle(ui, line, i, 18, i < test.Laps);
+        if (test.LapNote.Length > 0) ui.List.Text(Box.FromEdges(line.X + (test.Wanted * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), $"Not counted: {test.LapNote}.", ui.Heading, UiTheme.Soft);
         if (test.At > 0) ui.Paragraph(test.Now.Feel.Length > 0 ? test.Now.Feel : "Where is it better than before, and where worse?", UiTheme.Text, ui.Heading);
         DrawAlso(ui, test);
     }
@@ -107,7 +106,7 @@ public sealed partial class SetupPage
     private static void DrawFound(Ui ui, TestView test)
     {
         var found = test.Found!;
-        var who = test.Now == test.First ? test.Runs[test.At - 1].Who : test.Now;
+        var who = test.Now == test.First ? test.Runs[test.At - 1] : test.Now;
         Headline(ui, WordsOf(found.Verdict));
         ui.List.Text(ui.Take(ui.Px(26)), $"{who.Name}, against {test.First.Name}", ui.Heading, UiTheme.Text);
         DrawFinding(ui, found);
@@ -131,7 +130,7 @@ public sealed partial class SetupPage
     /// <summary>What came out of the evening: the setup to go on with, and how it differs from the one it began with.</summary>
     private static void DrawEnd(Ui ui, LabView view, TestView test)
     {
-        var began = test.Runs[0].Who;
+        var began = test.Runs[0];
         Headline(ui, $"{(began == test.First ? "Stay with" : "Go on with")} {test.First.Name}");
         if (began != test.First)
             foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, Proposals.StepsOf(view)).Where(SetupDifference.IsSetting).Take(6)) DrawToDo(ui, change, done: true, change.Words);

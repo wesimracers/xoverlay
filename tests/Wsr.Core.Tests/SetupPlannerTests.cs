@@ -9,7 +9,7 @@ public sealed class SetupPlannerTests
 
     private static readonly Contender First = Setup("fixed"), B = Setup("b", ("Chassis/Rear/ArbBlades", "4")), C = Setup("c", ("Chassis/Rear/ArbBlades", "5")), D = Setup("d", ("Chassis/Rear/ArbBlades", "6"));
 
-    private static string Order(Route route) => string.Join(' ', route.Runs.Select(run => run.Who.Name));
+    private static string Order(Route route) => string.Join(' ', route.Runs.Select(who => who.Name));
 
     // ---- minutes ----
 
@@ -25,7 +25,7 @@ public sealed class SetupPlannerTests
         var route = TestPlanner.Plan(First, [B, C, D], minutes, thorough, lap: 100, noise: 0.35);
         Assert.Equal(order, Order(route));
         Assert.True(route.Minutes <= minutes);
-        Assert.All(route.Runs, run => Assert.InRange(run.Laps, 2, 5));
+        Assert.InRange(route.Laps, 2, 5);
     }
 
     [Fact]
@@ -45,23 +45,10 @@ public sealed class SetupPlannerTests
     public void What_it_promises_comes_true()
     {
         var route = TestPlanner.Plan(First, [B], 70, thorough: true, 90, 0.35);
-        var order = string.Concat(route.Runs.Select(run => run.Who == First ? 'A' : 'B'));
+        var order = string.Concat(route.Runs.Select(who => who == First ? 'A' : 'B'));
         var truth = new Truth(Gain: route.SmallestGain, WarmUp: 0.3);
-        var proven = Enumerable.Range(0, 100).AsParallel().Count(seed => Judge.Compare(Drive(new Random((seed * 104729) + 7), order, truth, route.Runs[0].Laps), Wsr.Core.Setup.Measure.LapTime, 0.3, 0.35).IsProven);
+        var proven = Enumerable.Range(0, 100).AsParallel().Count(seed => Judge.Compare(Drive(new Random((seed * 104729) + 7), order, truth, route.Laps), Wsr.Core.Setup.Measure.LapTime, 0.3, 0.35).IsProven);
         Assert.InRange(proven, 60, 95);         // "in four of five cases"
-    }
-
-    [Fact]
-    public void Lost_time_costs_the_last_contenders_but_never_the_way_back()
-    {
-        var ahead = TestPlanner.Plan(First, [B, C, D], 60, thorough: false, 100, 0.35).Runs.Skip(1).ToList();
-        Assert.Equal("b fixed c fixed", Names(TestPlanner.Shorten(ahead, First, 36 * 60, 100)));
-        Assert.Equal("b fixed", Names(TestPlanner.Shorten(ahead, First, 20 * 60, 100)));
-        Assert.Equal("", Names(TestPlanner.Shorten(ahead, First, 10 * 60, 100)));
-        // The way back of something that is already driven stays, even when it takes longer than the evening.
-        Assert.Equal("fixed", Names(TestPlanner.Shorten(ahead.Skip(1).ToList(), First, 60, 100)));
-
-        static string Names(IReadOnlyList<PlannedRun> runs) => string.Join(' ', runs.Select(run => run.Who.Name));
     }
 
     // ---- recipes ----
@@ -127,7 +114,7 @@ public sealed class SetupPlannerTests
     {
         foreach (var (sheet, facts) in ((Wsr.Core.Model.SetupSheet, CarFacts?)[])[(Gt3(), Facts), (Gt3(), null), (Prototype(), null), (Lmu(), null)])
         {
-            var readings = SetupReader.Read(sheet).Where(line => line.Meaning.Kind != LineKind.Setting || line.Meaning.Area == Area.Pressure).Select(line => line.Path).ToHashSet();
+            var readings = SetupReader.Read(sheet).All.Where(line => line.Meaning.Kind != LineKind.Setting || line.Meaning.Area == Area.Pressure).Select(line => line.Path).ToHashSet();
             foreach (var complaint in Enum.GetValues<Feeling>())
                 foreach (var phase in Enum.GetValues<FeelingPhase>())
                     foreach (var idea in Recipes.Propose(sheet, facts, complaint, phase))
@@ -199,7 +186,7 @@ public sealed class SetupPlannerTests
     public void Where_nobody_knows_what_a_higher_number_does_the_name_only_says_up_or_down()
     {
         var facts = Facts with { Settings = [new("abs", "ABS", Direction.Unknown, default, 1, 1, 12, 0, "", "")] };
-        Assert.Equal(["ABS: up", "ABS: down", "ABS: 1 step up", "ABS: 1 step down"], from car in (CarFacts?[])[null, facts] from up in (int[])[1, -1] select Recipes.Make(Gt3(), "abs", up, car)!.Name);
+        Assert.Equal(["ABS: 1 step up", "ABS: 1 step down", "ABS: 1 step up", "ABS: 1 step down"], from car in (CarFacts?[])[null, facts] from up in (int[])[1, -1] select Recipes.Make(Gt3(), "abs", up, car)!.Name);
     }
 
     [Fact]
@@ -212,6 +199,22 @@ public sealed class SetupPlannerTests
         var bar = Recipes.Make(Lmu(), "front-bar", 1, null)!;
         Assert.Equal((4, "P4"), (bar.Sheet.Positions["SUSPENSION/FrontAntiSway"].Now, bar.Changes[0].To));
     }
+
+    [Theory]
+    [InlineData("FRONTLEFT/SlowBump", "B21", "front-slow-bump", "1 click up")]        // some cars count their dampers backwards: B20 or B22, nobody knows
+    [InlineData("SUSPENSION/RearAntiSway", "Detached", "rear-bar", "1 click up")]
+    [InlineData("CONTROLS/RearBrake", "55.0:45.0", "brake-bias", "1 click down")]     // the other half of it would stay as it was
+    [InlineData("FRONTLEFT/Spring", "220 N/mm", "front-spring", "1 click up")]        // how large a step is nobody has said
+    [InlineData("REARWING/RW", "P7", "rear-wing", "P8")]
+    public void In_lmu_only_a_certain_number_is_told_and_otherwise_the_clicks(string path, string label, string id, string told)
+    {
+        var idea = Recipes.Make(Lmu(changes: (path, label, 9)), id, 1, null)!;
+        Assert.Equal((label, told), (idea.Changes[0].From, idea.Changes[0].To.Replace("3 clicks", "1 click", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Clicks_go_one_by_one_and_are_certain_on_a_car_that_nobody_knows() =>
+        Assert.Equal(("6 clicks", "9 clicks", 3f), Recipes.Make(Gt3(), "front-slow-bump", 1, null)!.Changes[0] is var change ? (change.From, change.To, change.Steps) : default);
 
     [Fact]
     public void The_steps_of_a_plan_say_what_to_change_on_the_way_there_and_back_and_everybody_has_the_same_fuel()

@@ -16,12 +16,18 @@ internal sealed class SetupWindow : IAppModel, IUiHost
     private readonly Shell _shell = new([new SetupPage()]);
     private readonly Ui.Ui _ui;
     private readonly SetupLab _lab;
+    private readonly StageTime? _time;
     private readonly int _width, _height;
 
-    public SetupWindow(SetupLab lab, int width = 1180, int height = 820, float scale = 1)
+    /// <param name="time">The clock of the evening: it goes on while somebody reads and clicks.</param>
+    public SetupWindow(SetupLab lab, int width = 1180, int height = 820, float scale = 1, StageTime? time = null)
     {
-        (_lab, _width, _height, _ui) = (lab, (int)(width * scale), (int)(height * scale), new Ui.Ui(_fonts, this, scale));
+        (_lab, _time, _width, _height, _ui) = (lab, time, (int)(width * scale), (int)(height * scale), new Ui.Ui(_fonts, this, scale));
         Send(default);
+    }
+
+    public SetupWindow(SetupEvening evening, int width = 1180, int height = 820, float scale = 1) : this(evening.Lab, width, height, scale, evening.Time)
+    {
     }
 
     public AppSettings Settings { get; } = new();
@@ -53,10 +59,11 @@ internal sealed class SetupWindow : IAppModel, IUiHost
         return this;
     }
 
-    /// <summary>Half a second later.</summary>
+    /// <summary>Two seconds later.</summary>
     public SetupWindow Wait()
     {
-        Clock += 0.5;
+        Clock += 2;
+        if (_time is not null) _time.Now = _time.Now.AddSeconds(2);
         return Send(default);
     }
 

@@ -49,7 +49,7 @@ internal static class Recipes
     public static IReadOnlyList<SetupLine> Offered(SetupSheet sheet)
     {
         List<SetupLine> shown = [.. Ends.Where(end => ScrewOf(sheet, end) is not null).Select(end => HeightOf(sheet, end)).OfType<SetupLine>()];
-        return [.. SetupReader.Read(sheet).Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure, Place: Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear })
+        return [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure, Place: Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear })
             .Where(line => !shown.Exists(height => IsScrew(line, EndOf(height.Meaning.Id)))).Concat(shown).DistinctBy(line => line.Meaning.Id)];
     }
 
@@ -70,7 +70,7 @@ internal static class Recipes
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
     public static Contender? Make(SetupSheet sheet, string id, int up, CarFacts? car, Func<string, float>? learned = null)
     {
-        if (Turn(sheet, id, line => up * SizeOf(line, SetupDifference.FactsOf(line, car), StepOf(line, car, learned)), car, learned) is not var (changed, main, line)) return Aim(sheet, id, up);
+        if (Turn(sheet, id, line => up * SizeOf(line, car, learned), car, learned) is not var (changed, main, line)) return Aim(sheet, id, up);
         var changes = new List<SettingChange> { main };
         if (id == SetupDifference.RearWing && car?.Wing is { } rule)
         {
@@ -120,10 +120,10 @@ internal static class Recipes
 
     private static bool IsScrew(SetupLine line, string end) => line.Meaning.Kind == LineKind.Setting && Screws.Any(screw => line.Meaning.Id == end + screw);
 
-    private static SetupLine? ScrewOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).Where(line => IsScrew(line, end)).MinBy(line => Array.IndexOf(Screws, line.Meaning.Id[end.Length..]));
+    private static SetupLine? ScrewOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).All.Where(line => IsScrew(line, end)).MinBy(line => Array.IndexOf(Screws, line.Meaning.Id[end.Length..]));
 
     /// <summary>The ride height where the car only shows it, null where it can be set directly or is not shown.</summary>
-    private static SetupLine? HeightOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).FirstOrDefault(line => line.Meaning.Kind == LineKind.Reading && line.Meaning.Id == end + "-ride-height");
+    private static SetupLine? HeightOf(SetupSheet sheet, string end) => SetupReader.Read(sheet).All.FirstOrDefault(line => line.Meaning.Kind == LineKind.Reading && line.Meaning.Id == end + "-ride-height");
 
     /// <summary>A height that is only shown stands where its screws stand in the order of the car.</summary>
     public static int OrderOf(SetupLine line, CarFacts? car)
@@ -137,23 +137,25 @@ internal static class Recipes
     /// <param name="by">How far its number shall move.</param>
     private static (SetupSheet Sheet, SettingChange Change, SetupLine Line)? Turn(SetupSheet sheet, string id, Func<SetupLine, float> by, CarFacts? car, Func<string, float>? learned)
     {
-        var lines = SetupReader.Read(sheet).Where(line => line.Meaning.Kind == LineKind.Setting && line.Meaning.Id == id).ToList();
+        var lines = SetupReader.Read(sheet).All.Where(line => line.Meaning.Kind == LineKind.Setting && line.Meaning.Id == id).ToList();
         if (lines.Count == 0) return null;
         var (values, positions) = (new Dictionary<string, string>(sheet.Values), new Dictionary<string, SettingPosition>(sheet.Positions));
         foreach (var line in lines)
         {
-            var step = StepOf(line, car, learned);
+            var facts = SetupDifference.FactsOf(line, car);
+            var step = SetupDifference.StepOf(line, facts, learned);
             if (line.Position >= 0)
             {
-                // LMU: one click is one position, and nearly everywhere the number goes up with it.
-                var clicks = Math.Max(1, (int)MathF.Round(float.IsNaN(step) || step == 0 ? 1 : MathF.Abs(by(line)) / step)) * Math.Sign(by(line)) * (id == "brake-bias" ? -1 : 1);
+                // LMU: one click is one position. The number goes up with it, but the bias is counted from the front, and on some cars the dampers run backwards.
+                var way = id == "brake-bias" ? -1 : 1;
+                var clicks = Math.Max(1, (int)MathF.Round(float.IsNaN(step) || step == 0 ? 1 : MathF.Abs(by(line)) / step)) * Math.Sign(by(line)) * way;
                 var position = Math.Clamp(line.Position + clicks, Math.Max(0, line.Lowest), line.Highest < 0 ? int.MaxValue : line.Highest);
                 if (position == line.Position) return null;
                 positions[line.Path] = new SettingPosition(position, line.Lowest, line.Highest);
-                values[line.Path] = float.IsNaN(step) ? $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}" : Written(line, line.Number + (step * (position - line.Position) * (id == "brake-bias" ? -1 : 1))).Split(" (")[0];
+                var isNumber = !float.IsNaN(step) && !float.IsNaN(line.Number) && (line.Meaning.Area != Area.Dampers || facts is { Amount: not Direction.Unknown });
+                values[line.Path] = isNumber ? Written(line, line.Number + (step * (position - line.Position) * way)).Split(" (")[0] : $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}";
                 continue;
             }
-            var facts = SetupDifference.FactsOf(line, car);
             if (facts is not null && SetupDifference.PlaceIn(facts.Choices, line.Text) is >= 0 and var at)
             {
                 // The garage offers a list, and the next one in it is a step.
@@ -173,11 +175,12 @@ internal static class Recipes
             foreach (var (path, text) in sheet.Values)
                 if (text == line.Text && SettingNames.Of(path, sheet.Values.ContainsKey) is var meaning && meaning.Id == id && meaning.Place == line.Meaning.Place) values[path] = Written(line, number);
         }
-        var changed = sheet with { Name = sheet.Name, Values = values, Positions = positions };
+        var changed = sheet with { Values = values, Positions = positions, Origin = SetupOrigin.Unknown };
         var change = SetupDifference.Between(sheet, changed, car, learned).FirstOrDefault(change => change.SettingId == id);
         if (change is null) return null;
         // Without a known step the garage may not offer exactly this number.
-        var isExact = lines[0].Position >= 0 || !float.IsNaN(StepOf(lines[0], car, learned)) || SetupDifference.PlaceIn(SetupDifference.FactsOf(lines[0], car)?.Choices ?? [], lines[0].Text) >= 0;
+        var known = SetupDifference.FactsOf(lines[0], car);
+        var isExact = lines[0].Position >= 0 || !float.IsNaN(SetupDifference.StepOf(lines[0], known, learned)) || SetupDifference.PlaceIn(known?.Choices ?? [], lines[0].Text) >= 0;
         return (changed, isExact ? change : change with { To = "about " + change.To }, lines[0]);
     }
 
@@ -194,18 +197,11 @@ internal static class Recipes
         return string.Concat(text.AsSpan(0, hasSign ? from - 1 : from), plus, number.ToString("F" + line.Decimals, CultureInfo.InvariantCulture), text.AsSpan(to));
     }
 
-    /// <summary>What the library says, else what was learned from the setups of this car. Dials and clicks go one by one.</summary>
-    private static float StepOf(SetupLine line, CarFacts? car, Func<string, float>? learned)
-    {
-        if (SetupDifference.FactsOf(line, car) is { Step: > 0 } facts) return facts.Step;
-        var seen = learned?.Invoke(line.Meaning.Id) ?? float.NaN;
-        return !float.IsNaN(seen) ? seen : line.Unit.Length == 0 && line.Decimals == 0 ? 1 : float.NaN;
-    }
-
     /// <summary>Large enough to be felt: twice the effect needs a quarter of the laps. In the unit of the setting.</summary>
-    private static float SizeOf(SetupLine line, SettingFacts? facts, float step)
+    private static float SizeOf(SetupLine line, CarFacts? car, Func<string, float>? learned)
     {
-        var millimetre = SetupReader.PerMillimetre(line.Unit);
+        var facts = SetupDifference.FactsOf(line, car);
+        var (step, millimetre) = (SetupDifference.StepOf(line, facts, learned), SetupReader.PerMillimetre(line.Unit));
         var size = line.Meaning.Area switch
         {
             Area.Wing => 1,

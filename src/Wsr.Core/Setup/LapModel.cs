@@ -28,7 +28,7 @@ internal sealed class LapModel
     /// <summary>Most differences are about as large as expected, some are three times as large.</summary>
     private static readonly double[] Sizes = [1, 3], SizeShares = [0.7, 0.3];
     private readonly double[] _expected, _spread;
-    private readonly List<(double Value, double[] Causes, int Run, double Weight)> _laps = [];
+    private readonly List<(double Value, (int At, double Size)[] Causes, int Run, double Weight)> _laps = [];
     private int _runs;
 
     public LapModel(int causes)
@@ -41,10 +41,11 @@ internal sealed class LapModel
     public void Expect(int cause, double effect, double spread) => (_expected[cause], _spread[cause]) = (effect, spread);
 
     /// <param name="run">Number of the run the lap belongs to, from 0.</param>
-    public void Add(double value, int run, double[] causes)
+    /// <param name="causes">How much of which cause was in it, every cause at most once. All others were not: after a season there are a hundred, and a lap knows ten.</param>
+    public void Add(double value, int run, params (int At, double Size)[] causes)
     {
         _runs = Math.Max(_runs, run + 1);
-        for (var i = 0; i < causes.Length; i++) value -= _expected[i] * causes[i];
+        foreach (var (at, size) in causes) value -= _expected[at] * size;
         _laps.Add((value, causes, run, 1));
     }
 
@@ -108,7 +109,7 @@ internal sealed class LapModel
         {
             var sums = new Sums(this);
             var effects = sums.Effects(noise, runNoise);
-            for (var i = 0; i < laps.Length; i++) away[i] = laps[i].Value - Sums.Dot(laps[i].Causes, effects) - sums.OfRun(laps[i].Run, effects, noise, runNoise);
+            for (var i = 0; i < laps.Length; i++) away[i] = laps[i].Value - laps[i].Causes.Sum(cause => cause.Size * effects[cause.At]) - sums.OfRun(laps[i].Run, effects, noise, runNoise);
             var sizes = away.Select(Math.Abs).Order().ToArray();
             // The middle one of few laps says little: the usual noise counts like five laps of its own.
             var seen = ((sizes.Length * 1.4826 * sizes[sizes.Length / 2]) + (5 * noise)) / (sizes.Length + 5);
@@ -140,6 +141,7 @@ internal sealed class LapModel
         private readonly int _size;
         /// <summary>Causes times causes, causes times value, value times value; the last two also for every run.</summary>
         private readonly double[] _square, _right, _ofRun, _rightOfRun, _weightOfRun;
+        private readonly int[][] _causesOfRun;
         private readonly double _values;
         /// <summary>Written anew for every noise that is tried.</summary>
         private readonly double[] _triangle, _effects, _unit;
@@ -150,23 +152,25 @@ internal sealed class LapModel
             (_square, _right) = (new double[_size * _size], new double[_size]);
             (_triangle, _effects, _unit) = (new double[_size * _size], new double[_size], new double[_size]);
             (_ofRun, _rightOfRun, _weightOfRun) = (new double[model._runs * _size], new double[model._runs], new double[model._runs]);
+            var causesOf = model._laps.ToLookup(lap => lap.Run, lap => lap.Causes);
+            _causesOfRun = [.. Enumerable.Range(0, model._runs).Select(run => causesOf[run].SelectMany(causes => causes).Select(cause => cause.At).Distinct().ToArray())];
             foreach (var (value, causes, run, weight) in model._laps)
             {
                 _values += weight * value * value;
                 _rightOfRun[run] += weight * value;
                 _weightOfRun[run] += weight;
-                for (var i = 0; i < _size; i++)
+                foreach (var (i, size) in causes)
                 {
-                    if (causes[i] == 0) continue;
-                    var part = weight * causes[i];
+                    var part = weight * size;
                     _right[i] += part * value;
                     _ofRun[(run * _size) + i] += part;
-                    for (var k = 0; k <= i; k++) _square[(i * _size) + k] += part * causes[k];
+                    foreach (var (k, other) in causes)
+                        if (k <= i) _square[(i * _size) + k] += part * other;
                 }
             }
         }
 
-        public static double Dot(double[] a, double[] b)
+        private static double Dot(double[] a, double[] b)
         {
             var sum = 0.0;
             for (var i = 0; i < a.Length; i++) sum += a[i] * b[i];
@@ -197,7 +201,7 @@ internal sealed class LapModel
         public double OfRun(int run, double[] effects, double noise, double runNoise)
         {
             var left = _rightOfRun[run];
-            for (var i = 0; i < _size; i++) left -= _ofRun[(run * _size) + i] * effects[i];
+            foreach (var i in _causesOfRun[run]) left -= _ofRun[(run * _size) + i] * effects[i];
             return left * Pull(run, noise, runNoise);
         }
 
@@ -216,12 +220,12 @@ internal sealed class LapModel
                 var pull = Pull(run, noise, runNoise);
                 values -= pull * _rightOfRun[run] * _rightOfRun[run];
                 log += Math.Log(1 + (_weightOfRun[run] * runNoise * runNoise * precision));
-                for (var i = 0; i < _size; i++)
+                foreach (var i in _causesOfRun[run])
                 {
                     var part = pull * _ofRun[(run * _size) + i];
-                    if (part == 0) continue;
                     _effects[i] -= part * _rightOfRun[run];
-                    for (var k = 0; k <= i; k++) _triangle[(i * _size) + k] -= part * _ofRun[(run * _size) + k];
+                    foreach (var k in _causesOfRun[run])
+                        if (k <= i) _triangle[(i * _size) + k] -= part * _ofRun[(run * _size) + k];
                 }
             }
             log += _model._laps.Count * Math.Log(noise * noise);

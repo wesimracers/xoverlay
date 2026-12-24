@@ -46,24 +46,23 @@ public sealed class SetupLab : ITestBench
     private TestRun? _run;
     private TestDrive? _test;
     private CornerTrial? _trial;
-    private long _session, _reference;
-    private string _build = "", _words = "";
+    private long _session, _chosen;
+    private string _build = "";
     private float _lapFromGame = float.NaN;
     private bool _isFixed, _trialCounted;
     /// <summary>He is driving. Comparing all setups takes a moment, and nobody looks at them now.</summary>
     private bool _isOut;
     private (IReadOnlyList<string>, IReadOnlyList<string>) _news = ([], []);
-    /// <summary>The runs, setups and reference that the results on show were worked out from.</summary>
-    private (IReadOnlyList<TestRun>? Runs, IReadOnlyList<ShelfSetup>? Setups, long Reference) _worked;
+    /// <summary>All setups against one of them, and what they were worked out from.</summary>
+    private (long Reference, IReadOnlyList<SetupResult> All) _results = (0, []);
+    private (IReadOnlyList<TestRun>? Runs, IReadOnlyList<ShelfSetup>? Setups, long Chosen) _workedFrom;
     private (IReadOnlyList<ShelfSetup> Setups, IReadOnlyDictionary<long, string> Names) _titles = ([], new Dictionary<long, string>());
     private volatile LabView _view = LabView.Empty;
-    private volatile IReadOnlyList<ClickEffect> _effects = [];
-    private volatile bool _nothingHelps;
 
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
     {
         (_knowledge, _cars, _worker, _time) = (knowledge, cars, worker, time ?? TimeProvider.System);
-        (_shelf, _feelings) = (new SetupShelf(knowledge), new FeelingBook(knowledge));
+        (_shelf, _feelings) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge));
         Do(() =>
         {
             if (Places.Count > 0) Open(Places[0]);
@@ -96,11 +95,12 @@ public sealed class SetupLab : ITestBench
         Do(() => { });
     }
 
-    /// <summary>One job on the worker, and then a new picture.</summary>
+    /// <summary>One job on the worker, and then a new picture. Comparing all setups takes a moment after a season of tests, so it comes behind: a button shows at once what it did.</summary>
     private void Do(Action job) => _worker.Run(() =>
     {
         job();
         Publish();
+        if (IsOutdated) _worker.Run(CompareAll);
     });
 
     // ---- race thread ----
@@ -112,6 +112,7 @@ public sealed class SetupLab : ITestBench
         {
             _isWatching = true;
             race.Ending += _ => Do(CloseRun);
+            race.Kept += _ => Do(SaveRun);
         }
         var info = race.Info;
         if (info.PlayerCar.Path.Length > 0 && info.Track.Key.Length > 0 && (race.Epoch != _epoch || info.PlayerCar.Path != _car || info.Track.Key != _track)) Enter(race);
@@ -172,12 +173,23 @@ public sealed class SetupLab : ITestBench
     private void TakeLap(RaceState race)
     {
         if (race.Laps[race.Me].All is not [.., var lap]) return;
-        var (controls, isRace, pace, drives) = ((float[])race.Frame.Player.Controls.Clone(), race.Session.IsRace, race.Pace.ClassNow(race.Info.Driver(race.Me)?.ClassId ?? -1), race.Frame.Player.Driving);
+        var (controls, isRace, pace, drives) = ((float[])race.Frame.Player.Controls.Clone(), race.Session.IsRace, PaceOfOthers(race), race.Frame.Player.Driving);
         Do(() =>
         {
             LapDone(lap, controls, isRace, pace);
             _isOut = drives;
         });
+    }
+
+    /// <summary>What the others in his class need for a lap at the moment, the middle one of them. NaN when fewer than three of them are driving.</summary>
+    private static float PaceOfOthers(RaceState race)
+    {
+        Span<float> all = stackalloc float[Frame.MaxCars];
+        var count = 0;
+        for (var car = 0; car < race.Frame.CarCount; car++)
+            if (car != race.Me && race.SameClass(car, race.Me) && race.Pace[car].Now is > 0 and var pace) all[count++] = pace;
+        all[..count].Sort();
+        return count < 3 ? float.NaN : all[count / 2];
     }
 
     private void TakePasses(RaceState race)
@@ -209,13 +221,11 @@ public sealed class SetupLab : ITestBench
         return true;
     }
 
-    /// <summary>The driver has said how it feels. During a test "better", "the same" and "worse" answer its question.</summary>
+    /// <summary>The driver has said how it feels. During a test "better", "the same" and "worse" answer the question how it felt; only the buttons decide what happens next.</summary>
     public void Feel(FeelingNote note) => Do(() =>
     {
-        _words = note.Words;
-        var command = note.Feeling switch { Feeling.Better => CommandKind.BetterThanBefore, Feeling.Same => CommandKind.SameAsBefore, Feeling.Worse => CommandKind.WorseThanBefore, _ => CommandKind.None };
-        if (command == CommandKind.None || _test?.Press(command) != true) Keep(note);
-        _words = "";
+        Keep(note);
+        _test?.Say(note.Feeling, note.Phase);
     });
 
     /// <summary>What the driver has just said belongs to the corner he has just driven. On the race thread, at the moment he begins to speak.</summary>
@@ -224,21 +234,22 @@ public sealed class SetupLab : ITestBench
         Corner = note.Corner > 0 || note.Phase == FeelingPhase.Everywhere ? note.Corner : race.Track.CornerBefore(race.Frame.PlayerCar.LapFraction)?.Number ?? 0, Lap = race.Frame.PlayerCar.Lap,
     };
 
-    /// <summary>A plan for the time there is: his setups against each other, or changes to the one on the car. Null when there is nothing to compare, or no time for the way there and back. Any thread.</summary>
+    /// <summary>A plan for the time there is: his setups against each other, or changes to the one on the car. Null when the series has a fixed setup, when there is nothing to compare, or no time for the way there and back. Any thread.</summary>
     /// <param name="setups">True = the setups he has, false = changes.</param>
     public PlanForAi? Propose(bool setups, int minutes, bool thorough, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
     {
         var view = _view;
-        if (Proposals.First(view) is not { } first) return null;
+        if (view.IsFixed || Proposals.First(view) is not { } first) return null;
         var route = Proposals.Plan(view, Proposals.Whole(first), setups ? Proposals.Setups(view, first) : Proposals.Changes(view, first, complaint, where), minutes, thorough);
-        if (route.Runs.Count < 3) return null;
+        if (route.Turns.Count == 0) return null;
         var plan = route.Plan;
         return new PlanForAi(plan with { Steps = [.. plan.Steps.Zip(route.Runs, ForAi)] }, route, minutes, complaint, where);
 
-        TestStep ForAi(TestStep step, PlannedRun run)
+        // What to pay attention to would tell what was changed.
+        TestStep ForAi(TestStep step, Contender who)
         {
-            step = step with { Setup = LabelOf(run.Who, route.First, route.Runs) };
-            return step.Changes.Count == 0 || MayTell(run.Who, route.First) ? step : step with { Changes = [], IsHidden = true };
+            step = step with { Setup = LabelOf(who, route.First, route.Runs) };
+            return step.Changes.Count == 0 || MayTell(who, route.First) ? step : step with { Changes = [], Feel = "", IsHidden = true };
         }
     }
 
@@ -255,7 +266,8 @@ public sealed class SetupLab : ITestBench
     /// <param name="setup">The setup of the recording. Null when only its number is known: then the run counts as soon as this setup has been on the car.</param>
     public void Learn(Sim sim, string car, string track, TestRun run, SetupSheet? setup) => Do(() =>
     {
-        var print = setup is null ? null : _shelf.Take(sim, setup with { CarPath = car }, null, isFixed: false, run.GameBuild, run.At);
+        if (run.Laps.Count == 0) return;
+        var print = setup is null ? null : _shelf.Take(sim, setup with { CarPath = car }, null, run.GameBuild, run.At);
         var book = _book is not null && _place is { } open && (open.Sim, open.Car, open.Track) == (sim, car, track) ? _book : new RunBook(_knowledge, sim, track, car);
         if (print is not null && book.Runs.All(known => known.At != run.At)) _shelf.AddLaps(sim, car, print.Print, run.Laps.Count);
         book.Take(run with { Print = print?.Print ?? run.Print });
@@ -274,10 +286,10 @@ public sealed class SetupLab : ITestBench
     internal void AddByName(string name) => DoHere(place =>
     {
         var sheet = StandIn(place, name);
-        if (_shelf.Take(place.Sim, sheet, null, isFixed: false, _build, _time.GetUtcNow()) is { } setup) _shelf.Tell(place.Sim, place.Car, setup.Print, SetupOrigin.Own);
+        if (_shelf.Take(place.Sim, sheet, null, _build, _time.GetUtcNow()) is { } setup) _shelf.Tell(place.Sim, place.Car, setup.Print, SetupOrigin.Own);
     });
 
-    internal void CompareWith(long print) => DoHere(_ => _reference = print);
+    internal void CompareWith(long print) => DoHere(_ => _chosen = print);
 
     internal void Show(LabPlace place) => Do(() =>
     {
@@ -290,7 +302,7 @@ public sealed class SetupLab : ITestBench
     {
         _trial = null;
         _test = new TestDrive(this, route, minutes, complaint, where);
-        _reference = _shelf.Entry(route.First.Sheet)?.Setup.Print ?? _reference;
+        _chosen = _shelf.Entry(route.First.Sheet)?.Setup.Print ?? _chosen;
     });
 
     private void DoHere(Action<LabPlace> job) => Do(() =>
@@ -305,7 +317,7 @@ public sealed class SetupLab : ITestBench
     private void Open(LabPlace place)
     {
         // A test goes on when the driver comes back to the same car and track in another session.
-        if (_place is null || (_place.Sim, _place.Car, _place.Track) != (place.Sim, place.Car, place.Track)) (_test, _trial, _reference, _news) = (null, null, 0, ([], []));
+        if (_place is null || (_place.Sim, _place.Car, _place.Track) != (place.Sim, place.Car, place.Track)) (_test, _trial, _chosen, _news, _results, _workedFrom) = (null, null, 0, ([], []), (0, []), default);
         (_place, _facts, _book) = (place, _cars.Find(place.Car), new RunBook(_knowledge, place.Sim, place.Track, place.Car));
         _steps = SetupShelf.LearnedSteps(_shelf.Of(place.Sim, place.Car));
         if (place != _game) _onCar = null;
@@ -328,7 +340,7 @@ public sealed class SetupLab : ITestBench
     {
         BackToGame();
         var before = _run is { } open && open.Print == _onCar?.Print ? _onCar with { Laps = _onCar.Laps + open.Laps.Count } : _onCar;
-        if (_place is not { } place || _shelf.Take(place.Sim, sheet, before, _isFixed, _build, _time.GetUtcNow()) is not { } setup) return;
+        if (_place is not { } place || _shelf.Take(place.Sim, sheet, before, _build, _time.GetUtcNow()) is not { } setup) return;
         if (_run is not null && _run.Print != setup.Print) CloseRun();
         _onCar = setup;
         var setups = _shelf.Of(place.Sim, place.Car);
@@ -340,9 +352,8 @@ public sealed class SetupLab : ITestBench
     {
         BackToGame();
         _clicks.Take(lap, classPace);
-        (_effects, _nothingHelps) = (_clicks.Effects, _clicks.NothingHelps);
         if (isRace || _book is null) return;
-        var setup = _test is { IsDone: false } test ? OnCar(test.Asked) : _onCar;
+        var setup = _test is { IsDone: false } test ? OnCar(test.Now) : _onCar;
         if (_run is not { } run || (lap.Marks & LapMarks.Out) != 0 || run.Print != (setup?.Print ?? 0) || !run.Controls.SequenceEqual(controls) || (lap.TyreLaps > 0 && lap.TyreLaps <= run.Laps[^1].TyreLaps))
         {
             CloseRun();
@@ -350,7 +361,7 @@ public sealed class SetupLab : ITestBench
         }
         _run = run with { Laps = [.. run.Laps, lap] };
         _book.Take(_run);
-        _test?.Lap(WhyNot(lap), isOut: (lap.Marks & LapMarks.Out) != 0);
+        _test?.Lap(WhyNot(lap, _run), isOut: (lap.Marks & LapMarks.Out) != 0);
     }
 
     /// <summary>The corners of a lap come some seconds after it. By then its run may be over.</summary>
@@ -387,14 +398,15 @@ public sealed class SetupLab : ITestBench
 
     private void Press(CommandKind command)
     {
+        var isNext = command == CommandKind.NextTestStep;
         if (_trial is not null)
         {
-            if (command == CommandKind.NextTestStep) _trial = null;
+            if (isNext) _trial = null;
         }
-        else if (_test is { IsDone: true } && command == CommandKind.NextTestStep) _test = null;
-        else if (_test?.Press(command) != true && command != CommandKind.NextTestStep)
-            // Without a test: how the car is now, compared with the setup before.
-            Note(command switch { CommandKind.BetterThanBefore => Feeling.Better, CommandKind.WorseThanBefore => Feeling.Worse, _ => Feeling.Same }, FeelingPhase.Everywhere);
+        else if (_test is { IsDone: false } test) test.Press(command);
+        else if (isNext) _test = null;
+        // Without a test: how the car is now, compared with the setup before.
+        else Note(command switch { CommandKind.BetterThanBefore => Feeling.Better, CommandKind.WorseThanBefore => Feeling.Worse, _ => Feeling.Same }, FeelingPhase.Everywhere);
     }
 
     /// <summary>He often says it in the garage: it belongs to the run he has just driven.</summary>
@@ -406,7 +418,7 @@ public sealed class SetupLab : ITestBench
     }
 
     /// <summary>Why a lap does not count for a comparison, in a few words. Empty when it does.</summary>
-    private static string WhyNot(LapRecord lap) => lap.Marks switch
+    private static string WhyNot(LapRecord lap, TestRun run) => lap.Marks switch
     {
         var marks when (marks & (LapMarks.Neutralised | LapMarks.First)) != 0 => "yellow or red flag",
         var marks when (marks & LapMarks.Out) != 0 => "out lap",
@@ -418,37 +430,35 @@ public sealed class SetupLab : ITestBench
         var marks when (marks & LapMarks.Invalid) != 0 => "the game did not count it",
         var marks when (marks & LapMarks.Slow) != 0 => "much slower than usual",
         var marks when (marks & LapMarks.TrackChanged) != 0 => "the track got wetter or drier",
-        _ => lap.CountsForPace ? "" : "not a whole lap",
+        _ => !lap.CountsForPace ? "not a whole lap" : Judge.Counted(run).Contains(lap) ? "" : "slower than the others",
     };
 
     private static SetupSheet StandIn(LabPlace place, string name) => new(place.Car, name, 0, new Dictionary<string, string> { ["Setup/Name"] = name });
 
     // ---- what a test needs ----
 
-    double ITestBench.Clock => _time.GetTimestamp() / (double)_time.TimestampFrequency;
+    /// <summary>Steady seconds.</summary>
+    internal double Clock => _time.GetTimestamp() / (double)_time.TimestampFrequency;
+    double ITestBench.Clock => Clock;
     double ITestBench.LapSeconds => LapNow;
-    bool ITestBench.ShowsSetups => ShowsSetups;
-    ShelfSetup? ITestBench.OnCar(Contender asked) => OnCar(asked);
+    bool ITestBench.ShowsSetups => _onCar is not null;
+    ShelfSetup ITestBench.OnCar(Contender asked) => OnCar(asked);
 
-    /// <summary>The game has shown a real setup of this car, now or on another evening.</summary>
-    private bool ShowsSetups => _onCar is not null || _shelf.Of(_place!.Sim, _place.Car).Any(setup => setup.Sheet.Values.Count > 1);
-
-    private ShelfSetup? OnCar(Contender asked) => ShowsSetups ? _onCar : _shelf.Of(_place!.Sim, _place.Car).FirstOrDefault(setup => setup.Sheet == asked.Sheet || setup.Name == asked.Name);
+    /// <summary>A game that shows no setup, or not yet: then the driver's word counts, and what he was asked for is on the car.</summary>
+    private ShelfSetup OnCar(Contender asked) => _onCar ?? _shelf.Entry(asked.Sheet)?.Setup ?? _shelf.Take(_place!.Sim, asked.Sheet, null, _build, _time.GetUtcNow())!;
 
     Evidence ITestBench.Compare(ShelfSetup first, ShelfSetup second) => _book!.Compare(first, second, _shelf.Of(_place!.Sim, _place.Car));
 
     float ITestBench.SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) =>
         FeelingBook.MeasureOf(complaint) is { } about ? (float)Judge.MeanOf(_book!.Runs.Where(run => run.Print == setup.Print), about, phase) : float.NaN;
 
-    Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, _facts, Step);
+    Contender? ITestBench.OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, _facts, id => _steps.GetValueOrDefault(id, float.NaN));
 
     void ITestBench.Note(Feeling feeling, FeelingPhase phase) => Note(feeling, phase);
 
-    private void Note(Feeling feeling, FeelingPhase phase) => Keep(new FeelingNote(_time.GetUtcNow(), 0, phase, feeling, 2, 0, _words));
+    private void Note(Feeling feeling, FeelingPhase phase) => Keep(new FeelingNote(_time.GetUtcNow(), 0, phase, feeling, 2, 0, ""));
 
     void ITestBench.Check(Feeling answer, FeelingPhase phase, Evidence found) => _feelings.Check(answer, phase, found);
-
-    private float Step(string id) => _steps.TryGetValue(id, out var step) ? step : float.NaN;
 
     // ---- the picture ----
 
@@ -457,47 +467,51 @@ public sealed class SetupLab : ITestBench
         if (_place is not { } place || _book is not { } book) return;
         var setups = _shelf.Of(place.Sim, place.Car);
         if (_titles.Setups != setups) _titles = (setups, SetupShelf.Titles(setups));
-        var before = _view;
-        var driven = book.Runs.GroupBy(run => run.Print).ToDictionary(runs => runs.Key, runs => runs.Sum(run => Judge.Counted(run).Count));
+        var driven = LapsBySetup(book);
         var said = book.Runs.SelectMany(run => run.Feelings.Where(note => note.Words.Length > 0).Select(note => (run.Print, Note: note))).ToLookup(words => words.Print, words => words.Note);
-        var test = _test?.View();
-        // As long as the driver has not said how it felt, no new number appears anywhere. Working them out while he drives would only cost time, unless he asks for it.
-        var isAsking = test?.Phase is TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere;
-        var isSecret = isAsking && _worked.Runs != book.Runs;
-        var isOld = before.Place != place || (!isSecret && _worked != (book.Runs, setups, _reference) && (!_isOut || _worked.Reference != _reference));
-        var (reference, results) = isOld ? Results(setups, driven) : (before.Reference, before.Results);
-        if (isOld) _worked = (book.Runs, setups, _reference);
+        var clicks = _clicks.Effects;
         _view = new LabView
         {
-            Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = test,
+            Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(),
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
-            Reference = reference, Results = results, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
-            Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [],
-            Feelings = isAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
+            Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
+            Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [], Clicks = clicks, ClicksDoNotHelp = ClickBook.NothingHelps(clicks),
+            Feelings = IsAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
         };
     }
+
+    private static Dictionary<long, int> LapsBySetup(RunBook book) => book.Runs.GroupBy(run => run.Print).ToDictionary(runs => runs.Key, runs => runs.Sum(run => Judge.Counted(run).Count));
 
     private static Dictionary<int, (int, float)> HabitsIn(IReadOnlyList<TestRun> runs) => runs.Where(run => run.Passes.Count > 0).TakeLast(3).SelectMany(run => run.Passes).Where(pass => !pass.Traffic).GroupBy(pass => pass.Corner)
         .ToDictionary(corner => corner.Key, corner => ((int)Judge.MiddleOf(corner.Select(pass => (double)pass.Gear)), (float)Judge.MiddleOf(corner.Select(pass => (double)pass.BrakePoint).Where(double.IsFinite))));
 
+    /// <summary>As long as the driver has not said how it felt, no new number appears anywhere.</summary>
+    private bool IsAsking => _test?.Phase is TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere;
+
+    /// <summary>There is something new, and the driver may see it. Not while he drives, unless he asks for it.</summary>
+    private bool IsOutdated => _place is { } place && _book is { } book && _workedFrom != (book.Runs, _shelf.Of(place.Sim, place.Car), _chosen) && !(IsAsking && _workedFrom.Runs != book.Runs) && (!_isOut || _workedFrom.Chosen != _chosen);
+
     /// <summary>All setups with laps against one of them. The best for a race first.</summary>
-    private (long Reference, IReadOnlyList<SetupResult> Results) Results(IReadOnlyList<ShelfSetup> setups, Dictionary<long, int> laps)
+    private void CompareAll()
     {
+        if (!IsOutdated) return;
+        var (book, setups) = (_book!, _shelf.Of(_place!.Sim, _place.Car));
+        var laps = LapsBySetup(book);
         var driven = setups.Where(setup => laps.GetValueOrDefault(setup.Print) > 0).ToList();
-        if (driven.Count == 0) return (0, []);
-        // The one the driver chose or began his test with, else the fixed one of the series, else the oldest one that he drives a lot: the one with most laps would be another one after every run.
-        var most = driven.Max(setup => laps[setup.Print]);
-        var first = driven.Find(setup => setup.Print == _reference) ?? driven.Find(setup => setup.Told == SetupOrigin.Series) ?? driven.Where(setup => laps[setup.Print] * 2 >= most).MinBy(setup => setup.First)!;
-        var results = new List<SetupResult>();
-        foreach (var setup in driven.Where(setup => setup != first))
+        _workedFrom = (book.Runs, setups, _chosen);
+        _results = (0, []);
+        if (driven.Count > 0)
         {
-            var time = _book!.Compare(first, setup, setups);
-            var (other, race) = _book.RaceLaps(first, setup, setups, time);
-            results.Add(new SetupResult(setup, time, race, other));
+            // The one the driver chose or began his test with, else the fixed one of the series, else the oldest one that he drives a lot: the one with most laps would be another one after every run.
+            var most = driven.Max(setup => laps[setup.Print]);
+            var first = driven.Find(setup => setup.Print == _chosen) ?? driven.Find(setup => setup.Told == SetupOrigin.Series) ?? driven.Where(setup => laps[setup.Print] * 2 >= most).MinBy(setup => setup.First)!;
+            _results = (first.Print, [.. driven.Where(setup => setup != first).Select(setup => book.ResultOf(first, setup, setups)).OrderByDescending(result => float.IsNaN(result.Time.Gain) ? float.MinValue : result.RaceGain)]);
         }
-        return (first.Print, [.. results.OrderByDescending(result => float.IsNaN(result.Time.Gain) ? float.MinValue : result.RaceGain)]);
+        Publish();
     }
+
+    // ---- towards an AI ----
 
     /// <summary>Everything an AI may know, from the newest picture. Any thread.</summary>
     public LabForAi ForAi()
@@ -512,26 +526,26 @@ public sealed class SetupLab : ITestBench
             OnCar = onCar, Corners = view.Corners, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
             Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result, Scores = view.Scores, Feelings = view.Feelings,
-            Clicks = [.. _effects.Select(click => closed ? click with { From = float.NaN, To = float.NaN } : click)], ClicksDoNotHelp = _nothingHelps,
+            Clicks = closed ? [.. view.Clicks.Select(click => click with { From = float.NaN, To = float.NaN })] : view.Clicks, ClicksDoNotHelp = view.ClicksDoNotHelp,
         };
     }
 
     private ResultForAi ResultForAi(SetupResult result, SetupSheet? reference)
     {
         var setup = _shelf.ForAi(result.Setup.Sheet);
-        return new ResultForAi(setup.Label, setup.Origin, result.Time, result.Race, result.Other, reference is null ? null : _shelf.ChangesForAi(reference, result.Setup.Sheet));
+        return new ResultForAi(setup.Label, setup.Origin, result.Time, result.Race, result.Other, result.Balance, result.Slides, reference is null ? null : _shelf.ChangesForAi(reference, result.Setup.Sheet));
     }
 
     private TestForAi TestForAi(TestView test)
     {
-        var toDo = MayTell(test.Now, test.First) ? test.ToDo.Where(item => !item.Done).Select(item => item.Change).ToList() : null;
-        return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Runs[test.At].Laps, toDo, test.Now.Feel, test.Question,
-            [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)test.SecondsLeft);
+        var mayTell = MayTell(test.Now, test.First);
+        return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
+            mayTell ? test.Now.Feel : "", test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)(test.EndsAt - Clock));
     }
 
     /// <summary>A change on top of a restricted setup is a difference to it, so even its name stays here.</summary>
     private bool MayTell(Contender who, Contender first) => !_shelf.ForAi(first.Sheet).IsRestricted && (who.Changes.Count > 0 || !_shelf.ForAi(who.Sheet).IsRestricted);
 
-    private string LabelOf(Contender who, Contender first, IReadOnlyList<PlannedRun> runs) =>
-        who.Changes.Count == 0 ? _shelf.ForAi(who.Sheet).Label : MayTell(who, first) ? who.Name : $"change {1 + runs.Select(run => run.Who).Where(other => other != first).Distinct().ToList().IndexOf(who)}";
+    private string LabelOf(Contender who, Contender first, IReadOnlyList<Contender> runs) =>
+        who.Changes.Count == 0 ? _shelf.ForAi(who.Sheet).Label : MayTell(who, first) ? who.Name : $"change {1 + runs.Where(other => other != first).Distinct().ToList().IndexOf(who)}";
 }

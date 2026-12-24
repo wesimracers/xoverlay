@@ -35,14 +35,15 @@ public sealed record SettingChange(string Path, string Name, string SettingId, s
 /// </summary>
 public sealed class SetupForAi
 {
-    internal SetupForAi(string label, SetupOrigin origin, IReadOnlyList<SettingForAi>? settings) => (Label, Origin, Settings) = (label, origin, settings ?? []);
+    /// <param name="settings">Null = restricted.</param>
+    internal SetupForAi(string label, SetupOrigin origin, IReadOnlyList<SettingForAi>? settings) => (Label, Origin, Settings, IsRestricted) = (label, origin, settings ?? [], settings is null);
 
     /// <summary>"race_v3", or "bought setup 1".</summary>
     public string Label { get; }
     public SetupOrigin Origin { get; }
-    /// <summary>Empty when restricted.</summary>
+    public bool IsRestricted { get; }
+    /// <summary>Empty when restricted, and in games that do not show their setups.</summary>
     public IReadOnlyList<SettingForAi> Settings { get; }
-    public bool IsRestricted => Settings.Count == 0;
 }
 
 /// <param name="Id">See <see cref="SettingFacts.Id"/>.</param>

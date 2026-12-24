@@ -10,16 +10,14 @@ internal static class SetupDifference
     /// <param name="learned">Smallest step of a setting on this car as seen in its setups, NaN when unknown.</param>
     public static IReadOnlyList<SettingChange> Between(SetupSheet from, SetupSheet to, CarFacts? car, Func<string, float>? learned = null)
     {
-        var (old, now) = (SetupReader.Read(from), SetupReader.Read(to));
-        var sameFuel = SetupReader.SameFuel(old, now);
-        var (before, after) = (old.ToDictionary(line => line.Path), now.ToDictionary(line => line.Path));
+        var (before, after) = (SetupReader.Read(from), SetupReader.Read(to));
+        var sameFuel = SetupReader.SameFuel(before, after);
         var found = new List<(SetupLine Line, SettingChange Change)>();
-        foreach (var path in before.Keys.Union(after.Keys))
+        foreach (var path in before.PathsWith(after))
         {
-            var (one, two) = (before.GetValueOrDefault(path), after.GetValueOrDefault(path));
+            var (one, two) = (before[path], after[path]);
             var line = two ?? one!;
-            if (!IsWorthTelling(line) || SetupReader.Same(one, two, sameFuel)) continue;
-            found.Add((line, ChangeOf(line, one, two, car, learned)));
+            if (IsWorthTelling(line) && !SetupReader.Same(one, two, sameFuel)) found.Add((line, ChangeOf(line, one, two, car, learned)));
         }
         return [.. found.Where(pair => !IsRepeated(pair, found)).Select(pair => (pair.Line, Change: Joined(pair, found)))
             .OrderBy(pair => pair.Line.Meaning.Kind switch { LineKind.Reading => 2, LineKind.Drive => 1, _ => 0 }).ThenBy(pair => OrderOf(pair.Line.Meaning, car)).Select(pair => pair.Change)];
@@ -27,6 +25,9 @@ internal static class SetupDifference
 
     /// <summary>Somebody has changed it: no reading, and no choice for the drive like fuel and tyres.</summary>
     public static bool IsSetting(SettingChange change) => !change.IsReading && change.SettingId is not (Fuel or Tyres);
+
+    /// <summary>Shown to the driver, but never recommended and never told to an AI.</summary>
+    public static bool IsPressure(SettingChange change) => change.SettingId.EndsWith("tyre-pressure", StringComparison.Ordinal);
 
     /// <summary>
     /// How much such a change can do to the lap time, in percent, as a standard deviation. One step of most settings is lost
@@ -82,12 +83,17 @@ internal static class SetupDifference
         var change = new SettingChange(line.Path, meaning.Name, meaning.Id, one?.Text ?? "", two?.Text ?? "", float.NaN, isReading);
         if (isReading || one is null || two is null) return change;
         var difference = one.Unit == two.Unit ? two.Number - one.Number : float.NaN;
-        var step = facts is { Step: > 0 } known ? known.Step : learned?.Invoke(meaning.Id) ?? float.NaN;
+        var step = StepOf(line, facts, learned);
         var steps = one.Position >= 0 && two.Position >= 0 ? two.Position - one.Position : facts is not null && PlaceIn(facts.Choices, one.Text) is >= 0 and var from && PlaceIn(facts.Choices, two.Text) is >= 0 and var to ? to - from : difference / step;
         // A step that does not fit into the difference is not the step of this car.
         if (MathF.Abs(steps - MathF.Round(steps)) > 0.05f) steps = float.NaN;
-        return change with { Steps = MathF.Round(steps), Words = Words(line, facts, !float.IsNaN(difference) ? difference : meaning.Id == "brake-bias" ? -steps : steps, MathF.Round(steps)) };
+        // Where only clicks can be told, the unit of what is on the car says what they do.
+        return change with { Steps = MathF.Round(steps), Words = Words(one.HasRealUnit ? one : line, facts, !float.IsNaN(difference) ? difference : meaning.Id == "brake-bias" ? -steps : steps, MathF.Round(steps)) };
     }
+
+    /// <summary>The smallest step of a setting: what the library says, else what was learned from the setups of this car. Dials and clicks go one by one. NaN when nobody knows.</summary>
+    public static float StepOf(SetupLine line, SettingFacts? facts, Func<string, float>? learned) =>
+        facts is { Step: > 0 } known ? known.Step : learned?.Invoke(line.Meaning.Id) is > 0 and var seen ? seen : line.Unit.Length == 0 && line.Decimals == 0 ? 1 : float.NaN;
 
     /// <summary>What the library says about a setting. Its numbers are left out when this garage shows another unit, inches for example.</summary>
     public static SettingFacts? FactsOf(SetupLine line, CarFacts? car)
