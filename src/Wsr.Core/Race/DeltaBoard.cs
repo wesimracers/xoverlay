@@ -47,8 +47,6 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     private readonly List<float> _seconds = new(64), _fuel = new(64);
     private readonly List<char> _tyres = new(64);
     private RaceLine[] _races = [];
-    /// <summary>Where everything about this track and car is kept, null until both are known.</summary>
-    private KnowledgeKey? _key;
     private DateTimeOffset _startedAt;
     /// <summary>Minutes, or minus the number of laps when there is no clock. NaN outside of races.</summary>
     private float _length;
@@ -74,11 +72,8 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Lap time this lap will become if the rest is driven like the session best.</summary>
     public float PredictedLap => _best.LapTime + Against(DeltaAgainst.SessionBest);
 
-    /// <summary>The same with the rest driven like another lap.</summary>
-    public float Predicted(DeltaAgainst reference) => SecondsAt(reference, 1) + Against(reference);
-
-    /// <summary>The lap began at the line, nothing of it is missing, it is no lap out of or into the pits, and the race is not over.</summary>
-    private bool IsRunning => _next > 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && Race.Laps[Race.Me] is { Finished: false } laps && (laps.RunningMarks & LapMarks.Out) == 0;
+    /// <summary>The lap began at the line, nothing of it is missing, and it is no lap out of or into the pits.</summary>
+    private bool IsRunning => _next > 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && (Race.Laps[Race.Me].RunningMarks & LapMarks.Out) == 0;
 
     public override void Reset()
     {
@@ -87,42 +82,35 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
         _seconds.Clear();
         _fuel.Clear();
         _tyres.Clear();
-        (_races, _key, _length, _lapsSeen, AgainstLastRace, LastRaceAt) = ([], null, float.NaN, 0, Reading.Unknown, null);
+        (_races, _length, _lapsSeen, AgainstLastRace, LastRaceAt) = ([], float.NaN, 0, Reading.Unknown, null);
     }
 
-    public override void Begin() => _startedAt = DateTimeOffset.Now;
-
-    /// <summary>LMU knows the car only when the driver sits in it, perhaps after some laps of a teammate, and may have forgotten it when the race is over.</summary>
-    private void Recall()
+    public override void Begin()
     {
-        if (Info is not { Track.Key.Length: > 0, PlayerCar.Path.Length: > 0 }) return;
-        var key = new KnowledgeKey("best-lap", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
-        _key = key;
-        if (Race.Knowledge.Load(key, DeltaJson.Default.BestLapDocument) is { Seconds.Length: Cells + 1 } best && !(best.Seconds[Cells] >= _allTime.LapTime))
-        {
-            _allTime.Take(best.Seconds, best.Seconds[Cells]);
-            _newAllTime = false;
-        }
-        _races = Race.Knowledge.Load(key with { Topic = "race-line" }, DeltaJson.Default.RaceLineDocument)?.Races ?? [];
+        _startedAt = DateTimeOffset.Now;
+        if (Info.Track.Key.Length == 0 || Info.PlayerCar.Path.Length == 0) return;
+        if (Race.Knowledge.Load(KeyOf("best-lap"), DeltaJson.Default.BestLapDocument) is { Seconds.Length: Cells + 1 } best) _allTime.Take(best.Seconds, best.Seconds[Cells]);
+        _races = Race.Knowledge.Load(KeyOf("race-line"), DeltaJson.Default.RaceLineDocument)?.Races ?? [];
     }
 
     public override void Store()
     {
-        if (_key is not { } key) return;
-        if (_newAllTime) Race.Knowledge.Save(key, new BestLapDocument(Array.ConvertAll(_allTime.Seconds, static time => MathF.Round(time, 3))) { GameBuild = Info.GameBuild }, DeltaJson.Default.BestLapDocument);
+        if (Info.Track.Key.Length == 0 || Info.PlayerCar.Path.Length == 0) return;
+        if (_newAllTime) Race.Knowledge.Save(KeyOf("best-lap"), new BestLapDocument(Array.ConvertAll(_allTime.Seconds, static time => MathF.Round(time, 3))) { GameBuild = Info.GameBuild }, DeltaJson.Default.BestLapDocument);
         // A race that ended early says nothing about the next one.
         if (_seconds.Count == 0 || !((_length > 0 ? _seconds[^1] / 60 / _length : _seconds.Count / -_length) > 0.5f)) return;
         var races = new List<RaceLine>(_races);
         while (races.Count(IsSameLength) >= KeptRaces) races.RemoveAt(races.FindIndex(IsSameLength));
         races.Add(new RaceLine(_startedAt, _length, [.. _seconds], [.. _fuel], new string([.. _tyres])));
-        Race.Knowledge.Save(key with { Topic = "race-line" }, new RaceLineDocument([.. races]) { GameBuild = Info.GameBuild }, DeltaJson.Default.RaceLineDocument);
+        Race.Knowledge.Save(KeyOf("race-line"), new RaceLineDocument([.. races]) { GameBuild = Info.GameBuild }, DeltaJson.Default.RaceLineDocument);
     }
+
+    private KnowledgeKey KeyOf(string topic) => new(topic, Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
 
     public override void Update()
     {
         var me = Race.Me;
         if (me < 0) return;
-        if (_key is null) Recall();
         Follow(Frame.Cars[me]);
         if (!double.IsNaN(_doneAt)) Settle(me);
         TakeLaps(me);
@@ -133,8 +121,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Notes the moment at every border of a piece. Whatever is not one steady way forward by the driver himself ends the lap for us.</summary>
     private void Follow(in CarSample sample)
     {
-        // Passed over like RaceState.Passed does it, so that both find the same moment at the line.
-        if (sample.InWorld && (sample.SeenAt == _seenAt || sample.HeldAtLine)) return;
+        if (sample.InWorld && sample.SeenAt == _seenAt) return;
         var (from, since) = (_place, _seenAt);
         (_place, _seenAt) = sample.InWorld && Frame.Player.Driving ? (sample.LapFraction, sample.SeenAt) : (float.NaN, double.NaN);
         var (way, elapsed) = (_place - from, _seenAt - since);

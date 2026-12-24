@@ -74,16 +74,15 @@ public static class OldImport
     [
         ("relative_settings", "rows_ahead", 2, "relative", "ahead"), ("relative_settings", "rows_behind", 2, "relative", "behind"), ("relative_settings", "avg_laps", 5, "relative", "average-laps"),
         ("standings_settings", "rows_ahead", 3, "standings", "ahead"), ("standings_settings", "rows_behind", 3, "standings", "behind"), ("standings_settings", "top_per_class", 3, "standings", "top"),
-        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"), ("input_settings", "window_seconds", 12, "inputs", "seconds"),
+        ("standings_settings", "avg_laps", 5, "standings", "average-laps"), ("standings_settings", "show_top_last_laps", 1, "standings", "best-laps"),
     ];
-
-    /// <summary>The four warnings there were, with the start value of their priority (1 wins) and what they are called now.</summary>
-    private static readonly (string Name, double Start, string Kind)[] Warnings = [("priority_alert", 1, "closing"), ("priority_yellow", 2, "yellow"), ("priority_dirty", 3, "debris"), ("priority_blue", 4, "blue")];
 
     /// <summary>What starts anew here, with its old start values: whoever had changed it should know.</summary>
     private static readonly (string Settings, string InWords, (string Name, double Start)[] Values)[] NotTaken =
     [
+        ("alert_settings", "the order of the alerts", [("priority_alert", 1), ("priority_yellow", 2), ("priority_dirty", 3), ("priority_blue", 4)]),
         ("tyre_settings", "the tyre temperatures", [("cold_temp", 60), ("warm_temp", 75), ("ideal_high", 95), ("hot_temp", 105)]),
+        ("input_settings", "the length of the input trace", [("window_seconds", 12)]),
     ];
 
     /// <summary>Allowed as long as the driver had not made a list of his own: name and program.</summary>
@@ -161,7 +160,6 @@ public static class OldImport
         }
         foreach (var (group, name, start, overlay, option) in Options)
             if (overlays.FirstOrDefault(spec => spec.Id == overlay) is { } spec && Number(Child(old, group), name) is { } value && value != start) TakeOption(spec, option, value, into.EditOverlay(spec));
-        if (overlays.FirstOrDefault(spec => spec.Id == "alerts") is { } alerts) TakeWarnings(Child(old, "alert_settings"), alerts, into);
         if (count > 0) taken.Add($"{(count == 1 ? "1 overlay: whether it is on" : $"{count} overlays: which are on")}{(moved > 0 ? ", and the places on the screen" : "")}");
         if (columns.Count > 0) taken.Add($"Your columns in {Format.List(columns)}");
         if (outside.Count > 0) left.Add($"{string.Join(", ", outside)}: the old place is outside of your screens now, so {(outside.Count == 1 ? "it has its" : "they have their")} start place.");
@@ -248,15 +246,6 @@ public static class OldImport
         foreach (var name in ColumnNames.GetValueOrDefault(id) ?? [id])
             if (spec.Columns.FirstOrDefault(column => column.Id == name) is { } found) return found;
         return spec.Columns.FirstOrDefault(column => column.Id == id);
-    }
-
-    /// <summary>They keep the order that the driver gave them, in the places they have among the others here.</summary>
-    private static void TakeWarnings(JsonElement group, OverlaySpec spec, AppSettings into)
-    {
-        var known = Warnings.Select(warning => (warning.Kind, warning.Start, Rank: Number(group, warning.Name) ?? warning.Start)).ToList();
-        if (known.TrueForAll(warning => warning.Rank == warning.Start) || spec.Options.OfType<OrderOption>().FirstOrDefault() is not { } order) return;
-        var chosen = new Queue<string>(known.OrderBy(warning => warning.Rank).Select(warning => warning.Kind));
-        into.EditOverlay(spec).Options[order.Id] = string.Join(',', order.Items.Select(item => known.Exists(warning => warning.Kind == item.Value) ? chosen.Dequeue() : item.Value));
     }
 
     private static void TakeOption(OverlaySpec spec, string option, double value, OverlaySettings settings)
