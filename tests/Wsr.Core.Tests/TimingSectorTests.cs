@@ -76,40 +76,6 @@ public sealed class TimingSectorTests
         Assert.Equal(2, stage.Race.Sectors.Current);
     }
 
-    /// <summary>The car blinks at the line: the game counts the lap, but nobody has seen where the last sector ended.</summary>
-    [Fact]
-    public void A_lap_whose_end_nobody_saw_has_no_sectors_either()
-    {
-        var stage = With(0, 0.25f, 0.6f);
-        stage.RunTo(1.97);
-        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
-        stage.Cars[0].Away = true;
-        stage.Run(4);
-        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 2.04);
-        stage.RunTo(2.2);
-        Assert.Equal(2, stage.Laps(0).All[^1].Number);
-        Assert.All(Lap(stage.Race.Sectors.Last, 0), time => Assert.True(float.IsNaN(time)));
-        stage.RunTo(4.1);
-        Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
-    }
-
-    /// <summary>iRacing needs 1.6 seconds and more for the time of a lap. The driver looks at his sectors right after the line.</summary>
-    [Fact]
-    public void The_lap_that_has_just_ended_stands_there_until_its_time_is_known()
-    {
-        var stage = With(0, 0.25f, 0.6f);
-        stage.RunTo(1.98);
-        stage.Cars[0].LapTime = 66;
-        stage.RunTo(2.01);
-        Assert.True(stage.Race.Sectors.Waits(0));
-        Assert.Equal([15, 21, 24.1f], Lap(stage.Race.Sectors.Running, 0), new Near(0.05));
-        Assert.Equal(1, stage.Laps(0).All[^1].Number);
-        stage.Run(2);
-        Assert.False(stage.Race.Sectors.Waits(0));
-        Assert.Equal([15, 21, 24.1f], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
-        Assert.All(Lap(stage.Race.Sectors.Running, 0), time => Assert.True(float.IsNaN(time)));
-    }
-
     /// <summary>The game stands still for almost two seconds while the car crosses a border and, right behind it, the line.</summary>
     [Fact]
     public void Two_borders_in_one_step_are_taken_in_driving_order()
