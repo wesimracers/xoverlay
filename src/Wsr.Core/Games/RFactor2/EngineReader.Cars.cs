@@ -164,20 +164,21 @@ public abstract partial class EngineReader
         sample.FuelFraction = entry.HasFuel ? Math.Min(share, 1) : float.NaN;
     }
 
-    /// <summary>
-    /// One letter for a car that may stand on two compounds: the one on most wheels, and that of the rear tyres when it is two
-    /// and two.
-    /// </summary>
     private void TakeCompound(ref CarSample sample, ReadOnlySpan<byte> car)
     {
         Span<char> marks = stackalloc char[PlayerSample.Wheels];
         for (var i = 0; i < marks.Length; i++) marks[i] = MarkOf(car, i);
-        sample.TyreIndex = car[CarAt.FrontCompound];
+        sample.Tyre = MostOf(marks);
+        sample.TyreIndex = sample.Tyre == TyreMark.Unknown ? -1 : car[CarAt.FrontCompound];
+    }
+
+    /// <summary>One letter for a car that may stand on two compounds: the one on most wheels, and that of the rear tyres when it is two and two.</summary>
+    internal static char MostOf(ReadOnlySpan<char> marks)
+    {
         var (best, most) = (marks[2], 0);
         foreach (var mark in marks)
             if (marks.Count(mark) is var count && (count > most || (count == most && mark == marks[2]))) (best, most) = (mark, count);
-        sample.Tyre = best;
-        if (best == TyreMark.Unknown) sample.TyreIndex = -1;
+        return best;
     }
 
     /// <summary>rFactor 2 only has the name that the maker of the car gave the tyre.</summary>

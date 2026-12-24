@@ -100,7 +100,7 @@ public abstract partial class EngineReader
             Sim = Sim, Version = ++_version, SessionId = _sessionId, GameBuild = GameBuild,
             Track = new TrackInfo
             {
-                Key = $"{(Sim == Sim.LeMansUltimate ? "lmu" : "rf2")}-{Slug(track)}", Name = track, LengthMetres = (float)_length, PitSpeedLimit = _pitLimit > 0 ? _pitLimit / 3.6f : float.NaN,
+                Key = KeyOf(Sim, track), Name = track, LengthMetres = (float)_length, PitSpeedLimit = _pitLimit > 0 ? _pitLimit / 3.6f : float.NaN,
                 PitStallFraction = _pitBox != 0 && _pitBox / _length is var box ? (float)(box - Math.Floor(box)) : float.NaN,
             },
             Sessions = [new SessionItem(0, kind, kind.ToString(), _sessionLength, _lapLimit)],
@@ -159,6 +159,9 @@ public abstract partial class EngineReader
         }
         return places;
     }
+
+    /// <summary>The key under which everything about a track is kept.</summary>
+    internal static string KeyOf(Sim sim, string track) => $"{(sim == Sim.LeMansUltimate ? "lmu" : "rf2")}-{Slug(track)}";
 
     /// <summary>Small letters, digits and single dashes, fit for a file name.</summary>
     internal static string Slug(string name)

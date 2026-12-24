@@ -23,6 +23,7 @@ public sealed class LmuReader : EngineReader
     private const double LookEverySeconds = 1, SilentSeconds = 60, StuckSeconds = 1;
     private readonly IGameMemory _memory, _gate;
     private readonly LmuPage? _page;
+    private readonly CarNames? _names;
     private readonly ICarLibrary? _library;
     private readonly Func<double> _now;
     private readonly ResultsText _results;
@@ -33,11 +34,12 @@ public sealed class LmuReader : EngineReader
     private (WeatherPlan? Plan, double Start, double Seconds) _forecastOf;
 
     /// <param name="page">LMU's local page, null = it is never asked.</param>
+    /// <param name="names">Remembers which entry drives which car.</param>
     /// <param name="library">Knows the wheelbase of the cars.</param>
     /// <param name="now">Our own steady clock in seconds.</param>
-    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page = null, ICarLibrary? library = null)
+    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page = null, CarNames? names = null, ICarLibrary? library = null)
     {
-        (_memory, _gate, _page, _library, _now) = (memory, gate, page, library, now);
+        (_memory, _gate, _page, _names, _library, _now) = (memory, gate, page, names, library, now);
         _results = new ResultsText(Grid, Report);
         _setup = new SetupOnCar(worker, now);
     }
@@ -85,6 +87,7 @@ public sealed class LmuReader : EngineReader
         _memory.Close();
         _gate.Close();
         _page?.Forget();
+        _names?.Keep(Info.GameBuild);
         (_waitingSince, _shutSince) = (double.NaN, double.NaN);
     }
 
@@ -118,7 +121,9 @@ public sealed class LmuReader : EngineReader
     private protected override string CarNameOf(Grid.Entry entry)
     {
         var name = entry.Model.ToString().TrimEnd('.');
-        return name.EndsWith("LMGT", StringComparison.Ordinal) ? name + "3" : name;
+        if (name.EndsWith("LMGT", StringComparison.Ordinal)) name += "3";
+        _names?.Learn(entry.Vehicle.ToString(), name);
+        return name;
     }
 
     private protected override int SpeedOf(string className) => className switch
@@ -146,10 +151,10 @@ public sealed class LmuReader : EngineReader
     /// <summary>0 green to 4 saturated.</summary>
     private protected override float Rubber(ReadOnlySpan<byte> session) => session[SessionAt.Rubber] is <= 4 and var step ? step / 4f : float.NaN;
 
-    private protected override char MarkOf(ReadOnlySpan<byte> car, int wheel) => Raw.Text(car, CarAt.FrontCompoundName, 18).IsEmpty ? TyreMark.Unknown : car[CarAt.Wheels + (wheel * WheelAt.Bytes) + WheelAt.Compound] switch
-    {
-        0 => 'S', 1 => 'M', 2 => 'H', 3 => 'W', _ => base.MarkOf(car, wheel),
-    };
+    private protected override char MarkOf(ReadOnlySpan<byte> car, int wheel) => Raw.Text(car, CarAt.FrontCompoundName, 18).IsEmpty ? TyreMark.Unknown
+        : MarkOf(car[CarAt.Wheels + (wheel * WheelAt.Bytes) + WheelAt.Compound]) is not TyreMark.Unknown and var mark ? mark : base.MarkOf(car, wheel);
+
+    internal static char MarkOf(int compound) => compound switch { 0 => 'S', 1 => 'M', 2 => 'H', 3 => 'W', _ => TyreMark.Unknown };
 
     private protected override void TakeMoreOf(ref CarSample sample, Grid.Entry entry, ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments)
     {

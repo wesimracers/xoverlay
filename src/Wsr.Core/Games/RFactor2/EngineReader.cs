@@ -252,7 +252,7 @@ public abstract partial class EngineReader : IGameReader
     private protected virtual float Rubber(ReadOnlySpan<byte> session) => float.NaN;
 
     /// <summary>LMU knows 0, 5 (damp), 12.5 (slightly wet), 40 (wet), 60 (very wet) and 100 percent (extremely wet).</summary>
-    private static byte WetnessOf(float share) => share switch
+    internal static byte WetnessOf(float share) => share switch
     {
         float.NaN => 0, <= 0.001f => 1, <= 0.03f => 2, <= 0.08f => 3, <= 0.25f => 4, <= 0.5f => 5, <= 0.8f => 6, _ => 7,
     };

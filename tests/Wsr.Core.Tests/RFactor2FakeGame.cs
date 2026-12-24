@@ -4,6 +4,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Games.Lmu;
 using Wsr.Core.Games.RFactor2;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Util;
 
@@ -54,14 +55,14 @@ internal sealed class FakeGame
     private readonly int _session, _rows, _cars;
     private readonly Random _random = new(5);
 
-    public FakeGame(Sim sim)
+    public FakeGame(Sim sim, IKnowledge? knowledge = null)
     {
         _lmu = sim == Sim.LeMansUltimate;
         (_main, _gate) = (new Block(327_680), new Block(4096));
         (_timing, _instruments, _rules) = _lmu ? (_main, _main, new Block(0)) : (new Block(77_824), new Block(245_760), new Block(49_152));
         (_session, _rows, _cars) = _lmu ? (1632, 2192, 128_468) : (12, 560, 16);
         Page = new LmuPage(Web, () => Now);
-        Reader = _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
+        Reader = _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
     }
 
     public EngineReader Reader { get; }
