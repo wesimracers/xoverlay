@@ -19,6 +19,7 @@ internal sealed class StopNotice() : Notice("stops")
 
     private int _told = -1, _times, _laps, _window = -1, _changes;
     private double _toldAt;
+    private string _toldAs = "";
     /// <summary>What he has been told about the next stop: the lap, and how many stops are left. -1 = nothing yet.</summary>
     private (int Lap, int Left) _plan = (-1, -1);
     private double _planSince;
@@ -69,7 +70,7 @@ internal sealed class StopNotice() : Notice("stops")
             if (seconds < TooLate) return;
             Want(race, dry ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: dry ? "" : "box.now");
         }
-        else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, "box.now", seconds);
+        else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.clean-air" ? "box.now" : _toldAs, seconds);
     }
 
     private static bool IsClean(RaceState race) => race.Strategy.Rejoin is [{ TrafficCost: < 0.5f }, ..];
@@ -101,7 +102,7 @@ internal sealed class StopNotice() : Notice("stops")
             case "box.changed": break;
             default:
                 if (_told != LapOf(race)) (_told, _times, _laps) = (LapOf(race), 0, _laps + 1);
-                (_toldAt, _times, Waiting) = (race.Now, _times + 1, true);
+                (_toldAt, _toldAs, _times, Waiting) = (race.Now, remark.Call, _times + 1, true);
                 break;
         }
     }

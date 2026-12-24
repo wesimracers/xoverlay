@@ -90,7 +90,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
 /// <summary>Does it last to the flag? Only when no other stop is planned: before that the strategist has it in his plan.</summary>
 internal sealed class FuelNotice() : Notice("fuel")
 {
-    private const float Missing = 0.3f, Spare = 0.5f, Worse = 0.5f, NearlyDone = 10;
+    private const float Missing = 0.3f, Spare = 0.5f, Worse = 0.5f;
     private const int AgainAfter = 5;
     private float _short;
     private int _shortOn, _lowOn;
@@ -104,10 +104,10 @@ internal sealed class FuelNotice() : Notice("fuel")
     {
         if (happened.Car != race.Me || !IsRacing(race)) return;
         if (happened.Kind == RaceEventKind.PitExited) (_short, _shortOn, _good) = (0, -1, false);
-        // When he already knows that he comes in, this is no news.
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
-        if (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + 1) return;
-        if (race.Finish.LapsToGo <= Scarcer(race).LapsLeft) return;
+        // With a stop in the plan before the tank is dry this is no news.
+        var left = Scarcer(race).LapsLeft;
+        if (race.Finish.LapsToGo <= left || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)) return;
         Want(race, Name(race, "fuel.low", "energy.low"), 90);
     }
 
@@ -118,7 +118,7 @@ internal sealed class FuelNotice() : Notice("fuel")
     public override void Look(RaceState race)
     {
         var plan = Scarcer(race);
-        if (!IsRacing(race) || race.Pits[race.Me].InLane || !plan.Available || plan.LapsKnown == 0 || race.Strategy.Plan is not { Stops.Count: 0 })
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Pits[race.Me].StintLaps < 1 || !plan.Available || plan.LapsKnown == 0 || race.Strategy.Plan is not { Stops.Count: 0 })
         {
             if (Waits is not { Call: "fuel.low" or "energy.low" }) Drop();
             return;
@@ -128,7 +128,7 @@ internal sealed class FuelNotice() : Notice("fuel")
         {
             if (_shortOn < 0 || (lap - _shortOn >= AgainAfter && -plan.Margin > _short + Worse)) Want(race, Name(race, "fuel.short", "energy.short"), 150);
         }
-        else if (plan.Margin > Spare && !_good && (_shortOn >= 0 || race.Finish.LapsToGo < NearlyDone))
+        else if (plan.Margin > Spare && !_good && _shortOn >= 0)
             Want(race, Name(race, "fuel.good", "energy.good"), 200, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
         else Drop();
     }

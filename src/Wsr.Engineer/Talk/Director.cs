@@ -24,6 +24,8 @@ public sealed partial class Director
     private const int MostFaults = 3;
     /// <summary>Seconds: a place that comes so soon is worth waiting for, and nothing else is said before it.</summary>
     private const float SoonIs = 12;
+    /// <summary>Seconds: longer than this he does not talk on his own while the driver drives, however long the straight is.</summary>
+    private const float Longest = 5;
     /// <summary>Seconds: a voice that has not said it by then does not come, and what is nearly over may go on although the driver brakes.</summary>
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
     /// <summary>Whoever has heard this share of a sentence knows the rest.</summary>
@@ -305,8 +307,8 @@ public sealed partial class Director
     /// <summary>The sentence for this room, with the facts of this moment. What was made before is kept as long as it is still right. Null when a fact is missing.</summary>
     private Call? Make(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
     {
-        var made = Sentence(race, settings, remark.Call, remark.Subject, _moment.Traffic || remark.Again ? 0 : room, remark.Made);
-        if (made is null && remark.OrElse.Length > 0) made = Sentence(race, settings, remark.OrElse, remark.Subject, _moment.Traffic || remark.Again ? 0 : room, remark.Made);
+        var most = remark.Again || _moment.Traffic ? 0 : _moment.Free ? room : Math.Min(room, Longest);
+        var made = Sentence(race, settings, remark.Call, remark.Subject, most, remark.Made) ?? (remark.OrElse.Length > 0 ? Sentence(race, settings, remark.OrElse, remark.Subject, most, remark.Made) : null);
         if (made is null) return null;
         return remark.Made = made with { Room = Math.Max(0, room), Until = remark.Until, Free = notice.AnyWords && remark.Urgency > 2, Note = remark.Call == "note.play" ? _garage.Note : null };
     }
