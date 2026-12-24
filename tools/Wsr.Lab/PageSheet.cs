@@ -75,6 +75,7 @@ internal static class PageSheet
     [
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
+        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
         ("home-offer", at => Open(at, "Home", app => Shopping(app).Set(sort: null).Download("VRS_26S4AB_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Download("VRS_26S4AB_296GT3_Monza_Q1.sto", ShopStage.Sto(2)).Pass(20))),
         ("shops", at => Open(at, "Setup").Click("Shops (2)")),
@@ -177,7 +178,11 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("general", at => Open(at, "General", app =>
+        {
+            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
+            app.Settings.Recording.OldTelemetry = true;
+        })),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -188,6 +193,7 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
+        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -211,7 +217,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
+            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
 
@@ -224,7 +230,9 @@ internal static class PageSheet
     private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
     {
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
-        foreach (var race in races) memory.History.Add(race);
+        // As after a real race: with its recording.
+        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(memory.Recordings).FullName, "race.wsr"), [1]);
+        foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
         app.Extras.Insert(0, memory);
     });
 
