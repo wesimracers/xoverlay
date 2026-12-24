@@ -46,7 +46,7 @@ public enum RaceEventKind : byte
     ControlChanged,
     TankLow,
     ServiceStarted,
-    /// <summary>Value = seconds the crew worked.</summary>
+    /// <summary>The crew is done: the driver can go. Value = seconds it worked.</summary>
     ServiceFinished,
     // Conditions
     /// <summary>Value and Before = <see cref="WeatherSample.Wetness"/>.</summary>
@@ -56,6 +56,8 @@ public enum RaceEventKind : byte
     StrategyChanged, CrossoverNear, TyresAging,
     /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
     LapAnalysed,
+    /// <summary>One of the driver's orders is due. Value = its place in the list when it fired.</summary>
+    OrderDue,
 }
 
 /// <summary>Something that happened. Small on purpose: whoever reads it looks up the details in the race state.</summary>
@@ -80,7 +82,7 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
     private Steady<bool> _blue, _rain, _wet;
     private Steady<byte> _wetness;
     private RaceInfo? _info;
-    private double _drivingSince = double.NaN, _serviceSince = double.NaN;
+    private double _drivingSince = double.NaN;
     private bool _mark, _started;
 
     public long LastNumber { get; private set; }
@@ -113,8 +115,7 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         Array.Clear(_controls);
         (_blue, _rain, _wet, _wetness) = (default, default, default, default);
         _info = null;
-        (_drivingSince, _serviceSince) = (double.NaN, double.NaN);
-        (_mark, _started) = (false, false);
+        (_drivingSince, _mark, _started) = (double.NaN, false, false);
     }
 
     public override void Update()
@@ -144,16 +145,7 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         var blue = (Frame.Flags & TrackFlags.Blue) != 0 && !(Race.Session.TimeGone < 30);
         // One car that comes past is one event, also when the flag blinks.
         if (_blue.Take(blue, Race.Now, blue ? 0.5 : 5, out _) && blue) Add(RaceEventKind.BlueFlag, me);
-        WatchService(me, player.PitServiceActive);
         WatchControls(me, player);
-    }
-
-    private void WatchService(int me, bool working)
-    {
-        if (working == !double.IsNaN(_serviceSince)) return;
-        if (working && _started) Add(RaceEventKind.ServiceStarted, me);
-        else if (!working) Add(RaceEventKind.ServiceFinished, me, value: (float)(Frame.SessionTime - _serviceSince));
-        _serviceSince = working ? Frame.SessionTime : double.NaN;
     }
 
     /// <summary>In the garage the games show other numbers, so a control counts only after five seconds of driving.</summary>

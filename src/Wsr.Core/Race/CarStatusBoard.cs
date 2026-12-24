@@ -25,9 +25,9 @@ public enum CarStatus : byte
     Disqualified,
 }
 
-/// <summary>The newest penalty of a car. Kind, reason and seconds only where the game says them (LMU); iRacing just shows the black flag.</summary>
-/// <param name="At">Session time at which it was given.</param>
-public readonly record struct PenaltyNote(PenaltyKind Kind, PenaltyReason Reason, float Seconds, double At, bool Served);
+/// <summary>The newest penalty of a car. Only LMU says kind and reason; iRacing just shows the black flag.</summary>
+/// <param name="At">Session time at which it was given, NaN when the car has had none since we came.</param>
+public readonly record struct PenaltyNote(PenaltyKind Kind, PenaltyReason Reason, double At, bool Served);
 
 /// <summary>State of every car: penalties, pits, trouble. Also turns changes into events.</summary>
 public sealed class CarStatusBoard : RaceModule
@@ -60,8 +60,7 @@ public sealed class CarStatusBoard : RaceModule
     /// <summary>Penalties this session, given minus served, -1 when unknown.</summary>
     public int OpenPenalties(int car) => _cars[car].Penalties;
 
-    /// <summary>Null when the car has had none since we came.</summary>
-    public PenaltyNote? LastPenalty(int car) => _cars[car].Note;
+    public PenaltyNote LastPenalty(int car) => _cars[car].Note;
 
     public override void Reset() => Array.Fill(_cars, State.New);
 
@@ -203,7 +202,7 @@ public sealed class CarStatusBoard : RaceModule
     private void Give(int car, ref State state, bool byText, PenaltyKind kind, PenaltyReason reason, float seconds)
     {
         var again = Frame.SessionTime - state.GivenAt < SameStory && state.GivenByText != byText;
-        if (byText || !again) state.Note = new PenaltyNote(kind, reason, seconds, Frame.SessionTime, false);
+        if (byText || !again) state.Note = new PenaltyNote(kind, reason, Frame.SessionTime, false);
         (state.GivenAt, state.GivenByText) = (again ? double.NaN : Frame.SessionTime, byText);
         if (!again) Race.Events.Add(RaceEventKind.PenaltyGiven, car, value: seconds);
     }
@@ -211,7 +210,7 @@ public sealed class CarStatusBoard : RaceModule
     private void Serve(int car, ref State state, bool byText)
     {
         var again = Frame.SessionTime - state.ServedAt < SameStory && state.ServedByText != byText;
-        if (state.Note is { } note) state.Note = note with { Served = true };
+        state.Note = state.Note with { Served = true };
         (state.ServedAt, state.ServedByText) = (again ? double.NaN : Frame.SessionTime, byText);
         if (!again) Race.Events.Add(RaceEventKind.PenaltyServed, car);
     }
@@ -227,7 +226,7 @@ public sealed class CarStatusBoard : RaceModule
 
     private struct State
     {
-        public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, GivenAt = double.NaN, ServedAt = double.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Penalties = -1 };
+        public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, GivenAt = double.NaN, ServedAt = double.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Penalties = -1, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
 
         /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired.</summary>
         public bool Known, Ran, Out, Disqualified, Stopped, Slow, Off, Broken, GivenByText, ServedByText;
@@ -235,6 +234,6 @@ public sealed class CarStatusBoard : RaceModule
         public double At, AwayFrom, PaceAt, GivenAt, ServedAt, BlamedAt, ContactAt;
         public float StopPlace, PaceFrom, Guess;
         public int Penalties, Blamed, Contacts;
-        public PenaltyNote? Note;
+        public PenaltyNote Note;
     }
 }

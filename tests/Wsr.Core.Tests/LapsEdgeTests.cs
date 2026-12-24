@@ -351,9 +351,13 @@ public sealed class LapsEdgeTests
         stage.RunTo(5.5);
         wishes = PitService.Fuel | PitService.AllTyres;
         works = true;
-        stage.Stop(0, 27, () => wishes = PitService.Fuel);
+        // The list is empty half way through, but iRacing calls the service active until the car leaves.
+        stage.Stop(0, 26, () => wishes = PitService.None);
+        works = false;
         stage.RunTo(7.5);
         Assert.Equal([false, true], stage.Pits(0).Stops.ToArray().Select(stop => stop.NewTyres));
+        Assert.Equal([0, 13], stage.Pits(0).Stops.ToArray().Select(stop => (int)Math.Round(stop.WaitSeconds)));
+        Assert.Equal((2, 2), (stage.Count(RaceEventKind.ServiceStarted), stage.Count(RaceEventKind.ServiceFinished)));
         Assert.Equal(40, stage.Pits(0).Stops[0].FuelAdded, 0.1);
         Assert.Equal([1, 2, 3, 4, 5, 6, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.TyreLaps));
         Assert.Equal([1, 2, 3, 4, 1, 2, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.StintLap));
@@ -506,14 +510,16 @@ public sealed class LapsEdgeTests
         stage.Cars[1].Penalties = 1;
         stage.Run(30);
         Assert.Equal((1, CarStatus.Penalty, 1), (stage.Count(RaceEventKind.PenaltyGiven), stage.Race.Status[1], stage.Race.Status.OpenPenalties(1)));
-        Assert.Equal((PenaltyKind.StopAndGo, PenaltyReason.PitSpeeding, 10f, false), stage.Race.Status.LastPenalty(1) is { } given ? (given.Kind, given.Reason, given.Seconds, given.Served) : default);
+        Assert.Equal(new PenaltyNote(PenaltyKind.StopAndGo, PenaltyReason.PitSpeeding, stage.Race.Status.LastPenalty(1).At, false), stage.Race.Status.LastPenalty(1));
+        Assert.Equal(10, stage.Events.Single(happened => happened.Kind == RaceEventKind.PenaltyGiven).Value);
+        Assert.True(double.IsNaN(stage.Race.Status.LastPenalty(0).At));
         stage.Cars[1].Penalties = 0;
         stage.Run(0.2);
         stage.Cockpit = _ => stage.Frame.Report(new GameReport(GameReportKind.PenaltyServed, 1));
         stage.Run(0.1);
         stage.Cockpit = null;
         stage.Run(5);
-        Assert.Equal((1, true, CarStatus.None), (stage.Count(RaceEventKind.PenaltyServed), stage.Race.Status.LastPenalty(1)?.Served, stage.Race.Status[1]));
+        Assert.Equal((1, true, CarStatus.None), (stage.Count(RaceEventKind.PenaltyServed), stage.Race.Status.LastPenalty(1).Served, stage.Race.Status[1]));
     }
 
     [Fact]

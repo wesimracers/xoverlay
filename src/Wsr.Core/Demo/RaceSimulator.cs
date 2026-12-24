@@ -7,9 +7,9 @@ namespace Wsr.Core.Demo;
 /// for the previews in the settings, and to try the app without a game. The same script always gives the same race.
 /// Lap and pace of every car are known, so a test can compare what the app worked out with the truth.
 /// </summary>
-public sealed class RaceSimulator
+public sealed partial class RaceSimulator
 {
-    private const float PitEntry = 0.955f, PitExit = 0.035f, PitSpeed = 22f, FuelPerSecond = 2.18f, TyreSeconds = 12f;
+    private const float PitEntry = 0.955f, PitExit = 0.035f, BoxFrom = 0.999f, PitSpeed = 22f, FuelPerSecond = 2.18f, TyreSeconds = 12f;
     private static readonly float[] Sectors = [0, 0.33f, 0.66f];
     private readonly DemoScript _script;
     private readonly DemoTrack _track;
@@ -27,6 +27,9 @@ public sealed class RaceSimulator
         _script = script;
         _track = script.Track;
         _random = new Random(script.Seed);
+        _luck = new Random(script.Seed + 1_000_003);
+        _plants = [.. script.Plants];
+        _given = new bool[_plants.Length];
         _cars = BuildField();
         DrawShape();
         Info = BuildInfo();
@@ -96,7 +99,9 @@ public sealed class RaceSimulator
         var racing = _time >= _script.Formation;
         if (racing && Phase == SessionPhase.Formation) Phase = SessionPhase.Racing;
         var weather = WeatherNow();
+        HandOut();
         foreach (var car in _cars) Move(car, (float)seconds, weather, racing);
+        Meet(racing);
         CheckFinish();
     }
 
@@ -123,12 +128,15 @@ public sealed class RaceSimulator
         ? wetness switch { <= 2 => 1.115f, 3 => 1.12f, 4 => 1.125f, 5 => 1.13f, _ => 1.16f }
         : wetness switch { <= 1 => 1f, 2 => 1.015f, 3 => 1.05f, 4 => 1.17f, 5 => 1.27f, _ => 1.45f };
 
-    private float SpeedAt(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, WeatherNow().Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
+    private float SpeedAt(Car car, float fraction) => SpeedAt(car, fraction, out _);
+
+    private float Unhindered(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, WeatherNow().Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
 
     private void Move(Car car, float seconds, DemoWeather weather, bool racing)
     {
         var before = car.Distance;
         var fraction = (float)(before - Math.Floor(before));
+        car.Rolling = false;
         if (car.Finished && fraction < 0.9f && car.Distance > car.FinishDistance + 0.5)
         {
             car.Moving = 0;
@@ -141,39 +149,53 @@ public sealed class RaceSimulator
         }
         else if (car.InLane)
         {
-            speed = PitSpeed;
+            speed = LaneSpeed(car, fraction);
             if (car.Standing > 0)
             {
                 car.Standing -= seconds;
                 speed = 0;
                 if (car.Standing <= 0) Serviced(car, weather);
             }
-            else if (!car.Served && fraction is < PitExit or > 0.999f)
+            else if (car.Waiting > 0)
+            {
+                car.Waiting -= seconds;
+                speed = 0;
+            }
+            else if (!car.Served && fraction is < PitExit or > BoxFrom)
             {
                 car.Served = true;
-                car.Standing = StandTime(car, weather);
-                car.Visit = car.Visit with { Stood = car.Standing };
+                car.Standing = car.StandSeconds = StandTime(car, weather);
+                car.Visit = car.Visit with { Stood = car.Standing, Reached = _time };
                 speed = 0;
             }
             else if (car.Served && fraction is > PitExit and < 0.5f)
             {
-                car.InLane = false;
-                car.Visits.Add(car.Visit with { Out = _time });
+                LeaveLane(car);
             }
         }
         else
         {
-            speed = SpeedAt(car, fraction);
+            speed = SpeedAt(car, fraction, out car.Rolling);
             if (car.Trouble > 0)
             {
                 car.Trouble -= seconds;
                 speed *= 0.45f;
             }
-            if (car.WantsStop && fraction is > PitEntry and < 0.99f) (car.InLane, car.Served, car.Visit) = (true, false, new DemoStop(LapsCompleted(car.Index) + 1, _time, 0, 0, 0, false));
+            if (car.Held > 0)
+            {
+                var lost = Math.Min(car.Held, HeldShare * seconds);
+                car.Held -= lost;
+                speed *= 1 - (lost / seconds);
+            }
+            if (car.WantsStop && fraction is > PitEntry and < 0.99f)
+            {
+                (car.InLane, car.Served) = (true, car.Serving && car.Penalty <= 0);
+                car.Visit = new DemoStop { Lap = LapsCompleted(car.Index) + 1, In = _time };
+            }
         }
         car.Moving = speed;
         car.Distance += speed * seconds / _track.Length;
-        car.Fuel = Math.Max(0, car.Fuel - (speed * seconds / _track.Length * car.Class.FuelPerLap * car.Thirst));
+        if (!car.Rolling) car.Fuel = Math.Max(0, car.Fuel - (speed * seconds / _track.Length * car.Class.FuelPerLap * car.Thirst));
         TimeSectors(car, before, seconds);
         if (Math.Floor(car.Distance) > Math.Floor(before)) CrossLine(car, before, seconds, weather, racing);
     }
@@ -192,27 +214,48 @@ public sealed class RaceSimulator
 
     private float StandTime(Car car, DemoWeather weather)
     {
+        if (!float.IsNaN(Planted(PlantKind.SlowApproach, car))) _happened.Add(new Happening(PlantKind.SlowApproach, car.Index, _time, BoxFrom));
+        if (car.Serving) return car.Penalty;
         var fuel = FuelWanted(car) / FuelPerSecond;
-        return Math.Max(2, fuel) + (car.TyreLaps > 12 || car.Wet != (weather.Wetness >= 4) ? TyreSeconds : 0);
+        var seconds = Math.Max(2, fuel) + (car.TyreLaps > 12 || car.Wet != WantsWet(car, weather) ? TyreSeconds : 0) + car.Repair;
+        car.Filling = FuelWanted(car, seconds);
+        return seconds;
     }
 
-    private float FuelWanted(Car car)
+    private float FuelWanted(Car car, float later = 0)
     {
-        var left = Math.Max(0, _script.RaceSeconds + _script.Formation - (float)_time);
+        var left = Math.Max(0, _script.RaceSeconds + _script.Formation - (float)_time - later);
         var laps = _script.RaceSeconds > 0 ? (left / _track.LapTimeOf(car.Class)) + 2 : _script.RaceLaps - car.Distance + 1;
         return Math.Clamp(((float)laps * car.Class.FuelPerLap * car.Thirst) - car.Fuel, 0, car.Class.Tank - car.Fuel);
     }
 
     private void Serviced(Car car, DemoWeather weather)
     {
-        var wantWet = weather.Wetness >= 4;
-        var tyres = car.TyreLaps > 12 || car.Wet != wantWet;
-        car.Visit = car.Visit with { Fuel = FuelWanted(car), NewTyres = tyres };
+        car.Standing = car.Filling = 0;
+        if (car.Serving) return;
+        var wantWet = WantsWet(car, weather);
+        car.Visit = car.Visit with { Fuel = FuelWanted(car), NewTyres = car.TyreLaps > 12 || car.Wet != wantWet };
         car.Fuel += car.Visit.Fuel;
-        if (tyres) (car.TyreLaps, car.Wet) = (0, wantWet);
+        if (car.Wet != wantWet && !float.IsNaN(Planted(PlantKind.ChangesTyres, car))) _happened.Add(new Happening(PlantKind.ChangesTyres, car.Index, _time, BoxFrom));
+        if (car.Visit.NewTyres) (car.TyreLaps, car.Wet) = (0, wantWet);
         car.Stops++;
         car.WantsStop = false;
-        car.Standing = 0;
+        if (car.Damaged) _happened.Add(new Happening(PlantKind.RepairFlag, car.Index, _time, BoxFrom));
+        (car.Damaged, car.Repair) = (false, 0);
+        if (Planted(PlantKind.LateLaunch, car) is not > 0) return;
+        car.Waiting = Planted(PlantKind.LateLaunch, car);
+        car.Visit = car.Visit with { Stood = car.Visit.Stood + car.Waiting };
+        _happened.Add(new Happening(PlantKind.LateLaunch, car.Index, _time, BoxFrom));
+    }
+
+    private void LeaveLane(Car car)
+    {
+        car.InLane = false;
+        car.Visits.Add(car.Visit with { Out = _time });
+        if (!car.Serving) return;
+        car.Serving = car.WantsStop = car.Punished = false;
+        _happened.Add(new Happening(PlantKind.Penalty, car.Index, _time, PitExit));
+        Tell(GameReportKind.PenaltyServed, car);
     }
 
     private void CrossLine(Car car, double before, float seconds, DemoWeather weather, bool racing)
@@ -233,7 +276,9 @@ public sealed class RaceSimulator
         car.LapFactor = 1 + (_script.Noise * Gauss()) + (_random.NextSingle() < 0.03f ? 0.012f : 0);
         var lapsOfFuel = car.Fuel / (car.Class.FuelPerLap * car.Thirst);
         var wrongTyre = car.Wet ? weather.Wetness <= 2 : weather.Wetness >= 4;
-        if (lapsOfFuel < 1.6f || (wrongTyre && car.TyreLaps >= car.Patience)) car.WantsStop = true;
+        var planned = !float.IsNaN(Planted(PlantKind.ChangesTyres, car));
+        if (lapsOfFuel < 1.6f || (planned ? car.Wet != WantsWet(car, weather) : wrongTyre && car.TyreLaps >= car.Patience) || (car.Damaged && _time >= car.RepairAfter)) car.WantsStop = true;
+        if (racing && !car.InLane && !car.WantsStop && car.Punished && _time >= car.ServesAfter) car.WantsStop = car.Serving = true;
         if (!racing || car.Finished) return;
         var over = _script.RaceLaps > 0 ? car.Distance >= _script.RaceLaps : _clockOver;
         if (!over) return;
@@ -286,6 +331,9 @@ public sealed class RaceSimulator
             AirTemp = 24, TrackTemp = 31 - weather.Wetness, Wetness = weather.Wetness, DeclaredWet = weather.Wetness >= 3, Rain = weather.Rain, WindSpeed = 4.2f, WindFrom = 1.1f,
             Humidity = 0.5f + (weather.Wetness * 0.05f), AirDensity = 1.18f, Fog = 0, Rubber = float.NaN,
         };
+        foreach (var report in _reports) frame.Report(report);
+        _reports.Clear();
+        ShowReplay(frame);
     }
 
     /// <summary>As the real games: iRacing shows every car in every frame, LMU and rFactor 2 measure them five times per second and tell other things about them.</summary>
@@ -305,7 +353,7 @@ public sealed class RaceSimulator
             ref var sample = ref frame.Cars[car.Index];
             sample = CarSample.Unknown;
             var fraction = (float)(car.Distance - Math.Floor(car.Distance));
-            sample.Spot = car.Standing > 0 ? TrackSpot.PitStall : car.InLane ? TrackSpot.PitLane : car.Trouble > 0 ? TrackSpot.OffTrack : TrackSpot.OnTrack;
+            sample.Spot = car.Standing > 0 || car.Waiting > 0 ? TrackSpot.PitStall : car.InLane ? TrackSpot.PitLane : car.Trouble > 0 ? TrackSpot.OffTrack : TrackSpot.OnTrack;
             sample.OnPitRoad = car.InLane;
             sample.LapsCompleted = Math.Max(-1, (int)Math.Floor(car.Distance));
             sample.Lap = sample.LapsCompleted + 1;
@@ -321,7 +369,9 @@ public sealed class RaceSimulator
             sample.ClassPosition = 1;
             for (var ahead = 0; ahead < i; ahead++)
                 if (order[ahead].Class.Id == car.Class.Id) sample.ClassPosition++;
-            sample.TyreIndex = car.Wet ? 1 : 0;
+            var wet = ShowsWet(car);
+            sample.TyreIndex = wet ? 1 : 0;
+            sample.Flags = (car.Damaged ? CarFlags.Repair : 0) | (car.Punished ? CarFlags.Black : 0);
             sample.Outcome = car.Finished ? CarOutcome.Finished : CarOutcome.Running;
             sample.Rpm = 4000 + (car.Moving * 55);
             sample.Gear = (sbyte)Math.Clamp((int)(car.Moving / 14) + 1, 1, 7);
@@ -329,14 +379,15 @@ public sealed class RaceSimulator
             if (_script.Sim == Sim.IRacing)
             {
                 sample.SimTimeAtPosition = ReferenceTime(car.Class, fraction);
-                sample.Tyre = car.Wet ? 'W' : 'D';
+                sample.Tyre = wet ? 'W' : 'D';
                 continue;
             }
-            if (_script.Sim == Sim.LeMansUltimate) sample.EnergyFraction = car.Fuel / car.Class.Tank;
+            if (_script.Sim == Sim.LeMansUltimate) sample.EnergyFraction = FuelNow(car) / car.Class.Tank;
             var at = (int)(fraction * DemoTrack.Points) % DemoTrack.Points;
             (sample.X, sample.Z) = (_x[at], _y[at]);
-            sample.Tyre = car.Wet ? 'W' : 'M';
+            sample.Tyre = wet ? 'W' : 'M';
             sample.PitStops = car.Stops;
+            sample.PenaltyCount = car.Punished ? 1 : 0;
             sample.Sector = (sbyte)(fraction < Sectors[1] ? 0 : fraction < Sectors[2] ? 1 : 2);
             (sample.RunningSectors, sample.LastSectors, sample.BestLapSectors) = (car.Running, car.LastSectors, car.BestSectors);
         }
@@ -384,22 +435,31 @@ public sealed class RaceSimulator
         player.Throttle = pull > -0.6f && speed > 1 ? Math.Clamp(0.55f + (pull * 0.35f), 0.25f, 1) : 0;
         if (pull > -0.6f && pull < 0.05f && MathF.Abs(curve) < 0.001f) player.Throttle = 1;
         player.Brake = pull < -1.5f ? Math.Clamp(-pull / car.Class.Brakes, 0, 1) : 0;
+        if (car.Rolling) player.Throttle = player.Brake = 0;
         player.ClutchPedal = 0;
         player.Gear = frame.Cars[car.Index].Gear;
         player.Rpm = frame.Cars[car.Index].Rpm;
         player.AbsActive = player.Brake > 0.9f;
         player.TractionControlActive = false;
         player.CurrentLapTime = double.IsNaN(car.LapStarted) ? float.NaN : (float)(_time - car.LapStarted);
-        player.FuelLitres = car.Fuel;
-        player.FuelFraction = car.Fuel / car.Class.Tank;
-        player.InPitStall = car.Standing > 0;
-        player.PitServiceActive = car.Standing > 0;
+        player.FuelLitres = FuelNow(car);
+        player.FuelFraction = player.FuelLitres / car.Class.Tank;
+        player.InPitStall = car.Standing > 0 || car.Waiting > 0;
+        player.PitServiceActive = car.Standing > car.Repair && !car.Serving;
+        if (car.Damaged)
+        {
+            frame.Known |= KnownFacts.RepairNeeded;
+            player.RepairNeeded = true;
+            if (car.Standing > 0) player.RepairSeconds = Math.Min(car.Repair, car.Standing);
+        }
         player.PitLimiter = car.InLane;
         player.Incidents = player.TeamIncidents = _incidentPoints;
         player.FastRepairsLeft = 1;
         player.Beside = Beside(car);
         player.Controls[(int)InCarControl.BrakeBias] = 52.5f;
         player.Controls[(int)InCarControl.TractionControl] = 4;
+        foreach (var plant in _plants)
+            if (plant.Kind == PlantKind.Control && plant.Hits(car.Index, _time)) player.Controls[(int)plant.Place] = plant.Strength;
         var tread = Math.Clamp(1 - (car.TyreLaps * (car.Wet ? 0.018f : 0.006f)), 0.05f, 1);
         var live = _script.Sim != Sim.IRacing;
         if (live || car.InLane) (car.ShownTread, car.ShownTemp) = (tread, 84 + (MathF.Abs(player.LatAccel) * 0.4f));
@@ -442,7 +502,7 @@ public sealed class RaceSimulator
                 {
                     Index = cars.Count, Class = type, Speed = _track.SpeedOf(type), Pace = 1 + (i * 0.0016f) + (0.0015f * _random.NextSingle()), Thirst = 0.96f + (0.08f * _random.NextSingle()),
                     Distance = -0.004 * (cars.Count + 1), Fuel = type.Tank * _script.FuelAtStart * (0.72f + (0.28f * _random.NextSingle())), Wet = _script.Weather[0].Wetness >= 4, Patience = 2 + _random.Next(5),
-                    ShownTread = 1, ShownTemp = 70,
+                    ShownTread = 1, ShownTemp = 70, Fastest = _track.SpeedOf(type).Max(), LapSeconds = _track.LapTimeOf(type),
                 };
                 cars.Add(car);
             }
@@ -505,5 +565,15 @@ public sealed class RaceSimulator
         public double Distance, LapStarted = double.NaN, FinishDistance, NewLapAt = double.NaN;
         public float NewLap;
         public bool Wet, InLane, Served, WantsStop, Finished;
+        /// <summary>Distance at the last look for passes.</summary>
+        public double Before;
+        /// <summary>Highest speed on the lap and lap time of the class.</summary>
+        public float Fastest, LapSeconds;
+        /// <summary>The length of the running stop, litres it adds, seconds of standing around afterwards, and seconds still to lose after a pass.</summary>
+        public float StandSeconds, Filling, Waiting, Held;
+        public float Repair, RepairAfter, Penalty, ServesAfter;
+        /// <summary>Damaged and Punished until it is repaired or served; Serving on the lap in which the car comes in for it.</summary>
+        public bool Rolling, Damaged, Punished, Serving;
+        public bool OnTrack => !InLane && !Finished;
     }
 }

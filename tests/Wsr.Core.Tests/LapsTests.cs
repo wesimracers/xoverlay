@@ -87,6 +87,7 @@ public sealed class LapsTests
             else Assert.True(float.IsNaN(seen[i].FuelAdded));
             if (race.Frame.Sim == Sim.LeMansUltimate) Assert.Equal(real[i].Fuel / simulator.ClassOf(car).Tank * 100, seen[i].EnergyAdded, 0.3);
             if (live && car == race.Me) Assert.Equal(real[i].NewTyres, seen[i].NewTyres);
+            if (car == race.Me) Assert.Equal(real[i].Reached - real[i].In, seen[i].ApproachSeconds, blind + 0.05);
         }
         Assert.Equal(real.Count == 0 ? -1 : real[^1].Lap, race.Pits[car].LastStopLap);
     }
@@ -105,5 +106,51 @@ public sealed class LapsTests
         Assert.Equal(simulator.Stops(race.Me), counts.GetValueOrDefault(RaceEventKind.ServiceFinished));
         foreach (var never in new[] { RaceEventKind.CarStopped, RaceEventKind.Retired, RaceEventKind.PenaltyGiven, RaceEventKind.CautionStarted, RaceEventKind.WetnessChanged, RaceEventKind.ControlChanged, RaceEventKind.DriverChanged })
             Assert.Equal(0, counts.GetValueOrDefault(never));
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void The_drivers_own_stop_is_taken_apart(Sim sim)
+    {
+        // He creeps to the box for six seconds more than he must, and stands eight seconds after the crew is done.
+        var race = Play(Short with { Sim = sim, Plants = [new(PlantKind.LateLaunch, 0, 1000, 1, Strength: 8), new(PlantKind.SlowApproach, 0, 1000, 1, Strength: 6)] }, out var simulator);
+        var (stop, real) = (race.Pits[1].Stops[0], simulator.PitVisits(1)[0]);
+        Assert.Equal(8, stop.WaitSeconds, 0.3);
+        Assert.Equal(real.Reached - real.In, stop.ApproachSeconds, 0.2);
+        var best = race.Pits.BestDriven(DemoScript.Gtp.Id);
+        Assert.Equal(6, stop.LaneSeconds - stop.StandSeconds - best.Value, 0.5);
+        Assert.True(race.Pits.BestDriven(77).Trust == Trust.Unknown && float.IsNaN(race.Pits[0].Stops[0].WaitSeconds));
+    }
+
+    [Fact]
+    public void A_required_repair_is_work_not_waiting()
+    {
+        var race = Play(Short with { Plants = [new(PlantKind.RepairFlag, 60, 60, 1, Strength: 20)] }, out _);
+        Assert.Equal(0, race.Pits[1].Stops[0].WaitSeconds, 0.3);
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing, PenaltyReason.Unknown)]
+    [InlineData(Sim.LeMansUltimate, PenaltyReason.PitSpeeding)]
+    [InlineData(Sim.RFactor2, PenaltyReason.Unknown)]
+    public void A_penalty_is_given_once_and_served_once(Sim sim, PenaltyReason reason)
+    {
+        var race = Play(Short with { Sim = sim, FuelAtStart = 1, Plants = [new(PlantKind.Penalty, 100, 120, 2, Place: (int)PenaltyReason.PitSpeeding)] }, out _);
+        var story = new List<(RaceEventKind, int)>();
+        for (var number = 0L; race.Events.TryNext(ref number, out var next);)
+            if (next.Kind is RaceEventKind.PenaltyGiven or RaceEventKind.PenaltyServed) story.Add((next.Kind, next.Car));
+        Assert.Equal([(RaceEventKind.PenaltyGiven, 2), (RaceEventKind.PenaltyServed, 2)], story);
+        Assert.Equal((reason, true), (race.Status.LastPenalty(2).Reason, race.Status.LastPenalty(2).Served));
+        Assert.True(Assert.Single(race.Pits[2].Stops.ToArray()).DriveThrough);
+        Assert.Equal(-1, race.Pits[2].LastStopLap);
+    }
+
+    private static RaceState Play(DemoScript script, out RaceSimulator simulator)
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var played = simulator = new RaceSimulator(script);
+        played.RunUntil(300, 0.1, new Frame(), frame => race.Update(frame, played.Info));
+        return race;
     }
 }

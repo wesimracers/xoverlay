@@ -152,11 +152,8 @@ public sealed class LapBook : RaceModule
 {
     /// <summary>Seconds. Counter and line belong together when they are closer than Together.</summary>
     private const double Together = 2, WaitForTime = 4, WaitForAnything = 6, LongestWait = 9, ShortestLap = 8, Unseen = 5, OffTrack = 1.5, LookEvery = 0.5;
-    private const int Lines = 4;
     private readonly CarLaps[] _cars = new CarLaps[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
-    /// <summary>The newest four line crossings of every car.</summary>
-    private readonly double[] _lines = new double[Frame.MaxCars * Lines];
     private readonly Dictionary<int, float> _classBest = [];
     private bool _started, _starting;
     private double _nextLook;
@@ -182,7 +179,6 @@ public sealed class LapBook : RaceModule
     {
         _cars[car].Clear();
         _watches[car] = Watch.New;
-        _lines.AsSpan(car * Lines, Lines).Fill(double.NaN);
     }
 
     public override void Update()
@@ -233,7 +229,6 @@ public sealed class LapBook : RaceModule
     /// <summary>The car crosses the line: its lap is over, or its first one begins.</summary>
     private void Cross(int car, ref Watch watch, double at)
     {
-        _lines[(car * Lines) + (watch.Crossings++ % Lines)] = at;
         var counted = at - watch.RoseAt < Together;
         (watch.Line, watch.RoseAt) = (at, double.NaN);
         if (_cars[car].Finished || (watch.Begun && at - watch.Began < ShortestLap)) return;
@@ -258,7 +253,7 @@ public sealed class LapBook : RaceModule
         else if (!up) (watch.RoseAt, watch.Waiting) = (double.NaN, watch.Waiting && watch.Done.Number <= count);
     }
 
-    /// <summary>Takes stock at the end of a lap. Its time comes later.</summary>
+    /// <summary>Takes stock at the end of a lap. Its time comes later. What traffic has cost is one frame old here and therefore still that of this lap.</summary>
     private void End(int car, ref Watch watch, double at, int number, bool counted)
     {
         var pits = Race.Pits[car];
@@ -275,7 +270,7 @@ public sealed class LapBook : RaceModule
         var isNew = number > (_cars[car].All is [.., var last] ? last.Number : 0);
         (watch.Waiting, watch.Counted, watch.DoneFrom, watch.Own, watch.OldTime) = (isNew, counted, watch.From, (float)(at - watch.Began), watch.Shown);
         watch.Done = new LapRecord(number, float.NaN, marks, at, watch.Tyre, Frame.Weather.Wetness, (short)stint, (short)tyres, watch.Fuel - left + fuel, left,
-            ((watch.Energy - Frame.Cars[car].EnergyFraction) * 100) + energy, Frame.Weather.TrackTemp, 0);
+            ((watch.Energy - Frame.Cars[car].EnergyFraction) * 100) + energy, Frame.Weather.TrackTemp, Race.Prices.OnThisLap(car));
         _cars[car].Finished = at >= Race.Session.WonAt;
         watch.Marks = (marks & LapMarks.Neutralised) != 0 && !Race.Session.Neutralised ? LapMarks.First : LapMarks.None;
     }
@@ -349,7 +344,7 @@ public sealed class LapBook : RaceModule
         watch.Waiting = false;
         // Two laps can take exactly the same time: then the number on show is right although it has not changed.
         var time = published || MathF.Abs(sample.LastLap - watch.Own) < 0.1f ? sample.LastLap : watch.Own;
-        var lap = watch.Done with { Time = time, TrafficCost = TrafficCost(car, watch.DoneFrom, watch.Done.EndedAt), Marks = watch.Done.Marks | PitMarks(Race.Pits[car], watch.DoneFrom, watch.Done.EndedAt) };
+        var lap = watch.Done with { Time = time, Marks = watch.Done.Marks | PitMarks(Race.Pits[car], watch.DoneFrom, watch.Done.EndedAt) };
         var usual = laps.Usual(lap);
         if (time > (float.IsNaN(usual) ? float.MinNumber(laps.Best, ClassBestOf(car)) * 1.25f : usual * 1.07f)) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
         laps.Add(lap);
@@ -371,34 +366,6 @@ public sealed class LapBook : RaceModule
         if (tell && time < own) Race.Events.Add(RaceEventKind.PersonalBest, car, value: time, before: own);
         if (tell && time < all) Race.Events.Add(RaceEventKind.ClassBest, car, value: time, before: all);
         if (!(time >= all)) _classBest[driver.ClassId] = time;
-    }
-
-    /// <summary>
-    /// Who crossed the line how often during this lap tells who came past: a car that did not cross it was overtaken, a car
-    /// that crossed it twice came past. Prices from 157 real endurance races: 0.24 s for the fastest class to pass a slower car,
-    /// 0.14 s for the slowest to be passed, 0.35 s either way for those in between.
-    /// </summary>
-    private float TrafficCost(int car, double from, double to)
-    {
-        if (Info.Driver(car) is not { } mine) return float.NaN;
-        var (faster, slower, passed, passedBy) = (false, false, 0, 0);
-        for (var other = 0; other < Frame.CarCount; other++)
-        {
-            if (other == car || Info.Driver(other) is not { IsPaceCar: false, IsSpectator: false } theirs || theirs.ClassId == mine.ClassId || !Frame.Cars[other].InWorld) continue;
-            var speed = theirs.ClassSpeed != mine.ClassSpeed ? theirs.ClassSpeed - mine.ClassSpeed : mine.ReferenceLap - theirs.ReferenceLap;
-            faster |= speed > 0;
-            slower |= speed < 0;
-            if (Race.Pits[other] is { Visiting: true } || Race.Pits[other].LeftAt > from) continue;
-            var (before, during) = (false, 0);
-            foreach (var line in _lines.AsSpan(other * Lines, Lines))
-            {
-                before |= line <= from;
-                if (line > from && line <= to) during++;
-            }
-            if (before && speed < 0 && during == 0) passed++;
-            if (before && speed > 0 && during > 1) passedBy += during - 1;
-        }
-        return (passed * (faster ? 0.35f : 0.24f)) + (passedBy * (slower ? 0.35f : 0.14f));
     }
 
     /// <summary>Twice a second: who drives within 1.5 seconds behind another car?</summary>
@@ -438,7 +405,7 @@ public sealed class LapBook : RaceModule
         public double SeenAt;
         /// <summary>The newest line crossing, and the moment the counter went up without one.</summary>
         public double Line, RoseAt;
-        public int Count, Crossings, Points;
+        public int Count, Points;
         /// <summary>The newest lap time the game has shown, and the one it showed at RoseAt.</summary>
         public float Shown, RoseTime;
 

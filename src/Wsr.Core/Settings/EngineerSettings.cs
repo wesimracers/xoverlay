@@ -53,6 +53,8 @@ public sealed class EngineerSettings
     public string Language = "en";
     public Character Character = Character.CalmPro;
     public TalkLevel TalkLevel = TalkLevel.Normal;
+    /// <summary>Kinds of calls the driver has switched off, by their name.</summary>
+    public List<string> SilentKinds = [];
     public SpeakPlace SpeakPlace = SpeakPlace.AfterCorner;
     /// <summary>Seconds after the corner before speech starts.</summary>
     public float SpeakDelay = 1;

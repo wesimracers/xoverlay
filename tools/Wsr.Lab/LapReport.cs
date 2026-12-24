@@ -130,7 +130,9 @@ internal static class LapReport
         foreach (var list in new[] { lane, stand, driving }) list.Sort();
         Console.WriteLine($"{lane.Count} stops and {through} drive-throughs of {cars} cars, {complete} watched from the start, {tyres} with new tyres; lane {At(lane, 0.5):F1} s, standing {At(stand, 0.5):F1} s, driving {At(driving, 0.1):F1} / {At(driving, 0.5):F1} / {At(driving, 0.9):F1} s");
         if (race.Me < 0) return;
-        foreach (var stop in race.Pits[race.Me].Stops) Console.WriteLine($"  player: lap {stop.Lap}, lane {stop.LaneSeconds:F1} s, standing {stop.StandSeconds:F1} s, {stop.FuelAdded:F1} L, tyres {TyreMark.KindOf(stop.TyreBefore)} to {TyreMark.KindOf(stop.TyreAfter)}, new {stop.NewTyres}");
+        Console.WriteLine($"  driving through the lane at its best in the player's class: {race.Pits.BestDriven(race.Info.Driver(race.Me)?.ClassId ?? -1).Value:F1} s");
+        foreach (var stop in race.Pits[race.Me].Stops)
+            Console.WriteLine($"  player: lap {stop.Lap}, lane {stop.LaneSeconds:F1} s, driving {stop.LaneSeconds - stop.StandSeconds:F1} s ({stop.ApproachSeconds:F1} s to the box), standing {stop.StandSeconds:F1} s ({stop.WaitSeconds:F1} s after the work), {stop.FuelAdded:F1} L, {TyreMark.KindOf(stop.TyreBefore)} to {TyreMark.KindOf(stop.TyreAfter)} tyres, new {stop.NewTyres}");
     }
 
     private static float At(List<float> sorted, double share) => sorted.Count == 0 ? float.NaN : sorted[(int)((sorted.Count - 1) * share)];

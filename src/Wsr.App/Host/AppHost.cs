@@ -188,6 +188,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var trouble = "";
         foreach (var service in _parts.Services)
         {
+            service.Check();
             var state = service.State;
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;

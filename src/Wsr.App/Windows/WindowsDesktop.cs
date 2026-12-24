@@ -45,10 +45,10 @@ internal static unsafe class WindowsDesktop
         User32.CloseClipboard();
     }
 
-    /// <summary>Opens a web page or a folder. Nothing else: programs are started by the button actions only.</summary>
+    /// <summary>Opens a web page, a folder or a page of the Windows settings. Nothing else: programs are started by the button actions only.</summary>
     public static void OpenLink(string address)
     {
-        var web = Uri.TryCreate(address, UriKind.Absolute, out var link) && link.Scheme is "https" or "http";
+        var web = Uri.TryCreate(address, UriKind.Absolute, out var link) && link.Scheme is "https" or "http" or "ms-settings";
         if (web || Directory.Exists(address)) Shell32.ShellExecute(0, "open", address, null, null, 1);
     }
 
