@@ -31,7 +31,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly List<Action<RaceState>> _watchers = [];
-    private IGameReader? _reader;
+    private IGameReader? _reader, _silent;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
@@ -127,9 +127,15 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void FindGame()
     {
         _nextSearch = Clock + 1;
+        _silent = null;
         foreach (var reader in _readers)
         {
-            if (!Runs(reader) || reader.Read(_frame) == ReadResult.NoGame) continue;
+            if (!Runs(reader)) continue;
+            if (reader.Read(_frame) == ReadResult.NoGame)
+            {
+                _silent = reader;       // it runs but gives nothing: it may know why
+                continue;
+            }
             _reader = reader;
             Log.Info($"connected to {reader.Sim}");
             return;
@@ -182,7 +188,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var info = _race.Info;
-        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, _reader?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        _status = new LoopStatus(_reader?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep * 1000);
         _framesSeen = 0;
         _worstStep = 0;
