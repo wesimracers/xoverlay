@@ -267,12 +267,12 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
     private string PathOf(WaitingBatch batch, int file) => Path.Combine(RoomOf(batch), $"{file} {batch.Files[file]}");
 
     /// <summary>The driver has said where the files of a question belong.</summary>
-    /// <param name="car">Folder of the car, empty in LMU.</param>
-    /// <param name="track">Code of the track, or the name of a folder of this car that no table knows.</param>
+    /// <param name="car">Folder of the car. Not asked when it is known already.</param>
+    /// <param name="track">Code of the track. Not asked when it is known already.</param>
     public SortResult Answer(long id, string car, string track)
     {
         if (book.Waiting.Find(batch => batch.Id == id) is not { } batch) return SortResult.Nothing;
-        var result = PutWaiting(batch, car, TrackOf(track));
+        var result = PutWaiting(batch, batch.Car.Length > 0 ? batch.Car : car, TrackOf(batch.Track.Length > 0 ? batch.Track : track));
         if (result.Failed || result.Asked > 0) return result;
         var learned = new List<string>();
         if (batch.Car.Length == 0) Learn(book.CarWords, batch.Shop, batch.CarWord, car, learned);

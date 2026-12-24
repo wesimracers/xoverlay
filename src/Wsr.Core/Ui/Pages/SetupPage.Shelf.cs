@@ -1,6 +1,7 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
+using Wsr.Core.Shops;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -25,7 +26,7 @@ public sealed partial class SetupPage
         using (ui.Card("Setups of this car"))
         {
             if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
-            foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, lab, view, entry);
+            foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, app.Settings.Look, lab, view, entry);
             if (view.Setups.Count > MostEntries && !_showsAll && ui.Button($"Show all {view.Setups.Count}", ButtonLook.Quiet)) _showsAll = ui.Changed();
         }
         if (view.Setups.Count > 1) DrawComparison(ui, view);
@@ -33,11 +34,12 @@ public sealed partial class SetupPage
         DrawKept(ui, app);
     }
 
-    private static void DrawEntry(Ui ui, SetupLab lab, LabView view, ShelfEntry entry)
+    private static void DrawEntry(Ui ui, LookSettings look, SetupLab lab, LabView view, ShelfEntry entry)
     {
         var name = entry.Title;
         using var scope = ui.Scope(entry.Setup.Print.ToString());
-        if (!ui.Row(name, AboutOf(entry, view), 250, out var place)) return;
+        var words = SetupName.Of(entry.Setup.Name).InWords(look.MetricUnits, look.Celsius);
+        if (!ui.Row(name, $"{words}{(words.Length > 0 ? ". " : "")}{AboutOf(entry, view)}", 250, out var place)) return;
         var height = ui.Px(32);
         var line = place with { Y = place.Y + ((place.Height - height) / 2), Height = height };
         var origin = entry.Origin;
@@ -52,6 +54,7 @@ public sealed partial class SetupPage
         var parts = new List<string>();
         if (entry.Setup.Print == view.OnCar) parts.Add("on the car now");
         parts.Add(entry.LapsHere > 0 ? $"{Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
+        if (entry.Shop.Length > 0) parts.Add($"from {entry.Shop}");
         if (entry.Restricted) parts.Add("the engineer does not see it");
         return Sentence(string.Join(", ", parts));
     }

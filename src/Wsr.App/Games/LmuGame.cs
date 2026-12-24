@@ -29,12 +29,15 @@ internal sealed class LmuGame : IAppService
         _reader = new LmuReader(new LmuMemory(LmuReader.MemoryName), new LmuMemory(LmuReader.GateName), worker, Now, _page, names, cars);
         var (instruments, timing, rules) = (new LmuMemory(RFactor2Reader.InstrumentMemory), new LmuMemory(RFactor2Reader.TimingMemory), new LmuMemory(RFactor2Reader.RulesMemory));
         Readers = [_reader, new RFactor2Reader(instruments, timing, rules, Now, cars)];
-        Recordings = new LmuRecording(() => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value, names, worker, () => _reader.Driving);
+        Recordings = new LmuRecording(() => UserData, names, worker, () => _reader.Driving);
     }
 
     public IReadOnlyList<IGameReader> Readers { get; }
 
     public ITelemetryFiles Recordings { get; }
+
+    /// <summary>LMU's folder "UserData", empty when the game is not on this PC. Any thread.</summary>
+    public string UserData => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value;
 
     public string Name => "LMU's local page";
 

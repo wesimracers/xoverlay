@@ -13,6 +13,11 @@ namespace Wsr.Tests;
 /// </summary>
 internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDisposable
 {
+    private static readonly string NoFolder = Path.Combine(Path.GetTempPath(), "wsr-no-such-folder");
+
+    /// <summary>Somebody without a game who has never downloaded anything.</summary>
+    public static readonly ShopDesk Nobody = new(NoFolder, NoFolder, () => "", NoFolder, RunAtOnce.Instance, new NoLogins(), new NoAddOns());
+
     public const string Vrs = "https://app.vrs.racing/", Go = "https://gosetups.gg/setups/iracing/", Unknown = "";
 
     /// <summary>Those that hold something come first in questions.</summary>
@@ -79,7 +84,7 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
         for (var i = 0; i < seconds; i++)
         {
             Now = Now.AddSeconds(1);
-            Desk.Check(Drives, GameRuns);
+            Desk.Check(Drives, () => GameRuns);
         }
         return this;
     }
@@ -173,9 +178,43 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
         return this;
     }
 
+    // ---- for the pages ----
+
+    /// <summary>A driver who uses everything: what he sees after an evening with his shops.</summary>
+    /// <param name="folder">An empty one.</param>
+    public static ShopStage InUse(StandInApp app, string folder)
+    {
+        var stage = new ShopStage(folder) { Now = DateTimeOffset.UtcNow.AddMinutes(-20) };
+        app.Settings.Shops = new ShopSettings { SortDownloads = true, Mine = ["vrs", "go"] };
+        foreach (var kind in (string[])["Q1", "R1", "R1_Full"]) stage.Download($"VRS_26S4AB_296GT3_RoadAmerica_{kind}.sto", Sto(kind.Length));
+        stage.Pass(200).Download("GO3 720S LMGT3 MON Endu R02.svm", Svm("McLaren_720S_LMGT3_Evo"), Go).Pass(200);
+        stage.Download("25S1W10-GnG-PCUP-Suzuka-Race.sto", Sto(7), Unknown).Download("25S1W10-GnG-PCUP-Suzuka-Q-Safe.sto", Sto(8), Unknown).Pass(200);
+        stage.Download("Q.sto", Sto(9)).Pass(200).Download("GO3 963 LMDh SPA Q01.svm", Svm("Porsche_963"), Go).Pass(200);
+        stage.Install("night-shift", """{ "interface": 1, "name": "Night Shift Setups", "address": "https://night-shift.example.com", "start": "fetch.ps1" }""").Install("pit-lane");
+        stage.Desk.Allow("night-shift", stage.View.AddOns[0].AddOn.Print);
+        stage.Desk.Fetch("night-shift");
+        app.Extras.Insert(0, stage.Desk);
+        return stage;
+    }
+
     public void Dispose()
     {
         Desk.Dispose();
         Directory.Delete(Root, recursive: true);
+    }
+
+    private sealed class NoLogins : ISecretStore
+    {
+        public bool Has(string name) => false;
+        public string? Read(string name) => null;
+
+        public void Write(string name, string? value)
+        {
+        }
+    }
+
+    private sealed class NoAddOns : IAddOnRunner
+    {
+        public Task<AddOnEnd> RunAsync(AddOn addOn, string work, byte[] input, Action<string> line, CancellationToken stop) => Task.FromResult(new AddOnEnd(0));
     }
 }

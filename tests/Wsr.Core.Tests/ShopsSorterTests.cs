@@ -267,7 +267,7 @@ public sealed class ShopsSorterTests : IDisposable
     {
         _stage.Download("25S1W10-GnG-PCUP-Hung-Race.sto", ShopStage.Sto(1), "https://app.grid-and-go.com/x").Download("25S1W10-GnG-PCUP-Hung-Q-Safe.sto", ShopStage.Sto(2), "https://app.grid-and-go.com/x").Pass();
         var question = Assert.Single(_stage.View.Waiting);
-        Assert.Equal(["porsche9922cup", "porsche992cup"], question.Cars.Where(car => car.IsLikely).Select(car => car.Folder).Order());
+        Assert.Equal(["porsche9922cup", "porsche992cup"], question.Cars.Where(car => car.IsLikely).Select(car => car.Id).Order());
         Assert.Equal(("Monza", "Road America"), (question.Tracks[1].Name, question.Tracks[0].Name));       // where he drives comes first
         _stage.Desk.Answer(question.Id, "porsche9922cup", "HUN");
         Assert.Equal(["porsche9922cup/HUN/25S1W10-GnG-PCUP-Hung-Q-Safe.sto", "porsche9922cup/HUN/25S1W10-GnG-PCUP-Hung-Race.sto"], _stage.InPlace);

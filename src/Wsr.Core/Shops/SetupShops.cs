@@ -4,18 +4,21 @@ namespace Wsr.Core.Shops;
 /// <param name="Id">For our files.</param>
 /// <param name="Page">Where its setups of the week can be found.</param>
 /// <param name="Program">Its own program that puts files in place by itself, in our words. Empty when it has none.</param>
-public sealed record SetupShop(string Id, string Name, string Page, string Program);
+/// <param name="ForbidsRobots">Its terms forbid programs that fetch by themselves, unless the shop has allowed it in writing.</param>
+public sealed record SetupShop(string Id, string Name, string Page, string Program, bool ForbidsRobots);
 
 /// <summary>The shops we know. The facts are in setup-shops.txt.</summary>
 public static class SetupShops
 {
     private static readonly (SetupShop Shop, string[] Words, string[] Sites)[] Table =
-        [.. NameWords.Table("setup-shops.txt").Select(line => (new SetupShop(line[0], line[1], line[4], line[5]), line[2].Split(' ', StringSplitOptions.RemoveEmptyEntries), line[3].Split(' ')))];
+        [.. NameWords.Table("setup-shops.txt").Select(line => (new SetupShop(line[0], line[1], line[4], line[5], line[6].Length > 0), line[2].Split(' ', StringSplitOptions.RemoveEmptyEntries), line[3].Split(' ')))];
 
     public static IReadOnlyList<SetupShop> All { get; } = [.. Table.Select(one => one.Shop)];
 
+    public static SetupShop? ById(string id) => All.FirstOrDefault(shop => shop.Id == id);
+
     /// <summary>"VRS" for "vrs", empty for a shop that is not in the table.</summary>
-    public static string NameOf(string id) => All.FirstOrDefault(shop => shop.Id == id)?.Name ?? "";
+    public static string NameOf(string id) => ById(id)?.Name ?? "";
 
     /// <summary>A shop is called like this.</summary>
     internal static bool IsName(string word) => Array.Exists(Table, one => one.Shop.Id.Equals(word, StringComparison.OrdinalIgnoreCase) || one.Words.Contains(word.ToLowerInvariant()) || one.Words.Contains($"^{word.ToLowerInvariant()}"));

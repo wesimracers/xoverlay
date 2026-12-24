@@ -86,8 +86,8 @@ public sealed partial class ShopDesk : IDisposable
 
     /// <summary>Once per second.</summary>
     /// <param name="drives">He sits in the car: nothing at all happens then.</param>
-    /// <param name="gameRuns">Also when it only shows its menu: add-ons wait until it is closed.</param>
-    public void Check(bool drives, bool gameRuns)
+    /// <param name="gameRuns">Also when it only shows its menu: add-ons wait until it is closed. Asked only when there are any.</param>
+    public void Check(bool drives, Func<bool> gameRuns)
     {
         CheckAddOns(gameRuns);
         if (drives || !Watches || _isLooking || Clock < Volatile.Read(ref _lookAt)) return;
@@ -186,6 +186,9 @@ public sealed partial class ShopDesk : IDisposable
 
     // ---- what the pages ask for, on the window thread ----
 
+    /// <summary>He wants to see the part for shops when the page Setup is drawn the next time.</summary>
+    public bool OpensPage { get; set; }
+
     /// <summary>The page was opened: what lies in the folders may have changed.</summary>
     internal void Look()
     {
@@ -205,6 +208,7 @@ public sealed partial class ShopDesk : IDisposable
         var result = _sorter.Answer(id, car, track);
         Save();
         if (result.Failed) Tell(result);
+        else if (result.Asked > 0) _problem = "That folder is a link to another place, so nothing is put there.";
     });
 
     internal void Leave(long id) => Do(() =>
@@ -239,6 +243,9 @@ public sealed partial class ShopDesk : IDisposable
 
     internal DateOnly ThisWeek => RaceWeek.Of(_time.GetUtcNow());
 
+    /// <summary>It was put in place since yesterday at this time: worth a line on Home.</summary>
+    internal bool IsFresh(PlacedView placed) => _time.GetUtcNow() - placed.At < TimeSpan.FromDays(1);
+
     // ---- for the setup lab ----
 
     /// <summary>Where a setup on the car is from, when it lies there because of us or when its name says it: the name of the shop. Empty = nobody knows. On the worker.</summary>
@@ -272,7 +279,7 @@ public sealed partial class ShopDesk : IDisposable
         var laps = batch.Files.Count(file => Path.GetExtension(file.Name) is ".blap" or ".olap");
         var setups = batch.Files.Count - laps;
         var what = string.Join(" and ", new[] { Some(setups, "setup"), Some(laps, "lap file") }.Where(part => part.Length > 0));
-        return new PlacedView(batch.Id, batch.At, $"{char.ToUpperInvariant(what[0])}{what[1..]} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch));
+        return new PlacedView(batch.Id, batch.At, $"{char.ToUpperInvariant(what[0])}{what[1..]} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch), batch.Lmu);
 
         static string Some(int number, string thing) => number switch { 0 => "", 1 => $"a {thing}", _ => $"{number} {thing}s" };
     }
@@ -283,14 +290,15 @@ public sealed partial class ShopDesk : IDisposable
 
     private List<WaitingView> ViewOfQuestions()
     {
-        var cars = _places.Cars();
+        var used = _places.Cars();
         var driven = Driven().Select(SetupTracks.In).OfType<SetupTrack>().Distinct().ToList();
-        var tracks = driven.Concat(SetupTracks.All.Except(driven).OrderBy(track => track.Name, StringComparer.Ordinal)).Select(track => (track.Code, track.Name)).ToList();
+        IReadOnlyList<Candidate> tracks = [.. driven.Select(track => new Candidate(track.Code, track.Name, true)), .. SetupTracks.All.Except(driven).OrderBy(track => track.Name, StringComparer.Ordinal).Select(track => new Candidate(track.Code, track.Name, false))];
         return [.. _book.Waiting.AsEnumerable().Reverse().Select(batch =>
         {
-            var possible = batch.Lmu || batch.Car.Length > 0 ? [] : cars.Select(car => (car.Folder, Name: _sorter.NameOf(car.Folder), IsLikely: batch.Cars.Count > 0 ? batch.Cars.Contains(car.Folder) : car.IsUsed)).OrderBy(car => !car.IsLikely).ThenBy(car => car.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu, batch.Car, NameOf(batch.Lmu, batch.Car), possible, batch.Track, SetupTracks.ByCode(batch.Track)?.Name ?? batch.Track,
-                batch.Track.Length > 0 ? [] : batch.Lmu ? [.. tracks.Where(track => _places.LmuFolder(SetupTracks.ByCode(track.Code)!, []) is not null)] : tracks, batch.Missing);
+            IReadOnlyList<Candidate> cars = batch.Lmu || batch.Car.Length > 0 ? [] : [.. used.Select(car => new Candidate(car.Folder, _sorter.NameOf(car.Folder), batch.Cars.Count > 0 ? batch.Cars.Contains(car.Folder) : car.IsUsed)).OrderBy(car => !car.IsLikely).ThenBy(car => car.Name, StringComparer.OrdinalIgnoreCase)];
+            // Only the game makes the folders of LMU, so there is nothing to choose beyond them.
+            var places = batch.Track.Length > 0 ? [] : batch.Lmu ? [.. tracks.Where(track => _places.LmuFolder(SetupTracks.ByCode(track.Id)!, []) is not null).Select(track => track with { IsLikely = true })] : tracks;
+            return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu ? NameOf(true, batch.Car) : batch.Car.Length > 0 ? NameOf(false, batch.Car) : "", cars, SetupTracks.ByCode(batch.Track)?.Name ?? batch.Track, places, batch.Missing);
         })];
     }
 

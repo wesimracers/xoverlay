@@ -51,10 +51,6 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
         return tracks.Count == 1 ? tracks[0] : null;
     }
 
-    /// <summary>Folders of a car that no table knows, for the question where a file belongs.</summary>
-    public IReadOnlyList<string> OtherFolders(string car) =>
-        CarFolder(car) is not { } folder ? [] : [.. Folders(folder.FullName).Select(track => track.Name).Where(name => SetupTracks.OfFolder(name) is null && name.Length <= 12)];
-
     /// <summary>LMU's own folder for a track. Null when it has none yet: only the game makes them, when he has been there.</summary>
     /// <param name="words">Of the name of the file: Silverstone has four folders, one for every layout.</param>
     public string? LmuFolder(SetupTrack track, IReadOnlyCollection<string> words) => !HasLmu ? null : Folders(lmu()).Where(folder => SetupTracks.OfFolder(folder.Name) == track)

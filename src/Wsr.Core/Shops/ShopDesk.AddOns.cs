@@ -28,6 +28,8 @@ public sealed partial class ShopDesk
     private static readonly TimeSpan TryAgain = TimeSpan.FromHours(2), Days = TimeSpan.FromDays(2);
     private volatile IReadOnlyList<AddOn> _addOns = [];
     private double _quietSince = double.NaN;
+    /// <summary>Names and times of the folders when they were read.</summary>
+    private string _foldersRead = "";
 
     /// <summary>The one that runs now.</summary>
     private sealed class Running(string id)
@@ -46,8 +48,10 @@ public sealed partial class ShopDesk
 
     private AddOnNote NoteOf(string id) => _book.AddOns.TryGetValue(id, out var note) ? note : _book.AddOns[id] = new AddOnNote();
 
-    private void CheckAddOns(bool gameRuns)
+    private void CheckAddOns(Func<bool> game)
     {
+        if (_running is null && _view.AddOns.Count == 0) return;
+        var gameRuns = game();
         if (gameRuns) _quietSince = double.NaN;
         else if (double.IsNaN(_quietSince)) _quietSince = Clock;
         if (_running is { } running)
@@ -73,8 +77,27 @@ public sealed partial class ShopDesk
         return one.Started < due || (!one.WentWell && now - one.Started > TryAgain && now - due < Days);
     }
 
+    /// <summary>The page is open: a folder that he has just put there is read. Looking costs next to nothing, reading all files of them again would not.</summary>
+    internal void LookForNewAddOns() => _worker.Run(() =>
+    {
+        if (StateOfFolders() != _foldersRead) Do(ReadAddOns);
+    });
+
+    private string StateOfFolders()
+    {
+        try
+        {
+            return !Directory.Exists(AddOnFolder) ? "" : string.Join('|', new DirectoryInfo(AddOnFolder).EnumerateDirectories().Select(folder => $"{folder.Name} {folder.LastWriteTimeUtc.Ticks} {File.GetLastWriteTimeUtc(Path.Combine(folder.FullName, AddOn.FileName)).Ticks}"));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return _foldersRead;
+        }
+    }
+
     private void ReadAddOns()
     {
+        _foldersRead = StateOfFolders();
         try
         {
             _addOns = !Directory.Exists(AddOnFolder) ? [] : [.. Directory.EnumerateDirectories(AddOnFolder).Select(AddOn.Read).OrderBy(addOn => addOn.Name, StringComparer.OrdinalIgnoreCase)];

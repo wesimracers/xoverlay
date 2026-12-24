@@ -4,16 +4,22 @@ namespace Wsr.Core.Shops;
 /// <param name="Text">"3 setups for the BMW M4 GT3 EVO at Monza".</param>
 /// <param name="Place">Name of the folder, "MON".</param>
 /// <param name="From">The shop or the add-on, empty when nobody knows.</param>
-internal sealed record PlacedView(long Id, DateTimeOffset At, string Text, string Place, string From)
+internal sealed record PlacedView(long Id, DateTimeOffset At, string Text, string Place, string From, bool IsLmu)
 {
     public string Sentence => $"{Text} {(Text.StartsWith("A ", StringComparison.Ordinal) && !Text.Contains(" and ", StringComparison.Ordinal) ? "is" : "are")} in place ({Place}).";
 }
 
+/// <summary>A car or a track that a file could be for.</summary>
+/// <param name="Id">Folder of the car, code of the track.</param>
+/// <param name="IsLikely">The name of the file could mean it, or he drives it.</param>
+internal readonly record struct Candidate(string Id, string Name, bool IsLikely);
+
 /// <summary>A question: where do these files belong?</summary>
-/// <param name="Cars">Folders it can be, the likely ones first. Empty in LMU, where the file says it, and when the car is known.</param>
-/// <param name="Tracks">Code or folder and name, those he drives first. Empty when the track is known.</param>
-/// <param name="Missing">Why it cannot be answered now. Empty = it can.</param>
-internal sealed record WaitingView(long Id, IReadOnlyList<string> Files, string From, bool IsLmu, string Car, string CarName, IReadOnlyList<(string Folder, string Name, bool IsLikely)> Cars, string Track, string TrackName, IReadOnlyList<(string Code, string Name)> Tracks, string Missing);
+/// <param name="Car">Name of the car when it is known, else empty. The same for the track.</param>
+/// <param name="Cars">The likely ones first. Empty when the car is known.</param>
+/// <param name="Tracks">The likely ones first. Empty when the track is known.</param>
+/// <param name="Missing">Why an answer does not help now. Empty = it does.</param>
+internal sealed record WaitingView(long Id, IReadOnlyList<string> Files, string From, string Car, IReadOnlyList<Candidate> Cars, string Track, IReadOnlyList<Candidate> Tracks, string Missing);
 
 /// <param name="IsAllowed">The driver has allowed exactly these files.</param>
 /// <param name="WasAllowed">He has allowed an older state of it.</param>
