@@ -19,8 +19,8 @@ namespace Wsr.Engineer.Garage;
 internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : DeskNotice("setup")
 {
     // Seconds.
-    /// <summary>Until he has sat down in the garage; how long a question stays open there; how long he may think about how it felt before he is asked again.</summary>
-    private const double Settled = 3, StaysOpen = 150, AsksAgain = 25;
+    /// <summary>Until he has sat down in the garage; how long a question stays open there, and in which a late answer is still one; how long he may think about how it felt before he is asked again.</summary>
+    private const double Settled = 3, StaysOpen = 150, IsLate = 600, AsksAgain = 25;
     /// <summary>What belongs to this moment on the track, what is right for the whole run, and what can wait until he listens.</summary>
     private const double OnTrack = 40, InThisRun = 120, InPeace = 600;
     /// <summary>LMU shows a new setup some seconds after he has left the garage: until then what looks like the old one may be the new one.</summary>
@@ -227,7 +227,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (isOtherRun) (_told, _lost) = (before is null && now.Phase == TestPhase.Done ? Told.End : Told.Nothing, 0);
         if (now.Run == 1) (_toldCure, _toldResult) = (("", false), ("", Verdict.TooEarly));
         // Once more the same run: he had turned the wrong thing back.
-        else if (now.Phase == TestPhase.Load && before!.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
+        else if (now.Phase == TestPhase.Load && before?.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
         if (!isOtherRun && before!.Phase == now.Phase) return;
         _phaseSince = race.Now;
         // What he was told about the step before is over. A question about the plan is too: the test has begun.

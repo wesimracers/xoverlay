@@ -176,6 +176,12 @@ public sealed class GarageTalkTests
         stage.Live(100);
         Assert.Equal("radio.copy", stage.Said.Last());
         Say(stage, "It pushes on exit.", "setup.offer");
+        // Half an hour later "yes" is about something else.
+        stage.Live(1800);
+        stage.Tell("Yes.");
+        stage.Live(20);
+        Assert.Equal("setup.offer", stage.Said.Last(call => call.StartsWith("setup.", StringComparison.Ordinal) || call.StartsWith("test.", StringComparison.Ordinal)));
+        Assert.Null(stage.Lab.ForAi().Test);
     }
 
     [Fact]
@@ -224,6 +230,18 @@ public sealed class GarageTalkTests
         stage.NextSession();
         stage.Live(60);
         Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("test.", StringComparison.Ordinal));
+    }
+
+    /// <summary>The game goes on to the next session while he is speaking.</summary>
+    [Fact]
+    public void A_session_that_ends_in_the_middle_of_his_sentence_does_not_leave_him_without_a_word()
+    {
+        var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary());
+        Assert.Equal(LineState.Speaking, stage.Line.State);
+        stage.NextSession();
+        stage.IsOwn();
+        stage.Live(30);
+        Say(stage, "45 minutes, and it pushes on exit.", "setup.offer");
     }
 
     // ---- on the track ----

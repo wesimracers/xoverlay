@@ -303,9 +303,10 @@ public sealed class GarageEveningTests
     public void Whatever_he_says_and_presses_at_the_worst_moment_he_can_begin_a_test_afterwards()
     {
         var faults = new List<string>();
+        // Other tests run beside this one, and some of them break things on purpose.
         void Read(string line)
         {
-            if (line.Contains(" error ", StringComparison.Ordinal)) faults.Add(line);
+            if (line.Contains(" error ", StringComparison.Ordinal) && (line.Contains("at Wsr.Engineer.Garage.", StringComparison.Ordinal) || line.Contains("at Wsr.Core.Setup.", StringComparison.Ordinal))) faults.Add(line);
         }
         var (aboutCars, aboutRaces) = (Picture.Lines("said.txt").ToList(), Picture.Lines("heard.txt").ToList());
         CommandKind[] buttons = [CommandKind.Confirm, CommandKind.Dismiss, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore];
@@ -321,7 +322,7 @@ public sealed class GarageEveningTests
                 var story = new List<string> { $"evening {seed}: {language} {kind} {sim}" };
                 for (var step = 0; step < 120; step++)
                 {
-                    var (what, from) = (random.Next(10), stage.Line.Heard.Count);
+                    var (what, from) = (random.Next(11), stage.Line.Heard.Count);
                     if (what < 4)
                     {
                         var words = One([.. (random.Next(4) > 0 ? aboutCars : aboutRaces).Where(line => line[0][..2] == language[..2])])[1];
@@ -333,6 +334,12 @@ public sealed class GarageEveningTests
                         story.Add($"presses {button}");
                     }
                     else if (what == 7 && sim != Sim.RFactor2) stage.Change((Wing, $"{random.Next(3, 9)} degrees"), ("TiresAero/AeroBalanceCalc/RearWingAngle", $"{random.Next(3, 9)} degrees"));
+                    else if (what == 8)
+                    {
+                        if (random.Next(5) > 0) continue;
+                        stage.NextSession();
+                        story.Add("(The next session begins.)");
+                    }
                     else if (stage.Drives) stage.ComeIn();
                     else stage.GoOut();
                     var hadTold = stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
@@ -342,7 +349,7 @@ public sealed class GarageEveningTests
                         Assert.DoesNotContain(stage.Line.Heard.Skip(from).SelectMany(heard => heard.Call.Line!.Facts), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
                 }
                 Assert.True(faults.Count == 0, $"{string.Join('\n', faults)}\n{string.Join('\n', story)}");
-                Assert.False(stage.Said.SkipWhile(call => call != "setup.later").Contains("setup.open"), string.Join('\n', story));
+                if (!story.Contains("(The next session begins.)")) Assert.False(stage.Said.SkipWhile(call => call != "setup.later").Contains("setup.open"), string.Join('\n', story));
                 if (kind == SessionKind.Race || sim == Sim.RFactor2) continue;
                 // And now he comes to his senses.
                 if (stage.Drives) stage.ComeIn();

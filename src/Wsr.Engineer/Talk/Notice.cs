@@ -54,6 +54,15 @@ internal abstract class Notice(string kind)
     {
     }
 
+    /// <summary>Another session. What waits is held back, and what is being said just now belongs to nobody any more: it would be "being said" for ever.</summary>
+    internal void Begin()
+    {
+        Drop("another session began");
+        Waits = null;
+        Reset();
+        (NextLook, Faults) = (0, 0);
+    }
+
     /// <summary>Everything that happens, once.</summary>
     public virtual void Hear(RaceState race, in RaceEvent happened)
     {

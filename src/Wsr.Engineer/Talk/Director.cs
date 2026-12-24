@@ -135,12 +135,7 @@ public sealed partial class Director
     private void Begin(RaceState race)
     {
         (_race, _epoch, _event) = (race, race.Epoch, race.Events.LastNumber);
-        foreach (var notice in _notices)
-        {
-            notice.Drop("another session began");
-            notice.Reset();
-            (notice.NextLook, notice.Faults) = (0, 0);
-        }
+        foreach (var notice in _notices) notice.Begin();
         Calls.Begin(race);
         _moment.Reset();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
