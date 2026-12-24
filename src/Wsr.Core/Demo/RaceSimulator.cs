@@ -342,7 +342,6 @@ public sealed partial class RaceSimulator
             AirTemp = 24, TrackTemp = 31 - weather.Wetness, Wetness = weather.Wetness, DeclaredWet = weather.Wetness >= 3, Rain = weather.Rain, WindSpeed = 4.2f, WindFrom = 1.1f,
             Humidity = 0.5f + (weather.Wetness * 0.05f), AirDensity = 1.18f, Fog = 0, Rubber = float.NaN,
         };
-        if (_script.Sim == Sim.IRacing) frame.Known |= KnownFacts.WetDeclared;
         foreach (var report in _reports) frame.Report(report);
         _reports.Clear();
         ShowReplay(frame);
