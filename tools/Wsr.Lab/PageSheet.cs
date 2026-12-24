@@ -205,7 +205,9 @@ internal static class PageSheet
     private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
     {
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
-        foreach (var race in races) memory.History.Add(race);
+        // As after a real race: with its recording.
+        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(memory.Recordings).FullName, "race.wsr"), [1]);
+        foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
         app.Extras.Insert(0, memory);
     });
 
