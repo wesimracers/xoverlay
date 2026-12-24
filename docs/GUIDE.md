@@ -47,7 +47,7 @@ The app lives beside the clock. Click its sign to open the window.
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line.
+**Standings** counts at the line, as iRacing does. When a car stops or spins, its gap goes on live until it crosses the line again. iRacing's own list still shows the old gap then.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -80,9 +80,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** Le Mans Ultimate begins with a copy of your places in iRacing; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
-
-**Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
+**Another layout for another car or game:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 

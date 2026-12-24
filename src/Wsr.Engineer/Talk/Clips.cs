@@ -19,10 +19,10 @@ internal sealed record Clip(string Text, byte[] Sound, int Rate, bool Spare)
 internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider clock)
 {
     private const int MostKept = 24, KnowsThePace = 3, MostStockings = 3;
-    /// <summary>In seconds. Whoever is slower than this is of no use to anybody any more.</summary>
-    private const double Slow = 15, SlowWhenChecked = 30, RestAfterFault = 60;
     /// <summary>What cannot wait, and stays as long as this voice speaks.</summary>
     private readonly Dictionary<string, Clip> _stock = [];
+    /// <summary>In seconds. Whoever is slower than this is of no use to anybody any more.</summary>
+    private const double Slow = 15, SlowWhenChecked = 30, RestAfterFault = 60;
     private readonly Dictionary<string, Clip> _kept = [];
     private readonly Queue<string> _order = new();
     private readonly Language _language = Languages.Parse(setup.Settings.Language);
@@ -40,33 +40,25 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
     /// <summary>A sentence that was made before: "copy" comes often, and "box this lap" must not wait.</summary>
     public Clip? Find(string text) => _stock.GetValueOrDefault(text) ?? _kept.GetValueOrDefault(text);
 
-    /// <summary>What cannot wait is not there yet.</summary>
-    public bool WantsStock { get => field && !Rests; set; } = setup.Speaks && (setup.WindowsSpeaks || setup.Store is not null);
+    /// <summary>What cannot wait is not there yet. The voice of Windows is quick enough without that.</summary>
+    public bool WantsStock { get => field && !Rests; set; } = setup is { Store: not null, Speaks: true, WindowsSpeaks: false };
 
-    /// <summary>Gets these sentences ready. A voice that breaks down is asked again later, but not for ever.</summary>
+    /// <summary>Takes these sentences from an earlier evening, or makes them now for all later ones. A voice that breaks down is asked again later, but not for ever.</summary>
     public async Task StockAsync(IEnumerable<string> texts, CancellationToken stop)
     {
         WantsStock = false;
         foreach (var text in texts.Where(text => !_stock.ContainsKey(text)).ToList())
         {
-            // Windows costs nothing. After half a minute without work it takes half a second for its next sentence.
-            if (await (setup.WindowsSpeaks ? SpareAsync(text, stop) : StoredAsync(text, stop)) is { } clip) _stock[text] = clip;
+            var key = $"{setup.Parts.Mouth.Part!.Provider} {setup.Parts.Mouth.Model} {setup.Parts.VoiceName} {setup.Settings.Language} {text}";
+            var clip = await setup.Store!.ReadAsync(key, text, stop);
+            if (clip is null && (clip = await MakeAsync(text, stop, isForGood: true)) is not null) setup.Store.Keep(key, clip);
+            if (clip is not null) _stock[text] = clip;
             else if (Rests)
             {
                 WantsStock = ++_stockings < MostStockings;
                 return;
             }
         }
-    }
-
-    /// <summary>From an earlier evening, or made now for all later ones.</summary>
-    private async Task<Clip?> StoredAsync(string text, CancellationToken stop)
-    {
-        var key = $"{setup.Parts.Mouth.Part!.Provider} {setup.Parts.Mouth.Model} {setup.Parts.VoiceName} {setup.Settings.Language} {text}";
-        if (await setup.Store!.ReadAsync(key, text, stop) is { } kept) return kept;
-        var clip = await MakeAsync(text, stop, isForGood: true);
-        if (clip is not null) setup.Store.Keep(key, clip);
-        return clip;
     }
 
     /// <summary>In the chosen voice, and checked when that voice may change words. Null when it did not work, or when he only writes.</summary>
@@ -129,17 +121,9 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
 
     private async Task<byte[]> ReadAsync(ITextToSpeech mouth, string text, string model, string voice, CancellationToken stop)
     {
-        // Windows gives everything at once, a service many small pieces. A list that grows would leave some big holes in the memory each time.
-        var pieces = new List<byte[]>();
-        await foreach (var piece in mouth.SpeakAsync(text, model, voice, setup.Settings.Language, stop)) if (piece.Length > 0) pieces.Add(piece.ToArray());
-        if (pieces.Count < 2) return pieces is [var whole] ? whole : throw AiFaults.New(AiErrorKind.Unknown, mouth.Provider, "no_sound");
-        var (sound, at) = (new byte[pieces.Sum(piece => piece.Length)], 0);
-        foreach (var piece in pieces)
-        {
-            piece.CopyTo(sound, at);
-            at += piece.Length;
-        }
-        return sound;
+        var sound = new List<byte>(100_000);
+        await foreach (var piece in mouth.SpeakAsync(text, model, voice, setup.Settings.Language, stop)) sound.AddRange(piece.Span);
+        return sound.Count > 0 ? [.. sound] : throw AiFaults.New(AiErrorKind.Unknown, mouth.Provider, "no_sound");
     }
 
     private async Task<bool> IsRightAsync(Clip clip, bool exact, CancellationToken stop)

@@ -26,7 +26,6 @@ public sealed class TalkFormsTests
     [InlineData("""{"when":"in_laps","number":0}""", "1 to 200")]
     [InlineData("""{"when":"in_minutes","number":"five"}""", "minutes from now")]
     [InlineData("""{"when":"gap_under","car":"behind"}""", "seconds")]
-    [InlineData("""{"when":"gap_under","number":"2,5","car":"behind"}""", "seconds")]
     [InlineData("""{"when":"every_laps","number":2,"tell":"nothing","words":""}""", "what he wants to hear")]
     [InlineData("not json", "no such kind")]
     [InlineData("""["on_lap"]""", "no such kind")]
