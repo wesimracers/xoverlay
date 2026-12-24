@@ -91,10 +91,16 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
         var key = await _account.KeyAsync(stop);
         try
         {
-            return await _account.SendAsync(Call(_guesses ? "" : language), stop);
-        }
-        catch (AiException error) when (error.Error.Kind == AiErrorKind.BadRequest && !_guesses)
-        {
+            if (!_guesses)
+            {
+                try
+                {
+                    return await _account.SendAsync(Call(language), stop);
+                }
+                catch (AiException error) when (error.Error.Kind == AiErrorKind.BadRequest)
+                {
+                }
+            }
             var answer = await _account.SendAsync(Call(""), stop);
             _guesses = true;
             return answer;

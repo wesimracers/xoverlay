@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ai.Google;
 using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
@@ -207,6 +210,24 @@ public sealed class OtherAiBrainTests
         Assert.DoesNotContain("***", error.Message + error.Code, StringComparison.Ordinal);
         Assert.EndsWith(".", error.Message, StringComparison.Ordinal);
         Assert.Empty(_till.Usages);
+    }
+
+    [Fact]
+    public async Task What_a_service_repeats_of_a_question_does_not_get_into_the_log()
+    {
+        var log = new ConcurrentQueue<string>();
+        Log.Written += log.Enqueue;
+        var (address, model) = OtherAi.Of("anthropic");
+        _web.On(address, 400, """{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0.text: 'Lena Fast (lena_fast)' is too long, see organization org_12ab."}}""");
+        _web.Live("wss://generativelanguage.").Close(1007, "Invalid value \"Lena Fast\" at 'setup.custom_vocabulary[0]'.");
+
+        await OtherAi.Brain("anthropic", _web, _till).FailAsync(OtherAi.Ask(model, Question));
+        await Assert.ThrowsAsync<AiException>(() => new GeminiEars(_web, new OtherAiKeys(), _till).OpenAsync("", "", ["Lena Fast"], default));
+
+        Log.Written -= log.Enqueue;
+        Assert.DoesNotContain(log, line => line.Contains("lena", StringComparison.OrdinalIgnoreCase) || line.Contains("org_", StringComparison.Ordinal));
+        Assert.Contains(log, line => line.EndsWith("anthropic: BadRequest, invalid_request_error messages.3.content.0.text", StringComparison.Ordinal));
+        Assert.Contains(log, line => line.EndsWith("google: BadRequest, closed 1007 setup.custom_vocabulary[0]", StringComparison.Ordinal));
     }
 
     [Theory]

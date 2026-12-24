@@ -9,6 +9,10 @@ namespace Wsr.Engineer.Ai;
 /// <summary>Everything that can go wrong with a service, as one kind of error with one sentence for the driver.</summary>
 internal static class AiFaults
 {
+    /// <summary>What the parts of our requests are called.</summary>
+    private static readonly string[] RequestParts =
+        ["messages", "input", "system", "system_instruction", "tools", "tool_choice", "thinking", "reasoning", "generation_config", "output_config", "response_format", "max_tokens", "max_output_tokens", "setup"];
+
     public static string NameOf(string provider) => AiServices.All.FirstOrDefault(service => service.Id == provider)?.Name ?? provider;
 
     public static AiException New(AiErrorKind kind, string provider, string code, TimeSpan? wait = null)
@@ -53,8 +57,7 @@ internal static class AiFaults
     {
         var kind = KindOf(0, "", socket.CloseReason, null);
         if (kind == AiErrorKind.Unknown) kind = socket.CloseCode switch { 1007 => AiErrorKind.BadRequest, 1008 => AiErrorKind.BadKey, 1011 or 1013 => AiErrorKind.Overloaded, _ => AiErrorKind.Network };
-        Log.Warn($"{provider}: line closed, {socket.CloseCode}{(kind == AiErrorKind.BadRequest ? ": " + socket.CloseReason : "")}");
-        return New(kind, provider, $"closed {socket.CloseCode}");
+        return Logged(kind, provider, $"closed {socket.CloseCode}", socket.CloseReason);
     }
 
     /// <summary>Reads and closes an answer that is not good.</summary>
@@ -76,9 +79,17 @@ internal static class AiFaults
         var text = error.ValueKind switch { JsonValueKind.String => root.Text("error"), JsonValueKind.Object => error.Text("message"), _ => root.Text("message") };
         string[] names = [error.At("details").Text("error_code"), error.Text("code"), error.Text("status"), error.Text("type"), root.Text("code"), status > 0 ? $"HTTP {status}" : "error"];
         var code = names.First(name => name.Length > 0);
-        var kind = KindOf(status, code, text, wait);
-        // The service's own words go to the log only when the fault is ours. About keys and accounts they could say too much.
-        Log.Warn($"{provider}: {status} {code}{(kind == AiErrorKind.BadRequest ? ": " + text[..Math.Min(text.Length, 300)] : "")}");
+        return Logged(KindOf(status, code, text, wait), provider, code, text, wait);
+    }
+
+    /// <summary>
+    /// The words of a service can repeat the name of a driver or tell something about the account. Only those that are the
+    /// name of a part of our request go to the log, for example "messages.3.content.0".
+    /// </summary>
+    private static AiException Logged(AiErrorKind kind, string provider, string code, string text, TimeSpan? wait = null)
+    {
+        var places = text.Split([' ', '\'', '"', '`', ':', ',']).Where(word => RequestParts.Contains(word.Split('.', '[')[0])).Distinct().Take(5);
+        Log.Warn($"{provider}: {kind}, {string.Join(' ', places.Prepend(code))}");
         return New(kind, provider, code, wait);
     }
 
