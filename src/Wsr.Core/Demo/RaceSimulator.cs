@@ -409,7 +409,9 @@ public sealed partial class RaceSimulator
             for (var i = 0; i < DemoTrack.Points; i++) sums[i + 1] = sums[i] + (_track.Length / DemoTrack.Points / speed[i]);
             _reference[type.Id] = sums;
         }
-        return sums[(int)(fraction * DemoTrack.Points)];
+        var place = fraction * DemoTrack.Points;
+        var point = Math.Min((int)place, DemoTrack.Points - 1);
+        return sums[point] + ((sums[point + 1] - sums[point]) * (place - point));
     }
 
     private readonly Dictionary<int, float[]> _reference = [];

@@ -19,7 +19,7 @@ public sealed partial class WeatherTrend
     private readonly float[] _pace = new float[Frame.MaxCars];
     private readonly Moment[] _past = new Moment[Kept];
     private long _looks;
-    private float _wetPace;
+    private float _wetPace, _middleOwn;
     private ulong _damp;
     private bool _told, _recalled;
     private TyreKind _toldFor;
@@ -36,8 +36,8 @@ public sealed partial class WeatherTrend
         public double Since;
     }
 
-    /// <summary>The field at one moment: pace on dry and on wet tyres and the cars behind it, NaN when nobody drives on them.</summary>
-    private readonly record struct Moment(double At, float Dry, float Wet, int DryCars, int WetCars, float TrackTemp);
+    /// <summary>The field at one moment: pace on dry and on wet tyres and the cars behind it, NaN when nobody drives on them. Reference = the game's reference lap for the player's car.</summary>
+    private readonly record struct Moment(double At, float Dry, float Wet, int DryCars, int WetCars, float TrackTemp, float Reference);
 
     /// <summary>Known = how many of the cars we had seen before on the tyres of everybody.</summary>
     private readonly record struct Group(float Pace, int Cars, int Known, int Laps);
@@ -62,9 +62,10 @@ public sealed partial class WeatherTrend
     {
         if (!_recalled) Recall();
         for (var car = 0; car < _pace.Length; car++) _pace[car] = PaceOf(car, ref _cars[car]);
+        _middleOwn = MiddleOwn();
         var (dry, wet) = (Gather(TyreKind.Dry, -1), Gather(TyreKind.Wet, -1));
         LearnWhatIsNormal(dry, wet);
-        return _past[_looks++ % Kept] = new Moment(Race.Now, dry.Pace, wet.Pace, dry.Cars, wet.Cars, weather.TrackTemp);
+        return _past[_looks++ % Kept] = new Moment(Race.Now, dry.Pace, wet.Pace, dry.Cars, wet.Cars, weather.TrackTemp, Info.Driver(Race.Me)?.ReferenceLap ?? float.NaN);
     }
 
     /// <summary>The newest look that is at least so many seconds old; all NaN when there is none.</summary>
@@ -72,7 +73,7 @@ public sealed partial class WeatherTrend
     {
         for (var back = 1; back <= Math.Min(_looks, Kept); back++)
             if (Race.Now - _past[(_looks - back) % Kept].At >= seconds - (LookEvery / 2)) return _past[(_looks - back) % Kept];
-        return new Moment(double.NaN, float.NaN, float.NaN, 0, 0, float.NaN);
+        return new Moment(double.NaN, float.NaN, float.NaN, 0, 0, float.NaN, float.NaN);
     }
 
     /// <summary>
@@ -138,13 +139,29 @@ public sealed partial class WeatherTrend
             for (var car = 0; car < _pace.Length; car++)
             {
                 if (float.IsNaN(_pace[car]) || Race.Tyres.Kind(car) != kind || (_cars[car].Known == 0) != (strangers == 1) || (classId >= 0 && Info.Driver(car)?.ClassId != classId)) continue;
-                paces[count++] = _pace[car] - _cars[car].Own;
+                paces[count++] = _pace[car] - (strangers == 0 ? _cars[car].Own : _middleOwn);
                 laps += Math.Max(1, Race.Pits[car].StintLaps);
             }
             if (strangers == 0) known = count;
         }
-        paces[..count].Sort();
-        return new Group(count == 0 ? float.NaN : (paces[(count - 1) / 2] + paces[count / 2]) / 2, count, known, laps);
+        return new Group(Middle(paces[..count]), count, known, laps);
+    }
+
+    /// <summary>What is normal for the middle one of the cars we know: the best guess for a car we do not know. It moves with the game's reference lap while the track dries.</summary>
+    private float MiddleOwn()
+    {
+        Span<float> own = stackalloc float[Frame.MaxCars];
+        var count = 0;
+        foreach (ref readonly var runner in _cars.AsSpan())
+            if (runner.Known > 0) own[count++] = runner.Own;
+        return count == 0 ? 0 : Middle(own[..count]);
+    }
+
+    private static float Middle(Span<float> values)
+    {
+        if (values.IsEmpty) return float.NaN;
+        values.Sort();
+        return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
     }
 
     /// <summary>Once per lap of every car: is it quicker or slower than the others on the same tyres? A change of tyres does not change that.</summary>
@@ -222,8 +239,7 @@ public sealed partial class WeatherTrend
         var count = 0;
         for (var car = 0; car < _pace.Length; car++)
             if (_cars[car].HasOwn && !float.IsNaN(_pace[car]) && Race.Tyres.Kind(car) == TyreKind.Dry) paces[count++] = _pace[car];
-        paces[..count].Sort();
-        return count < 3 ? float.NaN : paces[count / 2];
+        return count < 3 ? float.NaN : Middle(paces[..count]);
     }
 
     /// <summary>Only dry tyres feel it: wets are about as slow on a dry corner as on a wet one.</summary>
@@ -243,8 +259,7 @@ public sealed partial class WeatherTrend
                 var share = Race.Field.Time(car, part) / Race.Field.DryTime(car, part).Value;
                 if (share > 0) cars[count++] = share;
             }
-            cars[..count].Sort();
-            slower[part] = count < enough ? float.NaN : cars[count / 2];
+            slower[part] = count < enough ? float.NaN : Middle(cars[..count]);
         }
         slower.CopyTo(sorted);
         sorted.Sort();      // unknown ones first

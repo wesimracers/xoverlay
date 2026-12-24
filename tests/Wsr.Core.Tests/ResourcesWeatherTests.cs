@@ -156,6 +156,28 @@ public sealed class ResourcesWeatherTests
         Assert.Equal([20, 21, 22, 23], found);
     }
 
+    /// <summary>Without own dry laps, damp corners and the first dry tyres are measured with it.</summary>
+    [Fact]
+    public void The_games_reference_lap_is_known_exactly_in_every_part()
+    {
+        const int gt3 = 7;
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(Drying);
+        var frame = new Frame();
+        simulator.RunUntil(100, 1 / 60.0, frame, _ => race.Update(frame, simulator.Info));
+        // On the line: already the new place, still the time of the old lap.
+        simulator.Step(1 / 60.0, frame);
+        (frame.Cars[gt3].LapFraction, frame.Cars[gt3].SimTimeAtPosition) = (0, simulator.Info.Driver(gt3)!.ReferenceLap);
+        race.Update(frame, simulator.Info);
+        var speed = Drying.Track.SpeedOf(DemoScript.Gt3);
+        const int points = DemoTrack.Points / FieldScout.Parts;
+        for (var part = 0; part < FieldScout.Parts; part++)
+        {
+            var seconds = speed.Skip(part * points).Take(points).Sum(at => Drying.Track.Length / DemoTrack.Points / at);
+            Assert.Equal(seconds, race.Curves.ByModel(gt3, part / (float)FieldScout.Parts, (part + 1) / (float)FieldScout.Parts).Value, seconds * 0.01f);
+        }
+    }
+
     // ---- the sky ----
 
     private static WeatherSample Sky(byte wetness = 1, float rain = 0, float temp = 30) => WeatherSample.Unknown with { Wetness = wetness, Rain = rain, TrackTemp = temp };
@@ -195,6 +217,22 @@ public sealed class ResourcesWeatherTests
         stage.Weather = Sky();
         stage.Run(90);
         Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+    }
+
+    /// <summary>iRacing's reference lap moves with the water. It needs nobody else on the track.</summary>
+    [Theory]
+    [InlineData(4, -0.1f, TrackTrend.Drying)]
+    [InlineData(4, 0, TrackTrend.Steady)]
+    [InlineData(4, 0.1f, TrackTrend.GettingWetter)]
+    [InlineData(1, 0.1f, TrackTrend.GettingWetter)]     // the first drops: the game still calls the track dry
+    public void The_games_reference_lap_tells_it_long_before_the_next_step(byte wetness, float secondsPerMinute, TrackTrend expected)
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        stage.Weather = Sky(wetness);
+        var lap = 97f;
+        stage.Run(700, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
+        Assert.Equal(expected, stage.Race.Weather.Track);
     }
 
     [Fact]

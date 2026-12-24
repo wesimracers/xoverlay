@@ -155,19 +155,23 @@ public sealed partial class WeatherTrend : RaceModule
     }
 
     /// <summary>
-    /// The game's own steps, and the pace of the larger group on the same tyres against four minutes ago. Water that nobody
-    /// adds to dries up: after a step down that goes on until the field on dry tyres does not get faster any more.
+    /// The game's reference lap, its steps, and the pace of the larger group on the same tyres against four minutes ago. Water
+    /// that nobody adds to dries up: after a step down that goes on until the field on dry tyres does not get faster any more.
     /// </summary>
     private TrackTrend TrendOf(in Moment now, in WeatherSample weather)
     {
-        const float clearly = 0.02f, hardly = 0.01f;
+        const float clearly = 0.02f, hardly = 0.01f, water = 0.001f;
         var before = Ago(FourMinutes);
+        // iRacing makes its reference lap slower with the water on the track, long before the next step. On a dry track it stands still to the hundredth of a second.
+        var reference = (now.Reference / before.Reference) - 1;
+        if (reference > water) return TrackTrend.GettingWetter;
         // In the crowd of the first laps everybody is slow.
         var enough = Race.Session is { IsRace: true, TimeGone: < 2 * FourMinutes } ? int.MaxValue : 5;
         var (onDry, onWet) = (Math.Min(now.DryCars, before.DryCars) >= enough, Math.Min(now.WetCars, before.WetCars) >= enough);
         var slower = onDry ? now.Dry - before.Dry : onWet ? now.Wet - before.Wet : float.NaN;
         if (weather.Wetness == 0 && float.IsNaN(slower)) return TrackTrend.Unknown;
         if (weather.Wetness == 1 && !Raining) return TrackTrend.Steady;
+        if (reference < -water) return TrackTrend.Drying;
         if (Race.Now - _wetterAt < TenMinutes || slower > (Track == TrackTrend.GettingWetter ? hardly : clearly)) return TrackTrend.GettingWetter;
         if (slower < (Track == TrackTrend.Drying ? -hardly : -clearly)) return TrackTrend.Drying;
         return !Raining && !double.IsNaN(_drierAt) && !(onDry && MathF.Abs(slower) < hardly) ? TrackTrend.Drying : TrackTrend.Steady;
