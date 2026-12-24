@@ -25,7 +25,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
         (_told, _toldOn) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race));
 
     /// <summary>"Hold" was right when nobody has taken his place meanwhile, all stops counted.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         var place = race.Strategy.NetPosition;
         return place > 0 && remark.Forecast!.Value.Low > 0 && place > remark.Forecast.Value.Low ? false : IsDue(race, remark) ? true : null;
@@ -39,7 +39,7 @@ internal sealed class FightNotice() : Notice("fights")
     private const int NotYoursPerHour = 3;
     private const float StillNear = 2.5f;
     private readonly double[] _toldAt = new double[Frame.MaxCars], _notYours = new double[NotYoursPerHour];
-    private int _rival;
+    private int _rival, _oldest;
     private double _since;
 
     public override bool IsAboutTraffic => true;
@@ -48,7 +48,7 @@ internal sealed class FightNotice() : Notice("fights")
     {
         Array.Fill(_toldAt, double.NegativeInfinity);
         Array.Fill(_notYours, double.NegativeInfinity);
-        _rival = -1;
+        (_rival, _oldest) = (-1, 0);
     }
 
     public override void Look(RaceState race)
@@ -65,7 +65,7 @@ internal sealed class FightNotice() : Notice("fights")
         var about = new Facts.CallSubject(topic.Car, topic.Place);
         if (topic.Kind == NowKind.NotYourRace)
         {
-            if (race.Now - _notYours.AsSpan().Min() > 3600) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: Lead(race, topic.Car)));
+            if (race.Now - _notYours[_oldest] > 3600) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: Lead(race, topic.Car)));
         }
         else if (race.Now - _since > FightsFor)
         {
@@ -76,7 +76,7 @@ internal sealed class FightNotice() : Notice("fights")
         static float Lead(RaceState race, int car) => (float)(race.Frame.Cars[car].RaceDistance - race.Frame.PlayerCar.RaceDistance);
     }
 
-    private static bool IsNear(RaceState race, int car) => TryRoad(race, car, out var row) && MathF.Abs(row.Interval) < StillNear;
+    private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
     /// <summary>He has to stop once more than the driver, and we have watched him from the start.</summary>
     private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { } plan && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed - plan.Stops.Count >= 0.7f;
@@ -84,10 +84,12 @@ internal sealed class FightNotice() : Notice("fights")
     protected override void Over(RaceState race, Remark remark)
     {
         _toldAt[remark.Subject.Car] = race.Now;
-        if (remark.Call == "race.not-yours" && remark.Fate == Fate.Said) _notYours[_notYours.AsSpan().IndexOf(_notYours.AsSpan().Min())] = race.Now;
+        if (remark.Call != "race.not-yours" || remark.Fate != Fate.Said) return;
+        _notYours[_oldest] = race.Now;
+        _oldest = (_oldest + 1) % NotYoursPerHour;
     }
 
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         var (car, before) = (remark.Subject.Car, remark.Forecast!.Value.Low);
         if (remark.Call != "race.not-yours") return race.Pits[car].Stops.Length > before ? true : race.Laps[car].Finished ? false : null;
@@ -101,7 +103,7 @@ internal sealed class RivalNotice() : Notice("rivals")
 {
     private const int PerStint = 2;
     /// <summary>Seconds to a car whose stop matters, that comes back close, and that he follows or that follows him.</summary>
-    private const float Matters = 25, Close = 6, InTouch = 8;
+    private const float Matters = 25, Beside = 6, InTouch = 8;
     private const float SoonOut = 5, LaterBy = 2;
 
     [Flags]
@@ -129,7 +131,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, new(car, Event: happened)); break;
-            case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Close: Want(race, "rival.back", 25, new(car, Event: happened)); break;
+            case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Beside: Want(race, "rival.back", 25, new(car, Event: happened)); break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }
     }
@@ -163,7 +165,8 @@ internal sealed class RivalNotice() : Notice("rivals")
             Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: pits.Stops.Length, High: last.Lap - (pits.Stops is [.., var before, _] ? before.Lap : 0)));
     }
 
-    public override bool StartsSilent => Waits?.Call == "rival.saving";
+    /// <summary>Lifting before the corners can also be a tyre that he looks after.</summary>
+    public override bool StartsSilent(Remark remark) => remark.Call == "rival.saving";
 
     /// <summary>He is there to be watched, so this is worth a word at every level.</summary>
     public override TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : TalkLevel.Normal;
@@ -175,12 +178,12 @@ internal sealed class RivalNotice() : Notice("rivals")
     }
 
     /// <summary>Whoever must stop comes in in time; whoever saves gets further than on the stint before.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         var (car, forecast) = (remark.Subject.Car, remark.Forecast!.Value);
         var hasStopped = race.Pits[car].Stops.Length > forecast.Low;
-        if (remark.Call == "rival.saving") return hasStopped ? race.Pits[car].Stops is [.., var older, var newest] && newest.Lap - older.Lap > forecast.High : null;
-        return hasStopped || race.Pits[car].InLane ? true : race.Frame.Cars[car].LapsCompleted > forecast.High ? false : null;
+        if (remark.Call == "rival.saving") return hasStopped && race.Pits[car].Stops is [.., var older, var newest] ? newest.Lap - older.Lap > forecast.High : null;
+        return hasStopped || race.Pits[car].InLane ? true : race.Frame.Cars[car].LapsCompleted > forecast.High ? new Verdict(false, "he stayed out", 1) : null;
     }
 }
 
@@ -216,7 +219,7 @@ internal sealed class DoorNotice() : Notice("last-chances")
 internal sealed class SavingNotice() : Notice("saving")
 {
     private const int EnoughSaving = 5, FewNormal = 2;
-    private const float ClearBy = 5, Close = 1;
+    private const float ClearBy = 5, InHisMirror = 1;
     private bool _asked, _tooDear, _where;
 
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
@@ -232,7 +235,7 @@ internal sealed class SavingNotice() : Notice("saving")
         }
         if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", 200);
         else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", 200);
-        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < Close)) Want(race, "saving.where", 200);
+        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt.Count: > 0 } && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", 200);
         else Drop();
     }
 
@@ -272,7 +275,7 @@ internal sealed class PointsNotice() : Notice("points")
 /// <summary>His own pace when it has changed, and when he and the next car will meet.</summary>
 internal sealed class PaceNotice() : Notice("pace")
 {
-    private const float WorthTelling = 0.3f, Likely = 0.6f;
+    private const float WorthTelling = 0.3f, Likely = 0.6f, Together = 1.2f;
     private const int SoonIs = 8, EnoughLaps = 5;
     private readonly int[] _caught = new int[Frame.MaxCars];
     private bool _down;
@@ -317,12 +320,13 @@ internal sealed class PaceNotice() : Notice("pace")
     }
 
     /// <summary>They are together, or have changed places, within the laps he gave.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         if (remark.Call != "catch") return null;
         var (lap, forecast) = (race.Frame.PlayerCar.LapsCompleted, remark.Forecast!.Value);
-        var together = GapTo(race, remark.Subject.Car) < 1.2f;
-        return together ? lap >= forecast.Low : lap > forecast.High ? false : null;
+        if (!(GapTo(race, remark.Subject.Car) < Together)) return lap > forecast.High ? new Verdict(false, "it did not happen", 1) : null;
+        var early = forecast.Low - lap;
+        return early <= 0 ? true : new Verdict(false, $"{early:F0} laps too late", early);
     }
 }
 

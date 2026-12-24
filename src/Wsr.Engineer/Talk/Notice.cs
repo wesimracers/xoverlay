@@ -29,7 +29,7 @@ internal abstract class Notice(string kind)
     /// <summary>The AI may find its own words for it.</summary>
     public virtual bool AnyWords => true;
     /// <summary>A new kind of forecast that must earn its first word.</summary>
-    public virtual bool StartsSilent => false;
+    public virtual bool StartsSilent(Remark remark) => false;
     /// <summary>Seconds between two looks, 0 = every frame.</summary>
     public virtual double Every => 0.25;
 
@@ -39,6 +39,7 @@ internal abstract class Notice(string kind)
     /// <summary>Kept by the director. Lead = seconds from his decision to the first sound.</summary>
     internal CallLog Log { get; set; } = null!;
     internal float Lead { get; set; }
+    internal TalkLevel Level { get; set; }
     internal double NextLook { get; set; }
     internal int Faults { get; set; }
 
@@ -63,14 +64,18 @@ internal abstract class Notice(string kind)
     }
 
     /// <summary>Has the forecast come true? Null = nobody can tell yet.</summary>
-    public virtual bool? Judge(RaceState race, Remark remark) => null;
+    public virtual Verdict? Judge(RaceState race, Remark remark) => null;
+
+    /// <summary>"Not this again." True when only this one thing is meant and not the whole kind.</summary>
+    public virtual bool Forget(Remark remark) => false;
 
     /// <summary>There is a reason to say this. As long as the same thing waits, asking again changes nothing.</summary>
     /// <param name="lasts">Seconds after which it is old news.</param>
     /// <param name="orElse">A plainer call, for the case that a fact for this one is missing.</param>
     /// <param name="latest">For what cannot wait: seconds until it must begin, whatever the driver does.</param>
     /// <param name="forecast">It says something that will be right or wrong.</param>
-    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null)
+    /// <param name="urgency">When it is another one here than in Words/Data: an answer that nobody has asked for.</param>
+    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null, int urgency = -1)
     {
         var subject = about ?? new CallSubject(-1);
         if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number) return;
@@ -78,7 +83,7 @@ internal abstract class Notice(string kind)
         var (lap, place) = race.Me < 0 ? (-1, float.NaN) : (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.LapFraction);
         Waits = new Remark
         {
-            Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = lap, Place = race.Track.PlaceAt(place), Subject = subject, Urgency = Phrases.Find(call).Urgency,
+            Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = lap, Place = race.Track.PlaceAt(place), Subject = subject, Urgency = urgency < 0 ? Phrases.Find(call).Urgency : urgency,
             Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast,
         };
         Log.Add(this, Waits);
@@ -126,22 +131,6 @@ internal abstract class Notice(string kind)
         return MathF.Abs((float.IsNaN(his.GapToLeader) ? 0 : his.GapToLeader) - (float.IsNaN(mine.GapToLeader) ? 0 : mine.GapToLeader));
     }
 
-    /// <summary>The row of a car in the list of who is near on the road.</summary>
-    protected static bool TryRoad(RaceState race, int car, out RelativeRow row)
-    {
-        foreach (ref readonly var candidate in race.Relative.Ahead)
-            if (candidate.Car == car)
-            {
-                row = candidate;
-                return true;
-            }
-        foreach (ref readonly var candidate in race.Relative.Behind)
-            if (candidate.Car == car)
-            {
-                row = candidate;
-                return true;
-            }
-        row = default;
-        return false;
-    }
+    /// <summary>The time a forecast had is over.</summary>
+    protected static bool IsDue(RaceState race, Remark remark) => race.Now - remark.Clock >= remark.Forecast!.Value.Due;
 }

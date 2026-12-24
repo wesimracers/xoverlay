@@ -1,6 +1,5 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Talk;
 
@@ -11,7 +10,7 @@ namespace Wsr.Engineer.Talk;
 internal sealed class StopNotice() : Notice("stops")
 {
     /// <summary>Seconds to the pit entry: from when on he is told, how early the sentence must be over, and when it is too late for this lap.</summary>
-    private const float From = 75, OverBefore = 3, TooLate = 7;
+    private const float CalledFrom = 75, OverBefore = 3, TooLate = 7;
     /// <summary>Once more, when he has not answered and so little is left.</summary>
     private const float AgainFrom = 16;
     /// <summary>Whoever stays out two laps in a row knows what he is doing.</summary>
@@ -64,7 +63,7 @@ internal sealed class StopNotice() : Notice("stops")
 
     private void CallIn(RaceState race, int lap, float seconds, bool dry)
     {
-        if (!(seconds < From) || (_laps >= MostLaps && !dry)) return;
+        if (!(seconds < CalledFrom) || (_laps >= MostLaps && !dry)) return;
         if (_told != lap)
         {
             if (seconds < TooLate) return;
@@ -111,7 +110,6 @@ internal sealed class StopNotice() : Notice("stops")
 /// <summary>From the pit entry until the car drives again: every word at its second.</summary>
 internal sealed class PitWorkNotice() : Notice("pit-work")
 {
-    private static readonly string[] Count = ["stop.one", "stop.two", "stop.three"];
     private const double Again = 4, Settled = 0.4;
     private StopStep _step;
     private double _since, _toldAt;
@@ -140,7 +138,7 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
         if (stop.Step == StopStep.In && _counted > 0 && stop.ToBrake <= _counted - 1 + Lead)
         {
             _counted = Math.Min(_counted - 1, Math.Max(0, (int)MathF.Ceiling(stop.ToBrake - Lead)));
-            Want(race, Count[_counted], 0.5, latest: 0);
+            Want(race, "stop.count", 0.5, new(-1, Event: new RaceEvent { Number = _counted + 1, Value = _counted + 1 }), latest: 0);
         }
         if (stop.Step != StopStep.Misplaced || race.Now - _since < Settled || race.Now - _toldAt < Again) return;
         var call = race.Frame.Player.StallStatus switch

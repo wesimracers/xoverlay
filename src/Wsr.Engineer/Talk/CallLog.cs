@@ -11,6 +11,13 @@ public enum Fate : byte { Waits, Speaks, Said, CutOff, HeldBack }
 /// <summary>What a remark says will happen, in numbers of its kind, and how many seconds it takes until everybody can see whether it did.</summary>
 internal readonly record struct Forecast(double Due, float Low = float.NaN, float High = float.NaN);
 
+/// <param name="Off">By how much it missed, in the driver's words: "2 laps too early".</param>
+/// <param name="Miss">The same as a multiple of what would still have been right.</param>
+internal readonly record struct Verdict(bool Right, string Off = "", float Miss = 0)
+{
+    public static implicit operator Verdict(bool right) => new(right);
+}
+
 /// <summary>One thing he had to say, from the reason to speak until the verdict whether it was right.</summary>
 public sealed class Remark
 {
@@ -29,6 +36,9 @@ public sealed class Remark
     public string Why { get; internal set; } = "";
     /// <summary>Has it come true? Null as long as nobody can tell, and for what is no forecast.</summary>
     public bool? Right { get; internal set; }
+    /// <summary>By how much a wrong forecast missed, in the driver's words, and as a multiple of what would still have been right.</summary>
+    public string Off { get; internal set; } = "";
+    public float Miss { get; internal set; }
 
     internal CallSubject Subject { get; init; }
     /// <summary>0 cannot wait, 1 answers, 2 is over soon, 3 is useful, 4 is nice.</summary>
@@ -77,25 +87,6 @@ public sealed class CallLog
 
     /// <summary>Of this session, oldest first. On the race thread.</summary>
     public IReadOnlyList<Remark> All => _all;
-
-    /// <summary>For the page after the race: "31 calls. 22 could be checked, 19 were right. 12 held back." Empty when there was nothing to say.</summary>
-    public string Summary
-    {
-        get
-        {
-            var (said, held, verdicts, right) = (0, 0, 0, 0);
-            foreach (var remark in _all)
-            {
-                held += remark.Fate == Fate.HeldBack ? 1 : 0;
-                if (remark.Fate is not (Fate.Said or Fate.CutOff)) continue;
-                said++;
-                verdicts += remark.Right is null ? 0 : 1;
-                right += remark.Right == true ? 1 : 0;
-            }
-            return said + held == 0 ? "" : $"{said} {(said == 1 ? "call" : "calls")}."
-                + (verdicts == 0 ? "" : $" {verdicts} could be checked, {right} {(right == 1 ? "was" : "were")} right.") + (held == 0 ? "" : $" {held} held back.");
-        }
-    }
 
     internal void Begin(RaceState race)
     {
@@ -148,9 +139,9 @@ public sealed class CallLog
             var verdict = notice.Judge(race, remark);
             if (verdict is null && race.Now < remark.Clock + remark.Forecast!.Value.Due) continue;
             _open.RemoveAt(i);
-            if (verdict is not { } right) continue;
-            remark.Right = right;
-            Count(remark.Call, right);
+            if (verdict is not { } known) continue;
+            (remark.Right, remark.Off, remark.Miss) = (known.Right, known.Off, known.Miss);
+            Count(remark.Call, known.Right);
         }
     }
 

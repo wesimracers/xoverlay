@@ -78,8 +78,9 @@ internal sealed class PenaltyNotice() : Notice("penalties")
             return;
         }
         var lap = LapOf(race);
-        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders || race.Track.PitEntry is not >= 0 and var entry) return;
-        if (SecondsTo(race, entry) is not (> TooLate and < BeforePits and var seconds)) return;
+        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders) return;
+        var seconds = SecondsTo(race, race.Track.PitEntry);
+        if (!(seconds > TooLate) || !(seconds < BeforePits)) return;
         _remindedOn = lap;
         _reminders++;
         Want(race, repair ? "flag.repair" : "flag.black", seconds - TooLate, latest: seconds - (2 * TooLate));
@@ -140,7 +141,7 @@ internal sealed class FuelNotice() : Notice("fuel")
     }
 
     /// <summary>"Good to the end": he has come home without another stop.</summary>
-    public override bool? Judge(RaceState race, Remark remark) =>
+    public override Verdict? Judge(RaceState race, Remark remark) =>
         race.Me < 0 ? null : race.Pits[race.Me].Stops.Length > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
 }
 
@@ -155,7 +156,8 @@ internal sealed class DamageNotice() : Notice("damage")
     public override void Look(RaceState race)
     {
         if (!IsRacing(race) || race.Strategy.Plan is not { Stops: [var next, ..] }) return;
-        var (check, stops) = (race.Driving.Health, race.Pits[race.Me].Stops);
+        var check = race.Driving.Health;
+        var stops = race.Pits[race.Me].Stops;
         var since = stops is [.., var last] ? last.Lap : 0;
         if (check.Trust == Trust.Unknown || check.SinceLap <= since || next.Lap - LapOf(race) > LapsBefore || _toldFor == stops.Length) Drop();
         else Want(race, "answer.damage", 200, urgency: 3);

@@ -8,7 +8,7 @@ namespace Wsr.Engineer.Talk;
 internal sealed class TrafficNotice() : Notice("traffic")
 {
     /// <summary>Seconds before the meeting between which it is worth a word, and between two groups.</summary>
-    private const float From_ = 12, To = 4;
+    private const float Farthest = 12, Nearest = 4;
     private const double Between = 300, LookForPlace = 20;
     private const int Group = 3, SmallGroup = 2, EnoughPasses = 300;
     private double _groupAt, _nextPlace;
@@ -30,8 +30,8 @@ internal sealed class TrafficNotice() : Notice("traffic")
         if (race.Now - _groupAt > Between)
             foreach (ref readonly var item in race.Traffic.FasterBehind)
             {
-                if (item.GroupSize < (Level == TalkLevel.Talkative ? SmallGroup : Group) || item.MeetsIn is not (> To and < From_)) continue;
-                Want(race, "traffic.group", item.MeetsIn - To, new(item.Car), forecast: new(item.MeetsIn + 10, Low: item.MeetsIn));
+                if (item.GroupSize < (Level == TalkLevel.Talkative ? SmallGroup : Group) || item.MeetsIn is not (> Nearest and < Farthest)) continue;
+                Want(race, "traffic.group", item.MeetsIn - Nearest, new(item.Car), forecast: new(item.MeetsIn + 10, Low: item.MeetsIn));
                 return;
             }
         if (_place || Waits is not null || race.Now < _nextPlace) return;
@@ -58,13 +58,13 @@ internal sealed class TrafficNotice() : Notice("traffic")
     }
 
     /// <summary>The first of them was there within four seconds of the time he gave.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         if (remark.Call != "traffic.group") return null;
         const float play = 4;
-        var (passed, expected) = (race.Now - remark.Clock, remark.Forecast!.Value.Low);
-        if (TryRoad(race, remark.Subject.Car, out var row) && row.Interval > -0.2f) return MathF.Abs((float)passed - expected) <= play;
-        return passed > expected + play ? false : null;
+        var late = (float)(race.Now - remark.Clock) - remark.Forecast!.Value.Low;
+        var isThere = race.Relative.TryRow(remark.Subject.Car, out var row) && row.Interval > -0.2f;
+        return !isThere && late < play ? null : MathF.Abs(late) <= play ? true : new Verdict(false, $"{MathF.Abs(late):F0} seconds off", MathF.Abs(late) / play);
     }
 }
 
@@ -96,7 +96,7 @@ internal sealed class GripNotice() : Notice("slippery-places")
     protected override void Over(RaceState race, Remark remark) => _told = Math.Max(_told, remark.Clock);
 
     /// <summary>The field was still slower there when he came.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         var from = remark.Forecast!.Value.Low;
         return race.Me >= 0 && race.Passed(race.Me, from, out _) ? race.Field.Slow((int)(from * FieldScout.Parts) % FieldScout.Parts) > StillSlower : null;
@@ -106,7 +106,7 @@ internal sealed class GripNotice() : Notice("slippery-places")
 /// <summary>Places that catch many drivers today, and those where this driver has had trouble before: said once, shortly before he gets there.</summary>
 internal sealed class TrapNotice() : Notice("traps")
 {
-    private const float From_ = 22, To = 9, SamePlace = 0.02f;
+    private const float Farthest = 22, Nearest = 9, SamePlace = 0.02f;
     private const int Most = 3;
     private readonly float[] _told = new float[Most * 2];
     private int _count;
@@ -124,8 +124,8 @@ internal sealed class TrapNotice() : Notice("traps")
         else if (early)
             foreach (ref readonly var trap in race.Field.Traps)
             {
-                if (!IsNew(trap.Fraction) || SecondsTo(race, trap.Fraction) is not (> To and < From_ and var seconds)) continue;
-                Want(race, "trap", seconds - (To / 2), new(-1, race.Track.PlaceAt(trap.Fraction)));
+                if (!IsNew(trap.Fraction) || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
+                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)));
                 return;
             }
     }
@@ -218,7 +218,7 @@ internal sealed class TyreNotice() : Notice("tyres")
     }
 
     /// <summary>Some minutes later the others still show the same.</summary>
-    public override bool? Judge(RaceState race, Remark remark)
+    public override Verdict? Judge(RaceState race, Remark remark)
     {
         if (!IsDue(race, remark)) return null;
         var now = race.Weather.Crossover;
@@ -280,6 +280,7 @@ internal sealed class WeatherNotice() : Notice("weather")
         else _toldAt = race.Now;
     }
 
-    public override bool? Judge(RaceState race, Remark remark) =>
-        race.Weather.Raining ? MathF.Abs((float)(race.Now - remark.Clock) - remark.Forecast!.Value.Low) <= Play : IsDue(race, remark) ? false : null;
+    public override Verdict? Judge(RaceState race, Remark remark) =>
+        !race.Weather.Raining ? IsDue(race, remark) ? new Verdict(false, "it stayed dry", 1) : null
+            : (float)(race.Now - remark.Clock) - remark.Forecast!.Value.Low is var late && MathF.Abs(late) <= Play ? true : new Verdict(false, $"{MathF.Abs(late) / 60:F0} minutes off", MathF.Abs(late) / Play);
 }
