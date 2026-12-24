@@ -161,8 +161,10 @@ public sealed class WebPagesTests
     [Fact]
     public async Task Nothing_is_drawn_while_nobody_looks()
     {
-        var overlay = new Counter();
-        using var stage = new WebStage(new StreamSettings { Page = Showing(overlay) }, WebStage.Race(), overlay);
+        var (overlay, unwatched) = (new Counter(), new Ticker());
+        var both = Showing(overlay);
+        both.Overlays["ticker"] = Showing(unwatched).Overlays["ticker"];
+        using var stage = new WebStage(new StreamSettings { Page = both }, WebStage.Race(), overlay, unwatched);
         for (var i = 0; i < 60; i++) stage.Tick();
         Assert.Equal(0, overlay.Drawn);
         var page = stage.Open("/overlay/counter");
@@ -173,7 +175,7 @@ public sealed class WebPagesTests
         stage.Tick();
         var before = overlay.Drawn;
         for (var i = 0; i < 60; i++) stage.Tick();
-        Assert.Equal((before, 0), (overlay.Drawn, stage.Pages.Open));
+        Assert.Equal((before, 0, 0), (overlay.Drawn, unwatched.Drawn, stage.Pages.Open));
     }
 
     [Fact]
@@ -241,6 +243,21 @@ public sealed class WebPagesTests
         for (var i = 0; i < 100; i++) stage.Tick();
         // Every ten seconds, not fifteen times per second.
         Assert.InRange(broken.Tried, 1, 3);
+    }
+
+    [Fact]
+    public async Task An_overlay_that_fails_once_comes_back()
+    {
+        var output = new Output(new Shy());
+        var page = output.Open();
+        await page.Take();
+        Assert.Equal(0, page.Mirror.Width);
+        for (var second = 0; second < 12; second++)
+        {
+            for (var i = 0; i < 16; i++) output.Draw();
+            await page.Take();
+        }
+        Assert.Equal((300, "here"), (page.Mirror.Width, Assert.Single(page.Mirror.Texts)));
     }
 
     [Fact]
@@ -469,6 +486,8 @@ public sealed class WebPagesTests
         public List<JsonElement> Commands { get; } = [];
         public List<string> Texts => [.. Commands.Where(command => command[1].GetInt32() == (int)DrawKind.Text).Select(command => command[11].GetString()!)];
         public int LastChanges { get; private set; }
+        /// <summary>0 = nothing to see, whatever the commands say.</summary>
+        public int Width { get; private set; }
 
         public void Take(string letter)
         {
@@ -476,7 +495,11 @@ public sealed class WebPagesTests
             if (!JsonDocument.Parse(letter).RootElement.TryGetProperty("now", out var now)) return;
             foreach (var picture in now.EnumerateArray())
             {
-                if (picture.TryGetProperty("w", out _)) Commands.Clear();
+                if (picture.TryGetProperty("w", out var width))
+                {
+                    Commands.Clear();
+                    Width = width.GetInt32();
+                }
                 var count = picture.GetProperty("n").GetInt32();
                 if (count < Commands.Count) Commands.RemoveRange(count, Commands.Count - count);
                 foreach (var command in picture.GetProperty("c").EnumerateArray())
@@ -554,6 +577,22 @@ public sealed class WebPagesTests
             list.Fill(new Box(0, 0, 20, 20), style.Theme.Key);
             throw new InvalidOperationException("broken on purpose");
         }
+    }
+
+    /// <summary>Cannot tell its size when it is asked for the first time.</summary>
+    private sealed class Shy : Overlay
+    {
+        private bool _asked;
+        public override OverlaySpec Spec { get; } = new() { Id = "shy", Title = "Shy", Purpose = "", Rate = 30 };
+
+        public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
+        {
+            if (_asked) return (300, 300);
+            _asked = true;
+            throw new InvalidOperationException("shy on purpose");
+        }
+
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => list.Text(new Box(0, 0, 300, 20), "here", style.Value, style.Theme.Key);
     }
 
     private sealed class Odd : Overlay

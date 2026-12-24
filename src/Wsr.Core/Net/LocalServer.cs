@@ -59,6 +59,8 @@ public sealed class LocalServer : IDisposable
             catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException)
             {
                 if (_stop.IsCancellationRequested) return;
+                // The system takes no connection at the moment. Asking without a pause would cost a whole processor core.
+                await Task.Delay(100).ConfigureAwait(false);
             }
         }
     }

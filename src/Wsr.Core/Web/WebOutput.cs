@@ -43,7 +43,7 @@ internal sealed class WebOutput
 
     public void Leave(WebReader reader) => _readers.Remove(reader);
 
-    /// <param name="maySee">What those who look at it may see. It never leaves this PC otherwise.</param>
+    /// <param name="maySee">What those who look at it may see. Everything else never leaves this PC.</param>
     public void Apply(OutputSettings settings, LookSettings look, Func<Audience, bool> maySee)
     {
         _look = look;

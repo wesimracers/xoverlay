@@ -58,9 +58,8 @@ public sealed class StreamPage : Page
         ui.Document("""
             - Under Sources press +, choose Browser and paste the address.
             - Garage cover: set width and height to the size of your stream picture, for example 1920 and 1080, and put it above your game. Leave "Shutdown source when not visible" off.
-            - The cover needs a blink of an eye to close. To hide even that, give your game source the filter "Render Delay" with 100 ms.
-            - Overlay: it fills its source. Choose the size with width and height there, not by pulling the corners, and the text stays sharp.
-            - Tick "Use custom frame rate" and set it to 30. That saves work for this PC.
+            - The cover needs a blink of an eye to close. To hide even that, give your game source the filter "Render Delay" with 150 ms.
+            - Overlay: it fills its source. Choose the size with width and height there, not by pulling the corners, and the text stays sharp. Tick "Use custom frame rate" and set it to 30, that saves work for this PC.
             - Start this app before OBS the first time. If a picture stays away, press "Refresh cache of current page" in the properties of its source.
             """);
     }
@@ -91,7 +90,7 @@ public sealed class StreamPage : Page
         if (ui.TextBox("Text", ref stream.GarageText, "No text", most: 80)) app.Save();
         if (Color(ui, "Background", ref stream.GarageColor)) app.Save();
         if (Color(ui, "Text colour", ref stream.GarageTextColor)) app.Save();
-        Remark(ui, "While this app is closed the cover stays closed, so nothing can be seen by accident.");
+        Remark(ui, "While this app is closed the cover stays closed, so nothing can be seen by accident. Le Mans Ultimate and rFactor 2 do not tell which of their pages is open, so there it is closed whenever you are not in the car.");
         if (ui.Button("Show it for 10 seconds")) pages.TestCover();
     }
 
@@ -150,7 +149,7 @@ public sealed class StreamPage : Page
         {
             ui.Document("""
                 - Connect the phone to the same network as this PC, not to a guest network.
-                - Point its camera at the code and open the page. A tap shows it on the full screen.
+                - Point its camera at the code and open the page. A tap fills the screen; on an iPhone choose Share, then Add to Home Screen.
                 - Set the phone to leave its screen on as long as it can, and plug it in. After sleep the page goes on by itself.
                 - If Windows asks whether this app may use your network, allow it. If the phone still finds no page, mark your network as private in the Windows settings.
                 """);
