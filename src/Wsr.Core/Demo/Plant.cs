@@ -17,10 +17,7 @@ public enum PlantKind : byte
     SlowApproach,
     /// <summary>The player's in-car setting with the number Place (<see cref="Model.InCarControl"/>) stands at Strength.</summary>
     Control,
-    /// <summary>
-    /// Damage that must be repaired. The flag comes at From; the car stops for it at the first chance after Until, or repairs it
-    /// at an earlier stop. Strength = seconds of repair, after the other work.
-    /// </summary>
+    /// <summary>Damage that must be repaired. The flag comes at From; the car stops for it at the first chance after Until, or repairs it at an earlier stop. Strength = seconds of repair, after the other work.</summary>
     RepairFlag,
     /// <summary>The car takes this kind of tyre at the end of the first full lap after From and stays on it until Until, whatever the weather. Strength 0 = dry, 1 = wet.</summary>
     ChangesTyres,
