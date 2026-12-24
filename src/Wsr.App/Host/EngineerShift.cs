@@ -7,7 +7,6 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Talk;
-using Wsr.Engineer.Words;
 
 namespace Wsr.App.Host;
 
@@ -57,7 +56,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _radio = new Radio(speaker, microphone, with.Race, setup);
         _pits = new PitDesk(with.Pits, () => with.Race.Clock);
         _director = new Director(_radio, _pits, settings) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Shelf };
-        _radio.Direct = Answer;
+        _radio.Direct = _director.Handle;
         _radio.IsForHimself = () => _director.ListensForNote;
         _radio.Noted += (sound, rate) => OnRaceThread(_ => _director.KeepNote(sound, rate));
         _radio.Tapped += () => OnRaceThread(race =>
@@ -77,9 +76,6 @@ internal sealed class EngineerShift : IAsyncDisposable
 
     /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
     public AiError? VoiceFault => _radio.VoiceFault;
-
-    /// <summary>See <see cref="Director.SaysUrgent"/>. On the race thread.</summary>
-    public bool SaysUrgent => _director.SaysUrgent;
 
     /// <summary>What he has said and held back, for the page after the race. On the race thread.</summary>
     public IReadOnlyList<Core.Review.CallNote> Calls => _director.Calls.ForReview();
@@ -126,15 +122,6 @@ internal sealed class EngineerShift : IAsyncDisposable
     }
 
     public void SayHello() => _radio.Hello();
-
-    /// <summary>What needs no brain. The director knows a race from its first frame on: before that there is nothing to tell, but he can be heard.</summary>
-    private bool Answer(Heard heard, RaceState race)
-    {
-        if (_director.Handle(heard, race)) return true;
-        if (race.Live || heard.Kind is not (HeardKind.Question or HeardKind.RadioCheck)) return false;
-        _radio.Tell(heard.Kind == HeardKind.RadioCheck ? "radio.check" : "radio.no-game");
-        return true;
-    }
 
     /// <summary>Once per second: closes what nobody needs. Without a game nobody else looks after the card.</summary>
     public void Tick()

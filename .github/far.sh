@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build
+for m in 16 17 18 19; do echo "=== mutation $m"; git checkout -q src 2>/dev/null; cp mut.txt /tmp/mut.py; python3 /tmp/mut.py . $m || continue
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter 'FullyQualifiedName!~DayOneSearch' 2>&1 | grep 'error\|^  Failed\|Passed:' | cut -c1-200 | head -30; done

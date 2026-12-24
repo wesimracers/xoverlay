@@ -76,7 +76,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -98,9 +98,6 @@ public sealed partial class Director
     /// he may speak of a bought setup that the driver has not opened for the AI.
     /// </summary>
     public bool StaysHere { get; set; }
-
-    /// <summary>What he says at this moment cannot wait: nothing else may sound now. On the race thread.</summary>
-    public bool SaysUrgent => _remark is { Urgency: 0 };
 
     /// <summary>Which setup may be spoken of, see <see cref="PictureRules"/>.</summary>
     public Core.Setup.ISetupShelf? Shelf { get; init; }

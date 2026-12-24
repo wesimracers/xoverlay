@@ -54,7 +54,4 @@ internal sealed partial class Blocks(RaceState race, PictureRules rules)
     private static string? TyreWord(char mark) => mark switch { 'S' => "soft", 'M' => "medium", 'H' => "hard", 'W' => "wet", 'D' => "dry", _ => null };
 
     private static string? TyreWord(TyreKind kind) => kind switch { TyreKind.Wet => "wet", TyreKind.Dry => "dry", _ => null };
-
-    /// <summary>What goes on at the next stop, the same as in the order on the card.</summary>
-    private string TyresOf(in PlannedStop stop) => TyreWord(stop.Tyres) ?? (race.Strategy.TakesTyres(stop) ? "new" : "keep");
 }

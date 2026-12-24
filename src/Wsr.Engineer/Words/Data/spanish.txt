@@ -304,7 +304,7 @@ common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia |
   | ventana | desgaste | degradacion | parte | mitad | primera | primero | segunda | segundo | ahora | luego | despues
 
 # What the driver hears for our own words in the facts: Spain / Latin America.
-say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | tyre new=neumáticos nuevos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
+say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
   | lf=delantero izquierdo | rf=delantero derecho | lr=trasero izquierdo | rr=trasero derecho | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
   | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
   | incident points=por puntos de incidentes | black flag=bandera negra
@@ -346,9 +346,6 @@ hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repi
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
 hear.drink = beber | puedo beber | pueda beber | tomar agua
-hear.losing = donde estoy perdiendo | donde voy perdiendo | donde estamos perdiendo | donde estoy lento | donde voy lento | donde voy mas lento | donde estoy mas lento | perdiendo tiempo | pierdo tiempo | perder tiempo | perdiendo mas tiempo | pierdo mas tiempo | pierdo mas | pierdo | perdiendo | perder | tiempo perdido | lento | mas lento | despacio | mas despacio | haciendo mal
-hear.target = referencia | la referencia | vuelta de referencia | la vuelta de referencia | objetivo | vuelta objetivo | compara | compare | comparar | comparado | comparame | respecto a | respecto | contra
-hear.takes = toma | tomar | tomo | hace | hacer | hago | frena | frenar | freno | traza | trazar | usa | usar | marcha | que marcha | en que marcha | coge | aborda
 hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado
 hear.talk = puedes hablar de nuevo | puedes hablar otra vez | ya puedes hablar | hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla
 hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oir me | alo

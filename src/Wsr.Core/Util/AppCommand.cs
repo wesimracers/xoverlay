@@ -1,5 +1,3 @@
-using Wsr.Core.Model;
-
 namespace Wsr.Core.Util;
 
 /// <summary>Everything a button, the tray or the settings screen can ask the app to do.</summary>
@@ -9,14 +7,14 @@ public enum CommandKind : byte
     // Overlays
     /// <summary>Shows or hides one for now, also when it is off in the settings. Never stored, forgotten when the session or the layout changes. Argument: overlay id.</summary>
     ToggleOverlay, ToggleAllOverlays,
-    /// <summary>Starts or ends moving the overlays on the screen. Argument: name of the layout, <see cref="AppCommand.PlacesOf"/>, or empty for the one in use.</summary>
+    /// <summary>Starts or ends moving the overlays on the screen. Argument: name of the layout, <see cref="AppCommand.NormalLayout"/>, or empty for the one in use.</summary>
     EditLayout,
     /// <summary>Argument: name of the layout, "&lt;next&gt;", or empty for the automatic choice.</summary>
     SwitchLayout,
     // Engineer
     /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
     Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
-    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, losing-time, target, what-was-that, what-did-i-miss.</summary>
+    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, what-was-that, what-did-i-miss.</summary>
     QuickAsk,
     /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
     Confirm, Dismiss,
@@ -30,8 +28,6 @@ public enum CommandKind : byte
     ProtectionOff, ProtectionOn,
     // App
     OpenSettings, ToggleButtons,
-    /// <summary>The ticks before a braking point, see <see cref="Settings.TargetSettings.Sound"/>.</summary>
-    ToggleBrakingSound,
     /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
     SaveEvidence, StartRecording, StopRecording, Quit,
     /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>
@@ -41,11 +37,7 @@ public enum CommandKind : byte
 /// <param name="Released">The button of a held command was let go.</param>
 public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
 {
-    /// <summary>The normal layout as it is in this game, whichever game runs. None = in the one that runs.</summary>
-    public static string PlacesOf(Sim game) => $"<{game}>";
-
-    /// <summary>The way back. None for everything else.</summary>
-    public static Sim GameIn(string layout) => layout is ['<', .. var name, '>'] && Enum.TryParse<Sim>(name, out var game) ? game : Sim.None;
+    public const string NormalLayout = "<normal>";
 
     /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
     public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;
