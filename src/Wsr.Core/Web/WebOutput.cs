@@ -22,6 +22,7 @@ internal sealed class WebOutput
     private readonly string _pageVersion;
     private LookSettings _look = new();
     private OverlayContext? _cleaned;
+    private bool _hidesPlans;
     private int _edition;
 
     /// <param name="overlays">Its own ones: what an overlay remembers must not mix with what the driver sees.</param>
@@ -46,7 +47,7 @@ internal sealed class WebOutput
     /// <param name="maySee">What those who look at it may see. Everything else never leaves this PC.</param>
     public void Apply(OutputSettings settings, LookSettings look, Func<Audience, bool> maySee)
     {
-        _look = look;
+        (_look, _hidesPlans) = (look, !maySee(Audience.NotRivals));
         foreach (var picture in _pictures)
         {
             picture.Settings = settings.Overlays.GetValueOrDefault(picture.Id) ?? new OverlaySettings();
@@ -62,6 +63,7 @@ internal sealed class WebOutput
     {
         if (_readers.Count == 0) return;
         var context = _viewers ? Cleaned(driver) : driver;
+        if (_viewers) context.HidesPlans = _hidesPlans;
         for (var i = 0; i < _pictures.Length; i++)
         {
             var picture = _pictures[i];

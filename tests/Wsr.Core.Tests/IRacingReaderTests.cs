@@ -48,14 +48,16 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
+        // The invented race knows nothing of rubber, the text of the game does.
+        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, evening.Info);
+            direct.Update(evening.Truth, known);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat, pulse and what the engineer says do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
+        // Chat and pulse do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -65,9 +67,7 @@ public sealed class IRacingReaderTests
 
         DisplayList Draw(Overlay overlay, RaceState race)
         {
-            // Turn numbers come from our list of circuits, and iRacing has no number for an invented one.
-            var settings = new OverlaySettings { Options = { ["corners"] = "off" } };
-            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, 15));
+            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 15));
             var (width, height) = overlay.Measure(context, style);
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);
@@ -560,17 +560,19 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        long used = 0;
-        for (var i = 0; i < 100; i++)
+        Garbage.AssertNone(() =>
         {
-            evening.Simulator.Step(1 / 60.0, evening.Truth);
-            evening.Game.Take(evening.Truth);
-            evening.Game.Publish();
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            var result = evening.Reader.Read(evening.Frame);
-            used += GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.Equal(ReadResult.Fresh, result);
-        }
-        Assert.Equal(0, used);
+            var used = 0L;
+            for (var i = 0; i < 100; i++)
+            {
+                evening.Simulator.Step(1 / 60.0, evening.Truth);
+                evening.Game.Take(evening.Truth);
+                evening.Game.Publish();
+                var result = ReadResult.Nothing;
+                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
+                Assert.Equal(ReadResult.Fresh, result);
+            }
+            return used;
+        });
     }
 }
