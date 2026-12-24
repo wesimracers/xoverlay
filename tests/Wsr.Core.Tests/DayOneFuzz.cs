@@ -1,0 +1,154 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Games;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Recording;
+using Wsr.Core.Util;
+using Xunit.Abstractions;
+
+namespace Wsr.Core.Tests;
+
+public sealed class DayOneFuzz(ITestOutputHelper output)
+{
+    private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
+
+    [Fact]
+    public void Evenings()
+    {
+        var range = (Environment.GetEnvironmentVariable("EVENINGS") ?? "1-3").Split('-').Select(int.Parse).ToArray();
+        var (bad, good, notes) = (new List<string>(), 0, new Dictionary<string, int>());
+        Parallel.For(range[0], range[1] + 1, new ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
+        {
+            var told = new List<string>();
+            try
+            {
+                Evening(seed, told);
+                Interlocked.Increment(ref good);
+            }
+            catch (Exception error)
+            {
+                lock (bad) bad.Add($"{seed}: {error.Message.ReplaceLineEndings(" ")} [{string.Join("; ", told.TakeLast(12))}] {error.StackTrace?.Split('\n').FirstOrDefault(line => line.Contains("DayOne"))}");
+            }
+            lock (notes)
+                foreach (var line in told)
+                    if (line.StartsWith("note", StringComparison.Ordinal)) notes[Bare(line)] = notes.GetValueOrDefault(Bare(line)) + 1;
+        });
+        output.WriteLine($"{good} good, {bad.Count} bad");
+        foreach (var (line, count) in notes.OrderByDescending(pair => pair.Value)) output.WriteLine($"  {count} x {line}");
+        foreach (var line in bad.Take(40)) output.WriteLine(line);
+        Assert.Empty(bad);
+
+        static string Bare(string line) => string.Concat(line.Select(letter => char.IsDigit(letter) ? '#' : letter)).Replace("##", "#").Replace("##", "#");
+    }
+
+    private static void Evening(int seed, List<string> told)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+        var random = new Random(seed);
+        var sim = (seed % 3) switch { 0 => Sim.IRacing, 1 => Sim.LeMansUltimate, _ => Sim.RFactor2 };
+        var script = Small with
+        {
+            Sim = sim, Seed = seed, RaceSeconds = 900, FuelAtStart = 0.12f + (0.1f * random.NextSingle()), Noise = 0.004f,
+            Plants = random.Next(2) == 0 ? [] : [new Plant(PlantKind.Penalty, 200, 201, random.Next(12))],
+        };
+        var game = new RunningGame(script, sim == Sim.IRacing ? "iracing-71-0" : "");
+        double Steady() => game.Clock + game.Wall;
+        // Some cars lose the connection for a while, and he hands the car over.
+        var gone = Enumerable.Range(0, random.Next(4)).Select(_ => (Car: random.Next(12), From: random.Next(40, 1000), For: random.Next(3, 120))).ToList();
+        var (rest, back) = (random.Next(2) == 0 ? 9999 : random.Next(200, 800), random.Next(60, 300));
+        game.Twist = frame =>
+        {
+            foreach (var (car, from, span) in gone)
+                if (frame.SessionTime > from && frame.SessionTime < from + span) frame.Cars[car] = CarSample.Unknown with { LapsCompleted = frame.Cars[car].LapsCompleted, PitStops = frame.Cars[car].PitStops };
+            if (frame.SessionTime > rest && frame.SessionTime < rest + back) frame.Player.Driving = false;
+        };
+        using var whole = new AppRun(folder + "-whole", new GameWindow(game, 1), Steady, time: new WallClock(Steady));
+        AppRun Open() => new(folder, game, time: new WallClock(game));
+        var (app, visit) = (Open(), 0L);
+        var step = new[] { 0.1, 0.25, 0.4 }[random.Next(3)];
+        for (var events = 0; events < 7; events++)
+        {
+            game.Run(Math.Min(1150, game.Race.Time + random.Next(events == 0 ? 8 : 15, 200)), step, whole, app);
+            var what = random.Next(8);
+            told.Add($"{game.Race.Time:F0} event {what}");
+            switch (what)
+            {
+                case 0 or 1 or 2:
+                    if (what == 0) app.Dispose();
+                    else app.Crash();
+                    if (random.Next(2) == 0) game.Reboot();
+                    game.Run(game.Race.Time + random.Next(1, 90), step, whole);
+                    app = Open();
+                    game.Run(game.Race.Time + 5, step, whole, app);
+                    told.Add("note after a restart: " + app.Comeback!.Note);
+                    break;
+                case 3:     // leaves the server and comes back
+                    game.Run(game.Race.Time + random.Next(1, 90), step, whole);
+                    if (sim != Sim.IRacing) app.Look(new GameWindow(game, 50_000 + ++visit));
+                    game.Run(game.Race.Time + 5, step, whole, app);
+                    told.Add("note after another visit: " + app.Comeback!.Note);
+                    break;
+                case 4:     // looks into another session
+                    var before = new GameWindow(game, sim == Sim.IRacing ? 40_000 : 50_000 + ++visit);
+                    var other = new RunningGame(Small with { Sim = sim, Seed = seed + 500 }, sim == Sim.IRacing ? "iracing-99-0" : "");
+                    other.Facts = other.Facts with { Track = other.Facts.Track with { Key = "elsewhere" } };
+                    app.Look(new GameWindow(other, 60_000 + ++visit));
+                    for (var until = game.Race.Time + random.Next(20, 100); game.Race.Time < until;)
+                    {
+                        other.Step(step);
+                        game.Step(step);
+                        whole.Step();
+                        app.Step();
+                    }
+                    app.Look(before);
+                    game.Run(game.Race.Time + 5, step, whole, app);
+                    told.Add("note after another session: " + app.Comeback!.Note);
+                    break;
+                case 5 when sim == Sim.IRacing:
+                    app.Look(new Bare());
+                    game.Run(game.Race.Time + random.Next(5, 60), step, whole, app);
+                    app.Look(new GameWindow(game, 40_000));
+                    game.Run(game.Race.Time + 5, step, whole, app);
+                    told.Add("note after a replay file: " + app.Comeback!.Note);
+                    break;
+                case 6:
+                    app.Memory.Record(false);
+                    game.Run(game.Race.Time + random.Next(5, 60), step, whole, app);
+                    app.Memory.Record(true);
+                    break;
+                default: app.Race.Events.Add(RaceEventKind.DriverMark, app.Race.Me); break;
+            }
+            DayOneComebackTests.AssertNothingInvented(whole.Race, app.Race);
+        }
+        game.Run(1300, step, whole, app);
+        DayOneComebackTests.AssertNothingInvented(whole.Race, app.Race);
+        told.Add("note at the end: " + app.Comeback!.Note);
+        app.Dispose();
+        Directory.Delete(folder + "-whole", recursive: true);
+        Directory.Delete(folder, recursive: true);
+    }
+
+    private sealed class Bare : IGameReader
+    {
+        public Sim Sim => Sim.IRacing;
+        public IReadOnlyList<string> ProcessNames => [];
+        public nint NewsEvent => 0;
+        public string? Problem => null;
+        public RaceInfo Info => RaceInfo.Empty;
+
+        public ReadResult Read(Frame frame)
+        {
+            frame.Clear();
+            (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, 1, true);
+            return ReadResult.Fresh;
+        }
+
+        public void Close()
+        {
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}

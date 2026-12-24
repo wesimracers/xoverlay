@@ -107,13 +107,21 @@ internal sealed class RivalNotice() : Notice("rivals")
     [Flags]
     private enum Known : byte { None = 0, Damaged = 1, MustStop = 2, Saves = 4 }
 
+    /// <summary>Seconds: whoever stands beside the road is no neighbour any more, and it takes the game a while until it calls him out.</summary>
+    private const double Remembered = 180;
     private readonly Known[] _known = new Known[Frame.MaxCars];
-    private int _told;
+    /// <summary>When each car was last one of the next ones.</summary>
+    private readonly double[] _nextAt = new double[Frame.MaxCars];
+    private int _ahead, _behind, _told;
+
+    /// <summary>What a rival will probably do next.</summary>
+    internal Func<RaceState, int, RivalPlan> PlanOf { get; init; } = static (race, car) => race.Strategy.PlanOf(car);
 
     public override void Reset()
     {
         Array.Clear(_known);
-        _told = 0;
+        Array.Fill(_nextAt, double.NegativeInfinity);
+        (_ahead, _behind, _told) = (-1, -1, 0);
     }
 
     public override void Hear(RaceState race, in RaceEvent happened)
@@ -126,12 +134,13 @@ internal sealed class RivalNotice() : Notice("rivals")
             return;
         }
         // In the pit lane places mean nothing: afterwards he hears where he is.
-        if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me) || !IsRival(race, car)) return;
+        if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me)) return;
+        if (happened.Kind == RaceEventKind.Retired ? race.Now - _nextAt[car] > Remembered : !IsRival(race, car)) return;
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
             // Right in front of him he sees him himself, and on his own lap out of the pits he hears of his place.
-            case RaceEventKind.PitExited when happened.Before >= 2 && race.Pits[race.Me].StintLaps != 0 && GapTo(race, car) is var gap and < Beside && (gap > InSight || car != Neighbour(race, -1)):
+            case RaceEventKind.PitExited when happened.Before >= 2 && race.Pits[race.Me].StintLaps != 0 && GapTo(race, car) is var gap and < Beside && (gap > InSight || car != _ahead):
                 Want(race, "rival.back", 25, new(car, Event: happened));
                 break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
@@ -139,7 +148,7 @@ internal sealed class RivalNotice() : Notice("rivals")
     }
 
     /// <summary>The next one in front or behind, or the leader when he is that near to him.</summary>
-    private static bool IsRival(RaceState race, int car) => car == Neighbour(race, -1) || car == Neighbour(race, 1) || car == Neighbour(race, -2) && race.Frame.PlayerCar.ClassPosition == 3;
+    private bool IsRival(RaceState race, int car) => car == _ahead || car == _behind || (car == Neighbour(race, -2) && Neighbour(race, -3) < 0);
 
     public override void Look(RaceState race)
     {
@@ -148,26 +157,41 @@ internal sealed class RivalNotice() : Notice("rivals")
             Drop();
             return;
         }
-        var (ahead, behind) = (Neighbour(race, -1), Neighbour(race, 1));
-        // News of somebody who has left, or who is far from him by now.
-        if (Waits is { } waits && waits.Subject.Car is var car && (waits.Call == "rival.pits" ? !race.Pits[car].InLane : waits.Call is not ("rival.retired" or "rival.back") && car != ahead && car != behind)) Drop();
+        (_ahead, _behind) = (Neighbour(race, -1), Neighbour(race, 1));
+        if (_ahead >= 0) _nextAt[_ahead] = race.Now;
+        if (_behind >= 0) _nextAt[_behind] = race.Now;
+        // What waits must still be true when it is said.
+        if (Waits is { Subject.Car: var car } waits && waits.Call switch
+        {
+            "rival.pits" => !race.Pits[car].InLane,
+            "rival.retired" or "rival.back" => false,
+            _ => (car != _ahead && car != _behind) || NewsOf(race, car, PlanOf(race, car)) != waits.Call,
+        }) Drop();
         if (Waits is not null || _told >= PerStint || race.Session.Neutralised) return;
-        Watch(race, ahead);
-        Watch(race, behind);
+        Watch(race, _ahead);
+        Watch(race, _behind);
     }
 
     private void Watch(RaceState race, int car)
     {
         if (car < 0 || Waits is not null) return;
-        var plan = race.Strategy.PlanOf(car);
-        var pits = race.Pits[car];
-        var left = plan.EnergyLaps >= 0 ? plan.EnergyLaps : plan.LapsUntilStop;
-        if (plan.Damaged && (_known[car] & Known.Damaged) == 0) Want(race, "rival.damaged", 180, new(car));
-        else if (left <= SoonOut && race.Fuel.LapsLeft - left > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0)
-            Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: pits.Stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(left) + 1));
-        else if (plan.SavingFuel && (_known[car] & Known.Saves) == 0 && pits.Stops is [.., var last])
-            Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: pits.Stops.Length, High: last.Lap - (pits.Stops is [.., var before, _] ? before.Lap : 0)));
+        var plan = PlanOf(race, car);
+        var stops = race.Pits[car].Stops;
+        switch (NewsOf(race, car, plan))
+        {
+            case "rival.damaged": Want(race, "rival.damaged", 180, new(car)); break;
+            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(LapsLeft(plan)) + 1)); break;
+            case "rival.saving": Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: stops.Length, High: stops[^1].Lap - (stops is [.., var before, _] ? before.Lap : 0))); break;
+        }
     }
+
+    /// <summary>What there is to say about him at this moment and has not been said yet.</summary>
+    private string NewsOf(RaceState race, int car, in RivalPlan plan) =>
+        plan.Damaged && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
+        : LapsLeft(plan) <= SoonOut && race.Fuel.LapsLeft - LapsLeft(plan) > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
+        : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].Stops.Length > 0 ? "rival.saving" : "";
+
+    private static float LapsLeft(in RivalPlan plan) => plan.EnergyLaps >= 0 ? plan.EnergyLaps : plan.LapsUntilStop;
 
     /// <summary>Lifting before the corners can also be a tyre that he looks after.</summary>
     public override bool StartsSilent(Remark remark) => remark.Call == "rival.saving";
@@ -293,6 +317,11 @@ internal sealed class PaceNotice() : Notice("pace")
     private bool _down;
     private int _stint;
 
+    /// <summary>When a car reaches the one in front of it.</summary>
+    internal Func<RaceState, int, int, CatchForecast> Catch { get; init; } = static (race, chaser, target) => race.Strategy.Catch(chaser, target);
+
+    public override double Every => 1;
+
     public override void Reset()
     {
         Array.Fill(_caught, -1);
@@ -309,22 +338,31 @@ internal sealed class PaceNotice() : Notice("pace")
             case RaceEventKind.PaceSlower when !_down && happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.GettingWetter && race.Strategy.Goal.Kind != GoalKind.Save && race.Finish.LapsToGo > StillToGo: Want(race, "pace.down", 150, new(-1, Event: happened)); break;
             case RaceEventKind.PaceFaster when -happened.Value > WorthTelling && race.Weather.Track is not TrackTrend.Drying: Want(race, "pace.up", 150, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when Waits is null:
-                Meet(race, race.Me, Neighbour(race, -1));
-                Meet(race, Neighbour(race, 1), race.Me);
+                Meet(race, Neighbour(race, -1));
+                Meet(race, Neighbour(race, 1));
                 break;
         }
     }
 
-    private void Meet(RaceState race, int chaser, int target)
+    public override void Look(RaceState race)
     {
-        if (chaser < 0 || target < 0 || Waits is not null) return;
-        var other = chaser == race.Me ? target : chaser;
-        var forecast = race.Strategy.Catch(chaser, target);
-        // Who is there within a lap is in sight, and "in one to eight laps" says nothing.
-        if (_caught[other] == _stint || forecast.Trust == Trust.Unknown || !(forecast.Laps <= SoonIs) || !(forecast.Earliest >= 1) || !(forecast.Latest > 1) || !(forecast.Latest - forecast.Earliest <= Vague) || !(forecast.Chance >= Likely) || forecast.CleanLaps < EnoughLaps) return;
-        var lap = race.Frame.PlayerCar.LapsCompleted;
-        Want(race, "catch", 90, new(other), forecast: new((forecast.Latest + 2) * LapTime(race), lap + forecast.Earliest - 1, lap + forecast.Latest + 1));
+        // It was worked out at the line: by now one of the two may have come in, or nobody can say any more when.
+        if (Waits is { Call: "catch", Subject.Car: var other } && !IsNews(ForecastFor(race, other))) Drop();
     }
+
+    private void Meet(RaceState race, int other)
+    {
+        if (other < 0 || Waits is not null || _caught[other] == _stint) return;
+        var (forecast, lap) = (ForecastFor(race, other), race.Frame.PlayerCar.LapsCompleted);
+        if (IsNews(forecast)) Want(race, "catch", 90, new(other), forecast: new((forecast.Latest + 2) * LapTime(race), lap + forecast.Earliest - 1, lap + forecast.Latest + 1));
+    }
+
+    /// <summary>When he and one of the next two will meet.</summary>
+    private CatchForecast ForecastFor(RaceState race, int other) => other == Neighbour(race, -1) ? Catch(race, race.Me, other) : other == Neighbour(race, 1) ? Catch(race, other, race.Me) : default;
+
+    /// <summary>Soon, likely, and sure enough to plan with. Who is there within a lap is in sight, and "in one to eight laps" says nothing.</summary>
+    private static bool IsNews(in CatchForecast forecast) =>
+        forecast is { Trust: not Trust.Unknown, Laps: <= SoonIs, Earliest: >= 1, Latest: > 1, Chance: >= Likely, CleanLaps: >= EnoughLaps } && forecast.Latest - forecast.Earliest <= Vague;
 
     protected override void Over(RaceState race, Remark remark)
     {
