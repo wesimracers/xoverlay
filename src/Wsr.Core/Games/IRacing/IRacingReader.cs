@@ -50,6 +50,8 @@ public sealed class IRacingReader : IGameReader
     private double _time = double.NaN;
     private long _id;
     private RaceInfo _told = RaceInfo.Empty;
+    private (int Event, int Session) _shown;
+    private string _shownKey = "";
 
     /// <param name="settingsFile">iRacing's app.ini. Only read, and only to explain why there is no data.</param>
     public IRacingReader(IGameMemory memory, ICarLibrary cars, IWorker worker, string settingsFile = "")
@@ -65,6 +67,7 @@ public sealed class IRacingReader : IGameReader
     public IReadOnlyList<string> ProcessNames { get; } = ["iRacingSim64DX11"];
     public nint NewsEvent => _memory.NewsEvent;
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
+    public ReplayMoment Replay { get; private set; } = ReplayMoment.None;
 
     /// <summary>For the switch of iRacing's telemetry file. Null when no session is running. Any thread may ask.</summary>
     public DriveState? Drive => _drive;
@@ -84,21 +87,41 @@ public sealed class IRacingReader : IGameReader
         var memory = _memory.Bytes;
         if (!Follow(memory) || !TakeRow(memory)) return ReadResult.Nothing;
         var row = new Row(_vars, _row);
-        if (IsPast(row)) return ReadResult.Nothing;
+        if (_facts is { IsReplay: false } && IsPast(row)) return ReadResult.Nothing;
         Notice(row);
         FollowText(memory, _mark.Session);
         if (!_sure) _doubtRows++;
-        if (_facts is not { IsReplay: false } facts || !(_sure ? _backRows == 0 : Settle(facts))) return ReadResult.Nothing;
-        _rows.Fill(frame, row, Info, facts);
-        _time = frame.SessionTime;
+        if (_facts is not { } facts) return ReadResult.Nothing;
+        if (facts.IsReplay)
+        {
+            _drive = null;
+            _rows.FillReplay(frame, row);
+        }
+        else
+        {
+            if (!(_sure ? _backRows == 0 : Settle(facts))) return ReadResult.Nothing;
+            _rows.Fill(frame, row, Info, facts);
+            _time = frame.SessionTime;
+        }
+        Replay = MomentIn(frame, facts.Event);
         _readings += _tick > _givenTick ? _tick - _givenTick : 2;
         _givenTick = _tick;
         frame.Tick = _readings;
+        if (facts.IsReplay) return ReadResult.Fresh;
         var kind = Info.Session(frame.SessionIndex)?.Kind ?? SessionKind.Unknown;
         var file = row.Yes("IsDiskLoggingActive") ? TelemetryFile.Writing : row.Yes("IsDiskLoggingEnabled") ? TelemetryFile.Armed : TelemetryFile.Off;
         if (_drive is not { } known || known.Kind != kind || known.Driving != frame.Player.Driving || known.File != file) _drive = new DriveState(kind, frame.Player.Driving, file);
         return ReadResult.Fresh;
     }
+
+    private ReplayMoment MomentIn(Frame frame, int race)
+    {
+        if (!frame.Player.InReplay || race <= 0 || frame.ReplaySession < 0 || double.IsNaN(frame.ReplayTime)) return ReplayMoment.None;
+        if (_shown != (race, frame.ReplaySession)) (_shown, _shownKey) = ((race, frame.ReplaySession), KeyFor(race, frame.ReplaySession));
+        return new ReplayMoment(_shownKey, frame.ReplayTime, frame.WatchedCar);
+    }
+
+    private static string KeyFor(int race, int session) => race > 0 ? $"iracing-{race}-{session}" : "";
 
     /// <summary>The game is there, and its list of variables is the one we know. It changes when the driver takes another car.</summary>
     private bool Follow(ReadOnlySpan<byte> memory)
@@ -191,7 +214,7 @@ public sealed class IRacingReader : IGameReader
     {
         if (_tick == NotSeen) return;
         (_tick, _copied, _read, _facts, _doubtRows) = (NotSeen, NotSeen, NotSeen, null, 0);
-        (_sure, _list, _row, _drive) = (false, [], [], null);
+        (_sure, _list, _row, _drive, Replay) = (false, [], [], null, ReplayMoment.None);
         _visit++;
     }
 
@@ -276,7 +299,7 @@ public sealed class IRacingReader : IGameReader
     {
         if (ReferenceEquals(facts.Info, _told) && Info.SessionId == _id) return;
         _told = facts.Info;
-        Info = facts.Info with { SessionId = _id, Version = Info.Version + 1, EventKey = facts.Event > 0 ? $"iracing-{facts.Event}-{_key.Session}" : "" };
+        Info = facts.Info with { SessionId = _id, Version = Info.Version + 1, EventKey = KeyFor(facts.Event, _key.Session) };
     }
 
     public void Close()

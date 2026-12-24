@@ -32,6 +32,17 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         return [.. sessions.Select(one => one.Session).OrderByDescending(session => session.At)];
     }
 
+    public async Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop)
+    {
+        var heads = new List<TelemetryHead>();
+        foreach (var path in await worker.RunAsync(() => Newest(int.MaxValue), stop).ConfigureAwait(false))
+            if (await worker.RunAsync(() => Read(path, drive => ShortHeadOf(path, drive)), stop).ConfigureAwait(false) is { } head) heads.Insert(0, head);
+        return heads;
+    }
+
+    private TelemetryHead ShortHeadOf(string path, DriveFile drive) =>
+        new(Sim.LeMansUltimate, drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), cars.Of(drive.Entry) is not null, path, new FileInfo(path).Length);
+
     public async Task<IReadOnlyList<RecordedLap>> LapsAsync(RecordedSession session, CancellationToken stop)
     {
         var laps = new List<RecordedLap>();
@@ -55,7 +66,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         {
             var folder = userData() is { Length: > 0 } root ? new DirectoryInfo(Path.Combine(root, "Telemetry")) : null;
             if (folder is not { Exists: true }) return [];
-            var newest = folder.EnumerateFiles("*.duckdb").OrderByDescending(file => file.LastWriteTimeUtc).Skip(isDriving?.Invoke() == true ? 1 : 0);
+            var newest = folder.EnumerateFiles("*.duckdb").Where(CloudFile.IsHere).OrderByDescending(file => file.LastWriteTimeUtc).Skip(isDriving?.Invoke() == true ? 1 : 0);
             return [.. newest.Take(count).Reverse().Select(file => file.FullName)];
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -92,7 +103,8 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         var (setup, laps) = (SetupOf(drive), new DriveLaps(drive, stop));
         var track = new TrackInfo { Key = EngineReader.KeyOf(Sim.LeMansUltimate, drive.Track), Name = drive.Track, LengthMetres = (float)laps.Length };
         // The file does not say which version of the game wrote it.
-        return new RecordedRun(drive.At, drive.Kind, "", track, new PlayerCarInfo { Path = CarOf(drive), Name = CarOf(drive) }, PrintOf(setup), laps.Driven(WheelRange(setup), setup));
+        var car = new PlayerCarInfo { Path = cars.Of(drive.Entry) ?? "", Name = CarOf(drive) };
+        return new RecordedRun(drive.At, drive.Kind, "", track, car, PrintOf(setup), laps.Driven(WheelRange(setup), setup)) { Class = drive.Class, Setup = setup };
     }
 
     /// <summary>"524deg (18.5deg)", "584 (20.3) deg": from end to end, and what the front wheels make of it.</summary>
