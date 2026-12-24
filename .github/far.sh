@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sed -E 's/ \[.*//' | sort -u | head -60
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at (Xunit|System|Interp)" | tail -60
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at (Xunit|System|Interp)" | tail -80
+H=src/Wsr.App/Host/OverlayHost.cs; cp $H keep.txt; sed -i -e "s/item.Place = item.Window is { Held: true, Place: var held }.*/item.Place = place;/" -e "s/!Context.Garage \&\& race.Me >= 0/race.Me >= 0/" $H; git diff --stat; echo "== without the two fixes"; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --filter "FullyQualifiedName~OverlayHostTests" 2>&1 | grep -vE "^\s+at |^\s*$" | tail -30; cp keep.txt $H; rm keep.txt; git diff --stat; echo "== with them"; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | grep -vE "^\s+at |^\s*$" | tail -30; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|->" | tail -5; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)"; powershell tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games 2>&1 | tail -40; rm -rf out/app
