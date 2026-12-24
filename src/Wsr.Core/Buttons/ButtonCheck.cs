@@ -29,6 +29,11 @@ public static class ButtonCheck
         return mapping.Layer is < 0 or > ButtonSettings.MaxLayer ? "Choose the layer again." : null;
     }
 
+    /// <summary>A line that works everywhere rests while this profile is in use, because the profile has another job for its button.</summary>
+    public static bool IsReplaced(Mapping always, ButtonProfile profile, ButtonSettings settings) =>
+        InputId.TryParse(always.Input, out var input) && profile.Mappings.Exists(line => line.On && line.Layer == 0 && InputId.TryParse(line.Input, out var own)
+            && (own == input || own == input with { Device = InputId.AnyDevice }) && Problem(line, settings) is null);
+
     /// <summary>Another line above already has this button in the same layer and moment. Only the first one works.</summary>
     public static bool IsDouble(IReadOnlyList<Mapping> lines, Mapping mapping)
     {

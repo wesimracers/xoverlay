@@ -178,9 +178,13 @@ public sealed class FirstRunPage : Page
         else if (!_steps.Contains(Step.Import)) _steps.Insert(_at, Step.Import);
     }
 
-    /// <summary>Sharing is done when the driver goes on, not while he still thinks about it. All other answers count at once.</summary>
+    /// <summary>
+    /// Sharing is done when the driver goes on, not while he still thinks about it. Marked drivers wait for that too, because
+    /// Undo could not take them back. All other answers count at once.
+    /// </summary>
     private void Answer(Ui ui, IAppModel app)
     {
+        if (_steps[_at] == Step.Import && _report is { Marks.Count: > 0 } report) app.Service<IOldApps>().Keep(report.Marks);
         var home = app.Service<IDataHome>();
         if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. _others.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
     }
@@ -205,7 +209,7 @@ public sealed class FirstRunPage : Page
 
     private void DrawPeople(Ui ui)
     {
-        var names = _others.Count == 1 ? _others[0].Name : $"{string.Join(", ", _others.Take(_others.Count - 1).Select(user => user.Name))} and {_others[^1].Name}";
+        var names = Format.List([.. _others.Select(user => user.Name)]);
         ui.PageTitle("Do you share your setup?", _joins ? $"You can use the setup of {names}, with everything it has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
@@ -220,9 +224,7 @@ public sealed class FirstRunPage : Page
             ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
             if (_overlayManager is { } manager) Found(ui, $"Overlay Manager, last changed on {manager.Changed:d MMMM yyyy}", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
             if (_inputForge is { } forge) Found(ui, $"InputForge, last changed on {forge.Changed:d MMMM yyyy}", "Your button mappings, profiles and layers.", Shapes.Keys);
-            var link = ui.Take(ui.Px(36));
-            ui.LinkAt(link.X, link.Y, link.Height, "Mine are in another folder", out var clicked);
-            if (clicked) Choose(ui);
+            if (ui.Link("Mine are in another folder")) Choose(ui);
             return;
         }
         ui.PageTitle(report.Taken.Count > 0 ? "Your old setup is here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");
@@ -257,13 +259,11 @@ public sealed class FirstRunPage : Page
 
     private void Import(Ui ui, IAppModel app)
     {
-        var old = app.Service<IOldApps>();
         var report = _overlayManager is null ? new ImportReport([], [], []) : OldImport.Apply(_overlayManager, app.Settings, [.. app.Overlays.Select(overlay => overlay.Spec)], app.Service<IDesktop>().Screens, DateTimeOffset.Now);
         List<string> taken = [.. report.Taken], left = [.. report.Left];
-        if (report.Marks.Count > 0) old.Keep(report.Marks);
         if (_inputForge is not null)
         {
-            var (buttons, notes) = old.ReadInputForge(_inputForge.Value.File);
+            var (buttons, notes) = app.Service<IOldApps>().ReadInputForge(_inputForge.Value.File);
             if (buttons is null) left.Add("The settings of InputForge could not be read.");
             else
             {

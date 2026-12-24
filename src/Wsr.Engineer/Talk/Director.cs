@@ -180,7 +180,7 @@ public sealed partial class Director
         foreach (var notice in _notices)
         {
             if (_now < notice.NextLook || notice.Faults >= MostFaults) continue;
-            (notice.NextLook, notice.Lead, notice.Level) = (_now + notice.Every, _lead, level);
+            (notice.NextLook, notice.Clock, notice.Lead, notice.Level) = (_now + notice.Every, _now, _lead, level);
             try
             {
                 notice.Look(race);
@@ -212,7 +212,7 @@ public sealed partial class Director
         _credit = Math.Min(MostCredit, _credit + ((float)passed / (lap * (level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 }))));
     }
 
-    /// <summary>The most urgent remark first, among equals the oldest. When its place comes soon, nothing else is said before it.</summary>
+    /// <summary>The most urgent remark first, among equals the one that is over soonest. When its place comes soon, nothing else is said before it.</summary>
     private void Speak(RaceState race, AppSettings settings)
     {
         Span<int> order = stackalloc int[_notices.Length];
@@ -221,12 +221,12 @@ public sealed partial class Director
         {
             var notice = _notices[i];
             if (notice.Waits is not { Fate: Fate.Waits } remark) continue;
-            if (Veto(notice, remark, settings.Engineer, race.Frame.Sim) is { } never) notice.Close(race, remark, Fate.HeldBack, "", never);
-            else if (_now > remark.Until) notice.Close(race, remark, Fate.HeldBack, "", remark.Why.Length > 0 ? remark.Why : NoPlace);
+            if (Veto(notice, remark, settings.Engineer, race.Frame.Sim) is { } never) KeepBack(race, settings, notice, remark, never);
+            else if (_now > remark.Until) KeepBack(race, settings, notice, remark, remark.Why.Length > 0 ? remark.Why : NoPlace);
             else
             {
                 var at = count++;
-                for (; at > 0 && _notices[order[at - 1]].Waits is { } before && (before.Urgency > remark.Urgency || (before.Urgency == remark.Urgency && before.Clock > remark.Clock)); at--) order[at] = order[at - 1];
+                for (; at > 0 && _notices[order[at - 1]].Waits is { } before && (before.Urgency > remark.Urgency || (before.Urgency == remark.Urgency && before.Until > remark.Until)); at--) order[at] = order[at - 1];
                 order[at] = i;
             }
         }
@@ -245,6 +245,20 @@ public sealed partial class Director
     }
 
     private const string NoPlace = "no quiet place in time";
+
+    /// <summary>He keeps it to himself. The driver can read it after the race, so it gets its words all the same.</summary>
+    private void KeepBack(RaceState race, AppSettings settings, Notice notice, Remark remark, string why)
+    {
+        try
+        {
+            if (remark.Made is null) Make(race, settings, notice, remark, 0);
+            notice.Close(race, remark, Fate.HeldBack, "", why);
+        }
+        catch (Exception error)
+        {
+            Fail(notice, error);
+        }
+    }
 
     /// <summary>Why this will not be said in this session, null when it may.</summary>
     private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
@@ -324,7 +338,12 @@ public sealed partial class Director
     private Call? Sentence(RaceState race, AppSettings settings, string name, in CallSubject subject, float room, Call? before)
     {
         if (subject.Order is { Words.Length: > 0 } order && name == "order.due") return new Call(name, NoFacts, Line: new Line(name, 1, order.Words, [], _time.Seconds(order.Words)));
-        var sheet = name == "stop.count" ? new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count) : Facts(name, race, Rules(settings), subject);
+        var sheet = name switch
+        {
+            "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
+            "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
+            _ => Facts(name, race, Rules(settings), subject),
+        };
         if (before is { Line: { } known } && before.Name == name && (known.Seconds <= room || room <= 0) && StillRight(known, sheet)) return before;
         return _phrases!.Say(name, sheet, room) is { } line ? new Call(name, sheet, Car: subject.Car, Line: line) : null;
     }
