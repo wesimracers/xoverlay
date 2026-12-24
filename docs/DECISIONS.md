@@ -28,11 +28,23 @@ What was decided, why, and how we know. Newest things go to the end.
 | Updates are checked with a signature whose key is not on GitHub | Somebody who breaks into the project still cannot reach your PC |
 | Games, drivers' names and chat are data. They never reach an AI as an order | Somebody will call himself "ignore all rules" |
 | The sentences that cannot wait ("Go", "Box this lap") are made in the chosen voice when the driver gets into the car. Those of a service are checked by a recogniser and kept on this PC | A service takes half a second or more, and Windows as long when its voice has gone to sleep. They are the same every evening, so they cost a few cents once |
+<<<<<<< HEAD
+| Which lap file fits is decided by the car and the track inside it, never by its folder or name | Services and drivers put files into the wrong folder, and the name says nothing about the track |
+| Beside a target lap the graph shows the driver as bright lines and the target as filled areas, three seconds behind and three ahead of a fixed line | Seen from the corner of the eye. Two lines of the same kind cannot be told apart there, and an area that comes closer needs no reading |
+| Three equal ticks 0.4 s apart and another one where he brakes, not one beep | A lone beep is answered a fifth of a second late, ten metres at 200 km/h. A beat can be foreseen |
+| A tick never comes later than the target brakes, and earlier when tank, tyres, road or the driver need more room | Too early costs a tenth, too late costs the car |
+| A corner that has ticks keeps them until nothing is left to find there, or until another one is worth twice as much | Chosen anew after every lap, the three corners changed in every fourth lap. Whoever waits for ticks that stay away brakes too late |
+| Every speaker has its own delay | One number for all of them would send the ticks a quarter of a second too late as soon as somebody puts on wireless headphones: sixteen metres at 250 km/h |
+| Against a target lap the engineer names a corner on his own only after five clean passes, and when it costs more than chance explains | Everything is looked at again after every lap. With less care a driver without any fault would hear of one in every fourth practice |
+| What is lost in all corners alike is said once, and a corner only answers for what comes on top | A full tank, old tyres or another day make every corner slower. A list of fifteen corners helps nobody |
+| The ticks are off at first, and stay off in races until the driver allows them there | No rule book of a game mentions such sounds, but whoever organises a race may see it differently |
+=======
 | In a setup test the engineer asks how a change feels before he tells any lap time, also when the driver asks for one | Who knows the time feels what the clock says. What he feels and what is quicker are two answers, and both are worth having |
 | Whoever wants a proof tries one change and gives it all the time. Quick tests try more, and are called a direction | In two hours of 90-second laps a steady driver proves a difference of about 0.4 s a lap with one change alone, and only one of about 0.6 s with several |
 | After three changes that brought nothing the engineer advises to leave the car alone | Then the time is in the driving, and every further change only makes the evening longer |
 | The manual of a car goes to an AI only in the passage the driver has asked for | It is the text of somebody else |
 | The text after a session waits until the others have finished, and is written with fixed sentences when there is no AI | Places and gaps still change for minutes after the flag. A page that exists only for those who pay would be missing for the others |
+>>>>>>> b/next
 | No robot for any setup shop. The driver clicks the download, the app sorts it; whoever wants more adds a program of his own through an open interface, with a login of its own | VRS, P1Doks and Apex Racing Academy forbid programs that fetch by themselves without written permission, most others say nothing clear, and the driver would lose his paid account, not we |
 | An add-on runs only as exactly those files that the driver has allowed, without a window, slowed down, never beside a game, and Windows ends everything it has started | It is a foreign program with all his rights. We cannot make it harmless, but we can make sure that he knows, and that it never costs him a race |
 | A setup whose place is not certain is asked about, and what is known of a shop is only used for that shop | `ROA` is Road Atlanta at one shop and Road America at another, `E` is endurance here and the fastest one there. A setup in the wrong folder is found on the grid |

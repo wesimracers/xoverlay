@@ -122,7 +122,9 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            case HeardKind.Question: return Ask(race, heard.Topic);
+            // In a race the time is lost to others too, and a brain can weigh that.
+            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
+            case HeardKind.Question: return Ask(race, heard.Topic, heard.Corner);
             case HeardKind.SayAgain: SayAgain(race); return true;
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
@@ -134,10 +136,15 @@ public sealed partial class Director
         }
     }
 
+<<<<<<< HEAD
+    /// <param name="corner">Official number of the corner it is about, 0 = none.</param>
+    private bool Ask(RaceState race, string topic, int corner = 0)
+=======
     /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
     public void BeginsToSpeak(RaceState race) => _desk?.BeginsToSpeak(race);
 
     private bool Ask(RaceState race, string topic)
+>>>>>>> b/next
     {
         if (!Phrases.Calls.Contains("answer." + topic)) return false;
         if (!race.Live) Answer(race, "radio.old-data");
@@ -150,9 +157,13 @@ public sealed partial class Director
             case "what-did-i-miss":
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
+<<<<<<< HEAD
+            default: Answer(race, "answer." + topic, corner > 0 ? new CallSubject(-1, new Place(PlaceKind.Turn, corner, "", float.NaN)) : null); break;
+=======
             // First he feels, then he hears times.
             case "last-lap" or "best-lap" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             default: Answer(race, "answer." + topic); break;
+>>>>>>> b/next
         }
         return true;
     }

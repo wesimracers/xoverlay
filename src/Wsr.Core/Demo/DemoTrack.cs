@@ -1,3 +1,5 @@
+using Wsr.Core.Race;
+
 namespace Wsr.Core.Demo;
 
 /// <param name="Start">Lap fraction where the bend begins.</param>
@@ -95,6 +97,28 @@ public sealed class DemoTrack
             return _lapTime[car] = sum;
         }
     }
+
+    /// <summary>The fastest lap of such a car as something to drive against. The simulator shows the same pedals and gears for it.</summary>
+    public TargetLap LapOf(DemoClass car)
+    {
+        var (speed, steps) = (SpeedOf(car), TargetLap.StepsFor(Length));
+        var metres = Length / steps;
+        var (seconds, speeds, throttle, brake, gear) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
+        for (var step = 0; step <= steps; step++)
+        {
+            var (now, next) = (At(speed, step / (float)steps), At(speed, (step + 1) / (float)steps));
+            var pedals = PedalsAt(((next * next) - (now * now)) / 2 / metres, now, At(Curve, step / (float)steps), car);
+            (speeds[step], throttle[step], brake[step], gear[step]) = (now, (byte)MathF.Round(pedals.Throttle * 255), (byte)MathF.Round(pedals.Brake * 255), GearAt(now));
+            if (step < steps) seconds[step + 1] = seconds[step] + (metres * 2 / (now + next));
+        }
+        return new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speeds, Source = TargetSource.LapFile };
+    }
+
+    /// <summary>What the feet do for this change of speed, m/s2.</summary>
+    internal static (float Throttle, float Brake) PedalsAt(float pull, float speed, float curve, DemoClass car) =>
+        (pull > -0.6f && pull < 0.05f && MathF.Abs(curve) < 0.001f ? 1 : pull > -0.6f && speed > 1 ? Math.Clamp(0.55f + (pull * 0.35f), 0.25f, 1) : 0, pull < -1.5f ? Math.Clamp(-pull / car.Brakes, 0, 1) : 0);
+
+    internal static sbyte GearAt(float speed) => (sbyte)Math.Clamp((int)(speed / 14) + 1, 1, 7);
 
     public float At(float[] values, float fraction)
     {

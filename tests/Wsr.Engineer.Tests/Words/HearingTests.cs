@@ -50,6 +50,7 @@ public sealed class HearingTests
     /// <summary>"Order GapUnder 1.5 Behind", "fuel", "SayAgain".</summary>
     private static string Text(Heard heard) => heard switch
     {
+        { Kind: HeardKind.Question, Corner: > 0 } => $"{heard.Topic} {heard.Corner}",
         { Kind: HeardKind.Question } => heard.Topic,
         { Kind: HeardKind.StopOrder } => ("StopOrder " + heard.Topic).TrimEnd(),
         { Order: { } order } => $"Order {order.When} {order.Value:0.##} {order.Side}"

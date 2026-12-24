@@ -171,7 +171,11 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <returns>The answers, and whether there was nothing but forms that were taken.</returns>
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
+<<<<<<< HEAD
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
+=======
         var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or PassOn
+>>>>>>> b/next
             ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
@@ -202,9 +206,16 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 race.Weather.Take(forecast);
                 inquiry.Forecast(race, before);
                 return "";
+<<<<<<< HEAD
+            // A lap that this brain may not see: he hears it from the app itself, in the voice of Windows.
+            case Lookups.CompareTarget:
+                var corner = Lookups.CornerIn(call);
+                return direct(new Heard(HeardKind.Question, corner > 0 ? "target-corner" : "losing-time") { Corner = corner, IsLast = true }, race) ? "" : "This cannot be compared now.";
+=======
             case Forms.SetupName:
                 if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, out why) is not { } words) return why;
                 return direct(new Heard(HeardKind.Unsure) { Car = words }, race) ? "" : "The app cannot do anything with that now. Answer him yourself, with get_setup.";
+>>>>>>> b/next
             default: return "Nobody else is there. Answer with what the data shows.";
         }
     }

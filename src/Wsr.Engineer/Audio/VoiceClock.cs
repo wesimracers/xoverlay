@@ -19,6 +19,9 @@ internal sealed class VoiceClock
     /// <summary>Voice was given and not heard yet.</summary>
     public bool Underway => _underway.Count > 0;
 
+    /// <summary>When the next sample that is written will be heard, NaN until the speaker has reported something.</summary>
+    public double NextAt => _playedAt + ((_written - _played) / (double)Mixer.Rate);
+
     /// <summary>The next samples for the speaker. The first <paramref name="voice"/> of them are voice, which the radio effect lets out a little later.</summary>
     public void Write(int samples, int voice)
     {
