@@ -47,7 +47,7 @@ internal static class Slots
             // "Car {ahead.car}" must not become "car car eight", "P{me.place}" not "p primeiro".
             if (words.IndexOf(' ', StringComparison.Ordinal) is > 0 and var first && EndsWith(text, words[..first])) text.Length = text.ToString().TrimEnd().Length - first;
             else if (entry.Fact.Kind == FactKind.Place && EndsWith(text, "p")) text.Length = text.ToString().TrimEnd().Length - 1;
-            at += Repeated(sentence[at..], words, lexicon);
+            at += Repeated(sentence[at..(sentence.IndexOf('{', at) is >= 0 and var next ? next : sentence.Length)], words, lexicon);
             if (EndsWith(text, "a") && speaker.Language == Language.English && words.StartsWith("eight", StringComparison.Ordinal) | words.StartsWith("eleven", StringComparison.Ordinal)) text.Append('n');
             if (text.Length > 0 && char.IsLetterOrDigit(text[^1])) text.Append(' ');
             if (IsStart(text)) words = char.ToUpperInvariant(words[0]) + words[1..];
