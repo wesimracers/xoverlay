@@ -272,6 +272,23 @@ public sealed class ScoutTests
         // Fourteen cars a second apart, all of them slow, and eight on their own that are not.
         Assert.Empty(Follow(Enumerable.Range(0, 22).Select(car => car < 14 ? car : 14 + ((car - 13) * 9.0)), car => car < 14));
 
+    /// <summary>On other tyres a car starts anew. iRacing's number for them can jump for a moment, and that is no change of tyres.</summary>
+    [Fact]
+    public void A_tyre_number_that_flickers_does_not_cost_a_car_what_is_known_about_it()
+    {
+        var (passes, compared) = (0, 0);
+        Play(Few, 900, 0.25, (race, _, frame) =>
+        {
+            foreach (ref readonly var pass in race.Field.Finished)
+                if (pass.Car == 5 && frame.SessionTime > 500) (passes, compared) = (passes + 1, compared + (pass.Usual > 0 ? 1 : 0));
+        }, (_, frame) =>
+        {
+            if (frame.SessionTime % 90 < 1) frame.Cars[5].Tyre = 'W';
+        });
+        Assert.True(passes > 100);
+        Assert.Equal(passes, compared);
+    }
+
     /// <summary>Cold tyres, a full tank: when many stop on the same laps, the corners after the pits would look slippery.</summary>
     [Fact]
     public void On_the_first_lap_out_of_the_pits_a_car_is_compared_with_nothing()
@@ -374,6 +391,19 @@ public sealed class ScoutTests
         var trap = Assert.Single(race.Field.Traps.ToArray());
         Assert.Equal(4, trap.Cars);
         Assert.InRange(trap.Fraction, 0.3f, 0.31f);
+    }
+
+    /// <summary>Alone on the track, evening after evening, always off in the same corner: that says something about him, but it does not "catch many".</summary>
+    [Fact]
+    public void One_driver_alone_makes_no_trap_however_often_he_comes_back()
+    {
+        var shelf = new Shelf();
+        for (var evening = 0; evening < 4; evening++)
+        {
+            var race = Play(Few with { Field = [(DemoScript.Gt3, 1)], Player = 0, Plants = [Off(0.4f, 1)] }, 420, knowledge: shelf);
+            Assert.True(race.Field.Traps.IsEmpty);
+            race.Keep();
+        }
     }
 
     [Fact]

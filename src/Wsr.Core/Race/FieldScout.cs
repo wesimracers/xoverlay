@@ -12,7 +12,7 @@ public readonly record struct SlipperyStretch(float From, float To, float Slower
 
 /// <summary>A place where many different drivers lose the car. It speaks about the place, never about who it was.</summary>
 /// <param name="Moments">Times a car left the track within 1% of the lap to either side.</param>
-/// <param name="Cars">Different cars among them; in another session everybody counts as somebody else.</param>
+/// <param name="Cars">Different cars among them. In another session everybody counts as somebody else, only the driver himself does not.</param>
 public readonly record struct TrapPlace(float Fraction, int Moments, int Cars, bool Wet);
 
 /// <summary>One car has just driven through one part of the lap.</summary>
