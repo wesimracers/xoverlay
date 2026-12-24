@@ -29,15 +29,6 @@ public enum ReadResult : byte
     Fresh,
 }
 
-/// <summary>The moment in the picture while the game shows a replay.</summary>
-/// <param name="EventKey">The session in the picture, by the name that <see cref="RaceInfo.EventKey"/> has while it runs. Empty = no replay, or the game does not say which session it is.</param>
-/// <param name="Time">Clock of that session.</param>
-/// <param name="Car">Index of the car the camera follows, -1 = none.</param>
-public readonly record struct ReplayMoment(string EventKey, double Time, int Car)
-{
-    public static readonly ReplayMoment None = new("", double.NaN, -1);
-}
-
 /// <summary>
 /// Turns one game's own format into <see cref="Frame"/> and <see cref="RaceInfo"/>. One thread calls it. Reading never
 /// waits, never takes a lock of the game and never allocates once a session is running; long texts are taken apart on a
@@ -61,18 +52,6 @@ public interface IGameReader : IDisposable
     /// value the game does not have stays unknown, also when the game writes 0 or -1 in its place.
     /// </summary>
     ReadResult Read(Frame frame);
-
-    /// <summary>What the replay shows that the driver is looking at, as of the last reading. <see cref="ReplayMoment.None"/> where nobody can tell.</summary>
-    ReplayMoment Replay => ReplayMoment.None;
-
-    /// <summary>
-    /// The app was restarted in the middle of this session and knows its earlier part from a recording: from the next frame on
-    /// everybody has the car index, the entry and the class number he had there. Nothing to do where the game itself numbers the cars.
-    /// </summary>
-    /// <param name="places">For every car index of now the one of then, -1 = that car was not there.</param>
-    void GoOnFrom(RaceInfo earlier, IReadOnlyList<int> places)
-    {
-    }
 
     /// <summary>The game's program has ended: let go of its memory, otherwise it lives on with its last content.</summary>
     void Close();

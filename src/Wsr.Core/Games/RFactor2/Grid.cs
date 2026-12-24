@@ -37,31 +37,6 @@ internal sealed class Grid
         Count = 0;
     }
 
-    /// <summary>Gives everybody the index and the id he had before this app was restarted. Whoever has left since then keeps his place in case he comes back.</summary>
-    /// <param name="places">Index of now to index of then, -1 = he was not there.</param>
-    public void Arrange(IReadOnlyList<int> places, IReadOnlyList<DriverEntry?> then)
-    {
-        var (entries, slots, taken) = ((Entry[])_entries.Clone(), (int[])_slots.Clone(), new bool[_entries.Length]);
-        var spare = new Stack<Entry>(entries[Count..]);
-        foreach (var car in Enumerable.Range(0, Count).OrderBy(car => places[car] < 0))
-        {
-            var place = places[car];
-            if (place >= 0) entries[car].Id = then[place]!.EntryId;
-            // Somebody new gets an index nobody has had, as always.
-            else place = Array.IndexOf(taken, false, then.Count) is >= 0 and var fresh ? fresh : Array.IndexOf(taken, false);
-            (_entries[place], _slots[place], taken[place], entries[car].Changed) = (entries[car], slots[car], true, true);
-        }
-        Count = Math.Max(then.Count, Array.LastIndexOf(taken, true) + 1);
-        for (var place = 0; place < _entries.Length; place++)
-        {
-            if (taken[place]) continue;
-            _entries[place] = spare.Pop();
-            _entries[place].Clear();
-            _slots[place] = Empty;
-            if (place < then.Count && then[place] is { } gone) (_entries[place].Id, _entries[place].Changed) = (gone.EntryId, false);
-        }
-    }
-
     /// <summary>Before the rows of an update are looked at.</summary>
     public void Begin() => _round++;
 
@@ -99,12 +74,7 @@ internal sealed class Grid
     private int Return(ReadOnlySpan<byte> driver, ReadOnlySpan<byte> vehicle)
     {
         for (var car = 0; car < Count; car++)
-        {
-            if (_slots[car] != Empty) continue;
-            var entry = _entries[car];
-            // Of somebody who left before this app was restarted only the id is known.
-            if (entry.Vehicle.Is([]) ? entry.Id != 0 && entry.Id == Name(driver, vehicle) : entry.Driver.Is(driver) && entry.Vehicle.Is(vehicle)) return car;
-        }
+            if (_slots[car] == Empty && _entries[car].Driver.Is(driver) && _entries[car].Vehicle.Is(vehicle)) return car;
         return -1;
     }
 
