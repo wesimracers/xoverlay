@@ -285,13 +285,16 @@ internal sealed class CarReader
         return pairs;
     }
 
-    /// <summary>What the user wrote himself he has seen. Of ours the last place that gives one of the numbers has to say so.</summary>
+    /// <summary>What the user wrote himself he has seen. Of ours the last place that gives one of the numbers, or speaks of them, has to say so.</summary>
     private static bool IsChecked(Layer[] layers, params ReadOnlySpan<string> numbers)
     {
         for (var i = layers.Length - 1; i >= 0; i--)
-            foreach (var key in numbers)
-                if (layers[i].Json.TryGetProperty(key, out _)) return layers[i].IsOwn || (layers[i].Json.TryGetProperty("checked", out var said) && said.ValueKind == JsonValueKind.True);
-        return layers.Length > 0 && layers[^1].Json.TryGetProperty("checked", out var plain) && plain.ValueKind == JsonValueKind.True;
+        {
+            var speaks = layers[i].Json.TryGetProperty("checked", out var said);
+            foreach (var key in numbers) speaks |= layers[i].Json.TryGetProperty(key, out _);
+            if (speaks) return layers[i].IsOwn || said.ValueKind == JsonValueKind.True;
+        }
+        return false;
     }
 
     private void CheckWords(string where, Layer[] layers, string[] known)
@@ -303,8 +306,8 @@ internal sealed class CarReader
     // ---- names ----
 
     /// <summary>iRacing writes "mx5 mx52016" in one place and "mx5\mx52016" in another.</summary>
-    public static string Plain(string name) => name.Replace('\\', ' ').Trim();
+    private static string Plain(string name) => name.Replace('\\', ' ').Trim();
 
     /// <summary>"Ferrari_296_LMGT3" and "Ferrari 296 LMGT3 Evo" begin with the same letters.</summary>
-    public static string Letters(string name) => string.Concat(name.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
+    private static string Letters(string name) => string.Concat(name.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
 }

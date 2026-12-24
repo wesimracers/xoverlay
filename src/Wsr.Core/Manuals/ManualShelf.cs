@@ -116,11 +116,13 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         {
             if (new FileInfo(pdf).Length > PdfLimits.LargestFile) return PdfText.ProblemOf(PdfOutcome.TooHeavy);
             Directory.CreateDirectory(folder);
-            var file = Unused(Path.GetFileName(pdf));
-            File.Copy(pdf, Place(file));
+            var file = Path.GetFileName(pdf);
+            // One guide may be good for several cars, and a button is sometimes pressed twice.
+            var isHere = File.Exists(Place(file)) && IsSame(Place(file), pdf);
+            if (!isHere) File.Copy(pdf, Place(file = Unused(file)));
             var problem = PdfText.ProblemOf(await read(Place(file), TextPlace(file)).ConfigureAwait(false));
             if (problem.Length == 0) Add(new Manual { Car = car, File = file });
-            else File.Delete(Place(file));
+            else if (!isHere) File.Delete(Place(file));
             return problem;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -227,8 +229,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         }
     }
 
-    /// <summary>A file that the user had added himself before it was loaded is still one manual.</summary>
-    private void Add(Manual manual) => Keep(_state with { Manuals = [.. _state.Manuals.Where(known => known.File != manual.File), manual with { Added = _clock() }] });
+    /// <summary>The same file for the same car is still one manual, whether it was loaded or added by the user.</summary>
+    private void Add(Manual manual) => Keep(_state with { Manuals = [.. _state.Manuals.Where(known => (known.File, known.Car) != (manual.File, manual.Car)), manual with { Added = _clock() }] });
 
     private void Keep(State state)
     {

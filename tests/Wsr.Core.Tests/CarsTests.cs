@@ -158,6 +158,8 @@ public sealed class CarsTests : IDisposable
     public void Numbers_that_nobody_checked_say_so()
     {
         Assert.False(Setting(Car("bmwlmdh"), "rear-wing").Checked);
+        // What a whole class has in common was looked up for one of its cars only.
+        Assert.Equal((false, true), (Setting(Car("bmwlmdh"), "front-bar").Checked, Setting(Car("acuraarx06gtp"), "front-bar").Checked));
         Assert.True(Setting(Car("chevyvettez06rgt3"), "front-bar").Checked);
         Assert.Equal((0, 6), (Setting(Car("chevyvettez06rgt3"), "front-bar").Min, Setting(Car("chevyvettez06rgt3"), "front-bar").Max));
         // The car was rebuilt in September 2025, its manual was not.
