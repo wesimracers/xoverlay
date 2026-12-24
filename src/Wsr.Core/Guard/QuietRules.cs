@@ -8,7 +8,7 @@ namespace Wsr.Core.Guard;
 /// <param name="OverGame">It covers a part of the game's monitor.</param>
 /// <param name="Overlay">Clicks go through it or it never takes the keyboard: somebody else's overlay.</param>
 /// <param name="SinceUserActed">Seconds since the user last touched mouse or keyboard. Keys that our own button mapping sends do not count.</param>
-/// <param name="AskedFor">A button of the driver has started this program, or anything a moment ago.</param>
+/// <param name="AskedFor">A button of the driver has started something a moment ago, or this program came with it.</param>
 public readonly record struct StrangerWindow(string Program, string Path, string Class, bool CameToFront, bool OverGame, bool Overlay, bool FillsScreen, double SinceUserActed, bool AskedFor = false);
 
 public enum QuietAction : byte { LeaveAlone, MoveAway, Hide }

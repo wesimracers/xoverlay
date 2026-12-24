@@ -59,6 +59,27 @@ public sealed class QuietRaceTests : IDisposable
         Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
     });
 
+    [Fact]
+    public void A_program_that_comes_late_and_by_way_of_another_one_stays_too() => OnWindowThread(() =>
+    {
+        // Like Discord: its shortcut starts a small program, and that one the real one, which takes its time.
+        var (game, starter, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeStarter"), Copy("WsrFakeTool"));
+        using var guard = new QuietRace(action => action(), _folder) { StartingTakes = 2 };
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        var running = Start(game, "game 12");
+        Pump(() => Foreground() == running.Id, 4);
+        Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = starter, Arguments = $"starter \"{tool}\" popup 30 4" }, problem => Assert.Equal("", problem));
+        nint window = 0;
+        Pump(() => (window = User32.FindWindow("Static", "Please read this now")) != 0, 9);
+        Pump(() => false, 1);
+        Assert.True(User32.IsWindowVisible(window));
+        Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
+        // Whoever comes later without having been asked for goes away as before.
+        Start(Copy("WsrFakePopup"), "popup 30");
+        Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup"), 6);
+        Assert.Contains(guard.Interruptions, item => item.Program == "WsrFakePopup");
+    });
+
     private string Copy(string name)
     {
         var source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("tests", "Wsr.App.Tests"), Path.Combine("tools", "Wsr.Strangers"), StringComparison.Ordinal)));
@@ -113,7 +134,7 @@ public sealed class QuietRaceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool"]).SelectMany(Process.GetProcessesByName)))
+        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);
