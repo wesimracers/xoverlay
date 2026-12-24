@@ -5,8 +5,12 @@ return args switch
     ["fonts", var folder, var output] => FontSheet.Run(folder, output),
     ["ui", var output] => UiSheet.Run(output, 1f),
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
+    ["pages", var folder, .. var more] => PageSheet.Run(folder, Option(more, "only", ""), Option(more, "size", "1180x820,860x560"), Option(more, "scale", "1")),
+    ["icon", var output] => IconSheet.Run(output),
+    ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", ""), int.Parse(Option(more, "width", "1180"))),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
+    ["chat", var folder] => ChatSheet.Run(folder),
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
     ["scout", .. { Length: > 0 } races] => ScoutReport.Run(races),
@@ -14,8 +18,17 @@ return args switch
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["tables", "costs"] => TableSheet.Costs(),
+    ["tables", "screen", var output, .. var more] => TableSheet.Screen(output, int.Parse(Option(more, "width", "2560")), int.Parse(Option(more, "height", "1440")), float.Parse(Option(more, "pixels", "19")), Option(more, "garage", "off")),
+    ["tables", var folder, var race, .. var more] when File.Exists(race.Split('+')[0]) => TableSheet.Replay(folder, race, Option(more, "at", "600"), float.Parse(Option(more, "scale", "1"))),
+    ["tables", var folder, .. var more] => TableSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
+    ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
+    ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
+    ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
+    ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
 
@@ -25,8 +38,12 @@ static int Usage()
 {
     Console.WriteLine("wsr-lab fonts <folder with ttf files> <output.png>");
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
+    Console.WriteLine("wsr-lab pages <folder for pictures> [only=home,look] [size=1180x820,860x560] [scale=1,1.5]");
+    Console.WriteLine("wsr-lab icon <app.ico>");
+    Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [width=1180] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab chat <output folder>");
     Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
     Console.WriteLine("wsr-lab scout dry|busy|rain|<old recording.jsonl>[+<its next part>] [<another race> ...]");
@@ -34,7 +51,14 @@ static int Usage()
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
+    Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3], or tables costs, or tables screen <output.png> [width=2560] [height=1440] [pixels=19] [garage=on]");
+    Console.WriteLine("wsr-lab tables <folder> <old recording.jsonl>[+<its next part>] [at=600,3000] [scale=1]");
+    Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
+    Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
+    Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
+    Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
+    Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
