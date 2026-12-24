@@ -314,10 +314,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
                 case RaceEventKind.PenaltyGiven when mine: _standFor = news.Value > 0 ? news.Value : float.NaN; break;
                 case RaceEventKind.PitEntered when mine: _beforeStop = Order(news.SessionTime); break;
                 case RaceEventKind.CautionStarted: _beforeYellow = Order(news.SessionTime); break;
-                case RaceEventKind.PitExited when mine: Tell(ref _beforeStop); break;
                 case RaceEventKind.CautionEnded: Tell(ref _beforeYellow); break;
             }
         }
+        // The news that he has left the pits comes a second late: another topic would have taken the panel by then.
+        if (_beforeStop.Place > 0 && me >= 0 && !Race.Pits[me].InLane) Tell(ref _beforeStop);
 
         (int, int, double) Order(double at) => me < 0 || !Race.Session.IsRace ? default : (Frame.PlayerCar.ClassPosition, Race.Standings.Mine is { Rows: [var leader, ..] } && leader.Car != me ? leader.Car : -1, at);
 
@@ -341,7 +342,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var tyres = Race.Weather.Crossover;
-        if (tyres.Better == TyreKind.Unknown || tyres.Better == Race.Tyres.Kind(me) || !(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging))) return false;
+        // For some laps after a change nobody believes the game what the car is on; whoever has just taken these tyres knows better.
+        if (tyres.Better == TyreKind.Unknown || tyres.Better == Race.Tyres.Kind(me) || tyres.Better == TyreMark.KindOf(Frame.PlayerCar.Tyre) || !(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging))) return false;
         topic = topic with { Kind = NowKind.OtherTyres, Count = tyres.Cars, Value = MathF.Round(tyres.Gain, 1), Before = (float)tyres.Better, Trust = tyres.Trust };
         return true;
     }
