@@ -1,3 +1,4 @@
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -8,6 +9,7 @@ namespace Wsr.Core.Overlays;
 /// <summary>
 /// The panel for this minute. Top: the one topic that matters. Middle: what the engineer says, or a few words more about the
 /// topic. Bottom: how hard to drive and what comes next. A line without news is not there at all, the game stays visible.
+/// Half a sentence can mean the opposite: long ones go on in the lower line, which makes room for these seconds.
 /// </summary>
 public sealed class NowOverlay : Overlay
 {
@@ -47,39 +49,74 @@ public sealed class NowOverlay : Overlay
         if (context.Example && topic.Kind == NowKind.None) topic = Example(race);
         var top = new Box(0, 0, list.Width, TopHeight(style));
         var middle = new Box(0, top.Bottom, list.Width, style.RowHeight);
-        var bottom = middle.Offset(0, middle.Height);
-        var (hasTopic, notice, isQuiet) = (topic.Kind != NowKind.None, race.Now - context.Notice.Clock < NoticeFor, _goal.Kind == GoalKind.None && _next.LastLap <= 0);
-        var isWay = topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In;
         Span<char> buffer = stackalloc char[64];
-        scoped ReadOnlySpan<char> detail = "";
-        if (hasTopic)
+        scoped ReadOnlySpan<char> words = "";
+        var hasTop = true;
+        if (topic.Kind != NowKind.None)
         {
-            Ground(top);
-            detail = Topic(context, style, list, top, topic, buffer);
+            Ground(style, list, top);
+            words = Topic(context, style, list, top, topic, buffer);
         }
-        if (isWay || notice || _voice != Voice.Silent || _tap.Length > 0 || detail.Length > 0 || (hasTopic && !isQuiet)) Ground(middle);
-        if (!isQuiet)
+        else if (context.CheckUp is { } found && IsOnGrid(race))
         {
-            Ground(bottom);
-            Quiet(race, style, list, bottom);
+            Ground(style, list, top);
+            words = Grid(found, style, list, top);
         }
-        // On the way to the box only the metres count.
-        if (isWay)
+        else hasTop = false;
+
+        if (topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In)
         {
+            // Only the metres count now.
+            Ground(style, list, middle);
             WayToTheBox(race, style, list, middle, topic);
+            if (HasQuietLine) Quiet(race, style, list, middle.Offset(0, middle.Height), _next);
             return;
         }
-        var room = Tap(style, list, middle);
-        if (notice) list.Text(room, context.Notice.Text, style.Value, style.Theme.Key);
-        else if (_voice != Voice.Silent) Engineer(style, list, room);
-        else list.Text(room, detail, style.Value, style.Theme.Text);
-
-        // Only behind lines with something on them; between two of them there is no gap.
-        void Ground(Box line)
-        {
-            if (style.SeeThrough) list.Fill(line, style.Theme.Panel);
-        }
+        var hasNotice = race.Now - context.Notice.Clock < NoticeFor;
+        var voice = hasNotice ? Voice.Silent : _voice;
+        if (hasNotice) words = context.Notice.Text;
+        else if (voice != Voice.Silent) words = voice switch { Voice.Proposal => _card.Proposal, Voice.Sentence => _card.Text, Voice.Listening => "listening", Voice.Thinking => "thinking", _ => "" };
+        var ink = hasNotice || voice != Voice.Silent ? style.Theme.Key : style.Theme.Text;
+        Lower(race, style, list, middle, hasTop, voice, words, voice == Voice.Proposal ? style.ValueBold : style.Value, ink);
     }
+
+    /// <summary>
+    /// The middle and the bottom line. When the words need the whole width, the tap goes down to the place of what comes next. When
+    /// they need more they go on there, instead of the quiet line, and for the very longest there is no tap.
+    /// </summary>
+    private void Lower(RaceState race, OverlayStyle style, DisplayList list, Box middle, bool hasTop, Voice voice, ReadOnlySpan<char> words, SizedFont font, Rgba ink)
+    {
+        var (line, tap, needs) = (middle.Inset(2 * style.Unit, 0), TapWidth(style), voice == Voice.Proof ? ProofWidth(style) : Wide(font, words));
+        var (isLong, isTwo) = (needs > line.Width - tap, needs > line.Width);
+        if (!FitsInTwo(style.Label, words, line.Width, line.Width - tap)) tap = 0;
+        var bottom = middle.Offset(0, middle.Height);
+        // Between two lines with something on them there is no gap.
+        if (needs > 0 || tap > 0 || (hasTop && HasQuietLine)) Ground(style, list, middle);
+        if (isTwo || (isLong && !HasQuietLine)) Ground(style, list, bottom);
+        else if (HasQuietLine) Quiet(race, style, list, isLong ? bottom with { Width = bottom.Width - tap } : bottom, isLong ? default : _next);
+
+        var last = isLong ? line.Offset(0, middle.Height) : line;
+        if (tap > 0) Tap(style, list, last);
+        last = last with { Width = last.Width - tap };
+        if (!isLong) line = last;
+        if (voice is Voice.Listening or Voice.Thinking)
+        {
+            var size = style.Value.Size;
+            list.Shape(new Box(line.X, line.Y + ((line.Height - size) / 2), size, size), voice == Voice.Listening ? Shapes.Microphone : Shapes.Chat, ink);
+            line = Box.FromEdges(line.X + size + style.Unit, line.Y, line.Right, line.Bottom);
+        }
+        if (voice == Voice.Proof) Proof(style, list, line, last);
+        else Words(style, list, line, last, words, font, ink);
+    }
+
+    /// <summary>Only behind lines with something on them.</summary>
+    private static void Ground(OverlayStyle style, DisplayList list, Box line)
+    {
+        if (style.SeeThrough) list.Fill(line, style.Theme.Panel);
+    }
+
+    /// <summary>In the car, and the race has not begun.</summary>
+    private static bool IsOnGrid(RaceState race) => race.Session is { IsRace: true, Phase: < SessionPhase.Racing } && !(race.Frame.Player.Speed > 1);
 
     // ---- top line ----
 
@@ -89,7 +126,7 @@ public sealed class NowOverlay : Overlay
         var (race, theme) = (context.Race, style.Theme);
         Span<char> first = stackalloc char[32], second = stackalloc char[32], third = stackalloc char[24], fourth = stackalloc char[8], number = stackalloc char[16];
         var seconds = Format.Number(number, MathF.Abs(topic.Seconds));
-        var isAhead = topic.Seconds >= 0;
+        var (isAhead, isSure) = (topic.Seconds >= 0, topic.Trust == Trust.Measured);
         switch (topic.Kind)
         {
             case NowKind.Penalty: return Penalty(race, style, list, line, topic, detail);
@@ -98,7 +135,7 @@ public sealed class NowOverlay : Overlay
                 var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, MathF.Ceiling(style.Units.Volume(topic.Value)))} {style.Units.VolumeUnit}");
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", litres);
                 if (!float.IsNaN(topic.Before)) return Format.Line(detail, $"with {Format.Number(number, topic.Before)}% energy");
-                return race.Strategy.Plan is { Stops: [var stop, ..] } ? stop.Tyres == TyreMark.Unknown ? "keep these tyres" : "with new tyres" : "the tank does not last another lap";
+                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : stop.Tyres == TyreMark.Unknown ? "keep these tyres" : "with new tyres";
             case NowKind.FasterBehind or NowKind.SlowerAhead:
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);
@@ -117,7 +154,7 @@ public sealed class NowOverlay : Overlay
                 Sign(style, list, line, theme.PanelAlt, topic.Kind == NowKind.Fight ? theme.Key : theme.Label, isAhead ? Shapes.TriangleUp : Shapes.TriangleDown);
                 seconds = Format.Number(number, MathF.Abs(topic.Seconds), 1);
                 var rival = float.IsNaN(topic.Value) ? "RIVAL" : Format.Line(first, $"P{(int)topic.Value}");
-                Headline(style, list, line, rival, isAhead ? "ahead" : "behind", Format.Line(second, $"{seconds} s"), "", quiet: topic.Kind == NowKind.NotYourRace);
+                Headline(style, list, line, rival, isAhead ? "ahead" : "behind", Format.Line(second, $"{seconds} s"), "", isSure, quiet: topic.Kind == NowKind.NotYourRace);
                 if (topic.Kind == NowKind.NotYourRace) return Format.Line(detail, $"{LapsApart(third, (int)topic.Before)}, not your race");
                 return LongPlace(third, topic.Place) is { IsEmpty: false } where ? Format.Line(detail, $"you are quicker {where}") : "";
             case NowKind.Changed:
@@ -126,15 +163,28 @@ public sealed class NowOverlay : Overlay
             case NowKind.OtherTyres:
                 var wet = (TyreKind)(int)topic.Before == TyreKind.Wet;
                 Sign(style, list, line, theme.PanelAlt, wet ? theme.Wet : theme.Key, Shapes.Tyre);
-                var gain = Format.Number(number, topic.Value, 1);
-                Headline(style, list, line, wet ? "WET TYRES" : "DRY TYRES", "", topic.Trust == Trust.Measured ? Format.Line(second, $"{gain} s") : Format.Line(second, $"~{gain} s"), "");
-                return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
+                Headline(style, list, line, wet ? "WET TYRES" : "DRY TYRES", "", Format.Line(second, $"{Format.Number(number, topic.Value, 1)} s"), "", isSure);
+                return isSure ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
             case NowKind.StopWindow:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
                 Headline(style, list, line, "ANY LAP", "", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
                 return "for your stop, they all cost the same";
             default: return "";
         }
+    }
+
+    /// <summary>Before the start: all is well, or the first thing that is not and what to do about it.</summary>
+    private static ReadOnlySpan<char> Grid(CheckUp found, OverlayStyle style, DisplayList list, Box line)
+    {
+        var theme = style.Theme;
+        if (!found.Ready)
+        {
+            Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Warning, found.Findings[0].Title, "");
+            return found.Findings[0].Text;
+        }
+        Sign(style, list, line, theme.PanelAlt, theme.Gain, Shapes.Check);
+        Headline(style, list, line, "READY", "", "", "");
+        return "";
     }
 
     private static ReadOnlySpan<char> Penalty(RaceState race, OverlayStyle style, DisplayList list, Box line, in NowTopic topic, Span<char> detail)
@@ -170,14 +220,14 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> PitLane(RaceState race, OverlayStyle style, DisplayList list, Box line, in NowTopic topic, Span<char> detail)
     {
         var (theme, stop) = (style.Theme, race.Pits.Mine);
-        Span<char> one = stackalloc char[16], two = stackalloc char[16];
-        var metres = float.IsNaN(topic.Value) ? "" : Format.Line(one, $"{(int)topic.Value} m");
-        var seconds = float.IsNaN(topic.Value) ? "" : Format.Line(two, $"~{(int)topic.Value} s");
+        Span<char> buffer = stackalloc char[16];
+        var number = float.IsNaN(topic.Value) ? "" : Format.Line(buffer, $"{(stop.Step == StopStep.Optional ? "~" : "")}{(int)topic.Value} {(stop.Step is StopStep.In or StopStep.Out ? "m" : "s")}");
+        var isSure = topic.Trust == Trust.Measured;
         switch (stop.Step)
         {
             case StopStep.In:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
-                Headline(style, list, line, "BOX", "", metres, "");
+                Headline(style, list, line, "BOX", stop.ToBrake <= 0 ? "brake" : "", number, "", isSure, tint: theme.Caution);
                 return "";
             case StopStep.Misplaced:
                 var (word, how) = race.Frame.Player.StallStatus switch
@@ -189,17 +239,17 @@ public sealed class NowOverlay : Overlay
                 return how;
             case StopStep.Work:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Wrench);
-                Headline(style, list, line, race.Frame.Player.RepairSeconds > 0 ? "REPAIR" : "WORK", "", seconds, "");
+                Headline(style, list, line, race.Frame.Player.RepairSeconds > 0 ? "REPAIR" : "WORK", "", number, "", isSure);
                 return "";
             case StopStep.Optional:
-                Instruct(style, list, line, theme.FlagGreen, theme.Panel, Shapes.Play, "GO", seconds);
+                Instruct(style, list, line, theme.FlagGreen, theme.Panel, Shapes.Play, "GO", number);
                 return "or stay for the repair, it is optional";
             case StopStep.Go:
                 Instruct(style, list, line, theme.FlagGreen, theme.Panel, Shapes.Play, "GO", "");
                 return stop.Enough ? "enough fuel for the flag" : "";
             default:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
-                Headline(style, list, line, "EXIT", "", metres, "");
+                Headline(style, list, line, "EXIT", "", number, "", isSure);
                 var limit = MathF.Round(style.Units.Speed(race.Info.Track.PitSpeedLimit));
                 return limit > 0 ? Format.Line(detail, $"{(int)limit} {style.Units.SpeedUnit} up to the line") : "";
         }
@@ -228,24 +278,30 @@ public sealed class NowOverlay : Overlay
         list.Shape(SignPlace(style, line), shape, ink);
     }
 
-    /// <summary>The large word with a small one behind it, the number at the right edge and the place it is about before that.</summary>
+    /// <summary>The large word with a small one behind it, the number at the right edge and the place it is about before that. In front of a number that is not sure stands a quiet "~".</summary>
     private static void Headline(OverlayStyle style, DisplayList list, Box line, scoped ReadOnlySpan<char> word, scoped ReadOnlySpan<char> small, scoped ReadOnlySpan<char> number,
-        scoped ReadOnlySpan<char> place, bool quiet = false)
+        scoped ReadOnlySpan<char> place, bool isSure = true, bool quiet = false, Rgba? tint = null)
     {
         var theme = style.Theme;
         var ink = quiet ? theme.Text : theme.Key;
         var right = line.Right - (2 * style.Unit);
-        // Always the same room, so that nothing moves when a second digit goes.
-        var width = Math.Max(Wide(style.Hero, number), Wide(style.Hero, "10 s"));
+        var width = Wide(style.Hero, number);
         list.Text(Box.FromEdges(right - width, line.Y, right, line.Bottom), number, style.Hero, ink, TextAlign.Right);
-        right -= width + (3 * style.Unit);
+        if (!isSure && !number.IsEmpty)
+        {
+            var about = Wide(style.Key, "~") + (style.Unit / 2);
+            list.Text(new Box(right - width - about, line.Y, about, line.Height), "~", style.Key, theme.Label);
+            width += about;
+        }
+        // Always the same room, so that nothing moves when a second digit goes.
+        right -= Math.Max(width, Wide(style.Hero, "10 s")) + (3 * style.Unit);
         width = place.IsEmpty ? 0 : Wide(style.Key, place);
         // Small letters stand on the same ground as the large ones.
         list.Text(Lowered(style, Box.FromEdges(right - width, line.Y, right, line.Bottom), style.Key), place, style.Key, theme.Text, TextAlign.Right);
         right -= width + (2 * style.Unit);
         var left = TextLeft(style, line);
         left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink, TextAlign.Left) + (2 * style.Unit);
-        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, theme.Label);
+        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
@@ -319,52 +375,67 @@ public sealed class NowOverlay : Overlay
         }
     }
 
-    /// <summary>At the right: what a short press of the talk button does. Gives back the room that is left.</summary>
-    private Box Tap(OverlayStyle style, DisplayList list, Box line)
+    /// <summary>In one row or two. What is too long even for that is written smaller.</summary>
+    private static void Words(OverlayStyle style, DisplayList list, Box first, Box second, ReadOnlySpan<char> words, SizedFont font, Rgba ink)
     {
-        var room = Box.FromEdges(line.X + (2 * style.Unit), line.Y, line.Right - (2 * style.Unit), line.Bottom);
-        if (_tap.Length == 0) return room;
-        var theme = style.Theme;
-        var (key, text) = (Wide(style.Label, "TAP") + (2 * style.Unit), Wide(style.Label, _tap));
-        list.Text(room, _tap, style.Label, theme.Text, TextAlign.Right);
-        var plate = new Box(room.Right - text - style.Unit - key, line.Y + ((line.Height - style.HeaderHeight) / 2), key, style.HeaderHeight);
-        list.Stroke(plate, theme.Label, 1, style.Unit * 0.6f);
-        list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
-        return Box.FromEdges(room.X, room.Y, plate.X - (2 * style.Unit), room.Bottom);
+        if (!FitsInTwo(font, words, first.Width, second.Width)) font = style.Label;
+        Span<int> ends = stackalloc int[2];
+        font.Rows(words, first.Width, ends);
+        list.Text(first, words[..ends[0]].TrimEnd(), font, ink);
+        list.Text(second, words[ends[0]..], font, ink);
     }
 
-    private void Engineer(OverlayStyle style, DisplayList list, Box room)
+    private static bool FitsInTwo(SizedFont font, ReadOnlySpan<char> words, int first, int second)
     {
-        var theme = style.Theme;
-        if (_voice is Voice.Listening or Voice.Thinking)
-        {
-            var size = style.Value.Size;
-            list.Shape(new Box(room.X, room.Y + ((room.Height - size) / 2), size, size), _voice == Voice.Listening ? Shapes.Microphone : Shapes.Chat, theme.Key);
-            list.Text(Box.FromEdges(room.X + size + style.Unit, room.Y, room.Right, room.Bottom), _voice == Voice.Listening ? "listening" : "thinking", style.Value, theme.Text);
-            return;
-        }
-        if (_voice != Voice.Proof)
-        {
-            list.Text(room, _voice == Voice.Proposal ? _card.Proposal : _card.Text, _voice == Voice.Proposal ? style.ValueBold : style.Value, theme.Key);
-            return;
-        }
-        // An old value says its age in brackets at the end and is grey, like old values everywhere.
-        for (var i = 0; i < _card.Proof.Count && room.Width > 0; i++)
+        Span<int> ends = stackalloc int[2];
+        return font.Rows(words, first, ends) < 2 || font.Measure(words[ends[0]..]) <= second;
+    }
+
+    private int ProofWidth(OverlayStyle style)
+    {
+        var width = 0;
+        for (var i = 0; i < _card.Proof.Count; i++) width += Wide(style.Value, _card.Proof[i]) + (4 * style.Unit);
+        return width - (4 * style.Unit);
+    }
+
+    /// <summary>What the last sentence rests on. An old value says its age in brackets at the end and is grey, like old values everywhere.</summary>
+    private void Proof(OverlayStyle style, DisplayList list, Box line, Box last)
+    {
+        var x = line.X;
+        for (var i = 0; i < _card.Proof.Count; i++)
         {
             var fact = _card.Proof[i];
-            list.Text(room, fact, style.Value, fact.EndsWith(')') ? theme.Off : theme.Key);
-            room = Box.FromEdges(room.X + Wide(style.Value, fact) + (4 * style.Unit), room.Y, room.Right, room.Bottom);
+            var width = Wide(style.Value, fact);
+            if (x > line.X && x + width > line.Right) (line, x) = (last, last.X);
+            list.Text(Box.FromEdges(x, line.Y, line.Right, line.Bottom), fact, style.Value, fact.EndsWith(')') ? style.Theme.Off : style.Theme.Key);
+            x += width + (4 * style.Unit);
         }
+    }
+
+    private int TapWidth(OverlayStyle style) => _tap.Length == 0 ? 0 : Wide(style.Label, "TAP") + Wide(style.Label, _tap) + (5 * style.Unit);
+
+    /// <summary>At the end of the line: what a short press of the talk button does.</summary>
+    private void Tap(OverlayStyle style, DisplayList list, Box line)
+    {
+        var theme = style.Theme;
+        var (key, text) = (Wide(style.Label, "TAP") + (2 * style.Unit), Wide(style.Label, _tap));
+        list.Text(line, _tap, style.Label, theme.Text, TextAlign.Right);
+        var plate = new Box(line.Right - text - style.Unit - key, line.Y + ((line.Height - style.HeaderHeight) / 2), key, style.HeaderHeight);
+        list.Stroke(plate, theme.Label, 1, style.Unit * 0.6f);
+        list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
     }
 
     // ---- bottom line ----
 
-    private void Quiet(RaceState race, OverlayStyle style, DisplayList list, Box line)
+    private bool HasQuietLine => _goal.Kind != GoalKind.None || _next.LastLap > 0;
+
+    private void Quiet(RaceState race, OverlayStyle style, DisplayList list, Box line, in NextMark mark)
     {
+        Ground(style, list, line with { Width = list.Width });
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[48];
         var room = line.Inset(2 * style.Unit, 0);
-        var next = Next(buffer, race, _next);
+        var next = Next(buffer, race, mark);
         list.Text(room, next, style.Label, theme.Label, TextAlign.Right);
         if (_goal.Kind == GoalKind.None) return;
         var word = _goal.Kind switch { GoalKind.Push => "PUSH", GoalKind.Save => "SAVE", _ => "HOLD" };

@@ -143,20 +143,65 @@ public sealed class CockpitStopTests
     [Theory]
     [InlineData("IMSA", 20)]    // four tyres need longer than 40 of 100 litres
     [InlineData("", 36)]        // one after the other
-    public void What_is_left_to_do_follows_the_rules_of_the_series(string series, double seconds)
+    [InlineData("NEC", 48)]     // both at once, but a full tank takes two minutes
+    [InlineData("DTM", 16)]     // tyres in seven seconds
+    public void What_is_left_to_do_follows_the_rules_of_the_series(string series, double seconds) => Assert.Equal(seconds, WorkBegun(new Crew(series)).WorkLeft, 0.1);
+
+    /// <summary>He has come in and the crew has just begun.</summary>
+    private static OwnStop WorkBegun(Crew crew)
     {
-        var crew = new Crew(series);
         crew.Stage.RunTo(1.5);
         crew.DriveIn();
         crew.Stand(0.3);
         Assert.Equal(StopStep.Work, crew.Now.Step);
-        Assert.Equal(seconds, crew.Now.WorkLeft, 0.1);
-        // Ten seconds later the fuel has run in for eight of them and the crew is at the second pair of tyres.
+        return crew.Now;
+    }
+
+    /// <summary>Some cars are filled more slowly than others, and a league can choose the time: what the tank shows is always right.</summary>
+    [Fact]
+    public void How_fast_the_fuel_runs_in_is_seen_on_the_tank()
+    {
+        var crew = new Crew { Wishes = PitService.Fuel };
+        Assert.Equal(16, WorkBegun(crew).WorkLeft, 0.1);
+        // 40 litres at 1.25 a second.
+        for (var i = 0; i < 40; i++)
+        {
+            crew.Fuel += 0.125f;
+            crew.Stand(0.1);
+        }
+        Assert.Equal(28, crew.Now.WorkLeft, 0.5);
+        for (var i = 0; i < 280; i++)
+        {
+            crew.Fuel += 0.125f;
+            crew.Stand(0.1);
+        }
+        (crew.Wishes, crew.Status) = (PitService.None, PitStallStatus.Complete);
+        crew.Stand(1);
+        crew.DriveOut();
+        // The next time he knows it from the start.
+        (crew.Wishes, crew.Status, crew.Fuel) = (PitService.Fuel, PitStallStatus.None, 30);
+        crew.Stage.Run(20);
+        crew.DriveIn();
+        crew.Stand(0.3);
+        Assert.Equal(32, crew.Now.WorkLeft, 0.5);
+    }
+
+    [Theory]
+    [InlineData("IMSA", 11.8)]
+    [InlineData("", 19.8)]
+    public void What_is_done_is_not_counted_again(string series, double seconds)
+    {
+        var crew = new Crew(series);
+        WorkBegun(crew);
+        // Eight seconds later the fuel has run in all the time and the crew is at the first pair of tyres.
         crew.Wishes &= ~(PitService.LeftFront | PitService.RightFront);
-        crew.Stand(8);
-        crew.Fuel += 20;
+        for (var i = 0; i < 80; i++)
+        {
+            crew.Fuel += 0.25f;
+            crew.Stand(0.1);
+        }
         crew.Stand(0.2);
-        Assert.Equal(series == "IMSA" ? 11.8 : 19.8, crew.Now.WorkLeft, 0.3);
+        Assert.Equal(seconds, crew.Now.WorkLeft, 0.3);
     }
 
     [Fact]
@@ -283,8 +328,9 @@ public sealed class CockpitStopTests
         crew.Stage.Cockpit = player => (player.Speed, player.InPitStall) = (30, false);
         crew.Stage.RunTo(1.5);
         crew.DriveIn();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Garbage.AssertNone(() => Garbage.Of(() =>
+        {
+            for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
+        }));
     }
 }
