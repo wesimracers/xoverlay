@@ -9,52 +9,40 @@ namespace Wsr.App.Host;
 
 /// <summary>
 /// Settings, laps and races alone or together with other Windows users of this PC. What is shared lies in one folder under
-/// ProgramData. Its permissions name exactly the people who may use it, so they are the list of them too. Every user may make
+/// ProgramData. Its permissions name exactly the people who share it, so they are the list of them too. Every user may make
 /// such a folder: no administrator is needed. The change itself happens at the next start, see <see cref="Folders"/>.
 /// </summary>
-internal sealed class DataHome : IDataHome
+/// <param name="logins">Keys that may go along.</param>
+internal sealed class DataHome(AppHost app, SharedLogins logins) : IDataHome
 {
     /// <summary>One for the whole PC.</summary>
-    public static readonly string Shared = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "wesimracers");
-    /// <summary>Id of this Windows user.</summary>
-    public static readonly string Me = WindowsIdentity.GetCurrent().User!.Value;
+    public static readonly string Shared = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "wesimracers", "shared");
     private const string Windows = "S-1-5-18", Administrators = "S-1-5-32-544";
-    private const string TheOthers = "The others switch it on too, each in his own Windows account: at the first start of wesimracers, or here on the page General.";
-    private readonly AppHost _app;
-    private readonly SharedLogins _logins;
+    private static readonly string Me = WindowsIdentity.GetCurrent().User!.Value;
+    private readonly string _own = app.Folders.Own;
+    private Sharing? _now;
 
-    /// <param name="logins">Keys that may go along.</param>
-    public DataHome(AppHost app, SharedLogins logins)
-    {
-        (_app, _logins) = (app, logins);
-        Look();
-    }
+    public IReadOnlyList<WindowsUser> OtherUsers => field ??= Program.IsPortable || Program.IsTest ? [] : [.. FindUsers().Where(user => user.Id != Me)];
 
-    public IReadOnlyList<WindowsUser> OtherUsers => field ??= Program.StaysInItsFolder ? [] : [.. FindUsers().Where(user => user.Id != Me)];
-
-    public IReadOnlyList<WindowsUser> SharedBy => Program.StaysInItsFolder || _app.Folders.Data == Shared || People(Shared) is null ? [] : OthersWhoUseIt();
-
-    public Sharing Now { get; private set; } = Sharing.Nobody;
+    public IReadOnlyList<WindowsUser> SharedBy => Program.IsPortable || Program.IsTest || app.Folders.Data == Shared ? [] : Others(People(Shared) ?? []);
 
     public bool WaitsForStart { get; private set; }
 
-    public string Code => WantsCode ? "" : _logins.Code ?? "";
+    public Sharing Now => _now ??= Look();
 
-    public bool WantsCode => Now.With.Count > 0 && _logins.Found && (_logins.Code is null || _logins.Problem.Length > 0);
+    public string Code => logins.Code ?? "";
+
+    public bool WantsCode => logins.Code is null && Now.With.Count > 0 && logins.Found;
 
     public bool Enter(string code)
     {
-        var fits = _logins.Join(code);
-        Look();
-        return fits;
+        _now = null;
+        return logins.Join(code);
     }
 
-    private void Look()
-    {
-        var shares = !Program.StaysInItsFolder && DataPlace.Load(_app.Folders.Own).Shares;
-        Now = shares ? new Sharing([.. (People(Shared) ?? []).Where(id => id != Me)], _logins.Code is not null) : Sharing.Nobody;
-        WaitsForStart = (shares ? Shared : _app.Folders.Own) != _app.Folders.Data;
-    }
+    private Sharing Look() => DataPlace.Load(_own) is { SharedFolder.Length: > 0, Leaving: false } place
+        ? new Sharing([.. (People(place.SharedFolder) ?? []).Where(id => id != Me)], logins.Code is not null)
+        : Sharing.Nobody;
 
     public string Change(Sharing wish)
     {
@@ -69,55 +57,67 @@ internal sealed class DataHome : IDataHome
         }
         finally
         {
-            Look();
+            _now = null;
         }
     }
 
     private string Part()
     {
-        _logins.Leave();
-        Wish(shares: false);
-        if (_app.Folders.Data == Shared) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
-        // He has changed his mind before he ever used it.
-        Folders.Leave(Shared, Me);
-        return "";
+        var place = DataPlace.Load(_own);
+        if (place.SharedFolder.Length == 0) return "";
+        logins.Leave();
+        // Shut out by somebody else, there is nothing left to bring home.
+        if (People(place.SharedFolder) is null) place.SharedFolder = "";
+        else place.Leaving = true;
+        place.Save(_own);
+        WaitsForStart = app.Folders.Data != _own;
+        return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
     }
 
     private string Join(Sharing wish)
     {
+        var place = DataPlace.Load(_own);
+        var shares = place is { SharedFolder.Length: > 0, Leaving: false };
         var there = Directory.Exists(Shared) ? People(Shared) : [];
         if (there is null) return "Others on this PC share a setup already, and it is closed to you. One of them can switch your name on at this place in his wesimracers.";
-        var shares = DataPlace.Load(_app.Folders.Own).Shares;
+        if (!shares && there is [var last] && last == Me)
+        {
+            // Left over from an earlier time. It must not take the place of what he has now, but he may still want it.
+            Directory.Move(Shared, $"{Shared} until {DateTime.Now:yyyy-MM-dd HH-mm}");
+            there = [];
+        }
+        var added = wish.With.Except(there).Any();
         // Whoever joins does not decide about those who are there already.
-        List<string> invited = [Me, .. wish.With, .. shares ? [] : there];
-        Allow(Shared, invited);
-        Folders.KeepOnly(Shared, invited);
-        Wish(shares: true);
-        if (wish.Logins != Now.Logins) return ShareLogins(wish.Logins);
-        if (shares || _app.Folders.Data == Shared) return wish.With.Except(there).Any() ? $"Done. {TheOthers}" : "";
-        if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your setup. {TheOthers}";
+        Allow(Shared, [Me, .. wish.With, .. shares ? [] : there]);
+        (place.SharedFolder, place.Leaving) = (Shared, false);
+        place.Save(_own);
+        WaitsForStart = app.Folders.Data != Shared;
+        if (wish.Logins != (logins.Code is not null)) return ShareLogins(wish.Logins);
+        if (shares) return added ? "Done. They start wesimracers in their own Windows account and choose \"Shared\"." : "";
+        if (!File.Exists(Path.Combine(Shared, "settings.json"))) return "From the next start of wesimracers on you share your setup. The others start wesimracers in their own Windows account and choose \"Shared\".";
         // The questions of the first start have been answered by somebody else.
-        if (_app.FirstStart) _app.Do(new AppCommand(CommandKind.StartAgain));
-        return $"From the next start of wesimracers on you use the setup of {Format.List([.. others.Select(user => user.Name)])}. Yours is kept.";
+        if (app.FirstStart) app.Do(new AppCommand(CommandKind.StartAgain));
+        return $"From the next start of wesimracers on you use the setup of {string.Join(" and ", Others(there).Select(user => user.Name))}. Yours is kept.";
     }
 
-    private void Wish(bool shares)
-    {
-        var place = DataPlace.Load(_app.Folders.Own);
-        place.Shares = shares;
-        place.Save(_app.Folders.Own);
-    }
+    private static List<WindowsUser> Others(IEnumerable<string> people) => [.. people.Where(id => id != Me).Select(id => new WindowsUser(id, NameOf(id) ?? "")).Where(user => user.Name.Length > 0)];
 
     private string ShareLogins(bool on)
     {
-        if (on) return $"The others type in this code once, at this place in their own wesimracers: {_logins.Start()}";
-        _logins.Leave();
-        return "Your keys are your own again.";
+        if (on) return $"The others type in this code once, at this place in their own wesimracers: {logins.Start()}";
+        logins.Leave();
+        return "Your sign-ins and keys are your own again.";
+    }
+
+    /// <summary>After everything has been brought home, or when the program is removed. The last one takes the folder with him.</summary>
+    public static void Leave(string shared)
+    {
+        if (People(shared) is not { } people) return;
+        if (people.Count == 1) Directory.Delete(shared, recursive: true);
+        else Allow(shared, people.Where(id => id != Me));
     }
 
     // ---- people ----
-
-    private static List<WindowsUser> OthersWhoUseIt() => [.. Folders.UsersOf(Shared).Where(id => id != Me).Select(id => new WindowsUser(id, NameOf(id) ?? "")).Where(user => user.Name.Length > 0)];
 
     /// <summary>Everybody who has a folder of his own on this PC. Windows' helper accounts have low numbers or no name.</summary>
     internal static List<WindowsUser> FindUsers()
@@ -145,19 +145,15 @@ internal sealed class DataHome : IDataHome
     private static bool IsPerson(string id) =>
         id.StartsWith("S-1-12-1-", StringComparison.Ordinal) || (id.StartsWith("S-1-5-21-", StringComparison.Ordinal) && int.TryParse(id[(id.LastIndexOf('-') + 1)..], out var number) && number >= 1000);
 
-    /// <summary>
-    /// Ids of the people who may use the folder. Null when this user is not one of them, when it does not exist, and when a
-    /// stranger has made it: everybody can put a folder there, and its owner could let himself in at any time.
-    /// </summary>
+    /// <summary>Ids of the people who may use the folder. Null when this user is not one of them, or when it does not exist.</summary>
     internal static List<string>? People(string folder)
     {
         try
         {
-            var directory = new DirectoryInfo(folder);
-            var rights = directory.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner);
-            List<string> people = [.. rights.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value).Where(id => id is not (Windows or Administrators))];
-            var owner = rights.GetOwner(typeof(SecurityIdentifier))?.Value ?? "";
-            return people.Contains(Me) && (people.Contains(owner) || owner is Windows or Administrators) && directory.LinkTarget is null ? people : null;
+            var people = new List<string>();
+            foreach (FileSystemAccessRule rule in new DirectoryInfo(folder).GetAccessControl(AccessControlSections.Access).GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                if (rule.IdentityReference.Value is not (Windows or Administrators) and var id) people.Add(id);
+            return people.Contains(Me) ? people : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -171,24 +167,15 @@ internal sealed class DataHome : IDataHome
         const InheritanceFlags everythingInside = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
         var rules = new DirectorySecurity();
         rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        rules.SetOwner(new SecurityIdentifier(Me));
         foreach (var id in people.Append(Windows).Append(Administrators).Distinct())
             rules.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(id), FileSystemRights.FullControl, everythingInside, PropagationFlags.None, AccessControlType.Allow));
         var directory = new DirectoryInfo(folder);
-        if (!directory.Exists)
+        if (directory.Exists)
         {
-            directory.Create(rules);
+            directory.SetAccessControl(rules);
             return;
         }
-        directory.SetAccessControl(rules);
-        // Files that were exchanged and folders that somebody else has made keep the old list. They would stay open to whoever has to go.
-        foreach (var inside in directory.EnumerateDirectories("*", SearchOption.AllDirectories)) inside.SetAccessControl(AsAbove(new DirectorySecurity()));
-        foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories)) file.SetAccessControl(AsAbove(new FileSecurity()));
-
-        static T AsAbove<T>(T rights) where T : FileSystemSecurity
-        {
-            rights.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-            return rights;
-        }
+        directory.Parent!.Create();
+        directory.Create(rules);
     }
 }

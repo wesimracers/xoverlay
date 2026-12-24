@@ -12,6 +12,21 @@ public sealed class EdgesWebTests : WebContract
     protected override IWeb Make(TimeSpan livePatience) => new WinHttpWeb { LivePatience = livePatience };
 
     [Fact]
+    public async Task Who_refuses_a_live_connection_is_heard_out()
+    {
+        const string reason = """{"error":{"code":"insufficient_quota"}}""";
+        using var server = new TestServer(visitor => visitor.WriteAsync($"HTTP/1.1 429 Too Many Requests\r\nContent-Length: {reason.Length}\r\nConnection: close\r\n\r\n{reason}"));
+        var refused = await Assert.ThrowsAsync<WebFault>(() => Web.ConnectAsync(server.Address("ws"), [], Limit));
+        Assert.Equal((429, reason), (refused.Status, refused.Answer));
+        using var silent = new TestServer(async visitor =>
+        {
+            await visitor.WriteAsync("HTTP/1.1 503 Busy\r\nContent-Length: 50\r\n\r\n");
+            await visitor.UntilGoneAsync();
+        });
+        Assert.Equal((503, ""), await Assert.ThrowsAsync<WebFault>(() => Web.ConnectAsync(silent.Address("ws"), [], Limit)) is var other ? (other.Status, other.Answer) : default);
+    }
+
+    [Fact]
     public async Task Two_hundred_calls_of_every_kind_leave_nothing_behind()
     {
         using var server = new TestServer(async visitor =>

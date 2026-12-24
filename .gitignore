@@ -11,6 +11,7 @@ TestResults/
 *.jsonl
 *.ibt
 *.sto
+*.wsr
 .env
 .env.*
 secrets*
