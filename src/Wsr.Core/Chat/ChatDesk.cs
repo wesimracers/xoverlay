@@ -26,6 +26,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     private readonly Task _worker;
     private readonly ChatFeed _feed = new(new ChatText([], "en"));
     private AppSettings _settings = new();
+    /// <summary>What the cleaning was last set up with.</summary>
     private string _rules = "";
     private volatile ChatView _view = ChatView.Empty;
 

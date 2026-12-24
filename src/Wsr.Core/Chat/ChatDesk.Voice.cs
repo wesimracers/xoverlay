@@ -28,7 +28,7 @@ public sealed partial class ChatDesk
     /// <summary>0 = not silent.</summary>
     private double _silentUntil;
 
-    // Shared with the race thread, one number each. The first two say when it was the last time.
+    // Shared with the race thread, one number each: when the last frame came, when he last braked or turned, seconds he can listen, seconds the race still lasts.
     private double _frameAt = double.NegativeInfinity, _busyAt = double.NegativeInfinity, _timeToListen, _raceLeft = double.NaN;
     /// <summary>How many quiet seconds a waiting message needs, NaN when none waits.</summary>
     private double _wantsSeconds = double.NaN;

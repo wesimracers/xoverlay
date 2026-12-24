@@ -108,7 +108,8 @@ public sealed partial class ChatDesk
                 link.Tell(Health.Attention, "YouTube needs a key of your own Google project first.");
                 return;
             }
-            var project = _google?.Client ?? key;
+            // The page has him sign in through the project that his key belongs to.
+            var project = key.Length > 0 ? key : _google!.Client;
             if (_budget?.IsFor(project) != true) _budget = new YouTubeBudget(Path.Combine(_world.Folder, "youtube-count.json"), project, _world.Time);
             link.Run(new YouTubeChat(_world.Web, _google, key, chat.YouTubeChannel.Trim(), _budget, () => Driving(Now) ? Volatile.Read(ref _raceLeft) : double.NaN, link, _world.Time));
         });

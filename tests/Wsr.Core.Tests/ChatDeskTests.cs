@@ -897,6 +897,27 @@ public sealed class ChatDeskTests : IDisposable
     }
 
     [Fact]
+    public async Task Signing_in_does_not_make_the_used_units_of_the_same_project_forgotten()
+    {
+        const string api = "https://youtube.googleapis.com/youtube/v3/";
+        _settings.Chat.Twitch = false;
+        _settings.Chat.YouTube = true;
+        _settings.Chat.YouTubeChannel = "https://youtu.be/abcdefghijk";
+        _secrets.Write("youtube-key", "key");
+        Stream();
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);
+        Assert.Equal(6, View.YouTubeUsed);
+        _web.On(api + "channels?part=id,snippet&mine=true", 200, """{"items":[{"id":"UCme"}]}""");
+        Stream();
+        _desk.Keep("youtube", """{"access":"a","renew":"r","client":"c","clientSecret":"s","rights":""}""");
+        await _time.Until(() => View.Everyone.Count == 1, step: 0.2);
+        Assert.Equal(13, View.YouTubeUsed);
+
+        void Stream() => _web.On(api + "videos?", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(api + "liveChat/messages/stream", 200, "[]");
+    }
+
+    [Fact]
     public async Task A_new_key_for_one_service_leaves_the_login_of_another_alone()
     {
         var line = await Connect();
