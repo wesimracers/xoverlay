@@ -60,8 +60,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     public nint Handle { get; private set; }
     public double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     public static MainWindow? Current => _open;
-    /// <summary>The driver looks at it now.</summary>
-    public static bool IsInFront => _open is { } window && User32.GetForegroundWindow() == window.Handle;
 
     public static void Open(Shell shell, IAppModel app, nint icon)
     {

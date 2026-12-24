@@ -77,10 +77,13 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
 
     private ResourcePlan Other => Kind == ResourceKind.Fuel ? Race.Energy : Race.Fuel;
 
+    /// <summary>-1 in the pits, and when nobody knows.</summary>
+    private int StopsIfOut => Race.Pits[_me] is { Complete: true, InLane: false, Visiting: false } pits ? pits.Count : -1;
+
     public override void Reset()
     {
         (_earlier, _key) = (new UseNote(), null);
-        (_settings, _me, _seen, _stops, _level, _thirsty, _total) = (null, -1, 0, 0, float.NaN, float.NaN, default);
+        (_settings, _me, _seen, _stops, _level, _thirsty, _total) = (null, -1, 0, -1, float.NaN, float.NaN, default);
         _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
         Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
         LapsKnown = 0;
@@ -131,9 +134,9 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 || Race.Session is { IsRace: true, Racing: true, SawStart: false } ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
             // Perhaps it was filled while nobody looked: then nobody knows what was burnt.
-            if (Race.Session.Away > 0 && !(_level >= Level && Race.Pits[_me] is { Complete: true, InLane: false } pits && pits.Count == _stops)) Used = float.NaN;
+            if (Race.Session.Away > 0 && !(_level >= Level && _stops >= 0 && _stops == StopsIfOut)) Used = float.NaN;
         }
-        _stops = Race.Pits[_me].Count;
+        _stops = StopsIfOut;
         // In the garage the driver changes the filling himself. Out on the track it may be a teammate who burns it.
         _level = Frame.Player.Driving || !Race.Pits[_me].InLane ? Level : float.NaN;
         Learn(Race.Laps[_me].All, Race.Settings);

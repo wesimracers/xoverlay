@@ -96,7 +96,7 @@ hedge = cerca de | uns | umas | acho | acho que | eu acho | creio | penso | prov
   | pelas minhas contas | calculo | estimo | quase | chance~ | possivelmente | imagino | hipotese~ | perto da | cerca da | por volta da
 aged = atras | ha | faz | ultima leitura | ultima medicao | medido | medida | medidos | ultima parada | ultima paragem | na parada | na paragem | da ultima vez | leitura antiga | dado antigo
 
-i-am = voce | tu | nos | gente | estas | tens | vais | es | perdes | ganhas | chegas | abres | ficas | podes | consegues | recuperas | tiras | aproximas | estamos | temos | vamos | recortas | alcancas | apanhas | sais | segues | andas | foges | tiraste | perdeste | ganhaste | abriste | chegaste
+i-am = travas | travaste | freias | aceleras | aceleraste | voce | tu | nos | gente | estas | tens | vais | es | perdes | ganhas | chegas | abres | ficas | podes | consegues | recuperas | tiras | aproximas | estamos | temos | vamos | recortas | alcancas | apanhas | sais | segues | andas | foges | tiraste | perdeste | ganhaste | abriste | chegaste
 my-verb = chegas | alcancas | apanhas | recortas | foges | aproximas | afastas | tiras | ganhas | perdes | abres | cedes | recuperas | tiraste | ganhaste | perdeste | abriste | chegaste | recuperaste
 you-object = te | voce | ti | contigo | nos | me
 him-object = lo | lhe | nele | dele | ele | o $ | @
@@ -105,6 +105,11 @@ me = voce | encontraste | perdeste | ganhaste | subiste | caiste | saiste | seu 
 he = ele | dele | nele
 # Verbs that show, without a name or "you" beside them, that another car does it.
 his-verb = esta | vem | perde | ganha | tira | abre | foge | anda
+the-target = referencia | alvo
+whole-lap = em cada lugar | em todo o lado | em todo lugar | em todos os lugares | em toda parte | em toda a parte | em toda a volta | na volta toda | na volta inteira | na volta | pela volta toda | por toda a volta | ao longo da volta | em todas as curvas | espalhad~ | no geral | em geral
+than = que | contra | comparado
+on-brake = =frear | =travar | freada | travagem | freio | travao
+on-throttle = =acelerar | acelerador | gas | pe no fundo | pe embaixo
 him = ele | dele | nele | eles | o cara | esse carro | aquele carro | esse ai | da frente | o da frente | carro da frente | o carro da frente | carro a frente | o de tras | de tras | carro de tras | o carro de tras | carro atras | quem vem atras | quem esta na frente
   | quem esta atras | quem vai na frente | rival~ | o proximo | proximo | o seguinte | seguinte | proximo carro | lider | o primeiro | carros da frente | carros de tras | adversario~ | concorrente~
 feminine-place = curva | reta | chicane | descida | subida | juncao | ferradura | parabolica | ponte | entrada | saida | freada | travagem | rampa | varzea | parabolika | variante | source
@@ -176,8 +181,8 @@ net = contando todas as para~ | contando as para~ | com todas as para~ | virtual
   | quando todos tiverem parado | posicao real | em termos reais | com as paradas | com as paragens
 after-stop = parar agora | #stops agora | te deixa em | deixa te em | =voltar em | entrando agora | cairia para | cairias para | cai para | cais para | caindo para | =voltar para a pista | voltar | sair em | sai em | sais em | sairia~ | sai # atras | sais # atras | sai # a frente | sais # a frente | sai dos boxes | saindo em | =voltar a pista | voce volta | voce voltaria | =regressar | =retornar | se * parar | se * entro | se * paro | se * parares | se * entrar | se * entrares
   | se pararmos | parando agora | depois da parada | depois da paragem | se parasse | se for agora | saio | volto | ficaria | ficarias | ficava | voce sai
-gained = =ganhar | =recuperar | mais #places | subiste | subiu #places | subiu para #place | sobe para #place | sobe #places
-lost = perco | =deixar # | =deixar la # | =perder | para achar | para encontrar | por achar | caiu #places | caiu para #place | custa~ | custou | atras do seu melhor | acima do seu melhor | acima da sua melhor | pior que | caiste | acima da tua melhor
+gained = =ganhar | a frente da referencia | na frente da referencia | a frente do alvo | =recuperar | mais #places | subiste | subiu #places | subiu para #place | sobe para #place | sobe #places
+lost = #sec da referencia | atras da referencia | #sec do alvo | atras do alvo | perco | =deixar # | =deixar la # | =perder | para achar | para encontrar | por achar | caiu #places | caiu para #place | custa~ | custou | atras do seu melhor | acima do seu melhor | acima da sua melhor | pior que | caiste | acima da tua melhor
   | do teu melhor | da sua melhor | da tua melhor | mais lent~ que a | mais lent~ que sua | mais lent~ que o seu | mais lent~ do que a | mais lent~ do que o teu
 cost = custa~ | custo | =perder | leva | gasta | demora
 change = =chegar | ficando para tras | melhorou | piorou | =abrir | =fugir | foge | =ganhar | =perder | =tirar | =aproximar | =diminuir | =aumentar | =crescer | caindo | subindo | =recortar | =descontar | =recuperar | =afastar | tendencia | encurta~
@@ -216,7 +221,7 @@ no-claim = jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde
 gaining = =tirar | tem te ganho | =ganhar | =recuperar
 losing = =perder | =deixar # | =ceder
 faster-now = #rate * sobre voce | #rate * sobre ti | #rate * sobre @ | mais rapido | mais rapidos | mais rapida | mais rapidas | tem mais ritmo | melhor ritmo | mais veloz | ritmo melhor | mais ritmo | mais carro | mais andamento | mais velocidade | melhor que voce | melhor do que voce | melhor do que tu | melhor que tu | melhor que @ | melhor do que @ | vantagem no ritmo | vantagem de ritmo | melhor no ritmo | esta melhor
-slower-now = mais lento | mais lentos | mais lenta | mais lentas | menos ritmo | ritmo pior | pior ritmo
+slower-now = menos velocidade | mais lento | mais lentos | mais lenta | mais lentas | menos ritmo | ritmo pior | pior ritmo
 me-faster = a seu favor | a teu favor
 him-faster = a favor dele
 my-pace-up = ritmo melhorou | ritmo * melhorando | ritmo subiu | ritmo * subindo | =ficar mais rapido
@@ -347,6 +352,9 @@ hear.again = repete | repete isso | de novo | fala de novo | o que voce disse | 
 hear.happened = o que é que se passou | o que se passou | tomei punicao | por que eu tomei punicao | porque eu tomei punicao | por que tomei punicao | porque tomei punicao | o que foi isso | o que foi aquilo | o que aconteceu | o que houve | que punicao é essa | por que a punicao | por que essa punicao | punicao por que | porque a penalizacao | que penalizacao é essa | que bandeira é essa | o que eu fiz | o que fiz
 hear.missed = o que eu perdi | o que perdi | perdi alguma coisa | o que mudou | alguma novidade | novidades | que novidades ha
 hear.drink = beber | posso beber | der para beber | puder beber | tomar agua
+hear.losing = onde estou perdendo | onde eu estou perdendo | onde estamos perdendo | onde estou a perder | onde é que estou a perder | onde estamos a perder | onde estou lento | onde eu estou lento | onde estou mais lento | onde eu estou mais lento | onde sou mais lento | onde eu sou mais lento | perdendo tempo | perco tempo | perder tempo | a perder tempo | perdendo mais tempo | perco mais tempo | a perder mais tempo | perco | perdendo | perder | a perder | tempo perdido | fazendo de errado | a fazer mal
+hear.target = alvo | volta alvo | referencia | a referencia | volta de referencia | a volta de referencia | compara | compare | comparar | comparado | comparando | compara me | em relacao | contra
+hear.takes = faz | fazer | freia | freiar | freando | freio | trava | travar | travo | usa | usar | marcha | que marcha | em que marcha | mudanca | que mudanca | em que mudanca | contorna | aborda | pega
 hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | cala te | me deixa pilotar | deixa me conduzir | agora nao | cala | sossego | deixa eu dirigir | deixa eu pilotar
 hear.talk = ja podes falar | podes falar outra vez | pode falar outra vez | pode falar de novo | pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta falando | pode voltar falando | fala ai | me mantem informado | mantem me informado | podes voltar falando
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas ouvindo | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi
@@ -360,7 +368,7 @@ hear.that = isso | isto | aviso | avisos | lembrete | lembretes | aquilo | essa 
 hear.me = eu | me | mim | meu | minha | meus | minhas | nos | gente | nosso | nossa | te
 hear.he = ele | dele | o cara | eles
 hear.final = na ultima volta | ultima volta comecar | a ultima volta | for a ultima volta | chegar a ultima volta | volta final
-hear.filler = bocadinho | vem | vindo | algum | alguma | menor | maior | daqui | bocado | pouco | curva | por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
+hear.filler = como é que | bocadinho | vem | vindo | algum | alguma | menor | maior | daqui | bocado | pouco | curva | por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
   | mais | menos | abaixo | acima | passar | for | estiver | ficar | cair | baixar | tiver | entrar | parar | comecar | chegar | subir | diminuir | aumentar | situacao | estado | nivel | aos | ao | as | pela | pelo | meu carro | carro | o carro | so | aqui | hoje | ver | saber | sabe | quero | preciso | bem
   | tudo | estamos | sao | ser | da corrida | corrida | estas | restantes | nosso | tempo | disso | nisso | onde
 hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | pego | porque | acelero | poupo | rapido | mais rapido

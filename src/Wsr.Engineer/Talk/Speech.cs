@@ -55,6 +55,9 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, 
     /// <summary>It cannot wait, and only another one of its kind or the button may cut it off.</summary>
     public bool IsUrgent { get; init; }
 
+    /// <summary>It speaks of something that may not leave this PC: only Windows says it, and no brain gets to know the words.</summary>
+    public bool StaysHere => call?.Facts.StaysHere == true;
+
     /// <summary>He may add that this is another voice: nobody has to brake for it, and nothing hurries.</summary>
     public bool HasRoom { get; init; } = true;
 

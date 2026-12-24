@@ -122,7 +122,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result", "bill", "lane", "may", "be", "gone", "goal",
+        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -139,7 +139,7 @@ internal static class Meaning
         ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
         ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
-        ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry,
+        ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["not now wet"] = Claim.TrackWet, ["level yes"] = Claim.Equal,
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
@@ -157,6 +157,8 @@ internal static class Meaning
         foreach (var word in Parts(words))
             if (Words.TryGetValue(word, out var known)) subject |= known;
             else if (!Plain.Contains(word)) subject |= Subject.Unknown;
+        // "He brakes later" is "you brake earlier": which way it is, SentenceCheck.CheckTarget reads in the words around.
+        if (words.StartsWith("target_corner", StringComparison.Ordinal)) subject &= ~Side;
         // Of an event that is all there is to know: whose it was stands in its words. And "nobody_behind" is no car behind.
         return subject.HasFlag(Subject.Ago) ? Subject.Ago : subject.HasFlag(Subject.Unknown) ? subject & ~Who : subject;
     }
@@ -180,6 +182,7 @@ internal static class Meaning
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
         if (fact.Kind == FactKind.Minutes && (subject & ~Subject.Opens) == Subject.Rain) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
+        if (Parts(fact.Path) is ["againsttarget" or "targetcorner", var difference, ..]) proven |= difference switch { "won" or "slower" => Claim.MeFaster, "lost" or "faster" => Claim.HimFaster, _ => Claim.None };
         if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;
         return proven;
@@ -220,12 +223,13 @@ internal static class Meaning
 
     private static bool IsTyre(string path) => path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind";
 
-    /// <summary>Of a list of blocks, "corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
+    /// <summary>Of a list of blocks, "corner_1", "target_corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
     private static string[] Parts(string path)
     {
         var dot = path.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "forecast" or "bill") path = path[..number] + path[dot..];
-        // Points for track limits are points, not a limit, and say nothing about the track.
-        return path.Replace("to_go", "togo", StringComparison.Ordinal).Replace("track_limit", "tracklimit", StringComparison.Ordinal).Split('.', '_');
+        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "target_corner" or "forecast" or "bill") path = path[..number] + path[dot..];
+        // Points for track limits are points, not a limit, and say nothing about the track. A target lap is no target for the fuel.
+        return path.Replace("to_go", "togo", StringComparison.Ordinal).Replace("track_limit", "tracklimit", StringComparison.Ordinal)
+            .Replace("target_corner", "targetcorner", StringComparison.Ordinal).Replace("against_target", "againsttarget", StringComparison.Ordinal).Split('.', '_');
     }
 }
