@@ -74,10 +74,18 @@ public sealed class EngineerPage : Page
     public override void Draw(Ui ui, IAppModel app)
     {
         var engineer = app.Settings.Engineer;
-        const string whenOff = "Off: no microphone, no connection, no cost.";
-        var changed = ui.PageSwitch("Engineer", "Engineer", ref engineer.On, whenOff);
-        ui.Space();
-        if (!engineer.On) ui.Paragraph(whenOff, UiTheme.Soft);
+        var changed = false;
+        if (ui.Filter.Length > 0)
+        {
+            using (ui.Card()) changed |= ui.Toggle("Engineer", ref engineer.On, "Off: no microphone, no connection, no cost.");
+        }
+        else
+        {
+            var head = ui.Rest with { Height = ui.Px(40) };
+            ui.PageTitle("Engineer");
+            changed |= ui.ToggleAt(Box.FromEdges(head.Right - ui.Px(42), head.Y, head.Right, head.Bottom), "Engineer on", ref engineer.On);
+            if (!engineer.On) ui.Paragraph("Off: no microphone, no connection, no cost.", UiTheme.Soft);
+        }
         if (engineer.On)
         {
             changed |= DrawWarning(ui, engineer);
@@ -175,7 +183,7 @@ public sealed class EngineerPage : Page
         foreach (var kind in engineer.SilentKinds.ToArray())
         {
             var words = string.Concat(kind.Select(letter => letter == '-' ? " " : char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : $"{letter}")).Trim();
-            if (ui.RowButton($"Silent about {words}", "You switched it off while driving.", "Talk again")) changed |= engineer.SilentKinds.Remove(kind);
+            if (ui.Row($"Silent about {words}", "You switched it off while driving.", 110, out var place) && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Talk again")) changed |= engineer.SilentKinds.Remove(kind);
         }
         var volume = (int)MathF.Round(engineer.Volume * 100);
         if (ui.Slider("Volume", ref volume, 0, 100, "%"))
