@@ -170,6 +170,17 @@ public sealed class GarageRaceTests : IDisposable
         Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && part.Contains(driver.Name, StringComparison.Ordinal));
     }
 
+    /// <summary>rFactor 2 has no names of models: a car is called like its team or its driver there.</summary>
+    [Fact]
+    public void A_car_that_has_the_name_of_a_team_is_told_to_a_brain_by_its_class()
+    {
+        var race = new SessionRecord { Id = "261224-203000", At = DateTimeOffset.Now, Sim = Sim.RFactor2, Kind = SessionKind.Race, Track = "Somewhere", Car = "Smith Family", Class = "GT3", End = SessionEnd.Finished, Laps = 12 };
+        var story = RaceStory.Of(race, null, new Units(true, true)).ToJson();
+        Assert.Contains("\"car\":\"GT3\"", story, StringComparison.Ordinal);
+        Assert.DoesNotContain("Smith", story, StringComparison.Ordinal);
+        Assert.Contains("Smith Family", RaceStory.Of(race with { Sim = Sim.IRacing }, null, new Units(true, true)).ToJson(), StringComparison.Ordinal);
+    }
+
     // ---- the text beside the numbers ----
 
     private static readonly Chosen<IBrain> Nobody = new(null, "", "");
@@ -361,7 +372,7 @@ public sealed class GarageRaceTests : IDisposable
 
     // ---- questions on another day ----
 
-    private RadioSetup Reader(IBrain brain) => new(new EngineerParts(new(null, "", ""), new(brain, "deep", ""), new(null, "", ""), new(null, "", ""), new(null, "", ""), ""), new Mute(), _settings.Engineer, new PictureRules(new Units(true, true), Names: false, BoughtSetups: false));
+    private RadioSetup Reader(IBrain brain, bool names = false) => new(new EngineerParts(new(null, "", ""), new(brain, "deep", ""), new(null, "", ""), new(null, "", ""), new(null, "", ""), ""), new Mute(), _settings.Engineer, new PictureRules(new Units(true, true), names, BoughtSetups: false));
 
     [Fact]
     public async Task On_another_day_any_lap_and_any_rival_of_a_race_can_be_asked_about()
@@ -381,6 +392,22 @@ public sealed class GarageRaceTests : IDisposable
         // The next question goes on with the same talk, and the race is not read again.
         File.Delete(_memory.RecordingOf(session)!);
         Assert.Matches("1:[0-9]{2}", await talk.AskAsync(session, "And again?", Reader(new Planned(["""tool:list_laps {"car":"me","count":3}""", "It was {me_laps.best_lap_time}."]))));
+    }
+
+    [Fact]
+    public async Task Names_that_he_does_not_want_to_send_any_more_do_not_go_along_with_the_next_question()
+    {
+        Race();
+        Run(200);
+        var session = _memory.Newest(1)[0];
+        using var talk = new PastRaceTalk(_memory);
+        string[] rounds = ["""tool:get_field {"class":"","from_place":1,"count":12}""", "Lap nine took {me_laps.lap_9_time}.", "That's all I can see."];
+        var brain = new Planned(rounds);
+        await talk.AskAsync(session, "Who won?", Reader(brain, names: true));
+        Assert.Contains(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
+        brain = new Planned(rounds);
+        await talk.AskAsync(session, "And who was second?", Reader(brain));
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
     }
 
     [Fact]

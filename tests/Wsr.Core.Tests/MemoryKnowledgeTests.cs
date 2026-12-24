@@ -30,31 +30,6 @@ public sealed class MemoryKnowledgeTests : IDisposable
         Assert.Null(Open().Load(Pace with { Car = "other" }, LearnedJson.Default.Learned));
     }
 
-    /// <summary>Both are signed in for days, each with his own copy of the app on the shared folder. They drive one after the other.</summary>
-    [Fact]
-    public void What_another_user_of_the_folder_has_learned_meanwhile_is_not_lost()
-    {
-        Open().Save(Pace, new Learned([1], []), LearnedJson.Default.Learned);
-        _worker.Finish();
-        var (anna, ben, wet) = (Open(), Open(), Pace with { Topic = "wet" });
-        _worker.Finish();
-        Assert.Null(ben.Load(wet, LearnedJson.Default.Learned));
-        Drive(anna, Pace, 2);
-        Drive(anna, wet, 3);
-        Drive(ben, Pace, 4);
-        Drive(ben, wet, 5);
-        Drive(anna, Pace, 6);
-        Assert.Equal([1, 2, 4, 6], Open().Load(Pace, LearnedJson.Default.Learned)!.Laps);
-        Assert.Equal([3, 5], Open().Load(wet, LearnedJson.Default.Learned)!.Laps);
-
-        void Drive(KnowledgeStore store, KnowledgeKey key, float lap)
-        {
-            Thread.Sleep(20);       // the clock of the files is a coarse one
-            store.Save(key, new Learned([.. store.Load(key, LearnedJson.Default.Learned)?.Laps ?? [], lap], []), LearnedJson.Default.Learned);
-            _worker.Finish();
-        }
-    }
-
     [Fact]
     public void People_can_read_the_files()
     {

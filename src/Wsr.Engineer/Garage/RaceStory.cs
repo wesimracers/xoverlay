@@ -42,7 +42,9 @@ internal static class RaceStory
 
     private static void Result(FactSheet sheet, SessionRecord race)
     {
-        sheet.Block("race").Word("kind", race.Kind.ToString().ToLowerInvariant()).Outside("track", race.Track, 40).Outside("car", race.Car, 40).Word("date", race.At.ToString("yyyy-MM-dd"));
+        sheet.Block("race").Word("kind", race.Kind.ToString().ToLowerInvariant()).Outside("track", race.Track, 40)
+            // rFactor 2 has no names of models: there a car is called like its team or its driver.
+            .Outside("car", race.Sim == Sim.RFactor2 ? race.Class : race.Car, 40).Word("date", race.At.ToString("yyyy-MM-dd"));
         if (race.Laps > 0) sheet.Add("laps", race.Laps, FactKind.Count);
         if (race.Minutes > 0) sheet.Add("time", race.Minutes * 60, FactKind.Minutes);
         if (race.Incidents >= 0) sheet.Add("points", race.Incidents, FactKind.Points);

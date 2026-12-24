@@ -137,7 +137,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where the setup on your car comes from; for older ones one answer counts for a whole folder. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. Nothing of yours is overwritten, *Undo* takes everything back, and what lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
+**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
 
 **On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
 
@@ -194,7 +194,7 @@ The pulse comes from the app Pulsoid.
 
 ## Sharing a PC
 
-Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
 
 ## When something is wrong
 

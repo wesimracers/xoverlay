@@ -45,7 +45,7 @@ internal sealed class Parts : IDisposable
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
-        var secrets = new SharedLogins(ownSecrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"]);
+        var secrets = DataHome.Logins(ownSecrets);
         ISoundSystem sound = noSound ? new NoSound() : new CoreAudio();
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
@@ -72,7 +72,7 @@ internal sealed class Parts : IDisposable
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);
-        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))), Program.Crash.FellOver);
+        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
         Loop.Watch(buttons.Follow);
         var places = new UserFolders(Program.IsTest ? ownFolder : "");
         SetupLab? lab = null;

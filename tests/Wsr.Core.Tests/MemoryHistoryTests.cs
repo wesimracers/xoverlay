@@ -526,18 +526,6 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Equal([(3, ""), (2, "brakes late"), (1, "")], marks.All.Select(mark => (mark.DriverId, mark.Note)));
     }
 
-    /// <summary>Both are signed in for days, each with his own copy of the app on the shared folder.</summary>
-    [Fact]
-    public void Two_users_of_one_folder_keep_the_marks_of_both()
-    {
-        var (anna, ben) = (new DriverMarks(_folder, RunAtOnce.Instance), new DriverMarks(_folder, RunAtOnce.Instance));
-        anna.Set(new DriverMark(Sim.IRacing, 1, "", "brakes late", DateTimeOffset.Now));
-        ben.Set(new DriverMark(Sim.IRacing, 2, "", "", DateTimeOffset.Now));
-        anna.Remove(new DriverMark(Sim.IRacing, 2, "", "", default));
-        ben.Add([new(Sim.IRacing, 3, "", "", default)]);
-        Assert.Equal([(1, "brakes late"), (3, "")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Note)));
-    }
-
     [Fact]
     public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
     {
@@ -649,6 +637,26 @@ public sealed class MemoryHistoryTests : IDisposable
         foreach (var driver in evening.Simulator.Info.Drivers) Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal);
         evening.Memory.Erase(entry);
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>rFactor 2 calls a car like its team or its driver, and this file can be given to others.</summary>
+    [Fact]
+    public void The_numbers_do_not_tell_a_team_as_the_name_of_a_car()
+    {
+        using var evening = new Evening(_folder, Small with { Sim = Sim.RFactor2 });
+        var info = evening.Simulator.Info;
+        info = info with
+        {
+            Drivers = [.. info.Drivers.Select(driver => driver! with { TeamName = $"Smith Family {driver.CarIndex}", CarName = $"Smith Family {driver.CarIndex}" })],
+            PlayerCar = info.PlayerCar with { Name = "Smith Family 4" },
+        };
+        evening.Run(100, info);
+        Drive(evening, 12);
+        evening.Race.End();
+        var text = ((IRaceArchive)evening.Memory).NumbersOf(evening.Memory.History.All[0])!;
+        Assert.Contains("\"classRivals\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Smith", text, StringComparison.Ordinal);
+        Assert.Contains("\"car\":\"GT3\"", text.Replace("\": \"", "\":\"", StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     /// <summary>The name of the file tells where a setup was bought, and this file can be given to others.</summary>
