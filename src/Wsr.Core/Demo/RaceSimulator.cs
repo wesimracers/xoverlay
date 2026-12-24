@@ -21,8 +21,6 @@ public sealed partial class RaceSimulator
     private int _incidentPoints, _nextIncident, _finishers;
     private bool _clockOver;
     private float _lastSpeed;
-    /// <summary>The weather of this moment.</summary>
-    private DemoWeather _weather;
 
     public RaceSimulator(DemoScript script)
     {
@@ -32,7 +30,6 @@ public sealed partial class RaceSimulator
         _luck = new Random(script.Seed + 1_000_003);
         _plants = [.. script.Plants];
         _given = new bool[_plants.Length];
-        _weather = script.Weather[0];
         _cars = BuildField();
         DrawShape();
         Info = BuildInfo();
@@ -93,7 +90,7 @@ public sealed partial class RaceSimulator
         const double finest = 1 / 50.0;
         var pieces = Math.Max(1, (int)Math.Ceiling((seconds / finest) - 1e-6));
         for (var i = 0; i < pieces; i++) Advance(seconds / pieces);
-        Write(frame, (float)seconds, _weather);
+        Write(frame, (float)seconds, WeatherNow());
     }
 
     private void Advance(double seconds)
@@ -101,9 +98,9 @@ public sealed partial class RaceSimulator
         _time += seconds;
         var racing = _time >= _script.Formation;
         if (racing && Phase == SessionPhase.Formation) Phase = SessionPhase.Racing;
-        _weather = WeatherNow();
+        var weather = WeatherNow();
         HandOut();
-        foreach (var car in _cars) Move(car, (float)seconds, _weather, racing);
+        foreach (var car in _cars) Move(car, (float)seconds, weather, racing);
         Meet(racing);
         CheckFinish();
     }
@@ -133,7 +130,7 @@ public sealed partial class RaceSimulator
 
     private float SpeedAt(Car car, float fraction) => SpeedAt(car, fraction, out _);
 
-    private float Unhindered(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, _weather.Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
+    private float Unhindered(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, WeatherNow().Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
 
     private void Move(Car car, float seconds, DemoWeather weather, bool racing)
     {
@@ -283,9 +280,8 @@ public sealed partial class RaceSimulator
         if (lapsOfFuel < 1.6f || (planned ? car.Wet != WantsWet(car, weather) : wrongTyre && car.TyreLaps >= car.Patience) || (car.Damaged && _time >= car.RepairAfter)) car.WantsStop = true;
         if (racing && !car.InLane && !car.WantsStop && car.Punished && _time >= car.ServesAfter) car.WantsStop = car.Serving = true;
         if (!racing || car.Finished) return;
-        // Over laps the first car that has driven them all wins, and everybody else finishes at the next line too.
-        _clockOver |= _script.RaceLaps > 0 && car.Distance >= _script.RaceLaps;
-        if (!_clockOver) return;
+        var over = _script.RaceLaps > 0 ? car.Distance >= _script.RaceLaps : _clockOver;
+        if (!over) return;
         car.Finished = true;
         car.FinishDistance = Math.Floor(car.Distance);
         car.FinishOrder = ++_finishers;
@@ -351,7 +347,6 @@ public sealed partial class RaceSimulator
         _measuredAt = _time;
         var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
         var leader = order[0];
-        var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
         {
             var car = order[i];
@@ -371,7 +366,9 @@ public sealed partial class RaceSimulator
             sample.LastLap = car.LastLap;
             sample.BestLap = car.BestLap;
             sample.Position = i + 1;
-            sample.ClassPosition = places[car.Class.Id] = places.GetValueOrDefault(car.Class.Id) + 1;
+            sample.ClassPosition = 1;
+            for (var ahead = 0; ahead < i; ahead++)
+                if (order[ahead].Class.Id == car.Class.Id) sample.ClassPosition++;
             var wet = ShowsWet(car);
             sample.TyreIndex = wet ? 1 : 0;
             sample.Flags = (car.Damaged ? CarFlags.Repair : 0) | (car.Punished ? CarFlags.Black : 0);
@@ -410,9 +407,7 @@ public sealed partial class RaceSimulator
             for (var i = 0; i < DemoTrack.Points; i++) sums[i + 1] = sums[i] + (_track.Length / DemoTrack.Points / speed[i]);
             _reference[type.Id] = sums;
         }
-        var place = fraction * DemoTrack.Points;
-        var point = Math.Min((int)place, DemoTrack.Points - 1);
-        return sums[point] + ((sums[point + 1] - sums[point]) * (place - point));
+        return sums[(int)(fraction * DemoTrack.Points)];
     }
 
     private readonly Dictionary<int, float[]> _reference = [];
@@ -467,8 +462,7 @@ public sealed partial class RaceSimulator
             if (plant.Kind == PlantKind.Control && plant.Hits(car.Index, _time)) player.Controls[(int)plant.Place] = plant.Strength;
         var tread = Math.Clamp(1 - (car.TyreLaps * (car.Wet ? 0.018f : 0.006f)), 0.05f, 1);
         var live = _script.Sim != Sim.IRacing;
-        // iRacing measures when the car stands, before the crew changes anything, and shows that until the next stop.
-        if (live || car.Standing > 0) (car.ShownTread, car.ShownTemp) = (tread, 84 + (MathF.Abs(player.LatAccel) * 0.4f));
+        if (live || car.InLane) (car.ShownTread, car.ShownTemp) = (tread, 84 + (MathF.Abs(player.LatAccel) * 0.4f));
         Array.Fill(player.TyreWear, car.ShownTread);
         for (var zone = 0; zone < PlayerSample.Zones; zone++) player.CarcassTemp[zone] = car.ShownTemp + ((zone % 3) * 2);
         PlayIncident(frame, car);
