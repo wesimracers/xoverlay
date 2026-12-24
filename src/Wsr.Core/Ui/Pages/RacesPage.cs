@@ -103,7 +103,7 @@ public sealed class RacesPage : Page
         using var card = ui.Card(_chosen == Now ? $"{session.Track}, now" : $"{session.Track}, {session.At:d MMMM yyyy}");
         if (_chosen != Now) DrawFacts(ui, session, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
         ui.Space(8);
-        ui.Heading2("Who was there");
+        ui.Heading2(_chosen == Now ? "Who is there" : "Who was there");
         ui.Paragraph(session.People.Count == 0 ? "Nobody else."
             : $"Switch somebody on to get a ! beside the name in your overlays, next time too. Only you see it.{(session.People[0].NearAt.Count > 0 ? " Who was close when you got incident points comes first." : "")}", UiTheme.Soft, ui.Small);
         ui.Space(4);
