@@ -94,12 +94,13 @@ public sealed class EngineerOverlay : Overlay
         return room.Y + (rows * height);
     }
 
+    /// <summary>The numbers behind the last sentence. An old one says its age in brackets at the end and is grey, as on the Now panel.</summary>
     private static int Proof(EngineerCard card, OverlayStyle style, DisplayList list, Box room)
     {
         var height = LineHeight(style.Value);
         for (var i = 0; i < card.Proof.Count && room.Height >= height; i++)
         {
-            list.Text(room with { Height = height }, card.Proof[i], style.Value, style.Theme.Text);
+            list.Text(room with { Height = height }, card.Proof[i], style.Value, card.Proof[i].EndsWith(')') ? style.Theme.Off : style.Theme.Text);
             room = Box.FromEdges(room.X, room.Y + height, room.Right, room.Bottom);
         }
         return room.Y;

@@ -47,10 +47,10 @@ internal static class ViewSheet
         yield return Draw("Thinking", said with { Thinking = true, Clock = now - 34 });
         yield return Draw("Proposes something", said with { Proposal = "62 L and four new tyres" });
         yield return Draw("Proposes something, one button", said with { Proposal = "62 L, four new tyres and the windscreen, no repair" }, tap: "set it");
-        yield return Draw("Prove it", said with { Proof = ["Gap 6.4 s", "Pace \u22120.3 s a lap", "~Stop on lap 31"] });
+        yield return Draw("Prove it", said with { Proof = ["gap ahead 6.4 s", "~pace trend \u22120.3 s a lap", "tyres tread 82% (3 min old)"] });
         yield return Draw("Garage, long answer", said with { Text = answer, Clock = now - 90 }, garage: true);
         yield return Draw("Garage, a list", said with { Text = "Two clicks more wing. Then four clean laps.", Steps = steps, Clock = now - 400 }, garage: true);
-        yield return Draw("Garage, everything", said with { Text = answer, Proposal = "62 L and four new tyres", Steps = [.. steps, .. steps, .. steps], Proof = ["Gap 6.4 s", "~Stop on lap 31"] }, garage: true);
+        yield return Draw("Garage, everything", said with { Text = answer, Proposal = "62 L and four new tyres", Steps = [.. steps, .. steps, .. steps], Proof = ["gap ahead 6.4 s", "tyres tread 82% (3 min old)"] }, garage: true);
         context.Example = true;
         yield return Draw("Example", EngineerCard.Empty);
 

@@ -81,6 +81,13 @@ public sealed class ViewsEngineerTests
     }
 
     [Fact]
+    public void An_old_number_in_the_proof_is_grey_and_says_its_age()
+    {
+        var list = Draw(_said with { Proof = ["gap ahead 6.4 s", "tyres tread 82% (3 min old)"] });
+        Assert.Equal([Theme.Standard.Text, Theme.Standard.Off], list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).TakeLast(2).Select(command => command.Color));
+    }
+
+    [Fact]
     public void A_list_shows_what_is_done_and_what_the_game_shows_differently()
     {
         var list = Draw(_said with { Steps = [new("Rear wing", "6", "8", true), new("Front roll bar", "3", "2", false), new("Brake bias", "", "54.0%", null)] }, garage: true);
