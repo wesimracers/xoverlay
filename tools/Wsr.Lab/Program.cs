@@ -67,7 +67,6 @@ static int Usage()
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");
-    Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
     Console.WriteLine("wsr-lab ask <question> [the next question ...] [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [lang=en] [names=off] [character=calmpro|motivator|toughcoach]");
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
     Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");

@@ -131,7 +131,7 @@ public sealed partial class Ui
     public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected, int room = int.MaxValue)
     {
         var clicked = -1;
-        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(24), Px(40));
+        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(26), Px(40));
         var menu = Id("menu");
         Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * height), focusable: false);
         using var stop = OneStop("menu", follows: true);
@@ -144,7 +144,7 @@ public sealed partial class Ui
             Describe(Id(entries[i].Title), UiRole.Entry, entries[i].Title, box, on: on, parent: menu);
             if (on) List.Fill(box, UiTheme.Card, Px(6));
             else if (touch.Hover) List.Fill(box, UiTheme.Hover, Px(6));
-            if (on) List.Fill(new Box(box.X, box.Y + Px(9), Px(3), box.Height - Px(18)), UiTheme.Accent, Px(1.5f));
+            if (on) List.Fill(new Box(box.X, box.Y + (box.Height / 4), Px(3), box.Height / 2), UiTheme.Accent, Px(1.5f));
             if (touch.Hover) Cursor = UiCursor.Hand;
             if (touch.Focused) FocusRing(box, Px(6));
             var icon = Px(20);

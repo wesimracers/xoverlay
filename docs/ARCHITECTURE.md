@@ -99,8 +99,8 @@ The page "Before the race" shows that line large. Below it stands what the app s
 
 ## After a race
 
-`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
-A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms and files from 50 ms are told as our own fault.
+`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. A place is the one at the flag: LMU and rFactor 2 move everybody up when somebody goes home. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
+A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms, a job on the worker from 50 ms, or a tenth of a processor core for all of us together when we usually need less than half of that: then we say that we were busy.
 
 ## Overlays
 

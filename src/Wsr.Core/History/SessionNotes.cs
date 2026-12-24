@@ -34,6 +34,8 @@ internal sealed class SessionNotes
     {
         public long Entry;
         public int Place, ClassPlace, Laps;
+        /// <summary>The game's own best: a lap that does not count is not in it.</summary>
+        public float BestLap;
     }
 
     /// <summary>The driver's car, also when the frame belongs to the next session already.</summary>
@@ -41,7 +43,7 @@ internal sealed class SessionNotes
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
-    /// <summary>Last known place in class, 0 when the game never said one.</summary>
+    /// <summary>In class, 0 when unknown. See <see cref="LookAtCars"/>.</summary>
     public int ClassPlaceOf(int car) => _cars[car].ClassPlace;
     /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
     public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
@@ -68,7 +70,7 @@ internal sealed class SessionNotes
             if (happened.Kind == RaceEventKind.IncidentPoints && _me >= 0) NoteWhoWasNear(race, happened.Other);
         if (race.Now < _nextLook) return;
         _nextLook = race.Now + 1;
-        LookAtCars(frame, race.Info);
+        LookAtCars(race);
         LookAtWeather(frame.Weather);
         if (_me < 0) return;
         // Without a qualifying result only the first seconds show the grid.
@@ -94,17 +96,43 @@ internal sealed class SessionNotes
         Array.Clear(_cars);
     }
 
-    private void LookAtCars(Frame frame, RaceInfo info)
+    /// <summary>
+    /// LMU and rFactor 2 place only those who are there: when somebody goes, everybody behind him moves up. After the flag that is
+    /// no better place, so whoever went home with his result still counts. Who left without one has no place any more, except the driver.
+    /// </summary>
+    private void LookAtCars(RaceState race)
     {
+        var frame = race.Frame;
+        Span<int> home = stackalloc int[Frame.MaxCars];
+        var count = 0;
+        for (var car = 0; car < frame.CarCount; car++)
+            if (frame.Cars[car].Position == 0 && _cars[car].Place > 0 && race.Laps[car].Finished) home[count++] = car;
         for (var car = 0; car < frame.CarCount; car++)
         {
             ref readonly var sample = ref frame.Cars[car];
             ref var note = ref _cars[car];
-            if (info.Driver(car) is { } driver && driver.EntryId != note.Entry) note = new CarNote { Entry = driver.EntryId };
-            if (sample.Position > 0) note.Place = sample.Position;
-            if (sample.ClassPosition > 0) note.ClassPlace = sample.ClassPosition;
+            if (race.Info.Driver(car) is { } driver && driver.EntryId != note.Entry) note = new CarNote { Entry = driver.EntryId };
+            var (ahead, inClass) = (0, 0);
+            foreach (var other in home[..count])
+            {
+                if (!IsAhead(race, other, car)) continue;
+                ahead++;
+                if (race.SameClass(other, car)) inClass++;
+            }
+            if (sample.Position > 0) note.Place = sample.Position + ahead;
+            if (sample.ClassPosition > 0) note.ClassPlace = sample.ClassPosition + inClass;
+            if (sample.Position == 0 && car != _me && !race.Laps[car].Finished) (note.Place, note.ClassPlace) = (0, 0);
             if (sample.LapsCompleted > note.Laps) note.Laps = sample.LapsCompleted;
+            if (sample.BestLap > 0) note.BestLap = sample.BestLap;
         }
+    }
+
+    /// <summary>One who is home against anybody else: more laps, or as many and earlier at the line.</summary>
+    private static bool IsAhead(RaceState race, int home, int car)
+    {
+        if (race.Laps[home].All is not [.., var his]) return false;
+        if (race.Laps[car] is { Finished: true, All: [.., var last] }) return his.Number > last.Number || (his.Number == last.Number && his.EndedAt < last.EndedAt);
+        return !(race.Frame.Cars[car].RaceDistance >= his.Number);
     }
 
     private void LookAtWeather(in WeatherSample weather)
@@ -155,7 +183,7 @@ internal sealed class SessionNotes
             Track = TrackName(info.Track), TrackKey = info.Track.Key,
             Car = info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : mine?.CarName ?? "", CarPath = info.PlayerCar.Path, Class = mine?.ClassName ?? "",
             End = _me >= 0 && race.Laps[_me].Finished && _end != SessionEnd.Disqualified ? SessionEnd.Finished : _end, ClassPlace = me.ClassPlace, Place = me.Place, StartedFrom = _started, CarsInClass = info.Drivers.Count(driver => driver is { IsPaceCar: false, IsSpectator: false } && driver.ClassId == mine?.ClassId),
-            Laps = me.Laps, BestLap = _me < 0 ? float.NaN : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
+            Laps = me.Laps, BestLap = me.BestLap > 0 ? me.BestLap : _me < 0 ? float.NaN : race.Laps[_me].Best, Stops = _me < 0 ? -1 : race.Pits[_me].Count, Incidents = _incidents,
             AirTemp = _temperature.Air, CoolestTrack = _temperature.Low, HottestTrack = _temperature.High, Driest = _wetness.Low, Wettest = _wetness.High, Rain = _rain,
             Marks = [.. _marks], People = People(race),
         };
