@@ -22,7 +22,7 @@ internal static class WholeApp
 {
     public static IReadOnlyList<Page> Pages() =>
     [
-        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+        new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
         new GeneralPage(), new UpdatesPage(),
     ];
 
@@ -32,11 +32,8 @@ internal static class WholeApp
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         app.Extras.InsertRange(0, [cars, Tested(cars)]);
-        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals")), Compared, TargetPages.Found(Compared, TargetPages.Coach, TargetPages.Other, TargetPages.Own), new StandInCues()]);
+        app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals"))]);
     }
-
-    /// <summary>One evening against a lap of a coach. Driving it takes a moment, so all pages share it.</summary>
-    private static readonly TargetWatch Compared = TargetPages.Watch(laps: 5);
 
     // ---- buttons ----
 
@@ -180,7 +177,7 @@ internal static class WholeApp
             {
                 Id = $"2612{24 - days:00}-203015", At = DateTimeOffset.Now.Date.AddDays(-days).AddHours(20.5), Minutes = 164, Sim = Sim.IRacing, Kind = kind, Track = track, TrackKey = track, Car = car, CarPath = car, Class = "GT3", End = end,
                 ClassPlace = place, CarsInClass = 14, StartedFrom = place + 2, Laps = 112, BestLap = 80.418f, Stops = 3, Incidents = 11, Driest = 1, Wettest = 1, HottestTrack = 31, People = people,
-                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Marks = place == 4 ? ReviewStage.Race().Marks : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null,
+                Bills = place == 4 ? ReviewStage.Race().Bills : [], Calls = place == 4 ? ReviewStage.Race().Calls : [], Smoothness = place == 4 ? ReviewStage.Race().Smoothness : null,
             });
         memory.Marks.Set(new DriverMark(Sim.IRacing, 1002, "Eva Silva", "brakes late", DateTimeOffset.Now));
         return memory;

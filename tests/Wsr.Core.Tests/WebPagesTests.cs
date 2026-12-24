@@ -12,7 +12,6 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Core.Web;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -94,21 +93,6 @@ public sealed class WebPagesTests
             player.FuelUseKgPerHour = 40;
             (player.PitRequest, player.PitFuelRequest, player.PitTyreRequest) = (PitService.Fuel | PitService.AllTyres, 61, 1);
         }
-    }
-
-    [Fact]
-    public async Task A_lap_that_he_has_bought_is_on_his_phone_and_not_on_the_stream()
-    {
-        var race = new TargetStage(perSecond: 20);
-        var lap = TargetStage.Lap(TargetStage.AtTheLimit());
-        race.Race.Target.Choose(new TargetLap(lap.Length, lap.Seconds.ToArray(), lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = lap.Speed, Bought = true });
-        race.Drive(lap);
-        var overlay = new InputsOverlay();
-        using var stage = new WebStage(new StreamSettings { Page = Showing(overlay), Phone = Showing(overlay) }, new OverlayContext(race.Race)) { Still = true };
-        var (viewers, phone) = (PictureIn(await stage.LetterFor(stage.Open("/overlay/inputs"))), PictureIn(await stage.LetterFor(stage.Open("/wall/k7qm2"))));
-        Assert.NotEqual(phone, viewers);
-        race.Race.Target.Choose(null);
-        Assert.Equal(Picture(new InputsOverlay(), Showing(overlay).Overlays["inputs"], new OverlayContext(race.Race)), viewers);
     }
 
     [Fact]

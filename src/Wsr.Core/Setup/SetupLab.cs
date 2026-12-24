@@ -15,8 +15,8 @@ namespace Wsr.Core.Setup;
 public sealed class SetupLab : ITestBench
 {
     private const int MostPlaces = 40;
-    /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then. The beginning of a session is known this well.</summary>
-    private const double UsualLap = 100, LapIsKnownAfter = 10, SameSession = 60;
+    /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then.</summary>
+    private const double UsualLap = 100, LapIsKnownAfter = 10;
     private static readonly KnowledgeKey PlacesKey = new("setup-places", Sim.None);
     private readonly IKnowledge _knowledge;
     private readonly ICarLibrary _cars;
@@ -138,17 +138,15 @@ public sealed class SetupLab : ITestBench
     private void Enter(RaceState race)
     {
         var info = race.Info;
-        // After a restart of the app the session is known again with all its laps. They were driven on settings that nobody here knows.
-        (_epoch, _car, _track, _setup, _seenEvent) = (race.Epoch, info.PlayerCar.Path, info.Track.Key, null, race.Events.LastNumber);
+        (_epoch, _car, _track, _setup) = (race.Epoch, info.PlayerCar.Path, info.Track.Key, null);
         var track = info.Track.Layout.Length > 0 ? $"{info.Track.Name}, {info.Track.Layout}" : info.Track.Name;
         var place = new LabPlace(info.Sim, info.PlayerCar.Path, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : info.PlayerCar.Path, info.Track.Key, track.Length > 0 ? track : info.Track.Key);
         var (build, lap, corners) = (info.GameBuild, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners);
-        var began = _time.GetUtcNow().ToUnixTimeSeconds() - (race.Frame.SessionTime is > 0 and var clock ? (long)clock : 0);
         Do(() =>
         {
             CloseRun();
             _clicks.Clear();
-            (_game, _build, _lapFromGame, _onCar, _isOut) = (place, build, lap, null, false);
+            (_game, _build, _lapFromGame, _onCar, _isOut, _session) = (place, build, lap, null, false, _time.GetUtcNow().ToUnixTimeSeconds());
             // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
             _shelf.Load(place.Sim, place.Car);
             _feelings.Load();
@@ -156,8 +154,6 @@ public sealed class SetupLab : ITestBench
             Remember(place);
             Open(place);
             Know(corners);
-            // The app was started again in the same session: what he drives now can still be compared with what he drove before.
-            _session = _book?.Runs is [.., var last] && Math.Abs(last.Session - began) < SameSession ? last.Session : began;
         });
     }
 
