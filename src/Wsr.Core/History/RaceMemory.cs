@@ -1,0 +1,257 @@
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Recording;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.History;
+
+/// <summary>
+/// Everything the app remembers, in one folder: what it learned (knowledge), recordings, the list of past sessions
+/// (history), numbers for summaries, marked drivers and reports. It follows the race on the race thread and writes on the worker.
+/// </summary>
+public sealed class RaceMemory : IPastRaces, IDisposable
+{
+    private const int LeastLapsForNumbers = 11, MostReports = 30;
+    private const double ReportSeconds = 120, EntryEvery = 300;
+    private readonly string _folder;
+    private readonly IWorker _worker;
+    private readonly SessionNotes _notes = new();
+    private RaceState? _race;
+    private long _seenEvent;
+    private RaceInfo _present = RaceInfo.Empty;
+    private int _me;
+    private double _nextEntry;
+    private volatile IReadOnlyDictionary<string, long>? _files;
+    private volatile bool _keep = true, _numbers = true;
+
+    public RaceMemory(string folder, IWorker worker)
+    {
+        (_folder, _worker) = (folder, worker);
+        Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
+        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker);
+        History = new HistoryStore(Path.Combine(folder, "history"), worker);
+        Marks = new DriverMarks(folder, worker);
+    }
+
+    public KnowledgeStore Knowledge { get; }
+    public Recorder Recorder { get; }
+    public HistoryStore History { get; }
+    public DriverMarks Marks { get; }
+
+    /// <summary>Without the one that is running: it has an entry too, but so far only for the case that the PC fails.</summary>
+    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
+    bool IPastRaces.IsComplete => History.IsComplete;
+    SessionRecord? IPastRaces.Open(string id) => History.Open(id);
+    RecorderStatus IPastRaces.Recording => Recorder.Status;
+    public string Recordings => Recorder.Folder;
+    public string Reports => Path.Combine(_folder, "reports");
+
+    /// <summary>Bytes of all recordings, 0 until they have been counted.</summary>
+    public long Recorded => Files.Values.Sum();
+
+    public bool IsRecorded(SessionRecord session) => FilesOf(session).Any(Files.ContainsKey);
+
+    /// <summary>Names and sizes of all recordings.</summary>
+    private IReadOnlyDictionary<string, long> Files
+    {
+        get
+        {
+            if (_files is not null) return _files;
+            _files = new Dictionary<string, long>();
+            CountFiles();
+            return _files;
+        }
+    }
+
+    /// <summary>The recordings of a session and the moments marked in it.</summary>
+    private static IEnumerable<string> FilesOf(SessionRecord session) => session.Recordings.Concat(session.Marks.Select(mark => mark.Clip)).Select(name => Path.GetFileName(name));
+
+    private void CountFiles() => _worker.Run(() => _files = RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => file.Length));
+
+    /// <summary>Who is there right now. What happened so far comes with the entry at the end. Any thread: the lists are replaced, never changed.</summary>
+    public SessionRecord? Running
+    {
+        get
+        {
+            var info = _present;
+            if (_race is not { Live: true } race || info.SessionId == 0) return null;
+            var mine = info.Driver(_me)?.ClassName ?? "";
+            return new SessionRecord
+            {
+                At = DateTimeOffset.Now, Sim = info.Sim, Kind = race.Session.Kind, Track = SessionNotes.TrackName(info.Track), TrackKey = info.Track.Key, Car = info.PlayerCar.Name, CarPath = info.PlayerCar.Path, Class = mine,
+                People = [.. SessionNotes.Here(race, info).Where(entrant => entrant.Car != _me).Select(entrant => new Person(entrant.DriverId, entrant.Name, entrant.TeamName, entrant.CarNumber, entrant.ClassName, 0, []))
+                    .OrderByDescending(person => person.Class == mine).ThenBy(person => person.Class, StringComparer.Ordinal).ThenBy(person => person.Name, StringComparer.OrdinalIgnoreCase)],
+            };
+        }
+    }
+
+    /// <summary>Forgets a session: its entry, its recordings with the marked moments, and the numbers and texts about it. Marked drivers stay marked.</summary>
+    public void Erase(SessionRecord session)
+    {
+        if (session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex)) ForgetPresent();
+        History.Erase(session.Id);
+        _worker.Run(() =>
+        {
+            foreach (var name in FilesOf(session)) RecordingFolder.TryDelete(Path.Combine(Recorder.Folder, name));
+            // With the numbers go the texts that others have written about them: the same name with another ending.
+            foreach (var numbers in session.Numbers)
+                if (Path.GetDirectoryName(Path.Combine(_folder, "summaries", numbers)) is { } place && Directory.Exists(place))
+                    foreach (var file in Directory.EnumerateFiles(place, Path.GetFileNameWithoutExtension(numbers) + ".*").ToList()) RecordingFolder.TryDelete(file);
+        });
+        CountFiles();
+    }
+
+    /// <summary>The game has closed, but its last session is still in our hands: without this its entry would come back when the app ends.</summary>
+    private void ForgetPresent()
+    {
+        _notes.Forget();
+        Recorder.Drop(_present.SessionId);
+    }
+
+    /// <summary>Forgets all sessions. The one that is running stays.</summary>
+    public void EraseAll()
+    {
+        if (_race is not { Live: true }) ForgetPresent();
+        History.EraseAll();
+        _worker.Run(() =>
+        {
+            RecordingFolder.MakeRoom(Recorder.Folder, 0, inUse: Recorder.Status.File);
+            var summaries = Path.Combine(_folder, "summaries");
+            if (Directory.Exists(summaries)) Directory.Delete(summaries, recursive: true);
+        });
+        CountFiles();
+    }
+
+    /// <summary>Copies the recordings of a session, without anything that tells who drove, into the folder of the reports: for others who want to look at it.</summary>
+    /// <param name="done">On the worker: whether it worked.</param>
+    public void CopyForOthers(SessionRecord session, Action<bool> done) => _worker.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(Reports);
+            foreach (var name in FilesOf(session).Where(Files.ContainsKey)) Nameless.Copy(Path.Combine(Recorder.Folder, name), Path.Combine(Reports, name));
+            done(true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.Error("copying a recording", error);
+            done(false);
+        }
+    });
+
+    public void Apply(AppSettings settings)
+    {
+        Recorder.Set(settings.Recording.On, Math.Max(100, settings.Recording.MaxTotalMb) * 1048576L);
+        _keep = Knowledge.Learning = settings.Recording.On;
+        _numbers = settings.SetupLab.Summaries;
+    }
+
+    // ---- race thread ----
+
+    /// <summary>Every frame, just before the race state gets it.</summary>
+    public void Before(RaceState race, Frame frame, RaceInfo info)
+    {
+        if (_race is null)
+        {
+            _race = race;
+            race.Ending += Finish;
+            race.Kept += KeepSoFar;
+        }
+        Recorder.Before(race, frame, info);
+    }
+
+    /// <summary>Every frame, when the race state is up to date.</summary>
+    public void After(RaceState race)
+    {
+        _notes.Follow(race, _keep);
+        (_present, _me) = (race.Info, race.Me);
+        while (race.Events.TryNext(ref _seenEvent, out var happened))
+            if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
+        Recorder.After(race);
+        if (race.Now < _nextEntry) return;
+        _nextEntry = race.Now + EntryEvery;
+        Store(race);
+    }
+
+    /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
+    private void Mark(RaceState race)
+    {
+        var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
+        _notes.Mark(race, clip);
+        Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
+        _nextEntry = 0;     // into the entry at once
+    }
+
+    /// <summary>The game has closed. Perhaps the session goes on, perhaps this was the last we saw of it: the entry is brought up to date now and once more at the end.</summary>
+    private void KeepSoFar(RaceState race)
+    {
+        Recorder.HandOver();
+        Store(race);
+    }
+
+    /// <summary>The session is over. When another one has begun, the recorder has seen it before us: it holds the first frame of the new one already.</summary>
+    private void Finish(RaceState race)
+    {
+        var session = race.Info.SessionId;
+        if (session == race.Frame.SessionId) Recorder.End();
+        if (_notes.Counts(race)) Store(race);
+        else Recorder.Drop(session);
+    }
+
+    /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>
+    public void Record(bool on)
+    {
+        Recorder.SetByHand(on);
+        if (on) _notes.Want();
+    }
+
+    /// <summary>Writes the entry of the running session. Every few minutes too: after a power cut most of the race is still there.</summary>
+    private void Store(RaceState race)
+    {
+        if (!_notes.Counts(race)) return;
+        var (record, session) = (_notes.Record(race), race.Info.SessionId);
+        var numbers = _numbers && _notes.Me >= 0 && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
+        var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
+        if (numbers is not null) record = record with { Numbers = [path] };
+        History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)] });
+        CountFiles();
+        if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(), keepOld: false));
+    }
+
+    /// <summary>
+    /// "This looks wrong": the last two minutes and what the overlays said, in a folder that can be given to others. Nothing
+    /// in it tells who drove.
+    /// </summary>
+    /// <param name="what">What looked wrong, "relative:12" for an overlay and a car, or empty.</param>
+    /// <param name="shown">The texts on the screen.</param>
+    /// <param name="done">On the worker, with the folder, or null when it did not work.</param>
+    public void Report(RaceState race, string what, IReadOnlyList<ShownText> shown, Action<string?> done)
+    {
+        var folder = Path.Combine(Reports, $"{DateTime.Now:yyMMdd-HHmmss}_{FileName.From(what.Length == 0 ? "report" : what)}");
+        var (info, facts) = (race.Info, ReportText.Facts(race, what));
+        Recorder.Save(Path.Combine(folder, "last-minutes" + RecordingFile.Ending), ReportSeconds, nameless: true);
+        _worker.Run(() =>
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "report.txt"), ReportText.Write(what, facts, shown, info));
+                done(folder);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Log.Error("saving a report", error);
+                done(null);
+            }
+        });
+        _worker.Run(() =>
+        {
+            foreach (var old in Directory.EnumerateDirectories(Reports).OrderDescending(StringComparer.Ordinal).Skip(MostReports)) Directory.Delete(old, recursive: true);
+        });
+    }
+
+    public void Dispose() => Recorder.Dispose();
+}
