@@ -136,8 +136,8 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
 
     /// <summary>
     /// The texts that were not heard: more than half of their words are missing. The transcript writes numbers and names in
-    /// its own way, so one strange word in it may stand for three missing ones ("2.3" for "two point three"). When there is
-    /// no transcript at all, the length has to do.
+    /// its own way, so one strange word in it may stand for three missing ones ("2.3" for "two point three"); a word of ours that
+    /// was said once too often stands for nothing. When there is no transcript at all, the length has to do.
     /// </summary>
     public List<Wish> Owed()
     {
@@ -146,7 +146,7 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
         if (heard.Count == 0) return LongEnough ? [] : [.. _wishes];
         var missing = _wishes.ToDictionary(wish => wish, wish => wish.Words.Length - wish.Words.Count(heard.Remove));
         // They belong to the texts that are nearly complete first. If not, the "30" of one sentence would prove that the next one was spoken.
-        var strange = LongEnough ? heard.Count : 0;
+        var strange = LongEnough ? heard.Count(word => !_wishes.Exists(wish => wish.Words.Contains(word))) : 0;
         foreach (var wish in _wishes.OrderBy(wish => missing[wish] / (double)wish.Words.Length))
         {
             var used = Math.Min((missing[wish] + 2) / 3, strange);
