@@ -235,8 +235,8 @@ internal sealed class CockpitStage
             yield return ("Alert: " + title, new AlertsOverlay(), new CockpitStage(seconds: 95) { Game = frame => frame.Flags = flags }.Run(1), null);
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
-        yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(6.5, stage => stage.Stopped(600)), null);
-        yield return ("Alert: closing", new AlertsOverlay(), Ahead(2.4, stage => stage.ComesBack(300, 28)), null);
+        yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(600)), null);
+        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(300, 28)), null);
         yield return ("Alert: example", new AlertsOverlay(), With(At(), context => context.Example = true), null);
         foreach (var side in (SideBySide[])[SideBySide.Left, SideBySide.Both, SideBySide.TwoRight, SideBySide.Unknown])
             yield return ($"Side bars: {side}", new RadarOverlay(), At(Sim.IRacing, frame => Beside(frame, side)), null);
@@ -256,13 +256,12 @@ internal sealed class CockpitStage
         yield return ("Heart, for comparison", new HeartOverlay(), With(At(), context => context.Heart = new HeartRate(142, context.Race.Now)), null);
     }
 
-    /// <summary>Something happens in front of him, and this many seconds later we look.</summary>
-    private static CockpitStage Ahead(double seconds, Func<CockpitStage, Action<Frame>> game)
+    private static CockpitStage Ahead(Func<CockpitStage, Action<Frame>> game)
     {
         var stage = new CockpitStage(seconds: 130);
         stage.Race.Settings.ClosingRate = 0.3f;
         stage.Game = game(stage);
-        return stage.Run(seconds);
+        return stage.Run(6.5);
     }
 
     private static CockpitStage With(CockpitStage stage, Action<OverlayContext> change)

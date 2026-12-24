@@ -254,13 +254,12 @@ public sealed class CockpitNowTests
     {
         var stage = Running((Faster, -0.03), (Mine, 0.012), (Slower, 0.05));
         stage.Run(10);
-        Garbage.AssertNone(() => Garbage.Of(() =>
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
         {
-            for (var i = 0; i < 100; i++)
-            {
-                stage.Frame.Clock += 0.3;
-                stage.Race.Moment.Update();
-            }
-        }));
+            stage.Frame.Clock += 0.3;
+            stage.Race.Moment.Update();
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }

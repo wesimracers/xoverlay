@@ -23,21 +23,18 @@ public sealed class CarPace
     public int CleanLaps { get; internal set; }
     /// <summary>Confirmed change of pace in seconds per lap against the level before; 0 when steady, and again after the next stop.</summary>
     public float Shift { get; internal set; }
-    /// <summary>A first guess as long as there is nothing better: the mean of one or two clean laps, the second lap of a race, or the pace on the other kind of tyre with what that usually makes.</summary>
+    /// <summary>The mean of one or two clean laps, or the second lap of a race, when there is nothing better: a first guess.</summary>
     internal float Early = float.NaN;
-    /// <summary>The kind of tyre these numbers are for.</summary>
-    internal TyreKind Tyre;
 
     internal void Clear()
     {
         Now = Forecast = Typical = Potential = Noise = Slope = Early = float.NaN;
         CleanLaps = 0;
         Shift = 0;
-        Tyre = TyreKind.Unknown;
     }
 }
 
-/// <summary>What a class drives here on a dry track with some fuel on board.</summary>
+/// <summary>What a class drives here in a race, on a dry track.</summary>
 internal sealed record PaceDocument(float Lap) : KnowledgeDocument;
 
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
@@ -56,10 +53,6 @@ public sealed class PaceBook : RaceModule
     private const float SlowestCounted = 1.02f;
     /// <summary>Shares of a lap: normal spread before the class has shown its own, the smallest that is believed, and how much a stint usually changes per lap.</summary>
     private const float UsualNoise = 0.006f, LeastNoise = 0.003f, UsualSlope = 0.0004f;
-    /// <summary>Share of a lap that a car gains when it takes off its wet tyres in time: 10 to 11% in a recorded race, in all classes.</summary>
-    internal const float DryGain = 0.1f;
-    /// <summary>A lap in the race against one in qualifying.</summary>
-    private const float QualifyingToRace = 1.025f;
     private readonly CarPace[] _cars = new CarPace[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
     private readonly Dictionary<int, float> _learned = [];
@@ -89,7 +82,7 @@ public sealed class PaceBook : RaceModule
         return MedianOf(all[..count]);
     }
 
-    /// <summary>What this class drives here when it is dry, from earlier sessions: for the first laps of a race. NaN when unknown.</summary>
+    /// <summary>What this class drove here in an earlier session when it was dry, for the first laps of a race. NaN when unknown.</summary>
     internal float Learned(int classId)
     {
         if (_learned.TryGetValue(classId, out var known)) return known;
@@ -99,14 +92,13 @@ public sealed class PaceBook : RaceModule
 
     public override void Store()
     {
-        if (!_dry || Info.Track.Key.Length == 0) return;
+        // In qualifying the tanks are empty and the track is free: no race is like that.
+        if (!_dry || Info.Track.Key.Length == 0 || Race.Session.Kind == SessionKind.Qualifying) return;
         var done = new HashSet<int>();
         foreach (var driver in Info.Drivers)
         {
-            if (driver is not { IsPaceCar: false } || !done.Add(driver.ClassId) || NameOf(driver.ClassId) is not { Length: > 0 } name) continue;
-            // In qualifying the tanks are empty and the track is free, no race is like that: it only helps out where nothing else is known.
-            var lap = Race.Session.Kind != SessionKind.Qualifying ? ClassNow(driver.ClassId) : float.IsNaN(Learned(driver.ClassId)) ? ClassGuess(driver.ClassId) * QualifyingToRace : float.NaN;
-            if (lap > 0) Race.Knowledge.Save(KeyOf(name), new PaceDocument(MathF.Round(lap, 2)) { GameBuild = Info.GameBuild }, PaceJson.Default.PaceDocument);
+            if (driver is not { IsPaceCar: false } || !done.Add(driver.ClassId) || !(ClassNow(driver.ClassId) is > 0 and var lap) || NameOf(driver.ClassId) is not { Length: > 0 } name) continue;
+            Race.Knowledge.Save(KeyOf(name), new PaceDocument(MathF.Round(lap, 2)) { GameBuild = Info.GameBuild }, PaceJson.Default.PaceDocument);
         }
     }
 
@@ -158,31 +150,30 @@ public sealed class PaceBook : RaceModule
     {
         Span<float> times = stackalloc float[Newest], free = stackalloc float[Newest], stint = stackalloc float[Newest], age = stackalloc float[Newest];
         var (count, freeCount, stintCount) = (0, 0, 0);
-        var pace = _cars[car];
-        // The first lap on other tyres shows the change, long before one of them counts.
-        var (shift, tyre, old) = (pace.Shift, TyreMark.KindOf(laps[^1].Tyre), float.MinNumber(pace.Forecast, pace.Early));
-        var guess = (pace.Tyre, tyre) switch { (TyreKind.Dry, TyreKind.Wet) => old * (1 + DryGain), (TyreKind.Wet, TyreKind.Dry) => old * (1 - DryGain), _ => pace.Early };
+        var second = float.NaN;
         var newest = default(LapRecord);
         for (var i = laps.Length - 1; i >= 0 && count < Newest; i--)
         {
             ref readonly var lap = ref laps[i];
-            if (lap.Number < _watches[car].From || TyreMark.KindOf(lap.Tyre) != tyre) break;
+            if (lap.Number < _watches[car].From) break;
             if (!Counts(lap))
             {
-                // The second lap of a race.
-                if (lap.CountsForPace) guess = lap.Time;
+                if (lap.CountsForPace) second = lap.Time;
                 continue;
             }
             if (count == 0) newest = lap;
+            else if (TyreMark.KindOf(lap.Tyre) != TyreMark.KindOf(newest.Tyre)) break;
             times[count++] = lap.Time;
             if ((lap.Marks & LapMarks.Traffic) == 0) free[freeCount++] = lap.Time;
             if (lap.StintLap > 0 && lap.Number - lap.StintLap == newest.Number - newest.StintLap) (stint[stintCount], age[stintCount++]) = (lap.Time, lap.StintLap);
         }
+        var pace = _cars[car];
+        var shift = pace.Shift;
         pace.Clear();
-        (pace.CleanLaps, pace.Shift, pace.Tyre) = (count, shift, tyre);
+        (pace.CleanLaps, pace.Shift) = (count, shift);
         if (count < Enough)
         {
-            pace.Early = count == 0 ? guess : Mean(times[..count], 0, float.PositiveInfinity);
+            pace.Early = count == 0 ? second : Mean(times[..count], 0, float.PositiveInfinity);
             return;
         }
         Span<float> sorted = stackalloc float[Newest];
