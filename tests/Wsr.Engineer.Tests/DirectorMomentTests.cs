@@ -169,4 +169,26 @@ public sealed class DirectorMomentTests
         race.Run(30);
         Assert.Equal(["flag.last-lap", "flag.finish"], race.Said);
     }
+
+    [Fact]
+    public void In_practice_nobody_fights_and_he_may_talk_beside_another_car()
+    {
+        var race = new DirectorRace();
+        race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
+        race.To(5, 0.05f);
+        var near = race.Race.Relative.Ahead.ToArray().Concat(race.Race.Relative.Behind.ToArray()).Take(4).Select(row => row.Car).ToList();
+        var rival = Enumerable.Range(0, race.Race.Frame.CarCount).First(car => car != race.Race.Me && race.Race.SameClass(car, race.Race.Me) && !near.Contains(car));
+        race.Game = frame =>
+        {
+            ref var me = ref frame.PlayerCar;
+            var place = me.LapFraction + 0.007f;
+            (frame.Cars[rival].LapFraction, frame.Cars[rival].LapsCompleted, frame.Cars[rival].Lap) = (place - MathF.Floor(place), me.LapsCompleted + (int)MathF.Floor(place), me.Lap + (int)MathF.Floor(place));
+            (frame.Cars[rival].Spot, frame.Cars[rival].OnPitRoad) = (TrackSpot.OnTrack, false);
+        };
+        race.Run(6);
+        race.Modules = state => Planted.Set(state.Weather, nameof(WeatherTrend.Track), TrackTrend.Drying);
+        race.Race.Events.Add(RaceEventKind.PersonalBest, race.Race.Me, value: 95, before: 96);
+        race.Run(45);
+        Assert.DoesNotContain(race.Director.Calls.All, remark => remark.Why == "he was in a fight");
+    }
 }

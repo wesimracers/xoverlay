@@ -84,6 +84,56 @@ public sealed class DirectorStopTests
     }
 
     [Fact]
+    public void Nobody_is_called_into_closed_pits()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Game = frame => frame.PitsOpen = false;
+        race.Stops(5);
+        race.To(6, 0.02f);
+        Assert.DoesNotContain(race.Said, call => call.StartsWith("box.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void When_the_pits_close_after_the_call_he_is_told_to_stay_out()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.now") == 1));
+        race.Run(3);
+        race.Game = frame => frame.PitsOpen = false;
+        Assert.True(race.Until(() => race.Times("box.changed") == 1), race.Story());
+        Assert.Equal("Change of plan. Stay out.", race.Line.Heard[^1].Text);
+    }
+
+    [Fact]
+    public void The_call_to_the_box_is_made_ready_while_it_waits()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.4f);
+        // He is busy: the call has to wait, and the voice can use the time.
+        race.Game = frame => frame.Player.Brake = 0.5f;
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Line.Prepared.Any(call => call.Name == "box.now"), 90), race.Story());
+        Assert.Equal(0, race.Times("box.now"));
+        Assert.True(race.Until(() => race.Times("box.now") == 1, 60), race.Story());
+        Assert.Contains(race.Line.Prepared, call => ReferenceEquals(call.Facts, race.Line.Heard[^1].Call.Facts) && call.Line!.Text == race.Line.Heard[^1].Text);
+    }
+
+    [Fact]
+    public void While_the_crew_works_he_tells_who_has_stopped_and_how_much_is_to_go()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f }).Stops(5);
+        race.Until(() => race.Race.Pits.Mine.Step == StopStep.Work, 900);
+        race.Plan = new StopOption();
+        var before = race.Line.Heard.Count;
+        race.Until(() => race.Race.Pits.Mine.Step != StopStep.Work, 120);
+        Assert.Equal(LineState.Silent, race.Line.State);
+        Assert.Equal(["missed.stops", "answer.laps"], race.Said.Skip(before));
+    }
+
+    [Fact]
     public void Three_two_one_at_the_box_and_go_when_the_work_is_done()
     {
         var race = new DirectorRace(Short).Stops(5);
@@ -100,6 +150,19 @@ public sealed class DirectorStopTests
         // The sound needs a quarter of a second, he not more than a frame.
         Assert.InRange(race.Line.Heard[^1].From - steps.First(step => step.Step == StopStep.Go).At, 0, 0.35);
         Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
+    }
+
+    [Fact]
+    public void On_the_lap_out_of_the_pits_he_hears_his_own_place_and_nobody_elses()
+    {
+        var race = new DirectorRace(Short).Stops(5);
+        race.Until(() => InLane(race), 900);
+        race.Plan = new StopOption();
+        race.Until(() => !InLane(race), 200);
+        var before = race.Line.Heard.Count;
+        // Somebody of his class has come out right behind him.
+        race.To(7, 0.9f);
+        Assert.Equal(["stop.out"], race.Said.Skip(before).Where(call => call is "stop.out" or "rival.back"));
     }
 
     [Theory]
@@ -132,6 +195,55 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("penalty.served") == 1, 900), race.Story());
         Assert.Equal("penalty.given", race.Said.First());
         Assert.DoesNotContain(race.Said, call => call.StartsWith("stop.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_penalty_at_the_start_is_told_when_the_crowd_of_the_first_lap_is_over()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = Sim.LeMansUltimate }, settings => settings.Engineer.LeaveFlagsToGame = false);
+        race.Until(() => race.Race.Session.Phase == SessionPhase.Racing, 300);
+        race.Run(5);
+        var given = false;
+        race.Game = frame =>
+        {
+            if (given) return;
+            given = true;
+            frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.JumpStart));
+        };
+        race.To(2, 0.3f);
+        Assert.True(race.Said.Contains("penalty.given"), race.Story());
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void An_open_penalty_is_called_in_again_on_the_next_lap_in_every_game_although_nobody_has_shown_the_pits(Sim sim)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = sim }, settings => settings.Engineer.LeaveFlagsToGame = false);
+        race.To(4, 0.2f);
+        var given = false;
+        race.Game = frame =>
+        {
+            frame.PlayerCar.Flags |= CarFlags.Black;
+            if (sim != Sim.IRacing) frame.PlayerCar.PenaltyCount = 1;
+            if (given || sim == Sim.IRacing) return;
+            given = true;
+            frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.PitSpeeding));
+        };
+        race.To(5, 0.95f);
+        Assert.Contains("penalty.given", race.Said);
+        Assert.True(race.Line.Heard.Any(heard => heard.Text.Contains("Box this lap", StringComparison.Ordinal)), race.Story());
+    }
+
+    [Fact]
+    public void After_a_drive_through_the_window_is_not_told_again()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Plants = [new(PlantKind.Penalty, 500, 520, Car: DirectorRace.Calm.Player, Place: (float)PenaltyReason.PitSpeeding)] }) { Window = (4, 16) };
+        race.Stops(16);
+        Assert.True(race.Until(() => race.Times("penalty.served") == 1, 1200), race.Story());
+        race.Run(300);
+        Assert.True(race.Times("window.any") == 1, race.Story());
     }
 
     [Fact]
@@ -211,6 +323,36 @@ public sealed class DirectorStopTests
         var proposed = race.Desk.Proposed;
         race.Run(60);
         Assert.Equal((proposed, 1), (race.Desk.Proposed, race.Times("pit.ask")));
+    }
+
+    [Fact]
+    public void Whoever_has_set_the_stop_himself_is_not_asked_to_press()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.02f);
+        race.Game = frame => frame.Player.Beside = SideBySide.Left;
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Desk.State == PitDeskState.Waiting, 60));
+        race.Game = frame =>
+        {
+            frame.Known |= KnownFacts.PitRequest;
+            (frame.Player.PitRequest, frame.Player.PitFuelRequest) = (PitService.AllTyres | PitService.Fuel, 40);
+        };
+        race.Run(60);
+        Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
+    }
+
+    [Fact]
+    public void Whoever_has_confirmed_hears_that_it_is_set_and_in_gallons_when_he_reads_gallons()
+    {
+        var race = new DirectorRace(set: settings => settings.Look.MetricUnits = false);
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1));
+        Assert.Matches("^Eleven gallons", race.Line.Heard[^1].Text);
+        race.Director.Handle(new AppCommand(CommandKind.Confirm), race.Race);
+        Assert.True(race.Until(() => race.Times("pit.set") == 1, 60), race.Story());
+        Assert.Matches("eleven gallons", race.Line.Heard[^1].Text);
     }
 
     [Fact]

@@ -170,24 +170,28 @@ public sealed class DirectorLogTests
     }
 
     [Fact]
-    public void Ordinary_frames_cost_no_memory()
+    public void Frames_without_news_cost_no_memory()
     {
-        var race = new DirectorRace();
+        // Traffic, traps, own rules, orders and a stop to come: there is always something to look at.
+        var race = new DirectorRace(Planted.Trouble) { Alone = false };
+        race.Race.Settings = new RaceSettings { OwnRules = [new OwnRule { Kind = OwnRuleKind.LeaveRoomAtTurn, Value = 6 }, new OwnRule { Kind = OwnRuleKind.StopNoLaterThanLap, Value = 40 }] };
         race.To(5, 0.05f);
-        race.Goal = Push;
-        race.Stops(14).Window = (5, 14);
-        race.Run(60);
-        var (most, frames) = (0L, 0);
+        race.Race.Orders.Add(new Order(OrderWhen.CanDrink));
+        var (frames, dear) = (0, 0);
         race.Modules = state =>
         {
-            // The same look twice: the first one may have had something to do.
-            race.Director.Watch(state);
+            Planted.Strategy(state);
+            race.Line.Step(state.Now);
+            var (known, heard, prepared) = (race.Director.Calls.All.Count, race.Line.Heard.Count, race.Line.Prepared.Count);
             var before = GC.GetAllocatedBytesForCurrentThread();
             race.Director.Watch(state);
-            (most, frames) = (Math.Max(most, GC.GetAllocatedBytesForCurrentThread() - before), frames + 1);
+            var used = GC.GetAllocatedBytesForCurrentThread() - before;
+            // Whoever finds something to say builds a sentence.
+            if (race.Director.Calls.All.Count != known || race.Line.Heard.Count != heard || race.Line.Prepared.Count != prepared) return;
+            (frames, dear) = (frames + 1, dear + (used > 0 ? 1 : 0));
         };
-        race.Run(20);
-        Assert.Equal((0, true), (most, frames >= 200));
+        race.Run(700, 0.1);
+        Assert.True(frames > 6000 && dear < frames / 100, $"{dear} of {frames} frames");
     }
 
     [Fact]

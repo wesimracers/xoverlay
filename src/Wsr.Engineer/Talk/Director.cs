@@ -285,7 +285,9 @@ public sealed partial class Director
         var urgent = remark.Urgency == 0;
         if (urgent ? _remark is { Urgency: 0 } || _line.State == LineState.Listening && _now < remark.Latest : _call is not null || _line.State != LineState.Silent) return true;
         var free = _moment.InBox && _toldInBox < MostInBox;
-        if (!urgent && (_now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : Pause[remark.Urgency]) || _now < remark.NotBefore)) return false;
+        // What cannot wait only waits for a fact that is missing.
+        if (_now < remark.NotBefore && (!urgent || remark.Made is null)) return false;
+        if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : Pause[remark.Urgency])) return false;
         if (!race.Frame.Player.Driving && !notice.InGarage) return false;
         var counts = notice.Counts && remark.Urgency > 1 && !free;
         if (counts && _credit < remark.Urgency - 2)
@@ -300,7 +302,9 @@ public sealed partial class Director
             // When it is not the place that is wrong but the situation, something else may be right in it: a word about this fight.
             var situation = _moment.Why.Length > 0;
             remark.Why = situation ? _moment.Why : NoPlace;
-            return urgent || (!situation && Await(race, settings, notice, remark));
+            if (!urgent) return !situation && Await(race, settings, notice, remark);
+            if (remark.Latest - _now > 1) Announce(race, settings, notice, remark, 0);
+            return true;
         }
         if (Make(race, settings, notice, remark, room - _lead) is not { Line: { } line } call)
         {
@@ -315,21 +319,24 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>Its place comes later. Shortly before, the voice may make the sentence ready.</summary>
+    /// <summary>Its place comes later. When it comes soon, nothing else is said before.</summary>
     private bool Await(RaceState race, AppSettings settings, Notice notice, Remark remark)
     {
         var next = _moment.Next(remark.Needs + _lead);
         if (!(next.StartsIn < SoonIs)) return false;
-        if (_now >= remark.NotBefore && next.StartsIn > 1)
-        {
-            remark.NotBefore = _now + 3;
-            if (Make(race, settings, notice, remark, next.Seconds - _lead - 0.5f) is { Line: { } line } call && !ReferenceEquals(call.Facts, _prepared?.Facts))
-            {
-                (remark.Needs, _prepared) = (line.Seconds, call);
-                _line.Prepare(call);
-            }
-        }
+        if (next.StartsIn > 1) Announce(race, settings, notice, remark, next.Seconds - _lead - 0.5f);
         return true;
+    }
+
+    /// <summary>It will be said in some seconds: the voice may make it ready.</summary>
+    private void Announce(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
+    {
+        if (_now < remark.NotBefore) return;
+        var made = Make(race, settings, notice, remark, room);
+        remark.NotBefore = _now + (made is null ? 1 : 3);
+        if (made is not { Line: { } line } call || ReferenceEquals(call.Facts, _prepared?.Facts)) return;
+        (remark.Needs, _prepared) = (line.Seconds, call);
+        _line.Prepare(call);
     }
 
     // ---- the sentence ----

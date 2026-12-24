@@ -1,3 +1,4 @@
+using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -12,7 +13,7 @@ public sealed class DirectorReasonTests
     private static readonly StopOption OneStop = new() { Stops = [new PlannedStop(20, 40, float.NaN, 'D')] }, TwoStops = new() { Stops = [new PlannedStop(12, 40, float.NaN, 'D'), new PlannedStop(24, 40, float.NaN, 'D')] };
 
     /// <summary>Nobody of his class is near: no fight gets in between.</summary>
-    private static readonly Wsr.Core.Demo.DemoScript Lonely = DirectorRace.Calm with { Field = [(Wsr.Core.Demo.DemoScript.Gtp, 3), (Wsr.Core.Demo.DemoScript.Lmp2, 2), (Wsr.Core.Demo.DemoScript.Gt3, 1)], Player = 5 };
+    private static readonly DemoScript Lonely = DirectorRace.Calm with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 1)], Player = 5 };
 
     /// <summary>What a module says from lap five on, and what he makes of it.</summary>
     public static TheoryData<string, string> Reasons => new()
@@ -106,6 +107,80 @@ public sealed class DirectorReasonTests
         if (calls.Length == 0) Assert.Empty(said);
         else Assert.StartsWith(calls, string.Join(" ", said), StringComparison.Ordinal);
         Assert.All(calls.Split(' ', StringSplitOptions.RemoveEmptyEntries), call => Assert.Single(said, one => one == call));
+    }
+
+    [Theory]
+    [InlineData(10, "")]
+    [InlineData(70, "tyres.switch")]
+    public void Faster_tyres_are_told_only_when_they_pay_for_the_stop_they_need(float toGo, string call)
+    {
+        // No stop is planned any more: changing costs a whole one.
+        var race = new DirectorRace { Plan = new StopOption() };
+        race.To(5, 0.05f);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), toGo);
+            Planted.Set(state.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Better = TyreKind.Wet, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        };
+        race.Run(200);
+        Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public void That_the_track_was_declared_dry_is_told()
+    {
+        var race = new DirectorRace();
+        race.Game = frame => (frame.Weather.Wetness, frame.Weather.DeclaredWet, frame.Known) = (4, true, frame.Known | KnownFacts.WetDeclared);
+        race.To(5, 0.05f);
+        race.Game = frame => (frame.Weather.Wetness, frame.Weather.DeclaredWet, frame.Known) = (2, false, frame.Known | KnownFacts.WetDeclared);
+        race.Run(150);
+        Assert.True(race.Said.Contains("weather.declared"), race.Story());
+    }
+
+    [Fact]
+    public void A_forecast_that_has_grown_old_is_not_told()
+    {
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Weather, nameof(WeatherTrend.Forecast), new[] { new RainPoint(state.Frame.SessionTime + 700, state.Frame.SessionTime + 2000, 0.8f, 0.5f, true) });
+            Planted.Set(state.Weather, nameof(WeatherTrend.ForecastAt), state.Now - 2400);
+        };
+        Assert.Equal(Trust.Old, race.Run(1).Race.Weather.ForecastTrust);
+        race.Run(200);
+        Assert.DoesNotContain("rain.coming", race.Said);
+    }
+
+    [Fact]
+    public void A_switch_that_was_forgotten_after_the_stop_is_asked_about_once()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.6f, RaceSeconds = 7200, Plants = [new(PlantKind.Control, 1480, 7200, Car: DirectorRace.Calm.Player, Place: (float)InCarControl.TractionControl, Strength: 7)] });
+        race.Modules = Planted.Strategy;
+        // Without a shelf every setup counts as a bought one. He may speak of it when nobody outside of this PC hears it.
+        race.Director.StaysHere = true;
+        Assert.True(race.Until(() => race.Times("cockpit.forgotten") == 1, 4000, 0.25), race.Story());
+        Assert.Equal("Traction control is on seven. Normally four.", race.Line.Heard[^1].Text);
+        race.Run(600);
+        Assert.Equal(1, race.Times("cockpit.forgotten"));
+    }
+
+    [Fact]
+    public void A_word_about_a_corner_points_at_no_car()
+    {
+        var race = new DirectorRace(set: settings => settings.Engineer.TalkLevel = TalkLevel.Talkative);
+        race.To(6, 0.05f);
+        var pointed = new List<int>();
+        race.Then = _ => { if (race.Director.Pointed.Car >= 0) pointed.Add(race.Director.Pointed.Car); };
+        race.Modules = state =>
+        {
+            var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
+            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.1f, 0.3f, 2, 0, 0) });
+        };
+        race.Until(() => race.Times("coach") > 0, 400);
+        race.Run(5);
+        Assert.Contains("coach", race.Said);
+        Assert.Empty(pointed);
     }
 
     // ---- the car that is close ----
