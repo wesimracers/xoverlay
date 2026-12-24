@@ -18,9 +18,10 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
 
     public override void Update()
     {
-        // Pictures of the game that come slower than thirty per second count for more than one sample.
-        if (Race.Now - _next > 1) _next = Race.Now;
-        for (var player = Frame.Player; _next <= Race.Now; _next += 1.0 / PerSecond) _ring[(int)(Taken++ % Length)] = (Share(player.Throttle), Share(player.Brake), player.AbsActive);
+        if (Race.Now < _next) return;
+        _next = Race.Now - _next > 1 ? Race.Now + (1.0 / PerSecond) : _next + (1.0 / PerSecond);
+        var player = Frame.Player;
+        _ring[(int)(Taken++ % Length)] = (Share(player.Throttle), Share(player.Brake), player.AbsActive);
     }
 
     private static byte Share(float value) => float.IsNaN(value) ? (byte)0 : (byte)(Math.Clamp(value, 0, 1) * 255);
