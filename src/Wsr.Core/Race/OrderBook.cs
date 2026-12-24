@@ -81,6 +81,9 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         return place < 0 ? -1 : order.When switch { OrderWhen.OnLap => (int)order.Value, OrderWhen.InLaps => _watches[place].FromLap + (int)MathF.Ceiling(order.Value), _ => -1 };
     }
 
+    /// <summary>Minutes until it is due, NaN when it does not wait for a certain time.</summary>
+    public float MinutesTo(Order order) => _open.IndexOf(order) is >= 0 and var place && order.When == OrderWhen.InMinutes ? order.Value - (float)((Race.Now - _watches[place].At) / 60) : float.NaN;
+
     public override void Reset()
     {
         _open.Clear();

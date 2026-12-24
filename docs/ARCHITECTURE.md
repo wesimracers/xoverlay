@@ -128,6 +128,8 @@ A hitch of the game is noted together with what this app did in that second. A s
 
 - Code calculates and notices; the AI explains and chooses words.
 - Numbers reach the AI only through a `FactSheet`, which converts, rounds and remembers them. Every sentence is checked against it, with its subject, before it is spoken.
+- The path of a fact says what it is about, "behind.gap_s", and the check reads it (`Words/Meaning.cs`). A new word in a path gets its meaning there; without one the fact can only be said by its {path}.
+- The places and gaps he speaks of are those of the road (`Facts/RaceOrder.cs`): iRacing counts both only at the line, so after a stop its own are wrong for up to a lap.
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
 - Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.

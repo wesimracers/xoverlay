@@ -15,7 +15,10 @@ public interface IRaceAccess
     /// <summary>Our steady clock now. Minus <see cref="RaceState.Now"/> it is the age of the data: the race state stands still when the game stops sending.</summary>
     double Clock { get; }
 
-    /// <summary>Asks the running session on the race thread. What the driver sees may be a replay: then <see cref="RaceState.OnScreen"/> is what he asks about.</summary>
+    /// <summary>
+    /// Asks the running session on the race thread. What the driver sees may be a replay: then <see cref="RaceState.OnScreen"/> is
+    /// what he asks about. A question that was given up before its turn is not asked any more: its answer could be taken for one to the next.
+    /// </summary>
     Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop);
 }
 

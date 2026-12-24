@@ -59,9 +59,11 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
                 Failed(error.Error);
                 if (again || error.Error is not { Retryable: true, Kind: not (AiErrorKind.Timeout or AiErrorKind.RateLimited) }) return null;
             }
-            catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+            catch (Exception error) when (!stop.IsCancellationRequested)
             {
-                Failed(AiFaults.New(AiErrorKind.Timeout, mouth.Provider, "slow_voice").Error);
+                // A fault of our own is no reason to say nothing: then Windows does it.
+                if (error is not OperationCanceledException) Log.Error("clip of the engineer", error);
+                Failed(AiFaults.New(error is OperationCanceledException ? AiErrorKind.Timeout : AiErrorKind.Unknown, mouth.Provider, "no_clip").Error);
                 return null;
             }
         }
