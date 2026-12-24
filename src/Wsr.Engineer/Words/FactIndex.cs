@@ -25,6 +25,7 @@ internal sealed class FactIndex
         var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
         foreach (var fact in sheet.Facts)
             if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other)) known[owner] = other;
+        var myClass = sheet.Facts.FirstOrDefault(fact => fact.Path == "me.class").Text;
         foreach (var fact in sheet.Facts)
         {
             var owner = known.Keys.Where(name => fact.Path.StartsWith(name, StringComparison.Ordinal) && fact.Path.Length > name.Length && fact.Path[name.Length] is '.' or '_').MaxBy(name => name.Length);
@@ -40,7 +41,7 @@ internal sealed class FactIndex
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
-                case "class" when car != 0 || fact.Path == "me.class": _classes.Add((tokens, car)); break;
+                case "class" when car == 0 ? fact.Path == "me.class" : fact.Text != myClass: _classes.Add((tokens, car)); break;
             }
         }
         // The same number twice is the same car: the one behind may also be the one behind after a stop.

@@ -178,6 +178,15 @@ public sealed class CheckTests
         Assert.True(check.Check("Three point eight, and you're closing.").Ok);
     }
 
+    [Fact]
+    public void The_drivers_own_class_names_no_other_car()
+    {
+        var sheet = new FactSheet(new Units(true, true), true).Block("me").Word("class", "GTP").Add("place", 4, FactKind.Place)
+            .Block("ahead").Word("car", "8").Word("class", "GTP").Add("gap", 3.8f, FactKind.Seconds, 1);
+        Assert.True(new SentenceCheck(Language.English, sheet).Check("You're P4 in GTP.").Ok);
+        Assert.False(new SentenceCheck(Language.English, sheet).Check("You're P3 in GTP.").Ok);
+    }
+
     [Theory]
     [InlineData("P four, six point one ahead of Ruiz.", "me.place behind.gap_s")]
     [InlineData("Copy.", "")]
