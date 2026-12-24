@@ -33,6 +33,7 @@ internal sealed class OverlayHost : IDisposable
     private long _lastStep;
     private (long Info, SessionKind Session) _laidOut;
     /// <summary>The driver's car and the session were known when the windows were laid out.</summary>
+    private bool _fits;
     private OverlayContext? _sample;
     private int _first;
     private double _nextCost, _drove = double.NegativeInfinity;
@@ -102,7 +103,7 @@ internal sealed class OverlayHost : IDisposable
         var settings = _settings;
         var race = Context.Race;
         race.Settings = settings.Race;
-        _laidOut = (race.Info.Version, race.Session.Kind);
+        (_laidOut, _fits) = ((race.Info.Version, race.Session.Kind), race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
         var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
@@ -131,7 +132,7 @@ internal sealed class OverlayHost : IDisposable
         // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
         if (player.Driving || player.Speed >= 1) _drove = clock;
         var garage = clock - _drove > OutOfTheCar;
-        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage) || (player.Driving && !(player.Speed < 1))) return;
+        if ((_laidOut == (race.Info.Version, race.Session.Kind) && garage == Context.Garage) || (_fits && player.Driving && !(player.Speed < 1))) return;
         if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
         Context.Garage = garage;
         LayOut();
