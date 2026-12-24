@@ -27,13 +27,15 @@ internal sealed unsafe partial class SapiVoices : IVoiceEngine
             nint voice;
             while (((delegate* unmanaged<nint, uint, nint*, uint*, int>)Com.Method(all, 3))(all, 1, &voice, null) == 0)
             {
+                var info = Describe(voice);
+                if (info.Languages.Count == 0)
+                {
+                    // Nobody can choose a voice that does not say what it speaks.
+                    Com.Release(ref voice);
+                    continue;
+                }
                 _voices.Add(voice);
-                _infos.Add(Describe(voice));
-                if (_infos[^1].Languages.Count > 0) continue;
-                // Nobody can choose a voice that does not say what it speaks.
-                _infos.RemoveAt(_infos.Count - 1);
-                _voices.RemoveAt(_voices.Count - 1);
-                Com.Release(ref voice);
+                _infos.Add(info);
             }
             if (_voices.Count > 0) _speaker = Com.Create(SpeakerType, Speaker);
         }
@@ -75,17 +77,16 @@ internal sealed unsafe partial class SapiVoices : IVoiceEngine
 
     private static VoiceInfo Describe(nint voice)
     {
-        var name = VoiceChoice.ShortName(Value(voice, null));
-        nint details;
-        fixed (char* key = "Attributes")
-            if (((delegate* unmanaged<nint, char*, nint*, int>)Com.Method(voice, 9))(voice, key, &details) < 0) return new VoiceInfo(name, name, [], Feminine: false);
-        var info = new VoiceInfo(name, name, [.. Value(details, "Language").Split(';').Select(Tag).Where(tag => tag.Length > 0)], Value(details, "Gender") == "Female");
+        nint details = 0;
+        fixed (char* key = "Attributes") _ = ((delegate* unmanaged<nint, char*, nint*, int>)Com.Method(voice, 9))(voice, key, &details);
+        var (name, languages, gender) = (VoiceChoice.ShortName(Value(voice, null)), Value(details, "Language"), Value(details, "Gender"));
         Com.Release(ref details);
-        return info;
+        return new VoiceInfo(name, name, [.. languages.Split(';').Select(Tag).Where(tag => tag.Length > 0)], Feminine: gender == "Female");
     }
 
     private static string Value(nint key, string? name)
     {
+        if (key == 0) return "";
         char* text;
         fixed (char* letters = name)
             return ((delegate* unmanaged<nint, char*, char**, int>)Com.Method(key, 6))(key, letters, &text) >= 0 ? Com.TakeText(text) : "";
