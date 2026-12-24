@@ -126,7 +126,8 @@ internal static class ExamScenes
         frame.Player.EnergyFraction = Less(frame.Player.EnergyFraction);
     });
 
-    private static FactsRace Limits(FactsRace play) => Seen(play, frame => frame.PlayerCar.TrackLimitPoints = 1.75f);
+    /// <summary>Le Mans Ultimate counts track limits and knows no incident points.</summary>
+    private static FactsRace Limits(FactsRace play) => Seen(play, frame => (frame.PlayerCar.TrackLimitPoints, frame.Player.Incidents, frame.Player.TeamIncidents) = (1.75f, -1, -1));
 
     private static FactsRace Under(FactsRace play, TrackFlags flag, double from) => Seen(play, frame => frame.Flags = frame.SessionTime >= from ? flag : frame.Flags);
 

@@ -81,7 +81,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | who | where | plus
-together = out of | so far | stop and go | lift and coast | front left | left front | front right | right front | rear left | left rear | rear right | right rear
+together = all four | out of | so far | stop and go | lift and coast | front left | left front | front right | right front | rear left | left rear | rear right | right rear
 if = if | when | unless | until | once | whenever | as soon as | in case
 not = not | no | never | nobody | neither | without | nothing | none | nor | hardly | can not
 hedge = about | around | roughly | i think | think | probably | maybe | likely | my guess | i guess | estimate~ | looks like | should | might | could | reckon | expect~ | approximately | by my numbers | perhaps | seem~ | not sure | close to
@@ -182,7 +182,7 @@ steady = steady | stable | static | holding at | holding steady | holding statio
   | <gaps> ** consistent | consistent <gaps> | <gaps> ** level | staying the same | stays the same | remains the same | about the same | same as before | unchanged | maintain~ * <gaps> | keep~ * <gaps> | nothing changes | nothing has changed | stays at | staying at | remains at | remaining at
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them.
-none = open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
+none = at #use it lasts | at #use we make it | at #use you make it | with #use we make it | open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
   | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the | less than
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping

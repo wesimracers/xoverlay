@@ -10,7 +10,7 @@ public sealed class FactsExamTests
     private static readonly Language[] Languages = Enum.GetValues<Language>();
 
     /// <summary>The picture and what the look-up of this question adds to it.</summary>
-    private static FactSheet Known(ExamQuestion question)
+    internal static FactSheet Known(ExamQuestion question)
     {
         var scene = ExamScenes.Get(question.Scene);
         var sheet = RacePicture.Whole(scene.Race, scene.Rules);
@@ -62,7 +62,7 @@ public sealed class FactsExamTests
         Assert.Empty(passed);
     }
 
-    private static void Show(string name, IEnumerable<string> lines)
+    internal static void Show(string name, IEnumerable<string> lines)
     {
         if (Environment.GetEnvironmentVariable("WSR_OUT") is { Length: > 0 } folder) File.WriteAllLines(Path.Combine(folder, name + ".txt"), lines, Encoding.UTF8);
     }

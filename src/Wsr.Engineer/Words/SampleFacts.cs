@@ -26,7 +26,7 @@ public static class SampleFacts
     private static readonly (string Ending, string[] Values)[] Texts =
     [
         (".car", ["63", "7", "007", "827", "160", "21"]), (".name", ["A. Moreau", "Jo Ruiz", "K. Weber", "Ana Lima", "T. Berg", "S. Novak"]), (".class", ["GT3", "GTP", "LMP2", "Hypercar", "GT4", "LMP3"]),
-        ("tyres.worst", ["rr", "lf", "rf", "lr", "rr", "lf"]), ("weather.track", ["mostly dry", "lightly wet", "very lightly wet", "moderately wet", "very wet", "extremely wet"]),
+        ("fuel.to_the_end", [.. Enumerable.Repeat("too close to call", Sets)]), ("tyres.worst", ["rr", "lf", "rf", "lr", "rr", "lf"]), ("weather.track", ["mostly dry", "lightly wet", "very lightly wet", "moderately wet", "very wet", "extremely wet"]),
         ("penalty.kind", ["drive_through", "stop_and_go", "time", "drive_through", "stop_and_go", "time"]),
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),

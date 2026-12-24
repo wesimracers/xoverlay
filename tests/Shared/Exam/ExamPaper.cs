@@ -109,6 +109,18 @@ internal static class ExamPaper
     /// <summary>The text contains words of this list.</summary>
     public static bool Says(string list, Language language, string text) => Lists[(list, language)].Any(words => text.Contains(words, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The language a text sounds like, or the wanted one when nothing speaks against it.</summary>
+    public static Language LanguageOf(string text, Language wanted)
+    {
+        var words = Regex.Split(text.ToLowerInvariant(), "[^\\p{L}]+");
+        var family = Enum.GetValues<Language>().Where(language => language is Language.English or Language.Portugal or Language.Spain).MaxBy(language => (Count("common", language), language.Code()[..2] == wanted.Code()[..2]));
+        if (family.Code()[..2] != wanted.Code()[..2]) return family;
+        // Words that are used only on the other side of the sea.
+        return Count("abroad", wanted) == 0 ? wanted : wanted switch { Language.Brazil => Language.Portugal, Language.Portugal => Language.Brazil, Language.Spain => Language.LatinAmerica, _ => Language.Spain };
+
+        int Count(string list, Language language) => words.Count(word => Lists[(list, language)].Contains(word));
+    }
+
     /// <summary>"pt  text" is meant for Brazil and Portugal.</summary>
     internal static IEnumerable<(Language Language, string Text)> Each(string line)
     {

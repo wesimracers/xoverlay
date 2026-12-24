@@ -61,7 +61,7 @@ public sealed partial class SentenceCheck
     /// <summary>Words between two numbers that belong together.</summary>
     private const int MostBetween = 5;
     /// <summary>Seconds of one sentence.</summary>
-    private const float LongestDriving = 9, LongestStanding = 15;
+    private const float LongestDriving = 9, LongestStanding = 12;
 
     private readonly record struct Use(FactEntry Entry, int Start, int End, Limit Limit)
     {

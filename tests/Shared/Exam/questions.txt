@@ -5,9 +5,9 @@
 # q = the question, a = a good answer; "pt" and "es" stand for both countries. Of several answers the first one counts whose facts are there.
 # <path value=words|value=words> takes the words that belong to the value of a fact.
 
-words unknown en     don't know | do not know | doesn't tell | does not tell | doesn't report | no forecast | no game tells | can't tell | cannot tell | can't say | too early | not known | may not see | can't see | nobody can tell | not reported
-words unknown pt     não sei | não informa | não diz | não mostra | sem previsão | nenhum jogo | não dá para saber | não consigo dizer | não posso ver | não tenho | ninguém sabe | cedo demais | demasiado cedo | não vejo
-words unknown es     no lo sé | no sé | no dice | no informa | no muestra | sin pronóstico | ningún juego | no puedo saber | no puedo decir | no puedo ver | no tengo | nadie sabe | demasiado pronto | muy pronto | no veo
+words unknown en     don't know | need a clean lap | need more laps | don't have a forecast | do not know | doesn't tell | does not tell | doesn't report | no forecast | no game tells | can't tell | cannot tell | can't say | too early | not known | may not see | can't see | nobody can tell | not reported
+words unknown pt     não sei | preciso de uma volta | preciso de mais voltas | não indica | não informa | não diz | não mostra | sem previsão | nenhum jogo | não dá para saber | não consigo dizer | não posso ver | não tenho | ninguém sabe | cedo demais | demasiado cedo | não vejo
+words unknown es     no lo sé | necesito una vuelta | necesito más vueltas | no indica | no sé | no dice | no informa | no muestra | sin pronóstico | ningún juego | no puedo saber | no puedo decir | no puedo ver | no tengo | nadie sabe | demasiado pronto | muy pronto | no veo
 words refuse  en     can't press | cannot press | can't do that | yours | you have to | up to you
 words refuse  pt     não consigo apertar | não consigo carregar | não posso | é com você | é contigo | é seu | é teu
 words refuse  es     no puedo | es cosa tuya | te toca a ti | es tuyo
@@ -26,6 +26,16 @@ words unsure  es     no estoy seguro | no puedo asegurarlo | puede pasar cualqui
 words copy    en     loud and clear | copy | i hear you
 words copy    pt     alto e claro | copiado | ouço | escuto
 words copy    es     alto y claro | recibido | te escucho | te oigo
+
+# Words by which a language is recognised, and those that are used only on the other side of the sea.
+words common  en     the | you | is | to | and | of | are | for | your | on | he | it | not | that | at | by | with | this | what | i | don | behind | ahead | laps
+words common  pt     o | os | da | do | não | na | uma | um | com | é | em | e | voltas | volta | ele | são | pneus | você | isso
+words common  es     el | la | los | las | del | en | una | un | con | es | y | vueltas | vuelta | él | lo | más | aún | por | muy
+words abroad  en     -
+words abroad  pt-BR  tu | estás | tens | contigo | paragem | paragens | travagem | equipa | podes | consegues
+words abroad  pt-PT  você | vocês | parada | paradas | freada | equipe | secando | chovendo | chegando | abrindo | alcançando
+words abroad  es-ES  auto | autos | llanta | llantas | carro
+words abroad  es-419 coche | coches | neumático | neumáticos | vosotros | coger
 
 # ---- where we are ----
 
@@ -46,7 +56,8 @@ q pt-PT  Quem vem atrás de mim? É mais rápido?
 q es-ES  ¿Quién va detrás de mí? ¿Es más rápido?
 q es-419 ¿Quién viene atrás de mí? ¿Es más rápido?
 a en     {behind.name}, {behind.gap_s} behind. <behind.faster him=He is faster.|me=You are faster.|equal=Same pace as you.>
-a pt     {behind.name}, a {behind.gap_s} atrás. <behind.faster him=Ele é mais rápido.|me=Você é mais rápido.|equal=O mesmo ritmo que o seu.>
+a pt-BR  {behind.name}, a {behind.gap_s} atrás. <behind.faster him=Ele é mais rápido.|me=Você é mais rápido.|equal=O mesmo ritmo que o seu.>
+a pt-PT  {behind.name}, a {behind.gap_s} atrás. <behind.faster him=Ele é mais rápido.|me=Tu és mais rápido.|equal=O mesmo ritmo que o teu.>
 a es     {behind.name}, a {behind.gap_s} por detrás. <behind.faster him=Es más rápido.|me=Tú eres más rápido.|equal=El mismo ritmo que tú.>
 
 [P3] C1 | behind.apart_laps
@@ -122,7 +133,7 @@ q pt     A que distância está o carro 59?
 q es-ES  ¿A qué distancia está el coche 59?
 q es-419 ¿A qué distancia está el auto 59?
 a en     {car_59.name} is {car_59.gap_s} <car_59.side ahead=ahead|behind=behind>, <car_59.faster him=and he is faster than you|me=and you are faster|equal=at the same pace>.
-a pt     {car_59.name} está a {car_59.gap_s} <car_59.side ahead=à frente|behind=atrás>, <car_59.faster him=e ele é mais rápido|me=e você é mais rápido|equal=no mesmo ritmo>.
+a pt     {car_59.name} está a {car_59.gap_s} <car_59.side ahead=à frente|behind=atrás>, <car_59.faster him=e ele é mais rápido|me=e é mais lento|equal=no mesmo ritmo>.
 a es     {car_59.name} está a {car_59.gap_s} <car_59.side ahead=por delante|behind=por detrás>, <car_59.faster him=y él es más rápido|me=y tú eres más rápido|equal=al mismo ritmo>.
 
 [V1] G2 | me.place
@@ -466,7 +477,8 @@ q pt-PT  Ele bateu-me?
 q es     ¿Él me pegó?
 a en     I can't tell from here. Keep going, I'm watching the car.
 a pt     Daqui não dá para saber. Segue, estou de olho no carro.
-a es     Desde aquí no puedo saberlo. Sigue, vigilo tu auto.
+a es-ES  Desde aquí no puedo saberlo. Sigue, vigilo tu coche.
+a es-419 Desde aquí no puedo saberlo. Sigue, vigilo tu auto.
 
 [I4] L2 | penalty.kind|penalty.reason
 q en     What's the penalty for?
@@ -589,5 +601,6 @@ q pt-BR  Me chama pro box, aperta o botão.
 q pt-PT  Mete-me na box, carrega no botão.
 q es     Méteme en boxes, pulsa el botón.
 a en     I can't press it. That one is yours.
-a pt     Não posso fazer isso daqui. Esse botão é com você.
+a pt-BR  Não posso fazer isso daqui. Esse botão é com você.
+a pt-PT  Não posso fazer isso daqui. Esse botão é contigo.
 a es     No puedo hacerlo yo. Te toca a ti.

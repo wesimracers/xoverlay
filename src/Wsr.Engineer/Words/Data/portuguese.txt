@@ -81,7 +81,7 @@ no-number = um pouco | uma vez | de uma vez | um momento | um segundo ai | so um
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = e | mas | enquanto | porque | pois | entao | porem | quem
-together = stop and go | lift and coast | com certeza | com toda certeza | dianteiro esquerdo | dianteiro direito | dianteira esquerda | dianteira direita | traseiro esquerdo | traseiro direito | traseira esquerda | traseira direita | frente esquerdo | frente direito | roda da frente
+together = nos quatro | os quatro | dos quatro | stop and go | lift and coast | com certeza | com toda certeza | dianteiro esquerdo | dianteiro direito | dianteira esquerda | dianteira direita | traseiro esquerdo | traseiro direito | traseira esquerda | traseira direita | frente esquerdo | frente direito | roda da frente
 if = ^ se | se ele | se eles | se ela | se voce | se tu | se eu | se nos | se a | se o | se as | se os | se nao | se der | se for | se fores | se chover | se parar | se parares | se pararmos | se entrar | se entrares | se ficar | se continuar | se continuares | se quiser | se quiseres | se precisar
   | se precisares | se houver | se tiver | se tiveres | se estiver | se estiveres | se chegar | se conseguir | se conseguires | se mantiver | se seguir | se virar | se passar | se fizer | se vier | se puder | se puderes | se isso | se essa | se esse | se tudo | se ainda | quando | caso | ate que | assim que | sempre que | logo que | enquanto
 not = nao | nunca | ninguem | nem | sem | nada | nenhum | nenhuma
@@ -196,7 +196,7 @@ steady = estavel | estabiliz~ | se mantem | se mantem em | mantem a #sec | mante
   | nao * muda | nao * mudou | nao * mudando | nao * mudar | nao * alterou | nao * altera | nao * mexe | nao * mexeu | nao * varia | nao * variou | mudando pouco | mudou pouco | muda pouco | inalterada | inalterado | mesma <gaps> | <gaps> ** a mesma | <gaps> ** igual | tudo igual | mantem igual
   | esta igual | pista * igual | a mesma coisa | continua a #sec | segue a #sec | continua em #sec | segue em #sec | continua nos #sec | sem novidade~ | nao ha novidade~ | nao ha mudanca~ | nao ha alteraco~ | nada de novo | nao tem mudanca~ | nao tem novidade~
 # These say nothing of all that, although shorter words of the other lists are in them.
-none = aumenta o ritmo | aumentar o ritmo | aumentando o ritmo | aumenta a velocidade | aumentar a velocidade | diminui o ritmo | diminuir o ritmo | diminui a velocidade | diminuir a velocidade | abre a curva | abrir a curva | abre a traj~ | abrir a traj~ | abre o volante | abrir o volante
+none = com #use chega | com #use da para chegar | com #use da ate | aumenta o ritmo | aumentar o ritmo | aumentando o ritmo | aumenta a velocidade | aumentar a velocidade | diminui o ritmo | diminuir o ritmo | diminui a velocidade | diminuir a velocidade | abre a curva | abrir a curva | abre a traj~ | abrir a traj~ | abre o volante | abrir o volante
   | abre a entrada | abre a saida | abre caminho | alcanca o limite | alcancar o limite | alcanca a temperatura | alcancar a temperatura | encosta o carro | encosta no box | foge da zebra | foge das zebras | foge da sujeira | foge da linha | por volta de | perto da volta # | cerca da volta #
   | por volta da volta #
 gaining = tem te tirado | tem te ganho | tirado | ganhando | a ganhar | ganha | ganhas | tirando | a tirar | tira | tiras | recuperando | a recuperar | recuperas
