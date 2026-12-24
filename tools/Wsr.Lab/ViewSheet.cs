@@ -52,24 +52,6 @@ internal static class ViewSheet
         yield return Draw("Garage, long answer", said with { Text = answer, Clock = now - 90 }, garage: true);
         yield return Draw("Garage, a list", said with { Text = "Two clicks more wing. Then four clean laps.", Steps = steps, Clock = now - 400 }, garage: true);
         yield return Draw("Garage, everything", said with { Text = answer, Proposal = "62 L and four new tyres", Steps = [.. steps, .. steps, .. steps], Proof = ["gap ahead 6.4 s", "tyres tread 82% (3 min old)"] }, garage: true);
-        const string passage = "Heave perch offset sets the preload of the heave spring. More of it raises the front of the car. The heave spring carries the car against the aerodynamic load on both wheels at once: a stiffer one keeps the platform "
-            + "steady at high speed and costs grip over bumps. After every change check the ride height again.";
-        (string, string) better = ("Feels better", "Before"), worse = ("Feels worse", "After"), unsure = ("Next test step", "I cannot tell");
-        yield return Draw("Garage, a question", said with { Text = "Does it push before or after you touch the throttle?", Keys = [better, worse, unsure] }, garage: true);
-        yield return Draw("Garage, how long", said with { Text = "Testing today? How long do you have?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
-        yield return Draw("Garage, what he would try", said with
-        {
-            Text = "Four changes quickly, for a direction, or one properly, to prove seven tenths or more?", Proposal = "Quick tests, 90 minutes", Title = "WORTH TRYING, by the manual: front ride height, rear ride height, rear wing",
-            Keys = [("Feels worse", "One of them, properly")],
-            Steps = [new("Rear wing", "7 degrees", "6 degrees", null), new("Rear ride height", "66.0 mm", "about 69.0 mm", null), new("Front ride height", "50.0 mm", "about 48.0 mm", null), new("Differential preload", "100 Nm", "120 Nm", null), new("Front spring", "230 N/mm", "about 207 N/mm", null)],
-        }, garage: true);
-        yield return Draw("Garage, what to do", said with
-        {
-            Text = "Now lower the rear wing, from seven to six. What goes with it is on your screen.",
-            Steps = [new("Rear wing", "7 degrees", "6 degrees", true), new("Rear pushrod, until the ride height shows", "", "51.8 mm", null), new("Load race_v3", "", "", null)],
-        }, garage: true);
-        yield return Draw("Garage, better or worse", said with { Text = "And? Better, the same or worse than before?", Keys = [("Feels better", "Better"), ("Feels the same", "The same"), ("Feels worse", "Worse"), unsure] }, garage: true);
-        yield return Draw("Garage, from the manual", said with { Text = "That's on page twelve of the manual. The text is on your screen.", Title = "MANUAL, PAGE 12", Passage = passage }, garage: true);
         context.Example = true;
         yield return Draw("Example", EngineerCard.Empty);
 

@@ -26,7 +26,12 @@ internal static class ReviewStage
     public static Preparation Known() => Practice() with
     {
         Needs = [.. Practice().Needs.Select(need => need with { Known = new(Trust.Measured, 12, new DateTimeOffset(2026, 12, 3, 20, 0, 0, default)) })],
-        Plans = [('A', new StopOption { Stops = [new(56, 88, float.NaN, 'D')] })],
+        Plans = [('A', new StopOption { Stops = [new(56, 88, float.NaN, 'D')] })], Laps = 112,
+        Trouble =
+        [
+            ("turn 5", new HotSpot(0.41f, 9, 9, 5, 0.001f, Condition.ColdTyres, 3.1f) { With = 7, Usual = 0.2f, Strong = true }), ("after turn 10", new HotSpot(0.8f, 4, 6, 3, 0.02f, Condition.CloseTraffic, 1.8f) { With = 3, Usual = 0.3f }),
+            ("at 57 % of the lap", new HotSpot(0.57f, 3, 3, 2, 0.04f, Condition.None, float.NaN)),
+        ],
     };
 
     public static Preparation Grid() => Known() with

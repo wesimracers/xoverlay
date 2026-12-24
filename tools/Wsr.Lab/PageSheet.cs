@@ -6,6 +6,7 @@ using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
@@ -27,9 +28,11 @@ internal static class PageSheet
     private static readonly InputId Second = new(InputKind.Controller, 2, "wheel-hub");
 
     /// <param name="memory">Data folder with real races: only the pages about them are drawn then.</param>
-    public static int Run(string folder, string only, string sizes, string scales, string memory)
+    /// <param name="next">Recording of Overlay Manager: the page before the race is drawn for its grid, with what the memory knows.</param>
+    public static int Run(string folder, string only, string sizes, string scales, string memory, string next)
     {
-        var scenes = memory.Length == 0 ? Scenes : [.. new[] { ("races", "Races"), ("after", "After the race") }.SelectMany(page => new[] { 0, 700, 1400 }.Select(down => ($"{page.Item1}-{down}", Real(page.Item2, memory, down))))];
+        var scenes = memory.Length == 0 ? Scenes : [.. new[] { ("races", "Races"), ("after", "After the race"), ("before", "Before the race") }.Take(next.Length > 0 ? 3 : 2)
+            .SelectMany(page => new[] { 0, 700, 1400 }.Select(down => ($"{page.Item1}-{down}", Real(page.Item2, memory, next, down))))];
         Directory.CreateDirectory(folder);
         foreach (var size in sizes.Split(','))
         {
@@ -137,8 +140,6 @@ internal static class PageSheet
         ("after-out", at => After(at, ReviewStage.Out())),
         ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
         ("after-first", at => After(at)),
-        ("after-asked", at => Asked(Open(at, "After the race")).ScrollTo("And my second stop, was it slow?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 1)),
-        ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -225,12 +226,24 @@ internal static class PageSheet
         });
     }
 
-    private static Func<(int Width, int Height, float Scale), Stage> Real(string page, string memory, int down) => at =>
+    private static Func<(int Width, int Height, float Scale), Stage> Real(string page, string memory, string next, int down) => at =>
     {
-        var stage = Open(at, page, app => app.Extras.Insert(0, new RaceMemory(memory, RunAtOnce.Instance))).Wait();
+        var grid = next.Length > 0 && page == "Before the race" ? Grid(memory, next) : null;
+        var stage = Open(at, page, app => app.Extras.InsertRange(0, [new RaceMemory(memory, RunAtOnce.Instance), new StandInPreparation(grid)])).Wait();
         for (var turns = 0; turns < down / 100; turns++) stage.Send(new UiEvent(UiEventKind.Wheel, at.Width / 2, at.Height / 2, Wheel: -120));
         return stage;
     };
+
+    private static Preparation Grid(string memory, string recording)
+    {
+        var race = new RaceState(new KnowledgeStore(Path.Combine(memory, "knowledge"), RunAtOnce.Instance));
+        foreach (var (frame, info) in new OldRecording(recording).Read())
+        {
+            race.Update(frame, info);
+            if (race.Session.IsRace && race.Session.Phase >= SessionPhase.Racing) break;
+        }
+        return Preparation.Of(race, Remembered.Of(race));
+    }
 
     private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
     {
@@ -246,15 +259,6 @@ internal static class PageSheet
         foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
         app.Extras.Insert(0, memory);
     });
-
-    /// <summary>The engineer has written about the race, has answered one question and thinks about the next.</summary>
-    private static Stage Asked(Stage stage)
-    {
-        stage.App.Missing = "";
-        stage.App.Answers.Add(new("Where did I lose the most against car 10?", "Pace cost you 78 seconds against him, most of it in turn 10. In the pit lane you won 12 back."));
-        stage.App.Answers.Add(new("And my second stop, was it slow?", ""));
-        return stage.Send(default);
-    }
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {

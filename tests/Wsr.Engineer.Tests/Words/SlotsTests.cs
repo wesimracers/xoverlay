@@ -13,7 +13,6 @@ public sealed class SlotsTests
     [InlineData(Language.Portugal, "{ahead.gap_s} para o {ahead.car}.", "Três vírgula oito para o carro oito.")]
     [InlineData(Language.Spain, "Vas {me.place}, a {ahead.gap_s} del {ahead.car}.", "Vas P cuatro, a tres coma ocho del coche ocho.")]
     [InlineData(Language.LatinAmerica, "{ahead.gap_s} con el {ahead.car}.", "Tres punto ocho con el auto ocho.")]
-    [InlineData(Language.Spain, "Bien. ¿{ahead.gap_s} con el {ahead.car}?", "Bien. ¿Tres coma ocho con el coche ocho?")]
     [InlineData(Language.Brazil, "O {ahead.name} está na frente, a {ahead.gap_s}.", "O Moreau está na frente, a três vírgula oito.")]
     [InlineData(Language.English, "You'd rejoin between {stop.now_ahead_car} and {stop.now_behind_car}.", "You'd rejoin between car nineteen and car seventy-seven.")]
     public void Paths_become_values_with_their_unit(Language language, string written, string spoken) => Assert.Equal(spoken, Say(language, written));

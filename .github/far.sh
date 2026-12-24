@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q 2>&1 | tail -12; dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -iE "error|warn" | sort -u | head -20; ls -la out/app/wesimracers.exe; pwsh -Command "\$p = Start-Process out/app/wesimracers.exe -ArgumentList \"--check\", \"\$pwd/out/check\", \"https://github.com\" -PassThru; if (-not \$p.WaitForExit(90000)) { \$p.Kill(); Write-Output \"check hangs\" }; Get-Content out/check/check.txt; Write-Output \"exit \$(\$p.ExitCode)\""; rm -rf out/app
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -20; for p in Core Engineer; do dotnet test tests/Wsr.$p.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "Passed Wsr|^$|   at System|InvokeStub" | cut -c1-300 | head -40; done

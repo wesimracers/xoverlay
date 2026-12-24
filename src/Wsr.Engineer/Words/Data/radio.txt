@@ -1,4 +1,4 @@
-# Everything about the radio itself: short replies, reminders, trouble, the pit stop on the card. How to read this file: see calls.txt.
+# Everything about the radio itself: short replies, reminders, trouble, the pit stop on the card, setup tests. How to read this file: see calls.txt.
 
 [radio.copy] 1
 en    calm  Copy.
@@ -411,3 +411,52 @@ es    any  Plan B.
 en    any  Plan C.
 pt    any  Plano C.
 es    any  Plan C.
+
+# ---- Setup tests: never more certain than the laps
+
+[test.result] 3
+? test.verdict=early
+en    any  Too early to say. I need more laps.
+pt-BR any  É cedo pra dizer. Preciso de mais voltas.
+pt-PT any  É cedo para dizer. Preciso de mais voltas.
+es    any  Es pronto para decirlo. Necesito más vueltas.
+? test.verdict=leaning_better
+en    any  Leaning better, not proven yet.
+pt-BR any  Parece melhor, mas ainda não está provado.
+pt-PT any  Parece melhor, mas ainda não está provado.
+es    any  Parece mejor, pero aún no está demostrado.
+? test.verdict=leaning_worse
+en    any  Leaning worse, not proven yet.
+pt-BR any  Parece pior, mas ainda não está provado.
+pt-PT any  Parece pior, mas ainda não está provado.
+es    any  Parece peor, pero aún no está demostrado.
+? test.verdict=proven test.better_by_s_per_lap
+en    any  Proven better, about {test.better_by_s_per_lap}.
+pt-BR any  Comprovado, melhor em cerca de {test.better_by_s_per_lap}.
+pt-PT any  Comprovado, melhor em cerca de {test.better_by_s_per_lap}.
+es    any  Demostrado, mejor en cerca de {test.better_by_s_per_lap}.
+? test.verdict=same
+en    any  No real difference.
+pt-BR any  Não faz diferença de verdade.
+pt-PT any  Não faz diferença real.
+es    any  No hay diferencia real.
+
+[test.next] 3
+? test.run_laps
+en    any  Now {test.run_laps} with this setup, then come in.
+pt-BR any  Agora {test.run_laps} com esse acerto, depois entra.
+pt-PT any  Agora {test.run_laps} com esta afinação, depois entra.
+es-ES any  Ahora {test.run_laps} con este reglaje, luego entra.
+es-419 any  Ahora {test.run_laps} con esta puesta a punto, luego entra.
+
+[test.when] 1
+en    any  Before or after you touch the throttle?
+pt-BR any  Antes ou depois de acelerar?
+pt-PT any  Antes ou depois de acelerares?
+es    any  ¿Antes o después de acelerar?
+
+[test.feeling] 1
+en    any  Better, same or worse than before?
+pt-BR any  Melhor, igual ou pior que antes?
+pt-PT any  Melhor, igual ou pior do que antes?
+es    any  ¿Mejor, igual o peor que antes?

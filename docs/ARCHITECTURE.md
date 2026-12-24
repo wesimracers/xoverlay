@@ -19,7 +19,7 @@ This page is the contract between all parts. Read it before writing code.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
 - Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
-- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in three small forms of ours: a reminder, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
+- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in two small forms of ours, a reminder and the weather forecast he read aloud. Our code checks the form and reads it back; one press deletes it.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
 ## Projects
@@ -110,22 +110,6 @@ The page "Before the race" shows that line large. Below it stands what the app s
 
 `RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. A place is the one at the flag: LMU and rFactor 2 move everybody up when somebody goes home. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
 A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms, a job on the worker from 50 ms, or a tenth of a processor core for all of us together when we usually need less than half of that: then we say that we were busy.
-
-For sessions of more than ten laps the numbers lie in `summaries/`, and beside them the text that the engineer writes for the driver: the same name with the ending `.txt` (`Garage/SummaryWriter`, written once the others are home, never while he drives). It goes when the session is erased.
-A question about a race of another day is answered from its recording: `Garage/PastRaceTalk` plays it through a race state of its own, so every look-up of a running race works there too. Other parts reach all this through `IRaceArchive` and `IRaceQuestions`.
-
-## In the garage
-
-- `Setup/SetupLab` (Core) knows the setups, plans the runs, sees what is on the car and does the counting. The engineer's `Garage/SetupTalk` only talks about it: one question at a time, each to be answered with words or with the buttons for tests. Everything works without an AI, and an AI ends in the same words through a form.
-- The engineer sees only what `SetupLab.ForAi` gives out. Nothing in there leads back to a value of a restricted setup, not even the name of a change. The list on the card may hold such values: it is made from `SetupLab.Steps`, for the screen of this PC, and never becomes a fact.
-- First he feels, then he hears times. As long as a new setup is on trial and he has not said how it feels, no lap time gets out: not from the calls, not from an answer, not from a look-up (`GarageDesk.FeelsFirst`).
-- What the driver says is taken apart by the lists `garage.*` in `Words/Data` (`Garage/GarageWords`), clause by clause. What stands behind a "not" means the opposite: "it is not mine" must never open a setup. A sentence about another car says nothing about his own. What an answer means depends on the question, and only `SetupTalk` knows that. New sentences go into `said.txt` of the tests first.
-- The first setup is driven again after every change. Such a way back counts only with the very same setup; of a new change what he really drives is tested.
-- At the end `Setup/TestDrive` knows what he keeps and what is on the car. The last run is mostly the way back, so the list says what has to go on again. After three changes that brought nothing the test ends without another run.
-- The run that goes on is kept after every lap in a small file of its own (`test-run-now`). After a crash it goes on in the same session, and else it is closed with what it has.
-- Verdicts come from `Setup/Judge` alone. "Proven" needs its proof; before it he says likely, leaning, no difference, or how many laps are missing.
-- The text of a manual becomes a fact only within a minute and a half after the driver has named the manual. Of a chapter about tyre pressures only the page is told.
-- `wsr-lab garage` plays whole evenings with a planted best setup and a driver who feels it, and prints the talk. Read it aloud before you change a sentence. With the recording of a real race it prints the page he would write about it.
 
 ## Overlays
 

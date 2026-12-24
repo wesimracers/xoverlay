@@ -6,7 +6,7 @@ return args switch
     ["fonts", var folder, var output] => FontSheet.Run(folder, output),
     ["ui", var output] => UiSheet.Run(output, 1f),
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
-    ["pages", var folder, .. var more] => PageSheet.Run(folder, Option(more, "only", ""), Option(more, "size", "1180x820,860x560"), Option(more, "scale", "1"), Option(more, "memory", "")),
+    ["pages", var folder, .. var more] => PageSheet.Run(folder, Option(more, "only", ""), Option(more, "size", "1180x820,860x560"), Option(more, "scale", "1"), Option(more, "memory", ""), Option(more, "next", "")),
     ["icon", var output] => IconSheet.Run(output),
     ["buttons", var import, var output] => ButtonsSheet.Run(import, output),
     ["gaps", var recording] => GapReport.Run(recording),
@@ -44,8 +44,6 @@ return args switch
         Option(more, "service", ""), Option(more, "key", ""), Option(more, "quick", ""), Option(more, "deep", ""), Option(more, "answers", "")).GetAwaiter().GetResult(),
     ["exam", .. var more] => ExamReport.RunAsync(Option(more, "service", ""), Option(more, "key", ""), Option(more, "model", ""), Option(more, "deep", ""), Option(more, "lang", ""), Option(more, "only", ""), int.Parse(Option(more, "times", "1")), Option(more, "show", "")).GetAwaiter().GetResult(),
     ["picture", .. var more] => PictureReport.Run(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "show", "picture,calls"), Option(more, "lang", "en"), Option(more, "names", "on") == "on"),
-    ["garage", .. var more] when more.Any(File.Exists) => GarageEvenings.Write([.. more.Where(File.Exists)], Option(more, "lang", "en")),
-    ["garage", .. var more] => GarageEvenings.Run(Option(more, "evening", ""), Option(more, "lang", "en")),
     ["downloads", var folder] => Downloads(folder),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
@@ -64,7 +62,7 @@ static int Usage()
 {
     Console.WriteLine("wsr-lab fonts <folder with ttf files> <output.png>");
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
-    Console.WriteLine("wsr-lab pages <folder for pictures> [only=home,look] [size=1180x820,860x560] [scale=1,1.5] [memory=<data folder with real races>]");
+    Console.WriteLine("wsr-lab pages <folder for pictures> [only=home,look] [size=1180x820,860x560] [scale=1,1.5] [memory=<data folder with real races> [next=<old recording.jsonl>]]");
     Console.WriteLine("wsr-lab icon <app.ico>");
     Console.WriteLine("wsr-lab buttons <config.json of InputForge> <output.png>");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
@@ -101,8 +99,6 @@ static int Usage()
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
     Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");
     Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
-    Console.WriteLine("wsr-lab garage [evening=quick|buttons|sure|trouble|lmu|bought|useless|prototype|own|corner|practice|race|keeps] [lang=pt-BR]");
-    Console.WriteLine("wsr-lab garage <old recording.jsonl> [its next part.jsonl] [lang=pt-BR]   (what he would write about it without an AI)");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
