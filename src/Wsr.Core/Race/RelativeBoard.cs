@@ -47,6 +47,25 @@ public sealed class RelativeBoard : RaceModule
     /// <summary>Closest first.</summary>
     public ReadOnlySpan<RelativeRow> Behind => _behind.AsSpan(0, _behindCount);
 
+    /// <summary>Row of a car, or false when it is not on the road.</summary>
+    public bool TryRow(int car, out RelativeRow row)
+    {
+        foreach (ref readonly var ahead in Ahead)
+            if (ahead.Car == car)
+            {
+                row = ahead;
+                return true;
+            }
+        foreach (ref readonly var behind in Behind)
+            if (behind.Car == car)
+            {
+                row = behind;
+                return true;
+            }
+        row = default;
+        return false;
+    }
+
     public override void Reset()
     {
         _aheadCount = _behindCount = 0;
@@ -72,8 +91,6 @@ public sealed class RelativeBoard : RaceModule
             road -= MathF.Round(road);
             var ahead = road > 0;
             var gap = ahead ? Race.Curves.Seconds(me, here.LapFraction, place) : Race.Curves.Seconds(car, place, here.LapFraction);
-            // Closer to the truth than any guess about pace: how long ago the one ahead was where the one behind is now.
-            if (!Race.Curves.Knows(ahead ? me : car) && Race.Curves.Since(ahead ? car : me, ahead ? here.LapFraction : place) is > 0 and var since) gap = Reading.Estimated(since);
             var row = new RelativeRow
             {
                 Car = car, Interval = ahead ? gap.Value : -gap.Value, Trust = gap.Trust, Metres = road * Race.Track.Length, LapsApart = LapsApart(here, other, road),

@@ -1,0 +1,317 @@
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Tests;
+
+/// <summary>What the driver wants from him: buttons, short touches, questions and orders. None of it needs an AI.</summary>
+public sealed class DirectorAnswerTests
+{
+    private static readonly PaceGoal Push = new(GoalKind.Push, GoalReason.CarBehindIsAThreat, -1, 9, 1, float.NaN, 1);
+    private static readonly AppCommand Talk = new(CommandKind.Talk);
+
+    private static bool Tap(DirectorRace race) => race.Director.Handle(Talk, race.Race, tapped: true);
+
+    /// <summary>In the middle of the race, on a straight, and he has just said nothing.</summary>
+    private static DirectorRace OnTrack(Action<AppSettings>? set = null, Wsr.Core.Knowledge.IKnowledge? knowledge = null)
+    {
+        var race = new DirectorRace(set: set, knowledge: knowledge);
+        race.To(5, 0.05f);
+        Assert.True(race.Until(() => race.Race.Track is { Load: 0, SecondsSinceExit: > 1 }));
+        return race;
+    }
+
+    // ---- one touch ----
+
+    [Fact]
+    public void A_touch_means_what_the_panel_has_shown_for_a_second()
+    {
+        var race = OnTrack();
+        Assert.True(race.Until(() => race.Director.Tap.Length == 0, 600));
+        race.Run(1.2);
+        Assert.False(Tap(race));
+        // A place is lost and nobody has said why.
+        race.Game = frame => frame.PlayerCar.ClassPosition += 2;
+        Assert.True(race.Until(() => race.Director.Tap == "what was that", 10));
+        Assert.False(Tap(race));
+        race.Run(1.2);
+        Assert.True(Tap(race));
+        Assert.True(race.Until(() => race.Said.Contains("answer.what-was-that"), 10), race.Story());
+        // It is explained, so now a touch repeats it.
+        race.Run(1.5);
+        Assert.Equal("say again", race.Director.Tap);
+        Assert.True(Tap(race));
+        race.Run(8);
+        Assert.Equal(race.Line.Heard[^2].Text, race.Line.Heard[^1].Text);
+        race.Run(40);
+        Assert.Equal("", race.Director.Tap);
+    }
+
+    [Fact]
+    public void After_a_stop_a_touch_asks_what_he_has_missed()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f }).Stops(5);
+        race.Desk.Supported = false;
+        race.Until(() => race.Race.Pits[race.Race.Me].InLane, 900);
+        race.Plan = new StopOption();
+        race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 120);
+        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 5), race.Director.Tap + race.Story());
+        race.Run(1.2);
+        Assert.True(Tap(race));
+        Assert.True(race.Until(() => race.Said.Any(call => call is "answer.what-did-i-miss" or "missed.stops"), 15), race.Story());
+    }
+
+    [Theory]
+    [InlineData(1.0, true)]
+    [InlineData(2.6, false)]
+    public void In_the_first_two_seconds_a_touch_means_not_this_again_and_later_only_stop(double after, bool forgets)
+    {
+        var race = OnTrack();
+        race.Goal = Push;
+        Assert.True(race.Until(() => race.Line.State == LineState.Speaking));
+        race.Run(race.Line.Lead);
+        Assert.Equal("not this again", race.Director.Tap);
+        race.Run(after);
+        Assert.Equal(forgets ? "not this again" : "stop", race.Director.Tap);
+        // The press itself has silenced him; the release tells that it was a touch.
+        race.Line.Stop();
+        race.Run(0.1);
+        Assert.True(Tap(race));
+        race.Run(5);
+        Assert.Equal(forgets, race.Said.Contains("radio.not-again"));
+        race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
+        race.Run(500);
+        Assert.Equal(forgets ? 0 : 1, race.Times("goal.hold"));
+    }
+
+    [Fact]
+    public void Holding_the_button_is_a_question_and_forbids_nothing()
+    {
+        var race = OnTrack();
+        race.Goal = Push;
+        Assert.True(race.Until(() => race.Line.State == LineState.Speaking));
+        race.Run(1);
+        race.Line.Stop();
+        race.Line.Listening = true;
+        race.Run(3);
+        race.Line.Listening = false;
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, "fuel"), race.Race));
+        race.Run(8);
+        Assert.Contains("answer.fuel", race.Said);
+        race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
+        race.Run(500);
+        Assert.Contains("goal.hold", race.Said);
+    }
+
+    [Fact]
+    public void What_he_does_not_want_on_two_evenings_stays_off()
+    {
+        var (shelf, off) = (new TestShelf(), new List<string>());
+        for (var evening = 1; evening <= 2; evening++)
+        {
+            var race = new DirectorRace(knowledge: shelf);
+            race.Director.SwitchedOff += off.Add;
+            race.To(5, 0.05f);
+            race.Goal = Push;
+            Assert.True(race.Until(() => race.Line.State == LineState.Speaking), race.Story());
+            race.Run(1);
+            race.Line.Stop();
+            race.Run(0.1);
+            Tap(race);
+            race.Race.End();
+            Assert.Equal(evening - 1, off.Count);
+        }
+        Assert.Equal(["how-hard-to-drive"], off);
+    }
+
+    [Fact]
+    public void The_call_to_the_box_cannot_be_forbidden()
+    {
+        var race = OnTrack().Stops(5);
+        race.Desk.Supported = false;
+        Assert.True(race.Until(() => race.Line.State == LineState.Speaking && race.Times("pit.tell") == 1), race.Story());
+        race.Run(1);
+        Assert.Equal("stop", race.Director.Tap);
+        race.Line.Stop();
+        race.Run(0.1);
+        Assert.True(Tap(race));
+        race.Stops(6);
+        race.To(6, 0.95f);
+        Assert.DoesNotContain("radio.not-again", race.Said);
+        Assert.Contains(race.Line.Heard, heard => heard.Call.Name == "box.now" && heard.Text == heard.Call.Line!.Text);
+    }
+
+    // ---- questions ----
+
+    [Fact]
+    public void Every_question_on_a_button_gets_an_answer_at_once()
+    {
+        var race = OnTrack();
+        foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
+        {
+            var before = race.Line.Heard.Count;
+            Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: topic), race.Race));
+            Assert.True(race.Until(() => race.Line.Heard.Count > before, 14), topic);
+            Assert.InRange(race.Line.Heard[before].From, 0, race.Race.Now);
+        }
+        Assert.False(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "the-meaning-of-life"), race.Race));
+    }
+
+    [Fact]
+    public void An_answer_waits_for_a_free_hand_but_not_longer_than_three_seconds()
+    {
+        var race = OnTrack();
+        race.Game = frame => frame.Player.Brake = 0.8f;
+        race.Run(0.3);
+        var asked = race.Race.Now;
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, "fuel"), race.Race));
+        race.Run(2);
+        Assert.Equal(LineState.Silent, race.Line.State);
+        Assert.True(race.Until(() => race.Line.State == LineState.Speaking, 5));
+        Assert.InRange(race.Race.Now - asked, 2.9, 3.4);
+    }
+
+    [Fact]
+    public void Say_again_gives_the_same_words_and_quiet_lasts_until_he_may_talk_again()
+    {
+        var race = OnTrack();
+        race.Director.Handle(new AppCommand(CommandKind.RepeatLast), race.Race);
+        race.Run(5);
+        Assert.Equal("radio.nothing-said", race.Said.Last());
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "position"), race.Race);
+        race.Run(8);
+        race.Director.Handle(new AppCommand(CommandKind.RepeatLast), race.Race);
+        race.Run(8);
+        Assert.Equal(race.Line.Heard[^2].Text, race.Line.Heard[^1].Text);
+
+        race.Director.Handle(new AppCommand(CommandKind.QuietEngineer), race.Race);
+        race.Goal = Push;
+        race.Run(300);
+        Assert.Equal("radio.quiet", race.Said.Last());
+        race.Director.Handle(new Heard(HeardKind.Talk), race.Race);
+        race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
+        race.Run(400);
+        Assert.Equal("goal.hold", race.Said.Last());
+    }
+
+    [Fact]
+    public void Prove_it_shows_what_the_last_sentence_rests_on_for_six_seconds()
+    {
+        var race = OnTrack();
+        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "fuel"), race.Race);
+        race.Run(8);
+        Assert.Empty(race.Director.Proof);
+        race.Director.Handle(new AppCommand(CommandKind.ProveIt), race.Race);
+        Assert.InRange(race.Director.Proof.Count, 1, 3);
+        Assert.All(race.Director.Proof, line => Assert.Matches("^~?fuel (left|short|spare|add) [0-9.]+ (laps|L)$", line));
+        race.Run(5);
+        Assert.NotEmpty(race.Director.Proof);
+        race.Run(2);
+        Assert.Empty(race.Director.Proof);
+    }
+
+    [Fact]
+    public void The_car_he_speaks_of_gets_a_frame_for_three_seconds_but_not_while_the_driver_brakes()
+    {
+        var race = OnTrack();
+        var rival = race.Race.Standings.Mine!.Rows.ToArray().SkipWhile(row => row.Car != race.Race.Me).Skip(1).First().Car;
+        race.Goal = Push with { Car = rival };
+        Assert.True(race.Until(() => race.Line.State == LineState.Speaking));
+        race.Run(0.1);
+        Assert.Equal(rival, race.Director.Pointed.Car);
+        Assert.InRange(race.Director.Pointed.Until - race.Race.Now, 2.5, 3);
+
+        // Asked while he brakes hard: the frame waits three seconds and is then forgotten.
+        race.Run(20);
+        var until = race.Director.Pointed.Until;
+        race.Game = frame => frame.Player.Brake = 0.8f;
+        race.Run(1);
+        race.Director.Handle(new AppCommand(CommandKind.RepeatLast), race.Race);
+        race.Run(6);
+        race.Game = null;
+        race.Run(3);
+        Assert.Equal(until, race.Director.Pointed.Until);
+    }
+
+    // ---- orders ----
+
+    [Fact]
+    public void An_order_is_read_back_fires_and_is_gone()
+    {
+        var race = OnTrack();
+        var lap = race.Race.Frame.PlayerCar.Lap;
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "fuel", new Order(OrderWhen.OnLap, lap + 1, "fuel")), race.Race));
+        race.Run(8);
+        Assert.Equal("order.set", race.Said.Last());
+        race.To(lap + 1, 0.5f);
+        Assert.True(race.Times("answer.fuel") == 1, race.Story());
+        race.To(lap + 2, 0.5f);
+        Assert.Equal(1, race.Times("answer.fuel"));
+        Assert.Empty(race.Race.Orders.Open);
+    }
+
+    [Fact]
+    public void An_order_about_the_gap_without_a_side_is_asked_back()
+    {
+        var race = OnTrack();
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "", new Order(OrderWhen.GapOver, 60)), race.Race));
+        race.Run(5);
+        Assert.Equal("order.which-side", race.Said.Last());
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, "gap-behind"), race.Race));
+        race.Run(8);
+        Assert.Equal("order.set", race.Said.Last());
+        Assert.Equal((OrderWhen.GapOver, Side.Behind), (race.Race.Orders.Open[0].When, race.Race.Orders.Open[0].Side));
+        // "No" takes back the newest one.
+        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
+        Assert.Empty(race.Race.Orders.Open);
+        race.Run(5);
+        Assert.False(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
+    }
+
+    [Fact]
+    public void The_seventh_order_is_refused_with_words()
+    {
+        var race = OnTrack();
+        for (var lap = 20; lap < 26; lap++) Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "", new Order(OrderWhen.OnLap, lap)), race.Race));
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "", new Order(OrderWhen.OnLap, 27)), race.Race));
+        Assert.True(race.Until(() => race.Said.Contains("order.full"), 20), race.Story());
+        Assert.Equal(OrderBook.Most, race.Race.Orders.Open.Count);
+    }
+
+    [Fact]
+    public void Stop_telling_me_that_is_about_the_order_or_about_what_he_has_just_said()
+    {
+        var race = OnTrack();
+        race.Race.Orders.Add(new Order(OrderWhen.EveryLaps, 1, "fuel", ForLaps: 5));
+        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder, "fuel"), race.Race));
+        Assert.Empty(race.Race.Orders.Open);
+        race.Run(5);
+        Assert.Equal("order.stopped", race.Said.Last());
+        race.Goal = Push;
+        Assert.True(race.Until(() => race.Times("goal.push") == 1));
+        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
+        race.Run(5);
+        Assert.Equal("radio.not-again", race.Said.Last());
+    }
+
+    [Fact]
+    public void His_own_rules_are_read_back_at_most_twice_and_only_where_he_made_them()
+    {
+        var race = OnTrack();
+        race.Race.Settings = new RaceSettings
+        {
+            OwnRules = [new OwnRule { Kind = OwnRuleKind.CalmUntilLap, Value = 90, Track = "somewhere else" }, new OwnRule { Kind = OwnRuleKind.CalmUntilLap, Value = 90, Track = race.Info.Track.Key }],
+        };
+        race.Game = frame =>
+        {
+            if (frame.Tick % 1500 == 0) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, Value: 1, Cause: IncidentCause.OffTrack));
+        };
+        race.Run(2400);
+        Assert.Equal(2, race.Times("rule.due"));
+        Assert.All(race.Line.Heard.Where(heard => heard.Call.Name == "rule.due"), heard => Assert.Equal("Your rule: calm until lap ninety.", heard.Text));
+    }
+}
