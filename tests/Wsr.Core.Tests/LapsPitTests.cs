@@ -156,7 +156,7 @@ public sealed class LapsPitTests
         Assert.Equal([1, 2, 3, 4, 5, 6, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.TyreLaps));
         Assert.Equal([1, 2, 3, 4, 1, 2, 1], stage.Laps(0).All.ToArray().Select(lap => (int)lap.StintLap));
         Assert.Equal(LapMarks.Refuelled, stage.Laps(0).All[4].Marks & LapMarks.Refuelled);
-        Assert.Equal(3, stage.Laps(0).All[1].FuelUsed, 0.02);
+        Assert.All(stage.Laps(0).All[..3].ToArray(), lap => Assert.Equal(3, lap.FuelUsed, 0.001));      // also when a picture is taken exactly on the line
         Assert.Equal(LapMarks.None, stage.Laps(0).All[5].Marks & LapMarks.FreshTyres);
     }
 

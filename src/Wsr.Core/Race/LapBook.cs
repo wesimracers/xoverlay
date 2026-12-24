@@ -238,7 +238,7 @@ public sealed class LapBook : RaceModule
     private void Cross(int car, ref Watch watch, in CarSample sample, double at)
     {
         if (!watch.Begun) Begin(ref watch, at, at, LoadOf(car, sample), LapMarks.None);
-        else if (!(at - watch.Began < ShortestLap)) (watch.Line, watch.EndLoad) = (at, LoadOf(car, sample));
+        else if (!(at - watch.Began < ShortestLap) && !(at - watch.Line < ShortestLap)) (watch.Line, watch.EndLoad) = (at, LoadOf(car, sample));
     }
 
     private void Begin(ref Watch watch, double from, double began, in Load load, LapMarks marks) =>
