@@ -15,7 +15,7 @@ namespace Wsr.Core.History;
 public sealed class RaceMemory : IPastRaces, IDisposable
 {
     private const int LeastLapsForNumbers = 11, MostReports = 30;
-    private const double MarkSeconds = 30, ReportSeconds = 120, EntryEvery = 300;
+    private const double ReportSeconds = 120, EntryEvery = 300;
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly SessionNotes _notes = new();
@@ -181,7 +181,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     {
         var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
-        Recorder.Save(Path.Combine(Recorder.Folder, clip), MarkSeconds, nameless: false);
+        Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
         _nextEntry = 0;     // into the entry at once
     }
 

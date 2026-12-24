@@ -13,13 +13,15 @@ internal sealed class SessionNotes
     private const float Near = 1.5f;
     /// <summary>Seconds in the car that make a session worth keeping.</summary>
     private const double LeastDriven = 60;
-    private const double MarkSeconds = 30;
+    /// <summary>What belongs to a marked moment.</summary>
+    public const double MarkSeconds = 30;
     private readonly CarNote[] _cars = new CarNote[Frame.MaxCars];
     private readonly List<(int Car, int Lap)> _near = [];
     private readonly List<MarkedMoment> _marks = [];
     private volatile int _epoch = -1;
     private int _me, _started, _incidents;
-    private double _began, _last, _nextLook;
+    /// <summary>Clock at the start of the session, at the last frame and at the next look; seconds the driver himself was in the car.</summary>
+    private double _began, _last, _nextLook, _driven;
     private long _seenEvent;
     private DateTimeOffset _at;
     private SessionEnd _end;
@@ -34,8 +36,6 @@ internal sealed class SessionNotes
         public int Place, ClassPlace, Laps;
     }
 
-    /// <summary>Seconds the driver himself was in the car.</summary>
-    private double _driven;
     /// <summary>The driver's car, also when the frame belongs to the next session already.</summary>
     public int Me => _me;
     /// <summary>Name of the entry and number of the session in its event.</summary>
