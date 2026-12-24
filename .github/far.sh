@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~Review|FullyQualifiedName~DemoTests" --logger "console;verbosity=normal" 2>&1 | grep -E "error CS|^  Failed|Total tests|     Passed|     Failed" | cut -c1-260 | sort -u
+mkdir -p out; rm -rf out/*; export WSR_OUT=$PWD/out; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~Fact" 2>&1 | grep -E "error|^ +Failed |Passed:|Failed:|^ +(Assert|System)" -A1 | cut -c1-600 | head -40; dotnet publish tools/Wsr.Lab -c Release -p:RunAnalyzers=false -o out/lab --nologo -v q 2>&1 | grep -E "error|warn" | head

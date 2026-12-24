@@ -210,10 +210,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         Store(race);
     }
 
-    /// <summary>
-    /// The first entry after the driver's own flag waits until the game has published his last lap. Who gets out of the car then
-    /// is no player any more for some games, but his race stays over.
-    /// </summary>
+    /// <summary>The first entry after the driver's own flag waits until the game has published his last lap.</summary>
     private void FollowFlag(RaceState race)
     {
         const double lastLapComesAfter = 5;

@@ -151,7 +151,8 @@ public sealed partial class RaceSimulator
     /// <summary>Only LMU says what a penalty is and why. In iRacing there is a flag, in rFactor 2 a number.</summary>
     private void Tell(GameReportKind kind, Car car, PenaltyReason reason = PenaltyReason.Unknown)
     {
-        if (_script.Sim == Sim.LeMansUltimate) _reports.Add(new GameReport(kind, car.Index, -1, car.Penalty, Penalty: car.Penalty > 0 ? PenaltyKind.StopAndGo : PenaltyKind.DriveThrough, Reason: reason));
+        if (_script.Sim != Sim.LeMansUltimate) return;
+        _reports.Add(new GameReport(kind, car.Index, -1, car.Penalty, Penalty: car.Penalty > 0 ? PenaltyKind.StopAndGo : PenaltyKind.DriveThrough, Reason: reason));
     }
 
     /// <summary>Cars leave the track where it is planted, and passes cost time. Ten times per second is exact to a few metres.</summary>
@@ -172,7 +173,8 @@ public sealed partial class RaceSimulator
     {
         foreach (var car in _cars)
         {
-            if (!plant.Hits(car.Index, _time) || !car.OnTrack || car.Trouble > 0 || Math.Floor(car.Distance - plant.Place) <= Math.Floor(car.Before - plant.Place) || _luck.NextSingle() >= plant.Strength) continue;
+            if (!plant.Hits(car.Index, _time) || !car.OnTrack || car.Trouble > 0) continue;
+            if (Math.Floor(car.Distance - plant.Place) <= Math.Floor(car.Before - plant.Place) || _luck.NextSingle() >= plant.Strength) continue;
             car.Trouble = OffSeconds;
             _happened.Add(new Happening(PlantKind.OffTrack, car.Index, _time, plant.Place));
         }
@@ -211,7 +213,8 @@ public sealed partial class RaceSimulator
     private float LaneSpeed(Car car, float fraction)
     {
         var slow = Planted(PlantKind.SlowApproach, car);
-        return car.Served || float.IsNaN(slow) || fraction < BoxFrom - (ApproachMetres / _track.Length) || fraction > BoxFrom ? PitSpeed : ApproachMetres / ((ApproachMetres / PitSpeed) + slow);
+        if (car.Served || float.IsNaN(slow) || fraction < BoxFrom - (ApproachMetres / _track.Length) || fraction > BoxFrom) return PitSpeed;
+        return ApproachMetres / ((ApproachMetres / PitSpeed) + slow);
     }
 
     /// <summary>During a stop the tank fills second by second, as in the games. The race itself only needs the end.</summary>
