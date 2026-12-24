@@ -135,11 +135,22 @@ public sealed class WebHostTests : IDisposable
         }
     }
 
+    /// <summary>Below the numbers that the system gives to other connections, so that none of them takes it before we do.</summary>
     private static int FreePort()
     {
-        using var any = new TcpListener(IPAddress.Loopback, 0);
-        any.Start();
-        return ((IPEndPoint)any.LocalEndpoint).Port;
+        while (true)
+        {
+            var port = Random.Shared.Next(20_000, 30_000);
+            using var trial = new TcpListener(IPAddress.Loopback, port);
+            try
+            {
+                trial.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+            }
+        }
     }
 
     public void Dispose()
