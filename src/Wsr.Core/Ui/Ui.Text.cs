@@ -36,6 +36,20 @@ public sealed partial class Ui
         Space();
     }
 
+    /// <summary>The title of a page with one switch for all of it. In the search it is an ordinary row. True when it was switched.</summary>
+    public bool PageSwitch(string title, string name, ref bool on, string help)
+    {
+        if (Filter.Length > 0)
+        {
+            using (Card()) return Toggle(name, ref on, help);
+        }
+        var line = Take(Px(40));
+        List.Text(line, title, Title, UiTheme.Strong);
+        DescribeText(title, line);
+        List.Text(line with { Width = line.Width - Px(54) }, on ? "On" : "Off", BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
+        return ToggleAt(new Box(line.Right - Px(42), line.Y, Px(42), line.Height), name, ref on);
+    }
+
     public void Paragraph(string text) => Paragraph(text, UiTheme.Text);
 
     public void Paragraph(string text, Rgba color, SizedFont? font = null)
@@ -119,7 +133,7 @@ public sealed partial class Ui
     public bool TextBoxAt(Box box, string name, ref string value, string placeholder = "", bool secret = false, int most = 256, bool live = false)
     {
         var id = Id(name);
-        var touch = Interact(id, box);
+        var touch = Interact(id, box, ownKeys: true);
         DrawInput(box, touch);
         ShowsSecret |= secret;
         if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Help = placeholder, Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
@@ -158,7 +172,7 @@ public sealed partial class Ui
         var inSight = List.Clip.Intersect(inner);
         var before = _edit;
         _edit = Host.Edit(new EditBox(id, _edit, placeholder, inner, inSight, secret, most)) ?? EditHere(box, inner, touch, placeholder, secret, most);
-        if (_edit != before && inSight != inner) (_reveal, Again) = (box, true);
+        if (_edit != before && inSight != inner) (_reveal, Again) = ((id, box), true);
         var done = _event is { Kind: UiEventKind.Key, Key: UiKey.Enter or UiKey.Escape };
         if (done)
         {
