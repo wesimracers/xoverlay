@@ -157,6 +157,9 @@ internal sealed class OldRecording(string path)
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
         player.PitFuelRequest = Single(s, "PitSvFuel");
+        // The old app kept no repair times. In ten of twelve stops the crew ended with the last order; in the others it went on for 9 and 23 seconds.
+        var repairs = player is { InPitStall: true, PitServiceActive: true } && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
+        (player.RepairSeconds, player.OptionalRepairSeconds) = (repairs ? 1 : 0, 0);
         frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];
         for (var wheel = 0; wheel < 4; wheel++)

@@ -31,7 +31,17 @@ jobs:
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Tests
-        run: dotnet test wesimracers.slnx -c Release --logger "console;verbosity=minimal"
+        shell: pwsh
+        # One after the other: the voice and the sound work at a low priority, and beside two more test programs they would get no time for seconds.
+        run: |
+          dotnet build wesimracers.slnx -c Release -v q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $failed = 0
+          foreach ($part in 'App', 'Core', 'Engineer') {
+            dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger "console;verbosity=minimal"
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
       - name: Build the app as one native file
         if: ${{ !cancelled() }}
         shell: pwsh
