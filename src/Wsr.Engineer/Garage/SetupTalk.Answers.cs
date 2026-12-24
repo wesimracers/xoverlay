@@ -4,6 +4,7 @@ using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
+using Measure = Wsr.Core.Setup.Measure;
 
 namespace Wsr.Engineer.Garage;
 
@@ -87,11 +88,16 @@ internal sealed partial class SetupTalk
     public bool Take(GarageWords words, RaceState race, bool canThink)
     {
         // A question that is ours has words of its own: "what should I change?", "did that help?".
-        var isOurs = words.Any(Says.Test | Says.Compare | Says.Stop | Says.Next | Says.Try);
+        var isOurs = words.Any(Says.Test | Says.Compare | Says.Stop | Says.Next | Says.Try | Says.Helped);
         if (canThink && ((words.Any(Says.Question) && !isOurs) || words.Unknown > TooManyUnknown)) return false;
         if (words.Any(Says.Stop) && (_test is { Phase: not TestPhase.Done } || _lab.Trial is not null)) return End();
         if (_asks != Asks.Nothing && Answer(words, race)) return true;
         if (_test is { Phase: not TestPhase.Done } test && Answer(test, words, race)) return true;
+        if (words.Any(Says.Helped))
+        {
+            TellClick();
+            return true;
+        }
         if (TakeTrial(words, race)) return true;
         if (words.Any(Says.Compare) || words.Any(Says.Test))
         {
@@ -214,7 +220,7 @@ internal sealed partial class SetupTalk
     /// <summary>In the running test.</summary>
     private bool Answer(TestForAi test, GarageWords words, RaceState race)
     {
-        if (words.Any(Says.Next)) return Repeat(test);
+        if (words.Any(Says.Next | Says.Helped)) return Repeat(test);
         switch (test.Phase)
         {
             case TestPhase.Load when words.Any(Says.Skip) || (words.Any(Says.No) && !words.HasComplaint): return Press(CommandKind.NextTestStep) && (test.Run == 1 || Press(CommandKind.NextTestStep));
@@ -223,7 +229,7 @@ internal sealed partial class SetupTalk
             case TestPhase.Drive or TestPhase.Ask when words.Compares is { } feels && !words.HasComplaint:
                 lab.Feel(NoteOf(feels, words, race));
                 // In the garage the next thing he says is the answer to it.
-                if (race.Frame.Player.Driving) _copies = true;
+                if (race.Frame.Player.Driving) Say("radio.copy");
                 return true;
             case TestPhase.Ask when words.Any(Says.Unsure): return Press(CommandKind.NextTestStep);
             case TestPhase.AskWhere when SideOf(test.Either, words) is { } first: return Press(first ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore);
@@ -239,9 +245,6 @@ internal sealed partial class SetupTalk
         if (test.Phase is TestPhase.Ask) _next.Enqueue(("test.feeling", Sheet(), 1, InPeace));
         return true;
     }
-
-    /// <summary>He has answered on the track: he hears that it was understood, and the rest in the garage.</summary>
-    private bool _copies;
 
     private bool Choose(GarageWords words)
     {
@@ -264,6 +267,15 @@ internal sealed partial class SetupTalk
     {
         _told &= test.Phase switch { TestPhase.Load => ~Told.ToDo, TestPhase.Drive => ~Told.Ready, TestPhase.Ask => ~(Told.Feeling | Told.Enough), TestPhase.AskWhere => ~Told.Where, TestPhase.Choose => ~Told.Result, _ => ~Told.Nothing };
         return true;
+    }
+
+    /// <summary>"Did that help?" outside of a test: the last thing he has turned in the cockpit.</summary>
+    private void TellClick()
+    {
+        var facts = Sheet("click");
+        if (_lab.Clicks is not [.., var last]) facts.Word("verdict", "none");
+        else facts.Found(Evidence.Nothing(Measure.LapTime) with { Gain = last.Gain, Verdict = last.Verdict });
+        Say(("click.result", facts));
     }
 
     // ---- what he feels ----

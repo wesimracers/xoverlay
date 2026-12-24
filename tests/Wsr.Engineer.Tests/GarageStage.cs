@@ -91,6 +91,12 @@ internal sealed class GarageStage
     /// <summary>Lap times as he drove them.</summary>
     public List<float> Laps { get; } = [];
 
+    /// <summary>Has the last word on what the modules of the race have found.</summary>
+    public Action<RaceState>? Modules { get; set; }
+
+    /// <summary>What he has said, by its name in Words/Data.</summary>
+    public IEnumerable<string> Said => Line.Heard.Select(heard => heard.Call.Name);
+
     // ---- time goes on ----
 
     public void Live(double seconds)
@@ -116,19 +122,24 @@ internal sealed class GarageStage
         if (Drives) Roll(step, truth);
         Show(truth);
         Race.Update(_frame, _info);
+        Modules?.Invoke(Race);
         Lab.Follow(Race);
         Line.Step(Race.Now);
         Director.Watch(Race);
     }
 
-    private double _lapSeconds;
+    private double _lapSeconds, _wentOut;
+
+    /// <summary>Metres per second on the way out of the pits.</summary>
+    private const float LaneSpeed = 5;
+    private bool IsInLane => Drives && _laps == 0 && _distance - Math.Floor(_distance) < 0.03;
 
     private void Roll(double step, CarTruth truth)
     {
         if (_time >= _showAt) (_lastLap, _showAt) = (_nextLap, double.NaN);
         if (_lapSeconds == 0) _lapSeconds = NextLap(truth);
         var before = _distance;
-        _distance += step / _lapSeconds;
+        _distance += IsInLane ? step * LaneSpeed / _info.Track.LengthMetres : step / _lapSeconds;
         if (Math.Floor(_distance) <= Math.Floor(before)) return;
         var at = _time - ((_distance - Math.Floor(_distance)) * _lapSeconds);
         if (!double.IsNaN(_line)) (_nextLap, _showAt) = ((float)(at - _line), _time + 1.6);
@@ -160,7 +171,7 @@ internal sealed class GarageStage
     /// <summary>Out of the garage.</summary>
     public void GoOut()
     {
-        (Drives, _laps, _line, _lapSeconds, _distance) = (true, 0, double.NaN, 0, Math.Floor(_distance) + 0.02);
+        (Drives, _laps, _line, _lapSeconds, _distance, _wentOut) = (true, 0, double.NaN, 0, Math.Floor(_distance) + 0.02, _time);
         if (!_isLate) return;
         Live(8);
         ShowSetup();
@@ -235,13 +246,23 @@ internal sealed class GarageStage
         var place = (float)(_distance - Math.Floor(_distance));
         var stretch = (float)(_lapSeconds > 0 ? _lapSeconds / UsualLap : 1);
         var player = frame.Player;
-        if (Drives) CopyLap(player, place, stretch, truth);
+        var isInLane = IsInLane;
+        if (Drives && isInLane) Manoeuvre(player, _time - _wentOut);
+        else if (Drives) CopyLap(player, place, stretch, truth);
         frame.Cars[0] = CarSample.Unknown with
         {
-            Spot = !Drives ? TrackSpot.PitStall : _laps == 0 && place < 0.05f ? TrackSpot.PitLane : TrackSpot.OnTrack, OnPitRoad = !Drives || (_laps == 0 && place < 0.05f), SeenAt = _time, LapFraction = place,
+            Spot = !Drives ? TrackSpot.PitStall : isInLane ? TrackSpot.PitLane : TrackSpot.OnTrack, OnPitRoad = !Drives || isInLane, SeenAt = _time, LapFraction = place,
             LapsCompleted = (int)Math.Floor(_distance), Lap = (int)Math.Floor(_distance) + 1, LastLap = _lastLap, Tyre = 'D', Speed = Drives ? player.Speed : 0, Gear = player.Gear, Rpm = player.Rpm,
         };
         (player.Driving, player.InGarage, player.InPitStall, player.FuelLitres, player.Beside) = (Drives, !Drives, !Drives, 50, SideBySide.Clear);
+    }
+
+    /// <summary>Out of the box and into the lane, slowly: where the tyres do not slip the app learns how far the wheel turns the car.</summary>
+    private static void Manoeuvre(PlayerSample to, double since)
+    {
+        const float speed = LaneSpeed, turning = 0.25f, toRear = 1.5f, ratio = 13, wheelbase = 3.1f;
+        var yaw = since switch { > 0.5 and < 2.5 => turning, > 3 and < 5 => -turning, _ => 0 };
+        (to.Speed, to.ForwardSpeed, to.YawRate, to.SideSpeed, to.Steering, to.SteeringLock, to.LatAccel, to.LongAccel, to.VertAccel, to.Throttle, to.Brake, to.Gear) = (speed, speed, yaw, toRear * yaw, ratio * wheelbase * yaw / speed, 7.8f, speed * yaw, 0, 9.81f, 0.2f, 0, 1);
     }
 
     private static void CopyLap(PlayerSample to, float place, float stretch, CarTruth truth)

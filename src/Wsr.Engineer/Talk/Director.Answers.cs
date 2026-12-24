@@ -87,9 +87,9 @@ public sealed partial class Director
             case CommandKind.QuietEngineer: BeQuiet(race, !_quiet); return true;
             case CommandKind.ProveIt: ProveIt(); return true;
             case CommandKind.Mark: Answer(race, "radio.marked"); return true;
-            case CommandKind.Confirm: return Agree() || _desk?.Handle(command.Kind, race) == true;
-            case CommandKind.Dismiss: return (_pits.State != PitDeskState.Waiting && _desk?.Handle(command.Kind, race) == true) || Refuse(race);
-            default: return _desk?.Handle(command.Kind, race) == true;
+            case CommandKind.Confirm: return Agree() || AskDesk(command.Kind, race);
+            case CommandKind.Dismiss: return (_pits.State != PitDeskState.Waiting && AskDesk(command.Kind, race)) || Refuse(race);
+            default: return AskDesk(command.Kind, race);
         }
     }
 
@@ -100,7 +100,11 @@ public sealed partial class Director
         _now = race.Now;
         Listen(race);
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first.
-        if (heard.Car is { } words && _desk?.Take(words, race, CanThink) == true) return true;
+        if (heard.Car is { } words && _desk?.Take(words, race, CanThink) == true)
+        {
+            Reply(race);
+            return true;
+        }
         // "Ahead or behind?" "Behind."
         if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
         {
@@ -143,11 +147,26 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>What he answers now, instead of what he was saying or has not answered yet.</summary>
-    private void Answer(RaceState race, string call, CallSubject? subject = null)
+    private bool AskDesk(CommandKind command, RaceState race)
+    {
+        if (_desk?.Handle(command, race) != true) return false;
+        Reply(race);
+        return true;
+    }
+
+    /// <summary>What the talk in the garage says to that at once. Whatever takes some thought comes a moment later, as something of his own.</summary>
+    private void Reply(RaceState race)
+    {
+        if (_desk!.TakeReplies() is { Count: > 0 } replies) Answer(race, [.. replies.Select(reply => (reply.Call, new CallSubject(-1) { Facts = reply.Facts }))]);
+    }
+
+    private void Answer(RaceState race, string call, CallSubject? subject = null) => Answer(race, [(call, subject ?? new CallSubject(-1))]);
+
+    /// <summary>What he answers now, one after the other, instead of what he was saying or has not answered yet.</summary>
+    private void Answer(RaceState race, ReadOnlySpan<(string Call, CallSubject Subject)> answers)
     {
         _answers.Clear();
-        _answers.Enqueue((call, subject ?? new CallSubject(-1)));
+        foreach (var answer in answers) _answers.Enqueue(answer);
         _askedAt = _now;
         if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
         if (_phrases is not null) SpeakAnswer(race, _settings());
@@ -280,7 +299,7 @@ public sealed partial class Director
         // What he sees on the panel for less than a second he has not read yet.
         switch (_now - _tapSince < Readable ? _tapBefore : _tap)
         {
-            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree() || _desk?.Handle(CommandKind.Confirm, race) == true;
+            case TapMeaning.Confirm: return race.Track.Load >= 3 || Agree() || AskDesk(CommandKind.Confirm, race);
             case TapMeaning.Copy: break;
             case TapMeaning.WhatWasThat: Ask(race, "what-was-that"); break;
             case TapMeaning.WhatDidIMiss: Ask(race, "what-did-i-miss"); break;

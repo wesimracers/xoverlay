@@ -438,6 +438,8 @@ public sealed partial class Director
         }
         if (!spoken.Whole)
         {
+            // The driver has something else in mind now: the rest of a longer answer is of no interest any more.
+            if (_for is null) _answers.Clear();
             if (_stopped is null) _cut = (_for, _remark, _now, took - _lead);
             WasCut(race, spoken.Text, _stopped ?? (spoken.Text.Length == 0 ? "the voice did not come" : "the driver cut him off"));
             return;

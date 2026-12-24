@@ -58,7 +58,7 @@ internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, 
     /// <summary>What the driver wants to get rid of, and where it is as far as he has said it by now.</summary>
     public Feeling Complaint { get; init; } = Feeling.Good;
     public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
-    /// <summary>He has felt what is on trial better than the first setup.</summary>
+    /// <summary>What is on trial feels better than the first setup, or cures his complaint.</summary>
     public bool IsLiked { get; init; }
     /// <summary>What became of the complaint itself: comes and goes with Found, null when it cannot be measured or when there is none.</summary>
     public Evidence? Felt { get; init; }
@@ -318,7 +318,7 @@ internal sealed class TestDrive
             {
                 Verdict.ProvenBetter => keep,
                 Verdict.ProvenWorse => back,
-                // The clock does not tell them apart, so his feeling decides.
+                // The clock does not tell them apart, so what he feels decides.
                 Verdict.NoRealDifference => IsLiked ? keep : back,
                 _ when HasNextTurn(OnTrial) => repeat,
                 Verdict.LikelyBetter or Verdict.LeaningBetter => keep,
@@ -328,7 +328,8 @@ internal sealed class TestDrive
         }
     }
 
-    private bool IsLiked => OnTrial is { } trial && _liked.GetValueOrDefault(trial) > 0;
+    /// <summary>It feels better, or what bothered him has become less.</summary>
+    private bool IsLiked => (OnTrial is { } trial && _liked.GetValueOrDefault(trial) > 0) || _felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
 
     private bool HasNextTurn(Contender? who) => _turns.Count > 0 && _turns[0] == who;
 

@@ -434,6 +434,11 @@ pt-BR any  Agora o primeiro acerto de novo, pra ter certeza?
 pt-PT any  Agora outra vez a primeira afinação, para ter a certeza?
 es-ES any  ¿Ahora otra vez el primer reglaje, para asegurarnos?
 es-419 any  ¿Ahora otra vez la primera puesta a punto, para asegurarnos?
+? test.next=keep test.cured=yes
+en    any  So I'd keep it. Agreed?
+pt-BR any  Então eu ficaria com isso. Fechado?
+pt-PT any  Por isso eu ficava com isto. De acordo?
+es    any  Así que yo me lo quedaría. ¿De acuerdo?
 ? test.next=keep test.liked=yes
 en    any  You liked it better, so I'd keep it. Agreed?
 pt-BR any  Você gostou mais, então eu ficaria com isso. Fechado?
@@ -632,7 +637,7 @@ es    any  Tu forma de siempre parece mejor {trial.where}, quizás {trial.worse_
 
 [click.result] 1
 ? click.verdict=none
-en    any  You haven't clicked anything in the cockpit yet.
+en    any  You haven't touched anything in the cockpit yet.
 pt    any  Ainda não vejo nenhuma mudança no cockpit.
 es    any  Aún no veo ningún cambio en el cockpit.
 ? click.verdict=early
@@ -686,3 +691,249 @@ pt-BR any  Não tenho o manual desse carro.
 pt-PT any  Não tenho o manual deste carro.
 es-ES any  No tengo el manual de este coche.
 es-419 any  No tengo el manual de este auto.
+
+# ---- The race that is over
+
+[debrief.ask] 3
+en    any  How was it?
+pt-BR any  E aí, como foi?
+pt-PT any  Então, como correu?
+es    any  ¿Qué tal ha ido?
+
+[debrief.result] 1
+? race.end=disqualified
+en    any  You were disqualified.
+pt-BR any  Você foi desclassificado.
+pt-PT any  Foste desclassificado.
+es    any  Te descalificaron.
+? race.end=retired race.laps
+en    any  Your race was over after {race.laps}.
+pt-BR any  A sua corrida acabou depois de {race.laps}.
+pt-PT any  A tua corrida acabou depois de {race.laps}.
+es    any  Tu carrera terminó después de {race.laps}.
+? race.end=left race.laps
+en    any  You left the race after {race.laps}.
+pt-BR any  Você saiu da corrida depois de {race.laps}.
+pt-PT any  Saíste da corrida depois de {race.laps}.
+es    any  Dejaste la carrera después de {race.laps}.
+? bill.result=won bill.won_by_s race.start_place
+en    any  You won, from {race.start_place}, by {bill.won_by_s}.
+pt-BR any  Você venceu, largando de {race.start_place}, por {bill.won_by_s}.
+pt-PT any  Venceste, partindo de {race.start_place}, por {bill.won_by_s}.
+es    any  Ganaste, saliendo {race.start_place}, por {bill.won_by_s}.
+? bill.result=won bill.won_by_s
+en    any  You won, by {bill.won_by_s}.
+pt-BR any  Você venceu, por {bill.won_by_s}.
+pt-PT any  Venceste, por {bill.won_by_s}.
+es    any  Ganaste, por {bill.won_by_s}.
+? race.place race.gained
+en    any  {race.place}, {race.gained} gained since the start.
+pt    any  {race.place}, {race.gained} ganhas desde o início.
+es    any  {race.place}, {race.gained} ganadas desde la salida.
+? race.place race.lost
+en    any  {race.place}, {race.lost} lost since the start.
+pt    any  {race.place}, {race.lost} perdidas desde o início.
+es    any  {race.place}, {race.lost} perdidas desde la salida.
+? race.place race.moved=no
+en    any  {race.place}, where you started.
+pt-BR any  {race.place}, onde você largou.
+pt-PT any  {race.place}, de onde partiste.
+es    any  {race.place}, donde saliste.
+? race.place
+en    any  {race.place} at the end.
+pt    any  {race.place} no final.
+es    any  {race.place} al final.
+
+# Where the time went, never why.
+[debrief.bill] 1
+? bill.behind_s bill.against=winner bill.most
+en    any  {bill.behind_s} behind the winner. | {bill.behind_s} behind the winner. What cost you most: {bill.most}, {bill.most_s}.
+pt    any  {bill.behind_s} atrás do vencedor. | {bill.behind_s} atrás do vencedor. O que mais custou: {bill.most}, {bill.most_s}.
+es    any  {bill.behind_s} por detrás del ganador. | {bill.behind_s} por detrás del ganador. Lo que más costó: {bill.most}, {bill.most_s}.
+? bill.behind_s bill.against_place bill.most
+en    any  {bill.behind_s} behind {bill.against_place}. | {bill.behind_s} behind {bill.against_place}. What cost you most: {bill.most}, {bill.most_s}.
+pt    any  {bill.behind_s} atrás de {bill.against_place}. | {bill.behind_s} atrás de {bill.against_place}. O que mais custou: {bill.most}, {bill.most_s}.
+es    any  {bill.behind_s} por detrás de {bill.against_place}. | {bill.behind_s} por detrás de {bill.against_place}. Lo que más costó: {bill.most}, {bill.most_s}.
+? bill.behind_s bill.against=winner
+en    any  {bill.behind_s} behind the winner.
+pt    any  {bill.behind_s} atrás do vencedor.
+es    any  {bill.behind_s} por detrás del ganador.
+? bill.most bill.most_s
+en    any  What brought you most: {bill.most}, {bill.most_s}.
+pt    any  O que mais rendeu: {bill.most}, {bill.most_s}.
+es    any  Lo que más te dio: {bill.most}, {bill.most_s}.
+
+[debrief.next] 1
+? spot_1.where spot_1.times spot_1.verdict=proven
+en    any  For next time: take care {spot_1.where}. | For next time: take care {spot_1.where}. It went wrong there {spot_1.times} times, and that's no coincidence.
+pt-BR any  Pra próxima vez: cuidado {spot_1.where}. | Pra próxima vez: cuidado {spot_1.where}. Lá deu errado {spot_1.times} vezes, e isso não é acaso.
+pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: cuidado {spot_1.where}. Lá correu mal {spot_1.times} vezes, e isso não é acaso.
+es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí salió mal {spot_1.times} veces, y no es casualidad.
+? corner_1.where corner_1.lost_s
+en    any  For next time: look {corner_1.where}. | For next time: look {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there.
+pt-BR any  Pra próxima vez: olha {corner_1.where}. | Pra próxima vez: olha {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} lá.
+pt-PT any  Para a próxima vez: olha {corner_1.where}. | Para a próxima vez: olha {corner_1.where}. Numa volta normal perdes {corner_1.lost_s} lá.
+es    any  Para la próxima vez: mira {corner_1.where}. | Para la próxima vez: mira {corner_1.where}. En una vuelta normal pierdes {corner_1.lost_s} allí.
+
+[debrief.old] 1 race.track
+en    any  Your last race was at {race.track}.
+pt-BR any  A sua última corrida foi em {race.track}.
+pt-PT any  A tua última corrida foi em {race.track}.
+es    any  Tu última carrera fue en {race.track}.
+
+[debrief.none] 1
+en    any  I haven't seen a race of yours yet.
+pt-BR any  Ainda não vi nenhuma corrida sua.
+pt-PT any  Ainda não vi nenhuma corrida tua.
+es    any  Aún no he visto ninguna carrera tuya.
+
+# ---- The text beside the numbers of a session, when no AI writes it. All "sum." are read and never heard, so they may be longer.
+
+[sum.good-gained] 4 race.place race.start_place race.gained
+en    any  From {race.start_place} to {race.place}: {race.gained} gained.
+pt    any  De {race.start_place} para {race.place}: {race.gained} a mais.
+es    any  De {race.start_place} a {race.place}: {race.gained} ganadas.
+
+[sum.good-points] 4 race.laps
+en    any  Not a single incident point in {race.laps}.
+pt    any  Nenhum ponto de incidente em {race.laps}.
+es    any  Ningún punto de incidente en {race.laps}.
+
+[sum.good-best] 4
+? pace.best_time pace.best_of_the_class=yes
+en    any  Your best lap, {pace.best_time}, was the best of the class.
+pt-BR any  A sua melhor volta, {pace.best_time}, foi a melhor da classe.
+pt-PT any  A tua melhor volta, {pace.best_time}, foi a melhor da classe.
+es    any  Tu mejor vuelta, {pace.best_time}, fue la mejor de la clase.
+? pace.best_time
+en    any  Your best lap was {pace.best_time}.
+pt-BR any  A sua melhor volta foi {pace.best_time}.
+pt-PT any  A tua melhor volta foi {pace.best_time}.
+es    any  Tu mejor vuelta fue {pace.best_time}.
+
+[sum.good-steady] 4 pace.spread_s
+en    any  Your laps were close together: usually within {pace.spread_s} of each other.
+pt-BR any  As suas voltas foram constantes: em geral dentro de {pace.spread_s} umas das outras.
+pt-PT any  As tuas voltas foram constantes: em geral dentro de {pace.spread_s} umas das outras.
+es    any  Tus vueltas fueron constantes: en general dentro de {pace.spread_s} unas de otras.
+
+[sum.time-corners] 4
+? corner_1.where corner_1.lost_s corner_2.where corner_2.lost_s
+en    any  On a usual lap you lose most {corner_1.where}: {corner_1.lost_s}. After that {corner_2.where}: {corner_2.lost_s}.
+pt-BR any  Numa volta normal você perde mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
+pt-PT any  Numa volta normal perdes mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
+es    any  En una vuelta normal pierdes más {corner_1.where}: {corner_1.lost_s}. Después {corner_2.where}: {corner_2.lost_s}.
+? corner_1.where corner_1.lost_s
+en    any  On a usual lap you lose most {corner_1.where}: {corner_1.lost_s}.
+pt-BR any  Numa volta normal você perde mais {corner_1.where}: {corner_1.lost_s}.
+pt-PT any  Numa volta normal perdes mais {corner_1.where}: {corner_1.lost_s}.
+es    any  En una vuelta normal pierdes más {corner_1.where}: {corner_1.lost_s}.
+?
+en    any  No single corner costs you much. What is missing is spread over the whole lap.
+pt    any  Nenhuma curva custa muito sozinha. O que falta está espalhado pela volta toda.
+es    any  Ninguna curva cuesta mucho por sí sola. Lo que falta está repartido por toda la vuelta.
+
+[sum.time-ideal] 4 pace.ideal_time
+en    any  Your best sectors together make a lap of {pace.ideal_time}.
+pt-BR any  Os seus melhores setores juntos dão uma volta de {pace.ideal_time}.
+pt-PT any  Os teus melhores setores juntos dão uma volta de {pace.ideal_time}.
+es    any  Tus mejores sectores juntos dan una vuelta de {pace.ideal_time}.
+
+[sum.time-class] 4 pace.behind_class_best_s
+en    any  The best lap of the class was {pace.behind_class_best_s} quicker than your best.
+pt-BR any  A melhor volta da classe foi {pace.behind_class_best_s} mais rápida que a sua.
+pt-PT any  A melhor volta da classe foi {pace.behind_class_best_s} mais rápida do que a tua.
+es    any  La mejor vuelta de la clase fue {pace.behind_class_best_s} más rápida que la tuya.
+
+[sum.trouble] 4
+? trouble.none=yes
+en    any  Nothing happened to you.
+pt-BR any  Não aconteceu nada com você.
+pt-PT any  Não te aconteceu nada.
+es    any  No te pasó nada.
+? race.points race.laps
+en    any  {race.points} in {race.laps}.
+pt    any  {race.points} em {race.laps}.
+es    any  {race.points} en {race.laps}.
+
+[sum.trouble-spot] 4
+? spot_1.where spot_1.times spot_1.verdict=proven
+en    any  It went wrong {spot_1.where} again and again, {spot_1.times} times. That is no coincidence.
+pt-BR any  Deu errado várias vezes {spot_1.where}: {spot_1.times} vezes. Isso não é acaso.
+pt-PT any  Correu mal várias vezes {spot_1.where}: {spot_1.times} vezes. Isso não é acaso.
+es    any  Salió mal varias veces {spot_1.where}: {spot_1.times} veces. Eso no es casualidad.
+? spot_1.where spot_1.times
+en    any  It went wrong {spot_1.where} {spot_1.times} times. That may still be coincidence.
+pt-BR any  Deu errado {spot_1.where} {spot_1.times} vezes. Ainda pode ser acaso.
+pt-PT any  Correu mal {spot_1.where} {spot_1.times} vezes. Ainda pode ser acaso.
+es    any  Salió mal {spot_1.where} {spot_1.times} veces. Aún puede ser casualidad.
+
+[sum.next-corner] 4
+? corner_1.where corner_1.brake_apart_m
+en    any  Begin {corner_1.where}. Your brake point there moves by {corner_1.brake_apart_m} from lap to lap: choose one and keep it.
+pt-BR any  Começa {corner_1.where}. O seu ponto de freada lá muda {corner_1.brake_apart_m} de volta pra volta: escolhe um e mantém.
+pt-PT any  Começa {corner_1.where}. O teu ponto de travagem lá muda {corner_1.brake_apart_m} de volta para volta: escolhe um e mantém-no.
+es    any  Empieza {corner_1.where}. Tu punto de frenada allí se mueve {corner_1.brake_apart_m} de vuelta a vuelta: elige uno y mantenlo.
+? corner_1.where
+en    any  Begin {corner_1.where}. That is where most of the time is.
+pt    any  Começa {corner_1.where}. É lá que está a maior parte do tempo.
+es    any  Empieza {corner_1.where}. Ahí está la mayor parte del tiempo.
+
+[sum.next-spot] 4 spot_1.where
+en    any  Give yourself more room {spot_1.where}.
+pt-BR any  Deixa mais margem {spot_1.where}.
+pt-PT any  Deixa mais margem {spot_1.where}.
+es    any  Déjate más margen {spot_1.where}.
+
+[sum.next-go] 4 pit.late_go_s
+en    any  At the stop you stood {pit.late_go_s} longer than the work took. Watch the signal to go.
+pt-BR any  Na parada você ficou {pit.late_go_s} a mais do que o serviço durou. Fica de olho no sinal de saída.
+pt-PT any  Na paragem ficaste {pit.late_go_s} a mais do que o serviço durou. Fica atento ao sinal de saída.
+es    any  En la parada estuviste {pit.late_go_s} más de lo que duró el trabajo. Atento a la señal de salida.
+
+[sum.next-laps] 4
+en    any  Do it again like this. The last tenths are mostly where you brake.
+pt-BR any  Repete isso. Os últimos décimos costumam estar nas freadas.
+pt-PT any  Repete isto. Os últimos décimos costumam estar nas travagens.
+es    any  Repítelo así. Las últimas décimas suelen estar en las frenadas.
+
+[sum.learned-fuel] 4 fuel.use_l_per_lap
+en    any  The car takes {fuel.use_l_per_lap}.
+pt    any  O carro gasta {fuel.use_l_per_lap}.
+es-ES any  El coche gasta {fuel.use_l_per_lap}.
+es-419 any  El auto gasta {fuel.use_l_per_lap}.
+
+[sum.learned-lane] 4 pit.costs_s
+en    any  A visit to the pits costs {pit.costs_s} in the lane.
+pt-BR any  Uma passagem pelos boxes custa {pit.costs_s} no pit lane.
+pt-PT any  Uma passagem pelas boxes custa {pit.costs_s} no pit lane.
+es    any  Una pasada por boxes cuesta {pit.costs_s} en la calle de boxes.
+
+[sum.learned-test] 4
+? test.change test.better_by_s_per_lap test.verdict=proven
+en    any  Setup, {test.change}: proven better, by {test.better_by_s_per_lap}.
+pt    any  Carro, {test.change}: melhor, e está provado, {test.better_by_s_per_lap}.
+es    any  Puesta a punto, {test.change}: mejor, y está demostrado, {test.better_by_s_per_lap}.
+? test.change test.better_by_s_per_lap
+en    any  Setup, {test.change}: looks better, maybe {test.better_by_s_per_lap}. Not proven yet.
+pt    any  Carro, {test.change}: parece melhor, talvez {test.better_by_s_per_lap}. Ainda não está provado.
+es    any  Puesta a punto, {test.change}: parece mejor, quizás {test.better_by_s_per_lap}. Aún no está demostrado.
+? test.change test.worse_by_s_per_lap
+en    any  Setup, {test.change}: looks worse, maybe {test.worse_by_s_per_lap}.
+pt    any  Carro, {test.change}: parece pior, talvez {test.worse_by_s_per_lap}.
+es    any  Puesta a punto, {test.change}: parece peor, quizás {test.worse_by_s_per_lap}.
+? test.change test.verdict=same
+en    any  Setup, {test.change}: no real difference.
+pt    any  Carro, {test.change}: sem diferença real.
+es    any  Puesta a punto, {test.change}: sin diferencia real.
+
+[sum.learned-nothing] 4
+en    any  All laps of this session count for the next time here.
+pt    any  Todas as voltas desta sessão contam da próxima vez aqui.
+es    any  Todas las vueltas de esta sesión cuentan la próxima vez aquí.
+
+[summary.ready] 4
+en    any  I've written down what this session showed. You find it under Races.
+pt-BR any  Escrevi o que essa sessão mostrou. Está na página Races.
+pt-PT any  Escrevi o que esta sessão mostrou. Está na página Races.
+es    any  He escrito lo que mostró esta sesión. Está en la página Races.

@@ -19,7 +19,8 @@ public static class SampleFacts
         ("_min", FactKind.Minutes, [600, 3192, 60, 90, 4800, 1260]), ("_m", FactKind.Metres, [10, 5, 1, 21, 15, 2.5f]),
         ("_c", FactKind.Celsius, [27, 1, -3, 40, 21, 12]), ("points", FactKind.Points, [9, 1, 2, 21, 16, 5]), ("stops_left", FactKind.Count, [1, 2, 3, 1, 2, 4]), ("stop.count", FactKind.Count, [3, 2, 1, 3, 2, 1]), ("place", FactKind.Place, [4, 1, 12, 21, 2, 3]),
         ("_kmh", FactKind.Speed, [0.84f, 0.28f, 1.4f, 2.8f, 0.56f, 5.9f]), ("_deg", FactKind.Angle, [0.052f, 0.017f, 0.035f, 0.07f, 0.087f, 0.026f]),
-        (".cars", FactKind.Count, [3, 4, 5, 3, 6, 21]), (".changes", FactKind.Count, [2, 3, 4, 2, 5, 3]), ("sure_changes", FactKind.Count, [1, 2, 1, 2, 3, 1]), (".right", FactKind.Count, [8, 9, 7, 11, 10, 6]), (".asked", FactKind.Count, [10, 12, 11, 15, 13, 10]), (".page", FactKind.Count, [12, 3, 21, 1, 7, 30]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]),
+        (".cars", FactKind.Count, [3, 4, 5, 3, 6, 21]), (".changes", FactKind.Count, [2, 3, 4, 2, 5, 3]), ("sure_changes", FactKind.Count, [1, 2, 1, 2, 3, 1]), (".right", FactKind.Count, [8, 9, 7, 11, 10, 6]), (".asked", FactKind.Count, [10, 12, 11, 15, 13, 10]), (".page", FactKind.Count, [12, 3, 21, 1, 7, 30]), (".times", FactKind.Count, [3, 4, 2, 5, 3, 6]), ("race.laps", FactKind.Count, [24, 11, 32, 71, 15, 40]),
+        ("race.gained", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("race.lost", FactKind.Places, [2, 1, 3, 5, 4, 1]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]),
         ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
     ];
 
@@ -31,7 +32,8 @@ public static class SampleFacts
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_traction", "bouncy", "locks_front"]),
-        ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
+        ("bill.most", ["pace", "pit_lane", "slow_laps", "first_lap", "small_things", "yellow"]), ("bill.back", ["pit_lane", "pace", "first_lap", "slow_laps", "yellow", "pace"]), ("bill.against", ["winner", "second", "winner", "other", "winner", "winner"]),
+        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
     ];
 
     private static readonly (string Setting, string Way)[] Changes = [("front-bar", "soften"), ("rear-wing", "lower"), ("front-ride-height", "raise"), ("diff-preload", "increase"), ("brake-bias", "rearward"), ("rear-spring", "stiffen")];
@@ -66,7 +68,7 @@ public static class SampleFacts
             else if (key.EndsWith("where", StringComparison.Ordinal)) sheet.Where(key, Places[set % Sets]);
             else if (key is "change" or "second") sheet.Change(key, Changes[(set + key.Length) % Sets].Setting, Changes[(set + key.Length) % Sets].Way);
             else if (key is "name") sheet.Name(key, Text());
-            else if (key is "class") sheet.Outside(key, Text(), 24);
+            else if (key is "class" or "track" && text is null && name != "weather.track") sheet.Outside(key, Text(), 24);
             else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.shows")) sheet.Setting(key, Text());
             else sheet.Word(key, Text());
 

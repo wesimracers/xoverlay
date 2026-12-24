@@ -64,7 +64,7 @@ public sealed class PhrasesTests
     {
         var tooLong = new List<string>();
         foreach (var language in Enum.GetValues<Language>())
-            foreach (var call in Phrases.Calls)
+            foreach (var call in Phrases.Calls.Where(call => !call.StartsWith("sum.", StringComparison.Ordinal))) // these are only read
                 foreach (var sheet in SampleFacts.For(call, 0, Metric))
                     if (new Phrases(language, Character.Motivator, new SpeakingTime(language)).Say(call, sheet, room: 0) is { Seconds: > 5.5f } line) tooLong.Add($"{line.Text} {line.Seconds:0.0} s");
         Assert.True(tooLong.Count == 0, string.Join('\n', tooLong));

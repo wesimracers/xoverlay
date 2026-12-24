@@ -115,7 +115,7 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public int Lost { get; init; }
     /// <summary>How it felt against the run before, null as long as he has not said it.</summary>
     public Feeling? Answer { get; init; }
-    /// <summary>He has felt what is on trial better than the first setup.</summary>
+    /// <summary>What is on trial feels better than the first setup, or cures his complaint: that decides where the clock cannot.</summary>
     public bool IsLiked { get; init; }
     /// <summary>What splits the two most likely causes of his complaint, as long as that is asked.</summary>
     public EitherOr? Either { get; init; }

@@ -19,6 +19,9 @@ public interface IPastRaces
     /// <summary>The whole record, null until it has been read.</summary>
     SessionRecord? Open(string id);
 
+    /// <summary>What the engineer has written about it, empty when he has not, or when it is still being read.</summary>
+    string SummaryOf(SessionRecord session);
+
     /// <summary>Who is there right now, null without a game.</summary>
     SessionRecord? Running { get; }
 

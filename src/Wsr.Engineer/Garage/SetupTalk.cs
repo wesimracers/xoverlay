@@ -84,6 +84,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>They are in the middle of something: whatever else there is to say in the garage waits.</summary>
     public bool IsAtWork => _asks != Asks.Nothing || _isPlanning || _next.Count > 0 || Waits is not null || _test is { Phase: not TestPhase.Done };
 
+    /// <summary>His last clicks in the cockpit brought nothing.</summary>
+    public bool ClicksDoNotHelp => _lab.ClicksDoNotHelp;
+
     public override bool InGarage => true;
     public override bool Counts => false;
     public override bool AnyWords => false;
@@ -111,12 +114,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
         if (!drives && race.Now - _outSince > Settled) Begin(race);
-        // Once the lab has made something of his answer.
-        if (_copies && Waits is null && _next.Count == 0 && !_isLooking && ReferenceEquals(lab.News, _news))
-        {
-            _copies = false;
-            _next.Enqueue(("radio.copy", Sheet(), 1, OnTrack));
-        }
         if (Waits is null && _next.TryDequeue(out var next)) Want(race, next.Call, next.Lasts, new CallSubject(-1, Event: new RaceEvent { Number = ++_number }) { Facts = next.Facts }, urgency: next.Urgency);
         ShowCard();
     }
@@ -145,6 +142,14 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     }
 
     private void Say(string call) => Say((call, Sheet()));
+
+    /// <summary>What was put together just now, for whoever has asked: he does not have to wait for a quiet place on the track.</summary>
+    public IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies()
+    {
+        List<(string, FactSheet)> replies = [.. _next.Select(line => (line.Call, line.Facts))];
+        _next.Clear();
+        return replies;
+    }
 
     /// <summary>For a moment on the track.</summary>
     private void SayNow(string call, FactSheet facts, int urgency)
@@ -288,8 +293,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         if (Agrees(test, found) is { } agrees) lines.Add(("test.clock", Sheet().Word("agrees", agrees ? "yes" : "no")));
         if (found.Verdict != Verdict.TooEarly || test.IsWayBack) lines.Add(("test.result", Sheet().Found(found, WorthDriving).Word("complete", test.IsWayBack ? "yes" : "no")));
-        if (test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter or Verdict.LikelyWorse or Verdict.ProvenWorse)
-            lines.Add(("test.cure", Sheet().Word("cure", test.Felt.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
+        var isCured = test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
+        if (isCured || test.Felt?.Verdict is Verdict.LikelyWorse or Verdict.ProvenWorse) lines.Add(("test.cure", Sheet().Word("cure", isCured ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
+        if (isCured) next.Block("test").Word("cured", "yes");
         lines.Add(test.StopChanging ? ("test.stop-changing", Sheet()) : ("test.choose", next));
         Say([.. lines]);
     }

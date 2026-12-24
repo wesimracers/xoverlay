@@ -47,6 +47,9 @@ public sealed class HistoryStore(string folder, IWorker worker)
         return null;
     }
 
+    /// <summary>The newest ones with everything in them, the newest first. Reads the files: only on the worker.</summary>
+    internal IReadOnlyList<SessionRecord> NewestWhole(int count) => [.. Newest(count)];
+
     /// <summary>Keeps a session. When it is the same one as an earlier entry (the app was restarted), both become one.</summary>
     /// <param name="complete">Runs on the worker just before the file is written, for what is known only there.</param>
     public void Add(SessionRecord record, Func<SessionRecord, SessionRecord>? complete = null) => worker.Run(() =>

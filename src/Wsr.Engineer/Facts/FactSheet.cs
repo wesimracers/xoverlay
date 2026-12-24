@@ -102,6 +102,9 @@ public sealed class FactSheet(Units units, bool sendNames)
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
 
+    /// <summary>A longer text from outside that a brain shall understand and put into words of its own. It is never spoken as it is.</summary>
+    public FactSheet Read(string key, string text, int most) => Keep(key, FactKind.Word, float.NaN, Clean(text, most));
+
     /// <summary>Something nobody can know from this game: the AI is told so, and to a sentence it is the same as missing.</summary>
     public FactSheet Unknown(string key) => Keep(key, FactKind.NotReported, float.NaN, "");
 

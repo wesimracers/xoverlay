@@ -276,7 +276,7 @@ place-article = in on_the - at at | - the - - - | at at_the at at at
 place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
+capital = races | box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
 after-name = is | has | was | pitted | boxed | stopped | gained | lost | did | leads | passed | came | went | will | just | looks | seems | needs | runs | drives | dropped | got
 common = traffic | everything | everyone | everybody | nobody | someone | weather | strategy | balance | grip | downforce | traction | setup | engine | brakes | brake | race | class | radio | plan | finish | start | session | pole | position | time | times
   | problem | question | answer | reason | nothing | anything | something | conditions | temperature | temperatures | consumption | level | number | numbers | data | game | call | window | understood | copy | sorry | careful | good | great | nice | keep
@@ -289,6 +289,8 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
   | entry=on the way in | kerbs=on the kerbs | straight=on the straight | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
   | locks rear=locking rears | no traction=wheelspin | bottoms=touching the ground | bouncy=a car that jumps
+  | pace=pace | slow laps=slow laps | small things=small things from lap to lap | pit lane=the pit lane | in and out laps=the laps in and out of the pits | first lap=the first lap | yellow=the laps under yellow
+title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
 # name goes. What is missing here is never said, the list on the card has it.
