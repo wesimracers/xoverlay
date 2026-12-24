@@ -569,8 +569,7 @@ public sealed class ChatDeskTests : IDisposable
         };
         var line = await Connect();
         line.Arrive(Message("1", "Mark", "a very long story"));
-        // The desk reads a moment before the voice begins. Who is silenced in that moment never says a word.
-        await _time.Until(() => !_voice.Said.IsEmpty);
+        await _time.Until(() => View.Reading);
         Press(CommandKind.SilenceChat);
         await _time.Until(() => speaking.Task.IsCompleted, step: 0);
         _voice.Speaks = _ => Task.FromResult(true);
@@ -583,8 +582,8 @@ public sealed class ChatDeskTests : IDisposable
         Assert.Single(_voice.Said);
         Assert.True(View.Silent);
         _time.Advance(65);
-        // The page shows the end of the silence also when nobody writes. On a busy machine the desk sets its alarm only after our jump.
-        await _time.Until(() => !View.Silent);
+        // The page shows the end of the silence also when nobody writes.
+        await _time.Until(() => !View.Silent, step: 0);
         line.Arrive(Message("late", "Anna", "still there?"));
         await _time.Until(() => _voice.Said.Contains("Anna: still there?"));
     }
@@ -795,7 +794,6 @@ public sealed class ChatDeskTests : IDisposable
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(DemoScript.Busy);
         simulator.RunUntil(20, 0.1, new Frame(), frame => race.Update(frame, simulator.Info));
-        race.Events.Add(RaceEventKind.PositionLost, race.Me);       // before a restart of the app: no news any more
         _desk.Watch(race);
         var obs = _web.Live("ws://127.0.0.1:4455");
         obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");

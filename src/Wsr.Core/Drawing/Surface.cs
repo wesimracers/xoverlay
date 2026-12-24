@@ -57,15 +57,6 @@ public sealed unsafe class Surface : IDisposable
         for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
     }
 
-    /// <summary>The whole picture goes back to four tenths of its strength. What is transparent stays so.</summary>
-    public void Dim()
-    {
-        const uint keep = 102, odd = 0x00FF00FF;
-        for (var y = 0; y < Height; y++)
-            foreach (ref var pixel in new Span<uint>(Pixels + ((long)y * Stride), Width))
-                pixel = ((((pixel & odd) * keep) >> 8) & odd) | (((pixel >> 8) & odd) * keep & ~odd);
-    }
-
     public void Fill(Box box, Rgba color)
     {
         if (color.A == 255)
