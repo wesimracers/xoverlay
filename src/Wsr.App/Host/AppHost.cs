@@ -209,6 +209,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
         foreach (var service in _parts.Services)
