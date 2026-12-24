@@ -25,6 +25,7 @@ public static class InputForgeImport
         {
             old = null;
         }
+        old?.Profiles?.RemoveAll(profile => profile is null);
         if (old is not { Profiles.Count: > 0 }) return new ButtonImport(null, ["This is not a settings file of InputForge. Its name is config.json, usually in %AppData%\\InputForge."]);
         return new Import(old, Copy(current ?? new ButtonSettings())).Run();
     }
@@ -42,8 +43,7 @@ public static class InputForgeImport
             var added = new List<(ButtonProfile Profile, OldProfile Old)>();
             foreach (var profile in old.Profiles!)
             {
-                if (profile is null) continue;
-                var wish = string.IsNullOrWhiteSpace(profile.Name) ? "Profile" : profile.Name.Trim();
+                var wish = string.IsNullOrWhiteSpace(profile!.Name) ? "Profile" : profile.Name.Trim();
                 var name = wish;
                 for (var number = 2; settings.Profiles.Exists(other => other.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); number++) name = $"{wish} ({number})";
                 _names.TryAdd(wish, name);

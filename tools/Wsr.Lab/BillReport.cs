@@ -1,4 +1,6 @@
 using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -13,7 +15,8 @@ internal static class BillReport
     /// <param name="paths">A recording of this app, old recordings that follow each other, or "demo:busy" for an invented race.</param>
     /// <param name="me">Car number, empty = the player.</param>
     /// <param name="other">Car number, empty = the best of the class besides <paramref name="me"/>, "all" = every pair, which only checks that each bill adds up.</param>
-    public static int Run(string[] paths, string me, string other)
+    /// <param name="picture">Where to save the picture for others, empty = nowhere.</param>
+    public static int Run(string[] paths, string me, string other, string picture)
     {
         var race = Play(paths);
         var cars = race.Info.Drivers.OfType<DriverEntry>().Where(driver => race.Laps[driver.CarIndex].All.Length > 0).ToList();
@@ -29,9 +32,15 @@ internal static class BillReport
         bill = bill with { Number = rival.CarNumber, Place = other.Length > 0 ? 0 : 1 };
         Console.WriteLine($"{race.Info.Track.Name}: car {mine.CarNumber} against car {rival.CarNumber}, {mine.ClassName}{(rival.ClassId == mine.ClassId ? "" : $" and {rival.ClassName}")}");
         Console.WriteLine($"{BillWords.Result(bill, 0)}. {BillWords.Reason(bill)}");
-        foreach (var line in bill.Lines) Console.WriteLine($"{(line.IsEstimate ? "~ " : "  ")}{BillWords.Title(line.Part),-16} {line.Seconds,8:+0.0;-0.0;0.0}   {BillWords.Side(line.Part, line.Mine, line.MyCount),-20} {BillWords.Side(line.Part, line.Theirs, line.TheirCount)}");
-        Console.WriteLine($"  {"Together",-16} {bill.Gap,8:+0.0;-0.0;0.0}");
-        Console.WriteLine(BillWords.Reach(bill));
+        foreach (var line in BillChart.Exact(bill)) Console.WriteLine($"  {BillWords.Title(line.Part),-16} {BillChart.Signed(line.Seconds),9}   {BillWords.Detail(line)}");
+        Console.WriteLine($"  {"Together",-16} {BillChart.Signed(bill.Gap),9}");
+        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) Console.WriteLine($"~ {BillWords.Estimate(bill, line)}");
+        Console.WriteLine(BillWords.Reach(bill, race.Laps[mine.CarIndex].All[^1].Number));
+        if (picture.Length > 0)
+        {
+            using var drawn = ReviewPicture.Draw(new SessionRecord { At = DateTimeOffset.Now, Track = race.Info.Track.Name, Car = mine.CarName, Class = mine.ClassName }, bill, new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
+            Png.Save(picture, drawn);
+        }
         return 0;
     }
 

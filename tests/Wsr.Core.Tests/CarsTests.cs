@@ -37,7 +37,8 @@ public sealed class CarsTests : IDisposable
             Assert.All(car.Paths, path => Assert.Same(car, Ours.Find(path)));
             Assert.False(string.IsNullOrEmpty(car.Class), car.Name);
             Assert.True(float.IsNaN(car.Wheelbase) || car.Wheelbase is > 1.8f and < 3.8f, car.Name);
-            Assert.True(car.ManualUrl.Length == 0 || (car.ManualUrl.StartsWith("https://s100.iracing.com/", StringComparison.Ordinal) && car.ManualUrl.EndsWith(".pdf", StringComparison.Ordinal)), car.Name);
+            Assert.True(car.ManualUrl.Length == 0
+                || (car.ManualUrl.StartsWith("https://s100.iracing.com/", StringComparison.Ordinal) && car.ManualUrl.EndsWith(".pdf", StringComparison.Ordinal)), car.Name);
             Assert.All(car.Dials.Values, id => Assert.Contains(car.Settings, setting => setting.Id == id));
             Assert.All(car.Settings, setting => Assert.True(setting.Name.Length > 0 && setting.Effect.EndsWith('.') && setting.Phase.Length > 0, $"{car.Name}, {setting.Id}"));
         }
@@ -52,7 +53,8 @@ public sealed class CarsTests : IDisposable
     {
         Assert.DoesNotContain(All.SelectMany(car => car.Settings), setting => setting.Id.Contains("tyre", StringComparison.Ordinal));
         var texts = All.SelectMany(car => car.Notes.Concat(car.Settings.SelectMany(setting => (string[])[setting.Name, setting.Effect, setting.Note])));
-        Assert.DoesNotContain(texts, text => text.Contains("tyre pressure", StringComparison.OrdinalIgnoreCase) || text.Contains("psi", StringComparison.Ordinal) || text.Contains("kPa", StringComparison.Ordinal));
+        Assert.DoesNotContain(texts, text => text.Contains("tyre pressure", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("psi", StringComparison.Ordinal) || text.Contains("kPa", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -84,6 +86,10 @@ public sealed class CarsTests : IDisposable
         Assert.Equal(Direction.HigherIsMore, Setting(Car("amvantageevogt3"), "front-bar").MoreOversteer.Middle);
         Assert.Equal(Direction.HigherIsLess, Setting(Car("fordmustanggt3"), "front-bar").MoreOversteer.Middle);
     }
+
+    [Fact]
+    public void An_anti_roll_bar_whose_numbers_jump_is_listed_from_soft_to_stiff() =>
+        Assert.Equal(["1 2 3 4 7 5 6", "1 2 3 4 5 7 6"], new[] { "front-bar", "rear-bar" }.Select(id => string.Join(' ', Setting(Car("porsche9922cup"), id).Choices)));
 
     [Fact]
     public void A_differential_calms_a_GTP_car_on_the_throttle_and_stirs_up_a_GT3_car()
@@ -130,9 +136,11 @@ public sealed class CarsTests : IDisposable
     public void A_wider_gap_on_the_LMP2_is_more_gap_and_lets_that_end_sink()
     {
         // Elsewhere this place holds a perch, whose number runs against the height.
-        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsMore), (Setting(Car("dallarap217"), "front-heave-perch").Amount, Setting(Car("dallarap217"), "front-heave-perch").MoreOversteer.Middle));
-        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsLess), (Setting(Car("dallarap217"), "rear-heave-perch").Amount, Setting(Car("dallarap217"), "rear-heave-perch").MoreOversteer.Middle));
-        Assert.Equal((Direction.HigherIsLess, Direction.HigherIsMore), (Setting(Car("ligierjsp320"), "front-heave-perch").Amount, Setting(Car("ligierjsp320"), "front-heave-perch").MoreOversteer.Middle));
+        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsMore), Heave("dallarap217", "front"));
+        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsLess), Heave("dallarap217", "rear"));
+        Assert.Equal((Direction.HigherIsLess, Direction.HigherIsMore), Heave("ligierjsp320", "front"));
+
+        static (Direction, Direction) Heave(string car, string end) => (Setting(Car(car), $"{end}-heave-perch").Amount, Setting(Car(car), $"{end}-heave-perch").MoreOversteer.Middle);
     }
 
     [Fact]
@@ -158,6 +166,8 @@ public sealed class CarsTests : IDisposable
     public void Numbers_that_nobody_checked_say_so()
     {
         Assert.False(Setting(Car("bmwlmdh"), "rear-wing").Checked);
+        // What a whole class has in common was looked up for one of its cars only.
+        Assert.Equal((false, true), (Setting(Car("bmwlmdh"), "front-bar").Checked, Setting(Car("acuraarx06gtp"), "front-bar").Checked));
         Assert.True(Setting(Car("chevyvettez06rgt3"), "front-bar").Checked);
         Assert.Equal((0, 6), (Setting(Car("chevyvettez06rgt3"), "front-bar").Min, Setting(Car("chevyvettez06rgt3"), "front-bar").Max));
         // The car was rebuilt in September 2025, its manual was not.
