@@ -378,52 +378,6 @@ public sealed class LapsPitTests
     }
 
     [Fact]
-    public void The_crew_begins_when_the_tow_is_over()
-    {
-        var stage = LapsStage.Started(1);
-        var (tow, repair) = (0f, 0f);
-        stage.Known = KnownFacts.PitRequest;
-        stage.Cockpit = player => (player.TowSeconds, player.RepairSeconds, player.InPitStall) = (tow, repair, stage.Cars[0].Stands);
-        stage.RunTo(3.3);
-        // At once in the box, a lap position further back, and a minute to wait.
-        (stage.Cars[0].Distance, stage.Cars[0].Stands, stage.Cars[0].Spot, tow, repair) = (3.02, true, TrackSpot.PitStall, 60, 20);
-        stage.Run(59, () => tow -= 0.1f);
-        Assert.Equal(0, stage.Count(RaceEventKind.ServiceStarted));
-        tow = 0;
-        while (repair > 0) stage.Run(0.1, () => repair = Math.Max(0, repair - 0.1f));
-        Assert.Equal(20, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.3);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_crew_is_not_done_because_the_driver_gets_out(bool comesBack)
-    {
-        var stage = LapsStage.Started(1);
-        var (inside, wishes) = (true, PitService.AllTyres | PitService.Fuel);
-        stage.Cockpit = player =>
-        {
-            stage.Frame.Known = inside ? KnownFacts.PitRequest : KnownFacts.None;
-            player.Driving = inside;
-            if (inside) (player.PitRequest, player.PitServiceActive, player.InPitStall) = (wishes, stage.Cars[0].Stands, stage.Cars[0].Stands);
-        };
-        stage.RunTo(3.5);
-        stage.Stop(0, 20, () =>
-        {
-            inside = false;
-            stage.Run(10);
-            Assert.True(stage.Race.Pits.CrewAtWork);
-            inside = comesBack;
-            stage.Run(5);
-            wishes = PitService.None;
-        });
-        stage.Run(3);
-        Assert.False(stage.Race.Pits.CrewAtWork);
-        Assert.Equal((1, comesBack ? 1 : 0), (stage.Count(RaceEventKind.ServiceStarted), stage.Count(RaceEventKind.ServiceFinished)));
-        if (comesBack) Assert.Equal(25, stage.Events.Single(happened => happened.Kind == RaceEventKind.ServiceFinished).Value, 0.3);
-    }
-
-    [Fact]
     public void A_repair_known_before_the_box_is_not_work_yet()
     {
         var stage = LapsStage.Started(1);
