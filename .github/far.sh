@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 | cut -c1-500 | head -40
+dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L views out/one 1; $L views out/two 2; $L views out/blind 1.5 colours=blind; for s in busy dry drying lmu; do $L overlays out/$s.png scene=$s only=strategy,map,engineer,relative scale=1.5; done; ls -R out | head -40
