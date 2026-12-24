@@ -6,29 +6,13 @@ namespace Wsr.Core.Review;
 /// <summary>The bill in words, for the page, the picture and whoever tells it. It says where the time went and never why.</summary>
 public static class BillWords
 {
-    /// <summary>The one thing to know, then what decided it: "96.4 s behind the winner.", or "Your race ended on lap 46." and how it stood then.</summary>
-    public static string[] Headline(SessionRecord race, RaceBill bill)
-    {
-        var result = $"{Result(race, bill)}.";
-        return EndedEarly(race) is { Length: > 0 } early ? [early, $"At that time: {char.ToLowerInvariant(result[0])}{result[1..]}", Reason(bill)] : [result, Reason(bill)];
-    }
-
-    /// <summary>Empty for a race that was driven to the flag.</summary>
-    public static string EndedEarly(SessionRecord race) => race.End switch
-    {
-        SessionEnd.Disqualified => "You were disqualified.",
-        SessionEnd.Retired => $"Your race ended on lap {race.Laps + 1}.",
-        SessionEnd.Left => $"You left on lap {race.Laps + 1}.",
-        _ => "",
-    };
-
     /// <summary>"133.0 s behind the winner", "You won by 12.4 s".</summary>
-    public static string Result(SessionRecord race, RaceBill bill) => bill.Gap switch
+    public static string Result(RaceBill bill, int myPlace) => bill.Gap switch
     {
-        > 0 => $"{Seconds(bill.Gap)} behind {Other(race, bill)}",
-        < 0 when race is { End: SessionEnd.Finished, ClassPlace: 1 } && bill.Place == 2 => $"You won by {Seconds(bill.Gap)}",
-        < 0 => $"{Seconds(bill.Gap)} ahead of {Other(race, bill)}",
-        _ => $"Level with {Other(race, bill)} at the line",
+        > 0 => $"{Seconds(bill.Gap)} behind {Other(bill)}",
+        < 0 when myPlace == 1 => $"You won by {Seconds(bill.Gap)}",
+        < 0 => $"{Seconds(bill.Gap)} ahead of {Other(bill)}",
+        _ => $"Level with {Other(bill)} at the line",
     };
 
     /// <summary>What decided it, and what worked against that when it was much: "Pace cost the most: 1.6 s on every normal lap. The pit lane gave 6.2 s back."</summary>
@@ -61,20 +45,9 @@ public static class BillWords
         return string.Join(' ', sentences);
     }
 
-    /// <summary>
-    /// "Much of the pace you lost is in turn 5 and after turn 9." How much it was stands in the bill, and one number for it is enough.
-    /// Empty while nobody knows, and when the laps that were compared tell another story than the whole race.
-    /// </summary>
-    public static string OnTheLap(RaceBill bill)
-    {
-        const float level = 0.05f;
-        if (bill.Sections.Count == 0) return "";
-        var (each, pace) = (bill.Sections.Sum(), bill.Lines.FirstOrDefault(line => line.Part == BillPart.Pace).Seconds / bill.Laps);
-        if (MathF.Abs(each) < level && MathF.Abs(pace) < level) return "On a normal lap there was next to nothing between the two of you.";
-        if (each / pace is not (> 0.5f and < 2)) return "";
-        var what = $"pace you {(each > 0 ? "lost" : "won")}";
-        return bill.Places.Count == 0 ? $"The {what} is spread over the whole lap." : $"Much of the {what} is {Format.List([.. bill.Places.Select(Where)])}.";
-    }
+    /// <summary>"Much of it in turn 5 and after turn 9." Empty while nobody knows.</summary>
+    public static string OnTheLap(RaceBill bill) => bill.Sections.Count == 0 ? "" : bill.Places.Count == 0 ? "It is spread over the whole lap."
+        : $"Much of it sits {Format.List([.. bill.Places.Select(Where)])}.";
 
     private static string Where(Race.Place place) => SessionNumbers.WordsFor(place) is not { } words ? $"at {place.Fraction * 100:F0} % of the lap" : place.Kind == Race.PlaceKind.Turn ? $"in {words}" : words;
 
@@ -89,7 +62,7 @@ public static class BillWords
     {
         BillPart.Pace => $"{Side(line, mine: true)} against {Side(line, mine: false)} on a normal lap",
         BillPart.LapToLap => "The small rest of all other laps",
-        BillPart.InAndOutLaps => "What they cost outside the pit lane",
+        BillPart.InAndOutLaps => "What they cost beside the lane",
         BillPart.FirstLap => "From the green flag on, grid included",
         BillPart.NotSeen => $"{line.MyCount} of yours, {line.TheirCount} of theirs",
         _ => $"{Side(line, mine: true)} against {Side(line, mine: false)}",
@@ -120,16 +93,15 @@ public static class BillWords
     }
 
     /// <summary>What is hidden in the lines above, as far as anybody can tell: "In all this, other classes cost you about 31 s, the winner about 19 s."</summary>
-    public static string Estimate(SessionRecord race, RaceBill bill, BillLine line)
+    public static string Estimate(RaceBill bill, BillLine line)
     {
-        return $"In all this, {(line.Part == BillPart.Traffic ? "other classes" : "penalties")} cost you {About(line.Mine)}, {Other(race, bill)} {About(line.Theirs)}.";
+        return $"In all this, {(line.Part == BillPart.Traffic ? "other classes" : "penalties")} cost you {About(line.Mine)}, {Other(bill)} {About(line.Theirs)}.";
 
         static string About(float seconds) => seconds < 0.5f ? "nothing" : $"about {seconds:F0} s";
     }
 
-    /// <summary>"the winner", "P4", or the number when the place is not known. Who left earlier does not know who has won.</summary>
-    private static string Other(SessionRecord race, RaceBill bill) =>
-        bill.Place switch { 1 => race.End == SessionEnd.Finished ? "the winner" : "the leader", > 1 => $"P{bill.Place}", _ => bill.Number.Length > 0 ? $"car {bill.Number}" : "another car" };
+    /// <summary>"the winner", "P4", or the number when the place is not known.</summary>
+    public static string Other(RaceBill bill) => bill.Place switch { 1 => "the winner", > 1 => $"P{bill.Place}", _ => bill.Number.Length > 0 ? $"car {bill.Number}" : "another car" };
 
     /// <summary>Without its sign, because the words around it say who was faster.</summary>
     public static string Seconds(float seconds) => $"{MathF.Abs(seconds):F1} s";
