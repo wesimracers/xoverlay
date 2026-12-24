@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^  Passed|Discover|Starting|xUnit.net" | tail -330; mkdir -p out/p; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/p size=860x560 scale=1.5; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/p size=1180x820,1920x1080
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u | head -40; for t in Core Engineer; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -avE 'Broken pipe|^\s*$|^\s+Passed |\[xUnit.net|Stack Trace|System\.|InvokeStub|Results File' | cut -c1-500 | head -120; done

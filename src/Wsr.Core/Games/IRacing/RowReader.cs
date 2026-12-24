@@ -22,7 +22,7 @@ internal sealed class RowReader
     private const float LineAhead = 0.9999999f;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
     private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
-        Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST");
+        Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST"), Rumble = [.. Wheels.Select(wheel => $"Tire{wheel}_RumblePitch")];
 
     /// <summary>The game tells the names of the compounds only for the player's car. Sports cars have one dry tyre and then the wet one.</summary>
     public static readonly char[] UsualTyres = ['D', 'W'];
@@ -52,6 +52,8 @@ internal sealed class RowReader
     private int _ownLaps;
     private uint _pitFlags, _calmPitFlags;
     private bool _inCar, _absSeen;
+    /// <summary>Whom the game named as the driver of the car when the player last drove it himself.</summary>
+    private long _driver;
 
     private static string[] Each(params string[] parts) => [.. Wheels.SelectMany(wheel => parts.Select(part => wheel + part))];
 
@@ -62,7 +64,7 @@ internal sealed class RowReader
         _incidents.Forget();
         Array.Clear(_places);
         Array.Clear(_entries);
-        (_greenAt, _lineAt, _hardestBrake, _ownLaps, _inCar, _absSeen) = (double.NaN, double.NaN, 0, int.MinValue, false, false);
+        (_greenAt, _lineAt, _hardestBrake, _ownLaps, _inCar, _absSeen, _driver) = (double.NaN, double.NaN, 0, int.MinValue, false, false, -1);
         _info = RaceInfo.Empty;
     }
 
@@ -88,8 +90,13 @@ internal sealed class RowReader
         // What was measured last stays there for a driver who gets out. After the flag that is the only moment to see it.
         Copy(row, Carcass, player.CarcassTemp);
         Copy(row, Tread, player.TyreWear);
-        if (inCar && _inCar) FillCar(frame, row, time);
+        var drives = inCar && _inCar;
         _inCar = inCar;
+        if (drives) FillCar(frame, row, time);
+        // Who gets out in his box still sees the crew work, as long as no teammate sits in the car.
+        var driver = info.Driver(me)?.DriverId ?? 0;
+        if (drives) _driver = driver;
+        if (drives || (!inCar && driver == _driver && row.Yes("PlayerCarInPitStall"))) FillPitStop(frame, row);
         player.Incidents = row.Whole("PlayerCarMyIncidentCount");
         player.TeamIncidents = row.Whole("PlayerCarTeamIncidentCount");
         player.TowSeconds = row.Single("PlayerCarTowTime");
@@ -180,19 +187,17 @@ internal sealed class RowReader
         player.Heading = Around(row.Single("YawNorth"));
         player.CurrentLapTime = LapTime(row, time);
         if (row.Yes("LapDeltaToBestLap_OK")) player.DeltaToBest = row.Single("LapDeltaToBestLap");
-        player.FuelLitres = row.Single("FuelLevel");
-        player.FuelFraction = row.Single("FuelLevelPct");
         player.FuelUseKgPerHour = row.Single("FuelUsePerHour");
         player.BatteryFraction = row.Single("EnergyERSBatteryPct");
         player.WaterTemp = row.Single("WaterTemp");
         player.OilTemp = row.Single("OilTemp");
+        // The game names the ground for one point of the car: in a recorded race that found a third of the kerbs. Where a tyre rumbles it is on one.
         var ground = GroundOf(row.Whole("PlayerTrackSurfaceMaterial"));
-        Array.Fill(player.Ground, ground);
+        for (var wheel = 0; wheel < PlayerSample.Wheels; wheel++) player.Ground[wheel] = row.Single(Rumble[wheel]) > 0 ? GroundKind.Kerb : ground;
         foreach (var (name, control) in _controls)
             if (row.Single(name) is > -100_000 and < 100_000 and var value) player.Controls[(int)control] = value;
         FillWarnings(frame, row);
         FillTyres(player, row);
-        FillPitStop(frame, row);
     }
 
     /// <summary>For one or two seconds after the line the game goes on counting the lap before. So long we count ourselves.</summary>
@@ -215,7 +220,7 @@ internal sealed class RowReader
         player.RepairNeeded = (warnings & 0x80) != 0 || (row.Bits("SessionFlags") & 0x100000) != 0;
         player.OptionalRepairNeeded = (warnings & 0x100) != 0;
         player.Trouble = One(0x1, CarTrouble.WaterHot) | One(0x2, CarTrouble.FuelPressure) | One(0x4, CarTrouble.OilPressure) | One(0x8, CarTrouble.Stalled) | One(0x40, CarTrouble.OilHot);
-        frame.Known |= KnownFacts.RepairNeeded | KnownFacts.PitRequest;
+        frame.Known |= KnownFacts.RepairNeeded;
         player.AbsActive = row.Yes("BrakeABSactive");
         _absSeen |= player.AbsActive;
         // The game has this value for every car, also for those without ABS.
@@ -251,9 +256,13 @@ internal sealed class RowReader
         for (var i = 0; i < names.Length; i++) to[i] = row.Single(names[i]);
     }
 
+    /// <summary>The tank, what the crew shall do and what it does.</summary>
     private void FillPitStop(Frame frame, in Row row)
     {
         var player = frame.Player;
+        frame.Known |= KnownFacts.PitRequest;
+        player.FuelLitres = row.Single("FuelLevel");
+        player.FuelFraction = row.Single("FuelLevelPct");
         player.InPitStall = row.Yes("PlayerCarInPitStall");
         player.PitServiceActive = row.Yes("PitstopActive");
         player.StallStatus = row.Whole("PlayerCarPitSvStatus", 0) switch
