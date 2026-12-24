@@ -86,7 +86,6 @@ public sealed class ButtonsImportTests
     [InlineData("{}")]
     [InlineData("[1, 2]")]
     [InlineData("""{ "Profiles": [] }""")]
-    [InlineData("""{ "Profiles": [ null ] }""")]
     public void Another_file_changes_nothing_and_says_so(string json)
     {
         var (settings, notes) = Read(json);

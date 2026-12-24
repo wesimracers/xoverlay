@@ -78,10 +78,7 @@ internal sealed class SessionNotes
     private void Begin(RaceState race)
     {
         (_epoch, _me, _started, _incidents, SessionIndex, _end) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left);
-        (_began, _last, _nextLook, _driven) = (race.Now, race.Now, 0, 0);
-        // An entry is named after its second: a session that begins in the same one as the last would take its place.
-        var now = DateTimeOffset.Now;
-        _at = (now - _at).Duration() < TimeSpan.FromSeconds(1) ? _at.AddSeconds(1) : now;
+        (_began, _last, _nextLook, _at, _driven) = (race.Now, race.Now, 0, DateTimeOffset.Now, 0);
         _rain = _kept = _wanted = false;
         Id = $"{_at:yyMMdd-HHmmss}";
         _temperature = (float.NaN, float.NaN, float.NaN);

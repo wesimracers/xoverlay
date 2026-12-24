@@ -1,0 +1,264 @@
+using Wsr.Core.Race;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>The talk button, the microphone, and the line to the service that listens.</summary>
+public sealed partial class Radio
+{
+    // In seconds.
+    /// <summary>A shorter press is no question.</summary>
+    private const double Touch = 0.25;
+    /// <summary>The last syllable is often said while the finger is on its way up. Who presses again within this time goes on with his question.</summary>
+    private const double Tail = 0.25;
+    /// <summary>A button that is stuck.</summary>
+    private const double LongestPress = 60;
+    /// <summary>A little longer than the services are patient themselves.</summary>
+    private const double LongestWaitForWords = 16;
+    private const int MostNames = 40, NoteRate = 16_000;
+
+    private Press? _press;
+    private Question? _question;
+    private Link? _link;
+    private Task _closing = Task.CompletedTask;
+
+    private sealed class Press(double since)
+    {
+        private readonly TaskCompletionSource _over = new();
+
+        public double Since => since;
+        public IDisposable? Recording { get; set; }
+        /// <summary>What was said before there was a line, or into his own note.</summary>
+        public List<byte[]> Early { get; } = [];
+        public bool IsNote { get; init; }
+        public Link? Line { get; set; }
+        public bool IsHeard { get; set; }
+        public bool IsUp { get; set; }
+        /// <summary>Goes up with every move of the button.</summary>
+        public int Moves { get; set; }
+        public Task Over => _over.Task;
+        public void End() => _over.TrySetResult();
+    }
+
+    private sealed class Question(Link line)
+    {
+        public Link Line => line;
+        /// <summary>The service's name for it. Empty until it was understood.</summary>
+        public string Id { get; init; } = "";
+        public string Text { get; init; } = "";
+        public CancellationTokenSource Stop { get; } = new();
+        /// <summary>What a brain says to it.</summary>
+        public Speech? Speech { get; set; }
+    }
+
+    /// <summary>The talk button goes down. Whatever he is saying ends at once.</summary>
+    public void Down() => Post(() =>
+    {
+        if (_press is { } again)
+        {
+            // A second button, or the finger has slipped off for a moment.
+            (again.IsUp, again.Moves) = (false, again.Moves + 1);
+            return;
+        }
+        Interrupt();
+        GiveUp();
+        _promised = null;
+        var press = _press = new Press(Now) { IsNote = IsForHimself() };
+        Settle();
+        if (press.IsNote || _setup.Line is not null)
+        {
+            press.Recording = _microphone.Record(_setup.Settings.Microphone, press.IsNote ? NoteRate : _setup.Line!.Traits.SampleRateIn, sound =>
+            {
+                var copy = sound.ToArray();
+                Post(() => Heard(press, copy));
+            });
+        }
+        Go(() => ListenAsync(press));
+    });
+
+    public void Up() => Post(() =>
+    {
+        if (_press is { IsUp: false } press) LetGo(press);
+    });
+
+    private async Task ListenAsync(Press press)
+    {
+        if (press.IsNote)
+        {
+            await Wait(VoiceNotes.LongestSeconds);
+            if (_press == press && !press.IsUp) LetGo(press);
+            return;
+        }
+        var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
+        await Wait(Touch);
+        // Until now it could have been a touch only. A line is not opened for that.
+        if (_press != press || _setup.Line is not { } voice) return;
+        var line = press.Line = _link is { IsClosed: false } open ? open : OpenLine(voice, words.IsCompletedSuccessfully ? words.Result : []);
+        Go(() => _thinker.WarmUpAsync(_story, _gone.Token));
+        line.Do(session => session.BeginListenAsync(TimeSpan.Zero, default));
+        foreach (var sound in press.Early) Send(line, sound);
+        press.Early.Clear();
+        await Wait(LongestPress);
+        if (_press == press && !press.IsUp) LetGo(press);
+    }
+
+    private void Heard(Press press, byte[] sound)
+    {
+        if (_press != press) return;
+        // The knock says: now I hear you. Some microphones take half a second to wake up.
+        if (!press.IsHeard) _speaker.Click(down: true);
+        press.IsHeard = true;
+        if (press.Line is { } line) Send(line, sound);
+        else press.Early.Add(sound);
+    }
+
+    private static void Send(Link line, byte[] sound) => line.Do(session =>
+    {
+        session.Send(sound);
+        return default;
+    });
+
+    private void LetGo(Press press)
+    {
+        (press.IsUp, press.Moves) = (true, press.Moves + 1);
+        if (Now - press.Since < Touch)
+        {
+            End(press);
+            Tapped?.Invoke();
+            return;
+        }
+        if (press.IsHeard) _speaker.Click(down: false);
+        Go(async () =>
+        {
+            var moves = press.Moves;
+            await Wait(Tail);
+            if (_press != press || press.Moves != moves) return;
+            if (press.Line is { } line) line.Do(session => session.EndListenAsync(answer: true, default));
+            End(press);
+            if (press.IsNote)
+            {
+                Noted?.Invoke(press.Early.SelectMany(sound => sound).ToArray(), NoteRate);
+                return;
+            }
+            if (press.Line is null)
+            {
+                await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
+                return;
+            }
+            var question = _question = new Question(press.Line);
+            Settle();
+            // The line may have broken for good while he was talking.
+            if (!press.Line.IsClosed) await Wait(LongestWaitForWords);
+            if (_question == question) NotHeard(question, (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
+        });
+    }
+
+    private void End(Press press)
+    {
+        _press = null;
+        press.Recording?.Dispose();
+        press.End();
+        Settle();
+    }
+
+    /// <summary>The driver goes on to something else: his last question needs no answer any more.</summary>
+    private void GiveUp()
+    {
+        if (_question is not { } question) return;
+        _question = null;
+        question.Stop.Cancel();
+        if (question.Speech is { Begun: false } waiting) waiting.End();
+    }
+
+    // ---- the line ----
+
+    private Link OpenLine(ILiveVoice voice, IReadOnlyList<string> names)
+    {
+        var settings = _setup.Settings;
+        var line = _link = new Link(voice, new LiveVoiceRequest(_setup.Parts.Voice.Model, _setup.Parts.VoiceName, settings.Language, Rules.OfTheVoice(settings.Character), _story.ForVoice(), [.. names, .. Hearing.RacingWords(_language)]));
+        Go(async () =>
+        {
+            var why = await line.Open(news => Happened(line, news));
+            if (_link == line) _link = null;
+            if (why is not null) Lost(line, why);
+        });
+        return line;
+    }
+
+    private void CloseLine()
+    {
+        if (_link is not { } line) return;
+        _link = null;
+        line.Close();
+        _closing = line.Ended;
+    }
+
+    /// <summary>What a recogniser would not expect. On the race thread.</summary>
+    private IReadOnlyList<string> Names(RaceState race)
+    {
+        var words = new List<string>();
+        foreach (var corner in race.Track.Corners) if (corner.Name.Length > 0) words.Add(corner.Name);
+        foreach (var driver in race.Info.Drivers)
+        {
+            if (driver is not { IsPaceCar: false, IsSpectator: false }) continue;
+            if (driver.ClassName.Length > 0 && !words.Contains(driver.ClassName)) words.Add(driver.ClassName);
+            if (_setup.Rules.Names && words.Count < MostNames && race.SameClass(driver.CarIndex, race.Me)) words.Add(driver.Name);
+        }
+        return words;
+    }
+
+    private void Happened(Link line, LiveVoiceEvent news)
+    {
+        var question = _question?.Line == line ? _question : null;
+        switch (news)
+        {
+            case LiveHeard heard when _press is not null || question is { Id.Length: 0 }: Show(heard.Text, Driver); break;
+            case LiveHeard heard when question is { Speech: null or { Sentences.Count: 0 } } && heard.Text.Length > question.Text.Length + 2:
+                // He has said more than was understood at first, and nothing was answered yet.
+                GiveUp();
+                Answer(new Question(line) { Id = question.Id, Text = heard.Text });
+                break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line) { Id = asked.Id, Text = asked.Text }); break;
+            case LiveSaid said when line.Speech is { } speech:
+                speech.Said(said.Delta);
+                speech.Words(said.Delta);
+                line.Fed = Now;
+                break;
+            case LiveSound sound when line.Speech is { } speech:
+                speech.Sound(sound.Pcm.Span, line.Voice.Traits.SampleRateOut);
+                line.Fed = Now;
+                break;
+            case LiveSilent when line.Speech is { } speech: HasSaid(line, speech); break;
+            case LiveFailed failed when line.Speech is { Owed: > 0 } speech: ByOthers(speech, failed.Error); break;
+            case LiveFailed failed when question is { Id.Length: 0 }: NotHeard(question, failed.Error); break;
+            case LiveEndsSoon: line.EndsSoon = true; break;
+        }
+    }
+
+    /// <summary>The line is gone for good, with whatever was on its way.</summary>
+    private void Lost(Link line, AiError why)
+    {
+        _lineLostAt = Now;
+        if (_question is { Id.Length: 0 } question && question.Line == line) NotHeard(question, why);
+        else if (_onAir is { Owed: > 0 } speech && speech.Line == line) ByOthers(speech, why);
+    }
+
+    private void Answer(Question question)
+    {
+        _question = question;
+        Go(() => AnswerAsync(question));
+    }
+
+    private void NotHeard(Question question, AiError why)
+    {
+        if (_question != question) return;
+        _question = null;
+        // A dead microphone explains all the rest.
+        var isSilent = why.Code == "nothing_heard";
+        if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
+        else if (isSilent) Go(() => FixedAsync("radio.say-again"));
+        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" => "radio.no-hearing", _ => "radio.offline" }, why.Message));
+        Settle();
+    }
+}
