@@ -136,6 +136,9 @@ public sealed class TablesFuelTests
         var picture = Draw(Tank(11.4f, 24, known: 0));
         Assert.Equal("~ 11.4 24.0 24 L 2.91 ~ 2.87", picture.Lines[1]);
         Assert.Equal("STOP BY ~ L28", picture.Lines[^1]);
+        // After every stop on other tyres it is one again: the number must not become smaller for that.
+        picture = Draw(Tank(38.8f, 60, known: 0));
+        Assert.Equal(picture.Style.Hero, picture.Find("38.8").Font);
     }
 
     [Fact]

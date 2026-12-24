@@ -31,7 +31,7 @@ public sealed class FuelOverlay : Overlay
         Columns =
         [
             new("resource", "", "Fuel or energy (an arrow: this one ends first)", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
-            new("left", "LAPS LEFT", "Laps you can still drive", 6.4f),
+            new("left", "LAPS LEFT", "Laps you can still drive", 7.8f),
             new("to-go", "TO GO", "Laps to the finish", 5.6f),
             new("add", "ADD", "What to add at the next stop", 6),
             new("last", "LAST", "Used on the last lap", 5.2f),
