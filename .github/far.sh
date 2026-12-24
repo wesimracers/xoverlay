@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-EVENINGS=4701-5400 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter FullyQualifiedName~DayOneFuzz 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | cut -c1-1500 | tail -90
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --logger 'console;verbosity=normal' -p:RunAnalyzers=false --filter 'FullyQualifiedName~TalkRadio' 2>&1 | grep -vE '^\s*$|^  Passed '

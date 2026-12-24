@@ -300,10 +300,13 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
 
         await _talk.BeginListenAsync(TimeSpan.FromSeconds(0.8), default);
         await Pass(Step, talking: true);
-        Assert.Contains("listen", Assert.Single(_line.Appended("instructions")).GetProperty("content").GetString());
-        // The model needs a moment until it stops, and that moment may reach far into the next question.
-        await _line.Says(" thirty, then on");
-        await Speaks(0.6, talking: true);
+        // What it has not said yet could still come in the middle of the next answer. So the next question goes over a new line.
+        var old = _line;
+        await Connect(talking: true);
+        Assert.True(old.Left);
+        await old.Says(" thirty, then on");
+        await old.Plays(Tone(0.6));
+        await Pass(0.6, talking: true);
         await _line.Hears("no, my fuel");
         await _talk.EndListenAsync(true, default);
         await Speaks(1);
@@ -383,10 +386,12 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.SayAsync("We stop on lap thirty and then once more.", id, default);
         await Speaks(0.5);
         await _talk.StopSpeakingAsync(TimeSpan.FromSeconds(0.3), default);
-        await Speaks(0.5);
+        await _line.Plays(Tone(0.5));
         Assert.DoesNotContain(await Delivered(), happened => happened is LiveSilent or LiveFailed);
-        await Speaks(0.8, loudness: 0);
+        Assert.True(_line.Left);
         await _talk.SayAsync("Stop on lap thirty.", id, default);
+        _clock.Advance(Step);
+        await Connect();
         await Speaks(0.5, loudness: 5000);
         Assert.Equal(5000, BinaryPrimitives.ReadInt16LittleEndian((await Next<LiveSound>()).Pcm.Span));
     }
