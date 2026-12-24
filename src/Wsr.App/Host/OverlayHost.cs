@@ -272,9 +272,7 @@ internal sealed class OverlayHost : IDisposable
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
-            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 && !ClicksGoThrough(look) ? Glass.Bitmap : Glass.Layered, ClicksGoThrough(look), look.PassiveWindows);
-
-        private bool ClicksGoThrough(LookSettings look) => look.ClickThrough && !Overlay.WantsClicks(Style);
+            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
         public void EnsureWindow(OverlayHost host, LookSettings look)
         {
