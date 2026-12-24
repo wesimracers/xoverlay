@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Engineer.Words;
@@ -20,21 +19,24 @@ internal sealed partial class Blocks
 
     // ---- which car ----
 
-    /// <summary>The cars somebody can mean by these words. Several when a number is used in more than one class, and -1 when he means a place where nobody is.</summary>
+    /// <summary>The cars somebody can mean by these words. Several when a number is used in more than one class.</summary>
     private List<int> Find(string asked)
     {
         var words = Token.Fold(asked).Replace('#', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word is not ("car" or "the" or "number" or "my" or "in" or "class")).ToArray();
         var text = string.Join(' ', words);
-        const int noWord = -2;
         var special = text switch
         {
-            "me" or "mine" or "own" => race.Me, "ahead" or "in front" or "front" => Next(-1), "behind" => Next(1), "leader" => Leader, _ => noWord,
+            "me" or "mine" or "own" => race.Me,
+            "ahead" or "in front" or "front" => HasMe ? NextInClass(race.Me, -1) : -1,
+            "behind" => HasMe ? NextInClass(race.Me, 1) : -1,
+            "leader" => Leader,
+            _ => -2,
         };
-        if (special != noWord) return [special];
+        if (special != -2) return special < 0 ? [] : [special];
         if (AtPlace(words) is { } placed) return placed;
         var found = Cars().Where(car => NumberOf(car) == text).ToList();
         if (found.Count == 0) found = [.. Cars().Where(car => NumberOf(car).TrimStart('0') is { Length: > 0 } bare && bare == text.TrimStart('0'))];
-        if (found.Count == 0 && TableOf(text) is { Count: > 0 } table) return [_order.In(table)[0]];
+        if (found.Count == 0 && TableOf(text) is { Count: > 0 } table) return [table.Rows[0].Car];
         if (found.Count > 0 || text.Length < 3) return found;
         return [.. Cars().Where(car => race.Info.Driver(car) is { } driver && (Holds(driver.Name) || Holds(driver.TeamName)))];
 
@@ -52,7 +54,10 @@ internal sealed partial class Blocks
             if (!int.TryParse(isWhole ? words[i].AsSpan(1) : words[i + 1], out var place)) continue;
             var rest = string.Join(' ', words.Where((_, at) => at != i && (isWhole || at != i + 1)));
             var table = rest.Length == 0 ? race.Standings.Mine : TableOf(rest);
-            return table is null ? [] : [.. _order.In(table).Where(car => _order.PlaceOf(car) == place)];
+            if (table is null) return [];
+            foreach (ref readonly var row in table.Rows)
+                if (row.ClassPosition == place) return [row.Car];
+            return [];
         }
         return null;
     }
@@ -84,7 +89,7 @@ internal sealed partial class Blocks
     private int One(string asked)
     {
         if (!Several(asked, out var cars) || cars.Count == 1) return cars.Count == 1 ? cars[0] : -1;
-        var places = cars.Take(MostCars).Select(car => $"{race.Info.Driver(car)!.ClassName} P{_order.PlaceOf(car)}");
+        var places = cars.Take(MostCars).Select(car => $"{race.Info.Driver(car)!.ClassName} P{(race.Standings.TryRow(car, out var row) ? row.ClassPosition : 0)}");
         Problem("which_car", "There are several cars like this. Ask the driver which one, or name them all.", string.Join(", ", places));
         return -1;
     }
@@ -92,15 +97,10 @@ internal sealed partial class Blocks
     private bool Several(string asked, out List<int> cars)
     {
         cars = Find(asked);
-        if (cars is [-1])
-        {
-            Problem("nobody_there", "Nobody is there in his class: he is the first or the last of it, or the game has not said the order yet.");
-            return false;
-        }
         if (cars.Count > 0) return true;
         const int shown = 12;
-        var known = race.Standings.Mine is { Count: > 0 } mine ? "cars of his class from the leader on: " + string.Join(", ", _order.In(mine).Take(shown).Select(NumberOf)) : "";
-        Problem("unknown_car", "There is no such car in this session. Say so and do not guess which one is meant.", known);
+        var known = race.Standings.Mine is { } mine ? string.Join(", ", mine.Rows[..Math.Min(shown, mine.Count)].ToArray().Select(row => NumberOf(row.Car))) : "";
+        Problem("unknown_car", "There is no such car in this session. Say so and do not guess which one is meant.", known.Length > 0 ? "cars of his class from the leader on: " + known : "");
         return false;
     }
 
@@ -143,8 +143,7 @@ internal sealed partial class Blocks
         Stint(car);
         Number("last_stop_lap", race.Pits[car].LastStopLap, FactKind.LapNumber);
         Word("tyre", TyreWord(race.Tyres.Mark(car)));
-        // Nobody tells whether a rival has changed his tyres: how long he stood does.
-        if (race.Session.IsRace && race.Tyres.LapsOf(car) is > 0 and var used) Number("tyre_used", used, FactKind.Laps, Trust.Estimated);
+        if (race.Session.IsRace) Number("tyre_used", race.Tyres.LapsOf(car), FactKind.Laps);
         Word("pits", PitsOf(car));
         Word("status", StatusOf(car));
         // LMU counts contacts. iRacing keeps the points of others to itself, so none that we have seen does not mean none.
@@ -155,26 +154,27 @@ internal sealed partial class Blocks
         if (HasMe && race.SameClass(car, race.Me)) Plans(car);
     }
 
-    /// <returns>His place in his class, 0 when nobody knows.</returns>
-    private int Place(int car)
+    private void Place(int car)
     {
-        if (race.Session.Kind == SessionKind.Testing || _order.PlaceOf(car) is not (> 0 and var place)) return 0;
-        Sheet.Add("place", place, FactKind.Place);
-        if (race.Standings.Classes.Length > 1 && _order.PlaceInAll(car) is > 0 and var inAll) Sheet.Add("place_all", inAll, FactKind.Place);
-        return place;
+        if (!race.Standings.TryRow(car, out var row) || race.Session.Kind == SessionKind.Testing) return;
+        Sheet.Add("place", row.ClassPosition, FactKind.Place);
+        if (race.Standings.Classes.Length > 1 && row.Position > 0) Sheet.Add("place_all", row.Position, FactKind.Place);
     }
 
     /// <summary>For a car of the driver's class the gap in the race and what becomes of it, for any other one only where it is on the road.</summary>
     private void Distance(int car)
     {
         if (!HasMe || car == race.Me) return;
-        if (race.SameClass(car, race.Me) && _order.PlaceOf(car) is > 0 and var his && _order.PlaceOf(race.Me) is > 0 and var mine)
+        if (race.SameClass(car, race.Me) && race.Standings.TryRow(car, out var his) && race.Standings.TryRow(race.Me, out var mine))
         {
-            Sheet.Word("side", his < mine ? "ahead" : "behind");
-            ToMe(car, withTrend: true);
+            Sheet.Word("side", his.ClassPosition < mine.ClassPosition ? "ahead" : "behind");
+            Gap(car);
+            Trend(car);
+            Faster(car);
+            Catch(car);
             return;
         }
-        if (!race.Relative.TryRow(car, out var road) || float.IsNaN(road.Interval)) return;
+        if (!TryRoad(car, out var road) || float.IsNaN(road.Interval)) return;
         Sheet.Word("side", road.Interval > 0 ? "ahead" : "behind");
         Sheet.Add("gap", MathF.Abs(road.Interval), FactKind.Seconds, 1, road.Trust);
         Sheet.Word("gap_is", "on the road only, not for position");
@@ -190,7 +190,7 @@ internal sealed partial class Blocks
         {
             var next = 1;
             foreach (var each in race.Standings.Classes)
-                if (each.Count > 0 && next <= count) Row(_order.In(each)[0], next++, _order.In(each)[0]);
+                if (each.Count > 0 && next <= count) Row(each.Rows[0].Car, next++);
             if (next == 1) Problem("no_data_yet", "The game has not sent any standings yet.");
             return;
         }
@@ -204,26 +204,28 @@ internal sealed partial class Blocks
         }
         Sheet.Block("field").Outside("class", table.Name, 24).Add("cars", table.Count, FactKind.Count);
         if (table.StrengthOfField > 0) Sheet.Setting("strength_of_field", table.StrengthOfField.ToString());
-        var cars = _order.In(table);
-        var at = from > 0 ? from - 1 : Array.IndexOf(cars, race.Me) - (count / 2);
-        at = Math.Clamp(at, 0, Math.Max(0, cars.Length - count));
-        for (var i = 0; i < count && at + i < cars.Length; i++) Row(cars[at + i], i + 1, cars[0]);
+        var at = 0;
+        if (from > 0) while (at < table.Count && table.Rows[at].ClassPosition < from) at++;
+        else if (HasMe)
+        {
+            for (var i = 0; i < table.Count; i++) if (table.Rows[i].Car == race.Me) at = i - (count / 2);
+        }
+        at = Math.Clamp(at, 0, Math.Max(0, table.Count - count));
+        for (var i = 0; i < count && at + i < table.Count; i++) Row(table.Rows[at + i].Car, i + 1);
     }
 
-    /// <param name="first">The leader of the class.</param>
-    private void Row(int car, int number, int first)
+    private void Row(int car, int number)
     {
         Sheet.Block($"field_{number}");
         if (car == race.Me) Sheet.Word("is", "me");
         Identity(car, withClass: true);
-        var place = _order.PlaceOf(car);
-        if (place > 0) Sheet.Add("place", place, FactKind.Place);
-        if (car != race.Me && race.SameClass(car, race.Me) && _order.PlaceOf(race.Me) is > 0 and var mine)
+        if (race.Standings.TryRow(car, out var row)) Sheet.Add("place", row.ClassPosition, FactKind.Place);
+        if (car != race.Me && HasMe && race.SameClass(car, race.Me) && race.Standings.TryRow(race.Me, out var mine))
         {
-            Sheet.Word("side", place < mine ? "ahead" : "behind");
-            ToMe(car, withTrend: false);
+            Sheet.Word("side", row.ClassPosition < mine.ClassPosition ? "ahead" : "behind");
+            Gap(car);
         }
-        else if (InRace && car != first) Gap(first, car, withTrend: false, of: "to_first_");
+        else if (!race.SameClass(car, race.Me) && InRace) Put("to_leader", row.GapToLeader, FactKind.Seconds, 1);
         Put("last_lap_time", race.Laps[car].Last, FactKind.LapTime);
         Stint(car);
         Word("tyre", TyreWord(race.Tyres.Mark(car)));
@@ -247,7 +249,7 @@ internal sealed partial class Blocks
         var pace = race.Pace[car];
         Number("clean_laps_counted", pace.CleanLaps, FactKind.Count);
         Put("clean_average_lap_time", race.Laps[car].AverageOf(5), FactKind.LapTime);
-        Put("best_lap_time", TableParts.BestLap(race, car), FactKind.LapTime);
+        Put("best_lap_time", race.Laps[car].Best, FactKind.LapTime);
         Put("spread", pace.Noise, FactKind.Seconds, 1);
         for (var i = 0; i < Math.Min(laps.Length, Math.Clamp(count, 1, 12)); i++)
         {
@@ -289,9 +291,7 @@ internal sealed partial class Blocks
             Put(name + "in_pit_lane", stop.LaneSeconds, FactKind.Seconds, 1);
             if (stop.DriveThrough) Sheet.Word(name + "was", "a drive-through");
             else Put(name + "standing", stop.StandSeconds, FactKind.Seconds, 1);
-            // How long a rival stood is all we know about his tyres, unless they are of another kind.
-            var isSure = car == race.Me || TyreMark.KindOf(stop.TyreBefore) != TyreMark.KindOf(stop.TyreAfter);
-            if (!stop.DriveThrough) Sheet.Word(name + "tyres", stop.NewTyres ? (isSure ? "new " : "probably new ") + (TyreWord(stop.TyreAfter) ?? "ones") : "same tyres");
+            if (!stop.DriveThrough) Sheet.Word(name + "tyres", stop.NewTyres ? "new " + (TyreWord(stop.TyreAfter) ?? "ones") : "same tyres");
             Yes(name + "under_yellow", stop.Neutralised);
             if (car != race.Me) continue;
             if (stop.FuelAdded > 0) Put(name + "fuel_added", stop.FuelAdded, FactKind.Litres);
@@ -311,12 +311,12 @@ internal sealed partial class Blocks
             Problem(a == b ? "same_car" : "other_class", a == b ? "Both are the same car." : "These cars are in different classes and do not race each other. Compare cars of one class, or ask for each car alone.");
             return;
         }
-        if (!race.Session.IsRace || _order.PlaceOf(a) is not (> 0 and var one) || _order.PlaceOf(b) is not (> 0 and var other))
+        if (!race.Standings.TryRow(a, out var one) || !race.Standings.TryRow(b, out var other) || !race.Session.IsRace)
         {
             Problem("not_in_a_race", "Gaps between cars exist only in a race. Compare their laps instead.");
             return;
         }
-        var (front, back) = one < other ? (a, b) : (b, a);
+        var (front, back) = one.ClassPosition < other.ClassPosition ? (a, b) : (b, a);
         if (front == race.Me || back == race.Me) Rival(front == race.Me ? back : front, front, back, horizon);
         else Pair(front, back, horizon);
     }
@@ -357,27 +357,6 @@ internal sealed partial class Blocks
             Put($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
     }
 
-    /// <summary>
-    /// The race in two numbers: the time to the winner of the class (or to the second, for the winner), and where most of it was lost.
-    /// Nothing when too many laps are missing to say so, or when it was lost where a driver can do nothing about it.
-    /// </summary>
-    private void BillAfterTheFlag(int car)
-    {
-        const float much = 0.25f, worthIt = 1;
-        Sheet.Block("bill");
-        if (!HasMe || race.Info.Driver(race.Me) is not { } me || race.Info.Driver(car) is null) return;
-        if (RaceBill.Between(BillCar.Of(race, race.Me), BillCar.Of(race, car), race.Session.GreenAt, RaceBills.RoadBesideTheLane(race, me.ClassId)) is not { } bill || !(MathF.Abs(bill.Gap) >= worthIt)) return;
-        if (bill.Gap < 0)
-        {
-            if (race.Frame.PlayerCar.ClassPosition == 1) Put("won_by", -bill.Gap, FactKind.Seconds, 0);
-            return;
-        }
-        var (unseen, most) = (bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen), bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds));
-        if (Math.Max(unseen.MyCount, unseen.TheirCount) > bill.Laps * much || !(most.Seconds >= worthIt) || most.Part is BillPart.LapToLap or BillPart.Yellow or BillPart.NotSeen) return;
-        Put("behind", bill.Gap, FactKind.Seconds, 0);
-        Put($"lost_{WordFor(most.Part)}", most.Seconds, FactKind.Seconds, 0);
-    }
-
     private static string WordFor(BillPart part) => part switch
     {
         BillPart.Pace => "by_pace", BillPart.SlowLaps => "by_slow_laps", BillPart.LapToLap => "on_the_other_laps", BillPart.PitLane => "in_pit_lane", BillPart.InAndOutLaps => "on_in_and_out_laps",
@@ -392,11 +371,18 @@ internal sealed partial class Blocks
         if (race.Info.Driver(front) is { } first) Sheet.Name("front_name", first.Name);
         Sheet.Outside("back_car", NumberOf(back), 6);
         if (race.Info.Driver(back) is { } second) Sheet.Name("back_name", second.Name);
-        Gap(front, back, withTrend: true, of: "back_");
-        if (Quicker(back, front) is var quicker && MathF.Abs(quicker) > 0)
+        var (seconds, laps, trust) = Between(front, back);
+        if (laps > 0) Sheet.Add("back_apart", laps, FactKind.Laps);
+        else Put("back_gap", seconds, FactKind.Seconds, 1, trust);
+        var change = GapHistory.PerLap(race, front, back);
+        var rounded = MathF.Round(MathF.Abs(change), 1);
+        if (!float.IsNaN(change)) Sheet.Word("back_gap_trend", rounded == 0 ? "steady" : change < 0 ? "closing" : "growing");
+        if (rounded > 0) Sheet.Add("back_gap_change", rounded, FactKind.SecondsPerLap, 1);
+        var faster = race.Pace[front].Now - race.Pace[back].Now;
+        if (MathF.Abs(faster) >= 0.05f)
         {
-            Sheet.Word(quicker > 0 ? "back_faster" : "front_faster", "him");
-            Sheet.Add(quicker > 0 ? "back_faster_by" : "front_faster_by", MathF.Abs(quicker), FactKind.SecondsPerLap, 1);
+            Sheet.Word(faster > 0 ? "back_faster" : "front_faster", "him");
+            Sheet.Add(faster > 0 ? "back_faster_by" : "front_faster_by", MathF.Abs(faster), FactKind.SecondsPerLap, 1);
         }
         History(front, back);
         Forecast(front, back, horizon, inFront: "the one behind now");

@@ -107,23 +107,21 @@ internal sealed partial class Blocks
     /// Everything is read from the race before the first wait; afterwards the race thread goes on without us, and only the
     /// strategist's answer is added.
     /// </summary>
-    public async Task PlanAsync(int stopIn, string tyres, int fuel, CancellationToken stop)
+    public async Task<FactSheet> PlanAsync(int stopIn, string tyres, int fuel, CancellationToken stop)
     {
-        if (HasMe) Agreed();
-        if (!IsOn)
+        if (!InRace || !HasMe || race.Finish.Finished)
         {
-            // Before the race there is nothing to compare yet, but the plans for it are there.
-            if (Sheet.Facts.Count == 0) Problem("not_in_a_race", "There is no plan now. One for the next race is made as soon as he has driven some clean laps here.");
-            return;
+            Problem("not_in_a_race", "Plans exist only while a race is running.");
+            return Sheet;
         }
-        var (lap, rest) = (Mine.Lap, 1 - Mine.LapFraction);
-        // A stop at the end of the last lap is none.
-        if (stopIn >= 0 && MathF.Round(race.Finish.LapsToGo - rest) is var after && stopIn >= after)
+        var toGo = race.Finish.LapsToGo;
+        if (stopIn >= 0 && stopIn > toGo)
         {
-            Problem("after_the_finish", "The race is over before that.", after >= 1 ? $"stop_in_laps from 0 to {after - 1:0}" : "");
-            return;
+            Problem("after_the_finish", "The race is over before that lap.", $"a stop within {MathF.Floor(toGo):0} laps");
+            return Sheet;
         }
         stopIn = Math.Max(-1, stopIn);
+        var lap = Mine.Lap;
         var isEnergy = race.Energy.Limiting;
         var amount = fuel < 0 ? (float?)null : fuel;
         var question = new PlanQuestion(stopIn, isEnergy ? null : amount, isEnergy ? amount : null, Token.Fold(tyres) switch { "dry" => TyreKind.Dry, "wet" => TyreKind.Wet, "keep" => TyreKind.Unknown, _ => null });
@@ -131,12 +129,14 @@ internal sealed partial class Blocks
         if (stopIn < 0) Sheet.Word("asked", "no more stop");
         else Sheet.Add("asked_stop_on_lap", lap + stopIn, FactKind.LapNumber);
         var reach = isEnergy ? race.Energy.LapsLeft : race.Fuel.LapsLeft;
-        if (stopIn + rest > reach) Sheet.Word("possible", "no, the tank is empty before that").Add("tank_lasts", reach, FactKind.Laps, 1);
+        if (stopIn > reach) Sheet.Word("possible", "no, the tank is empty before that").Add("tank_lasts", reach, FactKind.Laps, 1);
         else if (stopIn >= 0 && stopIn < race.Strategy.Rejoin.Count) Rejoin("then", race.Strategy.Rejoin[stopIn]);
+        var answer = race.Strategy.TryAsync(question, stop);
+        Agreed();
         // The strategist's best plan stands in the picture as "stop".
         try
         {
-            if (await race.Strategy.TryAsync(question, stop).WaitAsync(Patience, stop).ConfigureAwait(false) is { } option) Result(option, lap);
+            if (await answer.WaitAsync(Patience, stop).ConfigureAwait(false) is { } option) Result(option, lap);
             else Sheet.Block("plan_result").Word("not_known", "the strategist has too few laps to compare plans");
         }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException)
@@ -148,6 +148,7 @@ internal sealed partial class Blocks
             Log.Error("plan", error);
             Sheet.Block("plan_result").Word("not_known", "the strategist could not work it out");
         }
+        return Sheet;
     }
 
     /// <summary>Only what the strategist gave us: the race has moved on.</summary>
@@ -160,7 +161,6 @@ internal sealed partial class Blocks
             Sheet.Add($"stop_{i + 1}_on_lap", Math.Max(stop.Lap, lap), FactKind.LapNumber, 0, Trust.Estimated);
             Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
             if (stop.Fuel > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
-            if (stop.Energy > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Energy), FactKind.Percent, 0, Trust.Estimated);
         }
         Sheet.Word("compared_with", "the best plan");
         if (option.Cost > 0.5f) Put("costs", option.Cost, FactKind.Seconds, 0, Trust.Estimated);
@@ -173,7 +173,7 @@ internal sealed partial class Blocks
     /// <summary>The plans of before the race, with their laps as they are now and without the stops he has made.</summary>
     private void Agreed()
     {
-        var made = race.Session.IsRace ? Math.Max(0, race.Pits[race.Me].Count) : 0;
+        var made = Math.Max(0, race.Pits[race.Me].Count);
         foreach (var (letter, plan) in race.Strategy.Letters)
         {
             if (plan.Stops.Count < made) continue; // he has stopped more often than this
@@ -202,7 +202,6 @@ internal sealed partial class Blocks
             Put("from", (float)Math.Max(0, point.From - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
-            Word("rain", point.Rain switch { >= 0.6f => "heavy", >= 0.25f => "medium", > 0 => "light", _ => null });
             Yes("read_by_the_driver", point.FromDriver);
         }
         if (minutes > 0 && number == 0)
@@ -231,7 +230,7 @@ internal sealed partial class Blocks
         (InCarControl.DiffExit, "diff_exit"), (InCarControl.HybridMode, "hybrid_mode"),
     ];
 
-    /// <summary>What the driver can turn in the car. Of a bought setup nothing leaves this PC, also not what he has turned: a click more or less gives the value away.</summary>
+    /// <summary>What the driver can turn in the car. The values of a bought setup stay here; what he turned to himself is his own.</summary>
     public void Settings(bool all)
     {
         if (!HasMe || !Frame.Player.Driving)
@@ -239,37 +238,36 @@ internal sealed partial class Blocks
             Problem("not_driving", "In-car settings are known only while he sits in the car.");
             return;
         }
-        if (!MayTellSetup)
-        {
-            Problem("private_setup", "This setup was bought, or nobody has said yet where it is from: its values stay on his PC. Say that you may not see them.");
-            return;
-        }
+        var mayTell = MayTellSetup;
         Sheet.Block("settings");
-        var turned = Turned();
         foreach (var (control, name) in Controls)
         {
-            var (now, before) = (Frame.Player.Control(control), turned.GetValueOrDefault(control, float.NaN));
-            if (float.IsNaN(now) || (float.IsNaN(before) && !all)) continue;
+            var now = Frame.Player.Control(control);
+            if (float.IsNaN(now)) continue;
+            var (before, changes) = ChangesOf(control);
+            if (changes == 0 && (!all || !mayTell)) continue;
             Sheet.Setting(name, Text(now));
-            if (!float.IsNaN(before)) Sheet.Setting(name + "_at_the_start", Text(before));
+            if (!mayTell) continue;
+            if (changes > 0) Sheet.Setting(name + "_at_the_start", Text(before));
             if (race.Cockpit.Usual(control, race.Tyres.Kind(race.Me)) is { IsKnown: true } usual) Sheet.Setting(name + "_usually", Text(usual.Value));
         }
-        if (Sheet.Facts.Count == 0) Sheet.Word("changed", "nothing in this session");
+        if (!mayTell) Sheet.Word("the_others", "belong to a bought setup or one of unknown origin: say that you may not see them");
+        else if (Sheet.Facts.Count == 0) Sheet.Word("changed", "nothing in this session");
 
         static string Text(float value) => value.ToString("0.##");
     }
 
-    /// <summary>The controls the driver has turned with this setup, each with its value before the first time.</summary>
-    private Dictionary<InCarControl, float> Turned()
+    /// <summary>The value of a control before the first change of this session, and how often it was changed.</summary>
+    private (float Before, int Changes) ChangesOf(InCarControl control)
     {
-        var turned = new Dictionary<InCarControl, float>();
+        var (before, changes) = (float.NaN, 0);
         var number = BeforeOldest;
         while (race.Events.TryNext(ref number, out var next))
         {
-            if (next.Kind is RaceEventKind.SessionStarted or RaceEventKind.SetupChanged) turned.Clear();
-            else if (next.Kind == RaceEventKind.ControlChanged) turned.TryAdd((InCarControl)next.Other, next.Before);
+            if (next.Kind == RaceEventKind.SessionStarted) (before, changes) = (float.NaN, 0);
+            else if (next.Kind == RaceEventKind.ControlChanged && next.Other == (int)control && changes++ == 0) before = next.Before;
         }
-        return turned;
+        return (before, changes);
     }
 
     public void Events(int minutes, string about)

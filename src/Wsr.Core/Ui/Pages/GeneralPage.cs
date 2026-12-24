@@ -47,7 +47,6 @@ public sealed class GeneralPage : Page
     private static readonly (int, string)[] Memory = [(256, "256 MB"), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (8192, "8 GB")];
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
     private string _sharingNote = "";
-    private string? _licences;
 
     public override string Title => "General";
     public override int Icon => Shapes.Gear;
@@ -85,17 +84,9 @@ public sealed class GeneralPage : Page
                     changed = true;
                 }
                 changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
-                if (ui.More("Licences of others") && ui.Filter.Length == 0) ui.Paragraph(_licences ??= Licences(), UiTheme.Soft, ui.Small);
             }
         }
         if (changed) app.Save(ui.SameStep);
-    }
-
-    /// <summary>The font and the parts of .NET inside the program ask that their texts travel with it.</summary>
-    private static string Licences()
-    {
-        using var text = new StreamReader(typeof(GeneralPage).Assembly.GetManifestResourceStream("Licences.txt")!);
-        return text.ReadToEnd();
     }
 
     private void DrawSharing(Ui ui, IAppModel app)
