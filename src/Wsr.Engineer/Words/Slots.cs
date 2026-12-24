@@ -74,7 +74,7 @@ internal static class Slots
         static bool Starts(List<Token> tokens, string[] phrase) => tokens.Count >= phrase.Length && phrase.Index().All(word => tokens[word.Index].Text == word.Item);
     }
 
-    /// <summary>"Four laps to eight laps" becomes "four to eight laps", and "between four laps and four laps" "in four laps". "From lap 28 to lap 32" stays as it is.</summary>
+    /// <summary>"Four laps to eight laps" becomes "four to eight laps", and "between four laps and four laps" "in four laps".</summary>
     private static void JoinRange(StringBuilder text, List<Filled> filled, Lexicon lexicon)
     {
         var (first, second) = (filled[^2], filled[^1]);
@@ -93,7 +93,6 @@ internal static class Slots
             }
             return;
         }
-        if (first.Fact.Fact.Kind == FactKind.LapNumber) return;
         var units = lexicon.Numbers.Units;
         var words = Token.Split(from, lexicon);
         if (lexicon["half"].Contains(words[0].Text) || words.FindLastIndex(word => units.ContainsKey(word.Text)) is not (>= 0 and var at)
