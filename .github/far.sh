@@ -1,5 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head
-for i in 0 1 2 3; do ( first=$(( 300001 + i * 5000 )); WSR_PROGRESS=$PWD/out/progress-$i.txt WSR_EVENINGS=5000 WSR_FIRST=$first timeout 1000 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter FullyQualifiedName~TalkEvening --logger 'console;verbosity=normal' > out/run-$i.txt 2>&1; echo "process $i: $? at $(cat out/progress-$i.txt)" ) & done; wait
-grep -hE '^ *evening|heard|line' out/run-*.txt | grep -E '^ *evening' | cut -c1-250 | head -30; true
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30
+for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$|MethodBaseInvoker" | cut -c1-500 | tail -40; done; true
