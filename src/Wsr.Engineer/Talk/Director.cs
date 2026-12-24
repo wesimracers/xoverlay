@@ -348,6 +348,7 @@ public sealed partial class Director
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
+            "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
             // What the game has taken, not what would be right by now.
             "pit.set" when _pits.Proposal is { } set => set.Facts,
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.

@@ -86,13 +86,14 @@ internal sealed class StopNotice() : Notice("stops")
         var now = (Lap: next, Left: plan.Stops.Count);
         // The plan they have agreed on before the race counts as told. Without one there is nothing that could be new.
         if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
-        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling) && (now.Lap < _window.First || now.Lap > _window.Last + 1);
+        var isExpected = _window.Last > 0 && now.Lap >= _window.First && now.Lap <= _window.Last + 1;
+        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling) && !isExpected;
         if (!isNew) _planSince = race.Now;
         if (LetterOf(race, plan) is var letter && letter != _letter)
         {
             // Two words are enough for a plan they have agreed on before the race.
             if (_letter == '\0') _letter = letter;
-            else if (letter != '\0') Want(race, "plan.letter", 120, urgency: 2);
+            else if (letter != '\0') Want(race, "plan.letter", 120, new(-1, Event: new RaceEvent { Value = letter }), urgency: 2);
         }
         else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
         else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
@@ -100,15 +101,17 @@ internal sealed class StopNotice() : Notice("stops")
         else if (Waits is not null) Drop();
     }
 
-    /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres.</summary>
+    /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres. Those he has made already are only in the plans of before the race.</summary>
     private static char LetterOf(RaceState race, StopOption plan)
     {
-        var letters = race.Strategy.Letters;
+        var (letters, made) = (race.Strategy.Letters, 0);
+        foreach (var stop in race.Pits[race.Me].Stops)
+            if (!stop.DriveThrough) made++;
         for (var i = 0; i < letters.Count; i++)
         {
             var (letter, agreed) = letters[i];
-            var same = agreed.Stops.Count == plan.Stops.Count;
-            for (var stop = 0; same && stop < plan.Stops.Count; stop++) same = TyreMark.KindOf(agreed.Stops[stop].Tyres) == TyreMark.KindOf(plan.Stops[stop].Tyres);
+            var same = agreed.Stops.Count == made + plan.Stops.Count;
+            for (var stop = 0; same && stop < plan.Stops.Count; stop++) same = TyreMark.KindOf(agreed.Stops[made + stop].Tyres) == TyreMark.KindOf(plan.Stops[stop].Tyres);
             if (same) return letter;
         }
         return '\0';
