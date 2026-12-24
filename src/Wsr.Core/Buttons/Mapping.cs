@@ -48,8 +48,8 @@ public sealed class ButtonAction
     public string Command = "";
 }
 
-/// <summary>When a mapping acts. Release makes the "off" side of a toggle switch usable. A press waits for the long one only when both exist.</summary>
-public enum Trigger : byte { Press, LongPress, Release }
+/// <summary>When a mapping acts. Release makes the "off" side of a toggle switch usable. A press waits only when the same button has a long or a double one too.</summary>
+public enum Trigger : byte { Press, LongPress, Release, DoublePress }
 
 /// <summary>A controller the driver uses. Mappings name it by <see cref="Id"/>, so another USB port, a second equal box or a new wheel changes only this entry.</summary>
 public sealed class InputDevice
