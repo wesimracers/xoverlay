@@ -53,9 +53,15 @@ public interface ILiveVoiceSession : IAsyncDisposable
     /// <summary>The driver just heard this from another voice: remember it, do not repeat it.</summary>
     ValueTask AddSaidAsync(string text, CancellationToken stop);
 
+    /// <summary>
+    /// Returns before it is spoken. Whole sentences, one or more: call it again while the brain still writes the next one.
+    /// Nothing is said while the driver talks: that comes back as <see cref="LiveFailed"/> with the code "driver_talks".
+    /// </summary>
+    /// <param name="questionId">From <see cref="LiveQuestion"/>. Null = on our own initiative.</param>
     ValueTask SayAsync(string text, string? questionId, CancellationToken stop);
 
     ValueTask StopSpeakingAsync(TimeSpan heard, CancellationToken stop);
 
+    /// <summary>Ends when the session is disposed. Throws an <see cref="AiException"/> when it is over for good: a refused key, no credit, a limit.</summary>
     IAsyncEnumerable<LiveVoiceEvent> EventsAsync(CancellationToken stop);
 }

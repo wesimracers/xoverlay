@@ -9,11 +9,7 @@ namespace Wsr.Core.Overlays;
 /// <param name="Title">Full name for the settings screen.</param>
 /// <param name="Digits">Width measured in digits of the value font, so it fits every text size.</param>
 /// <param name="Only">The one game that has this data; the column takes no space in others. None = every game.</param>
-/// <param name="Not">The one game that does not have it.</param>
-public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody, Sim Not = Sim.None)
-{
-    public bool IsIn(Sim game) => game == Sim.None || (Not != game && (Only == Sim.None || Only == game));
-}
+public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody);
 
 /// <summary>Who may see it. The stream page leaves the rest out by itself, so no overlay has to remember it.</summary>
 public enum Audience : byte
@@ -57,6 +53,8 @@ public sealed record OverlaySpec
     public bool WorksWithoutGame { get; init; }
     /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
     public (int Width, int Height) FreeSize { get; init; }
+    /// <summary>Another start size while an option has this value: a strip needs another room than a map.</summary>
+    public (string Option, string Value, int Width, int Height) OtherSize { get; init; }
     /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
     public bool SeeThrough { get; init; }
     /// <summary>Keeps still while the driver brakes or turns hard.</summary>
@@ -64,4 +62,8 @@ public sealed record OverlaySpec
     public Audience Audience { get; init; }
     public IReadOnlyList<ColumnSpec> Columns { get; init; } = [];
     public IReadOnlyList<OptionSpec> Options { get; init; } = [];
+
+    /// <summary><see cref="FreeSize"/> or <see cref="OtherSize"/>, as the driver has chosen.</summary>
+    public (int Width, int Height) StartSize(IReadOnlyDictionary<string, string> options) =>
+        OtherSize.Option is { } option && options.GetValueOrDefault(option) == OtherSize.Value ? (OtherSize.Width, OtherSize.Height) : FreeSize;
 }
