@@ -98,12 +98,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         }
     }
 
-    public void WriteClipboard(string text) => TellWhenBusy(WindowsDesktop.WriteClipboard(Handle, text));
-    public void WriteClipboard(Surface picture) => TellWhenBusy(WindowsDesktop.WriteClipboard(Handle, picture));
-
-    private void TellWhenBusy(bool copied)
+    public void WriteClipboard(string text)
     {
-        if (!copied) _ui.Toast("Another program is using the clipboard. Please try again.");
+        if (!WindowsDesktop.WriteClipboard(Handle, text)) _ui.Toast("Another program is using the clipboard. Please try again.");
     }
 
     public string? Edit(in EditBox box)
