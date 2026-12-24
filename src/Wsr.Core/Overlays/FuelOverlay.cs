@@ -67,13 +67,14 @@ public sealed class FuelOverlay : Overlay
             y = style.HeaderHeight;
         }
         var room = (list.Height - y - (style.Switch("outlook") ? style.RowHeight : 0)) / NumberHeight(style);
+        var isPair = race.Energy.Available && !float.IsNaN(race.Energy.LapsLeft - race.Fuel.LapsLeft);
         if (room >= 2)
         {
-            Numbers(style, list, y, race.Fuel, isFirst: !_energyFirst, isPair: race.Energy.Available);
+            Numbers(style, list, y, race.Fuel, isFirst: !_energyFirst, isPair);
             y += NumberHeight(style);
-            Numbers(style, list, y, race.Energy, isFirst: _energyFirst, isPair: race.Energy.Available);
+            Numbers(style, list, y, race.Energy, isFirst: _energyFirst, isPair);
         }
-        else Numbers(style, list, y, limiting, isFirst: true, isPair: race.Energy.Available);
+        else Numbers(style, list, y, limiting, isFirst: true, isPair);
         if (style.Switch("outlook")) Outlook(style, list, race, limiting);
     }
 
@@ -100,7 +101,7 @@ public sealed class FuelOverlay : Overlay
             });
     }
 
-    /// <param name="isPair">There are two of them, so it is worth saying which one ends first.</param>
+    /// <param name="isPair">Both are known, so it is worth saying which one ends first.</param>
     private static void Numbers(OverlayStyle style, DisplayList list, int y, ResourcePlan plan, bool isFirst, bool isPair)
     {
         var (theme, isFuel) = (style.Theme, plan.Kind == ResourceKind.Fuel);

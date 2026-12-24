@@ -187,6 +187,10 @@ public sealed class TablesFuelTests
         Fill(context.Race.Energy, 12.8f, 24, add: 38);
         picture.Again();
         Assert.Equal((picture.Style.Key, picture.Style.Hero), (picture.Find("12.8").Font, picture.Find("11.4").Font));
+        // As long as one of them is unknown nobody can say which one that is.
+        Fill(context.Race.Energy, float.NaN, float.NaN);
+        picture.Again();
+        Assert.Equal(0, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
     }
 
     [Theory]
