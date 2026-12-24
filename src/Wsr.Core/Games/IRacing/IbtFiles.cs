@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
 
@@ -7,7 +8,7 @@ namespace Wsr.Core.Games.IRacing;
 /// <summary>The folder where iRacing keeps its telemetry files. Everything runs on the worker, one file after another, so that other work gets in between.</summary>
 public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : ITelemetryFiles
 {
-    public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "telemetry");
+    public static string UsualPlace => Path.Combine(IRacingFolder.Place, "telemetry");
 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
@@ -74,7 +75,26 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
             file.Read(LapCutter.Channels, cutter.Take, stop);
             cutter.Finish();
             var info = file.Info;
-            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps) { Class = info.Driver(file.Player)?.ClassName ?? "", Setup = info.Setup }, cutter.Laps);
+            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps) { Class = info.Driver(file.Player)?.ClassName ?? "", Setup = info.Setup, Best = cutter.Best }, cutter.Laps);
+        }
+        catch (IOException error)
+        {
+            Log.Error("telemetry file", error);
+            return null;
+        }
+    }
+
+    /// <summary>The fastest clean lap of a file, whose it is and where it was driven. Null when there is none. On the worker: a long drive takes some seconds.</summary>
+    internal static (RaceInfo Info, long DriverId, TargetLap Lap)? BestLapOf(string path, ICarLibrary cars)
+    {
+        using var file = IbtFile.Open(path, cars);
+        if (file is null) return null;
+        try
+        {
+            var cutter = new LapCutter(file, 1);
+            file.Read(LapCutter.Channels, cutter.Take);
+            cutter.Finish();
+            return cutter.Best is { } best ? (file.Info, file.Info.Driver(file.Player)?.DriverId ?? 0, best) : null;
         }
         catch (IOException error)
         {

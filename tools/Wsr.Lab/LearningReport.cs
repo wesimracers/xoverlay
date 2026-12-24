@@ -57,7 +57,6 @@ internal static class LearningReport
                 var corners = known.GetProperty("Corners").EnumerateArray().Select(corner => $"{corner.GetProperty("Apex").GetSingle() * 100:F1}% {corner.GetProperty("Degrees").GetSingle():F0} deg {corner.GetProperty("ApexSpeed").GetSingle() * 3.6:F0} km/h").ToList();
                 return $"{known.GetProperty("Length")} m, {known.GetProperty("Laps")} laps, map of {known.GetProperty("Shape").GetArrayLength() / 2} points, {corners.Count} corners: {string.Join(", ", corners)}";
             case "lap-dry" or "lap-wet": return $"a normal lap of {known.GetProperty("Seconds").EnumerateArray().Sum(step => step.GetSingle()):F2} s";
-            case "pace": return $"the class drives {known.GetProperty("Lap").GetSingle():F2} s";
             case "best-lap": return $"{known.GetProperty("Seconds").EnumerateArray().Last().GetSingle():F3} s";
             default: return "";
         }

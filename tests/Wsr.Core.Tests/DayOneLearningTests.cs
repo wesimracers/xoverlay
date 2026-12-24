@@ -292,16 +292,6 @@ public sealed class DayOneLearningTests : IDisposable
         Assert.Contains(_shelf.Keys, key => key.Topic == "track");
     }
 
-    /// <summary>In qualifying the tanks are empty: that says little about the pace of a race, and nothing when that is known.</summary>
-    [Fact]
-    public async Task A_drive_in_qualifying_counts_for_the_pace_as_little_as_live()
-    {
-        var (live, pace) = (new Shelf(), new KnowledgeKey("pace", Sim.IRacing, "iracing-900", "GTP"));
-        Write("quali.ibt", laps: 5, live, Installed.AddDays(-3), session: 2);
-        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance)).GoOnAsync(20, default);
-        Assert.Equal(live.Load(pace, PaceJson.Default.PaceDocument)!.Lap, _shelf.Load(pace, PaceJson.Default.PaceDocument)!.Lap, 0.1f);
-    }
-
     /// <summary>He has compared two setups on one evening, long before he had this app. Where they come from only he can say.</summary>
     [Fact]
     public async Task Old_drives_are_runs_in_the_setup_lab_and_the_setups_wait_on_the_shelf()

@@ -1,10 +1,12 @@
 using System.Runtime.InteropServices;
+using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Audio;
 
 /// <summary>
-/// Joins voice, radio and clicks into one sound, piece by piece as the speaker asks for it. Any thread may call it: its lock
-/// is held for microseconds and never while Windows is at work. Times are seconds on the clock of Stopwatch.
+/// Joins voice, radio, clicks and the ticks before a corner into one sound, piece by piece as the speaker asks for it. Any
+/// thread may call it: its lock is held for microseconds and never while Windows is at work. Times are seconds on the clock of
+/// Stopwatch.
 /// </summary>
 public sealed class Mixer
 {
@@ -17,9 +19,12 @@ public sealed class Mixer
     private const int LeadOut = Rate / 4;
     /// <summary>A stream starts when this much has arrived, or when nothing has followed for a while: then it was a whole clip.</summary>
     private const int FirstReserve = Rate / 5, MostReserve = Rate * 2 / 5, NothingFollows = Rate / 5;
+    /// <summary>How far the ticks can be turned up and down from their own level, and how much of them is left while somebody speaks.</summary>
+    private const float CueDecibels = 12, UnderVoice = 0.5f;
     private static readonly float[] ClickDown = MakeClick(1700), ClickUp = MakeClick(1150);
     private readonly Lock _gate = new(), _adding = new();
     private readonly VoiceClock _clock = new();
+    private readonly CueSound _cues = new();
     private readonly Queue<short[]> _voice = new();
     private readonly float[] _rest = new float[Fade];
     private RadioEffect _effect = new();
@@ -30,7 +35,8 @@ public sealed class Mixer
     /// <summary>All in samples: how much voice waits, how much of it must wait before a start, and how long ago things happened.</summary>
     private int _waiting, _reserve = FirstReserve, _sinceSpeaker, _sinceAdd, _sinceOpen, _sinceVoice, _sinceSound;
     private int _pieceAt, _clickAt, _restAt = Fade;
-    private float _fade, _volume = 1, _volumeWanted = 1;
+    private float _fade, _volume = 1, _volumeWanted = 1, _cueVolume;
+    private double _cueDelay;
 
     /// <summary>Something is left to be played or to be heard.</summary>
     public bool Busy
@@ -44,7 +50,7 @@ public sealed class Mixer
         get { lock (_gate) return _sinceSound / (double)Rate; }
     }
 
-    private bool HasSound => _waiting > 0 || _clock.Underway || _clickAt < _click.Length;
+    private bool HasSound => _waiting > 0 || _clock.Underway || _clickAt < _click.Length || _cues.IsPending;
 
     public void Set(float volume, bool radio)
     {
@@ -77,6 +83,20 @@ public sealed class Mixer
         lock (_gate) (_click, _clickAt) = (down ? ClickDown : ClickUp, 0);
     }
 
+    /// <param name="cue">The next one, again after every frame: its moment moves with the car. None takes back what has not begun.</param>
+    /// <param name="volume">0..1. In the middle they are a little quieter than a voice.</param>
+    /// <param name="delay">Seconds between the moment when the speaker says that a sample was heard and the ear.</param>
+    /// <returns>Something of it is still to come.</returns>
+    public bool Cue(in TargetCue cue, float volume, double delay)
+    {
+        lock (_gate)
+        {
+            (_cueVolume, _cueDelay) = (MathF.Pow(10, ((Math.Clamp(volume, 0, 1) * 2) - 1) * CueDecibels / 20), delay);
+            _cues.Expect(cue);
+            return _cues.IsPending;
+        }
+    }
+
     /// <summary>Forgets all voice that is not in the speaker yet. The next five milliseconds fade out, because a hard cut cracks.</summary>
     public TimeSpan Stop()
     {
@@ -99,6 +119,7 @@ public sealed class Mixer
         {
             Drop();
             _click = [];
+            _cues.Forget();
         }
     }
 
@@ -150,6 +171,9 @@ public sealed class Mixer
         part.Clear();
         _sinceSound = HasSound || _effect.Open ? 0 : _sinceSound + part.Length;
         FollowChannel(part.Length);
+        Span<float> cues = stackalloc float[part.Length];
+        cues.Clear();
+        _cues.Render(cues, _clock.NextAt + _cueDelay, _talking ? _cueVolume * UnderVoice : _cueVolume);
         _clock.Write(part.Length, _talking ? GiveVoice(part) : 0);
         for (var i = 0; i < part.Length && _restAt < Fade; i++) part[i] = _rest[_restAt++];
         _effect.Process(part, _radio);
@@ -157,7 +181,7 @@ public sealed class Mixer
         {
             var both = part[i] + (_clickAt < _click.Length ? _click[_clickAt++] : 0);
             _volume += (_volumeWanted - _volume) * 0.004f;
-            sound[i] = (short)(RadioEffect.Limit(both) * _volume * short.MaxValue);
+            sound[i] = (short)(Math.Clamp((RadioEffect.Limit(both) * _volume) + cues[i], -1, 1) * short.MaxValue);
         }
     }
 

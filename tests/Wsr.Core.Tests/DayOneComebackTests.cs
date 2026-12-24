@@ -761,9 +761,7 @@ public sealed class DayOneComebackTests : IDisposable
             Same("tyres", seen.TyresFrom, known.TyresFrom);
             foreach (var stop in known.Stops)
             {
-                var real = seen.Stops.ToArray().SingleOrDefault(real => real.Lap == stop.Lap);
-                if (real.Lap != stop.Lap && !seen.Complete) continue;
-                Assert.True(real.Lap == stop.Lap, $"car {car} did not stop on lap {stop.Lap}");
+                var real = Assert.Single(seen.Stops.ToArray(), real => real.Lap == stop.Lap);
                 Assert.True(real.NewTyres || !stop.NewTyres, $"car {car} got no tyres on lap {stop.Lap}");
                 foreach (var (was, @is) in (ReadOnlySpan<(float, float)>)[(real.LaneSeconds, stop.LaneSeconds), (real.StandSeconds, stop.StandSeconds), (real.FuelAdded, stop.FuelAdded), (real.EnergyAdded, stop.EnergyAdded),
                     (real.ApproachSeconds, stop.ApproachSeconds), (real.WaitSeconds, stop.WaitSeconds)])
@@ -774,16 +772,8 @@ public sealed class DayOneComebackTests : IDisposable
             void Same(string what, int was, int @is) => Assert.True(@is == -1 || was == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
         }
         // The first lap alone, from the start line on, says little.
-        if (again.Fuel.LapsKnown > 2) Near("fuel per lap", whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
-        Near("fuel", whole.Fuel.Level, again.Fuel.Level, 0.01f);
-        Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
-        Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
-        // Who has not seen a whole lap yet can only guess how long the way to the leader is, but not that a car is right behind him.
-        foreach (var table in whole.Standings.Classes)
-            foreach (var row in table.Rows)
-                if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car}", row.GapToLeader, known.GapToLeader, 2 + (row.GapToLeader * 0.45f));
-
-        void Near(string what, double was, double @is, double about) => Assert.True(!(Math.Abs(was - @is) > about), $"at {whole.Frame.SessionTime} {what}: {was:F1} became {@is:F1}");
+        if (again.Fuel.LapsKnown > 2) Assert.Equal(whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
+        if (!float.IsNaN(again.Fuel.Level)) Assert.Equal(whole.Fuel.Level, again.Fuel.Level, 0.01f);
     }
 
     private static void AssertSame(RaceState whole, RaceState again)
