@@ -33,7 +33,7 @@ public sealed record SettingFacts(string Id, string Name, Direction Amount, Bala
 {
     /// <summary>"mm", "N/mm", "degrees", "clicks"; empty for plain numbers.</summary>
     public string Unit { get; init; } = "";
-    /// <summary>Everything there is to choose from where it has no even steps: "Soft", "Medium", "Stiff". A later place counts like a higher number. Empty when unknown.</summary>
+    /// <summary>Everything there is to choose from, in the order of the garage, where it has no even steps: "Soft", "Medium", "Stiff". Empty when unknown.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
     /// <summary>What is special about it on this car, empty when nothing is.</summary>
     public string Note { get; init; } = "";
@@ -86,12 +86,4 @@ public interface ICarLibrary
 {
     /// <summary>Null when nothing at all is known about the car. Any thread.</summary>
     CarFacts? Find(string carPath);
-}
-
-/// <summary>A library without a single car.</summary>
-public sealed class NoCars : ICarLibrary
-{
-    public static readonly NoCars Instance = new();
-
-    public CarFacts? Find(string carPath) => null;
 }

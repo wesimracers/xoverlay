@@ -2,13 +2,13 @@ namespace Wsr.Engineer.Ai.OpenAi;
 
 /// <summary>
 /// The last twenty seconds of the microphone. The audio thread writes and never waits; the conversation reads where it
-/// likes, so what was said while the connection was being built, or was lost with one, can be sent again.
+/// likes, so what was said while the connection was being built, or was lost with one, can be sent again. Takes no memory
+/// before somebody talks.
 /// </summary>
 internal sealed class MicRing
 {
-    private const int Block = 1 << 16, Size = 16 * Block;
-    /// <summary>Made when they are needed. In one piece of a megabyte every few talks would cost a full clean-up of the memory.</summary>
-    private readonly byte[]?[] _blocks = new byte[Size / Block][];
+    private const int Size = 1 << 20;
+    private byte[] _sound = [];
     private long _head;
 
     /// <summary>All bytes ever written. A place in the sound stays the same place for ever.</summary>
@@ -16,15 +16,14 @@ internal sealed class MicRing
 
     public void Write(ReadOnlySpan<byte> sound)
     {
-        var head = _head;
-        for (sound = sound[..(sound.Length & ~1)]; sound.Length > 0;)
-        {
-            var part = sound[..Math.Min(sound.Length, Block - (int)(head % Block))];
-            part.CopyTo((_blocks[head / Block % _blocks.Length] ??= new byte[Block]).AsSpan((int)(head % Block)));
-            sound = sound[part.Length..];
-            head += part.Length;
-        }
-        Volatile.Write(ref _head, head);
+        if (_sound.Length == 0) _sound = new byte[Size];
+        sound = sound[..(sound.Length & ~1)];
+        if (sound.Length > Size) sound = sound[^Size..];
+        var at = (int)(_head % Size);
+        var first = Math.Min(sound.Length, Size - at);
+        sound[..first].CopyTo(_sound.AsSpan(at));
+        sound[first..].CopyTo(_sound);
+        Volatile.Write(ref _head, _head + sound.Length);
     }
 
     /// <summary>The place itself, or the first later one that is still there and stays for a while.</summary>
@@ -33,12 +32,9 @@ internal sealed class MicRing
     /// <param name="from">See <see cref="Oldest"/>.</param>
     public void Read(long from, Span<byte> sound)
     {
-        while (sound.Length > 0)
-        {
-            var part = sound[..Math.Min(sound.Length, Block - (int)(from % Block))];
-            _blocks[from / Block % _blocks.Length].AsSpan((int)(from % Block), part.Length).CopyTo(part);
-            sound = sound[part.Length..];
-            from += part.Length;
-        }
+        var at = (int)(from % Size);
+        var first = Math.Min(sound.Length, Size - at);
+        _sound.AsSpan(at, first).CopyTo(sound);
+        _sound.AsSpan(0, sound.Length - first).CopyTo(sound[first..]);
     }
 }
