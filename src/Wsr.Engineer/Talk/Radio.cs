@@ -107,12 +107,12 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     {
         if (_inCar) _droveAt = Now;
         if (_state != LineState.Silent) return;
-        var stays = _setup.Settings.StayConnected && Now - _droveAt < KeepLineAfterDriving;
+        var stays = _setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving;
         if (_link is { } link && (link.EndsSoon || (link.Voice.Traits.BillsWhileOpen && !stays && Now - _quietSince > KeepLine))) CloseLine();
         else if (_link is null && stays && Now - _lineLostAt > PauseAfterLoss && _setup.Line is { Traits.BillsWhileOpen: true } voice) Go(async () =>
         {
             var names = await _race.AskAsync(Names, _gone.Token);
-            if (_link is null) OpenLine(voice, names);
+            if (_link is null && _setup.Line == voice) OpenLine(voice, names);
         });
         if (_story.IsLong && !_shortening) Go(ShortenAsync);
     });

@@ -177,14 +177,14 @@ public sealed class TalkRadioTests
         };
         stage.Ask("Is our fuel use normal for this kind of car?").UntilSilent();
 
-        Assert.Equal("No connection to the AI. I keep going with the basics.", stage.Speaker.Said[0]);
+        Assert.Equal("The AI isn't answering. I keep going with the basics.", stage.Speaker.Said[0]);
         Assert.StartsWith("Fuel for eleven", stage.Speaker.Said[1], StringComparison.Ordinal);
         Assert.Contains(stage.Cards, card => card.Text == stage.Quick.Error.Message);
     }
 
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
-    [InlineData("test", "No connection to the AI. I keep going with the basics.")]
+    [InlineData("test", "The AI isn't answering. I keep going with the basics.")]
     public void The_reason_is_told_in_his_words(string code, string said)
     {
         var stage = new TalkStage(prepare: stage => stage.HasDeep = false);
@@ -203,7 +203,7 @@ public sealed class TalkRadioTests
         var asked = stage.Now;
         stage.UntilSilent();
 
-        Assert.Equal(["One moment.", "No connection to the AI. I keep going with the basics."], stage.Speaker.Said.Select(said => said.Replace("Checking", "One moment", StringComparison.Ordinal)));
+        Assert.Equal(["One moment.", "The AI isn't answering. I keep going with the basics."], stage.Speaker.Said.Select(said => said.Replace("Checking", "One moment", StringComparison.Ordinal)));
         Assert.InRange(stage.Now - asked, 12, 18);
         Assert.Equal(1, stage.Quick.Paid);
     }
@@ -373,6 +373,71 @@ public sealed class TalkRadioTests
         Assert.Equal("Radio change. This is the backup voice.", stage.Speaker.Said[^1]);
         Assert.Equal(["Fuel for eleven and a half laps, so that is fine.", "Radio change. This is the backup voice."], stage.Windows.Made);
         Assert.DoesNotContain(stage.Mouth.Made, text => text.Contains("Fuel", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_sentence_without_a_number_is_not_lost_either_when_the_voice_breaks_off()
+    {
+        const string words = "Keep your eyes open and stay calm out there.";
+        var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);
+        stage.Voice.OnSentence = () => Trouble.Breaks;
+        stage.Direct = (_, _) =>
+        {
+            stage.Radio.Say(new Call("radio.copy", stage.Facts, Line: new Line("radio.copy", 1, words, [], 3)));
+            return true;
+        };
+        stage.Ask("What's the gap ahead?").UntilSilent();
+
+        Assert.Equal(["Keep your eyes open ...", words, "Radio change. This is the backup voice."], stage.Speaker.Said);
+        Assert.True(stage.Radio.Last!.Whole);
+    }
+
+    [Theory]
+    [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
+    [InlineData("no_key", "I can't listen yet. Choose a service in the settings.")]
+    public void What_keeps_him_from_listening_is_told_as_soon_as_the_driver_has_finished(string code, string said)
+    {
+        var stage = new TalkStage();
+        stage.Voice.Deaf = new AiError(AiErrorKind.LimitReached, code, "The reason.", null, false);
+        stage.Ask(Hard);
+        var asked = stage.Now;
+        stage.UntilSilent();
+
+        Assert.Equal([said], stage.Speaker.Said);
+        Assert.InRange(stage.Speaker.Words[0].At - asked, 0, 1.6);
+        Assert.Equal("The reason.", stage.Radio.Card.Text);
+        // The next question gets its own chance.
+        stage.Voice.Deaf = null;
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(Fuel, stage.Speaker.Said[^1]);
+    }
+
+    [Fact]
+    public void A_line_that_breaks_while_the_answer_waits_for_a_free_hand_costs_no_time()
+    {
+        var stage = new TalkStage(prepare: stage => stage.Voice.Exact = true);
+        (stage.Radio.InCar, stage.Radio.Busy) = (true, true);
+        stage.Quick.Answers = _ => ["You are {me.place} at the moment. Fuel for {fuel.left_laps}, so that is fine."];
+        stage.Ask(Hard).Until(() => stage.Quick.Paid == 1, "an answer").Run(1.2);
+        stage.Voice.Sessions[0].Break();
+        stage.Run(0.5).Radio.Busy = false;
+        stage.UntilSilent();
+
+        Assert.Equal("Fuel for eleven and a half laps, so that is fine.", stage.Speaker.Said[^2]);
+        var gaps = stage.Speaker.Words.Zip(stage.Speaker.Words.Skip(1), (one, next) => next.At - one.At);
+        Assert.InRange(gaps.Max(), 0, 1);
+    }
+
+    [Fact]
+    public void A_fault_of_our_own_is_no_reason_to_stay_silent()
+    {
+        var stage = new TalkStage();
+        stage.Quick.Script.Enqueue(["tool:get_car {\"car\":\"63\"}"]);
+        stage.LookUp = _ => throw new InvalidOperationException("planted");
+        stage.Ask("How far is car sixty-three?").UntilSilent();
+        Assert.Equal(["I don't know that."], stage.Speaker.Said);
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(Fuel, stage.Speaker.Said[^1]);
     }
 
     [Fact]

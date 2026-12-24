@@ -383,6 +383,8 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
+    /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
+    public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
     public List<Session> Sessions { get; } = [];
     public int Open => Sessions.Count(session => !session.IsClosed);
@@ -415,6 +417,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
         {
             Next();
             (_listening, _question, _saying, Heard) = (true, "", stage.Saying, 0);
+            if (voice.Deaf is { } why) Post(_turn, new LiveFailed(why));
             return default;
         }
 
@@ -426,7 +429,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
         public ValueTask EndListenAsync(bool answer, CancellationToken stop)
         {
             _listening = false;
-            if (answer) _ = UnderstandAsync(_turn, _saying);
+            if (answer && voice.Deaf is null) _ = UnderstandAsync(_turn, _saying);
             return default;
         }
 
@@ -449,6 +452,9 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             Post(turn, new LiveHeard(words));
             Post(turn, new LiveQuestion(_question, words));
         }
+
+        /// <summary>The line is gone for good.</summary>
+        public void Break() => _events.Writer.TryComplete(new AiException(voice.Error));
 
         public ValueTask AddSaidAsync(string text, CancellationToken stop)
         {
@@ -487,6 +493,8 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
                     if (trouble == Trouble.Breaks && word == words.Length / 2)
                     {
                         _owed.Clear();
+                        // All our voices report the end of what is still to be heard, and then why there is no more.
+                        Post(turn, new LiveSilent());
                         Post(turn, new LiveFailed(voice.Error));
                         return;
                     }
