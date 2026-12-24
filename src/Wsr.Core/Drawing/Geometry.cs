@@ -12,6 +12,9 @@ public readonly record struct Rgba(uint Value)
     public byte G => (byte)(Value >> 8);
     public byte B => (byte)Value;
 
+    /// <summary>The one that comes with a record asks <see cref="ReadableInk"/> for its text too, and that one its own, without end.</summary>
+    public override string ToString() => $"#{Value:X8}";
+
     /// <summary>An opaque colour from 0xRRGGBB.</summary>
     public static Rgba Rgb(int rgb) => new(0xFF000000 | ((uint)rgb & 0xFFFFFF));
 
