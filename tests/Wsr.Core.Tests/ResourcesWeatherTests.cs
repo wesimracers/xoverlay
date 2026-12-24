@@ -236,6 +236,16 @@ public sealed class ResourcesWeatherTests
     }
 
     [Fact]
+    public void Who_has_just_come_to_a_wet_track_does_not_claim_that_nothing_changes()
+    {
+        var stage = new LapsStage(1, at: 5.5, phase: SessionPhase.Racing) { Step = 0.5, Weather = Sky(4) };
+        stage.Run(200);
+        Assert.Equal(TrackTrend.Unknown, stage.Race.Weather.Track);
+        stage.Run(100);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+    }
+
+    [Fact]
     public void The_track_temperature_is_compared_with_ten_minutes_ago()
     {
         var stage = LapsStage.Started(1);

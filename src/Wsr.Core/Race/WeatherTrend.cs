@@ -147,7 +147,7 @@ public sealed partial class WeatherTrend : RaceModule
         var now = LookAtField(weather);
         TrackTempChange = weather.TrackTemp - Ago(TenMinutes).TrackTemp;
         // The first word counts at once, another one when it has held for a minute.
-        _track.Take((int)TrendOf(now, weather), Race.Now, OneMinute, out _);
+        _track.Take((int)TrendOf(now, weather), Race.Now, Track == TrackTrend.Unknown ? 0 : OneMinute, out _);
         Track = (TrackTrend)_track.Value;
         Compare(weather);
         FindDampParts(now, weather);
@@ -174,7 +174,8 @@ public sealed partial class WeatherTrend : RaceModule
         if (reference < -water) return TrackTrend.Drying;
         if (Race.Now - _wetterAt < TenMinutes || slower > (Track == TrackTrend.GettingWetter ? hardly : clearly)) return TrackTrend.GettingWetter;
         if (slower < (Track == TrackTrend.Drying ? -hardly : -clearly)) return TrackTrend.Drying;
-        return !Raining && !double.IsNaN(_drierAt) && !(onDry && MathF.Abs(slower) < hardly) ? TrackTrend.Drying : TrackTrend.Steady;
+        if (!Raining && !double.IsNaN(_drierAt) && !(onDry && MathF.Abs(slower) < hardly)) return TrackTrend.Drying;
+        return double.IsNaN(before.At) ? TrackTrend.Unknown : TrackTrend.Steady;
     }
 
     /// <summary>It should have rained for ten minutes and has not, or the other way round.</summary>
