@@ -284,7 +284,7 @@ public sealed class StandingsBoard : RaceModule
             if (sample.LapsCompleted >= 0) entry.Distance = double.MaxNumber(entry.Distance, sample.LapsCompleted);
         }
         // He had finished before anybody looked. Where he is now has nothing to do with it.
-        else if (finished && double.IsNaN(entry.Distance)) (entry.Distance, entry.LapFraction, entry.SeenAt) = (Raced(ref entry, sample), Math.Min(sample.LapFraction, RaceFinish.JustBefore), sample.SeenAt);
+        else if (finished && double.IsNaN(entry.Distance)) (entry.Distance, entry.SeenAt) = (sample.LapsCompleted, double.NaN);
         // The last lap is in the book some seconds after the flag. Until then the car stays where it was before the line.
         else if (!finished) (entry.Distance, entry.LapFraction, entry.SeenAt) = (Raced(ref entry, sample), Math.Min(sample.LapFraction, RaceFinish.JustBefore), sample.SeenAt);
         if (Frame.Sim != Sim.IRacing || sample.LapsCompleted < 0) return;
