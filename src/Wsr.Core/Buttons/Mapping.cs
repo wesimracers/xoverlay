@@ -58,8 +58,10 @@ public sealed class InputDevice
     public string Id = "";
     /// <summary>The driver's name for it.</summary>
     public string Name = "";
+    /// <summary>The maker's name for it, as Windows shows it. The only thing known about a device from an import until it is plugged in.</summary>
+    public string Model = "";
     public ushort Vendor, Product;
-    /// <summary>Some wheel bases appear as several devices with the same name.</summary>
+    /// <summary>Some wheel bases appear as several devices with the same name: which part of it this is.</summary>
     public byte Collection;
     public string Serial = "";
     /// <summary>Windows' path with the USB port, for equal devices without a serial number.</summary>
