@@ -66,7 +66,7 @@ internal static class EngineerReport
         private readonly Dictionary<Remark, string> _open = [];
         private int _seen, _heard;
         private double _raced, _last = double.NaN;
-        private int _laps;
+        private int _laps, _part = -1;
         private RaceState? _race;
 
         public void Step(RaceState race, Frame frame, RaceInfo info)
@@ -84,6 +84,12 @@ internal static class EngineerReport
             if (race.Session is { IsRace: true, Phase: SessionPhase.Racing } && race.Now - _last is > 0 and < 5) _raced += race.Now - _last;
             _last = race.Now;
             if (race.Me >= 0) _laps = Math.Max(_laps, race.Frame.PlayerCar.LapsCompleted);
+            if (Environment.GetEnvironmentVariable("QUIET") is { } lap && race.Me >= 0 && race.Frame.PlayerCar.Lap == int.Parse(lap) && (int)(race.Frame.PlayerCar.LapFraction * 50) != _part)
+            {
+                _part = (int)(race.Frame.PlayerCar.LapFraction * 50);
+                var track = race.Track;
+                Console.WriteLine($"{race.Frame.PlayerCar.LapFraction * 100,5:0.0}% load {track.Load} zone {track.Zone,-9} speed {race.Frame.Player.Speed,5:0.0} since exit {track.SecondsSinceExit,5:0.0} to braking {track.SecondsToBraking,5:0.0} quiet 2 s {track.NextQuiet(2)} 3 s {track.NextQuiet(3)} 5 s {track.NextQuiet(5)}");
+            }
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
