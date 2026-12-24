@@ -15,12 +15,13 @@ internal sealed record Parts(Worker Worker, RaceLoop Loop, OverlayHost Overlays,
     public static Parts Create(AppHost app, string folder, bool demo, string? replay)
     {
         var overlays = Core.Overlays.AllOverlays.Create();
-        IReadOnlyList<IGameReader> readers = replay is not null ? [new ReplayReader(replay) { RealTime = true }] : demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
+        var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
+        IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var worker = new Worker();
         // What is played teaches nothing about the driver: it gets a memory of its own.
-        var memory = new RaceMemory(demo || replay is not null ? Path.Combine(folder, "demo") : folder, worker);
-        var loop = new RaceLoop(readers, memory.Recorder.Listen(memory.Knowledge), worker, host);
+        var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, worker);
+        var loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), worker, host);
         var recording = new RecordingService(memory, loop, host);
         app.Offer<IPastRaces>(memory);
         var quiet = new Guard.QuietRace(app.Post, folder);
