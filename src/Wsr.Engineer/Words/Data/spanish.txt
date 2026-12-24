@@ -60,7 +60,7 @@ place-after = en la general | de la general | en tu clase | en la clase | de tu 
 nth.gear = marcha | velocidad
 nth.sector = sector
 nth.setting = modo
-nth.other = parada | detencion | stint | vez | mitad | juego | relevo | opcion | neumatico | sancion
+nth.other = combustible | reglaje | setup | parada | detencion | stint | vez | mitad | juego | relevo | opcion | neumatico | sancion
 often-no-place = primero | primera | primer | segundo | segunda | cuarto | cuarta
 in-place = en | vas | quedas | deja | es | eres | al | sigues | sales | saldrias | vuelves | volverias
 before-place = en | el | al | del | de | p | vas | eres
@@ -75,7 +75,7 @@ low = bajo | bajos
 high = alto | altos
 model = gt | gte | lmp | lmgt | lmh | f | formula | grupo | q | tcr | plan
 no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | primera mitad | segunda mitad | una vuelta atras | una vuelta perdida | una de | una cosa | dos cosas | tres cosas
-  | dos opciones | dos formas | un instante | por medio | en medio | uno por uno | medio de | un segundo por favor | dame un segundo | un paso
+  | dos opciones | dos formas | un instante | por medio | en medio | uno por uno | los dos | las dos | medio de | un segundo por favor | dame un segundo | un paso
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = y | e | pero | mientras | porque | pues | asi | entonces | quien | aunque
@@ -94,7 +94,7 @@ me = tu | encontraste | perdiste | ganaste | subiste | bajaste | te | ti | tus |
 he = él | lo tienes
 him = él | el de delante | el de adelante | de delante | de adelante | el de detras | el de atras | de detras | de atras | coche de delante | coche de detras | auto de adelante | auto de atras | coche delante | coche detras | auto adelante | auto atras | rival~ | lider | ese coche | ese auto | este coche | este auto
   | el siguiente | siguiente | el otro | otro | siguiente coche | siguiente auto | el primero | los de delante | los de atras | el que va delante | el que viene detras | el que viene atras | el que va adelante | ellos | contrario
-feminine-place = curva | recta | chicane | horquilla | parabolica | bajada | subida | variante | entrada | salida | frenada | ese | rampa | remonta | caza | source | moreneta
+feminine-place = curva | recta | s | chicane | horquilla | parabolica | bajada | subida | variante | entrada | salida | frenada | ese | rampa | remonta | caza | source | moreneta
 masculine-place = sacacorchos | tunel | puente | peralte | carrusel | hairpin | estadio | corkscrew | arco | lago
 plural-place = eses | enlazadas | esses
 
@@ -206,7 +206,7 @@ yellow = amarilla | bandera amarilla | amarillas | banderas amarillas
 red-flag = bandera roja | roja
 green = verde | bandera verde | relanzamiento | reanudacion | carrera relanzada | relargada
 blue = bandera azul | azul | banderas azules
-in-pits = ha parado | paro | parando | en boxes | en los boxes | en pits | en los pits | entro a | entro en | ha entrado | entro | en la calle de boxes | en el pit lane | acaba de parar | se fue a boxes | se ha ido a boxes | hizo la parada | ha hecho la parada | entra a boxes el
+in-pits = ha parado | paro | parando | en boxes | en los boxes | en pits | en los pits | entro a | entro en | ha entrado | entro | en la calle de boxes | en el pit lane | acaba de parar | se fue a boxes | se ha ido a boxes | entra a boxes el
 
 # Never said.
 too-sure = demostrado | demostrada | comprobado | comprobada | probado | probada | definitivamente | seguro que | es seguro | garantizado | garantizada | garantizo | sin duda | sin dudas | sin ninguna duda | con total seguridad | cien por cien seguro | estoy seguro | imposible | ni hablar | absolutamente | con certeza | certeza
@@ -220,17 +220,19 @@ other-pressure = aceite | combustible | freno | frenos | agua | aire | bajo | ma
 must-hear = no | ni | nunca | sin | delante | adelante | detras | atras | delantero | delantera | trasero | trasera | izquierdo | izquierda | derecho | derecha | box | boxes | entra | quedate | acercando | acerca | abriendo | alejando | recortando | subiendo | bajando | ganando | perdiendo | rapido | lento | mas | menos
   | falta | faltan | sobra | antes | despues | mojada | seca | amarilla | roja | verde | azul | ataca | ahorra | lider | lluvia
 
-# Around the name of a place: these are replaced by the place's own ("en la curva cinco"), after the others only the name follows.
 range-word = a | y | o | u | hasta
 of = de | sobre
 with = con
 between = entre=en
-at-place = en la | en el | en las | en los | en
-near-place = despues de la | antes de la | despues del | antes del | despues de | antes de | de la | del | de | hasta la | hasta | cerca de la | cerca de | para la | para | por la | tras la | tras | la | el | y | es | a la | a
 the = el | la | los | las | tus | esos | esas | estos | estas | ultimas | ultimos | proximas | proximos | del | al
 
+# The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
+# lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
+place-article = en_la en_el en_las en al | la el las - el | de_la del de_las de del | por_la por_el por_las por por_el | a_la al a_las a al
+place-bare = hasta | tras | para | entre | desde | sobre | hacia | curva es
+
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = box | plan | safety | hypercar | drs | dios
+capital = box | windows | plan | safety | hypercar | drs | dios
 after-name = es | esta | viene | paro | ha | tiene | fue | hizo | gano | perdio | entro | salio | paso | lidera | va | quedo | acaba | parece | necesita | llego | subio | cayo | sigue
 common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia | equilibrio | agarre | traccion | reglaje | motor | frenos | carrera | clase | radio | plan | final | salida | sesion | posicion | tiempos | problema | pregunta | respuesta | motivo | razon | algo | condiciones | temperatura | temperaturas
   | consumo | nivel | numero | numeros | datos | juego | llamada | recibido | copiado | entendido | perdona | perdon | cuidado | bien | bueno | buen | genial | manten | calma | paciencia | foco | objetivo | entrada | curva | recta | trazada | dano | danos | sector | resultado | orden | grupo | pelea | lucha | hoy
@@ -276,6 +278,9 @@ hear.pit = box | boxes | parada | pit | pits | pit stop | ventana | estrategia |
 hear.rejoin = si paro ahora | si entro ahora | salgo | donde salgo | si paramos ahora | en que posicion salgo | donde saldria
 hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones
 hear.again = repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
+hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
+hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
+hear.drink = beber | puedo beber | pueda beber | tomar agua
 hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado
 hear.talk = hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla
 hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oirme | alo
@@ -289,7 +294,7 @@ hear.that = eso | esto | aviso | avisos | recordatorio | recordatorios | aquello
 hear.me = yo | me | mi | mis | nos | nuestro | nuestra | estoy
 hear.he = él | lo | le | el tipo | ellos
 hear.final = en la ultima vuelta | la ultima vuelta | empiece la ultima vuelta | sea la ultima vuelta | llegue la ultima vuelta | vuelta final
-hear.filler = por | durante | el | la | los | las | un | una | es | esta | estan | estoy | voy | cuanto | cuanta | como | como voy | como va | como estan | cual | cual es | que | por favor | oye | entonces | puedes | tu | tengo | tenemos | tiene | tienes | hay | para | de | del | en | con | ahora | actual | ingeniero | y | ahi | a | al | sobre | aun | todavia
+hear.filler = curva | por | durante | el | la | los | las | un | una | es | esta | estan | estoy | voy | cuanto | cuanta | como | como voy | como va | como estan | cual | cual es | que | por favor | oye | entonces | puedes | tu | tengo | tenemos | tiene | tienes | hay | para | de | del | en | con | ahora | actual | ingeniero | y | ahi | a | al | sobre | aun | todavia
   | mas | menos | debajo | encima | por debajo | por encima | pase | sea | este | baje | suba | caiga | llegue | entre | haya | quede | supere | situacion | estado | nivel | vamos | coche | auto | mi coche | mi auto | el coche | el auto | solo | aqui | hoy | saber | quiero | necesito | bien | todo | carrera | va | van | son | ser
   | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el
 hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro

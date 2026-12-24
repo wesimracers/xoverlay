@@ -1,4 +1,5 @@
 using System.Text;
+using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -40,12 +41,12 @@ internal static class Slots
                 problems.Add(new Problem(ProblemKind.Slot, $"{{{path}}}", entry.Fact.Kind == FactKind.NotReported ? "The game does not report this. Say so, or leave it out." : "This word is not for speaking. Say it in your own words."));
                 continue;
             }
-            if (entry.Fact.Kind == FactKind.Where) words = AfterPreposition(text, words, speaker.Named(entry.Fact.Where), lexicon);
+            if (entry.Fact.Kind == FactKind.Where) words = Place(text, filled, entry.Fact.Where, speaker, lexicon);
             // "Car {ahead.car}" must not become "car car eight", "P{me.place}" not "p primeiro".
-            if (words.IndexOf(' ', StringComparison.Ordinal) is > 0 and var first && EndsWithWord(text, Token.Fold(words.AsSpan(0, first)))) text.Length = text.ToString().TrimEnd().Length - first;
-            else if (entry.Fact.Kind == FactKind.Place && EndsWithWord(text, "p")) text.Length = text.ToString().TrimEnd().Length - 1;
+            if (words.IndexOf(' ', StringComparison.Ordinal) is > 0 and var first && EndsWith(text, words[..first])) text.Length = text.ToString().TrimEnd().Length - first;
+            else if (entry.Fact.Kind == FactKind.Place && EndsWith(text, "p")) text.Length = text.ToString().TrimEnd().Length - 1;
             at += Repeated(sentence[at..], words, lexicon);
-            if (EndsWithWord(text, "a") && speaker.Language == Language.English && words.StartsWith("eight", StringComparison.Ordinal) | words.StartsWith("eleven", StringComparison.Ordinal)) text.Append('n');
+            if (EndsWith(text, "a") && speaker.Language == Language.English && words.StartsWith("eight", StringComparison.Ordinal) | words.StartsWith("eleven", StringComparison.Ordinal)) text.Append('n');
             if (text.Length > 0 && char.IsLetterOrDigit(text[^1])) text.Append(' ');
             if (IsStart(text)) words = char.ToUpperInvariant(words[0]) + words[1..];
             filled.Add(new Filled(text.Length, text.Length + words.Length, entry));
@@ -75,7 +76,7 @@ internal static class Slots
     private static void JoinRange(StringBuilder text, List<Filled> filled, Lexicon lexicon)
     {
         var (first, second) = (filled[^2], filled[^1]);
-        if (!IsRange(text.ToString(), first, second, lexicon)) return;
+        if (first.Fact.Fact.Kind == FactKind.Where || !IsRange(text.ToString(), first, second, lexicon)) return;
         var (from, to) = (text.ToString(first.Start, first.End - first.Start), text.ToString(second.Start, second.End - second.Start));
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
@@ -124,23 +125,18 @@ internal static class Slots
         return $"There is no such path. Nearest: {string.Join(", ", near)}.";
     }
 
-    /// <summary>Places bring their own preposition: "in {where}" must not become "in in turn five", and "after {where}" needs none.</summary>
-    private static string AfterPreposition(StringBuilder text, string at, string named, Lexicon lexicon)
+    /// <summary>A place agrees with what stands before it, and a second one with the first: "da curva cinco e da curva sete".</summary>
+    private static string Place(StringBuilder text, List<Filled> filled, Place place, Speaker speaker, Lexicon lexicon)
     {
-        foreach (var preposition in lexicon["at-place"])
-            if (EndsWithWord(text, preposition))
-            {
-                text.Length = text.ToString().TrimEnd().Length - preposition.Length;
-                return at;
-            }
-        return lexicon["near-place"].Any(preposition => EndsWithWord(text, preposition)) ? named : at;
+        var said = text.ToString();
+        if (filled is [.., { Fact.Fact.Kind: FactKind.Where } first] && lexicon["and"].Contains(Token.Fold(said.AsSpan(first.End).Trim())))
+            return speaker.Places.After(said[..(first.End - speaker.Named(first.Fact.Fact.Where).Length)], place, out _);
+        var words = speaker.Places.After(said, place, out var end);
+        text.Length = end;
+        return words;
     }
 
-    private static bool EndsWithWord(StringBuilder text, string word)
-    {
-        var before = text.ToString().TrimEnd();
-        return Token.Fold(before).EndsWith(word, StringComparison.Ordinal) && (before.Length == word.Length || before[^(word.Length + 1)] == ' ');
-    }
+    private static bool EndsWith(StringBuilder text, string word) => Token.EndsWith(text.ToString().TrimEnd(), word);
 
     private static bool IsStart(StringBuilder text)
     {

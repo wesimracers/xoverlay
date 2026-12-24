@@ -83,6 +83,9 @@ internal readonly record struct Token(TokenKind Kind, string Text, int Start, in
         return double.Parse(text.AsSpan(start, length), CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The last word or words of a text, in any case.</summary>
+    public static bool EndsWith(string text, string word) => text.EndsWith(word, StringComparison.OrdinalIgnoreCase) && (text.Length == word.Length || !char.IsLetterOrDigit(text[^(word.Length + 1)]));
+
     /// <summary>English short forms become two words: "you're" is "you are".</summary>
     private static void Word(string text, ref int at, Lexicon lexicon, List<Token> tokens)
     {

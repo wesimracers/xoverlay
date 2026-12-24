@@ -26,6 +26,8 @@ public enum OrderWhen : byte
     /// <summary>Fuel for fewer laps than this.</summary>
     FuelUnder,
     RainStarts, RivalPits, LastLap,
+    /// <summary>At this corner; in the next quiet stretch.</summary>
+    AtTurn, CanDrink,
 }
 
 /// <summary>Which car the driver spoke of. Unsaid: ask back, or take the one the engineer spoke of last.</summary>
@@ -49,11 +51,11 @@ public static class Hearing
 {
     /// <summary>What words are about. The lists in Data are called "hear." and the name.</summary>
     [Flags]
-    private enum Word : uint
+    private enum Word : ulong
     {
         None = 0, Gap = 1, Who = 2, Ahead = 4, Behind = 8, Leader = 0x10, Fuel = 0x20, Energy = 0x40, Laps = 0x80, Tyres = 0x100, Position = 0x200, Last = 0x400, Best = 0x800, Weather = 0x1000, Rain = 0x2000,
         Damage = 0x4000, Pit = 0x8000, Rejoin = 0x1_0000, Incidents = 0x2_0000, Again = 0x4_0000, Quiet = 0x8_0000, Talk = 0x10_0000, Check = 0x20_0000, Noted = 0x40_0000, Tell = 0x80_0000, When = 0x100_0000,
-        Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000, Filler = 0x8000_0000,
+        Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000, Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -61,7 +63,7 @@ public static class Hearing
         (Word.Gap | Word.Ahead, "gap-ahead"), (Word.Ahead, "gap-ahead"), (Word.Gap | Word.Behind, "gap-behind"), (Word.Behind, "gap-behind"), (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"), (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"),
         (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"), (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
-        (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"),
+        (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
     ];
 
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
@@ -130,6 +132,7 @@ public static class Hearing
             {
                 Word.Rain or Word.Rain | Word.Weather => new Order(OrderWhen.RainStarts, Topic: "weather"),
                 Word.Final => new Order(OrderWhen.LastLap),
+                Word.Drink => new Order(OrderWhen.CanDrink),
                 _ => (conditions & ~(Word.Ahead | Word.Behind | Word.Leader)) == Word.Pit && (side != Side.Unsaid || (words & Word.He) != 0) ? new Order(OrderWhen.RivalPits, Side: side) : null,
             };
         }
@@ -137,7 +140,8 @@ public static class Hearing
         var say = TopicOf(about & ~Word.Laps) ?? "";
         return one.Can(FactKind.LapNumber) ? new Order(OrderWhen.OnLap, ValueOf(one, FactKind.LapNumber), say, SideOf(say))
             : one.Can(FactKind.Laps) ? new Order(OrderWhen.InLaps, ValueOf(one, FactKind.Laps), say, SideOf(say))
-            : one.Can(FactKind.Minutes) ? new Order(OrderWhen.InMinutes, ValueOf(one, FactKind.Minutes), say, SideOf(say)) : null;
+            : one.Can(FactKind.Minutes) ? new Order(OrderWhen.InMinutes, ValueOf(one, FactKind.Minutes), say, SideOf(say))
+            : one.Can(FactKind.Corner) ? new Order(OrderWhen.AtTurn, ValueOf(one, FactKind.Corner), say, SideOf(say)) : null;
     }
 
     private static Side SideOf(string topic) => topic.EndsWith("ahead", StringComparison.Ordinal) ? Side.Ahead : topic.EndsWith("behind", StringComparison.Ordinal) ? Side.Behind : topic.EndsWith("leader", StringComparison.Ordinal) ? Side.Leader : Side.Unsaid;

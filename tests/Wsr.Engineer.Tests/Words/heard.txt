@@ -327,3 +327,26 @@ es-419 | ¿qué lugar voy? | position
 es-419 | repite por favor | SayAgain
 es-419 | ¿cómo están las gomas? | tyres
 es-419 | avísame cuando el de adelante pare | Order RivalPits 0 Ahead
+en | What was that? | what-was-that
+en | what was that penalty for | Unsure
+en | what is the penalty for? | what-was-that
+en | why did I get a penalty | what-was-that
+en | What happened? | what-was-that
+en | What did I miss? | what-did-i-miss
+en | anything new? | what-did-i-miss
+en | tell me when I can drink | Order CanDrink 0 Unsaid
+en | tell me the gap ahead at turn five | Order AtTurn 5 Ahead
+en | not that again | StopOrder
+pt-BR | O que foi isso? | what-was-that
+pt-BR | punição por quê? | what-was-that
+pt-BR | o que aconteceu | what-was-that
+pt-BR | O que eu perdi? | what-did-i-miss
+pt-BR | avisa quando der pra beber | Order CanDrink 0 Unsaid
+pt-PT | O que foi aquilo? | what-was-that
+pt-PT | perdi alguma coisa? | what-did-i-miss
+es-ES | ¿Qué ha sido eso? | what-was-that
+es-ES | ¿por qué la sanción? | what-was-that
+es-ES | ¿Qué me he perdido? | what-did-i-miss
+es-ES | avísame cuando pueda beber | Order CanDrink 0 Unsaid
+es-419 | ¿Qué pasó? | what-was-that
+es-419 | ¿Qué me perdí? | what-did-i-miss

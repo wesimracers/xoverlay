@@ -9,13 +9,13 @@ namespace Wsr.Engineer.Words;
 public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<Fact> Facts, float Seconds);
 
 /// <summary>
-/// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, answers.txt and radio.txt, one block
+/// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, advice.txt, answers.txt and radio.txt, one block
 /// per call with all languages below each other; how to read them stands at the top of calls.txt. A call is said only when the
 /// facts it speaks of are in the sheet, so it can never claim more than they do.
 /// </summary>
 public sealed class Phrases(Language language, Character character, SpeakingTime time)
 {
-    private static readonly string[] Characters = ["calm", "warm", "tough"];
+    private static readonly string[] Characters = ["calm", "warm", "tough"], Files = ["calls.txt", "advice.txt", "answers.txt", "radio.txt"];
     private static readonly Lazy<Dictionary<string, Call>> All = new(Read);
     private readonly Dictionary<string, int> _said = [];
 
@@ -94,7 +94,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     {
         var calls = new Dictionary<string, Call>();
         Call? call = null;
-        foreach (var line in Lexicon.Lines("calls.txt").Concat(Lexicon.Lines("answers.txt")).Concat(Lexicon.Lines("radio.txt")))
+        foreach (var line in Files.SelectMany(Lexicon.Lines))
         {
             var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (line[0] == '[')

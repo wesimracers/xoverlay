@@ -62,6 +62,8 @@ internal static class Meaning
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
     public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save | Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar;
+    /// <summary>Said with these, "a lap" is a number.</summary>
+    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
     public const Subject Move = Subject.Gained | Subject.Lost | Subject.Cost;
     public const Subject Rate = Subject.Change | Subject.Faster;
@@ -171,14 +173,6 @@ internal static class Meaning
     public static bool IsName(in Fact fact) => Parts(fact.Path)[^1] is "name" or "class";
 
     public static bool IsCarNumber(in Fact fact) => Parts(fact.Path)[^1] == "car" && fact.Text.Length > 0 && char.IsAsciiDigit(fact.Text[0]);
-
-    /// <summary>The article a corner's own name needs: f, m, p (many) or a space when nobody knows.</summary>
-    public static char GenderOf(string place, Language language)
-    {
-        var lexicon = Lexicon.For(language);
-        var first = Token.Fold(place.Split(' ')[0]);
-        return lexicon["feminine-place"].Contains(first) ? 'f' : lexicon["masculine-place"].Contains(first) ? 'm' : lexicon["plural-place"].Contains(first) ? 'p' : ' ';
-    }
 
     public static Subject Group(Subject subject)
     {

@@ -84,18 +84,9 @@ internal sealed class SpanishSpeaker : Speaker
 
     public override string CarDigits(string number) => IsReadAsOne(number) ? Number(int.Parse(number)) : DigitByDigit(number, "seis");
 
-    public override string At(Place place) => place switch
-    {
-        { Kind: PlaceKind.Turn, Name.Length: > 0 } => Meaning.GenderOf(place.Name, Language) switch { 'f' => "en la ", 'm' => "en el ", 'p' => "en las ", _ => "en " } + place.Name,
-        { Kind: PlaceKind.Turn, Turn: > 0 } => "en la " + Named(place),
-        { Kind: PlaceKind.StraightAfterTurn } => "en " + Named(place),
-        _ => $"al {Number(Round(place.Fraction * 100))} por ciento de la vuelta",
-    };
-
     public override string Named(Place place) => place switch
     {
-        { Kind: PlaceKind.StraightAfterTurn, Name.Length: > 0 } => "la recta después de " + place.Name,
-        { Kind: PlaceKind.StraightAfterTurn } => "la recta después de la " + Named(place with { Kind = PlaceKind.Turn }),
+        { Kind: PlaceKind.StraightAfterTurn } => "recta después " + Places.After("de", place with { Kind = PlaceKind.Turn }, out _),
         { Name.Length: > 0 } => place.Name,
         { Turn: > 0 } => "curva " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} por ciento de la vuelta",

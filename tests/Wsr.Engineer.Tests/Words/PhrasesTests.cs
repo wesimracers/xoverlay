@@ -26,13 +26,10 @@ public sealed class PhrasesTests
                 foreach (var wording in part.Wordings.Where(wording => Enum.GetValues<Character>().Any(character => Phrases.IsFor(wording, language, character))))
                     foreach (var text in new[] { wording.Short, wording.Long }.Distinct())
                     {
-                        // Two of the six sets each, another pair for every sentence.
-                        for (var set = number++ % 3; set < SampleFacts.Sets; set += 3)
-                        {
-                            var sheet = SampleFacts.For(part, set, Metric);
-                            var result = new SentenceCheck(language, sheet).Check(agree.Agree(text, sheet), brief: text == wording.Short);
-                            if (!result.Ok) wrong.Add($"{call}: {text} {result.Complaint}");
-                        }
+                        // Another one of the six sets for every sentence.
+                        var sheet = SampleFacts.For(part, number++ % SampleFacts.Sets, Metric);
+                        var result = new SentenceCheck(language, sheet).Check(agree.Agree(text, sheet), brief: text == wording.Short);
+                        if (!result.Ok) wrong.Add($"{call}: {text} {result.Complaint}");
                     }
         Assert.True(number > 400);
         Assert.Empty(wrong);

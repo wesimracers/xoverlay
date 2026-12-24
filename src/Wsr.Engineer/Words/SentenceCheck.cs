@@ -268,7 +268,7 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>"Uma volta" and "a lap" are one lap when the words around count.</summary>
-    private static bool Counts(FoundNumber number, View view) => !view.Not && (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : Meaning.Amount)) != 0;
+    private static bool Counts(FoundNumber number, View view) => !view.Not && (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : Meaning.Counting)) != 0;
 
     /// <summary>Two stops are not two cars.</summary>
     private static bool CountsSame(FoundNumber number, FactEntry entry) => number.Counts == Counted.Something || entry.Fact.Kind != FactKind.Count || Meaning.CountedBy(entry.Fact.Path) == number.Counts;

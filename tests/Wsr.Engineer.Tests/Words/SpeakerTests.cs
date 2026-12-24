@@ -59,7 +59,7 @@ public sealed class SpeakerTests
     [Theory]
     [InlineData(PlaceKind.Turn, 5, "", "in turn five", "na curva cinco", "na curva cinco", "en la curva cinco", "en la curva cinco")]
     [InlineData(PlaceKind.Turn, 2, "Curva do Sol", "at Curva do Sol", "na Curva do Sol", "na Curva do Sol", "en la Curva do Sol", "en la Curva do Sol")]
-    [InlineData(PlaceKind.Turn, 3, "S do Sol", "at S do Sol", "no S do Sol", "no S do Sol", "en S do Sol", "en S do Sol")]
+    [InlineData(PlaceKind.Turn, 3, "S do Sol", "at S do Sol", "no S do Sol", "no S do Sol", "en la S do Sol", "en la S do Sol")]
     [InlineData(PlaceKind.Turn, 4, "Karussell", "at Karussell", "em Karussell", "em Karussell", "en Karussell", "en Karussell")]
     [InlineData(PlaceKind.StraightAfterTurn, 7, "", "on the straight after turn seven", "na reta depois da curva sete", "na reta depois da curva sete", "en la recta después de la curva siete", "en la recta después de la curva siete")]
     [InlineData(PlaceKind.Share, 0, "", "at thirty-four percent of the lap", "a trinta e quatro por cento da volta", "a trinta e quatro por cento da volta", "al treinta y cuatro por ciento de la vuelta", "al treinta y cuatro por ciento de la vuelta")]

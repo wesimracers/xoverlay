@@ -17,13 +17,20 @@ internal sealed class Pattern
 {
     private const int MostSkipped = 3;
     private readonly string[] _parts;
+    /// <summary>Of a pattern that starts with a word: nearly all are ruled out by it.</summary>
+    private readonly char? _letter;
 
-    public Pattern(string text) => _parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    public Pattern(string text)
+    {
+        _parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (char.IsLetter(_parts[0][0])) _letter = _parts[0][0];
+    }
 
     /// <summary>Where the match that starts here ends, or -1.</summary>
-    public int Match(IReadOnlyList<Item> items, int at, Pattern[] otherCar) => Match(0, items, at, otherCar);
+    public int Match(List<Item> items, int at, Pattern[] otherCar) =>
+        _letter is { } letter && (at >= items.Count || items[at].Word is not [var first, ..] || first != letter) ? -1 : Match(0, items, at, otherCar);
 
-    private int Match(int part, IReadOnlyList<Item> items, int at, Pattern[] otherCar)
+    private int Match(int part, List<Item> items, int at, Pattern[] otherCar)
     {
         if (part == _parts.Length) return at;
         var wanted = _parts[part];

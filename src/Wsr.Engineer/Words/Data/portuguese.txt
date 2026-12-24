@@ -60,7 +60,7 @@ place-after = no geral | na geral | a geral | na classe | na sua classe | na tua
 nth.gear = marcha | mudanca | velocidade
 nth.sector = setor | sector
 nth.setting = modo
-nth.other = parada | paragem | stint | vez | metade | jogo | opcao | pneu | volta rapida | feira | punicao | penalizacao
+nth.other = combustivel | acerto | setup | parada | paragem | stint | vez | metade | jogo | opcao | pneu | volta rapida | feira | punicao | penalizacao
 often-no-place = primeiro | primeira | segundo | segunda | quarto | quarta
 in-place = em | é | para | es
 before-place = em | o | para | no | do | de | p | é | es
@@ -76,7 +76,7 @@ high = alto | altos
 model = gt | gte | lmp | lmgt | lmh | f | formula | grupo | q | tcr | plano
 no-number = um pouco | uma vez | de uma vez | um momento | um segundo ai | so um segundo | espera um segundo | me da um segundo | um ao outro | meia noite | meio dia | primeira metade | segunda metade | uma volta atras
   | uma volta a frente | segunda feira | um dos | uma das | uma coisa | duas coisas | tres coisas | um a um | uma a uma | um de cada vez | um bocado | um bocadinho | em primeiro lugar a | duas opcoes | duas formas | um instante
-  | a meio da | a meio do | a meio de | por meio | no meio | ao meio | meio da | pelo meio | um por um | nenhum um | quarta feira | quinta feira | um passo
+  | a meio da | a meio do | a meio de | por meio | no meio | ao meio | meio da | pelo meio | um por um | nenhum um | dos dois | os dois | dos dois lados | quarta feira | quinta feira | um passo
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = e | mas | enquanto | porque | pois | entao | porem | quem
@@ -200,7 +200,7 @@ short-now = nao chega ate | nao da para chegar | falta combustivel | falta * com
 enough = da para chegar | da ate o fim | da ate ao fim | chega ate o fim | chega ao fim | combustivel esta bom | combustivel bom | combustivel ok | de sobra | suficiente | tranquilo de combustivel | sobra combustivel | combustivel tranquilo | combustivel suficiente | bem de combustivel | chega para o fim
   | da e sobra | combustivel esta ok | sobra * de combustivel | da para terminar | combustivel esta tranquilo
 box-now = ^ box $ | ^ box box | box agora | box nesta volta | box nessa volta | entra agora | entra nos boxes | entra nas boxes | entra nesta volta | entra nessa volta | box esta volta | para agora | para nesta volta | para nessa volta | vem pro box | vem para o box | vem para os boxes | ^ box para
-  | pare agora | tem que parar | tens de parar | precisa parar agora | boxes agora | boxes nesta volta | box box | vem agora
+  | pare agora | parar agora | parar nesta volta | parar nessa volta | parar ja | boxes agora | boxes nesta volta | box box | vem agora
 stay-out = fica na pista | fique na pista | fica em pista | mantem-te em pista | mantem te em pista | nao para agora | nao para nesta | nao entra | nao entres | nao pares | nao pare | segue na pista | continua na pista | continua em pista | fica fora | nao e para parar | nao vem | permanece na pista | nada de box | sem box agora
 push = acelera | ataca | push | puxa | pe embaixo | a fundo | aperta | forca total | vai com tudo | ritmo de ataque | ataque | acelerar | atacar | puxar
 save-now = poupa combustivel | poupa gasolina | economiza combustivel | economiza gasolina | economizar combustivel | poupar combustivel | tira o pe antes | tire o pe antes | levanta o pe antes | lift-and-coast | economize | poupa energia | economiza energia | tirar o pe antes
@@ -215,7 +215,7 @@ yellow = amarela | bandeira amarela | amarelas | bandeiras amarelas
 red-flag = bandeira vermelha | vermelha
 green = verde | bandeira verde | relargada | recomeco | corrida reiniciada | largada
 blue = bandeira azul | azul | bandeiras azuis
-in-pits = parou | parando | a parar | nos boxes | nas boxes | no pit | no box | na box | entrou nos | entrou nas | no pit lane | entrou no box | foi para o box | foi para os boxes | foi para as boxes | acabou de parar | entrou para parar | na via das boxes | fez a parada | fez a paragem
+in-pits = parou | parando | a parar | nos boxes | nas boxes | no pit | no box | na box | entrou nos | entrou nas | no pit lane | entrou no box | foi para o box | foi para os boxes | foi para as boxes | acabou de parar | entrou para parar | na via das boxes
 
 # Never said.
 too-sure = comprovado | comprovada | provado | provada | prova que | com-certeza | certeza absoluta | definitivamente | garantido | garantida | garanto | sem duvida | sem duvidas | com-toda-certeza | cem por cento certo | tenho certeza | certamente | impossivel | sem chance | nenhuma chance | absolutamente | seguramente
@@ -230,17 +230,19 @@ other-pressure = oleo | combustivel | freio | travao | travoes | agua | ar | sob
 must-hear = nao | nem | nunca | sem | frente | atras | tras | dianteiro | dianteira | traseiro | traseira | esquerdo | esquerda | direito | direita | box | boxes | entra | fica | para | chegando | chegar | abrindo | abrir | diminuindo | aumentando | ganhando | perdendo | rapido | lento | mais | menos | faltam | falta
   | sobra | antes | depois | molhada | seca | amarela | vermelha | verde | azul | acelera | poupa | lider | chuva
 
-# Around the name of a place: these are replaced by the place's own ("na curva cinco"), after the others only the name follows.
 range-word = a | e | ou | ate
 of = de | dos | das | do | em
 with = com
 between = entre=em
-at-place = na | no | nas | nos | em
-near-place = depois da | antes da | depois do | antes do | depois de | antes de | da | do | de | a | ate a | perto da | perto do | para a | para o | e | é | pela | pelo | apos a | apos o
 the = o | a | os | as | da | do | das | dos | na | no | nas | nos | suas | seus | tuas | teus | essas | esses | estas | estes | ultimas | ultimos | proximas | proximos
 
+# The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
+# lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
+place-article = na no nos em a | a o os - - | da do dos de de | pela pelo pelos por por | pra pro pros pra pra | à ao aos a a | até_a até_o até_os até até/até_à até_ao até_aos até até
+place-bare = após | para | entre | desde | sobre | curva é
+
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = box | plano | safety | hypercar | drs | deus | brasil | portugal
+capital = box | windows | plano | safety | hypercar | drs | deus | brasil | portugal
 after-name = é | esta | vem | parou | tem | foi | fez | ganhou | perdeu | entrou | saiu | passou | lidera | vai | ficou | acabou | anda | parece | precisa | chegou | subiu | caiu | esteve
 common = trafego | todos | todo | toda | todas | alguem | tempo | estrategia | equilibrio | aderencia | tracao | acerto | motor | freios | travoes | corrida | classe | radio | plano | final | largada | arranque | sessao | posicao | tempos | problema | pergunta | resposta | motivo | razao | algo | condicoes
   | temperatura | temperaturas | consumo | nivel | numero | numeros | dados | jogo | chamada | entendido | copiado | desculpa | cuidado | boa | otimo | mandou | mantem | bem | calma | paciencia | foco | alvo | saida | entrada | curva | reta | tracado | trajetoria | dano | danos | setor | rival
@@ -288,6 +290,9 @@ hear.pit = box | boxes | parada | paragem | pit | pit stop | janela | estrategia
 hear.rejoin = se eu parar agora | se parar agora | se paro agora | volto em | saio em | se eu entrar agora | se entrar agora | volto onde | se eu parar | saio onde | onde eu volto | onde volto | onde saio
 hear.incidents = incidentes | pontos de incidente | pontos | limites de pista | incidente | punicoes
 hear.again = repete | repete isso | de novo | fala de novo | o que voce disse | o que disseste | como é | nao entendi | nao ouvi | outra vez | repete por favor | diz outra vez | nao percebi | pode repetir | podes repetir | repetir
+hear.happened = o que foi isso | o que foi aquilo | o que aconteceu | o que houve | que punicao é essa | por que a punicao | por que essa punicao | punicao por que | porque a penalizacao | que penalizacao é essa | que bandeira é essa | o que eu fiz | o que fiz
+hear.missed = o que eu perdi | o que perdi | perdi alguma coisa | o que mudou | alguma novidade | novidades | que novidades ha
+hear.drink = beber | posso beber | der para beber | puder beber | tomar agua
 hear.quiet = quieto | fica quieto | silencio | cala a boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | cala te | me deixa pilotar | deixa me conduzir | agora nao | cala | sossego | deixa eu dirigir | deixa eu pilotar
 hear.talk = pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta a falar | pode voltar a falar | fala ai | me mantem informado | mantem me informado | podes voltar a falar
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas a ouvir | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi
@@ -301,7 +306,7 @@ hear.that = isso | isto | aviso | avisos | lembrete | lembretes | aquilo | essa 
 hear.me = eu | me | mim | meu | minha | nos | gente | nosso | nossa | te
 hear.he = ele | dele | o cara | eles
 hear.final = na ultima volta | ultima volta comecar | a ultima volta | for a ultima volta | chegar a ultima volta | volta final
-hear.filler = por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | pro | pros | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
+hear.filler = curva | por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | pro | pros | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
   | mais | menos | abaixo | acima | passar | for | estiver | ficar | cair | baixar | tiver | entrar | parar | comecar | chegar | subir | diminuir | aumentar | situacao | estado | nivel | aos | ao | as | pela | pelo | meu carro | carro | o carro | so | aqui | hoje | ver | saber | sabe | quero | preciso | bem
   | tudo | estamos | sao | ser | da corrida | corrida | estas | restantes | nosso | tempo | disso | nisso | onde
 hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | pego | porque | acelero | poupo | rapido | mais rapido

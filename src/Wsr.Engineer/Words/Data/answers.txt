@@ -438,6 +438,21 @@ pt-BR any  O carro precisa de conserto. O jogo pede uma parada.
 pt-PT any  O carro precisa de reparação. O jogo pede uma paragem.
 es-ES any  El coche necesita reparación. El juego pide una parada.
 es-419 any  El auto necesita reparación. El juego pide una parada.
+? health.loss_kmh health.loss_s_per_lap
+en    any  You lose {health.loss_kmh} on the straights, {health.loss_s_per_lap}.
+pt-BR any  Você perde {health.loss_kmh} nas retas, {health.loss_s_per_lap}.
+pt-PT any  Perdes {health.loss_kmh} nas retas, {health.loss_s_per_lap}.
+es    any  Pierdes {health.loss_kmh} en las rectas, {health.loss_s_per_lap}.
+? health.loss=none
+en    any  Same top speed as before. I measure no loss.
+pt-BR any  A mesma velocidade final de antes. Não vejo perda.
+pt-PT any  A mesma velocidade de ponta de antes. Não vejo perda.
+es    any  La misma velocidad punta que antes. No veo pérdida.
+? health.loss=unknown
+en    any  I don't know yet. I need a few laps without traffic.
+pt-BR any  Ainda não sei. Preciso de algumas voltas sem tráfego.
+pt-PT any  Ainda não sei. Preciso de algumas voltas sem tráfego.
+es    any  Aún no lo sé. Necesito algunas vueltas sin tráfico.
 ? damage.body=heavy
 en    any  Heavy damage to the body.
 pt-BR any  Dano grande na carroceria.
@@ -520,3 +535,60 @@ es    any  Llevas {limits.points} de incidentes.
 en    any  I don't have incident points here.
 pt    any  Não tenho pontos de incidente aqui.
 es    any  Aquí no tengo puntos de incidentes.
+
+[answer.what-was-that] 1
+? penalty.kind penalty.reason penalty.sure=no
+en    any  {penalty.kind}, probably {penalty.reason}.
+pt    any  {penalty.kind}, provavelmente {penalty.reason}.
+es    any  {penalty.kind}, probablemente {penalty.reason}.
+? penalty.kind penalty.reason
+en    any  {penalty.kind} {penalty.reason}.
+pt    any  {penalty.kind} {penalty.reason}.
+es    any  {penalty.kind} {penalty.reason}.
+? penalty.kind
+en    any  {penalty.kind}. The game gives no reason.
+pt-BR any  {penalty.kind}. O jogo não diz por quê.
+pt-PT any  {penalty.kind}. O jogo não diz porquê.
+es    any  {penalty.kind}. El juego no dice por qué.
+? event.points event.where
+en    any  {event.points}, {event.where}.
+pt    any  {event.points} de incidente, {event.where}.
+es    any  {event.points} de incidentes, {event.where}.
+? event.points
+en    any  {event.points}. The game gives no reason.
+pt-BR any  {event.points} de incidente. O jogo não diz por quê.
+pt-PT any  {event.points} de incidente. O jogo não diz porquê.
+es    any  {event.points} de incidentes. El juego no dice por qué.
+? session.flag=blue
+en    any  A blue flag, for a faster car.
+pt    any  Bandeira azul, por causa de um carro mais rápido.
+es-ES any  Bandera azul, por un coche más rápido.
+es-419 any  Bandera azul, por un auto más rápido.
+? session.flag=yellow hazard.where
+en    any  A yellow flag {hazard.where}.
+pt    any  Bandeira amarela {hazard.where}.
+es    any  Bandera amarilla {hazard.where}.
+? event.lost me.place
+en    any  You lost {event.lost}. You're {me.place} now.
+pt-BR any  Você perdeu {event.lost}. Agora é {me.place}.
+pt-PT any  Perdeste {event.lost}. Agora estás em {me.place}.
+es-ES any  Has perdido {event.lost}. Ahora vas {me.place}.
+es-419 any  Perdiste {event.lost}. Ahora vas {me.place}.
+?
+en    any  Nothing happened that I know of.
+pt    any  Não aconteceu nada, que eu saiba.
+es-ES any  No ha pasado nada, que yo sepa.
+es-419 any  No pasó nada, que yo sepa.
+
+[answer.what-did-i-miss] 1
+? missed.from_place me.place
+en    any  You were {missed.from_place}, now you're {me.place}.
+pt-BR any  Você era {missed.from_place}, agora é {me.place}.
+pt-PT any  Estavas em {missed.from_place}, agora estás em {me.place}.
+es    any  Ibas {missed.from_place}, ahora vas {me.place}.
+?
+en    any  You missed nothing.
+pt-BR any  Você não perdeu nada.
+pt-PT any  Não perdeste nada.
+es-ES any  No te has perdido nada.
+es-419 any  No te perdiste nada.

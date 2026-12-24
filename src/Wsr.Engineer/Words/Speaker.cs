@@ -19,8 +19,14 @@ public abstract class Speaker
         foreach (var item in Lexicon.For(language)["say"])
         {
             var pair = item.Split('=');
-            var variants = pair[1].Split('/');
-            _words[pair[0]] = variants[language is Language.Portugal or Language.LatinAmerica ? variants.Length - 1 : 0].Trim();
+            _words[pair[0]] = Mine(pair[1]);
+        }
+        Places = new PlaceWords(Lexicon.For(language), [.. Lexicon.For(language)["place-article"].Select(Mine)], Named);
+
+        string Mine(string item)
+        {
+            var variants = item.Split('/');
+            return variants[language is Language.Portugal or Language.LatinAmerica ? variants.Length - 1 : 0].Trim();
         }
     }
 
@@ -76,9 +82,7 @@ public abstract class Speaker
     public string CarNumber(string number) => $"{Car.One} {CarDigits(number)}";
     /// <summary>"Sixty-three", "eight two seven", "zero zero sete".</summary>
     public abstract string CarDigits(string number);
-    /// <summary>"In turn five", "na curva cinco": ready to stand anywhere in a sentence.</summary>
-    public abstract string At(Place place);
-    /// <summary>"Turn five", "curva cinco": after a preposition.</summary>
+    /// <summary>"Turn five", "curva cinco", "reta depois da curva cinco": without the words around it.</summary>
     public abstract string Named(Place place);
     /// <summary>"About eleven laps", "umas onze voltas".</summary>
     private protected abstract string About(string words, double value, bool feminine, bool countable);
@@ -90,6 +94,12 @@ public abstract class Speaker
     public abstract string IThink { get; }
 
     public string Number(long value) => Number(value, Form.Alone);
+
+    /// <summary>"In turn five", "na curva cinco": ready to stand anywhere in a sentence.</summary>
+    public string At(Place place) => Places.At(place);
+
+    /// <summary>The words before a place.</summary>
+    internal PlaceWords Places { get; }
 
     /// <summary>The unit in full: "seconds" for "s".</summary>
     internal string UnitName(Unit unit, bool one)
@@ -149,10 +159,17 @@ public abstract class Speaker
             FactKind.Minutes => Minutes(value),
             FactKind.Word or FactKind.Name when Meaning.IsCarNumber(fact) => CarNumber(fact.Text),
             FactKind.Word when !Meaning.IsName(fact) => _words.GetValueOrDefault(Meaning.VocabularyKey(fact)),
-            FactKind.Word or FactKind.Name or FactKind.Setting => SpeechText.Clean(fact.Text, Language).TrimEnd('.'),
+            FactKind.Word or FactKind.Name or FactKind.Setting => Outside(fact.Text),
             FactKind.Where => At(fact.Where),
             _ => null,
         };
+    }
+
+    /// <summary>A name or a setting: "A. Moreau", "54.5".</summary>
+    private string Outside(string text)
+    {
+        var words = SpeechText.Clean(text, Language).TrimEnd('.');
+        return words.Length > 0 && text.Length > 0 && !char.IsLetter(text[0]) ? char.ToLowerInvariant(words[0]) + words[1..] : words;
     }
 
     /// <summary>The same for a value we only worked out or learned. Null when it cannot be said, or is vague enough: "less than one tenth".</summary>

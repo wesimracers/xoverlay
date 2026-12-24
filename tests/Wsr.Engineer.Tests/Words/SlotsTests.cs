@@ -40,14 +40,37 @@ public sealed class SlotsTests
     }
 
     [Theory]
-    [InlineData(Language.English, "You lose time in {corner.where}.", "You lose time in turn five.")]
-    [InlineData(Language.English, "Careful after {corner.where}.", "Careful after turn five.")]
-    [InlineData(Language.Brazil, "Você perde tempo {corner.where}.", "Você perde tempo na curva cinco.")]
-    [InlineData(Language.Brazil, "Você perde tempo na {corner.where}.", "Você perde tempo na curva cinco.")]
-    [InlineData(Language.Spain, "Pierdes tiempo en {corner.where}.", "Pierdes tiempo en la curva cinco.")]
-    public void A_place_brings_its_own_little_word_and_never_two(Language language, string written, string spoken)
+    [InlineData(Language.English, "You lose time in {corner.where}.", "You lose time in turn five.", "You lose time on the straight after turn five.", "You lose time at S do Sol.")]
+    [InlineData(Language.English, "Careful after {corner.where}.", "Careful after turn five.", "Careful after the straight after turn five.", "Careful after S do Sol.")]
+    [InlineData(Language.English, "Easy into the {corner.where}.", "Easy into turn five.", "Easy into the straight after turn five.", "Easy into S do Sol.")]
+    [InlineData(Language.English, "Easy in turn {corner.where}.", "Easy in turn five.", "Easy on the straight after turn five.", "Easy in turn S do Sol.")]
+    [InlineData(Language.Brazil, "Você perde tempo {corner.where}.", "Você perde tempo na curva cinco.", "Você perde tempo na reta depois da curva cinco.", "Você perde tempo no S do Sol.")]
+    [InlineData(Language.Brazil, "Você perde tempo na {corner.where}.", "Você perde tempo na curva cinco.", "Você perde tempo na reta depois da curva cinco.", "Você perde tempo no S do Sol.")]
+    [InlineData(Language.Brazil, "Cuidado depois de {corner.where}.", "Cuidado depois da curva cinco.", "Cuidado depois da reta depois da curva cinco.", "Cuidado depois do S do Sol.")]
+    [InlineData(Language.Brazil, "Óleo até a {corner.where}.", "Óleo até a curva cinco.", "Óleo até a reta depois da curva cinco.", "Óleo até o S do Sol.")]
+    [InlineData(Language.Portugal, "Óleo até {corner.where}.", "Óleo até à curva cinco.", "Óleo até à reta depois da curva cinco.", "Óleo até ao S do Sol.")]
+    [InlineData(Language.Spain, "Pierdes tiempo en {corner.where}.", "Pierdes tiempo en la curva cinco.", "Pierdes tiempo en la recta después de la curva cinco.", "Pierdes tiempo en la S do Sol.")]
+    [InlineData(Language.LatinAmerica, "Cuidado antes del {corner.where}.", "Cuidado antes de la curva cinco.", "Cuidado antes de la recta después de la curva cinco.", "Cuidado antes de la S do Sol.")]
+    [InlineData(Language.LatinAmerica, "Aceite hasta {corner.where}.", "Aceite hasta la curva cinco.", "Aceite hasta la recta después de la curva cinco.", "Aceite hasta la S do Sol.")]
+    public void The_small_words_before_a_place_agree_with_it(Language language, string written, string turn, string straight, string name)
     {
-        var sheet = new FactSheet(new Units(true, true), true).Block("corner").Where("where", new Place(PlaceKind.Turn, 5, "", 0.3f)).Add("lost", 0.4f, FactKind.Seconds, 1);
+        Assert.Equal(turn, At(new Place(PlaceKind.Turn, 5, "", 0.3f)));
+        Assert.Equal(straight, At(new Place(PlaceKind.StraightAfterTurn, 5, "", 0.3f)));
+        Assert.Equal(name, At(new Place(PlaceKind.Turn, 2, "S do Sol", 0.3f)));
+
+        string At(Place place) => new SentenceCheck(language, new FactSheet(new Units(true, true), true).Block("corner").Where("where", place)).Check(written).Text;
+    }
+
+    [Theory]
+    [InlineData(Language.English, "Oil from {from.where} to {to.where}.", "Oil from turn five to turn seven.")]
+    [InlineData(Language.English, "Oil {from.where} and {to.where}.", "Oil in turn five and in turn seven.")]
+    [InlineData(Language.Brazil, "Óleo da {from.where} até a {to.where}.", "Óleo da curva cinco até a curva sete.")]
+    [InlineData(Language.Brazil, "Óleo {from.where} e {to.where}.", "Óleo na curva cinco e na curva sete.")]
+    [InlineData(Language.Portugal, "Óleo entre {from.where} e {to.where}.", "Óleo entre a curva cinco e a curva sete.")]
+    [InlineData(Language.Spain, "Aceite de {from.where} a {to.where}.", "Aceite de la curva cinco a la curva siete.")]
+    public void Two_places_are_said_alike(Language language, string written, string spoken)
+    {
+        var sheet = new FactSheet(new Units(true, true), true).Block("from").Where("where", new Place(PlaceKind.Turn, 5, "", 0.3f)).Block("to").Where("where", new Place(PlaceKind.Turn, 7, "", 0.4f));
         Assert.Equal(spoken, new SentenceCheck(language, sheet).Check(written).Text);
     }
 

@@ -62,17 +62,9 @@ internal sealed class EnglishSpeaker() : Speaker(Language.English)
     public override string CarDigits(string number) => IsReadAsOne(number) ? Number(int.Parse(number))
         : DigitByDigit(number, "six").Replace("zero", "oh", StringComparison.Ordinal).Replace("oh oh", "double oh", StringComparison.Ordinal);
 
-    public override string At(Place place) => place switch
-    {
-        { Kind: PlaceKind.Turn, Name.Length: > 0 } => "at " + place.Name,
-        { Kind: PlaceKind.Turn, Turn: > 0 } => "in " + Named(place),
-        { Kind: PlaceKind.StraightAfterTurn } => "on " + Named(place),
-        _ => $"at {Number(Round(place.Fraction * 100))} percent of the lap",
-    };
-
     public override string Named(Place place) => place switch
     {
-        { Kind: PlaceKind.StraightAfterTurn } => "the straight after " + Named(place with { Kind = PlaceKind.Turn }),
+        { Kind: PlaceKind.StraightAfterTurn } => "straight after " + Named(place with { Kind = PlaceKind.Turn }),
         { Name.Length: > 0 } => place.Name,
         { Turn: > 0 } => "turn " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} percent of the lap",

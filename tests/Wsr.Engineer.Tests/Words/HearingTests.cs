@@ -19,7 +19,7 @@ public sealed class HearingTests
     {
         var topics = Picture.Lines("heard.txt").Select(line => Hearing.Understand(line[1], Languages.Parse(line[0]))).Where(heard => heard.Kind == HeardKind.Question).Select(heard => heard.Topic).Distinct().ToList();
         Assert.True(topics.Count > 15);
-        Assert.All(topics.Concat(["fuel", "gap-ahead", "gap-behind", "position", "last-lap", "tyres", "pit", "weather", "damage"]), topic => Assert.Contains("answer." + topic, Phrases.Calls));
+        Assert.All(topics.Concat(["fuel", "gap-ahead", "gap-behind", "position", "last-lap", "tyres", "pit", "weather", "damage", "what-was-that", "what-did-i-miss"]), topic => Assert.Contains("answer." + topic, Phrases.Calls));
     }
 
     [Theory]

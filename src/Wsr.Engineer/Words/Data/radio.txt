@@ -89,6 +89,12 @@ pt-BR any  Copiado, volto a falar.
 pt-PT any  Entendido, volto a falar.
 es    any  Recibido, vuelvo a hablar.
 
+[radio.not-again] 1
+en    any  Copy. Not that one again.
+pt-BR any  Copiado. Esse eu não repito.
+pt-PT any  Entendido. Esse não repito.
+es    any  Recibido. Eso no lo repito.
+
 [radio.marked] 1
 en    any  Marked.
 pt-BR any  Marcado.
@@ -239,6 +245,11 @@ en    any  Copy. I'll remind you on {order.on_lap}.
 pt-BR any  Copiado. Te lembro na {order.on_lap}.
 pt-PT any  Entendido. Lembro-te na {order.on_lap}.
 es    any  Recibido. Te lo recuerdo en la {order.on_lap}.
+? order.where
+en    any  Copy. I'll remind you {order.where}.
+pt-BR any  Copiado. Te lembro {order.where}.
+pt-PT any  Entendido. Lembro-te {order.where}.
+es    any  Recibido. Te lo recuerdo {order.where}.
 ? order.in_laps
 en    any  Copy. I'll remind you in {order.in_laps}.
 pt-BR any  Copiado. Te lembro daqui a {order.in_laps}.
@@ -266,6 +277,12 @@ en    any  You asked me to remind you now.
 pt-BR any  Você me pediu pra lembrar agora.
 pt-PT any  Pediste-me para te lembrar agora.
 es    any  Me pediste que te lo recordara ahora.
+
+[order.full] 1
+en    any  I can't remember more than that. Tell me which one to drop.
+pt-BR any  Não consigo guardar mais que isso. Me diz qual eu tiro.
+pt-PT any  Não consigo guardar mais do que isso. Diz-me qual tiro.
+es    any  No puedo recordar más que eso. Dime cuál quito.
 
 [order.which-side] 1
 en    any  Ahead or behind?
@@ -323,6 +340,20 @@ pt-BR any  O jogo não aceitou. Ajusta você, por favor.
 pt-PT any  O jogo não aceitou. Ajusta tu, por favor.
 es    any  El juego no lo aceptó. Ajústalo tú, por favor.
 
+[plan.letter] 1
+? plan.letter=a
+en    any  Plan A.
+pt    any  Plano A.
+es    any  Plan A.
+? plan.letter=b
+en    any  Plan B.
+pt    any  Plano B.
+es    any  Plan B.
+? plan.letter=c
+en    any  Plan C.
+pt    any  Plano C.
+es    any  Plan C.
+
 # ---- Setup tests: never more certain than the laps
 
 [test.result] 3
@@ -358,6 +389,12 @@ en    any  Now {test.run_laps} with this setup, then come in.
 pt-BR any  Agora {test.run_laps} com esse acerto, depois entra.
 pt-PT any  Agora {test.run_laps} com esta afinação, depois entra.
 es    any  Ahora {test.run_laps} con este reglaje, luego entra.
+
+[test.when] 1
+en    any  Before or after you touch the throttle?
+pt-BR any  Antes ou depois de acelerar?
+pt-PT any  Antes ou depois de acelerares?
+es    any  ¿Antes o después de acelerar?
 
 [test.feeling] 1
 en    any  Better, same or worse than before?

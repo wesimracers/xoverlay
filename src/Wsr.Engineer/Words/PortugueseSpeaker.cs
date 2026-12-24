@@ -83,18 +83,9 @@ internal sealed class PortugueseSpeaker : Speaker
     /// <summary>Brazil says "meia" for a six between other digits.</summary>
     public override string CarDigits(string number) => IsReadAsOne(number) ? Number(int.Parse(number)) : DigitByDigit(number, _brazil ? "meia" : "seis");
 
-    public override string At(Place place) => place switch
-    {
-        { Kind: PlaceKind.Turn, Name.Length: > 0 } => Meaning.GenderOf(place.Name, Language) switch { 'f' => "na ", 'm' => "no ", 'p' => "nos ", _ => "em " } + place.Name,
-        { Kind: PlaceKind.Turn, Turn: > 0 } => "na " + Named(place),
-        { Kind: PlaceKind.StraightAfterTurn } => "n" + Named(place),
-        _ => $"a {Number(Round(place.Fraction * 100))} por cento da volta",
-    };
-
     public override string Named(Place place) => place switch
     {
-        { Kind: PlaceKind.StraightAfterTurn, Name.Length: > 0 } => "a reta depois " + Meaning.GenderOf(place.Name, Language) switch { 'f' => "da ", 'm' => "do ", 'p' => "dos ", _ => "de " } + place.Name,
-        { Kind: PlaceKind.StraightAfterTurn } => "a reta depois da " + Named(place with { Kind = PlaceKind.Turn }),
+        { Kind: PlaceKind.StraightAfterTurn } => "reta depois " + Places.After("de", place with { Kind = PlaceKind.Turn }, out _),
         { Name.Length: > 0 } => place.Name,
         { Turn: > 0 } => "curva " + Number(place.Turn),
         _ => $"{Number(Round(place.Fraction * 100))} por cento da volta",

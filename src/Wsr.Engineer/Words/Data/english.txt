@@ -95,8 +95,8 @@ me = you | your | yours | we | our | us | i | my | yourself | me
 he = he | him
 him = he | him | his | they | them | one after | one after that | following car | one after him | that car | that one | the guy | car in front | car ahead | car behind | guy ahead | guy behind | guy in front | one ahead | one behind | one in front | man ahead | man behind | cars ahead | cars behind
   | next car | next one | rival~ | leader | leaders | lead car | leading car | car up ahead | next one up | the other car | first place | p one
-feminine-place =
-masculine-place =
+feminine-place = turn
+masculine-place = straight
 plural-place =
 
 ahead = ahead | clear of you | # clear of you | out front | has # on you | has got # on you | is got # on you | in front | up the road | next car | next one up | next in class | you are * # behind | you are * # back | you are * # down | you are * # off | you are behind | # behind @ | # off @ | # back from @ | ahead of you | in front of you | chasing @ | hunting @
@@ -125,7 +125,7 @@ best = best | fastest | personal best | pb | quickest
 pace = pace | averag~ | running | lapping | doing # | rhythm | typical lap | normal lap | consistently | regular lap
 ideal = ideal | theoretical | optimal | perfect lap
 
-left = left | remaining | from here | from now on | can afford # | afford # | how many more | more times | before * dry | before * empty | at this rate you have | in the tank | on board | fuel for | good for | enough for | lasts | still have # | still got # | more | away from | another | in hand | before * penalty | until * penalty | to * penalty | from * penalty
+left = left | remaining | from here | from now on | can afford # | afford # | how many more | more times | before * dry | before * empty | at this rate you have | in the tank | on board | fuel for | good for | enough for | lasts | still have # | still got # | # more | away from | another | in hand | before * penalty | until * penalty | to * penalty | from * penalty
 short = short | need another #laps | needs another #laps | missing | too little | not enough | lacking | shy | need * more | # more to the * | # more to go | more than you have
 spare = spare | extra | surplus | over at the end | margin | reserve | left over | in hand | to the good | more than enough
 add = add | adding | putting in | you put in | need #litres | needs #litres | put in | fill~ | take on | taking | refuel~ | top up | need * from the stop | going in | put * in
@@ -204,7 +204,7 @@ yellow = yellow | yellows | yellow flag~
 red-flag = red flag~
 green = green | green flag~ | racing again | race is back on
 blue = blue flag~ | blue | blues
-in-pits = pitted | pitting | in the pits | in the pit lane | boxed | is boxing | has stopped | just stopped | came in | has come in | in for a stop | is in his box | has boxed | made his stop | dives in
+in-pits = pitted | pitting | in the pits | in the pit lane | boxed | is boxing | has stopped | just stopped | came in | has come in | in for a stop | is in his box | has boxed | dives in
 
 # Never said.
 too-sure = proven | proves | proof | definitely | definite | certain | certainly | guarantee~ | for sure | no doubt | without doubt | without a doubt | undoubtedly | absolutely | one hundred percent sure | hundred percent certain | surely | fact is | impossible | no way | no chance | always works | bound to | beyond doubt | 100 % sure
@@ -217,17 +217,19 @@ other-pressure = oil | fuel | brake | water | air | under | pile | keep | put * 
 must-hear = not | no | never | nobody | ahead | behind | front | rear | left | right | box | boxes | pit | stay | out | up | down | closing | catching | opening | growing | gaining | losing | faster | slower | more | less | short | before | after | wet | dry | yellow | red | green | blue | push | save | lead
   | leader | rain
 
-# Around the name of a place: these are replaced by the place's own ("in turn five"), after the others only the name follows.
 range-word = to | and | or
 of = of | out-of
 with = with
 between = between=in
-at-place = in the | at the | on the | into the | in | at | into | on
-near-place = after | before | from | to | until | of | past | near | by | for | through | towards | than | is | and | the
 the = the | your | his | those | these | last | next | other | all
 
+# The small words before a place agree with it. Per meaning five forms: feminine, masculine, plural, without article, share of the
+# lap; "in" first, the article alone second. "_" is a space, "-" nothing. place-bare: after these comes only the article.
+place-article = in on_the - at at | - the - - -
+place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
+
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = box | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
+capital = box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
 after-name = is | has | was | pitted | boxed | stopped | gained | lost | did | leads | passed | came | went | will | just | looks | seems | needs | runs | drives | dropped | got
 common = traffic | everything | everyone | everybody | nobody | someone | weather | strategy | balance | grip | downforce | traction | setup | engine | brakes | brake | race | class | radio | plan | finish | start | session | pole | position | time | times
   | problem | question | answer | reason | nothing | anything | something | conditions | temperature | temperatures | consumption | level | number | numbers | data | game | call | window | understood | copy | sorry | careful | good | great | nice | keep
@@ -273,7 +275,10 @@ hear.damage = damage | damaged | car ok | broken | car alright | hurt
 hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan | stops | pitting | next stop | stopping | when is the stop | when is my stop | when is our stop | the next stop | when do i stop | when do i box | when do i pit | when do we stop | when do we box | when do we pit
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out
 hear.incidents = incidents | incident points | incident count | penalty points | strikes | track limits
-hear.again = say again | repeat | repeat that | come again | say that again | what did you say | what was that | pardon | again | say it again
+hear.again = say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again
+hear.happened = what was that | what was that for | what happened | what just happened | what did i do | why the penalty | why did i get a penalty | why a penalty | what is the penalty for | what is that penalty for | what penalty | what flag | why the flag
+hear.missed = what did i miss | did i miss anything | catch me up | what is new | anything new | bring me up to speed
+hear.drink = drink | can drink | have a drink | can i drink | take a drink
 hear.quiet = quiet | be quiet | shut up | leave me alone | silence | stop talking | hush | let me drive | radio silence | no talking | do not talk | not now | keep quiet | leave me be
 hear.talk = talk to me | you can talk to me again | you can talk to me | you can talk | start talking | speak to me | you can speak | keep me posted | talk again | keep talking | talk to me again
 hear.check = radio check | can you hear me | do you hear me | do you copy | hello | are you there | you there | hear me | anybody there
@@ -282,12 +287,12 @@ hear.tell = tell me | let me know | warn me | remind me | alert me | give me | i
 hear.when = when | if | once | as soon as | when it | when we
 hear.every = every | each | every single
 hear.for = for
-hear.stop = stop | no more | cancel | forget | enough | do not | stop with | drop | quit
-hear.that = that | it | this | those | these | reminder | reminders | updates | update | calls | all that | everything
+hear.stop = not | stop | no more | cancel | forget | enough | do not | stop with | drop | quit
+hear.that = that one again | that again | this again | that | it | this | those | these | reminder | reminders | updates | update | calls | all that | everything
 hear.me = i | i am | me | my | we | our | us
 hear.he = he | him | his | he is | the guy | they
 hear.final = on the last lap | last lap comes | the last lap | final lap | the final lap | last lap starts | last lap begins
-hear.filler = the | a | an | is | are | am | what | what is | how | how is | how are | how do | please | mate | hey | so | can you | could you | do i have | do we have | have i got | have we got | got | get | to | of | on | for | in | at | now | right now | current | currently | engineer
+hear.filler = turn | corner | the | a | an | is | are | am | what | what is | how | how is | how are | how do | please | mate | hey | so | can you | could you | do i have | do we have | have i got | have we got | got | get | to | of | on | for | in | at | now | right now | current | currently | engineer
   | and | with | there | do | does | s | your | you | will | would | any | about | status | state | much | many | left | looking | doing | well | then | just | from | down | under | over | below | within | than | less | more | above | goes | gets | drops | drop | falls | is it | be | read | check | tell
   | still | time | been | was | have | has | going | go | like | the car | car | my car | our car | need | where | which | behind us | ahead of us | up | out | number | starts | comes | begins | pits | boxes | lead | open | man | bro | buddy | okay
 hear.other = what lap are | which lap are | what lap is | how many laps have | feel | full | few | fast | faster | catch | why | could | should | push | save
