@@ -80,7 +80,7 @@ public sealed class MapOverlay : Overlay
         Fit(track.Outline, whole, style);
         Road(track, context.Race, style, list);
         foreach (var layer in (ReadOnlySpan<Layer>)[Layer.Others, Layer.MyClass, Layer.Marked]) Cars(layer, context, style, list);
-        if (AfterStop(track, context.Race, style) is { } back)
+        if (AfterStop(track, context, style) is { } back)
         {
             var (x, y) = At(back);
             Ring(style, list, x, y);
@@ -93,15 +93,15 @@ public sealed class MapOverlay : Overlay
     /// <summary>Turns and scales the outline into the window and finds the points where it bends.</summary>
     private void Fit(IReadOnlyList<TrackPoint> outline, Box window, OverlayStyle style)
     {
-        var room = (window.Width, window.Height, style.Choice("turned"), (int)(style.Value.Size * (style.Switch("corners") ? 1.6f : 0.75f)));
+        var (turned, margin) = (style.Choice("turned"), (int)(style.Value.Size * (style.Switch("corners") ? 1.6f : 0.75f)));
+        var room = (window.Width, window.Height, turned, margin);
         if (ReferenceEquals(outline, _outline) && room == _room) return;
         (_outline, _room, _corners) = (outline, room, null);
         var count = outline.Count;
         if (_x.Length != count) (_x, _y, _bends) = (new float[count], new float[count], new int[count]);
-        var (width, height) = (Math.Max(8f, window.Width - (2 * room.Item4)), Math.Max(8f, window.Height - (2 * room.Item4)));
-        var turned = room.Item3 == "fit" ? 0 : int.Parse(room.Item3);
-        var scale = Turn(turned, width, height);
-        if (room.Item3 == "fit" && Turn(90, width, height) is var other)
+        var (width, height) = (Math.Max(8f, window.Width - (2 * margin)), Math.Max(8f, window.Height - (2 * margin)));
+        var scale = Turn(turned == "fit" ? 0 : int.Parse(turned), width, height);
+        if (turned == "fit" && Turn(90, width, height) is var other)
         {
             // North stays up unless the other way makes a real difference.
             if (other > scale * 1.15f) scale = other;
@@ -186,12 +186,8 @@ public sealed class MapOverlay : Overlay
         float bed = Math.Max(4, size * 0.46f), road = Math.Max(1.6f, size * 0.17f);
         Stretch(list, 0, 1, bed, style.SeeThrough ? theme.Panel : theme.Line);
         Stretch(list, 0, 1, road, theme.Label);
-        for (var part = 0; part < FieldScout.Parts; part++)
+        for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);)
         {
-            if (!IsDamp(track, part) || (part > 0 && IsDamp(track, part - 1))) continue;
-            var end = part + 1;
-            while (end < FieldScout.Parts && IsDamp(track, end)) end++;
-            var (from, to) = (part / (float)FieldScout.Parts, end / (float)FieldScout.Parts);
             Stretch(list, from, to, road * 1.6f, theme.Wet);
             Sign(list, style, Shapes.Drop, At((from + to) / 2), theme.Wet);
         }
@@ -241,7 +237,15 @@ public sealed class MapOverlay : Overlay
         return true;
     }
 
-    private static bool IsDamp(in TrackView track, int part) => (track.Damp >> part & 1) != 0;
+    /// <summary>The next unbroken piece of road that is still wet. <paramref name="part"/> moves on behind it.</summary>
+    private static bool IsDampAhead(ulong damp, ref int part, out float from, out float to)
+    {
+        while (part < FieldScout.Parts && (damp >> part & 1) == 0) part++;
+        from = part / (float)FieldScout.Parts;
+        while (part < FieldScout.Parts && (damp >> part & 1) != 0) part++;
+        to = part / (float)FieldScout.Parts;
+        return to > from;
+    }
 
     /// <summary>A small sign on the road, with a dark edge so that it does not melt into it.</summary>
     private static void Sign(DisplayList list, OverlayStyle style, int shape, (float X, float Y) at, Rgba color)
@@ -359,9 +363,10 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>The place on the lap that lies as many seconds behind the driver as a stop costs, at his own pace. Null when it is unknown or not wanted.</summary>
-    private static float? AfterStop(in TrackView track, RaceState race, OverlayStyle style)
+    private static float? AfterStop(in TrackView track, OverlayContext context, OverlayStyle style)
     {
-        if (track.StopLoss is not { } loss || !style.Switch("stop") || !race.Frame.PlayerCar.InWorld) return null;
+        var race = context.Race;
+        if (track.StopLoss is not { } loss || context.HidesPlans || !style.Switch("stop") || !race.Frame.PlayerCar.InWorld) return null;
         var here = race.Frame.PlayerCar.LapFraction;
         // On a short track a stop can cost more than a lap.
         loss %= Behind(0.999f);
@@ -409,12 +414,9 @@ public sealed class MapOverlay : Overlay
         var thick = Math.Max(2, unit * 2 / 3);
         var line = new Box(3 * unit, y + numbers + ((signs - thick) / 2), whole.Width - (6 * unit), thick);
         list.Fill(line, theme.Label);
-        for (var part = 0; part < FieldScout.Parts; part++)
+        for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);)
         {
-            if (!IsDamp(track, part) || (part > 0 && IsDamp(track, part - 1))) continue;
-            var end = part + 1;
-            while (end < FieldScout.Parts && IsDamp(track, end)) end++;
-            var wet = Part(line, part / (float)FieldScout.Parts, end / (float)FieldScout.Parts).Inset(0, -1);
+            var wet = Part(line, from, to).Inset(0, -1);
             list.Fill(wet, theme.Wet);
             Sign(list, style, Shapes.Drop, (wet.X + (wet.Width / 2f), wet.Y + (wet.Height / 2f)), theme.Wet);
         }
@@ -447,7 +449,7 @@ public sealed class MapOverlay : Overlay
             else Tick(race, style, list, car, driver, x, new Box(0, tops[lane], 0, own ? tall : low));
         }
         if (race.Me < 0 || !race.Frame.PlayerCar.InWorld) return;
-        if (AfterStop(track, race, style) is { } back) Ring(style, list, Place(line, back < 0 ? back + 1 : back), tops[Math.Max(0, mine)] + (tall / 2f));
+        if (AfterStop(track, context, style) is { } back) Ring(style, list, Place(line, back < 0 ? back + 1 : back), tops[Math.Max(0, mine)] + (tall / 2f));
         var here = Place(line, race.Frame.PlayerCar.LapFraction);
         list.Fill(new Box((int)here - (thick / 2), line.Y - unit, thick, top - line.Y + unit), theme.Key);
         Dot(context, style, list, race.Me, race.Info.Driver(race.Me)!, here, tops[Math.Max(0, mine)] + (tall / 2f), low);

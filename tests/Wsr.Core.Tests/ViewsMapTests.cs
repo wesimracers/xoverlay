@@ -174,6 +174,10 @@ public sealed class ViewsMapTests
         // Nobody knows the price yet, or he does not want to see it.
         Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [] }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
         Assert.DoesNotContain(Map(new TrackView { Outline = [], Corners = [], StopLoss = 35 }, ("stop", "off")).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
+        // Viewers may be rivals: what a stop would cost him is none of their business.
+        _stage.Context.HidesPlans = true;
+        foreach (var outline in new[] { Circle, [] })
+            Assert.DoesNotContain(Map(new TrackView { Outline = outline, Corners = [], StopLoss = 35 }).Commands.ToArray(), command => command.Kind == DrawKind.Stroke);
     }
 
     /// <summary>Between two pictures only the cars move. The strip changes much less of the screen than the map.</summary>
