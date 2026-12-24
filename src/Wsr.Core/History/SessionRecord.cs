@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Review;
 
 namespace Wsr.Core.History;
 
@@ -68,16 +67,6 @@ public sealed record SessionRecord
     /// <summary>Best place first. Everybody who drove, also those who left.</summary>
     public IReadOnlyList<Person> People { get; set; } = [];
 
-    /// <summary>Races only: where the time went, against the winner of the class first, or against the second when the driver has won.</summary>
-    public IReadOnlyList<RaceBill> Bills { get; set; } = [];
-    /// <summary>What the engineer said on his own, or kept to himself.</summary>
-    public IReadOnlyList<CallNote> Calls { get; set; } = [];
-    /// <summary>Null when nobody watched.</summary>
-    public SmoothnessReport? Smoothness { get; set; }
-
-    /// <summary>For a list of many sessions: without what is most of the file.</summary>
-    public SessionRecord Short() => this with { People = [], Bills = [], Calls = [], Smoothness = null };
-
     /// <summary>The entry is about this session: noted by the same run of the app, or by an earlier one before a restart.</summary>
     public bool IsAbout(string id, string eventKey, int sessionIndex) => Id == id || (EventKey.Length > 0 && EventKey == eventKey && SessionIndex == sessionIndex);
 
@@ -92,7 +81,6 @@ public sealed record SessionRecord
         Driest = Driest == 0 || earlier.Driest == 0 ? Math.Max(Driest, earlier.Driest) : Math.Min(Driest, earlier.Driest), Wettest = Math.Max(Wettest, earlier.Wettest),
         Rain = Rain || earlier.Rain, Recordings = [.. earlier.Recordings.Union(Recordings)], Numbers = [.. earlier.Numbers.Union(Numbers)],
         Marks = [.. earlier.Marks.Concat(Marks).DistinctBy(mark => mark.SessionTime)],
-        Bills = Bills.Count > 0 ? Bills : earlier.Bills, Calls = [.. earlier.Calls, .. Calls], Smoothness = SmoothnessReport.Join(earlier.Smoothness, Smoothness),
         People = [.. People.Select(person => earlier.People.FirstOrDefault(known => known.DriverId == person.DriverId && known.Name == person.Name) is { } known ? person with { NearAt = [.. known.NearAt.Union(person.NearAt)] } : person),
             .. earlier.People.Where(known => !People.Any(person => person.DriverId == known.DriverId && person.Name == known.Name))],
     };
