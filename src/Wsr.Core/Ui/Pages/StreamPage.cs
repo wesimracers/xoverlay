@@ -38,7 +38,6 @@ public interface IStreamPages
 /// <summary>Garage cover, overlays for viewers, the pit wall and the sign on the door: what they show, and the addresses to use them.</summary>
 public sealed class StreamPage : Page
 {
-    private static readonly string[] Colors = ["#0E1116", "#1D2A44", "#12382C", "#4A1424", "#3A414C", "#19E3C2", "#FFC53D", "#F2F4F7"];
     private readonly Dictionary<string, QrCode> _codes = [];
     private string _opened = "";
 
@@ -57,6 +56,7 @@ public sealed class StreamPage : Page
         if (stream.GarageCover || stream.Page.On) DrawHelp(ui);
         using (ui.Card("Pit wall on a phone or tablet")) DrawPhone(ui, app, stream, pages);
         using (ui.Card("Sign on your door")) DrawDoor(ui, app, stream, pages);
+        if (stream.Phone.On || stream.Door) DrawPhoneHelp(ui);
         if (stream.GarageCover || stream.Page.On || stream.Phone.On || stream.Door)
             using (ui.Card("Connection")) DrawPort(ui, app, stream);
     }
@@ -70,6 +70,17 @@ public sealed class StreamPage : Page
             - The cover needs a blink of an eye to close. To hide even that, give your game source the filter "Render Delay" with 150 ms.
             - Overlay: it fills its source. Choose the size with width and height there, not by pulling the corners, and the text stays sharp. Tick "Use custom frame rate" and set it to 30, that saves work for this PC.
             - Start this app before OBS the first time. If a picture stays away, press "Refresh cache of current page" in the properties of its source.
+            """);
+    }
+
+    private static void DrawPhoneHelp(Ui ui)
+    {
+        using var card = ui.Card("How to open a page on a phone");
+        ui.Document("""
+            - Connect the phone to the same network as this PC, not to a guest network. Then point its camera at the code.
+            - A tap fills the screen. On an iPhone choose Share, then Add to Home Screen.
+            - Set the phone to leave its screen on as long as it can, and plug it in. After sleep the page goes on by itself.
+            - If Windows asks whether this app may use your network, allow it. If the phone still finds no page, mark your network as private in the Windows settings.
             """);
     }
 
@@ -93,12 +104,12 @@ public sealed class StreamPage : Page
             if (!stream.GarageCover) ui.Toast("If OBS shows the cover again one day, remove its source there");
         }
         if (!stream.GarageCover) return;
-        Address(ui, "Address for OBS", Local(stream, "garage-cover"));
+        if (ui.RowButton("Address for OBS", Local(stream, "garage-cover"), "Copy")) Copy(ui, Local(stream, "garage-cover"));
         var (words, color) = pages.CoverNow switch { null => ("OBS has not opened this page yet", UiTheme.Warn), true => ("Closed, viewers see the cover", UiTheme.Good), false => ("Open, viewers can see the game", UiTheme.Good) };
         ui.Value("Right now", words, color);
         if (ui.TextBox("Text", ref stream.GarageText, "No text", most: 80)) app.Save();
-        if (Color(ui, "Background", ref stream.GarageColor)) app.Save();
-        if (Color(ui, "Text colour", ref stream.GarageTextColor)) app.Save();
+        if (ui.Color("Background", ref stream.GarageColor)) app.Save();
+        if (ui.Color("Text colour", ref stream.GarageTextColor)) app.Save();
         Remark(ui, "While this app is closed the cover stays closed, so nothing can be seen by accident. Le Mans Ultimate and rFactor 2 do not tell which of their pages is open, so there it is closed whenever you are not in the car.");
         if (ui.Button("Show it for 10 seconds")) pages.TestCover();
     }
@@ -138,7 +149,7 @@ public sealed class StreamPage : Page
         ui.Value("Right now", "", help: pages.DoorSays.Length > 0 ? pages.DoorSays : "No phone shows it yet.");
     }
 
-    /// <summary>The QR code with the steps beside it. Nothing while there is no address.</summary>
+    /// <summary>The QR code, and beside it what to do with it. Nothing while there is no address.</summary>
     private void DrawCode(Ui ui, string address, Action makeNew)
     {
         if (ui.Filter.Length > 0 || address.Length == 0) return;
@@ -163,12 +174,7 @@ public sealed class StreamPage : Page
         }
         using (columns.Next())
         {
-            ui.Document("""
-                - Connect the phone to the same network as this PC, not to a guest network.
-                - Point its camera at the code and open the page. A tap fills the screen; on an iPhone choose Share, then Add to Home Screen.
-                - Set the phone to leave its screen on as long as it can, and plug it in. After sleep the page goes on by itself.
-                - If Windows asks whether this app may use your network, allow it. If the phone still finds no page, mark your network as private in the Windows settings.
-                """);
+            ui.Paragraph("Point the camera of the phone at the code and open the page. Whoever has the code can see it.");
             Remark(ui, address);
             if (ui.Button("Make a new code"))
             {
@@ -193,7 +199,7 @@ public sealed class StreamPage : Page
             else if (maySee(spec.Audience)) others.Add(spec);
         }
         if (others.Count == 0 || ui.Filter.Length > 0) return;
-        var picked = Chips(ui, [.. others.Select(spec => ($"+ {spec.Title}", false))]);
+        var picked = ui.Chips("add", [.. others.Select(spec => $"+ {spec.Title}")], _ => false);
         if (picked < 0) return;
         var added = others[picked];
         // The driver knows his rivals by number, viewers want names.
@@ -226,37 +232,13 @@ public sealed class StreamPage : Page
         }
         if (!open) return;
         var columns = chosen.ColumnsInOrder(spec).Where(column => maySee(column.Spec.Audience)).ToList();
-        if (columns.Count > 0 && Chips(ui, [.. columns.Select(column => (column.Spec.Title, column.On))]) is >= 0 and var clicked)
+        if (columns.Count > 0 && ui.Chips("columns", [.. columns.Select(column => column.Spec.Title)], i => columns[i].On) is >= 0 and var clicked)
         {
             Switch(spec, chosen, columns[clicked].Spec.Id);
             app.Save();
         }
         if (address is not null && !spec.WorksWithoutGame && ui.Toggle("Also when you are not driving", ref chosen.ShowInGarage, "In the garage, in a replay, or while a team mate drives.")) app.Save();
         ui.Divider();
-    }
-
-    /// <summary>Small buttons side by side, in as many lines as they need. Returns the one that was clicked, or -1.</summary>
-    private static int Chips(Ui ui, ReadOnlySpan<(string Text, bool On)> chips)
-    {
-        var clicked = -1;
-        var line = ui.Take(ui.Px(34));
-        var x = line.X;
-        for (var i = 0; i < chips.Length; i++)
-        {
-            var (text, on) = chips[i];
-            var width = (int)ui.Small.Measure(text) + ui.Px(24);
-            if (x > line.X && x + width > line.Right) (line, x) = (ui.Take(ui.Px(34)), line.X);
-            var chip = new Box(x, line.Y + ui.Px(3), width, ui.Px(28));
-            var touch = ui.Interact(ui.Id(text), chip);
-            ui.Describe(ui.Id(text), UiRole.Switch, text, chip, on: on);
-            ui.List.Fill(chip, on ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, ui.Px(14));
-            ui.List.Stroke(chip, touch.Focused ? UiTheme.Strong : on ? UiTheme.Accent : UiTheme.InputBorder, Math.Max(1, ui.Px(1)), ui.Px(14));
-            ui.List.Text(chip, text, ui.Small, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Center);
-            if (touch.Clicked) clicked = i;
-            x += width + ui.Px(6);
-        }
-        if (clicked >= 0) ui.Changed();
-        return clicked;
     }
 
     /// <summary>Turns one column on or off. All of them are written down: with only a few in the list, the others would find their places around them and the order would change.</summary>
@@ -277,39 +259,9 @@ public sealed class StreamPage : Page
 
     private static string Local(StreamSettings stream, string page) => $"http://127.0.0.1:{stream.Port}/{page}";
 
-    private static void Address(Ui ui, string title, string address)
-    {
-        if (!ui.Row(title, address, 120, out var place)) return;
-        var width = ui.ButtonWidth("Copy", -1);
-        if (ui.ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - ui.Px(34)) / 2), width, ui.Px(34)), "Copy")) Copy(ui, address);
-    }
-
     private static void Copy(Ui ui, string address)
     {
         ui.Host.WriteClipboard(address);
         ui.Toast("Address copied. Paste it into a browser source in OBS");
-    }
-
-    /// <summary>A few colours to click, and any other one as "#RRGGBB".</summary>
-    private static bool Color(Ui ui, string title, ref string value)
-    {
-        using var scope = ui.Scope(title);
-        if (!ui.Row(title, "", 340, out var place)) return false;
-        var (size, y, before) = (ui.Px(26), place.Y + ((place.Height - ui.Px(26)) / 2), value);
-        var box = new Box(place.Right - ui.Px(86), place.Y + ((place.Height - ui.Px(32)) / 2), ui.Px(86), ui.Px(32));
-        for (var i = 0; i < Colors.Length; i++)
-        {
-            var patch = new Box(place.X + (i * (size + ui.Px(5))), y, size, size);
-            if (patch.Right > box.X) break;
-            var touch = ui.Interact(ui.Id(Colors[i]), patch);
-            ui.Describe(ui.Id(Colors[i]), UiRole.Radio, Colors[i], patch, on: Colors[i] == value);
-            _ = Rgba.TryParse(Colors[i], out var color);
-            ui.List.Fill(patch, color, ui.Px(4));
-            ui.List.Stroke(patch, Colors[i] == value || touch.Focused || touch.Hover ? UiTheme.Strong : UiTheme.InputBorder, ui.Px(Colors[i] == value ? 2 : 1), ui.Px(4));
-            if (touch.Clicked) value = Colors[i];
-        }
-        var text = value;
-        if (ui.TextBoxAt(box, "colour", ref text, "#RRGGBB", most: 7) && Rgba.TryParse(text, out _)) value = text.ToUpperInvariant();
-        return value != before && ui.Changed();
     }
 }
