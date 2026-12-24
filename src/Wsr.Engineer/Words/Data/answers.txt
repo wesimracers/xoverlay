@@ -480,10 +480,10 @@ pt-BR any  Acho que ainda chove por pelo menos {weather.rain_for_at_least_min}.
 pt-PT any  Acho que ainda chove durante pelo menos {weather.rain_for_at_least_min}.
 es    any  Creo que seguirá lloviendo al menos {weather.rain_for_at_least_min}.
 ? weather.rain_chance_pct
-en    any  The chance of rain is {weather.rain_chance_pct} at most. | As far as the forecast goes, the chance of rain is {weather.rain_chance_pct} at most.
-pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo. | Até onde vai a previsão, a chance de chuva é de {weather.rain_chance_pct} no máximo.
-pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo. | Até onde vai a previsão, a probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
-es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo. | Hasta donde llega la previsión, la probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
+en    any  The chance of rain is {weather.rain_chance_pct} at most.
+pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo.
+pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
+es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.

@@ -318,9 +318,13 @@ public sealed class FactsPictureTests
     public void After_the_flag_nothing_is_told_that_only_a_race_has()
     {
         var play = new FactsRace(Script with { RaceSeconds = 900 });
-        Assert.True(play.Until(() => play.Race.Finish.Finished, 1300, 0.25));
-        play.To(play.Truth.Time + 5, 0.25);
+        Assert.True(play.Until(() => play.Race.Session.Phase == SessionPhase.Checkered, 1300, 0.25));
         var sheet = play.Whole();
+        Assert.Equal(("the_first_have_finished", "yes"), (sheet.Text("session.phase"), sheet.Text("session.last_lap")));
+        Assert.True(sheet.Value("session.to_go_laps") > 0);
+        Assert.True(play.Until(() => play.Race.Finish.Finished, 300, 0.25));
+        play.To(play.Truth.Time + 5, 0.25);
+        sheet = play.Whole();
         Assert.Equal(("finished", "yes"), (sheet.Text("session.phase"), sheet.Text("me.finished")));
         Assert.True(sheet.Has("ahead.car") && sheet.Has("behind.car"));
         foreach (var path in new[] { "ahead.gap_trend", "behind.gap_trend", "ahead.catch_from_laps", "stop.call", "stop.stops_left", "fuel.short_laps", "fuel.spare_laps", "session.to_go_laps", "me.net_place" }) Assert.False(sheet.Has(path), path);

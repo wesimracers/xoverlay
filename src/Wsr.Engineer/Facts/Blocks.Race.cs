@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Facts;
@@ -45,6 +46,8 @@ internal sealed partial class Blocks
     private string? PhaseNow()
     {
         var session = race.Session;
+        // The winner is home, the driver is not.
+        if (session.Phase == SessionPhase.Checkered && HasRace) return "the_first_have_finished";
         if (session.Phase >= SessionPhase.Checkered || race.Finish.Finished) return "finished";
         if (session.Phase == SessionPhase.Racing) return (Frame.Flags & TrackFlags.Red) != 0 ? "stopped" : session.Neutralised ? "neutralised" : "green";
         return session.Phase switch { SessionPhase.Formation => "formation", SessionPhase.Garage or SessionPhase.WarmUp => "garage", _ => null };
@@ -95,21 +98,17 @@ internal sealed partial class Blocks
 
     private void LapTimes(int car)
     {
-        var (laps, best) = (race.Laps[car], BestLap(car));
-        var counts = !(laps.All is [.., var last] && (last.Marks & LapMarks.Invalid) != 0);
-        Put("last_lap_time", laps.Last, FactKind.LapTime);
-        if (!counts) Sheet.Word("last_lap_counts", "no");
+        var (last, best, counts) = (race.Laps[car].Last, TableParts.BestLap(race, car), TableParts.LastCounts(race, car));
+        Put("last_lap_time", last, FactKind.LapTime);
+        if (last > 0 && !counts) Sheet.Word("last_lap_counts", "no");
         Put("best_lap_time", best, FactKind.LapTime);
         if (car != race.Me || race.Info.Driver(car) is not { } driver) return;
-        Yes("last_lap_is_best", counts && laps.Last <= best + SameTime);
+        Yes("last_lap_is_best", counts && last <= best + SameTime);
         Yes("has_fastest_lap", best <= race.Laps.ClassBest(driver.ClassId) + SameTime);
     }
 
     /// <summary>Games round lap times in their own ways.</summary>
     private const float SameTime = 0.0006f;
-
-    /// <summary>The best lap that counts, the one on the timing table. Our own lap book also keeps a better one that was cut.</summary>
-    private float BestLap(int car) => Frame.Cars[car].BestLap is > 0 and var best ? best : race.Laps[car].Best;
 
     private void Pace(int car)
     {

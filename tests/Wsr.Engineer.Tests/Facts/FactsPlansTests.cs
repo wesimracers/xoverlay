@@ -261,7 +261,7 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("No rain in the forecast.", Say("answer.forecast"));
         // Ten minutes of dry weather say nothing about the whole race.
         Race.Weather.Take([new RainPoint(now, now + 600, 0.1f, 0, false)]);
-        Assert.Equal("As far as the forecast goes, the chance of rain is ten percent at most.", Say("answer.forecast"));
+        Assert.Equal("The chance of rain is ten percent at most.", Say("answer.forecast"));
         Race.Weather.Take([new RainPoint(now - 900, now - 1, 0.9f, 0, false)]);
         Assert.Equal("I don't have a forecast.", Say("answer.forecast"));
     }
