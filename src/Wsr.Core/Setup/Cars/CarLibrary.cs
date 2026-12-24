@@ -7,7 +7,6 @@ namespace Wsr.Core.Setup.Cars;
 /// The cars of iRacing and LMU: our facts, and on top of them those the user has written into a file of his own. Asking is
 /// quick and possible from any thread; files are only touched by the constructor and by <see cref="ReadOwn"/>.
 /// </summary>
-/// <param name="ownFile">"my-cars.json" in the data folder. Empty = only our facts.</param>
 public sealed class CarLibrary : ICarLibrary
 {
     private const int LargestFile = 1 << 20;
@@ -15,6 +14,7 @@ public sealed class CarLibrary : ICarLibrary
     private readonly string _ownFile;
     private volatile CarReader _cars = null!;
 
+    /// <param name="ownFile">"my-cars.json" in the data folder. Empty = only our facts.</param>
     public CarLibrary(string ownFile = "")
     {
         _ownFile = ownFile;

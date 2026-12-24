@@ -9,11 +9,7 @@ namespace Wsr.Lab;
 /// <summary>Plays an invented race up to a moment and draws every overlay over a picture of a road, one below the other.</summary>
 internal static class OverlaySheet
 {
-    public static DemoScript Script(string scene) => scene switch
-    {
-        "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins,
-        "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, "rf2" => DemoScript.Busy with { Sim = Sim.RFactor2 }, _ => DemoScript.Busy,
-    };
+    public static DemoScript Script(string scene) => scene switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, _ => DemoScript.Busy };
 
     public static int Run(string output, string scene, double seconds, float scale, string only)
     {
