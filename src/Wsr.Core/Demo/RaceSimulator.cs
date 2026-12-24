@@ -352,6 +352,7 @@ public sealed partial class RaceSimulator
             return;
         }
         _measuredAt = _time;
+        // Laps first, then who was at the line earlier: a car that was lapped may come home before the second.
         var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
         var leader = order[0];
         var places = new Dictionary<int, int>();
