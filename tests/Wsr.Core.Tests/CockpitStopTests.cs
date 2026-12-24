@@ -283,8 +283,9 @@ public sealed class CockpitStopTests
         crew.Stage.Cockpit = player => (player.Speed, player.InPitStall) = (30, false);
         crew.Stage.RunTo(1.5);
         crew.DriveIn();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Garbage.AssertNone(() => Garbage.Of(() =>
+        {
+            for (var i = 0; i < 100; i++) crew.Stage.Race.Pits.Update();
+        }));
     }
 }
