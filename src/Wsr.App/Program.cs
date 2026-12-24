@@ -1,12 +1,39 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Reflection;
 using Wsr.App.Host;
 using Wsr.App.Native;
 using Wsr.App.Tools;
+using Wsr.Core.Settings;
+using Wsr.Core.Update;
 using Wsr.Core.Util;
 
 namespace Wsr.App;
 
 internal static class Program
 {
+    /// <summary>Comes with the start of Windows: only the icon beside the clock, no window.</summary>
+    public const string Background = "--background";
+    private const string After = "--after", Hello = "--hello", Data = "--data", Only = "wesimracers.running";
+    private const int HelloAnswer = 77;
+
+    public static Version Version { get; } = typeof(Program).Assembly.GetName().Version is { } full ? new Version(full.Major, full.Minor, full.Build) : new Version(0, 0, 0);
+
+    /// <summary>"1.4.0+3f2a1bc": the version and the beginning of the name that its source has on GitHub.</summary>
+    public static string FullVersion { get; } = Shortened(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "");
+
+    private static string Shortened(string version) => version.IndexOf('+') is >= 0 and var plus && version.Length > plus + 8 ? version[..(plus + 8)] : version;
+
+    /// <summary>A file "portable.txt" lies beside the program: then everything stays there.</summary>
+    public static bool IsPortable { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt"));
+
+    /// <summary>Started with a folder of its own for a test: it touches nothing else on this PC.</summary>
+    public static bool IsTest => TestFolder.Length > 0;
+
+    private static string[] TestFolder { get; } = [.. Environment.GetCommandLineArgs().SkipWhile(arg => arg != Data).Take(2)];
+
+    public static CrashWatch Crash { get; private set; } = null!;
+
     /// <summary>Clipboard, file dialogs and voices of Windows need a thread of this kind.</summary>
     [STAThread]
     private static int Main(string[] args)
@@ -14,37 +41,180 @@ internal static class Program
         Shell32.OleInitialize(0);
         return args switch
         {
+            [Hello] => HelloAnswer,
             ["--bench", var folder] => Bench.Run(folder),
+            ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
+            ["--sound", var folder] => SoundCheck.Run(folder),
+            ["--install", ..] => Setup.Install(args.Contains("--silent")),
+            ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
+            ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
     }
 
     private static int Start(string[] args)
     {
-        using var single = new Mutex(true, "wesimracers.running", out var first);
-        if (!first)
-        {
-            User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0);
-            return 0;
-        }
-        var folder = FolderFor(args);
-        Log.Open(Path.Combine(folder, "logs"));
+        // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
+        const uint withoutOurMemory = 1;
+        Kernel32.WerSetFlags(withoutOurMemory);
+        if (uint.TryParse(args.SkipWhile(arg => arg != After).ElementAtOrDefault(1), out var before)) Programs.WaitForEnd(before, 15000);
+        if (HandsOver(args)) return 0;
+        using var only = Enter();
+        if (only is null) return 0;
+        Log.Open(Path.Combine(OwnFolder, "logs"));
+        Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
+        if (GoesBack()) return 0;
+        Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
-    {
-        Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
+        {
+            var error = crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown");
+            Crash.Fell(error);
+            Log.Error("crash", error);
+            Log.Flush();
+        };
+        Crash.Begin();
+        var folders = Folders.Open(OwnFolder, Version);
+        if (folders.Left.Length > 0) Task.Run(() => Leave(folders.Left));
+        int result;
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1)))
+        {
+            result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
+            Crash.End();
+        }
+        Log.Info("ended");
         Log.Flush();
-    };
-        Log.Info($"wesimracers {typeof(AppHost).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
-        using var app = new AppHost(folder, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1));
-        return app.Run(openWindow: app.FirstStart || args.Contains("--open"));
+        return result;
     }
 
-    /// <summary>Where everything is kept: a chosen folder, beside the program when "portable.txt" lies there, or the usual place of this Windows user.</summary>
-    private static string FolderFor(string[] args)
+    /// <summary>Always this Windows user's alone: beside the program when it is portable, otherwise the usual place.</summary>
+    private static string OwnFolder { get; } = TestFolder is [_, var chosen] ? chosen
+        : IsPortable ? Path.Combine(AppContext.BaseDirectory, "data")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+
+    /// <summary>The app does not wait for this, and can do without it: when he shares again, <see cref="DataHome"/> moves aside what is left.</summary>
+    private static void Leave(string shared)
     {
-        if (args is ["--data", var chosen, ..]) return chosen;
-        var beside = AppContext.BaseDirectory;
-        return File.Exists(Path.Combine(beside, "portable.txt")) ? Path.Combine(beside, "data")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wesimracers");
+        try
+        {
+            DataHome.Leave(shared);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("leaving the shared folder", error);
+        }
+    }
+
+    // ---- more than one copy ----
+
+    /// <summary>
+    /// The file from the downloads was started again although the program is installed by now. The installed one takes over:
+    /// it may be newer, and an old version would drop settings that it does not know.
+    /// </summary>
+    private static bool HandsOver(string[] args)
+    {
+        var place = Installation.Usual;
+        if (IsPortable || IsTest || place.Is(Environment.ProcessPath!) || place.Version is not { } installed) return false;
+        if (installed < Version || (installed == Version && Shortened(FileVersionInfo.GetVersionInfo(place.Program).ProductVersion ?? "") != FullVersion)) return false;
+        return Run(place.Program, args);
+    }
+
+    /// <summary>One app per Windows session. A second start shows the window of the first. Only a newer version takes over, and never during a game.</summary>
+    private static Mutex? Enter()
+    {
+        var only = new Mutex(true, Only, out var first);
+        if (first) return only;
+        var window = User32.FindWindow(AppHost.WindowClass, null);
+        User32.GetWindowThreadProcessId(window, out var process);
+        if (VersionOf(Programs.PathOf(process)) is { } other && other < Version && !AnyGameRuns && Close(only)) return only;
+        User32.AllowSetForegroundWindow(process);
+        User32.PostMessage(window, AppHost.OpenMessage, 0, 0);
+        only.Dispose();
+        return null;
+    }
+
+    /// <summary>For the moments before the settings are read.</summary>
+    public static bool AnyGameRuns => Programs.Runs(new ShieldSettings().Games);
+
+    private static Version? VersionOf(string program)
+    {
+        if (!File.Exists(program)) return null;
+        var info = FileVersionInfo.GetVersionInfo(program);
+        return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+    }
+
+    /// <summary>True when no other copy runs in this Windows session any more.</summary>
+    public static bool CloseTheOther()
+    {
+        using var only = new Mutex(true, Only, out var first);
+        return first || Close(only);
+    }
+
+    private static bool Close(Mutex only)
+    {
+        User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.QuitMessage, 0, 0);
+        try
+        {
+            return only.WaitOne(10000);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true;
+        }
+    }
+
+    // ---- another version ----
+
+    /// <summary>A new version that has failed twice makes room for the one before.</summary>
+    private static bool GoesBack()
+    {
+        var program = new ProgramFile(Environment.ProcessPath!);
+        try
+        {
+            var memory = UpdateMemory.Load(OwnFolder);
+            if (!memory.FailsAgain(Version.ToString()) || !File.Exists(program.Previous)) return false;
+            program.TakePrevious();
+            memory.GoesBack(Version.ToString(), didNotStart: true);
+            Log.Warn($"{Version} did not start twice, the version before is back");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("going back to the version before", error);
+            return false;
+        }
+        return StartAfterThis(program.Path);
+    }
+
+    /// <summary>Whether Windows lets this program file run at all: it starts, says hello and ends.</summary>
+    public static bool CanStart(string program)
+    {
+        const int patience = 20000;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(program, [Hello]) { UseShellExecute = false })!;
+            if (process.WaitForExit(patience)) return process.ExitCode == HelloAnswer;
+            process.Kill();
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            Log.Error("trying the new version", error);
+        }
+        return false;
+    }
+
+    /// <summary>Starts a program file that waits until this one has ended. False when Windows does not allow it.</summary>
+    public static bool StartAfterThis(string program) => Run(program, [After, Environment.ProcessId.ToString(), .. TestFolder]);
+
+    private static bool Run(string program, IEnumerable<string> args)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(program, args) { UseShellExecute = false })!.Dispose();
+            return true;
+        }
+        catch (Win32Exception error)
+        {
+            Log.Error("starting the program", error);
+            return false;
+        }
     }
 }
