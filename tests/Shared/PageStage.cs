@@ -79,6 +79,18 @@ internal sealed class PageStage : IAppModel, IUiHost
         }
     }
 
+    /// <summary>Where the writing ends at the right, to see whether something leaves the window.</summary>
+    public int RightEnd
+    {
+        get
+        {
+            var end = 0;
+            foreach (ref readonly var command in _list.Commands)
+                if (command.Kind == DrawKind.Text) end = Math.Max(end, command.Box.Right);
+            return end;
+        }
+    }
+
     /// <summary>How many areas have this colour.</summary>
     public int Fills(Rgba color)
     {

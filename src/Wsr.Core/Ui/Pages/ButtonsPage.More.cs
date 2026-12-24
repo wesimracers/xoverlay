@@ -141,7 +141,7 @@ public sealed partial class ButtonsPage
         {
             var row = _ui.Take(_ui.Px(40));
             DrawLamp(new Box(row.X + _ui.Px(12), row.Y, _ui.Px(10), row.Height), IsLit(controller.Entry.Id), 10);
-            _ui.List.Text(row with { X = row.X + _ui.Px(34) }, controller.Entry.Name, _ui.Body, UiTheme.Text);
+            _ui.List.Text(Box.FromEdges(row.X + _ui.Px(34), row.Y, row.Right - _ui.Px(90), row.Bottom), controller.Entry.Name, _ui.Body, UiTheme.Text);
             _ui.List.Text(row, "not used yet", _ui.Small, UiTheme.Soft, TextAlign.Right);
         }
     }

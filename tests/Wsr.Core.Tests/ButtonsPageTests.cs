@@ -269,6 +269,20 @@ public sealed class ButtonsPageTests
     }
 
     [Fact]
+    public void Everything_has_room_in_the_smallest_window()
+    {
+        const int smallest = 860, scrollBar = 12;
+        var stage = new PageStage([new ButtonsPage()], width: smallest, height: 2600);
+        stage.Offer<IButtonDesk>(_wheel);
+        stage.Settings.Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "Ctrl+Shift+Alt+PageDown"), Map("Joy:wheel-hub:Button 9", ActionKind.TypeText, "Leaving the pits, please be careful in the first corner")]);
+        stage.Draw();
+        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
+        stage.Click("Button 8");
+        stage.Draw();
+        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
+    }
+
+    [Fact]
     public void Problems_are_told_in_words_at_the_top()
     {
         _wheel.Now = _wheel.Now with { Problems = [ButtonWords.KeysDoNotArrive("rFactor 2", protectedByWindows: false)] };
