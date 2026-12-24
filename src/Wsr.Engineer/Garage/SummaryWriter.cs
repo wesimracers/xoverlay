@@ -19,7 +19,7 @@ namespace Wsr.Engineer.Garage;
 /// when there is one, and every sentence goes through the same check as a spoken one. What it leaves out, or all of it, comes from fixed
 /// sentences. Never while he drives.
 /// </summary>
-public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab? lab = null, TimeProvider? clock = null)
+public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab? lab = null, TimeProvider? clock = null) : IDisposable
 {
     private static readonly string[] Parts = ["good", "time", "trouble", "next", "learned"];
     /// <summary>Sentences in one part, and entries that are looked at.</summary>
@@ -47,7 +47,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     {
         if (drives || !settings.SetupLab.Summaries)
         {
-            _stop?.CancelSoon();
+            _ = _stop?.CancelAsync();
             return;
         }
         var version = archive.Version;
@@ -72,6 +72,12 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 if (!isWriting) _busy = 0;
             }
         });
+    }
+
+    public void Dispose()
+    {
+        _stop?.Cancel();
+        _stop?.Dispose();
     }
 
     private bool IsWanted(SessionRecord session) =>

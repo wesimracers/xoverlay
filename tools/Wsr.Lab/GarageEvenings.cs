@@ -1,4 +1,3 @@
-using Wsr.Core.Buttons;
 using Wsr.Core.Model;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
@@ -50,11 +49,7 @@ internal static class GarageEvenings
 
     private static string Evening(string language, Func<IReadOnlyDictionary<string, string>, CarTruth> truth, Sim sim = Sim.IRacing, bool hears = true, Func<GarageStage, GarageDriver>? driver = null, double minutes = 90)
     {
-        var stage = new GarageStage(GarageSetups.Gt3(), sim, set: settings =>
-        {
-            settings.Engineer.Language = language;
-            settings.Buttons.Always.Add(new Mapping { Input = "Key:F1", Action = new() { Kind = ActionKind.App, Command = "next-test-step" } });
-        }, car: "bmwm4gt3", cars: new CarLibrary(), hears: hears) { Truth = truth };
+        var stage = new GarageStage(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), hears: hears) { Truth = truth };
         return (driver?.Invoke(stage) ?? new GarageDriver(stage)).Evening(minutes).Talk;
     }
 }

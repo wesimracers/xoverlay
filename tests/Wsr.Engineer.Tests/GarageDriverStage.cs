@@ -123,6 +123,28 @@ internal sealed class GarageDriver(GarageStage stage)
         }
     }
 
+    /// <summary>What he says here in English, in the four other languages of the engineer: Brazil, Portugal, Spain, Latin America.</summary>
+    private static readonly Dictionary<string, string[]> Tongues = new()
+    {
+        ["About # minutes."] = ["Uns # minutos.", "Uns # minutos.", "Unos # minutos.", "Como # minutos."],
+        ["It pushes."] = ["Tá saindo de frente.", "Foge de frente.", "Se va de morro.", "Se va de trompa."],
+        ["The rear steps out."] = ["A traseira escapa.", "A traseira foge.", "La trasera se va.", "La cola se va."],
+        ["Before."] = ["Antes.", "Antes.", "Antes.", "Antes."], ["After."] = ["Depois.", "Depois.", "Después.", "Después."],
+        ["I can't tell."] = ["Não sei dizer.", "Não sei dizer.", "No sabría decirte.", "No sabría decirte."],
+        ["It's my own."] = ["É meu mesmo.", "É minha.", "Es mío.", "Es mío."], ["I bought it."] = ["Eu comprei.", "Comprei-a.", "Lo compré.", "Lo compré."],
+        ["Quick."] = ["Testes rápidos.", "Testes rápidos.", "Pruebas rápidas.", "Pruebas rápidas."], ["One, properly."] = ["Uma só, direito.", "Uma só, a sério.", "Una sola, bien.", "Una sola, bien."],
+        ["Yes."] = ["Sim.", "Sim.", "Sí.", "Sí."], ["Keep it."] = ["Fica com ele.", "Fica com ela.", "Me lo quedo.", "Me lo quedo."], ["Once more."] = ["Mais uma vez.", "Mais uma vez.", "Otra vez.", "Otra vez."],
+        ["Go back."] = ["Volta pro anterior.", "Volta à anterior.", "Vuelve al anterior.", "Vuelve al anterior."], ["OK, go back."] = ["Tá, volta.", "Está bem, volta atrás.", "Vale, volvemos.", "Dale, volvamos."],
+        ["Better."] = ["Melhor.", "Melhor.", "Mejor.", "Mejor."], ["Worse."] = ["Pior.", "Pior.", "Peor.", "Peor."], ["Feels the same."] = ["Tá igual.", "Está igual.", "Igual.", "Igual."],
+    };
+
+    private string InHisTongue(string english)
+    {
+        var number = string.Concat(english.Where(char.IsAsciiDigit));
+        var at = stage.Settings.Engineer.Language switch { "pt-BR" => 0, "pt-PT" => 1, "es-ES" => 2, "es-419" => 3, _ => -1 };
+        return at >= 0 && Tongues.TryGetValue(number.Length == 0 ? english : english.Replace(number, "#", StringComparison.Ordinal), out var known) ? known[at].Replace("#", number, StringComparison.Ordinal) : english;
+    }
+
     /// <summary>He thinks for some seconds.</summary>
     private void Answer(string words, CommandKind button)
     {
@@ -134,6 +156,7 @@ internal sealed class GarageDriver(GarageStage stage)
             stage.Live(0.5);
             return;
         }
+        words = InHisTongue(words);
         Note($"Driver:   {words}");
         if (!stage.Tell(words)) Note("          (The engineer does not understand that without a brain.)");
     }

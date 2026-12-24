@@ -101,9 +101,11 @@ internal sealed class TestDrive
     private const int Useless = 3;
     /// <summary>Seconds. Nobody has read a new question sooner: such a press was meant for the one before, or the button was hit twice.</summary>
     private const double TooSoon = 1;
+    /// <summary>Share of the evening, and seconds at most, that a comparison may end later than he has said: the plan is full to the brim, and he reads, thinks and talks as well.</summary>
+    private const double Slack = 0.15, MostSlack = 480;
     private readonly ITestBench _bench;
     private readonly Feeling _complaint;
-    private readonly double _endsAt;
+    private readonly double _endsAt, _slack;
     private readonly int _wanted;
     /// <summary>What was really on the car when a contender was driven.</summary>
     private readonly Dictionary<Contender, ShelfSetup> _driven = [];
@@ -137,7 +139,7 @@ internal sealed class TestDrive
     public TestDrive(ITestBench bench, Route route, int minutes, Feeling complaint = Feeling.Good, FeelingPhase where = FeelingPhase.Everywhere)
     {
         (_bench, _first, _turns, _wanted, _complaint, _where) = (bench, route.First, [.. route.Turns], route.Laps, complaint, where);
-        _endsAt = bench.Clock + (minutes * 60);
+        (_endsAt, _slack) = (bench.Clock + (minutes * 60), Math.Min(MostSlack, Slack * minutes * 60));
         Begin(_first);
     }
 
@@ -377,7 +379,7 @@ internal sealed class TestDrive
         if (StopChanging) _turns.Clear();
         // What there is no time for goes, the last ones first. One comparison is always begun: without it the evening would have been for nothing.
         var (back, least) = (_isAway ? 1 : 0, _isAway || _results.Count > 0 ? 0 : 1);
-        while (_turns.Count > least && (back + (2 * _turns.Count)) * TestPlanner.RunSeconds(_bench.LapSeconds, _wanted) > _endsAt - _bench.Clock) _turns.RemoveAt(_turns.Count - 1);
+        while (_turns.Count > least && (back + (2 * _turns.Count)) * TestPlanner.RunSeconds(_bench.LapSeconds, _wanted) > _endsAt + _slack - _bench.Clock) _turns.RemoveAt(_turns.Count - 1);
         if (_isAway) Begin(_first);
         else if (_turns.Count > 0)
         {

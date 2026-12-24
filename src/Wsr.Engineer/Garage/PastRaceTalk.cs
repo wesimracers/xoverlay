@@ -17,7 +17,7 @@ namespace Wsr.Engineer.Garage;
 /// some seconds: then every look-up that works in a race works here too, for any lap, stop and rival. Without a recording the numbers that
 /// were kept have to do. One question at a time.
 /// </summary>
-public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = null)
+public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = null) : IDisposable
 {
     private const string PartName = "get_past_race";
     /// <summary>Four looks a second at a race that is over are enough for gaps, laps and stops.</summary>
@@ -26,7 +26,9 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120), KeepsOpen = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly SemaphoreSlim _one = new(1);
+    private readonly Lock _gate = new();
+    /// <summary>The question before this one, and what ends the present one.</summary>
+    private Task _last = Task.CompletedTask;
     private volatile CancellationTokenSource? _stop;
     private volatile Opened? _open;
     private long _usedAt;
@@ -51,9 +53,15 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     /// <summary>Call it now and then: a race that was read again is large, and nobody needs it when he drives or has asked nothing for a while. A question that is open ends without an answer when he drives.</summary>
     public void Tidy(bool drives)
     {
-        if (drives) _stop?.CancelSoon();
+        if (drives) _ = _stop?.CancelAsync();
         else if (_stop is not null || _clock.GetElapsedTime(_usedAt) < KeepsOpen) return;
         _open = null;
+    }
+
+    public void Dispose()
+    {
+        _stop?.Cancel();
+        _stop?.Dispose();
     }
 
     /// <summary>"How was this race?" from fixed sentences, as something to read. Any thread but that of the race.</summary>
@@ -68,10 +76,21 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     /// <summary>What a brain answers to a question about it, checked like everything he says. The race is over, so he may take his time.</summary>
     /// <exception cref="AiException">The services do not work.</exception>
     /// <exception cref="OperationCanceledException">The driver has begun to drive, or nobody answered.</exception>
-    public async Task<string> AskAsync(SessionRecord session, string question, RadioSetup setup)
+    public Task<string> AskAsync(SessionRecord session, string question, RadioSetup setup)
     {
-        await _one.WaitAsync().ConfigureAwait(false);
-        using var stop = new CancellationTokenSource(Patience, _clock);
+        lock (_gate)
+        {
+            var answer = AnswerAsync(_last, session, question, setup);
+            _last = answer;
+            return answer;
+        }
+    }
+
+    private async Task<string> AnswerAsync(Task before, SessionRecord session, string question, RadioSetup setup)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ForceYielding);
+        // Never disposed while somebody may still end it. It has a clock of its own that stops by itself.
+        var stop = new CancellationTokenSource(Patience, _clock);
         _stop = stop;
         try
         {
@@ -88,7 +107,6 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         finally
         {
             (_stop, _usedAt) = (null, _clock.GetTimestamp());
-            _one.Release();
         }
     }
 

@@ -39,15 +39,22 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
     public void Answer(string said, RaceState race)
     {
         var (language, player, sim) = (Languages.Parse(settings().Engineer.Language), race.Info.PlayerCar, race.Info.Sim);
+        if (language != Language.English && !NamedIn(said, language).Any())
+        {
+            // The manual may well say something about it, but we do not know what he means.
+            Say(race, "radio.unknown", new FactSheet(default, sendNames: false), AnswersWithin);
+            return;
+        }
         race.InBackground(() =>
         {
             var text = manual(new CarOfManual(sim, player.Path, player.Name));
-            return (HasOne: text.Length > 0, Passage: Passages(text, said, language).FirstOrDefault());
+            return (HasOne: text.Length > 0, Passage: Passages(text, said, language) is [{ IsNamed: true } best, ..] ? best.Section : null);
         }, answer =>
         {
             if (answer.Passage is { } passage && !IsAboutPressure(passage)) Show(passage);
-            Say(race, !answer.HasOne ? "manual.none" : answer.Passage is null ? "manual.silent" : "manual.found",
-                answer.Passage is { Page: > 0 and var page } ? new FactSheet(default, sendNames: false).Block("manual").Add("page", page, FactKind.Count) : new FactSheet(default, sendNames: false), AnswersWithin);
+            var facts = new FactSheet(default, sendNames: false).Block("manual");
+            if (answer.Passage is { Page: > 0 and var page }) facts.Add("page", page, FactKind.Count);
+            Say(race, !answer.HasOne ? "manual.none" : answer.Passage is null ? "manual.silent" : "manual.found", facts, AnswersWithin);
         });
     }
 
@@ -62,38 +69,32 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
     private static readonly string[] Sides = ["front", "rear", "diant", "tras", "delant"];
 
     /// <summary>
-    /// What the manual says about the thing he has named, the best first. The manuals are written in English, and what one car calls a heave
-    /// spring is a third spring for the next: so his own words are tried, and all names we know for the setting he means.
+    /// What the manual says about the thing he has named, the best first. The manuals are written in English: in the other languages the names
+    /// of the settings lead there. With each: whether its heading really names it, or whether it is only near.
     /// </summary>
-    public static IReadOnlyList<ManualSection> Passages(string text, string said, Language language)
+    public static IReadOnlyList<(ManualSection Section, bool IsNamed)> Passages(string text, string said, Language language)
     {
-        List<string> names = [];
-        foreach (var id in NamedIn(said, language))
+        IReadOnlyList<(ManualSection, bool)> best = [];
+        foreach (var name in language == Language.English ? [said, string.Join(' ', PartsOf(said))] : NamedIn(said, language))
         {
-            names.Add(string.Join(' ', PartsOf(Named(Language.English).First(name => name.Id == id).Words)));
-            names.Add(string.Join(' ', PartsOf(id.Replace('-', ' '))));
-        }
-        if (language == Language.English || names.Count == 0) names.Insert(0, said);
-        IReadOnlyList<ManualSection> best = [];
-        foreach (var name in names)
-        {
-            if (ManualText.Find(text, name) is not [var first, ..] found) continue;
-            // A heading with the whole name is what he means. Anything else is only near it.
-            if (PartsOf(name).All(part => first.Title.Contains(part.TrimEnd('s'), StringComparison.OrdinalIgnoreCase))) return found;
+            var found = ManualText.Find(text, name);
+            if (found is [{ IsNamed: true }, ..]) return found;
             if (best.Count == 0) best = found;
         }
         return best;
     }
 
-    /// <summary>The settings whose name stands in his sentence, the longest names first. Front or rear is left out: he seldom says it, and the manual describes both alike.</summary>
+    /// <summary>The English names of the setting that stands in his sentence. Front or rear is left out: he seldom says it, and the manual describes both alike.</summary>
     private static IEnumerable<string> NamedIn(string said, Language language)
     {
-        var words = Token.Fold(said).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => word.Trim('.', ',', '?', '!', '¿').TrimEnd('s')).ToHashSet();
-        return Named(language).Select(name => (name.Id, Parts: PartsOf(name.Words))).Where(name => name.Parts.Count > 0 && name.Parts.All(part => words.Contains(part.TrimEnd('s')))).OrderByDescending(name => name.Parts.Count).Select(name => name.Id).Take(2);
+        var words = PartsOf(said).Select(word => word.TrimEnd('s')).ToHashSet();
+        var named = Named(language).Select(name => (name.Id, Parts: PartsOf(name.Words))).Where(name => name.Parts.Count > 0 && name.Parts.All(part => words.Contains(part.TrimEnd('s')))).ToList();
+        var most = named.Count == 0 ? 0 : named.Max(name => name.Parts.Count);
+        return named.Where(name => name.Parts.Count == most).SelectMany(name => new[] { Named(Language.English).First(english => english.Id == name.Id).Words, name.Id.Replace('-', ' ') }).Select(name => string.Join(' ', PartsOf(name))).Distinct();
     }
 
     private static IEnumerable<(string Id, string Words)> Named(Language language) => Lexicon.For(language)["setting"].Select(item => item.Split('=')).Select(pair => (pair[0], Lexicon.Variant(pair[1], language)));
 
     private static List<string> PartsOf(string name) =>
-        [.. Token.Fold(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length > 2 && word is not ("the" or "los" or "las" or "del" or "dos" or "das") && !Sides.Any(side => word.StartsWith(side, StringComparison.Ordinal)))];
+        [.. Token.Fold(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => word.Trim('.', ',', '?', '!', '\u00BF')).Where(word => word.Length > 2 && word is not ("the" or "los" or "las" or "del" or "dos" or "das") && !Sides.Any(side => word.StartsWith(side, StringComparison.Ordinal)))];
 }

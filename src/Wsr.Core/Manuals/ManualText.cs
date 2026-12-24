@@ -54,27 +54,34 @@ public static class ManualText
     /// <summary>Words that the manuals and the drivers use for the same thing. The first is the one that is looked for.</summary>
     private static readonly string[][] SameThing =
     [
-        ["heave", "third", "3rd"], ["arb", "anti-roll", "antiroll", "sway", "roll-bar"], ["damper", "shock", "damping", "bump", "rebound", "compression"], ["differential", "diff"], ["bias", "balance"], ["traction", "tc"],
-        ["wing", "spoiler", "aerofoil"], ["toe", "toe-in", "toe-out"], ["pressure", "pressures"], ["tyre", "tire", "tyres", "tires"],
+        ["heave", "third", "3rd"], ["arb", "farb", "rarb", "anti-roll", "antiroll", "sway"], ["damper", "shock", "damping"], ["compression", "comp", "bump"], ["low", "ls", "slow"], ["high", "hs", "fast"], ["bumpstop", "packer"],
+        ["differential", "diff"], ["bias", "balance"], ["traction", "tc"], ["wing", "spoiler", "aerofoil"], ["toe", "toe-in", "toe-out"], ["pressure", "pressures"], ["tyre", "tire", "tyres", "tires"],
     ];
 
     /// <summary>The sections that are about this, the best first. Empty when none is.</summary>
     /// <param name="about">In English, as the manuals are: "third spring".</param>
-    public static List<ManualSection> Find(string text, string about, int most = 2)
+    /// <returns>With each: whether its heading names all of it. Otherwise it is only near.</returns>
+    public static List<(ManualSection Section, bool IsNamed)> Find(string text, string about, int most = 2)
     {
-        string[] asked = [.. WordsIn(about).Where(word => word.Length > 1 && word is not ("the" or "what" or "does" or "say" or "says" or "about" or "manual" or "of" or "in" or "on" or "is" or "to" or "my" or "car" or "and" or "for" or "how" or "do" or "it")).Distinct()];
-        if (asked.Length == 0) return [];
+        var asked = WordsIn(about, Empty).Where(word => word.Length > 1).ToHashSet();
+        // "The front bar" is the anti-roll bar, and the manuals call it ARB or FARB.
+        if (asked.Contains("bar") && !asked.Overlaps(["torsion", "track"]) && asked.Remove("bar")) asked.Add("arb");
+        if (asked.Count == 0) return [];
         return [.. Sections(text).Select(section =>
         {
-            var (title, body) = (WordsIn(section.Title).ToHashSet(), WordsIn(section.Text).ToHashSet());
+            var (title, body) = (WordsIn(section.Title, []).ToHashSet(), WordsIn(section.Text, []).ToHashSet());
             var inTitle = asked.Count(title.Contains);
             return (Section: section, InTitle: inTitle, Score: (3 * inTitle) + asked.Count(body.Contains), All: asked.All(word => title.Contains(word) || body.Contains(word)));
-        }).Where(found => found.InTitle > 0 || found.All).OrderByDescending(found => found.Score).ThenByDescending(found => found.All).Take(most).Select(found => found.Section)];
+        }).Where(found => found.InTitle > 0 || found.All).OrderByDescending(found => found.Score).ThenByDescending(found => found.All).Take(most).Select(found => (found.Section, found.InTitle == asked.Count))];
     }
 
+    /// <summary>Words of a question that name nothing.</summary>
+    private static readonly string[] Empty = ["the", "what", "does", "say", "says", "about", "manual", "of", "in", "on", "is", "to", "my", "car", "and", "for", "how", "do", "it", "speed"];
+
     /// <summary>In small letters, one of a kind for each thing, without the s of the plural.</summary>
-    private static IEnumerable<string> WordsIn(string text) => text.ToLowerInvariant().Split([' ', ',', '.', ';', ':', '(', ')', '/', '?', '!', '"', '\''], StringSplitOptions.RemoveEmptyEntries).Select(word =>
-        SameThing.FirstOrDefault(same => same.Contains(word) || same.Contains(word.TrimEnd('s')))?[0] ?? (word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) ? word[..^1] : word));
+    private static IEnumerable<string> WordsIn(string text, string[] without) => text.ToLowerInvariant().Replace("bump stop", "bumpstop", StringComparison.Ordinal).Replace("bump rubber", "bumpstop", StringComparison.Ordinal)
+        .Split([' ', ',', '.', ';', ':', '(', ')', '/', '?', '!', '"', '\''], StringSplitOptions.RemoveEmptyEntries).Except(without).Select(word =>
+            SameThing.FirstOrDefault(same => same.Contains(word) || same.Contains(word.TrimEnd('s')))?[0] ?? (word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) ? word[..^1] : word));
 
     /// <summary>What another version of the same manual has changed in its numbers, one plain line for each setting.</summary>
     public static List<string> Changes(string before, string now)

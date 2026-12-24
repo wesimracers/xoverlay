@@ -350,6 +350,49 @@ public sealed class ManualsTests : IDisposable
     {
         var sections = ManualText.Sections("TABLE OF CONTENTS\nDampers »\t17\nCAR | OPTIONS\nDAMPERS\nFRONT HEAVE\nLS COMPRESSION:\nHow the car\nCAR | USER MANUAL\t3\n\fCAR | OPTIONS\nsettles.\n"
             + "HS COMPRESSION\nKerbs.\nREAR\nLS COMPRESSION\nThe rear.\nCAR | USER MANUAL\t4\n\fCAR | TIPS\nBASELINE\nEasy to drive.\n");
-        Assert.Equal([new("FRONT HEAVE, LS COMPRESSION", "How the car settles."), new("FRONT HEAVE, HS COMPRESSION", "Kerbs."), new("REAR, LS COMPRESSION", "The rear."), new("BASELINE", "Easy to drive.")], sections);
+        // With the page on which each of them begins.
+        Assert.Equal([new("FRONT HEAVE, LS COMPRESSION", "How the car settles.", 1), new("FRONT HEAVE, HS COMPRESSION", "Kerbs.", 2), new("REAR, LS COMPRESSION", "The rear.", 2), new("BASELINE", "Easy to drive.", 3)], sections);
+    }
+
+    /// <summary>An invented manual with the headings that real ones have.</summary>
+    private const string Invented = "RACER | USER MANUAL\t1\n\fRACER | GARAGE\nFRONT\nHEAVE SPRING\nIt holds the nose up.\nARB BLADES\nOne is soft, five is stiff.\nREAR\nWING ANGLE\nMore angle, more grip.\nRACER | USER MANUAL\t2\n"
+        + "\fRACER | GARAGE\nFRONT CORNERS\nSPRING RATE\nThe spring of one wheel.\nLS COMP DAMPING\nFor slow movements of the shock.\nTIRE DATA\nCOLD PRESSURES\nBefore the first lap.\nRACER | USER MANUAL\t3\n";
+
+    [Theory]
+    [InlineData("What does the manual say about the third spring?", "FRONT, HEAVE SPRING", 2, true)]
+    [InlineData("the front bar", "FRONT, ARB BLADES", 2, true)]
+    [InlineData("rear wing", "REAR, WING ANGLE", 2, true)]
+    [InlineData("low speed compression", "FRONT CORNERS, LS COMP DAMPING", 3, true)]
+    [InlineData("the dampers", "FRONT CORNERS, LS COMP DAMPING", 3, true)]
+    [InlineData("tyre pressure", "TIRE DATA, COLD PRESSURES", 3, true)]
+    // Only near: this car has no spring perch.
+    [InlineData("spring perch", "FRONT CORNERS, SPRING RATE", 3, false)]
+    public void What_he_asks_for_is_found_under_the_name_the_manual_uses(string asked, string title, int page, bool isNamed)
+    {
+        var (section, named) = ManualText.Find(Invented, asked)[0];
+        Assert.Equal((title, page, isNamed), (section.Title, section.Page, named));
+    }
+
+    [Theory]
+    [InlineData("the coffee machine")]
+    // A bump stop is no damper.
+    [InlineData("bump stops")]
+    [InlineData("what does the manual say")]
+    public void What_the_manual_does_not_know_is_not_found(string asked) => Assert.Empty(ManualText.Find(Invented, asked));
+
+    [Fact]
+    public async Task The_text_for_a_car_comes_from_its_newest_manual_that_can_be_read()
+    {
+        var shelf = Shelf();
+        Assert.Equal("", shelf.TextFor("acuraarx06gtp", "Acura ARX-06"));
+        var own = Directory.CreateDirectory(Path.Combine(_folder, "own")).FullName;
+        File.WriteAllBytes(Path.Combine(own, "one.pdf"), Manual("1 to 5"));
+        File.WriteAllBytes(Path.Combine(own, "two.pdf"), Manual("1 to 7"));
+        Assert.Equal("", await shelf.AddAsync(Path.Combine(own, "one.pdf"), "Acura ARX-06"));
+        Assert.Equal("", await shelf.AddAsync(Path.Combine(own, "two.pdf"), "Acura ARX-06"));
+        Assert.Contains("1 to 7", shelf.TextFor("acuraarx06gtp", "Acura ARX-06"));
+        File.Delete(shelf.PathOf(shelf.All[^1]) + ".txt");
+        Assert.Contains("1 to 5", shelf.TextFor("acuraarx06gtp", "Acura ARX-06"));
+        Assert.Equal("", shelf.TextFor("", "Another car"));
     }
 }

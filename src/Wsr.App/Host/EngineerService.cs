@@ -162,7 +162,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>A service that is still connected is told that it is over, because it counts the minutes. But nobody waits long for that.</summary>
     public void Dispose()
     {
-        _past.Tidy(drives: true);
+        _past.Dispose();
+        _writer.Dispose();
         End().Wait(TimeSpan.FromSeconds(2));
         _costs.Dispose();
         _logins.Dispose();
