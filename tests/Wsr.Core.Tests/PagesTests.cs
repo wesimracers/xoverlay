@@ -495,7 +495,11 @@ public sealed class PagesTests
         Assert.True(stage.Shows("Maria has a Windows account on this PC too."));
         stage.Click("Shared");
         Assert.Empty(app.Now.With);
-        stage.Click("Next");
+        stage.Click("Skip the rest");
+        Assert.Equal(["S-1"], app.Now.With);
+        // Later, from the page General: going through it again changes nothing.
+        app.Settings.General.FirstRunDone = false;
+        stage.Send(default).Click("Next");
         Assert.Equal(["S-1"], app.Now.With);
     }
 

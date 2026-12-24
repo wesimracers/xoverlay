@@ -38,7 +38,7 @@ public sealed class FirstRunPage : Page
     private byte[]? _inputForge;
     private ImportReport? _report;
     private int _at;
-    private bool _share, _talks = true;
+    private bool _share, _talks;
     private string _pointed = "";
 
     public override string Title => "First start";
@@ -70,8 +70,11 @@ public sealed class FirstRunPage : Page
 
     private void Prepare(IAppModel app)
     {
+        var home = app.Service<IDataHome>();
+        // Asked for again, or somebody else has shared already: the answers start with what is true now.
+        (_share, _talks) = (home.Now.With.Count > 0, app.Settings.Engineer.On);
         foreach (var folder in app.Service<IOldApps>().Folders) Look(folder);
-        if (app.Service<IDataHome>().OtherUsers.Count > 0) _steps.Add(Step.People);
+        if (home.OtherUsers.Count > 0) _steps.Add(Step.People);
         if (_overlayManager is not null || _inputForge is not null) _steps.Add(Step.Import);
         _steps.Add(Step.Overlays);
         _steps.Add(Step.Engineer);
@@ -119,7 +122,11 @@ public sealed class FirstRunPage : Page
         {
             if (importing) Import(ui, app);
             else if (last) Finish(app);
-            else Leave(ui, app);
+            else
+            {
+                Answer(ui, app);
+                _at++;
+            }
         }
         var other = importing ? "No, start fresh" : last ? "" : "Skip the rest";
         if (other.Length > 0)
@@ -128,7 +135,11 @@ public sealed class FirstRunPage : Page
             if (ui.ButtonAt(new Box(foot.Right - width - otherWidth - ui.Px(8), y, otherWidth, height), other, ButtonLook.Quiet))
             {
                 if (importing) _at++;
-                else Close(app);
+                else
+                {
+                    Answer(ui, app);
+                    Close(app);
+                }
             }
         }
         if (_at > 0)
@@ -151,11 +162,11 @@ public sealed class FirstRunPage : Page
         else _steps.Insert(_at, Step.Import);
     }
 
-    private void Leave(Ui ui, IAppModel app)
+    /// <summary>Sharing is done when the driver goes on, not while he still thinks about it. All other answers count at once.</summary>
+    private void Answer(Ui ui, IAppModel app)
     {
         var home = app.Service<IDataHome>();
         if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. home.OtherUsers.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
-        _at++;
     }
 
     private void Finish(IAppModel app)
