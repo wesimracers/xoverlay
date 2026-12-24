@@ -3,6 +3,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
+using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Notice = Wsr.Engineer.Talk.Notice;
@@ -32,7 +33,7 @@ public sealed class GarageDesk
         Knows = Knowledge.Everything with
         {
             Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],
-            LookUpAsync = (call, race, rules, stop) => _lookups.AnswerAsync(call, race, rules) ?? Lookups.AnswerAsync(call, race, rules, stop), HasGarage = true,
+            LookUpAsync = LookUpAsync, HasGarage = true,
         };
     }
 
@@ -41,6 +42,14 @@ public sealed class GarageDesk
         var picture = _lookups.Beside(RacePicture.Whole(race, rules), _setup);
         _race.Tell(picture, race);
         return picture;
+    }
+
+    private async Task<FactSheet> LookUpAsync(ToolCall call, RaceState race, PictureRules rules, CancellationToken stop)
+    {
+        var feelsFirst = _setup.FeelsFirst;
+        if (feelsFirst && GarageLookups.IsAboutTimes(call)) return GarageLookups.FeelFirst(new FactSheet(rules.Units, rules.Names));
+        var sheet = await (_lookups.AnswerAsync(call, race, rules) ?? Lookups.AnswerAsync(call, race, rules, stop)).ConfigureAwait(false);
+        return feelsFirst ? GarageLookups.WithoutTimes(sheet) : sheet;
     }
 
     /// <summary>What the brains get to know and may ask: the race, and beside it the setup, the test that is running and the manual.</summary>
@@ -59,8 +68,9 @@ public sealed class GarageDesk
 
     internal bool WantsYes => _setup.WantsYes;
 
-    /// <summary>First he feels, then he hears times.</summary>
+    /// <summary>First he feels, then he hears times: nothing about them by itself, and in a run with a new setup not when he asks either.</summary>
     internal bool KeepsTimesBack => _setup.KeepsTimesBack;
+    internal bool FeelsFirst => _setup.FeelsFirst;
 
     /// <summary>He and the driver are in the middle of something: whatever else there is to say in the garage waits.</summary>
     internal bool IsAtWork(RaceState race) => _setup.IsAtWork || _race.IsAsking(race) || _race.Waits is not null;

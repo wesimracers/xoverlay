@@ -196,6 +196,11 @@ internal sealed class GarageDriver(GarageStage stage)
     /// <summary>He works off what is on the card. Somebody who works by his own word says when it is done.</summary>
     private void Work()
     {
+        if (stage.Drives)
+        {
+            Note("(He comes back in.)");
+            stage.ComeIn();
+        }
         stage.Live(10 + (15 * _random.NextDouble()));
         var trouble = Trouble.GetValueOrDefault(Outs + 1, "");
         if (trouble == "forgets")

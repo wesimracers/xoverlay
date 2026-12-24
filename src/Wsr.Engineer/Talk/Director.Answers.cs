@@ -148,6 +148,8 @@ public sealed partial class Director
             case "what-did-i-miss":
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
+            // First he feels, then he hears times.
+            case "last-lap" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             default: Answer(race, "answer." + topic); break;
         }
         return true;

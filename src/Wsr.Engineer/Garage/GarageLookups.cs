@@ -226,14 +226,25 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 
     // ---- what goes to a brain with every question ----
 
-    /// <summary>The running test in a few lines, and the question that is open. As long as he has not said how it felt, no lap time leaves this sheet.</summary>
+    /// <summary>The running test in a few lines, and the question that is open. As long as he has not said how it felt, no lap time of his leaves this sheet.</summary>
     public FactSheet Beside(FactSheet picture, SetupTalk talk)
     {
         talk.Tell(picture);
-        if (!talk.KeepsTimesBack) return picture;
-        foreach (var fact in picture.Facts.Where(fact => fact.Kind == FactKind.LapTime && fact.Path.StartsWith("me.", StringComparison.Ordinal)).ToList()) picture.Drop(fact.Path);
-        return picture.Block("test").Word("lap_times", "not given now: he shall say how it feels first");
+        return talk.KeepsTimesBack ? WithoutTimes(picture) : picture;
     }
+
+    /// <summary>Everything in it says how quick he was.</summary>
+    public static bool IsAboutTimes(ToolCall call) =>
+        call.Name is "list_laps" or "get_driving" || (call.Name == SetupName && AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked) && asked.Text("about") == "test_results");
+
+    public static FactSheet WithoutTimes(FactSheet sheet)
+    {
+        var his = sheet.Facts.Where(fact => fact.Text == "me" && fact.Path.EndsWith(".who", StringComparison.Ordinal)).Select(fact => fact.Path[..^3]).Append("me.").ToList();
+        foreach (var fact in sheet.Facts.Where(fact => fact.Kind == FactKind.LapTime && his.Exists(block => fact.Path.StartsWith(block, StringComparison.Ordinal))).ToList()) sheet.Drop(fact.Path);
+        return FeelFirst(sheet);
+    }
+
+    public static FactSheet FeelFirst(FactSheet sheet) => sheet.Block("test").Word("lap_times", "not given now: he shall say how it feels first");
 }
 
 /// <summary>Whose manual is wanted.</summary>

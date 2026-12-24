@@ -479,13 +479,19 @@ pt-PT any  Então o quê: ficas com isto, outra vez ou voltas atrás?
 es    any  Entonces, ¿qué: te lo quedas, otra vez o vuelves atrás?
 
 [test.stop-changing] 1
-en    any  None of that took it away. The cause is not the car. | None of that took it away, so the cause is not the car. Back to the setup from before, then we look at the driving.
-pt-BR any  Nada disso resolveu. A causa não é o carro. | Nada disso resolveu, então a causa não é o carro. Volta pro acerto de antes, depois a gente olha a pilotagem.
-pt-PT any  Nada disto resolveu. A causa não é o carro. | Nada disto resolveu, por isso a causa não é o carro. Volta à afinação de antes, depois olhamos para a condução.
-es-ES any  Nada de eso lo quitó. La causa no es el coche. | Nada de eso lo quitó, así que la causa no es el coche. Vuelve al reglaje de antes, luego miramos la conducción.
-es-419 any  Nada de eso lo quitó. La causa no es el auto. | Nada de eso lo quitó, así que la causa no es el auto. Vuelve a la puesta a punto de antes, luego miramos el manejo.
+en    any  None of that took it away. I'd leave the car alone now. | None of that took it away, so I'd leave the car alone now. Back to the setup from before, then we look at the driving.
+pt-BR any  Nada disso resolveu. Eu não mexeria mais no carro. | Nada disso resolveu, então eu não mexeria mais no carro. Volta pro acerto de antes, depois a gente olha a pilotagem.
+pt-PT any  Nada disto resolveu. Eu não mexia mais no carro. | Nada disto resolveu, por isso eu não mexia mais no carro. Volta à afinação de antes, depois olhamos para a condução.
+es-ES any  Nada de eso lo quitó. Yo no tocaría más el coche. | Nada de eso lo quitó, así que yo no tocaría más el coche. Vuelve al reglaje de antes, luego miramos la conducción.
+es-419 any  Nada de eso lo quitó. Yo no tocaría más el auto. | Nada de eso lo quitó, así que yo no tocaría más el auto. Vuelve a la puesta a punto de antes, luego miramos el manejo.
 
-# The end of the evening: what stays, and how sure that is.
+# He asks for his lap time in the middle of a run.
+[test.no-times] 1
+en    any  You get the times when you've told me how it feels.
+pt-BR any  Os tempos eu te dou quando você me disser como ficou.
+pt-PT any  Os tempos digo-te quando me contares como ficou.
+es    any  Los tiempos te los doy cuando me digas cómo va.
+
 [test.done] 1
 ? test.cause=driving
 en    any  Good. The test is over. Now we look at the driving. | Good. The test is over. Now drive some laps, and I look at the corners.

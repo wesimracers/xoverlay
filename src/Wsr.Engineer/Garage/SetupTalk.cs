@@ -79,6 +79,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before.</summary>
     public bool KeepsTimesBack => _test is { Phase: TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
 
+    /// <summary>A new setup is on trial and he has not said yet how it feels. Then he gets no times either when he asks for them.</summary>
+    public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1 };
+
     /// <summary>They are in the middle of something: whatever else there is to say in the garage waits.</summary>
     public bool IsAtWork => _asks != Asks.Nothing || _isPlanning || _next.Count > 0 || Waits is not null || _test is { Phase: not TestPhase.Done };
 
@@ -265,7 +268,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         var isOut = test is { Phase: TestPhase.Load, IsUnchanged: true } && race.Now - Math.Max(_wentOutAt, _phaseSince) > SetupIsKnownAfter && _phaseSince < _wentOutAt;
         // LMU shows it only now.
         if (test is { Phase: TestPhase.Drive, Run: > 1, Laps: 0, IsOtherSetup: false } && _phaseSince > _wentOutAt && Once(Told.Ready)) SayNow("test.ready", Run(test), 3);
-        else if ((isOut || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", test.Run > 1 ? "old" : "another"), 2);
+        else if ((isOut || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", test.IsUnchanged ? "old" : "another"), 2);
         else if (test.Lost > _lost)
         {
             _lost = test.Lost;

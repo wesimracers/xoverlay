@@ -311,6 +311,47 @@ public sealed class SetupTestDriveTests
     }
 
     [Fact]
+    public void On_the_way_back_only_the_very_same_setup_counts()
+    {
+        _bench.Says = Verdict.TooEarly;
+        var test = Begin([Bar], 60);
+        Run(test, 3);
+        _bench.Load(test, Bar.Sheet);
+        Run(test, 3);
+        Press(test, CommandKind.SameAsBefore);
+        Press(test, CommandKind.WorseThanBefore);
+        // The bar is back, but he has turned the wing as well: that comes on the list, and such laps say nothing about the bar.
+        _bench.Load(test, Gt3("fixed", 1, ("Chassis/Rear/RearWingAngle", "9 degrees")));
+        Assert.Contains(test.View().ToDo, open => open is { Change.SettingId: "rear-wing", Done: false });
+        Run(test, 3);
+        Assert.Equal((TestPhase.Load, 0, "another setup is on the car", true), (test.View().Phase, test.View().Laps, test.View().LapNote, test.View().IsOtherSetup));
+        _bench.Load(test, _first.Sheet);
+        Run(test, 3);
+        Assert.Equal((TestPhase.Ask, 3), (test.View().Phase, test.View().Laps));
+        Press(test, CommandKind.SameAsBefore);
+        // Compared are the laps on the setups that were really wanted.
+        Assert.All(_bench.Compared, pair => Assert.Equal(_first.Name, pair.First));
+        Assert.DoesNotContain(test.View().Runs, who => who.Sheet.Values["Chassis/Rear/RearWingAngle"] == "9 degrees");
+    }
+
+    [Fact]
+    public void Something_turned_after_the_list_was_done_opens_the_list_again()
+    {
+        _bench.Says = Verdict.TooEarly;
+        var test = Begin([Bar], 60);
+        Run(test, 3);
+        _bench.Load(test, Bar.Sheet);
+        Run(test, 3);
+        Press(test, CommandKind.SameAsBefore);
+        Press(test, CommandKind.WorseThanBefore);
+        _bench.Load(test, _first.Sheet);
+        Assert.Equal(TestPhase.Drive, test.View().Phase);
+        _bench.Load(test, Gt3("fixed", 1, ("Chassis/Rear/RearWingAngle", "9 degrees")));
+        Assert.Equal(TestPhase.Load, test.View().Phase);
+        Assert.Contains(test.View().ToDo, open => open is { Change.SettingId: "rear-wing", Done: false });
+    }
+
+    [Fact]
     public void A_run_can_be_ended_early_or_skipped_with_the_same_button()
     {
         var test = Begin([Other, Bar], 60);

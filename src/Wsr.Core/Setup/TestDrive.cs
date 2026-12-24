@@ -162,9 +162,9 @@ internal sealed class TestDrive
     public void SetupChanged()
     {
         if (_phase == TestPhase.Load && IsLoaded()) To(TestPhase.Drive);
-        // He has turned something that is not on the list. Where the whole setup has to be right it comes on it.
-        else if (_phase == TestPhase.Load && MustBeWhole) _toDo = [.. _toDo, .. Wanted(_bench.OnCar(Now).Sheet).Where(change => _toDo.All(known => known.Path != change.Path))];
         else if (_phase == TestPhase.Drive && _laps == 0 && !_saysLoaded && !IsLoaded()) To(TestPhase.Load);
+        // He has turned something that is not on the list. Where the whole setup has to be right it comes on it.
+        if (_phase == TestPhase.Load && MustBeWhole) _toDo = [.. _toDo, .. Wanted(_bench.OnCar(Now).Sheet).Where(change => _toDo.All(known => known.Path != change.Path))];
     }
 
     /// <summary>A lap was driven to the end.</summary>
@@ -179,8 +179,16 @@ internal sealed class TestDrive
         _wentOut |= isOut;
         var onCar = _bench.OnCar(Now);
         var isOld = Before is { } before && before != Now && _driven.TryGetValue(before, out var last) && last.Print == onCar.Print;
-        // An evening begins with the right setup. Later what he drives is what gets tested, as long as it is another one than before.
-        if (isOld || (_phase == TestPhase.Load && _runs.Count == 1 && _bench.ShowsSetups))
+        // Laps from earlier this evening can only be compared with laps on the very same setup, and an evening begins with the right one. Of a new change it is what he really drives that gets tested.
+        var isWayBack = _runs.IndexOf(Now) < _runs.Count - 1;
+        var isOther = _bench.ShowsSetups && (isWayBack ? SetupShelf.Alike(onCar.Sheet, SheetOf(Now)) < 1 : _runs.Count == 1 && _phase == TestPhase.Load);
+        // Who has gone back to another setup of this evening has decided by himself which one he trusts: from now on that is the one to beat.
+        if (isWayBack && isOther && !isOld && _driven.FirstOrDefault(known => known.Value.Print == onCar.Print).Key is { } trusted)
+        {
+            BuildOn(trusted);
+            (_runs[^1], isOther) = (_first, false);
+        }
+        if (isOld || isOther)
         {
             // Rolling out the last run is fine, going out again like that is not.
             if (_wentOut) (_lapNote, _isOtherSetup) = (isOld ? "still the setup from before" : "another setup is on the car", true);
