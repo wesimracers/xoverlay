@@ -38,7 +38,7 @@ static int Usage()
     Console.WriteLine("wsr-lab chat <output folder>");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
-    Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|lmu] [time=3900] [player=45]");
+    Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|rain|lmu] [time=3900] [player=45]");
     Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");

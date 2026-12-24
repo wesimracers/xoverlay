@@ -88,7 +88,7 @@ public sealed class NowOverlay : Overlay
                 // "P2" would look like a place in the race.
                 var cars = topic.Value > 1 ? "CARS" : Format.Line(third, $"{(plate.Code.StartsWith('P') && plate.Code is [_, '2' or '3', ..] ? "LM" : "")}{plate.Code}");
                 Headline(style, list, line, topic.Count > 1 ? Format.Line(first, $"{topic.Count} {cars}") : cars, topic.Kind == NowKind.FasterBehind ? "behind" : "ahead", topic.Seconds < 1 ? "now" : Format.Line(second, $"{seconds} s"), ShortPlace(fourth, topic.Place));
-                return topic.Place is { Turn: 0, Name.Length: > 0 } ? Format.Line(detail, $"at {topic.Place.Name}") : topic.Kind == NowKind.FasterBehind ? Cheapest(race, topic, detail) : "";
+                return topic.Place is { Turn: 0, Name.Length: > 0 } ? Format.Line(detail, $"at {topic.Place.Name}") : "";
             case NowKind.Slippery:
                 Sign(style, list, line, theme.PanelAlt, theme.Caution, Shapes.Warning);
                 Headline(style, list, line, "SLIPPERY", "", topic.Seconds < 1 ? "here" : Format.Line(second, $"{seconds} s"), Stretch(third, race, topic));
@@ -253,14 +253,6 @@ public sealed class NowOverlay : Overlay
     }
 
     // ---- places ----
-
-    /// <summary>Where it costs least to let them by, once enough passes have been seen here.</summary>
-    private static ReadOnlySpan<char> Cheapest(RaceState race, in NowTopic topic, Span<char> buffer)
-    {
-        if (race.Info.Driver(race.Me) is not { } mine || race.Info.Driver(topic.Car) is not { } other) return "";
-        Span<char> where = stackalloc char[24];
-        return LongPlace(where, race.Track.PlaceAt(race.Prices.Cheapest(mine.ClassId, other.ClassId))) is { IsEmpty: false } known ? Format.Line(buffer, $"it costs least {known}") : "";
-    }
 
     /// <summary>"T9". Names are too long for the top line.</summary>
     private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) => place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";

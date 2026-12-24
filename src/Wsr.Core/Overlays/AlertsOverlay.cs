@@ -24,6 +24,8 @@ public sealed class AlertsOverlay : Overlay
     /// read. The side blocks flash during the first second, twice.
     /// </summary>
     private const double Told = 8, Sure = 0.3, AtLeast = 2, Flashing = 1, FlashesPerSecond = 2;
+    /// <summary>Seconds: what happens closer than this in front of the driver he sees himself.</summary>
+    private const float InSight = 1.5f;
     private readonly double[] _began = new double[Kinds.Length];
     private RaceState? _race;
     private int _epoch, _shown = -1;
@@ -63,7 +65,7 @@ public sealed class AlertsOverlay : Overlay
     {
         for (var kind = 0; kind < Kinds.Length; kind++)
         {
-            if (!IsTrue(race, Kinds[kind].Id)) _began[kind] = double.NaN;
+            if (!IsTrue(race, Kinds[kind].Id, !double.IsNaN(_began[kind]))) _began[kind] = double.NaN;
             else if (double.IsNaN(_began[kind])) _began[kind] = race.Now;
         }
         // The end of a yellow is news again.
@@ -82,7 +84,8 @@ public sealed class AlertsOverlay : Overlay
 
     private static bool Fades(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
 
-    private static bool IsTrue(RaceState race, string id)
+    /// <param name="isOn">It was true a moment ago.</param>
+    private static bool IsTrue(RaceState race, string id, bool isOn)
     {
         if (race.Me < 0) return false;
         var flags = race.Frame.Flags;
@@ -90,9 +93,9 @@ public sealed class AlertsOverlay : Overlay
         {
             case "red": return (flags & TrackFlags.Red) != 0;
             case "penalty": return race.Status[race.Me] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning;
-            case "hazard": return race.Traffic.Hazards.Length > 0;
+            case "hazard": return race.Traffic.Hazards is [var hazard, ..] && hazard.Seconds >= (isOn ? 0 : InSight);
             // Side by side it is too late to say so.
-            case "closing": return race.Traffic is { ClosingFast: true, ClosingGap: >= 0.3f };
+            case "closing": return race.Traffic.ClosingFast && race.Traffic.ClosingGap >= (isOn ? 0.3f : 0.8f);
             case "caution": return (flags & TrackFlags.Caution) != 0;
             case "yellow": return (flags & TrackFlags.Yellow) != 0;
             case "debris": return (flags & TrackFlags.Debris) != 0;

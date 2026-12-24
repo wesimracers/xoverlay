@@ -228,10 +228,10 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
 
     // ---- who is close ----
 
-    /// <summary>A car of the own class within a second for eight seconds. One that was there stays the one until it is clearly gone.</summary>
+    /// <summary>A car of the own class within a second for eight seconds, not in the crowd of the first lap. One that was there stays the one until it is clearly gone.</summary>
     private void WatchDuel(int me)
     {
-        var car = Race.Session is { IsRace: true, Phase: SessionPhase.Racing, Neutralised: false } && !Race.Pits[me].InLane ? Closest() : -1;
+        var car = Race.Session is { IsRace: true, Phase: SessionPhase.Racing, Neutralised: false } && Frame.PlayerCar.LapsCompleted > 0 && !Race.Pits[me].InLane ? Closest() : -1;
         if (car >= 0) _duelSeen = Race.Now;
         if (car != _duel && (car >= 0 || Race.Now - _duelSeen >= DuelBreak)) (_duel, _duelSince, _quickerSince) = (car, Race.Now, -1);
     }

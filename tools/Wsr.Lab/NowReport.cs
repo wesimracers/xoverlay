@@ -62,7 +62,7 @@ internal static class NowReport
         private DisplayList _now = new(), _before = new();
         private RaceInfo? _info;
         private OverlayStyle? _style;
-        private string _kind = "", _text = "";
+        private string _kind = "", _text = "", _words = "";
         private double _since, _shortest = double.PositiveInfinity;
         private int _paints, _paintsWhileBusy;
         private long _pixels, _boxes;
@@ -85,8 +85,16 @@ internal static class NowReport
             }
             var text = CockpitStage.TextsOf(_now);
             // The numbers run down; what it began with is enough to judge it.
-            var story = kind == "alert" ? string.Concat(text.Where(letter => !char.IsDigit(letter) && letter is not '.' and not ' ')) : kind;
-            if (story == _kind) return;
+            var words = string.Concat(text.Where(letter => !char.IsDigit(letter) && letter is not '.' and not ' '));
+            var story = kind == "alert" ? words : kind;
+            if (story == _kind)
+            {
+                // A stop is told step by step.
+                if (kind == nameof(NowKind.PitLane) && words != _words) _text += $"\n{"",26}{text}";
+                _words = words;
+                return;
+            }
+            _words = words;
             End(race);
             (_kind, _text, _since) = (story, $"{(race.Me < 0 ? 0 : race.Frame.PlayerCar.Lap),3}  {(kind == "alert" ? "ALERT " : "")}{text}", race.Now);
         }
