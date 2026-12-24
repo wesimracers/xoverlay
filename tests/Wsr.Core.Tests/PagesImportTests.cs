@@ -220,16 +220,7 @@ public sealed class PagesImportTests
     public void The_length_of_the_pedal_trace_comes_along() => Assert.Equal("20", Import("""{"input_settings":{"window_seconds":20}}""").Settings.Overlays["inputs"].Options["seconds"]);
 
     [Fact]
-    public void The_four_old_warnings_keep_the_order_the_driver_gave_them()
-    {
-        Assert.Equal("red,penalty,hazard,blue,caution,closing,debris,yellow,last-lap,fuel",
-            Import("""{"alert_settings":{"priority_alert":2,"priority_yellow":4,"priority_dirty":3,"priority_blue":1}}""").Settings.Overlays["alerts"].Options["order"]);
-        var usual = Import("""{"alert_settings":{"priority_alert":1,"priority_yellow":2,"priority_dirty":3,"priority_blue":4}}""").Settings;
-        Assert.DoesNotContain("order", usual.Overlay(new AlertsOverlay().Spec).Options.Keys);
-    }
-
-    [Fact]
-    public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the tyre temperatures."],
+    public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the order of the alerts and the tyre temperatures."],
         Import("""{"alert_settings":{"priority_alert":3,"flash_hz":9},"tyre_settings":{"cold_temp":60.0,"hot_temp":110},"input_settings":{"window_seconds":12}}""").Report.Left);
 
     [Theory]

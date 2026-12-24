@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~Cockpit|FullyQualifiedName~GapTests" 2>&1 | grep -E "\[[0-9]+ s\]|\[[0-9]+ m|Total|Passed:|Failed" | sort -t[ -k2 -rn | head -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~PanelTests" 2>&1 | grep -E "\[|Total|Passed:|Failed" | head
+mkdir -p out; rm -rf out/*; dotnet publish tools/Wsr.Lab -c Release -p:RunAnalyzers=false -o out/lab --nologo -v q 2>&1 | grep -E "error|warn" | head; for s in busy dry drying rain lmu rf2 G2 H1 H2 L1 L2 S3 N1; do dotnet out/lab/Wsr.Lab.dll picture scene=$s show=picture > out/pic-$s.txt 2>&1; done; dotnet out/lab/Wsr.Lab.dll exam > out/exam.txt 2>&1; echo "exit $?"; wc -c out/pic-*.txt | tail -1
