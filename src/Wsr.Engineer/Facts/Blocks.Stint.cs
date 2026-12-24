@@ -110,9 +110,10 @@ internal sealed partial class Blocks
         if (plan is not null)
         {
             Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
-            Sheet.Word("call", plan.Stops is [var next, ..] && next.Lap <= Mine.Lap ? "box" : "stay_out");
+            Sheet.Word("call", plan.Stops is [var next, ..] && next.Lap <= Mine.Lap && Frame.PitsOpen ? "box" : "stay_out");
             if (plan.Stops is [var stop, ..]) NextStop(stop);
         }
+        if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
         if (desk.Window is (> 0, > 0) window)
         {
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);

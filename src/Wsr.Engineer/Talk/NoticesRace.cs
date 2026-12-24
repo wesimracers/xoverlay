@@ -97,8 +97,8 @@ internal sealed class FightNotice() : Notice("fights")
 internal sealed class RivalNotice() : Notice("rivals")
 {
     private const int PerStint = 2;
-    /// <summary>Seconds to a car whose stop matters, that comes back close, that he follows or that follows him, and that he sees right in front of him.</summary>
-    private const float Matters = 25, Beside = 6, InTouch = 8, InSight = 1;
+    /// <summary>Seconds to a car whose stop matters, that comes back close, and that he follows or that follows him.</summary>
+    private const float Matters = 25, Beside = 6, InTouch = 8;
     private const float SoonOut = 5, LaterBy = 2;
 
     [Flags]
@@ -127,10 +127,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
-            // Right in front of him he sees him himself, and on his own lap out of the pits he hears of his place.
-            case RaceEventKind.PitExited when happened.Before >= 2 && race.Pits[race.Me].StintLaps != 0 && GapTo(race, car) is var gap and < Beside && (gap > InSight || car != Neighbour(race, -1)):
-                Want(race, "rival.back", 25, new(car, Event: happened));
-                break;
+            case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Beside: Want(race, "rival.back", 25, new(car, Event: happened)); break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }
     }

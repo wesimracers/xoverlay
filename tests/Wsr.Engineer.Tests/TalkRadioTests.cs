@@ -23,7 +23,7 @@ public sealed class TalkRadioTests
         Assert.Equal((Fuel, true), (stage.Radio.Last!.Text, stage.Radio.Last.Whole));
         Assert.Equal(["fuel.left_laps"], stage.Radio.Last.Facts.Select(fact => fact.Path));
         Assert.Contains(stage.Cards, card => card is { Speaker: "You", Text: Hard });
-        Assert.Equal((Fuel, "Engineer", false, false), (stage.Radio.Card.Text, stage.Radio.Card.Speaker, stage.Radio.Card.Listening, stage.Radio.Card.Thinking));
+        Assert.Equal(("Fuel for 11.5 laps.", "Engineer", false, false), (stage.Radio.Card.Text, stage.Radio.Card.Speaker, stage.Radio.Card.Listening, stage.Radio.Card.Thinking));
         Assert.Equal((0, 1), (stage.Microphone.Open, stage.Voice.Open));
         Rest(stage, 15);
         Assert.Equal(0, stage.Voice.Open);
@@ -262,6 +262,15 @@ public sealed class TalkRadioTests
 
         Assert.Equal(["Car sixty-three is nine point four away."], stage.Speaker.Said);
         Assert.IsType<ToolAnswered>(stage.Quick.Requests[1].History[^1]);
+    }
+
+    [Fact]
+    public void Where_only_the_deep_brain_works_it_gets_its_time_too()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.Deep.FirstWord) = (false, 20));
+        stage.Deep.Answers = _ => ["Stay out. You keep {me.place}."];
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["Checking.", "Stay out. You keep P four."], stage.Speaker.Said);
     }
 
     [Fact]

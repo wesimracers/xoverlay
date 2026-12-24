@@ -231,8 +231,8 @@ internal sealed class TyreNotice() : Notice("tyres")
 internal sealed class WeatherNotice() : Notice("weather")
 {
     /// <summary>One shower is one piece of news: it brings rain, a wet track and wet tyres within minutes.</summary>
-    private const double OneStory = 240, AfterTheStart = 300, AskAgain = 600;
-    private const float SoonIs = 900, Play = 300;
+    private const double OneStory = 240, SoonIs = 900, AfterTheStart = 300, AskAgain = 600;
+    private const float Likely = 0.5f, Play = 300;
     /// <summary>When he has spoken of the weather, and for which session time he has told rain.</summary>
     private double _toldAt, _rainAt;
     private TrackTrend _trend;
@@ -260,7 +260,7 @@ internal sealed class WeatherNotice() : Notice("weather")
         if (trend is TrackTrend.Drying or TrackTrend.GettingWetter && trend != before && before != TrackTrend.Unknown && race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1)
             Want(race, trend == TrackTrend.Drying ? "track.drying" : "track.wetter", 120);
         // A game may renew its forecast every minute: it is the same rain.
-        else if (race.Weather is { ForecastTrust: Trust.Estimated, RainIn: > 0 and < SoonIs and var seconds } && !(Math.Abs(race.Frame.SessionTime + seconds - _rainAt) < Play)) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
+        else if (RainIn(race) is > 0 and < (float)SoonIs and var seconds && !(Math.Abs(race.Frame.SessionTime + seconds - _rainAt) < Play)) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
         else if (CanListen && race.Now >= _nextAsk && MayRain(race)) Want(race, "rain.read-forecast", 300);
     }
 
@@ -268,9 +268,18 @@ internal sealed class WeatherNotice() : Notice("weather")
     private static bool MayRain(RaceState race) => race.Frame.Sim == Sim.IRacing && race.Session.IsRace && race.Weather.Forecast.Count == 0
         && (race.Session.Phase < SessionPhase.Formation || race.Session.TimeGone > AfterTheStart) && race.Frame.Weather is { Wetness: >= 2 } or { Rain: > 0 };
 
+    /// <summary>Seconds until the forecast says rain, NaN when it does not.</summary>
+    private static float RainIn(RaceState race)
+    {
+        var points = race.Weather.Forecast;
+        for (var i = 0; i < points.Count; i++)
+            if (points[i].Chance >= Likely && points[i].To > race.Frame.SessionTime) return (float)(points[i].From - race.Frame.SessionTime);
+        return float.NaN;
+    }
+
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Call == "rain.coming") _rainAt = race.Frame.SessionTime + race.Weather.RainIn;
+        if (remark.Call == "rain.coming") _rainAt = race.Frame.SessionTime + RainIn(race);
         else if (remark.Call == "rain.read-forecast") _nextAsk = remark.Fate == Fate.HeldBack ? race.Now + AskAgain : double.PositiveInfinity;
         else _toldAt = race.Now;
     }

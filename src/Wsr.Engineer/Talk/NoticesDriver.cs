@@ -116,10 +116,10 @@ internal sealed class CoachNotice() : Notice("coaching")
         foreach (var corner in race.Driving.Corners)
             if (corner.Passes >= EnoughPasses && corner.TypicalLoss >= WorthTelling && !(corner.TypicalLoss <= worst?.TypicalLoss) && (uint)corner.Corner < (uint)_told.Length && lap - _told[corner.Corner] >= SameCornerAfter) worst = corner;
         foreach (var known in race.Track.Corners)
-            if (known.Number == worst?.Corner && HasName(race.Track.PlaceAt(known.Apex))) Want(race, "coach", 150, new(-1, race.Track.PlaceAt(known.Apex), new RaceEvent { Number = known.Number }));
+            if (known.Number == worst?.Corner && HasName(race.Track.PlaceAt(known.Apex))) Want(race, "coach", 150, new(known.Number, race.Track.PlaceAt(known.Apex)));
     }
 
-    protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
+    protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Car] = _last = LapOf(race);
 }
 
 /// <summary>At half distance: ahead of or behind his own last race here.</summary>
@@ -238,26 +238,20 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             if (isNews) Want(race, "pit.tell", 100);
             return;
         }
-        var (fuel, services, tyre) = OrderFor(race, next);
-        if (IsSet(race, fuel, services, tyre) || _refusedFor == stop)
-        {
-            // He has set it himself: then there is nothing to press.
-            if (pits.State == PitDeskState.Waiting) pits.Dismiss();
-            Drop();
-            return;
-        }
+        var order = OrderFor(race, next);
+        if (IsSet(race, order) || _refusedFor == stop) Drop();
         // The card changes only while he has eyes for it.
-        if (!race.Track.Busy && (pits.State == PitDeskState.Nothing || (pits.State == PitDeskState.Waiting && (_order is null || _order.Services != services || (_order.TyreIndex ?? -1) != tyre || MathF.Abs((_order.FuelLitres ?? 0) - fuel) >= WorthChanging))))
+        else if (!race.Track.Busy && pits.State is PitDeskState.Nothing or PitDeskState.Waiting && (pits.State == PitDeskState.Nothing || _order is null || _order.Services != order.Services || _order.TyreIndex != order.TyreIndex || MathF.Abs((_order.FuelLitres ?? 0) - (order.FuelLitres ?? 0)) >= WorthChanging))
         {
-            _order = new PitOrder(fuel > 0 ? fuel : null, services, tyre < 0 ? null : tyre);
-            pits.Propose(new PitProposal(_order, facts("pit.ask", race)));
+            _order = order;
+            pits.Propose(new PitProposal(order, facts("pit.ask", race)));
         }
         if (pits.State == PitDeskState.Waiting && isNews) Want(race, "pit.ask", 100);
         else if (pits.State != PitDeskState.Waiting) Drop();
     }
 
     /// <summary>What the plan wants, and beside it only what the driver has ticked himself: the windscreen and a fast repair.</summary>
-    private static (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
+    private static PitOrder OrderFor(RaceState race, in PlannedStop stop)
     {
         var fuel = stop.Fuel > 0 ? MathF.Ceiling(stop.Fuel) : 0;
         var tyres = stop.Tyres != TyreMark.Unknown || race.Strategy.FreeTyres == 4;
@@ -266,16 +260,16 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         var index = -1;
         for (var i = 0; i < marks.Count && index < 0 && stop.Tyres != TyreMark.Unknown; i++)
             if (marks[i] == stop.Tyres) index = i;
-        return (fuel, services, index);
+        return new PitOrder(fuel > 0 ? fuel : null, services, index < 0 ? null : index);
     }
 
     /// <summary>The driver has it like that already.</summary>
-    private static bool IsSet(RaceState race, float fuel, PitService services, int tyre)
+    private static bool IsSet(RaceState race, PitOrder order)
     {
         const PitService asked = PitService.AllTyres | PitService.Fuel;
         var player = race.Frame.Player;
-        return (race.Frame.Known & KnownFacts.PitRequest) != 0 && (player.PitRequest & asked) == (services & asked) && !(fuel > 0 && MathF.Abs(player.PitFuelRequest - fuel) >= WorthChanging)
-            && (tyre < 0 || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
+        return (race.Frame.Known & KnownFacts.PitRequest) != 0 && (player.PitRequest & asked) == (order.Services & asked) && !(MathF.Abs(player.PitFuelRequest - (order.FuelLitres ?? player.PitFuelRequest)) >= WorthChanging)
+            && (order.TyreIndex is not { } tyre || player.PitTyreRequest < 0 || tyre == player.PitTyreRequest);
     }
 
     protected override void Over(RaceState race, Remark remark) => _toldFor = remark.Call is "pit.ask" or "pit.tell" ? race.Pits[race.Me].Stops.Length : _toldFor;

@@ -31,10 +31,6 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
 
     internal static Call Find(string call) => All.Value[call];
 
-    /// <summary>One of the wordings of this call has a place for this fact.</summary>
-    internal static bool Speaks(string call, string path) =>
-        All.Value.TryGetValue(call, out var found) && found.Cases.Exists(part => part.Wordings.Exists(wording => wording.Long.Contains($"{{{path}}}", StringComparison.Ordinal) || wording.Short.Contains($"{{{path}}}", StringComparison.Ordinal)));
-
     /// <summary>
     /// The call for this moment, or null when the sheet lacks the facts for it. Wordings take turns, so what comes often does not
     /// always sound the same.

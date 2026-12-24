@@ -179,16 +179,7 @@ es    any  El equipo no puede repararlo.
 
 # ---- Flags and penalties
 
-[flag.black] 0
-? me.flag=black penalty.kind=drive_through
-en    any  {penalty.kind}. Box this lap.
-pt    any  {penalty.kind}. Box nesta volta.
-es    any  {penalty.kind}. Box en esta vuelta.
-? me.flag=black penalty.kind=stop_and_go
-en    any  {penalty.kind}. Box this lap.
-pt    any  {penalty.kind}. Box nesta volta.
-es    any  {penalty.kind}. Box en esta vuelta.
-? me.flag=black
+[flag.black] 0 me.flag=black
 en    any  Black flag. Box this lap.
 pt    any  Bandeira preta. Box nesta volta.
 es    any  Bandera negra. Box en esta vuelta.
@@ -503,37 +494,37 @@ es-419 tough El líder paró. Aprovecha.
 
 [rival.back] 2
 ? behind.pits=out_lap
-en    calm  Car behind is back out, {behind.gap_s}. | The car that stopped is out, {behind.gap_s} behind you.
-en    warm  Car behind is back out, {behind.gap_s}. | The car that stopped is out, {behind.gap_s} behind you. Nicely done.
-en    tough Car behind is back out, {behind.gap_s}. Keep him there.
-pt-BR calm  O de trás voltou dos boxes, {behind.gap_s}. | O carro que parou saiu {behind.gap_s} atrás de você.
-pt-BR warm  O de trás voltou dos boxes, {behind.gap_s}. | O carro que parou saiu {behind.gap_s} atrás de você. Boa.
-pt-BR tough O de trás voltou dos boxes, {behind.gap_s}. Segura ele aí.
-pt-PT calm  O de trás voltou das boxes, {behind.gap_s}. | O carro que parou saiu {behind.gap_s} atrás de ti.
-pt-PT warm  O de trás voltou das boxes, {behind.gap_s}. | O carro que parou saiu {behind.gap_s} atrás de ti. Muito bem.
-pt-PT tough O de trás voltou das boxes, {behind.gap_s}. Mantém-no aí.
-es-ES calm  El de detrás ha salido de boxes, {behind.gap_s}. | El que ha parado sale {behind.gap_s} detrás de ti.
-es-ES warm  El de detrás ha salido de boxes, {behind.gap_s}. | El que ha parado sale {behind.gap_s} detrás de ti. Muy bien hecho.
-es-ES tough El de detrás ha salido de boxes, {behind.gap_s}. Que siga ahí.
-es-419 calm  El de atrás salió de boxes, {behind.gap_s}. | El que paró sale {behind.gap_s} detrás de ti.
-es-419 warm  El de atrás salió de boxes, {behind.gap_s}. | El que paró sale {behind.gap_s} detrás de ti. Muy bien hecho.
-es-419 tough El de atrás salió de boxes, {behind.gap_s}. Que siga ahí.
+en    calm  He is out, {behind.gap_s} behind you. | The car that stopped is out, {behind.gap_s} behind you.
+en    warm  He is out behind you, {behind.gap_s}. | He is out behind you, {behind.gap_s}. Nicely done.
+en    tough He is out, {behind.gap_s} behind you. Keep him there.
+pt-BR calm  Ele saiu {behind.gap_s} atrás de você. | O carro que parou saiu {behind.gap_s} atrás de você.
+pt-BR warm  Ele saiu atrás de você, {behind.gap_s}. | Ele saiu atrás de você, {behind.gap_s}. Boa.
+pt-BR tough Ele saiu {behind.gap_s} atrás de você. Segura ele aí.
+pt-PT calm  Ele saiu {behind.gap_s} atrás de ti. | O carro que parou saiu {behind.gap_s} atrás de ti.
+pt-PT warm  Ele saiu atrás de ti, {behind.gap_s}. | Ele saiu atrás de ti, {behind.gap_s}. Muito bem.
+pt-PT tough Ele saiu {behind.gap_s} atrás de ti. Mantém-no aí.
+es-ES calm  Ha salido {behind.gap_s} detrás de ti. | El que ha parado sale {behind.gap_s} detrás de ti.
+es-ES warm  Ha salido detrás de ti, {behind.gap_s}. | Ha salido detrás de ti, {behind.gap_s}. Muy bien hecho.
+es-ES tough Ha salido {behind.gap_s} detrás de ti. Que siga ahí.
+es-419 calm  Salió {behind.gap_s} detrás de ti. | El que paró sale {behind.gap_s} detrás de ti.
+es-419 warm  Salió detrás de ti, {behind.gap_s}. | Salió detrás de ti, {behind.gap_s}. Muy bien hecho.
+es-419 tough Salió {behind.gap_s} detrás de ti. Que siga ahí.
 ? ahead.pits=out_lap
-en    calm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out, {ahead.gap_s} ahead of you.
-en    warm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out, {ahead.gap_s} ahead of you. Have a look.
-en    tough Car ahead is back out, {ahead.gap_s}. Go get him.
-pt-BR calm  O da frente voltou dos boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} na sua frente.
-pt-BR warm  O da frente voltou dos boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} na sua frente. Dá uma olhada.
-pt-BR tough O da frente voltou dos boxes, {ahead.gap_s}. Vai buscar.
-pt-PT calm  O da frente voltou das boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} à tua frente.
-pt-PT warm  O da frente voltou das boxes, {ahead.gap_s}. | O carro que parou saiu {ahead.gap_s} à tua frente. Vai ver.
-pt-PT tough O da frente voltou das boxes, {ahead.gap_s}. Vai buscá-lo.
-es-ES calm  El de delante ha salido de boxes, {ahead.gap_s}. | El que ha parado sale {ahead.gap_s} delante de ti.
-es-ES warm  El de delante ha salido de boxes, {ahead.gap_s}. | El que ha parado sale {ahead.gap_s} delante de ti. Inténtalo.
-es-ES tough El de delante ha salido de boxes, {ahead.gap_s}. A por él.
-es-419 calm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale {ahead.gap_s} delante de ti.
-es-419 warm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale {ahead.gap_s} delante de ti. Inténtalo.
-es-419 tough El de adelante salió de boxes, {ahead.gap_s}. Ve por él.
+en    calm  He is out, {ahead.gap_s} ahead of you. | The car that stopped is out, {ahead.gap_s} ahead of you.
+en    warm  He is out ahead of you, {ahead.gap_s}. | He is out ahead of you, {ahead.gap_s}. Fresh out of the pits, have a look.
+en    tough He is out, {ahead.gap_s} ahead of you. Go get him.
+pt-BR calm  Ele saiu {ahead.gap_s} na sua frente. | O carro que parou saiu {ahead.gap_s} na sua frente.
+pt-BR warm  Ele saiu na sua frente, {ahead.gap_s}. | Ele saiu na sua frente, {ahead.gap_s}. Acabou de sair dos boxes, dá uma olhada.
+pt-BR tough Ele saiu {ahead.gap_s} na sua frente. Vai buscar.
+pt-PT calm  Ele saiu {ahead.gap_s} à tua frente. | O carro que parou saiu {ahead.gap_s} à tua frente.
+pt-PT warm  Ele saiu à tua frente, {ahead.gap_s}. | Ele saiu à tua frente, {ahead.gap_s}. Acabou de sair das boxes, vai ver.
+pt-PT tough Ele saiu {ahead.gap_s} à tua frente. Vai buscá-lo.
+es-ES calm  Ha salido {ahead.gap_s} delante de ti. | El que ha parado sale {ahead.gap_s} delante de ti.
+es-ES warm  Ha salido delante de ti, {ahead.gap_s}. | Ha salido delante de ti, {ahead.gap_s}. Acaba de salir de boxes, inténtalo.
+es-ES tough Ha salido {ahead.gap_s} delante de ti. A por él.
+es-419 calm  Salió {ahead.gap_s} delante de ti. | El que paró sale {ahead.gap_s} delante de ti.
+es-419 warm  Salió delante de ti, {ahead.gap_s}. | Salió delante de ti, {ahead.gap_s}. Acaba de salir de boxes, inténtalo.
+es-419 tough Salió {ahead.gap_s} delante de ti. Ve por él.
 
 [rival.retired] 3 event.what=retired event.car
 en    any  {event.car} is out of the race.

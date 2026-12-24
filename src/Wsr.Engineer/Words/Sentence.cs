@@ -40,7 +40,7 @@ internal sealed class Sentence
             if (token.Kind == TokenKind.None)
             {
                 var fact = filled!.First(part => part.Start == token.Start).Fact;
-                clause.Add(new Item("", token.Start, token.End, Fact: fact, Cars: fact.Fact.Path[(fact.Fact.Path.LastIndexOfAny(['.', '_']) + 1)..] is "car" or "name" or "place" ? fact.Cars : Subject.None)); // "P4 has a repair flag" names him too
+                clause.Add(new Item("", token.Start, token.End, Fact: fact, Cars: facts?.CarsCalled(fact) ?? Subject.None));
             }
             else if (numbers.Find(number => number.From == at) is { } number)
             {

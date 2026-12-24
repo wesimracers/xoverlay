@@ -39,8 +39,8 @@ internal sealed class EngineerShift : IAsyncDisposable
     private readonly Radio _radio;
     private readonly PitDesk _pits;
     private readonly Director _director;
-    private bool _mayTalk;
-    private volatile bool _ended;
+    private volatile bool _mayTalk, _ended;
+    private ITextToSpeech? _mouth;
 
     // Only the race thread.
     private int _epoch = -1;
@@ -89,6 +89,11 @@ internal sealed class EngineerShift : IAsyncDisposable
             if (value == _mayTalk) return;
             _mayTalk = value;
             _with.Race.Follow(value ? Watch : null);
+            // He looks at the race before the first command can reach him.
+            if (value) OnRaceThread(race =>
+            {
+                if (race.Live) Watch(race);
+            });
         }
     }
 
@@ -102,8 +107,16 @@ internal sealed class EngineerShift : IAsyncDisposable
     private void Tell(RadioSetup setup)
     {
         var parts = setup.Parts;
+        Take(parts.Mouth.Part);
         var thinks = parts.Quick.Part is not null || parts.Deep.Part is not null;
         OnRaceThread(_ => (_director.CanThink, _director.StaysHere) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks)));
+    }
+
+    /// <summary>Some mouths keep a line open for the next sentence. The one that is not needed any more hangs up.</summary>
+    private void Take(ITextToSpeech? mouth)
+    {
+        (_mouth as IDisposable)?.Dispose();
+        _mouth = mouth;
     }
 
     public void SayHello() => _radio.Hello();
@@ -127,7 +140,8 @@ internal sealed class EngineerShift : IAsyncDisposable
         switch (command.Kind)
         {
             case CommandKind.Talk or CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt when !_mayTalk:
-                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock });
+                var note = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock };
+                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = note);
                 return true;
             case CommandKind.Talk:
                 if (command.Released) _radio.Up();
@@ -137,7 +151,10 @@ internal sealed class EngineerShift : IAsyncDisposable
                 OnRaceThread(race => _ = _radio.TakeBack(race) || _director.Handle(command, race));
                 return true;
             case CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt or CommandKind.Confirm:
-                OnRaceThread(race => _director.Handle(command, race));
+                OnRaceThread(race =>
+                {
+                    if (!_director.Handle(command, race) && command.Kind == CommandKind.QuickAsk) _radio.Tell(race.Live ? "radio.unknown" : "radio.no-game");
+                });
                 return true;
             case CommandKind.Mark:
                 // The recorder and the chat want it too.
@@ -154,6 +171,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _ended = true;
         _pits.Dispose();
         OnRaceThread(_ => (_with.Screen.Card, _with.Screen.Tap, _with.Screen.Pointed) = (EngineerCard.Empty, "", PointedCar.None));
+        Take(null);
         await _radio.DisposeAsync().ConfigureAwait(false);
     }
 

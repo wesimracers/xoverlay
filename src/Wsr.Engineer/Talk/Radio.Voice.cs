@@ -50,6 +50,9 @@ public sealed partial class Radio
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
+    /// <summary>One of the sentences that need no facts: "radio.no-game".</summary>
+    public void Tell(string call) => Post(() => Go(() => FixedAsync(call)));
+
     private async Task PrepareAsync(Call call)
     {
         _prepared?.Stop.CancelSoon();
@@ -172,6 +175,7 @@ public sealed partial class Radio
     {
         if (_setup.WindowsSpeaks) return ready is not null ? await ready : await _clips.SpareAsync(text, stop);
         if (_clips.Find(text) is { } kept) return kept;
+        if (ready is { IsCompletedSuccessfully: true, Result: { } early }) return early;
         var spare = _clips.SpareAsync(text, stop);
         var own = ready ?? (_setup.Parts.Mouth.Part!.Exact && !_clips.Rests ? _clips.MakeAsync(text, _gone.Token) : null);
         if (own is null) return await spare;
@@ -313,7 +317,8 @@ public sealed partial class Radio
         speech.End();
         if (_onAir == speech) _onAir = null;
         // Neither what he said nor about whom: this diary may be sent with a report.
-        if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {(double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s")}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
+        var began = double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s";
+        if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {began}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
         _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
         {
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],

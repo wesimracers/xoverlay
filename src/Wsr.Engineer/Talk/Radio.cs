@@ -137,7 +137,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     {
         var language = Languages.Parse(setup.Settings.Language);
         var time = new SpeakingTime(language);
-        return (setup, language, time, new Phrases(language, setup.Settings.Character, time), new Clips(setup, time, _clock), new Thinker(setup, _race, (heard, race) => Direct(heard, race), time, _clock));
+        var phrases = new Phrases(language, setup.Settings.Character, time);
+        return (setup, language, time, phrases, new Clips(setup, time, _clock), new Thinker(setup, _race, (heard, race) => Direct(heard, race), time, _clock));
     }
 
     private void Post(Action work) => _loop.Post(_ =>
@@ -185,7 +186,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     }
 
     /// <param name="who">Empty = a note of the app.</param>
-    private void Show(string text, string who) => Renew(_card with { Text = text, Speaker = who, Clock = _race.Clock });
+    private void Show(string text, string who) => Renew(_card with { Text = who == Engineer ? CardText.Of(text, _language) : text, Speaker = who, Clock = _race.Clock });
 
     private void Renew(EngineerCard card)
     {
@@ -197,10 +198,16 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private async Task ShortenAsync()
     {
         _shortening = true;
-        var story = _story;
-        var summary = await _thinker.SummariseAsync(story, _gone.Token);
-        _shortening = false;
-        // Not in the middle of an answer: it would go into the old one.
-        if (_story == story && _question is null) _story = story.Shortened(summary);
+        try
+        {
+            var story = _story;
+            var summary = await _thinker.SummariseAsync(story, _gone.Token);
+            // Not in the middle of an answer: it would go into the old one.
+            if (_story == story && _question is null) _story = story.Shortened(summary);
+        }
+        finally
+        {
+            _shortening = false;
+        }
     }
 }

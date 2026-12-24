@@ -12,8 +12,8 @@ internal enum Subject : ulong
     /// <summary>The next cars for position, the leader, the next cars on the road, and up to seven others from look-ups.</summary>
     Ahead = 1, Behind = 2, Leader = 4, RoadAhead = 8, RoadBehind = 0x800_0000_0000, Car1 = 0x1000_0000_0000_0000, Car2 = 0x2000_0000_0000_0000, Car3 = 0x4000_0000_0000_0000, Car4 = 0x200_0000_0000_0000,
     Car5 = 0x8_0000_0000_0000, Car6 = 0x400_0000_0000_0000, Car7 = 0x800_0000_0000_0000,
-    /// <summary>Only in sentences: the car is traffic, not a rival.</summary>
-    Road = 0x400_0000_0000,
+    /// <summary>Traffic, not a rival.</summary>
+    Road = RoadAhead | RoadBehind,
     Fuel = 0x10, Energy = 0x20, Tyres = 0x40, Stop = 0x80, Air = 0x100, Track = 0x200, Rain = 0x400, Wind = 0x800, Incidents = 0x1000, Penalty = 0x2000, Catch = 0x4000,
     /// <summary>The running lap.</summary>
     Now = 0x8000,
@@ -29,7 +29,7 @@ internal enum Subject : ulong
     /// <summary>Of tyres, words name an axle or a side; together they are one wheel.</summary>
     Front = LeftFront | RightFront, Rear = LeftRear | RightRear, LeftSide = LeftFront | LeftRear, RightSide = RightFront | RightRear,
     /// <summary>"Faltam nove voltas": to go in the race, short of fuel, left until a penalty. The topic decides.</summary>
-    Lacking = 0x2_0000_0000_0000,
+    Lacking = 0x400_0000_0000,
     /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
     Target = 0x4_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
@@ -58,8 +58,8 @@ internal enum Claim : ulong
     MyPaceUp = 0x10_0000_0000, MyPaceDown = 0x20_0000_0000, MyPaceSteady = 0x40_0000_0000,
     DriveThrough = 0x80_0000_0000, StopAndGo = 0x100_0000_0000,
     Damaged = 0x200_0000_0000, NoDamage = 0x400_0000_0000,
-    StopAgain = 0x800_0000_0000, NoMoreStops = 0x1000_0000_0000,
-    Softs = 0x2000_0000_0000, Mediums = 0x4000_0000_0000, Hards = 0x8000_0000_0000,
+    StopAgain = 0x800_0000_0000, NoMoreStops = 0x1000_0000_0000, BoxNext = 0x2000_0000_0000, BoxLater = 0x4000_0000_0000,
+    Softs = 0x8000_0000_0000, Mediums = 0x1_0000_0000_0000, Hards = 0x2_0000_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -90,7 +90,7 @@ internal static class Meaning
     [
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
-        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops,
+        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater,
         Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
 
@@ -138,7 +138,9 @@ internal static class Meaning
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
-        ["role faster class"] = Claim.HimFaster, ["role slower class"] = Claim.MeFaster, ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
+        ["ahead role slower class"] = Claim.MeFaster | Claim.Closing, ["behind role faster class"] = Claim.HimFaster | Claim.Closing,
+        ["ahead role faster class"] = Claim.HimFaster | Claim.Growing, ["behind role slower class"] = Claim.MeFaster | Claim.Growing,
+        ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
     }.ToFrozenDictionary();
 
     /// <param name="words">A path, or its last part. The sheets use the same few hundred again and again.</param>
@@ -172,6 +174,7 @@ internal static class Meaning
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
         if (subject.HasFlag(Subject.Rain) && fact.Kind == FactKind.Minutes) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
+        if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;
         return proven;
     }
