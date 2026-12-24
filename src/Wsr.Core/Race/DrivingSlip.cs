@@ -168,7 +168,7 @@ internal sealed class DrivingTyreCurve
         Evaluate();
     }
 
-    /// <summary>A big update of the game can bring new tyres: what is known counts less from then on and is soon outvoted.</summary>
+    /// <summary>A new version of the game can bring new tyres: what is known counts less from then on and is soon outvoted.</summary>
     public void Doubt()
     {
         for (var i = 0; i < Count.Length; i++) (Count[i], Force[i]) = (Count[i] / 10, Force[i] / 10);
