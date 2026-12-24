@@ -17,8 +17,6 @@ public sealed partial class RaceSimulator
     private readonly Car[] _cars;
     private readonly float[] _heading = new float[DemoTrack.Points], _x = new float[DemoTrack.Points], _y = new float[DemoTrack.Points];
     private double _time;
-    /// <summary>When the first car had done one lap, two laps and so on. iRacing times everybody at the line against this.</summary>
-    private readonly List<double> _firstAfter = [];
     private long _tick;
     private int _incidentPoints, _nextIncident, _finishers;
     private bool _clockOver;
@@ -275,13 +273,11 @@ public sealed partial class RaceSimulator
             (car.NewLap, car.NewLapAt) = ((float)(crossed - car.LapStarted), _script.Sim == Sim.IRacing ? _time + 1.6 : _time);
             car.LastSectors = car.Running;
             if (!(car.BestLap <= car.NewLap)) (car.BestLap, car.BestSectors) = (car.NewLap, car.Running);
-            var laps = (int)Math.Floor(car.Distance);
-            while (_firstAfter.Count < laps) _firstAfter.Add(crossed);
-            car.BehindFirst = (float)(crossed - _firstAfter[laps - 1]);
         }
         car.Running = Splits.Unknown;
         car.Lines.Add(crossed);
         car.LapStarted = crossed;
+        car.GapShown = float.NaN;
         car.TyreLaps++;
         car.LapFactor = 1 + (_script.Noise * Gauss()) + (_random.NextSingle() < 0.03f ? 0.012f : 0);
         var lapsOfFuel = car.Fuel / (car.Class.FuelPerLap * car.Thirst);
@@ -356,8 +352,9 @@ public sealed partial class RaceSimulator
             return;
         }
         _measuredAt = _time;
-        // Laps count first, also after the flag: whoever is home early has not won for that.
+        // Laps first, then who was at the line earlier: a car that was lapped may come home before the second.
         var order = _cars.OrderByDescending(car => car.Finished ? car.FinishDistance : car.Distance).ThenBy(car => car.FinishOrder).ToArray();
+        var leader = order[0];
         var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
         {
@@ -371,7 +368,8 @@ public sealed partial class RaceSimulator
             sample.Lap = sample.LapsCompleted + 1;
             sample.LapFraction = fraction;
             sample.SeenAt = _time;
-            sample.TimeBehindLeader = i == 0 ? 0 : car.BehindFirst > 0 ? car.BehindFirst : float.NaN;
+            if (float.IsNaN(car.GapShown)) car.GapShown = (float)(leader.Distance - car.Distance) * _track.LapTimeOf(car.Class);
+            sample.TimeBehindLeader = i == 0 ? 0 : car.GapShown > 0 ? car.GapShown : float.NaN;
             // Late like in iRacing, or a lap book that reads it at the line passes every test and is wrong in every race.
             if (_time >= car.NewLapAt) car.LastLap = car.NewLap;
             sample.LastLap = car.LastLap;
@@ -593,7 +591,7 @@ public sealed partial class RaceSimulator
         public required DemoClass Class;
         public required float[] Speed;
         public int Index, Stops, TyreLaps, FinishOrder, Patience;
-        public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, BehindFirst = float.NaN, ShownTread, ShownTemp;
+        public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, GapShown = float.NaN, ShownTread, ShownTemp;
         public Splits Running = Splits.Unknown, LastSectors = Splits.Unknown, BestSectors = Splits.Unknown;
         public readonly List<double> Lines = [];
         public readonly List<DemoStop> Visits = [];
