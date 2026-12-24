@@ -6,6 +6,7 @@ namespace Wsr.Core.Race;
 /// <summary>How the player drove one corner once. Seconds, metres, m/s, degrees. NaN = could not be measured.</summary>
 public sealed record CornerPass
 {
+    /// <summary>Our own count, here and in everything below: see <see cref="Race.Corner.Number"/> for what to show or say.</summary>
     public int Corner { get; init; }
     public int Lap { get; init; }
     /// <summary>Time from the middle of the straight before to the middle of the straight after.</summary>
@@ -42,9 +43,15 @@ public sealed record CornerPass
 public enum SlideCause : byte { Unknown, Power, Braking, LiftOff, Kerb }
 
 /// <summary>The rear stepped out and was caught, or not.</summary>
+/// <param name="Clock">See <see cref="RaceState.Now"/>.</param>
+/// <param name="Corner">0 on a straight.</param>
+/// <param name="PeakAngle">Largest slip angle of the rear axle in degrees.</param>
 public readonly record struct Slide(double Clock, int Lap, float Fraction, int Corner, SlideCause Cause, float Seconds, float PeakAngle, bool Spin);
 
-/// <summary>A corner over many passes: what is normal for this driver, and what is worth talking about.</summary>
+/// <summary>A corner over many passes: what is normal for this driver, and what is worth talking about. From clean passes, if there are any.</summary>
+/// <param name="Spread">Like a standard deviation, in seconds; BrakePointSpread the same in metres. NaN with fewer than three passes.</param>
+/// <param name="TypicalLoss">Seconds between his typical and his best pass.</param>
+/// <param name="Balance">Degrees in the middle of the corner; positive = understeer.</param>
 public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, float BestTime, float Spread, float TypicalLoss, float BrakePointSpread, int Slides, float Balance);
 
 /// <summary>Is the car hurt? Free laps before and after the last contact compared: top speed, and the steering needed to go straight.</summary>
@@ -58,7 +65,10 @@ public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLos
     public static readonly CarCheck Unknown = new(-1, 0, float.NaN, float.NaN, float.NaN, Trust.Unknown);
 }
 
-/// <summary>One whole lap in a few numbers.</summary>
+/// <summary>One whole lap in a few numbers. NaN = could not be measured.</summary>
+/// <param name="FullThrottle">Share of the lap time from 0 to 1, like Braking and Coasting (neither pedal).</param>
+/// <param name="Balance">Degrees near the limit, mean of the lap; positive = understeer.</param>
+/// <param name="FrontOverSlip">Seconds with the front tyres turned past their best angle.</param>
 public sealed record LapDriving(int Lap, float Time, float FullThrottle, float Braking, float Coasting, float Balance, float SlideSeconds, int Slides, float FrontOverSlip, float KerbSeconds,
     float AbsSeconds, float TractionControlSeconds, float FuelUsed);
 
@@ -437,7 +447,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         IEnumerable<float> Known(Func<Drive, float> part) => clean.Select(part).Where(value => !float.IsNaN(value));
     }
 
-    /// <summary>Like a standard deviation, but one bad moment does not count more than any other. NaN with fewer than three values.</summary>
+    /// <summary>One bad moment does not count more than any other.</summary>
     private static float Spread(float[] values)
     {
         if (values.Length < FewestPasses) return float.NaN;
