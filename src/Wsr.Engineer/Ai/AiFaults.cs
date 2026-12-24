@@ -1,0 +1,130 @@
+using System.Globalization;
+using System.Text.Json;
+using Wsr.Core.Net;
+using Wsr.Core.Util;
+
+namespace Wsr.Engineer.Ai;
+
+/// <summary>Everything that can go wrong with a service, as one kind of error with one sentence for the driver.</summary>
+internal static class AiFaults
+{
+    public static string NameOf(string provider) => provider switch
+    {
+        "openai" => "OpenAI",
+        "openai-plan" => "ChatGPT",
+        "anthropic" => "Anthropic",
+        "google" => "Google",
+        "xai" => "xAI",
+        "windows" => "Windows",
+        _ => provider,
+    };
+
+    public static AiException New(AiErrorKind kind, string provider, string code, TimeSpan? wait = null)
+    {
+        var name = NameOf(provider);
+        var text = kind switch
+        {
+            AiErrorKind.BadKey => $"{name} does not accept your key. Check it on the engineer page.",
+            AiErrorKind.SignInNeeded => $"Sign in to {name} again on the engineer page.",
+            AiErrorKind.NoCredit => $"Your credit at {name} is used up. Add some on their website or choose another service.",
+            AiErrorKind.LimitReached => $"A limit of your {name} account is reached. Raise it on their website or choose another service.",
+            AiErrorKind.RateLimited => $"{name} asks for a short break.",
+            AiErrorKind.Overloaded => $"{name} is overloaded at the moment.",
+            AiErrorKind.BadRequest => $"{name} did not accept the request. Another model may work.",
+            AiErrorKind.Refused => $"{name} does not want to answer this.",
+            AiErrorKind.Timeout => $"{name} did not answer in time.",
+            AiErrorKind.Network => $"No connection to {name}.",
+            _ => $"{name} has a problem at the moment.",
+        };
+        var again = kind is AiErrorKind.RateLimited or AiErrorKind.Overloaded or AiErrorKind.Timeout or AiErrorKind.Network or AiErrorKind.Unknown;
+        return new AiException(new AiError(kind, code, text, wait, again));
+    }
+
+    /// <summary>The driver has set this limit himself: nothing that costs money is started any more.</summary>
+    public static AiException OwnLimit() =>
+        new(new AiError(AiErrorKind.LimitReached, "own_limit", "Your spending limit is reached. You can raise it on the engineer page.", null, false));
+
+    public static AiException From(WebFault fault, string provider) => fault.Kind switch
+    {
+        // A refused line has no text that would say why. For xAI a wrong key is a 400 like any other fault, and the rest of what we send there is always the same.
+        WebFaultKind.Refused when fault.Status == 400 && provider == "xai" => New(AiErrorKind.BadKey, provider, "HTTP 400"),
+        WebFaultKind.Refused => New(KindOf(fault.Status, "", "", null), provider, $"HTTP {fault.Status}"),
+        WebFaultKind.Timeout => New(AiErrorKind.Timeout, provider, "timeout"),
+        _ => New(AiErrorKind.Network, provider, fault.Kind.ToString()),
+    };
+
+    /// <summary>A live connection that the other side has ended.</summary>
+    public static AiException Closed(ILiveSocket socket, string provider)
+    {
+        var kind = KindOf(0, "", socket.CloseReason, null);
+        if (kind == AiErrorKind.Unknown) kind = socket.CloseCode switch { 1007 => AiErrorKind.BadRequest, 1008 => AiErrorKind.BadKey, 1011 or 1013 => AiErrorKind.Overloaded, _ => AiErrorKind.Network };
+        Log.Warn($"{provider}: line closed, {socket.CloseCode}{(kind == AiErrorKind.BadRequest ? ": " + socket.CloseReason : "")}");
+        return New(kind, provider, $"closed {socket.CloseCode}");
+    }
+
+    /// <summary>Reads and closes an answer that is not good.</summary>
+    public static async Task<AiException> FromAsync(WebAnswer answer, string provider, CancellationToken stop)
+    {
+        using (answer)
+        {
+            _ = AiJson.TryParse((await answer.ReadAllAsync(stop, most: 1 << 20)).Span, out var root);
+            return From(root, provider, answer.Status, WaitOf(answer.Header("retry-after")));
+        }
+    }
+
+    /// <param name="status">0 = in the middle of an answer that had begun well.</param>
+    public static AiException From(JsonElement root, string provider, int status = 0, TimeSpan? wait = null)
+    {
+        // In use are {"error":{"type","code","message"}}, the same inside a list, {"code","error":"text"} and {"code","message"}.
+        if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) root = root[0];
+        var error = root.At("error");
+        var text = error.ValueKind switch { JsonValueKind.String => root.Text("error"), JsonValueKind.Object => error.Text("message"), _ => root.Text("message") };
+        string[] names = [error.At("details").Text("error_code"), error.Text("code"), error.Text("status"), error.Text("type"), root.Text("code"), status > 0 ? $"HTTP {status}" : "error"];
+        var code = names.First(name => name.Length > 0);
+        var kind = KindOf(status, code, text, wait);
+        // The service's own words go to the log only when the fault is ours. About keys and accounts they could say too much.
+        Log.Warn($"{provider}: {status} {code}{(kind == AiErrorKind.BadRequest ? ": " + text[..Math.Min(text.Length, 300)] : "")}");
+        return New(kind, provider, code, wait);
+    }
+
+    private static AiErrorKind KindOf(int status, string code, string text, TimeSpan? wait)
+    {
+        bool Says(string words) => text.Contains(words, StringComparison.OrdinalIgnoreCase);
+
+        return code switch
+        {
+            "enforced_spend_limit_reached" or "quota_exceeded" => AiErrorKind.LimitReached,
+            "billing_error" or "payment_required" => AiErrorKind.NoCredit,
+            "safety" or "recitation" or "language" or "prohibited_content" or "spii" or "blocklist" or "content_blocked" => AiErrorKind.Refused,
+            "authentication_error" or "authentication" or "permission_error" or "permission_denied" => AiErrorKind.BadKey,
+            "rate_limit_error" or "rate_limit_exceeded" or "too_many_requests" or "slow_down" => AiErrorKind.RateLimited,
+            "overloaded_error" or "service_unavailable" => AiErrorKind.Overloaded,
+            "timeout_error" or "deadline_exceeded" or "gateway_timeout" => AiErrorKind.Timeout,
+            // Here one number stands for different things, and only the words tell them apart.
+            _ when Says("usage limits") || Says("spending limit") || (Says("current quota") && wait is null) => AiErrorKind.LimitReached,
+            _ when Says("credits") || Says("credit balance") => AiErrorKind.NoCredit,
+            _ when Says("usage guidelines") => AiErrorKind.Refused,
+            _ when Says("API key") => AiErrorKind.BadKey,
+            _ when Says("not found") || code is "invalid_request" or "invalid_request_error" or "parameter_unknown" or "model_not_found" => AiErrorKind.BadRequest,
+            _ when Says("inactivity") => AiErrorKind.Timeout,
+            _ => status switch
+            {
+                401 or 403 => AiErrorKind.BadKey,
+                402 => AiErrorKind.NoCredit,
+                429 => AiErrorKind.RateLimited,
+                502 or 503 or 529 => AiErrorKind.Overloaded,
+                408 or 504 => AiErrorKind.Timeout,
+                >= 400 and < 500 => AiErrorKind.BadRequest,
+                _ => AiErrorKind.Unknown,
+            },
+        };
+    }
+
+    private static TimeSpan? WaitOf(string header)
+    {
+        if (double.TryParse(header, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0) return TimeSpan.FromSeconds(Math.Min(seconds, 86_400));
+        if (!DateTimeOffset.TryParse(header, CultureInfo.InvariantCulture, out var moment)) return null;
+        var wait = moment - DateTimeOffset.UtcNow;
+        return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+    }
+}

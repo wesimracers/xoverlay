@@ -79,7 +79,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `costs/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept. Only `costs/` grows line by line, so that two at once can write into the same month.
 
 ## Overlays
 
