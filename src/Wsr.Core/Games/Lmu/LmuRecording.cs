@@ -96,7 +96,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
     }
 
     /// <summary>From the positions, not from the texts: those are in the language of the game.</summary>
-    private static long PrintOf(SetupSheet? setup)
+    internal static long PrintOf(SetupSheet? setup)
     {
         if (setup is null) return 0;
         var text = string.Join('\n', setup.Positions.Where(item => !SvmFile.IsRaceChoice(item.Key)).OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => $"{item.Key}={item.Value.Now}"));

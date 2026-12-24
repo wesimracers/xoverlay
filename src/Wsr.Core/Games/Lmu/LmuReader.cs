@@ -202,7 +202,7 @@ public sealed class LmuReader : EngineReader
     {
         if (UserData.Length == 0) UserData = Raw.Decode(Raw.Text(_memory.Bytes, UserFolder, 260));
         var steps = session[SessionAt.StepsPerPoint];
-        var plan = (Plan: _page?.Plan, Start: Began, Seconds: Length);
+        var plan = (Plan: _page?.Plan, Start: Began, Seconds: Lasts);
         if (!plan.Equals(_forecastOf)) (_forecastOf, _forecast) = (plan, plan.Plan is not null && plan.Seconds > 0 ? plan.Plan.At(plan.Start, plan.Seconds) : []);
         return info with
         {

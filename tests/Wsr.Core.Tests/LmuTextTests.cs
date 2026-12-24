@@ -178,6 +178,12 @@ public sealed class LmuTextTests
             System.IO.File.WriteAllText(path, File.Replace("McLaren_720S_LMGT3_Evo", "Ferrari_296_LMGT3").Replace("3//P3", "4//P4"));
             Drive(true, 10);
             Assert.Equal((2, "P4"), (game.Reader.Info.Setup!.UpdateCount, game.Reader.Info.Setup.Values["SUSPENSION/FrontAntiSway"]));
+            // The app starts while the driver sits in the garage: it is known at once.
+            game = new FakeGame(Sim.LeMansUltimate) { UserData = folder.FullName, Driving = false };
+            game.Cars.Add(new FakeCar { Slot = 4, Driver = "Me", Vehicle = "Mine #1:LM", IsPlayer = true, Control = 1 });
+            game.Step();
+            game.Step();
+            Assert.Equal("P4", game.Reader.Info.Setup!.Values["SUSPENSION/FrontAntiSway"]);
 
             void Drive(bool driving, int seconds)
             {

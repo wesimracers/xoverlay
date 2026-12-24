@@ -10,10 +10,12 @@ public abstract partial class EngineReader
     private const double AlmostALap = 1 - 1e-9;
     /// <summary>A car farther away cannot be beside us before the next timing table.</summary>
     private const float NearMetres = 40;
+    /// <summary>What the game says about a stop: asked for, driving to the box, the crew works, and leaving it.</summary>
+    private const byte Asked = 1, AtWork = 3, Leaving = 4;
     private readonly int[] _order = new int[Frame.MaxCars];
     private readonly int[] _limitVotes = new int[128];
     private double _greenAt = double.NaN;
-    private int _ownPhase, _ownControl, _pitLimit = -1;
+    private int _ownPhase, _ownControl, _ownPitState, _pitLimit = -1;
     private float _pitBox = float.NaN;
     private bool _blue;
 
@@ -40,7 +42,7 @@ public abstract partial class EngineReader
     private void TakeOwnRow(int car, ReadOnlySpan<byte> row)
     {
         (_me, _ownControl) = (car, (sbyte)row[RowAt.Control]);
-        _ownPhase = row[RowAt.Phase];
+        (_ownPhase, _ownPitState) = (row[RowAt.Phase], row[RowAt.PitState]);
         _blue = row[RowAt.Flag] == 6;
         var box = Raw.Single(row, RowAt.PitBox);
         if (box.Equals(_pitBox)) return;
@@ -63,9 +65,10 @@ public abstract partial class EngineReader
 
         sample.Speed = OwnCar.SpeedOf(row, RowAt.Speed);
         (sample.X, sample.Z) = (Raw.Number(row, RowAt.Position), Raw.Number(row, RowAt.Position + 16));
-        sample.OnPitRoad = Raw.Flag(row, RowAt.InPits) || row[RowAt.PitState] == 3;
-        var parked = Raw.Flag(row, RowAt.InGarage) && !(sample.Speed > 0.5f) && row[RowAt.PitState] != 3 && !(car == _me && _driving);
-        sample.Spot = parked || control < 0 ? TrackSpot.NotInWorld : !sample.OnPitRoad ? TrackSpot.OnTrack : sample.Speed < 0.3f && row[RowAt.PitState] == 3 ? TrackSpot.PitStall : TrackSpot.PitLane;
+        var pits = row[RowAt.PitState];
+        sample.OnPitRoad = Raw.Flag(row, RowAt.InPits) || pits == AtWork;
+        var parked = Raw.Flag(row, RowAt.InGarage) && !(sample.Speed > 0.5f) && pits != AtWork && !(car == _me && _driving);
+        sample.Spot = parked || control < 0 ? TrackSpot.NotInWorld : !sample.OnPitRoad ? TrackSpot.OnTrack : sample.Speed < 0.3f && pits is AtWork or Leaving ? TrackSpot.PitStall : TrackSpot.PitLane;
         sample.SeenAt = _clock;
         Place(ref sample, LapsDriven(entry, row, sample.Spot == TrackSpot.NotInWorld));
         TakeTimes(ref sample, row);
@@ -74,7 +77,7 @@ public abstract partial class EngineReader
         sample.PenaltyCount = Raw.Short(row, RowAt.Penalties);
         var finish = row[RowAt.Finish];
         sample.Outcome = finish switch { 1 => CarOutcome.Finished, 2 => CarOutcome.Retired, 3 => CarOutcome.Disqualified, _ => _race ? CarOutcome.Running : CarOutcome.Unknown };
-        sample.Flags = (sample.PenaltyCount > 0 ? CarFlags.Black : 0) | (finish == 3 ? CarFlags.Disqualified : 0) | (row[RowAt.PitState] == 1 ? CarFlags.PitRequested : 0);
+        sample.Flags = (sample.PenaltyCount > 0 ? CarFlags.Black : 0) | (finish == 3 ? CarFlags.Disqualified : 0) | (pits == Asked ? CarFlags.PitRequested : 0);
         // Everybody's first lap begins with the green flag.
         if (_race && _phase >= Green && double.IsNaN(_greenAt) && Raw.Short(row, RowAt.Laps) == 0 && Raw.Double(row, RowAt.LapStart) is > 0 and var start) _greenAt = start;
         LearnPitLimit(entry, sample);
@@ -253,7 +256,8 @@ public abstract partial class EngineReader
         (me.Speed, me.Rpm, me.Gear, me.Steering) = (player.Speed, player.Rpm, player.Gear, player.Steering);
         (me.X, me.Z) = (Raw.Number(_mine, CarAt.Position), Raw.Number(_mine, CarAt.Position + 16));
         me.FuelFraction = player.FuelFraction;
-        player.InPitStall = player.PitServiceActive = me.Spot == TrackSpot.PitStall;
+        player.InPitStall = me.Spot == TrackSpot.PitStall;
+        player.PitServiceActive = player.InPitStall && _ownPitState == AtWork;
         if (!me.OnPitRoad) LookBeside(player);
     }
 

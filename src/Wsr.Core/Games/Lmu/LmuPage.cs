@@ -20,7 +20,6 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     private const int QuestionsPerSession = 2, LargestAnswer = 256 * 1024, SlowAnswersAllowed = 2;
     /// <summary>While a session loads the page does not answer, or not yet with the right numbers.</summary>
     private const double SettleSeconds = 10, GarageSeconds = 2, Pause = 1, Slow = 0.5;
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
     private static readonly string[] Points = ["START", "NODE_25", "NODE_50", "NODE_75", "FINISH"];
 
     private readonly WeatherPlan?[] _plans = new WeatherPlan?[3];
@@ -32,6 +31,12 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     private double _since, _garageSince = double.NaN, _next;
     private volatile bool _on;
     private volatile string _state = "";
+
+    /// <summary>An answer that takes longer is no answer.</summary>
+    internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>The question that is on its way, null when there is none.</summary>
+    internal Task? Question => _question;
 
     /// <summary>The driver's switch. Any thread.</summary>
     public bool On

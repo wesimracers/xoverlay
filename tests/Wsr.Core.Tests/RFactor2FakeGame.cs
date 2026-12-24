@@ -61,7 +61,7 @@ internal sealed class FakeGame
         (_main, _gate) = (new Block(327_680), new Block(4096));
         (_timing, _instruments, _rules) = _lmu ? (_main, _main, new Block(0)) : (new Block(77_824), new Block(245_760), new Block(49_152));
         (_session, _rows, _cars) = _lmu ? (1632, 2192, 128_468) : (12, 560, 16);
-        Page = new LmuPage(Web, () => Now);
+        Page = new LmuPage(Web, () => Now) { Patience = TimeSpan.FromSeconds(0.55) };
         Reader = _lmu ? new LmuReader(_main, _gate, RunAtOnce.Instance, () => Now, Page, knowledge is null ? null : new CarNames(knowledge)) : new RFactor2Reader(_instruments, _timing, _rules, () => Now);
     }
 
@@ -281,9 +281,10 @@ internal sealed class FakeGame
             (car.LastLap, car.BestLap) = (float.IsNaN(seen.LastLap) ? -1 : seen.LastLap, float.IsNaN(seen.BestLap) ? -1 : seen.BestLap);
             car.BehindLeader = float.IsNaN(seen.TimeBehindLeader) ? 0 : seen.TimeBehindLeader;
             car.InPits = car.InLane = seen.OnPitRoad;
-            car.PitState = seen.Spot == TrackSpot.PitStall ? (byte)3 : (byte)0;
-            (car.Rpm, car.Gear, car.Tank, car.Fuel) = (seen.Rpm, seen.Gear, race.ClassOf(i).Tank, race.Fuel(i));
-            car.Energy = _lmu ? race.Fuel(i) / race.ClassOf(i).Tank : 0;
+            // 3 = the crew works, 4 = it has finished and the car may go.
+            car.PitState = seen.Spot != TrackSpot.PitStall ? (byte)0 : car.IsPlayer && !truth.Player.PitServiceActive ? (byte)4 : (byte)3;
+            (car.Rpm, car.Gear, car.Tank, car.Fuel) = (seen.Rpm, seen.Gear, race.ClassOf(i).Tank, car.IsPlayer ? truth.Player.FuelLitres : race.Fuel(i));
+            car.Energy = _lmu ? seen.EnergyFraction : 0;
             Array.Fill(car.Compounds, race.Tyre(i) == TyreKind.Wet ? (byte)3 : (byte)1);
             car.FrontTyre = car.RearTyre = race.Tyre(i) == TyreKind.Wet ? "Wet" : "Medium";
         }

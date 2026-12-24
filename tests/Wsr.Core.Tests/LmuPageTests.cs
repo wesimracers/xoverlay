@@ -19,13 +19,13 @@ public sealed class LmuPageTests
         return game;
     }
 
-    /// <summary>Lets the game run. The answers come on other threads, so a step waits a moment for them.</summary>
+    /// <summary>Lets the game run, and waits for the answers, which come on other threads.</summary>
     private static async Task Run(FakeGame game, double seconds)
     {
         for (var i = 0; i < seconds; i++)
         {
+            if (game.Page.Question is { } question) await question;
             game.Step(1);
-            await Task.Delay(3);
         }
     }
 
@@ -163,30 +163,16 @@ public sealed class LmuPageTests
     public async Task A_page_that_hangs_delays_nothing_and_is_left_alone()
     {
         var game = Garage();
-        var asked = 0;
-        game.Web.On(Weather, Hang).On(Stops, Hang);
-        await Run(game, 13);
-        var started = DateTime.UtcNow;
-        for (var i = 0; i < 200; i++) game.Step(0.02);
-        Assert.True((DateTime.UtcNow - started).TotalSeconds < 1.5);
-        for (var i = 0; i < 60 && asked < 2; i++) await Next();
-        for (var i = 0; i < 60 && !game.Page.State.Contains("slow"); i++) await Next();
+        game.Web.On(Weather, _ => new WebAnswer(200, [], new Silence())).On(Stops, _ => new WebAnswer(200, [], new Silence()));
+        for (var i = 0; game.Page.Question is null; i++) game.Step(1);
+        var first = game.Page.Question;
+        for (var i = 0; i < 20; i++) game.Step(0.02);
+        Assert.False(first.IsCompleted);                // the game was read twenty times meanwhile
+        await Run(game, 40);
         Assert.Contains("not asked again", game.Page.State);
         (game.Session, game.Clock) = (11, 0);
         await Run(game, 40);
         Assert.Equal(2, game.Web.Calls.Count);
-
-        WebAnswer Hang(WebCall call)
-        {
-            asked++;
-            return new WebAnswer(200, [], new Silence());
-        }
-
-        async Task Next()
-        {
-            game.Step(1);
-            await Task.Delay(100);
-        }
     }
 
     /// <summary>An answer that begins and then never comes.</summary>

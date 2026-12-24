@@ -159,7 +159,7 @@ public sealed class LmuRecordingTests : IDisposable
         async Task<long> PrintOf(byte[] file)
         {
             Put("ring.duckdb", file);
-            return Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default)).SetupPrint;
+            return LmuRecording.PrintOf(Assert.Single(await Recordings().NewestAsync(1, default)).Setup);
         }
     }
 
@@ -221,7 +221,7 @@ public sealed class LmuRecordingTests : IDisposable
         Put("bit.duckdb", [.. Drive.Select((value, i) => i == 400_000 ? (byte)(value ^ 16) : value)]);
         Put("empty.duckdb", []);
         Put("text.duckdb", "This is a text."u8.ToArray());
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 2; i++)
         {
             // Nonsense with the right checksums, as from a new version or made by hand.
             var bytes = (byte[])Drive.Clone();

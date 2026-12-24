@@ -15,13 +15,13 @@ public sealed class RFactor2ReaderTests
         var game = new FakeGame(sim);
         var race = new RaceSimulator(DemoScript.Dry with { Sim = sim, RaceSeconds = 420, FuelAtStart = 0.12f });
         var truth = new Frame();
-        var (index, laps, stops) = (new int[race.CarCount], 0, 0);
+        var (index, laps, stops, crew) = (new int[race.CarCount], 0, 0, false);
         while (race.Time < 600)
         {
-            // A little more than a fifth of a second: the simulator shows every car anew each time.
-            race.Step(0.21, truth);
+            // Every other timing table is enough here, and a little more: then the simulator shows every car anew each time.
+            race.Step(0.41, truth);
             game.Show(race, truth);
-            game.Now += 0.21;
+            game.Now += 0.41;
             game.WriteTiming();
             game.WriteInstruments();
             Assert.Equal(ReadResult.Fresh, game.Reader.Read(game.Frame));
@@ -35,8 +35,10 @@ public sealed class RFactor2ReaderTests
                 (laps, stops) = (Math.Max(laps, seen.LapsCompleted), Math.Max(stops, seen.PitStops));
             }
             Assert.Equal((race.Phase, truth.CarCount, index[truth.PlayerIndex]), (game.Frame.Phase, game.Frame.CarCount, game.Frame.PlayerIndex));
+            Assert.Equal((truth.Cars[truth.PlayerIndex].Spot == TrackSpot.PitStall, truth.Player.PitServiceActive), (game.Frame.Player.InPitStall, game.Frame.Player.PitServiceActive));
+            crew |= game.Frame.Player.PitServiceActive;
         }
-        Assert.Equal((true, true, SessionPhase.Checkered), (laps >= 4, stops > 0, game.Frame.Phase));
+        Assert.Equal((true, true, true, SessionPhase.Checkered), (laps >= 4, stops > 0, crew, game.Frame.Phase));
     }
 
     /// <summary>Null when both say the same.</summary>

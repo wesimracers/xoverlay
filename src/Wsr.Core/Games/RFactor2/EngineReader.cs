@@ -69,7 +69,7 @@ public abstract partial class EngineReader : IGameReader
     private protected double Began => _race ? _greenAt : 0;
 
     /// <summary>Seconds from there to the end. NaN while unknown: before the green flag the game says no end.</summary>
-    private protected double Length => _sessionLength;
+    private protected double Lasts => _sessionLength;
 
     /// <summary>The car that touches the player's, -1 when none is that close.</summary>
     private protected int Touching => _neighbours.Touching is { } car ? _grid.InSlot(car.Slot) : -1;

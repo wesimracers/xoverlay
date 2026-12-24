@@ -14,7 +14,7 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     private const long LargestFile = 256 * 1024;
     private static readonly string[] Kinds = ["Evo", "LMP2", "LMP3", "LMDh", "LMH"];
     private volatile SetupSheet? _read;
-    private double _due = double.NaN;
+    private double _due = double.NegativeInfinity;
     private bool _driving;
     private int _changes;
 
@@ -29,7 +29,7 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     public bool Look(bool driving, ReadOnlySpan<byte> userData, string car)
     {
         if (driving != _driving) (_driving, _due) = (driving, now() + WriteSeconds);
-        if (now() > _due && car.Length > 0)
+        if (now() > _due && car.Length > 0 && !userData.IsEmpty)
         {
             _due = double.NaN;
             ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car);

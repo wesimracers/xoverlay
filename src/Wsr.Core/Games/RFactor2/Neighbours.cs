@@ -8,9 +8,8 @@ namespace Wsr.Core.Games.RFactor2;
 /// </summary>
 internal sealed class Neighbours
 {
-    /// <summary>Metres sideways within which a car counts, and the gap lengthwise at which one that was beside us is so no more.</summary>
-    private const float Reach = 3, LetGo = 0.5f;
-    private const float TouchGap = 0.7f;
+    /// <summary>Metres sideways within which a car counts, the gap lengthwise at which one that was beside us is so no more, and the gap to one that can have knocked us.</summary>
+    private const float Reach = 3, LetGo = 0.5f, TouchGap = 0.7f;
     /// <summary>Slower than this, or with a car standing across the track, the word "beside" helps nobody.</summary>
     private const float SlowestSpeed = 10, LargestAngle = MathF.PI / 3;
     private readonly (Grid.Entry Car, float Length, float Width)[] _near = new (Grid.Entry, float, float)[8];

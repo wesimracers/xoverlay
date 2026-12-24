@@ -131,7 +131,7 @@ internal sealed class ResultsText
         if (Raw.Says(text, "Track Limit"u8) || Raw.Says(text, "Cut"u8)) return PenaltyReason.TrackLimits;
         if (Raw.Says(text, "Energy"u8)) return PenaltyReason.Energy;
         if (Raw.Says(text, "False Start"u8) || Raw.Says(text, "Jump"u8)) return PenaltyReason.JumpStart;
-        return Raw.Says(text, "Contact"u8) || Raw.Says(text, "Collision"u8) || Raw.Says(text, "Driving"u8) ? PenaltyReason.Contact : PenaltyReason.Other;
+        return Raw.Says(text, "Contact"u8) || Raw.Says(text, "Collision"u8) ? PenaltyReason.Contact : PenaltyReason.Other;
     }
 
     private static ReadOnlySpan<byte> Body(ReadOnlySpan<byte> line)

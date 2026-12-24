@@ -488,7 +488,7 @@ internal sealed class DuckFile
 /// </summary>
 internal sealed class DuckObjects(DuckFile file, ulong at, int offset = 0)
 {
-    private const int Finished = 0xFFFF, Largest = 16 << 20, PiecesInBlock = 64, MostPieces = 1 << 20;
+    private const int Finished = 0xFFFF, Largest = 16 << 20, PiecesInBlock = 64, MostPieces = 1 << 16;
     private readonly byte[] _block = new byte[file.BlockBytes];
     private readonly int _pieceBytes = ((file.BlockBytes - DuckFile.ChecksumBytes) / PiecesInBlock) & ~7;
     private ulong _next = at;

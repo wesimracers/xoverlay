@@ -11,7 +11,7 @@ internal static class SessionAt
     public const int TrackName = 0 /* text 64 */, Session = 64 /* int */, Clock = 68, End = 76, LapLimit = 84 /* int */, TrackLength = 88, Cars = 104 /* int */;
     public const int Phase = 108 /* byte */, Yellow = 109 /* sbyte */, SectorFlags = 110 /* 3 sbytes */, Driving = 115 /* bool */;
     public const int Rain = 220, AirTemp = 228, TrackTemp = 236, Wind = 244 /* x, y, z */;
-    public const int GameMode = 284 /* byte */, ServerPort = 286 /* ushort */, ServerAddress = 288 /* int */, ServerName = 296 /* text 32 */;
+    public const int ServerPort = 286 /* ushort */, ServerAddress = 288 /* int */, ServerName = 296 /* text 32 */;
     public const int StartTime = 328 /* float */, Wetness = 332;
     /// <summary>Only LMU.</summary>
     public const int TimeLeft = 340 /* float */, TimeOfDay = 344 /* float */, FixedSetup = 348 /* bool */, Rubber = 349 /* byte */, StepsPerPenalty = 351 /* byte */, StepsPerPoint = 352 /* byte */;
@@ -25,7 +25,7 @@ internal static class RowAt
     public const int Distance = 104, BestLap = 144, LastSector1 = 152, LastSector2 = 160, LastLap = 168, Sector1 = 176, Sector2 = 184;
     public const int Stops = 192 /* short */, Penalties = 194 /* short */, IsPlayer = 196 /* bool */, Control = 197 /* sbyte */, InPits = 198 /* bool */, Place = 199 /* byte */;
     public const int Class = 200 /* text 32 */, BehindLeader = 244, LapStart = 256, Position = 264 /* x, y, z */, Speed = 288 /* x, y, z */;
-    public const int PitState = 457 /* byte */, Phase = 459 /* byte */, Grid = 460 /* int */, Flag = 504 /* byte */, UnderYellow = 505 /* bool */, InGarage = 507 /* bool */;
+    public const int PitState = 457 /* byte */, Phase = 459 /* byte */, Grid = 460 /* int */, Flag = 504 /* byte */, InGarage = 507 /* bool */;
     public const int PitBox = 524 /* float */, BestLapSector1 = 528 /* float */, BestLapSector2 = 532 /* float */;
     /// <summary>Only LMU.</summary>
     public const int FuelShare = 578 /* byte */;
@@ -57,9 +57,9 @@ internal static class CarAt
 internal static class WheelAt
 {
     public const int Bytes = 260;
-    public const int Deflection = 0, Height = 8, Force = 16, BrakeTemp = 24, BrakePressure = 32, Rotation = 40, GroundSpeed = 72, Pressure = 120;
+    public const int Deflection = 0, Height = 8, Force = 16, BrakeTemp = 24, BrakePressure = 32, Rotation = 40, Pressure = 120;
     public const int SurfaceTemp = 128 /* left, middle, right */, Tread = 152, Terrain = 160 /* text 16 */, Surface = 176 /* byte */, Flat = 177 /* bool */, Gone = 178 /* bool */;
     public const int Radius = 179 /* byte, centimetres */, CarcassTemp = 204, InnerTemp = 212 /* left, middle, right */;
     /// <summary>Only LMU.</summary>
-    public const int BestTemp = 236 /* float */, CompoundIndex = 240 /* byte */, Compound = 241 /* byte */;
+    public const int BestTemp = 236 /* float */, Compound = 241 /* byte */;
 }
