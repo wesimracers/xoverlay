@@ -126,7 +126,7 @@ internal sealed class OverlayHost : IDisposable
     private void FollowSession()
     {
         var race = Context.Race;
-        if (_laidOut == (race.Info.Version, race.Session.Kind) || (race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
+        if (!race.Live || _laidOut == (race.Info.Version, race.Session.Kind) || (race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
         if (_laidOut.Session != race.Session.Kind) _byButton.Clear();
         LayOut();
     }
