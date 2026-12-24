@@ -10,14 +10,15 @@ public sealed class OtherAiCostTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-costs-{Guid.NewGuid():N}");
     private readonly Clock _clock = new() { Now = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero) };
     private readonly EngineerSettings _settings = new();
-    private readonly List<CostBook> _books = [];
+
+    private readonly List<CostBook> _open = [];
 
     private string File12 => Path.Combine(_folder, "costs", "2026-12.txt");
 
     public void Dispose()
     {
-        // One of them may still be writing its last line, and Windows does not delete a file in use.
-        foreach (var book in _books) book.Dispose();
+        // One may still be writing in the background.
+        foreach (var book in _open) book.Dispose();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
@@ -235,7 +236,7 @@ public sealed class OtherAiCostTests : IDisposable
     private CostBook Open(string session)
     {
         var book = new CostBook(_folder, () => _settings, _clock);
-        _books.Add(book);
+        _open.Add(book);
         book.StartSession(session);
         return book;
     }

@@ -142,8 +142,7 @@ public sealed class NowOverlay : Overlay
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);
                 Sign(style, list, line, plate.Plate, plate.Ink, topic.Kind == NowKind.FasterBehind ? Shapes.TriangleDown : Shapes.TriangleUp);
-                // "P2" would look like a place in the race.
-                var cars = topic.Value > 1 ? "CARS" : Format.Line(third, $"{(plate.Code.StartsWith('P') && plate.Code is [_, '2' or '3', ..] ? "LM" : "")}{plate.Code}");
+                var cars = topic.Value > 1 ? "CARS" : plate.Word;
                 var who = topic.Count > 1 ? Format.Line(first, $"{topic.Count} {cars}") : cars;
                 var soon = topic.Seconds < 1 ? "now" : Format.Line(second, $"{seconds} s");
                 Headline(style, list, line, who, topic.Kind == NowKind.FasterBehind ? "behind" : "ahead", soon, ShortPlace(fourth, topic.Place));
@@ -215,7 +214,8 @@ public sealed class NowOverlay : Overlay
             PenaltyReason.JumpStart => "for a jump start", PenaltyReason.Energy => "for too much energy", _ => "to serve",
         };
         // In the lane with a penalty the game does not explain, he may have to stand in his box.
-        if (note.Kind != PenaltyKind.DriveThrough && race.Pits.Mine is { Step: StopStep.In, ToBox: >= 0 and var metres }) return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
+        if (note.Kind != PenaltyKind.DriveThrough && race.Pits.Mine is { Step: StopStep.In, ToBox: >= 0 and var metres })
+            return Format.Line(detail, $"your box in {(int)MathF.Ceiling(metres / 5) * 5} m");
         return topic.Count > 1 ? Format.Line(detail, $"{reason}, {topic.Count} to serve") : reason;
     }
 
@@ -451,11 +451,13 @@ public sealed class NowOverlay : Overlay
         list.Text(room, Goal(buffer, race, style.Units, _goal), style.Value, theme.Text);
     }
 
-    private static ReadOnlySpan<char> Goal(Span<char> buffer, RaceState race, Units units, in PaceGoal goal)
+    /// <summary>Why he shall drive like that: "P4 is coming", "35 s / 53 s".</summary>
+    internal static ReadOnlySpan<char> Goal(Span<char> buffer, RaceState race, Units units, in PaceGoal goal)
     {
         Span<char> one = stackalloc char[12], two = stackalloc char[12];
         switch (goal.Kind)
         {
+            case GoalKind.Save when float.IsNaN(goal.Amount): return "";
             case GoalKind.Save when race.Energy.Limiting: return Format.Line(buffer, $"{Format.Number(one, goal.Amount, 1)}% a lap");
             case GoalKind.Save: return Format.Line(buffer, $"{Format.Number(one, units.Volume(goal.Amount), 2)} {units.VolumeUnit} a lap");
             case GoalKind.Push when goal.Car >= 0 && race.Frame.Cars[goal.Car].ClassPosition is > 0 and var place:
