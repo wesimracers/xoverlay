@@ -1,4 +1,7 @@
+using System.Buffers;
+using System.Buffers.Text;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Wsr.Core.Update;
 
@@ -9,8 +12,9 @@ namespace Wsr.Core.Update;
 public delegate bool SealCheck(ReadOnlySpan<byte> hash, ReadOnlySpan<byte> signature, ReadOnlySpan<byte> point);
 
 /// <summary>
-/// Our own signature on the list of updates. The private half of the key lives on the PC of the person who releases, never
-/// on GitHub: whoever takes over the account, the web page or the build machine still cannot make an update.
+/// Our own signature on the list of updates: the first line of the file, the list is the rest. The private half of the key
+/// lives on the PC of the person who releases, never on GitHub: whoever takes over the account, the web page or the build
+/// machine still cannot make an update.
 /// </summary>
 /// <param name="keys">Public halves as they stand in update-keys.txt.</param>
 /// <param name="check">The app asks Windows itself, which saves a lot of code. Tools and tests use <see cref="DotNet"/>.</param>
@@ -27,17 +31,20 @@ public sealed class UpdateSeal(IReadOnlyList<string> keys, SealCheck check)
     /// <summary>The keys this app was built with: the usual one and a spare one. Empty in a build that nobody may update.</summary>
     public static IReadOnlyList<string> Known { get; } = ReadKeys();
 
-    public bool Fits(ReadOnlySpan<byte> list, string seal)
+    /// <summary>The list in this file, null when it was not made by us. The signature comes first: before it fits, not even reading the list is worth a risk.</summary>
+    public UpdateNews? Open(ReadOnlySpan<byte> file)
     {
         Span<byte> signature = stackalloc byte[Bytes];
-        if (!Convert.TryFromBase64String(seal.Trim(), signature, out var length) || length != Bytes) return false;
+        var end = file.IndexOf((byte)'\n');
+        if (end < 0 || Base64.DecodeFromUtf8(file[..end], signature, out _, out var length) != OperationStatus.Done || length != Bytes) return null;
+        var list = file[(end + 1)..];
         var hash = SHA256.HashData([.. Purpose, .. list]);
         foreach (var line in keys)
         {
             var key = Convert.FromBase64String(line).AsSpan();
-            if (key.Length == Kind.Length + Bytes && key.StartsWith(Kind) && check(hash, signature, key[Kind.Length..])) return true;
+            if (key.Length == Kind.Length + Bytes && key.StartsWith(Kind) && check(hash, signature, key[Kind.Length..])) return UpdateNews.Read(list);
         }
-        return false;
+        return null;
     }
 
     private static string[] ReadKeys()
@@ -48,8 +55,8 @@ public sealed class UpdateSeal(IReadOnlyList<string> keys, SealCheck check)
 
     // ---- not in the app ----
 
-    /// <summary>For the person who releases.</summary>
-    public static string Sign(ECDsa key, ReadOnlySpan<byte> list) => Convert.ToBase64String(key.SignData([.. Purpose, .. list], HashAlgorithmName.SHA256));
+    /// <summary>For the person who releases: the file for this list.</summary>
+    public static byte[] Close(ECDsa key, ReadOnlySpan<byte> list) => [.. Encoding.ASCII.GetBytes(Convert.ToBase64String(key.SignData([.. Purpose, .. list], HashAlgorithmName.SHA256))), (byte)'\n', .. list];
 
     public static bool DotNet(ReadOnlySpan<byte> hash, ReadOnlySpan<byte> signature, ReadOnlySpan<byte> point)
     {
