@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=after size=1180x1400,860x1400
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; for i in 1 2 3 4 5; do dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --filter "FullyQualifiedName~Nothing_is_allocated_while_the_race_runs|FullyQualifiedName~MemoryEveningTests" 2>&1 | grep -E "Failed |Passed!|Failed!|Actual|HHmm"; done
