@@ -53,6 +53,14 @@ public sealed class ReviewSmoothnessTests
     }
 
     [Fact]
+    public void One_hitch_is_told_in_a_line_that_reads_well()
+    {
+        var hitch = new Hitch(14, 84, 120, float.NaN, OwnWork.AsAlways, 0.9f, 94, "The search of Windows");
+        Assert.Equal("84 fps instead of 120, memory 94 % full, the search of Windows busy", hitch.Detail);
+        Assert.Equal("the game stood for 0.25 s, this app drawing for 41 ms", new Hitch(3, float.NaN, float.NaN, 0.25f, OwnWork.Drawing, 41).Detail);
+    }
+
+    [Fact]
     public void The_busiest_other_program_is_told_in_words_a_driver_knows()
     {
         Dictionary<string, TimeSpan> before = new() { ["MsMpEng"] = Seconds(500), ["iRacingSim64DX11"] = Seconds(900), ["obs64"] = Seconds(300), ["Discord"] = Seconds(20), ["TiWorker"] = Seconds(1) };
