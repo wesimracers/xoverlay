@@ -174,10 +174,11 @@ public sealed class ChatScreenTests
 
     private static ChatMessage Message(string id, string author, string text) => new(ChatPlatform.Twitch, id, "c") { Author = author, Text = text };
 
-    /// <summary>The page in a window that a test can click in.</summary>
+    /// <summary>The page alone in a window that a test can click in.</summary>
     private sealed class Screen : IAppModel, IUiHost, IChatDesk
     {
-        private readonly Shell _shell = new([new ChatPage()]);
+        private const int Width = 920, Height = 3000;
+        private readonly ChatPage _page = new();
         private readonly Ui.Ui _ui;
         private readonly DisplayList _list = new();
 
@@ -203,7 +204,9 @@ public sealed class ChatScreenTests
         {
             do
             {
-                _shell.Draw(_ui, this, _list, 1180, 3000, happened);
+                _ui.Begin(_list, Width, Height, happened);
+                _page.Draw(_ui, this);
+                _ui.End();
                 happened = default;
             }
             while (_ui.Again);
@@ -222,13 +225,13 @@ public sealed class ChatScreenTests
         public void ClickRight(string text)
         {
             var box = Find(text);
-            Click(1120, box.Y + (box.Height / 2));
+            Click(Width - 40, box.Y + (box.Height / 2));
         }
 
         public void Search(string words)
         {
-            Click("Search settings");
-            foreach (var letter in words) Happen(new UiEvent(UiEventKind.Letter, Letter: letter));
+            _ui.Filter = words;
+            Happen(default);
         }
 
         private void Click(int x, int y)
