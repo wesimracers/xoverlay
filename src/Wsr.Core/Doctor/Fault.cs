@@ -37,9 +37,12 @@ public sealed record Fault(string Kind, IReadOnlyList<string> Where, DateTimeOff
         // Program, its version, its date, module, its version, its date, code, place in the module.
         string[] data = [.. xml.Split("<Data").Skip(1).Select(piece => piece[(piece.IndexOf('>') + 1)..].Split('<')[0])];
         var time = xml.Split("SystemTime=").ElementAtOrDefault(1)?.Trim('\'', '"').Split('\'', '"')[0];
-        return data.Length >= 8 && uint.TryParse(data[6], NumberStyles.HexNumber, null, out var code) && ulong.TryParse(data[7], NumberStyles.HexNumber, null, out var place) && DateTimeOffset.TryParse(time, out var at)
+        return data.Length >= 8 && uint.TryParse(Hex(data[6]), NumberStyles.HexNumber, null, out var code) && ulong.TryParse(Hex(data[7]), NumberStyles.HexNumber, null, out var place) && DateTimeOffset.TryParse(time, out var at)
             ? new Fault($"Windows stopped it 0x{code:x8}", [$"{LibraryOf(data[3])} + 0x{place:x}"], at, Numbers(data[1]))
             : null;
+
+        // Newer versions of Windows write some numbers with "0x" in front.
+        static string Hex(string number) => number.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? number[2..] : number;
     }
 
     /// <summary>The name of a program library, without a folder and without anything such names never have.</summary>
