@@ -50,6 +50,9 @@ public sealed partial class Radio
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
+    /// <summary>Nobody can answer that now. The card says why.</summary>
+    public void DoesNotKnow(string why) => Post(() => Go(() => FixedAsync("radio.unknown", why)));
+
     private async Task PrepareAsync(Call call)
     {
         _prepared?.Stop.CancelSoon();

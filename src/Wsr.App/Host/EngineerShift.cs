@@ -39,8 +39,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     private readonly Radio _radio;
     private readonly PitDesk _pits;
     private readonly Director _director;
-    private bool _mayTalk;
-    private volatile bool _ended;
+    private volatile bool _mayTalk, _ended;
 
     // Only the race thread.
     private int _epoch = -1;
@@ -137,7 +136,10 @@ internal sealed class EngineerShift : IAsyncDisposable
                 OnRaceThread(race => _ = _radio.TakeBack(race) || _director.Handle(command, race));
                 return true;
             case CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt or CommandKind.Confirm:
-                OnRaceThread(race => _director.Handle(command, race));
+                OnRaceThread(race =>
+                {
+                    if (!_director.Handle(command, race) && command.Kind == CommandKind.QuickAsk) _radio.DoesNotKnow(race.Live ? "" : "No game is running yet.");
+                });
                 return true;
             case CommandKind.Mark:
                 // The recorder and the chat want it too.
