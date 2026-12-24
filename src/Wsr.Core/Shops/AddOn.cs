@@ -14,7 +14,7 @@ public sealed record AddOn
 {
     /// <summary>Version of what an add-on and the app say to each other.</summary>
     public const int Interface = 1;
-    public const string FileName = "shop.json";
+    public const string FileName = "shop.json", NotesName = "files.json";
     private const int MostFiles = 20_000, MostMinutes = 60;
     private const long MostBytes = 1L << 30;
 
@@ -164,7 +164,7 @@ public sealed record AddOn
     {
         const int most = 1000, deepest = 4;
         var shop = SetupShops.OfAddress(address);
-        var told = ReadNotes(Path.Combine(work, "files.json"));
+        var told = ReadNotes(Path.Combine(work, NotesName));
         var parcels = new List<Parcel>();
         foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = deepest, AttributesToSkip = FileAttributes.ReparsePoint }).Take(most))
         {
@@ -187,7 +187,7 @@ public sealed record AddOn
 
     private sealed record Note(string Car, string Track, string Name, SetupName? Setup);
 
-    /// <summary>"files.json": what it knows about its files, by their names. Nonsense in it is left out.</summary>
+    /// <summary>What it knows about its files, by their names. Nonsense in it is left out.</summary>
     private static Dictionary<string, Note> ReadNotes(string path)
     {
         var notes = new Dictionary<string, Note>();
@@ -202,7 +202,7 @@ public sealed record AddOn
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
-            Log.Warn($"files.json of an add-on cannot be read: {error.GetType().Name}");
+            Log.Warn($"{NotesName} of an add-on cannot be read: {(error is JsonException { LineNumber: { } line } ? $"mistake near line {line + 1}" : error.GetType().Name)}");
         }
         return notes;
 

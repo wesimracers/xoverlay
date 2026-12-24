@@ -160,12 +160,14 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
 
     /// <summary>What the invented add-on does: it gets its folder, its input and a way to write lines.</summary>
     public Func<string, string, Action<string>, CancellationToken, Task<AddOnEnd>> Program { get; set; } = (_, _, _, _) => Task.FromResult(new AddOnEnd(0));
+    /// <summary>Starts it for real, in place of <see cref="Program"/>.</summary>
+    public IAddOnRunner? Runner { get; init; }
     public int Starts { get; private set; }
 
     public Task<AddOnEnd> RunAsync(AddOn addOn, string work, byte[] input, Action<string> line, CancellationToken stop)
     {
         Starts++;
-        return Program(work, Encoding.ASCII.GetString(input), line, stop);
+        return Runner?.RunAsync(addOn, work, input, line, stop) ?? Program(work, Encoding.ASCII.GetString(input), line, stop);
     }
 
     /// <summary>Puts an add-on into its folder, as somebody does who got it from a friend.</summary>

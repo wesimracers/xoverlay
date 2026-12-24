@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using Wsr.App.Windows;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
@@ -19,6 +21,12 @@ internal sealed class SetupService(SetupLab lab, ShopDesk shops, string download
     private FileSystemWatcher? _watcher;
     private double _triedAt = double.NegativeInfinity;
     private volatile bool _isBroken;
+
+    /// <summary>The desk for setups from shops, with the folders of this Windows user.</summary>
+    /// <param name="own">The folder of this Windows user.</param>
+    /// <param name="lmu">LMU's folder "UserData", empty when the game is not on this PC.</param>
+    public static ShopDesk Shops(UserFolders places, string own, Func<string> lmu, IWorker worker, ISecretStore secrets, Func<IEnumerable<string>> driven) =>
+        new(own, Path.Combine(places.Documents, "iRacing", "setups"), () => places.Lmu(lmu()) is { Length: > 0 } userData ? Path.Combine(userData, "player", "Settings") : "", places.Downloads, worker, secrets, new AddOnProgram()) { Driven = driven };
 
     public string Name => "Setup";
 

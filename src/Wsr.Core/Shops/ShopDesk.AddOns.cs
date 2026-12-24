@@ -183,20 +183,14 @@ public sealed partial class ShopDesk
         var work = Path.Combine(_own, "shops-work");
         var note = NoteOf(addOn.Id);
         (note.Started, note.WentWell) = (_time.GetLocalNow(), false);
-        var login = addOn.NeedsLogin && _secrets.Read($"shop:{addOn.Id}:name") is { } name ? (name, _secrets.Read($"shop:{addOn.Id}:password") ?? "") : ((string, string)?)null;
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(addOn.Minutes), _time);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, running.Stop.Token);
         AddOnEnd end;
         try
         {
-            Empty(work);
-            Directory.CreateDirectory(work);
-            var input = AddOn.Input(RaceWeek.ToPrepare(_time.GetUtcNow()), work, _places.Cars().Where(car => car.IsUsed).Select(car => (car.Folder, _sorter.NameOf(car.Folder))), Driven().Select(SetupTracks.In).OfType<SetupTrack>().Distinct(), login);
-            end = await _runner.RunAsync(addOn, work, input, line => Hear(running, WithoutLogin(line, login)), stop.Token).ConfigureAwait(false);
+            end = await StartAsync(addOn, work, LoginOf(addOn), line => Hear(running, line), running.Stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            end = new AddOnEnd(-1, running.IsInTheWay ? "It was stopped, because a game has started. It goes on later." : limit.IsCancellationRequested ? $"It was stopped after {Count(addOn.Minutes, "minute")}, because it did not come to an end." : "You have stopped it.");
+            end = new AddOnEnd(-1, running.IsInTheWay ? "It was stopped, because a game has started. It goes on later." : "You have stopped it.");
         }
         catch (Exception error)
         {
@@ -208,6 +202,57 @@ public sealed partial class ShopDesk
             Finish(addOn, note, running, work, end);
             _running = null;
         });
+    }
+
+    private (string Name, string Password)? LoginOf(AddOn addOn) => addOn.NeedsLogin && _secrets.Read($"shop:{addOn.Id}:name") is { } name ? (name, _secrets.Read($"shop:{addOn.Id}:password") ?? "") : null;
+
+    /// <summary>Starts it in an empty folder and stops it when it takes too long.</summary>
+    /// <param name="hear">Gets its lines, without the login.</param>
+    private async Task<AddOnEnd> StartAsync(AddOn addOn, string work, (string, string)? login, Action<string> hear, CancellationToken stop)
+    {
+        Empty(work);
+        Directory.CreateDirectory(work);
+        var input = AddOn.Input(RaceWeek.ToPrepare(_time.GetUtcNow()), work, _places.Cars().Where(car => car.IsUsed).Select(car => (car.Folder, _sorter.NameOf(car.Folder))), Driven().Select(SetupTracks.In).OfType<SetupTrack>().Distinct(), login);
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(addOn.Minutes), _time);
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, stop);
+        try
+        {
+            return await _runner.RunAsync(addOn, work, input, line => hear(WithoutLogin(line, login)), both.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            return new AddOnEnd(-1, $"It was stopped after {Count(addOn.Minutes, "minute")}, because it did not come to an end.");
+        }
+    }
+
+    /// <summary>
+    /// For whoever writes an add-on: starts it once, now, and says where each of its files would go. Nothing is put in place
+    /// and nothing is remembered.
+    /// </summary>
+    /// <returns>True when it has ended well.</returns>
+    public async Task<bool> TryAsync(string folder, Action<string> say, CancellationToken stop)
+    {
+        var addOn = AddOn.Read(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
+        if (addOn.Problem.Length > 0)
+        {
+            say(addOn.Problem);
+            return false;
+        }
+        // His login goes only to an add-on that he has allowed in the app, and only as it was then.
+        var login = Path.GetDirectoryName(addOn.Folder) == AddOnFolder && _book.AddOns.GetValueOrDefault(addOn.Id)?.Allowed == addOn.Print ? LoginOf(addOn) : null;
+        say($"{addOn.Name}: starting {addOn.Start} with {addOn.Runs}{(addOn.NeedsLogin ? login is null ? ", without a login" : ", with your login" : "")}.");
+        var work = Path.Combine(_own, "shops-try");
+        var end = await StartAsync(addOn, work, login, line => say($"  {line}"), stop).ConfigureAwait(false);
+        if (end.Code != 0) say(end.Problem.Length > 0 ? end.Problem : $"It has ended with code {end.Code}, so it did not work.");
+        else
+        {
+            foreach (var other in new DirectoryInfo(work).EnumerateFiles().Where(file => !Parcel.IsWanted(file.Name) && file.Extension != ".zip" && file.Name != AddOn.NotesName)) say($"{other.Name}: ignored, because it is no setup, no lap file and no zip.");
+            var parcels = AddOn.Results(work, addOn.Id, addOn.Address);
+            foreach (var line in _sorter.Preview(parcels)) say(line);
+            say(parcels.Count == 0 ? "It has brought nothing." : $"{Count(parcels.Count, "file")}. Nothing was put in place, this was only a try.");
+        }
+        Empty(work);
+        return end.Code == 0;
     }
 
     private void Finish(AddOn addOn, AddOnNote note, Running running, string work, AddOnEnd end)

@@ -66,6 +66,24 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         return result with { Damaged = damaged, Asked = items.Count(item => !item.IsClear) + homeless.Count };
     }
 
+    /// <summary>Where files would go, one line for each. Nothing is written and nothing is remembered.</summary>
+    public IEnumerable<string> Preview(IReadOnlyList<Parcel> parcels)
+    {
+        var all = parcels.Select(parcel => (Parcel: parcel, Item: parcel.Inside() is var (car, track) ? Understand(parcel, car, track) : null)).ToList();
+        var good = all.Select(one => one.Item).OfType<Item>().ToList();
+        foreach (var (parcel, item) in all)
+        {
+            var known = item is null || item.IsClear ? item : FromNeighbours(item, good);
+            var text = known is null ? "damaged, or no setup at all."
+                : parcel.IsLmu && !places.HasLmu ? "Le Mans Ultimate was not found on this PC."
+                : !parcel.IsLmu && !places.HasIRacing ? "iRacing's folder for setups was not found on this PC."
+                : !known.IsClear ? $"the app would ask for the {(known.Car.Length > 0 ? "track" : known.Track is not null ? "car" : "car and the track")}."
+                : FolderOf(known) is { } folder ? $"{(parcel.IsLmu ? "" : $"{known.Car}{Path.DirectorySeparatorChar}")}{Path.GetFileName(folder)}{Path.DirectorySeparatorChar}{ShortNameOf(known) ?? Path.GetFileNameWithoutExtension(parcel.Name)}{parcel.Ending}"
+                : MissingOf(known);
+            yield return $"{parcel.Name}: {text}";
+        }
+    }
+
     // ---- where does it belong ----
 
     private Item Understand(Parcel parcel, string carInside, string trackInside)
@@ -141,8 +159,7 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         var (placed, there, failed, homeless) = (new List<PlacedBatch>(), 0, false, new List<Item>());
         foreach (var item in items)
         {
-            var folder = item.Parcel.IsLmu ? places.LmuFolder(item.Track!, NameWords.Of(string.Join(' ', item.Parcel.Around.Prepend(item.Parcel.Name)))) : places.CarFolder(item.Car) is { } car ? SetupPlaces.TrackFolder(car, item.Track!) : null;
-            if (folder is null)
+            if (FolderOf(item) is not { } folder)
             {
                 homeless.Add(item);
                 continue;
@@ -163,12 +180,22 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         return (new SortResult(placed, there, 0, [], failed), homeless);
     }
 
+    /// <summary>Null when the game has not made its folder yet, see <see cref="MissingOf"/>.</summary>
+    private string? FolderOf(Item item) =>
+        item.Parcel.IsLmu ? places.LmuFolder(item.Track!, NameWords.Of(string.Join(' ', item.Parcel.Around.Prepend(item.Parcel.Name)))) : places.CarFolder(item.Car) is { } car ? SetupPlaces.TrackFolder(car, item.Track!) : null;
+
+    private string MissingOf(Item item) => item.Parcel.IsLmu ? $"Le Mans Ultimate has no folder for {item.Track!.Name} yet. It makes one when you have been there."
+        : places.CarFolder(item.Car) is null ? $"iRacing has no folder for the {NameOf(item.Car)} yet. It makes one when you start it." : $"The folder {item.Track!.Code} of the {NameOf(item.Car)} is a link to another place, so nothing is put there.";
+
+    /// <summary>The driver's own short name, null when he does not want it or when it is not known what the setup is for.</summary>
+    private string? ShortNameOf(Item item) => ShortNames && item.Parcel.Ending == ".sto" ? item.Setup.Short(RaceWeek.ToPrepare(Now)) : null;
+
     /// <summary>Null when it lies there already.</summary>
     private PlacedFile? Put(Item item, string folder)
     {
         var parcel = item.Parcel;
         var print = parcel.Print;
-        var own = ShortNames && parcel.Ending == ".sto" ? item.Setup.Short(RaceWeek.ToPrepare(Now)) : null;
+        var own = ShortNameOf(item);
         var stem = own ?? Path.GetFileNameWithoutExtension(parcel.Name);
         var file = new PlacedFile { Name = stem + parcel.Ending, Print = print, Was = own is null ? "" : parcel.Name };
         for (var number = 1; File.Exists(Path.Combine(folder, file.Name)); number++)
@@ -251,8 +278,7 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         if (batch is null || isTwice)
         {
             batch = new WaitingBatch { Id = ++book.LastId, Shop = item.Shop, AddOn = addOn, Bundle = parcel.Bundle, Lmu = parcel.IsLmu, Car = car, Track = track, Cars = [.. item.Cars], CarWord = item.CarWord, TrackWord = item.TrackWord };
-            if (item.IsClear) batch.Missing = parcel.IsLmu ? $"Le Mans Ultimate has no folder for {item.Track!.Name} yet. It makes one when you have been there."
-                : places.CarFolder(car) is null ? $"iRacing has no folder for the {NameOf(car)} yet. It makes one when you start it." : $"The folder {track} of the {NameOf(car)} is a link to another place, so nothing is put there.";
+            if (item.IsClear) batch.Missing = MissingOf(item);
             book.Waiting.Add(batch);
         }
         batch.At = Now;

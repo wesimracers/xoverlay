@@ -293,11 +293,12 @@ public sealed partial class ShopDesk : IDisposable
         var used = _places.Cars();
         var driven = Driven().Select(SetupTracks.In).OfType<SetupTrack>().Distinct().ToList();
         IReadOnlyList<Candidate> tracks = [.. driven.Select(track => new Candidate(track.Code, track.Name, true)), .. SetupTracks.All.Except(driven).OrderBy(track => track.Name, StringComparer.Ordinal).Select(track => new Candidate(track.Code, track.Name, false))];
+        // Only the game makes the folders of LMU, so there is nothing to choose beyond them.
+        var inLmu = _places.LmuTracks();
         return [.. _book.Waiting.AsEnumerable().Reverse().Select(batch =>
         {
             IReadOnlyList<Candidate> cars = batch.Lmu || batch.Car.Length > 0 ? [] : [.. used.Select(car => new Candidate(car.Folder, _sorter.NameOf(car.Folder), batch.Cars.Count > 0 ? batch.Cars.Contains(car.Folder) : car.IsUsed)).OrderBy(car => !car.IsLikely).ThenBy(car => car.Name, StringComparer.OrdinalIgnoreCase)];
-            // Only the game makes the folders of LMU, so there is nothing to choose beyond them.
-            var places = batch.Track.Length > 0 ? [] : batch.Lmu ? [.. tracks.Where(track => _places.LmuFolder(SetupTracks.ByCode(track.Id)!, []) is not null).Select(track => track with { IsLikely = true })] : tracks;
+            var places = batch.Track.Length > 0 ? [] : batch.Lmu ? [.. tracks.Where(track => inLmu.Any(known => known.Code == track.Id)).Select(track => track with { IsLikely = true })] : tracks;
             return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu ? NameOf(true, batch.Car) : batch.Car.Length > 0 ? NameOf(false, batch.Car) : "", cars, SetupTracks.ByCode(batch.Track)?.Name ?? batch.Track, places, batch.Missing);
         })];
     }

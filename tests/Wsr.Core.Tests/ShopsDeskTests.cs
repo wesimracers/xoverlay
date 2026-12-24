@@ -313,6 +313,45 @@ public sealed class ShopsDeskTests : IDisposable
     }
 
     [Fact]
+    public async Task A_try_shows_where_files_would_go_and_changes_nothing()
+    {
+        _stage.Program = (work, input, line, _) =>
+        {
+            line(input.Contains("\"password\":\"p\\u00E4") ? "I am in with pässword\"1" : "no login");
+            File.WriteAllBytes(Path.Combine(work, "VRS_296GT3_Monza_R1.sto"), ShopStage.Sto(1));
+            File.WriteAllBytes(Path.Combine(work, "Q.sto"), ShopStage.Sto(2));
+            File.WriteAllBytes(Path.Combine(work, "VRS_570S_GT4_Monza_R1.sto"), ShopStage.Sto(3));
+            File.WriteAllBytes(Path.Combine(work, "half.sto"), ShopStage.Sto(4)[..1000]);
+            File.WriteAllBytes(Path.Combine(work, "a.svm"), ShopStage.Svm("Ferrari_296_LMGT3"));
+            File.WriteAllText(Path.Combine(work, "files.json"), """[ { "file": "a.svm", "track": "Spa" } ]""");
+            File.WriteAllText(Path.Combine(work, "readme.txt"), "x");
+            return Task.FromResult(new AddOnEnd(0));
+        };
+        Ready();
+        var said = new List<string>();
+        Assert.True(await _stage.Desk.TryAsync(Path.Combine(_stage.Desk.AddOnFolder, Id) + Path.DirectorySeparatorChar, said.Add, default));
+        Assert.Equal(["Pit Lane Setups: starting fetch.ps1 with PowerShell, with your login.", "  I am in with ***"], said[..2]);
+        Assert.Equal(["Q.sto: the app would ask for the car and the track.", $"VRS_296GT3_Monza_R1.sto: {Path.Combine("ferrari296gt3", "MON", "VRS_296GT3_Monza_R1.sto")}", "VRS_570S_GT4_Monza_R1.sto: iRacing has no folder for the McLaren 570S GT4 yet. It makes one when you start it.",
+            "a.svm: Le Mans Ultimate has no folder for Spa yet. It makes one when you have been there.", "half.sto: damaged, or no setup at all.", "readme.txt: ignored, because it is no setup, no lap file and no zip."], said[2..^1].Order(StringComparer.Ordinal));
+        Assert.Equal("5 files. Nothing was put in place, this was only a try.", said[^1]);
+        Assert.Empty(_stage.InPlace);
+        Assert.Equal((0, 0), (_stage.View.Waiting.Count, _stage.View.Placed.Count));
+        Assert.False(Directory.Exists(Path.Combine(_stage.Own, "shops-try")));
+
+        // One changed letter, or another folder: then it gets no login.
+        File.AppendAllText(Path.Combine(_stage.Desk.AddOnFolder, Id, "fetch.ps1"), " ");
+        said.Clear();
+        await _stage.Desk.TryAsync(Path.Combine(_stage.Desk.AddOnFolder, Id), said.Add, default);
+        Assert.Equal("  no login", said[1]);
+        // And what is wrong with it is said.
+        Assert.False(await _stage.Desk.TryAsync(_stage.Root, said.Add, default));
+        Assert.Equal("There is no shop.json in this folder.", said[^1]);
+        _stage.Program = (_, _, _, _) => Task.FromResult(new AddOnEnd(4));
+        Assert.False(await _stage.Desk.TryAsync(Path.Combine(_stage.Desk.AddOnFolder, Id), said.Add, default));
+        Assert.Equal("It has ended with code 4, so it did not work.", said[^1]);
+    }
+
+    [Fact]
     public void A_login_goes_with_its_add_on()
     {
         Ready();

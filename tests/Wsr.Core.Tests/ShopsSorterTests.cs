@@ -48,6 +48,28 @@ public sealed class ShopsSorterTests : IDisposable
         Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(_stage.Setups, _stage.InPlace[0])));
     }
 
+    /// <summary>Everything at once, as after an evening in which the app was closed.</summary>
+    [Fact]
+    public void Sixty_downloads_of_one_evening_are_where_they_belong_and_none_was_guessed()
+    {
+        Assert.Equal(60, ShopEvening.Items.Count);
+        foreach (var item in ShopEvening.Items) _stage.Download(item.Name, item.Content, item.Page);
+        _stage.Pass();
+        Assert.Equal(ShopEvening.Items.SelectMany(item => item.Places).Order(StringComparer.Ordinal), _stage.InPlace);
+        Assert.Equal(16, _stage.View.Waiting.Sum(question => question.Files.Count));
+        Assert.Equal("3 downloads are damaged or no setup at all. Download them again.", _stage.View.Problem);
+        // One file after the other gives the same.
+        while (_stage.View.Placed.Count > 0) _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        while (_stage.View.Waiting.Count > 0) _stage.Desk.Leave(_stage.View.Waiting[0].Id);
+        Assert.Empty(_stage.InPlace);
+        foreach (var item in ShopEvening.Items)
+        {
+            File.Delete(Path.Combine(_stage.Downloads, item.Name));
+            _stage.Pass().Download(item.Name, item.Content, item.Page).Pass(200);
+        }
+        Assert.Equal(ShopEvening.Items.SelectMany(item => item.Places).Order(StringComparer.Ordinal), _stage.InPlace);
+    }
+
     [Theory]
     [InlineData("Q.sto")]
     [InlineData("VRS_26S4AB_LGT3_Monza_R1_Full.sto")]                      // two Lamborghinis have this short name

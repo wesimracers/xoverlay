@@ -56,6 +56,9 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
     public string? LmuFolder(SetupTrack track, IReadOnlyCollection<string> words) => !HasLmu ? null : Folders(lmu()).Where(folder => SetupTracks.OfFolder(folder.Name) == track)
         .OrderByDescending(folder => NameWords.Of(folder.Name).Count(words.Contains)).ThenBy(folder => folder.Name.Length).FirstOrDefault()?.FullName;
 
+    /// <summary>Tracks that have a folder in LMU.</summary>
+    public IReadOnlyList<SetupTrack> LmuTracks() => !HasLmu ? [] : [.. Folders(lmu()).Select(folder => SetupTracks.OfFolder(folder.Name)).OfType<SetupTrack>().Distinct()];
+
     private static IEnumerable<DirectoryInfo> Folders(string folder) => new DirectoryInfo(folder).EnumerateDirectories().Where(one => (one.Attributes & FileAttributes.Hidden) == 0 && one.LinkTarget is null);
 
     /// <summary>The content, null when it cannot be read or lies only in the cloud.</summary>

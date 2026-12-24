@@ -73,7 +73,7 @@ internal sealed class Parts : IDisposable
         Loop.Watch(buttons.Follow);
         var places = new UserFolders(Program.IsTest ? ownFolder : "");
         SetupLab? lab = null;
-        var shops = new ShopDesk(ownFolder, Path.Combine(places.Documents, "iRacing", "setups"), () => places.Lmu(lmu.UserData) is { Length: > 0 } userData ? Path.Combine(userData, "player", "Settings") : "", places.Downloads, Worker, secrets, new AddOnProgram()) { Driven = () => lab?.Tracks ?? [] };
+        var shops = SetupService.Shops(places, ownFolder, () => lmu.UserData, Worker, secrets, () => lab?.Tracks ?? []);
         shops.Told += (title, text) => app.Post(() => app.Tell(title, text));
         Loop.Watch(shops.Follow);
         lab = new SetupLab(memory.Knowledge, cars, Worker) { ShopOf = shops.ShopOf };
