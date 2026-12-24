@@ -18,17 +18,17 @@ public static class RaceBills
     {
         if (race.Info.Driver(me) is not { } driver) return static () => [];
         var cars = race.Info.Drivers.OfType<DriverEntry>().Where(other => other.ClassId == driver.ClassId && !other.IsPaceCar && race.Laps[other.CarIndex].All.Length > 0)
-            .Select(other => (Car: other.CarIndex, Place: placeOf(other.CarIndex), Last: race.Laps[other.CarIndex].All[^1]))
+            .Select(other => (other.CarNumber, Car: other.CarIndex, Place: placeOf(other.CarIndex), Last: race.Laps[other.CarIndex].All[^1]))
             .OrderBy(other => other.Place == 0).ThenBy(other => other.Place).ThenByDescending(other => other.Last.Number).ThenBy(other => other.Last.EndedAt).ToList();
         var mine = cars.FindIndex(other => other.Car == me);
         if (mine < 0) return static () => [];
         var (my, green, road) = (BillCar.Of(race, me), race.Session.GreenAt, RoadBesideTheLane(race, driver.ClassId));
-        var others = cars.Where((_, i) => i != mine && (i < First || Math.Abs(i - mine) <= Around)).Select(other =>
+        var others = cars.Where((other, i) => other.Car != me && (i < First || Math.Abs(i - mine) <= Around)).Select(other =>
         {
             var sections = notes?.Against(other.Car) is { Length: > 0 } known ? known : SectionNotes.Between(race, me, other.Car);
-            return (Car: BillCar.Of(race, other.Car, other.Place), Sections: sections, Places: PlacesIn(race.Track, sections));
+            return (other.CarNumber, other.Place, Car: BillCar.Of(race, other.Car), Sections: sections, Places: PlacesIn(race.Track, sections));
         }).ToList();
-        return () => [.. others.Select(other => RaceBill.Between(my, other.Car, green, road) is { } bill ? bill with { Sections = other.Sections, Places = other.Places } : null).OfType<RaceBill>()];
+        return () => [.. others.Select(other => RaceBill.Between(my, other.Car, green, road) is { } bill ? bill with { Number = other.CarNumber, Place = other.Place, Sections = other.Sections, Places = other.Places } : null).OfType<RaceBill>()];
     }
 
     /// <summary>Its share of a normal lap in time, 0 when the lane or the pace is not known.</summary>

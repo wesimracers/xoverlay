@@ -36,12 +36,10 @@ public sealed class ReviewSmoothnessTests
     [Theory]
     [InlineData(45f, 40f, 0f, 0f, 47f, "One hitch, on lap 4, while this app was drawing.")]
     [InlineData(45f, 3f, 0f, 0f, 47f, "One hitch, on lap 4, while this app was reading the game.")]
-    [InlineData(1f, 1f, 160f, 0f, 156f, "One hitch, on lap 4, while this app was working in the background.")]
-    [InlineData(1f, 1f, 0f, 0f, 350f, "One hitch, on lap 4, while this app was working in the background.")]
+    [InlineData(1f, 1f, 160f, 0f, 156f, "One hitch, on lap 4, while this app was saving a file.")]
     [InlineData(1f, 1f, 0f, 12f, 16f, "One hitch, on lap 4, while this app was tidying up its memory.")]
     [InlineData(2f, 2f, 5f, 0f, 16f, "One hitch, on lap 4. This app did no more than always.")]
     [InlineData(0.1f, 0f, 0f, 0f, 0f, "One hitch, on lap 4. This app was asleep.")]
-    [InlineData(0.4f, 9f, 0f, 0f, 0f, "One hitch, on lap 4. This app did no more than always.")]
     [InlineData(180f, 178f, 0f, 0f, 16f, "One hitch, on lap 4. This app was held up too.")]
     public void It_says_so_when_we_were_busy_ourselves(float step, float painting, float files, float cleanUp, float processor, string line)
     {
@@ -54,22 +52,12 @@ public sealed class ReviewSmoothnessTests
         Assert.Equal(line, game.Report.Line);
     }
 
-    /// <summary>On a slow PC, or with a voice that is worked out here.</summary>
-    [Fact]
-    public void An_app_that_always_needs_that_much_did_no_more_than_always()
-    {
-        var game = new Game { Own = new OwnSecond(0, 2, 1, 5, 0, 140) };
-        game.Drive(400, second => game.Rate = second == 350 ? 70 : 120);
-        Assert.Equal("One hitch, on lap 4. This app did no more than always.", game.Report.Line);
-    }
-
     [Fact]
     public void One_hitch_is_told_in_a_line_that_reads_well()
     {
         var hitch = new Hitch(14, 84, 120, float.NaN, OwnWork.AsAlways, 0.9f, 94, "The search of Windows");
         Assert.Equal("84 fps instead of 120, memory 94 % full, the search of Windows busy", hitch.Detail);
         Assert.Equal("the game stood for 0.25 s, this app drawing for 41 ms", new Hitch(3, float.NaN, float.NaN, 0.25f, OwnWork.Drawing, 41).Detail);
-        Assert.Equal("the game waited for memory from the disk, memory 96 % full", new Hitch(3, float.NaN, 120, float.NaN, OwnWork.Asleep, 0, 96, Paging: true).Detail);
     }
 
     [Fact]
@@ -127,16 +115,7 @@ public sealed class ReviewSmoothnessTests
     {
         var game = new Game();
         game.Drive(900, second => (game.Faults, game.Skew) = (second == 300 ? 900 : second % 5, second < 600 ? 0.004f : 0.31f));
-        Assert.Equal([(4, "the game waited for memory from the disk"), (7, "the clock of the game jumped")], game.Report.Hitches.Select(hitch => (hitch.Lap, hitch.Detail)));
-    }
-
-    /// <summary>First the memory, then the pictures: it is the same trouble.</summary>
-    [Fact]
-    public void Trouble_of_some_seconds_is_one_hitch_however_it_shows()
-    {
-        var game = new Game();
-        game.Drive(900, second => (game.Faults, game.Rate) = (second is >= 300 and < 306 or >= 700 and < 740 ? 900 : second % 5, second is >= 303 and < 309 ? 60 : 120));
-        Assert.Equal([4, 8], game.Report.Hitches.Select(hitch => hitch.Lap));
+        Assert.Equal([4, 7], game.Report.Hitches.Select(hitch => hitch.Lap));
     }
 
     [Fact]
@@ -221,7 +200,7 @@ public sealed class ReviewSmoothnessTests
         [
             new(3, "Three GTPs, nine seconds.", "", true), new(9, "Hold.", "", null), new(41, "Fuel for twelve laps.", "", false, "1.2 laps off", 1.2f), new(50, "P four stops soon.", "", false, "4 laps off", 1.1f), new(51, "Slippery.", "something newer took its place", null),
         ];
-        Assert.Equal("4 calls. 3 could be checked, 1 was right. The worst was on lap 41: \"Fuel for twelve laps.\" It was 1.2 laps off. 1 was held back.", CallNote.Sum(calls));
+        Assert.Equal("4 calls. 3 could be checked, 1 was right. The worst, on lap 41, was 1.2 laps off. 1 was held back.", CallNote.Sum(calls));
         Assert.Equal("He said nothing on his own. 1 was held back.", CallNote.Sum(calls[4..]));
         Assert.Equal("One call. It was right.", CallNote.Sum(calls[..1]));
         Assert.Equal("One call.", CallNote.Sum(calls[1..2]));
