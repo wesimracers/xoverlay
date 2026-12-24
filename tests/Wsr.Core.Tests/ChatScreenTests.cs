@@ -112,7 +112,7 @@ public sealed class ChatScreenTests
     [Fact]
     public void The_keys_are_named_as_they_are_set()
     {
-        var page = new ChatWindow(new ChatView());
+        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello")] });
         Assert.Contains(page.Shown, text => text.StartsWith("Ctrl+Alt+F9 records, Ctrl+Alt+F11 sends", StringComparison.Ordinal));
         page.Settings.Buttons.Always.RemoveAll(line => line.Action.Command == "send-reply");
         page.Happen(default);
@@ -139,6 +139,16 @@ public sealed class ChatScreenTests
         page.Happen(default);
         Assert.Contains("This version is not registered at Twitch yet, so its chat cannot be opened.", page.Shown);
         Assert.DoesNotContain(page.Shown, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Before_the_first_chat_is_open_the_page_shows_no_empty_box_but_still_says_what_went_wrong()
+    {
+        var page = new ChatWindow(new ChatView { Note = "This could not be saved. Is the disk full?", Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first.") } });
+        Assert.DoesNotContain("Messages", page.Shown);
+        Assert.Contains("This could not be saved. Is the disk full?", page.Shown);
+        page.View = page.View with { Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver.") } };
+        Assert.Contains("Messages", page.Shown);
     }
 
     [Fact]
