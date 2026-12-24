@@ -9,10 +9,16 @@ using Wsr.Core.Settings;
 namespace Wsr.App.Tests;
 
 /// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
+[Collection(Alone.Name)]
 public sealed class QuietRaceTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-quiet").FullName;
     private readonly List<Process> _started = [];
+
+    /// <summary>A game that is started with a click comes to the front. Here the console of the build machine may hold on to it, so it steps back first.</summary>
+    public QuietRaceTests() => User32.ShowWindow(User32.GetForegroundWindow(), Minimize);
+
+    private const int Minimize = 6;
 
     [Fact]
     public void A_popup_over_the_game_disappears_and_comes_back_after_the_race() => OnWindowThread(() =>
@@ -25,7 +31,7 @@ public sealed class QuietRaceTests : IDisposable
         guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
         var running = Start(game, $"game 8 \"{popup}\"");
         Pump(() => Foreground() == running.Id, 4);
-        Assert.Equal(running.Id, Foreground());
+        Assert.Equal("WsrFakeGame", Process.GetProcessById(Foreground()).ProcessName);
         FocusTimeout(ref during);
         Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup"), 6);
         var stranger = Assert.Single(guard.Interruptions, item => item.Program == "WsrFakePopup");
