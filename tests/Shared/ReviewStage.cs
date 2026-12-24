@@ -1,13 +1,47 @@
 using Wsr.Core.History;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Review;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui.Pages;
 
 namespace Wsr.Tests;
 
-/// <summary>Invented races for the page after the race and its picture.</summary>
+/// <summary>The running session for the page before the race.</summary>
+internal sealed class StandInPreparation(Preparation? now) : IPreparation
+{
+    public Preparation? Now { get; set; } = now;
+}
+
+/// <summary>Invented evenings for the pages before and after the race.</summary>
 internal static class ReviewStage
 {
+    public static Preparation Practice() => new(RaceStage.Practice, "iracing-127", "Road Atlanta", 12, "Porsche 911 GT3 R",
+    [
+        new(NeedKind.PitLane, new(Trust.Unknown), 1, 24), new(NeedKind.Fuel, new(Trust.Estimated, 2), 5, 12), new(NeedKind.Pace, new(Trust.Estimated, 1), 5, 4), new(NeedKind.Map, new(Trust.Measured, 0, new DateTimeOffset(2026, 12, 3, 20, 0, 0, default)), 2, 0),
+        new(NeedKind.Steering, new(Trust.Measured), 1, 0),
+    ], 82, [], 25);
+
+    public static Preparation Known() => Practice() with
+    {
+        Needs = [.. Practice().Needs.Select(need => need with { Known = new(Trust.Measured, 12, new DateTimeOffset(2026, 12, 3, 20, 0, 0, default)) })],
+        Plans = [('A', new StopOption { Stops = [new(56, 88, float.NaN, 'D')] })],
+    };
+
+    public static Preparation Grid() => Known() with
+    {
+        Stage = RaceStage.BeforeStart,
+        Plans =
+        [
+            ('A', new StopOption { Stops = [new(38, 81, float.NaN, 'D'), new(75, 84, float.NaN, 'D')] }), ('B', new StopOption { Cost = 11, Stops = [new(56, 98, float.NaN, 'D')], Hinge = new(HingeKind.SaveLitresPerLap, 0.12f) }),
+            ('C', new StopOption { Cost = 34, Stops = [new(20, 60, float.NaN, 'W'), new(66, 90, float.NaN, 'D')], Hinge = new(HingeKind.RainWithinMinutes, 25) }),
+        ],
+    };
+
+    /// <summary>The last one belongs to another track.</summary>
+    public static List<OwnRule> Rules() => [new() { Kind = OwnRuleKind.CalmUntilLap, Value = 14 }, new() { Kind = OwnRuleKind.LeaveRoomAtTurn, Value = 10, Track = "iracing-127" }, new() { Kind = OwnRuleKind.StopNoLaterThanLap, Value = 30, Track = "iracing-1" }];
+
     public static SessionRecord Race() => new()
     {
         Id = "261224-203015", At = DateTimeOffset.Now.Date.AddHours(8), Minutes = 164, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = "Road Atlanta", TrackKey = "iracing-127", Car = "Porsche 911 GT3 R", CarPath = "porsche992rgt3", Class = "GT3",
