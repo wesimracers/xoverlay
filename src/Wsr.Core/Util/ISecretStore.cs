@@ -7,6 +7,9 @@ public interface ISecretStore
 
     string? Read(string name);
 
-    /// <summary>On disk before it returns: a Twitch refresh key works only once, so losing the new one loses the login. Null forgets it.</summary>
+    /// <summary>
+    /// On disk before it returns: a Twitch refresh key works only once, so losing the new one loses the login. Null forgets it.
+    /// Throws when the disk refuses; the new value then counts until the app ends.
+    /// </summary>
     void Write(string name, string? value);
 }

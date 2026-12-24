@@ -1,49 +1,81 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui;
 
 /// <summary>The frame around the pages: side menu, search, messages, undo. Search runs every page with a filter and shows the working controls.</summary>
 public sealed class Shell(IReadOnlyList<Page> pages)
 {
+    private readonly Page[] _menu = [.. pages.Where(page => page.Icon >= 0)];
     private int _page;
     private string _search = "";
+    /// <summary>A covering page with a fault: without it the driver at least gets into the app.</summary>
+    private Page? _skipped;
 
     public IReadOnlyList<Page> Pages => pages;
 
-    public Page Current => pages[_page];
+    public Page Current => _menu[_page];
 
     public double RefreshEvery => _search.Length > 0 ? double.PositiveInfinity : Current.RefreshEvery;
 
     public void Open(string title)
     {
-        for (var i = 0; i < pages.Count; i++)
-            if (pages[i].Title == title) (_page, _search) = (i, "");
+        for (var i = 0; i < _menu.Length; i++)
+            if (_menu[i].Title == title) (_page, _search) = (i, "");
     }
 
     public void Draw(Ui ui, IAppModel app, DisplayList list, int width, int height, in UiEvent happened)
     {
         ui.Filter = "";
         ui.Begin(list, width, height, happened);
-        var searchId = ui.Id("search");
-        if (happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(searchId);
+        if (pages.FirstOrDefault(page => page != _skipped && page.Covers(app)) is { } cover)
+        {
+            if (!DrawPage(ui, app, cover))
+            {
+                _skipped = cover;
+                ui.Changed();
+            }
+            ui.End();
+            return;
+        }
         if (happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.Z } && !ui.Typing)
         {
+            var before = app.Settings;
             app.Undo();
-            ui.Toast("Last change undone");
+            ui.Toast(ReferenceEquals(before, app.Settings) ? "There is nothing to undo" : "Last change undone");
         }
         var side = ui.Px(212);
         list.Fill(new Box(0, 0, side, height), UiTheme.Side);
         using (ui.Column(new Box(0, 0, side, height))) DrawSide(ui, app);
 
         var left = side + ui.Px(24);
-        ui.TextBoxAt(new Box(width - ui.Px(280), ui.Px(14), ui.Px(256), ui.Px(32)), "search", ref _search, "Search settings", live: true);
-        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(56), width - left - ui.Px(6), height - ui.Px(56))))
+        using (ui.Scroll(_search.Length > 0 ? "search results" : Current.Title, new Box(left, ui.Px(16), width - left - ui.Px(6), height - ui.Px(16)), widest: ui.Px(1120)))
         {
             if (_search.Trim().Length > 1) DrawResults(ui, app);
-            else
-                using (ui.Scope(Current.Title)) Current.Draw(ui, app);
+            else DrawPage(ui, app, Current);
         }
         ui.End();
+        if (ui.GoTo.Length == 0) return;
+        Open(ui.GoTo);
+        ui.GoTo = "";
+        ui.Changed();
+    }
+
+    /// <summary>A fault in one page must not take the others, or the whole search, with it.</summary>
+    private static bool DrawPage(Ui ui, IAppModel app, Page page)
+    {
+        try
+        {
+            using (ui.Scope(page.Title)) page.Draw(ui, app);
+            return true;
+        }
+        catch (Exception error)
+        {
+            Log.Error($"page {page.Title}", error);
+            ui.Filter = "";
+            ui.Notice($"The page {page.Title} has a fault. Everything else still works.", UiTheme.Bad, Shapes.Warning);
+            return false;
+        }
     }
 
     private void DrawSide(Ui ui, IAppModel app)
@@ -51,9 +83,12 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         var brand = ui.Take(ui.Px(68));
         Logo.Draw(ui.List, new Box(brand.X + ui.Px(18), brand.Y + ui.Px(20), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
         ui.List.Text(new Box(brand.X + ui.Px(56), brand.Y + ui.Px(2), ui.Px(150), brand.Height), "wesimracers", ui.Heading, UiTheme.Strong);
-        Span<(string, int)> entries = new (string, int)[pages.Count];
-        for (var i = 0; i < pages.Count; i++) entries[i] = (pages[i].Title, pages[i].Icon);
-        var clicked = ui.SideMenu(entries, _search.Length > 0 ? -1 : _page);
+        if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
+        ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
+        ui.Space(10);
+        Span<(string, int)> entries = new (string, int)[_menu.Length];
+        for (var i = 0; i < _menu.Length; i++) entries[i] = (_menu[i].Title, _menu[i].Icon);
+        var clicked = ui.SideMenu(entries, _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));
         if (clicked >= 0)
         {
             (_page, _search) = (clicked, "");
@@ -69,18 +104,15 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     private void DrawResults(Ui ui, IAppModel app)
     {
         ui.PageTitle("Results");
-        ui.Space(8);
-        foreach (var page in pages)
+        var top = ui.Rest.Y;
+        foreach (var page in _menu.OrderBy(page => page.ManyResults))
         {
-            ui.Filter = "";
-            using (ui.Scope(page.Title))
-            {
-                ui.Path = page.Title;
-                ui.Filter = _search.Trim();
-                page.Draw(ui, app);
-            }
+            ui.Path = page.Title;
+            ui.Filter = _search.Trim();
+            DrawPage(ui, app, page);
         }
         ui.Filter = "";
+        if (ui.Rest.Y == top) ui.Paragraph("Nothing found. Try another word, for example \"size\", \"fuel\" or \"voice\".", UiTheme.Soft);
     }
 }
 
