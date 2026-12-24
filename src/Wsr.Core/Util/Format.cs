@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Wsr.Core.Util;
 
 /// <summary>
@@ -90,10 +88,6 @@ public static class Format
         rest.CopyTo(buffer[1..]);
         return buffer[..(rest.Length + 1)];
     }
-
-    /// <summary>Several pieces in one text: <c>Format.Join(buffer, $"L{first}-{last}")</c>. Empty when the buffer is too short for it.</summary>
-    public static ReadOnlySpan<char> Join(Span<char> buffer, [InterpolatedStringHandlerArgument(nameof(buffer))] scoped ref MemoryExtensions.TryWriteInterpolatedStringHandler pieces) =>
-        buffer.TryWrite(ref pieces, out var length) ? buffer[..length] : default;
 
     private static int Fixed(Span<char> buffer, float value, int decimals, out bool isZero)
     {

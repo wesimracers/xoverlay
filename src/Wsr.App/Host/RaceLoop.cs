@@ -31,7 +31,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly List<Action<RaceState>> _watchers = [];
-    private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop;
     private volatile Action<RaceState>? _follower;
@@ -60,12 +59,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     /// <summary>Follows every frame on the race thread, for example the recorder. Must be quick. Only before <see cref="Start"/>.</summary>
     public void Watch(Action<RaceState> watcher) => _watchers.Add(watcher);
-
-    /// <summary>
-    /// Gets every frame just before the race state does: the recorder, which rounds the numbers so that a replay works with
-    /// the same ones. It must be quick and must not throw. Only before <see cref="Start"/>.
-    /// </summary>
-    public void WatchFirst(Action<RaceState, Frame, RaceInfo> watcher) => _first = watcher;
 
     /// <summary>Runs something on the race thread soon.</summary>
     public void Post(Action action)
@@ -176,9 +169,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 return;
         }
         frame.Clock = Clock;
-        var info = _reader.Info;
-        _first?.Invoke(_race, frame, info);
-        _race.Update(frame, info);
+        _race.Update(frame, _reader.Info);
         _framesSeen++;
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);

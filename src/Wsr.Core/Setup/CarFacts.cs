@@ -87,11 +87,3 @@ public interface ICarLibrary
     /// <summary>Null when nothing at all is known about the car. Any thread.</summary>
     CarFacts? Find(string carPath);
 }
-
-/// <summary>A library without a single car.</summary>
-public sealed class NoCars : ICarLibrary
-{
-    public static readonly NoCars Instance = new();
-
-    public CarFacts? Find(string carPath) => null;
-}
