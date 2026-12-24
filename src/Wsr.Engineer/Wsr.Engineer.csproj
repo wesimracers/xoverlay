@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Wsr.Core/Wsr.Core.csproj" />
     <InternalsVisibleTo Include="Wsr.Engineer.Tests" />
+    <EmbeddedResource Include="Words/Data/*.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
