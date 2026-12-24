@@ -761,9 +761,7 @@ public sealed class DayOneComebackTests : IDisposable
             Same("tyres", seen.TyresFrom, known.TyresFrom);
             foreach (var stop in known.Stops)
             {
-                var real = seen.Stops.ToArray().SingleOrDefault(real => real.Lap == stop.Lap);
-                if (real.Lap != stop.Lap && !seen.Complete) continue;
-                Assert.True(real.Lap == stop.Lap, $"car {car} did not stop on lap {stop.Lap}");
+                var real = Assert.Single(seen.Stops.ToArray(), real => real.Lap == stop.Lap);
                 Assert.True(real.NewTyres || !stop.NewTyres, $"car {car} got no tyres on lap {stop.Lap}");
                 foreach (var (was, @is) in (ReadOnlySpan<(float, float)>)[(real.LaneSeconds, stop.LaneSeconds), (real.StandSeconds, stop.StandSeconds), (real.FuelAdded, stop.FuelAdded), (real.EnergyAdded, stop.EnergyAdded),
                     (real.ApproachSeconds, stop.ApproachSeconds), (real.WaitSeconds, stop.WaitSeconds)])

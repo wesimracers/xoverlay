@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Wsr.Core.Race;
 using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Audio;
@@ -20,6 +21,13 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     private volatile string _deviceId = "", _problem = "";
     private int _ahead = LeastAhead, _hangs;
     private double _alive, _restUntil;
+    private bool _cued;
+    private volatile bool _isBluetooth;
+
+    /// <summary>Seconds until a speaker is open and awake. Many headsets swallow the first sound.</summary>
+    private const double WakesIn = 0.8;
+    /// <summary>Seconds that a sound needs from Windows to the ear: by cable or with a stick of its own, and by Bluetooth, where it depends on the headset. The first one also holds the age of what the game says.</summary>
+    public const double UsualDelay = 0.025, UsualBluetoothDelay = 0.25;
 
     /// <summary>Seconds after the last sound. An answer comes sooner, so the click and the answer share one open speaker.</summary>
     internal double KeepOpen { get; init; } = 4;
@@ -58,6 +66,24 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
     }
 
     public TimeSpan Stop() => _mixer.Stop();
+
+    /// <summary>
+    /// The next braking point, or the next place for the throttle: it is heard exactly then. After every frame, always from the
+    /// same thread, because its moment moves with the car; one that is far away costs nothing. None = silence.
+    /// </summary>
+    /// <param name="volume">See <see cref="Mixer.Cue"/>.</param>
+    /// <param name="delay">Seconds from Windows to the ear, NaN = as usual for the speaker that is open.</param>
+    public void Cue(in TargetCue cue, float volume, double delay)
+    {
+        if (double.IsNaN(delay)) delay = _isBluetooth ? UsualBluetoothDelay : UsualDelay;
+        var isNear = cue.At - Now < CueCaller.Lead + WakesIn + delay;
+        if (!isNear && !_cued) return;
+        _cued = isNear;
+        if (!_mixer.Cue(isNear ? cue : TargetCue.None, volume, delay)) return;
+        LeaveHungThread();
+        // Whoever drives does not wait until Windows has made a thread.
+        if (_thread is null) ThreadPool.UnsafeQueueUserWorkItem(static speaker => speaker.StartThread(), this, preferLocal: false);
+    }
 
     public async Task WhenSilentAsync(CancellationToken stop)
     {
@@ -116,6 +142,7 @@ public sealed class Speaker(ISoundSystem system) : ISpeaker
                         (open, var problem) = Open(asked);
                         if (!StillMine()) return;
                         (_problem, tookSound, nextLook) = (problem, Now, Now + (KeepOpen / 4));
+                        _isBluetooth = open.Bluetooth;
                         _mixer.SpeakerChanged();
                         _ahead = Math.Max(LeastAhead, _ahead - AheadStep);
                         Write(open, _ahead);

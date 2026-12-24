@@ -77,6 +77,9 @@ internal sealed class EngineerShift : IAsyncDisposable
     /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
     public AiError? VoiceFault => _radio.VoiceFault;
 
+    /// <summary>See <see cref="Director.SaysUrgent"/>. On the race thread.</summary>
+    public bool SaysUrgent => _director.SaysUrgent;
+
     /// <summary>What he has said and held back, for the page after the race. On the race thread.</summary>
     public IReadOnlyList<Core.Review.CallNote> Calls => _director.Calls.ForReview();
 

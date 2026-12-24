@@ -61,7 +61,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         var (ahead, behind, slower) = (-1, -1, -1);
         for (var car = 0; race.Me >= 0 && car < race.Frame.CarCount; car++)
         {
-            var places = race.Standings.PlaceOf(car) - race.Standings.PlaceOf(race.Me);
+            var places = race.Frame.Cars[car].ClassPosition - race.Frame.PlayerCar.ClassPosition;
             if (!race.SameClass(car, race.Me)) slower = car;
             else if (places == -1) ahead = car;
             else if (places == 1) behind = car;
@@ -268,7 +268,7 @@ public sealed class StrategyOverlay : Overlay
         for (var i = 0; i < now.Next.Count; i++)
         {
             if (now.Next[i] is not { Kind: NextKind.RivalStop } mark || race.Info.Driver(mark.Car) is null) continue;
-            var ahead = race.Me >= 0 && race.Standings.PlaceOf(mark.Car) < race.Standings.PlaceOf(race.Me);
+            var ahead = race.Me >= 0 && race.Frame.Cars[mark.Car].ClassPosition < race.Frame.PlayerCar.ClassPosition;
             Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, Format.Line(text, $"{Place(place, race, mark.Car)} pits"), theme.Key, ahead ? 0 : 1);
         }
         for (var i = 0; i < now.Orders.Count; i++)
@@ -476,7 +476,7 @@ public sealed class StrategyOverlay : Overlay
     private static ReadOnlySpan<char> Place(Span<char> buffer, RaceState race, int car)
     {
         if (race.Info.Driver(car) is not { } driver) return "";
-        var place = race.Standings.PlaceOf(car);
+        var place = race.Frame.Cars[car].ClassPosition;
         return place > 0 ? Format.Line(buffer, $"P{place}") : Format.Line(buffer, $"#{driver.CarNumber}");
     }
 }

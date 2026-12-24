@@ -434,6 +434,7 @@ internal sealed class CountedSound : ISoundSystem
     private sealed class Ear(CountedSound owner, IOpenSpeaker speaker) : IOpenSpeaker
     {
         public string Id => speaker.Id;
+        public bool Bluetooth => speaker.Bluetooth;
         public bool Muted => speaker.Muted;
         public int Waiting => speaker.Waiting;
         public (long Samples, double Time) Heard => speaker.Heard;
