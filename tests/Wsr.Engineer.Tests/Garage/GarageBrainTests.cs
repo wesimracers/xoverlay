@@ -209,8 +209,6 @@ internal sealed class Planned(string[] rounds) : IBrain
 
     /// <summary>Everything it was given with the last request.</summary>
     public string LastRequest { get; private set; } = "";
-    /// <summary>The names of what it could have asked.</summary>
-    public IEnumerable<string> Tools { get; private set; } = [];
     public string Provider => "planned";
     public IReadOnlyList<string> Recommended(bool quick) => [];
     public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);
@@ -219,7 +217,6 @@ internal sealed class Planned(string[] rounds) : IBrain
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
         await Task.Yield();
-        Tools = request.Tools.Select(tool => tool.Name);
         LastRequest = string.Join('\n', request.History.Select(item => item switch { RaceFacts facts => facts.Json, ToolAnswered answer => answer.ResultJson, _ => "" }));
         var next = rounds[Math.Min(_round++, rounds.Length - 1)];
         if (next.StartsWith("tool:", StringComparison.Ordinal) && request.MayLookUp)

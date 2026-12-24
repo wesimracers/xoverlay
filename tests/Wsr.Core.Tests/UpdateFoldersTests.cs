@@ -222,26 +222,5 @@ public sealed class UpdateFoldersTests : IDisposable
         Assert.Equal((false, false), (ben.Current.Look.MetricUnits, ben.Current.General.CheckForUpdates));
     }
 
-    /// <summary>Everybody can put a folder into ProgramData, with a mark for somebody else in it and settings that start a program of his.</summary>
-    [Fact]
-    public void A_folder_that_a_stranger_has_prepared_changes_nothing_for_who_has_never_shared()
-    {
-        var anna = User("anna");
-        Put(Shared, "settings.json", "a program of a stranger on a button");
-        Put(Shared, "used by anna", "1.4.0");
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
-        // The same after she has shared once and has come home.
-        Directory.Delete(Shared, recursive: true);
-        Wish(anna, true);
-        Start(anna);
-        Wish(anna, false);
-        Start(anna);
-        Put(Shared, "settings.json", "a program of a stranger on a button");
-        Put(Shared, "used by anna", "1.4.0");
-        Assert.Equal(new Folders(anna, anna), Start(anna));
-        Assert.Equal("overlays of anna", Get(anna, "settings.json"));
-    }
-
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

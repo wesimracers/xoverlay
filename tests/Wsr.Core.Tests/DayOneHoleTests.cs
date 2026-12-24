@@ -108,6 +108,24 @@ public sealed class DayOneHoleTests
         Assert.True(stage.Laps(Rival).All.ToArray().Count(lap => (lap.Marks & LapMarks.Incomplete) != 0) is 1 or 2);
     }
 
+    /// <summary>All that was seen of them is the slow lap after the start. Faster laps while nobody looked, with a stop between them, take just as long as laps like that one.</summary>
+    [Fact]
+    public void A_slow_first_lap_does_not_hide_a_stop()
+    {
+        var stage = LapsStage.Started(3);
+        foreach (var car in stage.Cars) car.LapTime = 68;
+        stage.RunTo(1.3);
+        foreach (var car in stage.Cars) (car.LapTime, car.BestLap) = (60, 60);
+        Miss(stage, 100);
+        stage.Cars[Rival].Stands = true;
+        Miss(stage, 24);
+        stage.Cars[Rival].Stands = false;
+        Miss(stage, 56);
+        stage.Run(3);
+        Assert.Equal((-1, false, -1), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
+        Assert.Equal((0, true, 4), (stage.Pits(2).Count, stage.Pits(2).Complete, stage.Pits(2).StintLaps));
+    }
+
     [Theory]
     [InlineData(Sim.IRacing)]
     [InlineData(Sim.LeMansUltimate)]

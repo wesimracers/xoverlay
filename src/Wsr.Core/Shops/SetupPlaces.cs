@@ -18,19 +18,13 @@ internal sealed class SetupPlaces(string iRacing, Func<string> lmu)
     public IReadOnlyList<(string Folder, bool IsUsed)> Cars() =>
         !HasIRacing ? [] : [.. Folders(iRacing).Select(folder => (folder.Name, IsUsed: IsUsed(folder.Name))).OrderBy(car => !car.IsUsed).ThenBy(car => car.Name, StringComparer.OrdinalIgnoreCase)];
 
-    public bool IsUsed(string car) => PathOf(car) is { } folder && Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
-
-    /// <summary>
-    /// Null for what is no plain name. The car can come out of a lap file that anybody has written: "//server/share" in there would
-    /// make Windows sign in at that server.
-    /// </summary>
-    private string? PathOf(string car) => car.Length == 0 || car.AsSpan().ContainsAny('/', '\\', ':') ? null : Path.Combine(iRacing, car);
+    public bool IsUsed(string car) => car.Length > 0 && Path.Combine(iRacing, car) is var folder && Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
 
     /// <summary>The folder of a car as it is written on the disk. Null when iRacing has not made it yet, or when it leads somewhere else.</summary>
     public DirectoryInfo? CarFolder(string car) => HasIRacing ? Folders(iRacing).FirstOrDefault(folder => folder.Name.Equals(car, StringComparison.OrdinalIgnoreCase)) : null;
 
     /// <summary>The folder of a car leads somewhere else.</summary>
-    public bool IsElsewhere(string car) => PathOf(car) is { } folder && new DirectoryInfo(folder) is { Exists: true, LinkTarget: not null };
+    public bool IsElsewhere(string car) => new DirectoryInfo(Path.Combine(iRacing, car)) is { Exists: true, LinkTarget: not null };
 
     /// <summary>
     /// The folder for a track. One that is there already wins: by its code first, then by a name that says only this track, then

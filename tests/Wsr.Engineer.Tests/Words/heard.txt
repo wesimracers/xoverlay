@@ -77,7 +77,7 @@ en | How worn are his tyres? | Unsure
 en | How long do these last? | Unsure
 en | Why the drive-through? | Unsure
 en | Did he hit me? | Unsure
-en | Where am I losing time? | losing-time
+en | Where am I losing time? | Unsure
 en | The rear is sliding, is it the car? | Unsure
 en | How does it feel? | Unsure
 en | How's car 8? | Unsure
@@ -364,7 +364,7 @@ pt-BR | Paro agora? | pit
 pt-BR | Já dá pra slicks? | Unsure
 pt-BR | O combustível chega até o fim? | Unsure
 pt-BR | Posso acelerar? | Unsure
-pt-BR | Onde eu tô perdendo tempo? | losing-time
+pt-BR | Onde eu tô perdendo tempo? | Unsure
 pt-BR | Ele me tocou? | Unsure
 pt-BR | gap ahead | gap-ahead
 pt-BR | box this lap? | Unsure
@@ -611,7 +611,7 @@ es-ES | ¿Lo puedo pillar? | Unsure
 es-ES | ¿Paro ahora? | pit
 es-ES | ¿Ya vamos con slicks? | Unsure
 es-ES | ¿Llego con el combustible? | Unsure
-es-ES | ¿Dónde pierdo tiempo? | losing-time
+es-ES | ¿Dónde pierdo tiempo? | Unsure
 es-ES | ¿cuánto combustible tengo? | fuel
 es-ES | ¿cuánto combustible tiene él? | Unsure
 es-ES | ¿y el de detrás? | gap-behind
@@ -753,49 +753,3 @@ es-419 | no te entendí | SayAgain
 es-419 | me escuchas | RadioCheck
 es-419 | avísame cuando el de atrás esté a menos de dos segundos | Order GapUnder 2 Behind
 es-419 | por qué estoy tan lento | Unsure
-
-# His target lap. "He" is the target then, and the number is that of the corner.
-en | where do I lose the most time | losing-time
-en | where am I slow | losing-time
-en | Where am I losing time to the target? | losing-time
-en | what am I doing wrong | losing-time
-en | why am I slow | Unsure
-en | am I losing time to the car behind | Unsure
-en | Compare me with the target. | target
-en | how do I compare to the target lap | target
-en | how far am I from the target | target
-en | what's my target | target
-en | what's the fuel target | Unsure
-en | compare me with the leader | Unsure
-en | How does he take turn five? | target-corner 5
-en | how does the target take turn 9 | target-corner 9
-en | where does he brake in turn 3 | target-corner 3
-en | what gear does he use in turn five | target-corner 5
-en | how do I take turn five | target-corner 5
-en | where am I losing time in turn seven | target-corner 7
-en | what should I do in turn five | Unsure
-en | in turn five | Unsure
-en | how much fuel does he use | Unsure
-en | what about fuel | fuel
-pt-BR | onde eu perco mais tempo | losing-time
-pt-BR | por que eu tô lento | Unsure
-pt-BR | Me compara com a referência. | target
-pt-BR | como eu tô em relação à referência | target
-pt-BR | Como ele faz a curva cinco? | target-corner 5
-pt-BR | onde ele freia na curva 3 | target-corner 3
-pt-BR | que marcha ele usa na curva sete | target-corner 7
-pt-BR | onde eu perco tempo na curva cinco | target-corner 5
-pt-PT | Onde estou a perder tempo? | losing-time
-pt-PT | onde é que perco tempo | losing-time
-pt-PT | Compara-me com a referência. | target
-pt-PT | como é que ele faz a curva cinco | target-corner 5
-pt-PT | onde é que ele trava na curva três | target-corner 3
-pt-PT | que mudança usa ele na curva sete | target-corner 7
-es-ES | dónde estoy perdiendo más tiempo | losing-time
-es-ES | Compárame con la referencia. | target
-es-ES | ¿cómo voy respecto a la referencia? | target
-es-ES | ¿Cómo toma la curva cinco? | target-corner 5
-es-ES | dónde frena en la curva tres | target-corner 3
-es-419 | ¿Dónde pierdo tiempo? | losing-time
-es-419 | ¿qué marcha usa en la curva siete? | target-corner 7
-es-419 | compárame con la vuelta de referencia | target

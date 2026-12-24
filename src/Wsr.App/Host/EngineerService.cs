@@ -95,14 +95,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public IMicrophone Microphone => _microphone;
 
-    // ---- for the ticks before a corner ----
-
-    /// <summary>The device and the volume that he has chosen, also while the engineer is off.</summary>
-    public Speaker Speaker => _speaker;
-
-    /// <summary>On the race thread.</summary>
-    public bool SaysUrgent => _shift?.SaysUrgent ?? false;
-
     /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
     public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
 
@@ -116,10 +108,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         _settings = settings;
         var engineer = settings.Engineer;
+        if (!engineer.On)
+        {
+            _ = End();
+            return;
+        }
         _speaker.Configure(engineer.Speaker, engineer.Volume, engineer.RadioSound);
-        _speaker.Delays = engineer.SpeakerDelays;
-        if (engineer.On) Arrange(settings);
-        else _ = End();
+        Arrange(settings);
     }
 
     /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>
@@ -142,12 +137,12 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
             engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
-            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+            settings.SetupLab.BoughtSetupsAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
         if (_shift is null || choices != _choices)
         {
             _choices = choices;
             var parts = _parts = _services.Make(engineer);
-            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf) { BoughtLaps = settings.Race.Target.BoughtAllowed };
+            var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf);
             var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
             if (_shift is { } running) running.Use(setup);
             else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
