@@ -4,7 +4,7 @@ using Wsr.Core.Race;
 namespace Wsr.Tests;
 
 /// <summary>The strategist sleeps: in his place a test says what he says, and nothing changes behind its back.</summary>
-internal static class SilentStrategist
+internal static class SilentStage
 {
     public static RaceState WithoutStrategist(this RaceState race)
     {

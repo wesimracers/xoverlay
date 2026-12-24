@@ -231,6 +231,7 @@ public sealed partial class StrategyDesk : RaceModule
         _sun.Clear();
         (_agreed, _input, _nextLook, _lastRun, _dueAt, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
         (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (-1, -1, -1, 0, -1, -1, false, false);
+        (_reckoned, _likelierSince) = (-1, int.MaxValue);
         (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
         Take(new StrategyAnswer());
     }

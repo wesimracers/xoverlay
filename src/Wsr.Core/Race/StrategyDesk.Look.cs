@@ -20,6 +20,7 @@ public sealed partial class StrategyDesk
     private const double OldComparison = 8;
 
     private StrategyInput? _input;
+    private int _reckoned, _likelierSince;
     private TyreKind _kind;
     private double _kindSince;
 
@@ -80,7 +81,25 @@ public sealed partial class StrategyDesk
         var longest = finish.LapsTotalSafe > Math.Max(finish.LapsTotal, finish.LapsTotalOther) ? Math.Min(0.1f, (1 - sure) / 2) : 0;
         if (finish.LapsTotalOther != finish.LapsTotal && finish.LapsTotalOther >= lap) lengths.Add(new(finish.LapsTotalOther, 1 - sure - longest));
         if (longest > 0) lengths.Add(new(finish.LapsTotalSafe, longest));
-        return [.. lengths];
+        return Steady(lengths, lap);
+    }
+
+    /// <summary>
+    /// When the winner reaches the line just before or just after the time is over, the likelier number of laps changes with every look, and
+    /// for a leader even with his own plan: with one more stop the race is a lap shorter, and he does not need that stop. So the number that
+    /// was reckoned with stays the first one until the other has been the likelier one for two laps.
+    /// </summary>
+    private RaceLength[] Steady(List<RaceLength> lengths, int lap)
+    {
+        const int longEnough = 2;
+        const float stillPossible = 0.2f;
+        var likely = lengths[0].Laps;
+        if (likely == _reckoned || Math.Abs(likely - _reckoned) > 1) (_reckoned, _likelierSince) = (likely, int.MaxValue);
+        else if (_likelierSince > lap) _likelierSince = lap;
+        else if (lap - _likelierSince >= longEnough) (_reckoned, _likelierSince) = (likely, int.MaxValue);
+        if (_reckoned == likely) return [.. lengths];
+        var chance = lengths.Find(length => length.Laps == _reckoned) is { Laps: > 0 } known ? known.Chance : stillPossible;
+        return [new RaceLength(_reckoned, chance), .. lengths.Where(length => length.Laps != _reckoned)];
     }
 
     /// <summary>In practice and qualifying: the race of this event.</summary>

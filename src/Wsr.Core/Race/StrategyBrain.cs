@@ -144,7 +144,8 @@ internal sealed partial class StrategyBrain
             // Three ways: it stays dry, it rains as early as it can, or as late as it can.
             var (chance, likely) = (input.Rain.Chance, input.Lengths[0].Laps - input.Lap);
             _worlds = [.. new[] { (float.NaN, 1 - chance), (input.Rain.Earliest, chance / 2), (input.Rain.Latest, chance / 2) }.OrderByDescending(way => way.Item2).Select(way => new World(Next(), InRain(problem, way.Item1, likely), likely, way.Item2))];
-            foreach (var world in _worlds) world.Planner.Solve(world.Problem, CountsFor(world.Problem));
+            // Three times as much to work out, so one stop more than needed has to do.
+            foreach (var world in _worlds) world.Planner.Solve(world.Problem, Math.Max(0, CountsFor(world.Problem) - 1));
         }
         else
         {
