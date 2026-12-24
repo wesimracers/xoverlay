@@ -195,7 +195,12 @@ public struct CarSample
     /// <summary>World position in metres (LMU, rFactor 2), for the track map.</summary>
     public float X, Z;
 
-    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && !float.IsNaN(LapFraction);
+    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction is >= 0 and <= 1;
+    /// <summary>
+    /// The place is stopped just below 1 and says nothing: the car may be well behind the line already. LMU's reader does that
+    /// in the pit lane and while the counter is late, iRacing's for a car a hair before the line.
+    /// </summary>
+    public readonly bool HeldAtLine => LapFraction is > 0.99999f and < 1;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
     public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }
