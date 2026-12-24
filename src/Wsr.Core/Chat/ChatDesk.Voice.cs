@@ -23,23 +23,34 @@ public sealed partial class ChatDesk
     private Reading? _reading;
     private Task _voice = Task.CompletedTask;
     private ChatMessage? _heard;
-    private double _heardAt, _silentUntil = double.NegativeInfinity, _busyUntil = double.NegativeInfinity;
+    private double _heardAt, _pauseUntil;
+    /// <summary>0 = not silent.</summary>
+    private double _silentUntil;
 
-    // Shared with the race thread, one number each.
-    private double _frameAt = double.NegativeInfinity, _timeToListen, _raceLeft = double.NaN;
+    // Shared with the race thread, one number each. The first two say when it was the last time.
+    private double _frameAt = double.NegativeInfinity, _busyAt = double.NegativeInfinity, _timeToListen, _raceLeft = double.NaN;
     /// <summary>How many quiet seconds a waiting message needs, NaN when none waits.</summary>
     private double _wantsSeconds = double.NaN;
     private volatile bool _active, _readsByItself;
 
-    /// <summary>After every frame, on the race thread. Notes whether the driver has time to listen; allocates nothing on ordinary frames.</summary>
+    /// <summary>After every frame, on the race thread. Allocates nothing on ordinary frames.</summary>
     public void Watch(RaceState race)
     {
         if (!_active) return;
-        if (race.Now - _frameAt > LongAway) Post(() => (_links.GetValueOrDefault(ChatPlatform.YouTube)?.Source as YouTubeChat)?.LookNow());
-        var time = ListeningTime.Of(race);
+        Notice(race.Now, ListeningTime.Of(race), race.Session.TimeLeft, race.Track.Busy);
+        WatchForMarks(race);
+    }
+
+    /// <summary>What the desk has to know about the driver.</summary>
+    /// <param name="time">Seconds he can listen from now on.</param>
+    /// <param name="busy">He brakes or turns, and the panel keeps still.</param>
+    internal void Notice(double now, double time, double raceLeft, bool busy)
+    {
+        if (now - _frameAt > LongAway) Post(() => (_links.GetValueOrDefault(ChatPlatform.YouTube)?.Source as YouTubeChat)?.LookNow());
         Volatile.Write(ref _timeToListen, time);
-        Volatile.Write(ref _raceLeft, race.Session.TimeLeft);
-        Volatile.Write(ref _frameAt, race.Now);
+        Volatile.Write(ref _raceLeft, raceLeft);
+        Volatile.Write(ref _frameAt, now);
+        if (busy) Volatile.Write(ref _busyAt, now);
         if (time >= Volatile.Read(ref _wantsSeconds))
         {
             Volatile.Write(ref _wantsSeconds, double.NaN);
@@ -53,7 +64,6 @@ public sealed partial class ChatDesk
                 if (_reading is { Asked: false }) StopReading();
             });
         }
-        WatchForMarks(race);
     }
 
     private bool Driving(double now) => now - Volatile.Read(ref _frameAt) <= FreshFrame;
@@ -68,7 +78,7 @@ public sealed partial class ChatDesk
     {
         Volatile.Write(ref _wantsSeconds, double.NaN);
         if (!_settings.Chat.ReadAloud || _world.Voice is null || _reading is not null || _recording is not null) return double.PositiveInfinity;
-        if (now < _silentUntil || now < _busyUntil) return Math.Max(_silentUntil, _busyUntil);
+        if (now < _silentUntil || now < _pauseUntil) return Math.Max(_silentUntil, _pauseUntil);
         var choice = ReadAloud.Look(_feed.Messages, now, TimeToListen(now));
         if (choice.Next is { } next)
         {
@@ -95,12 +105,12 @@ public sealed partial class ChatDesk
         }
     }
 
-    /// <summary>A sentence of our own for the driver who cannot look: the text he is about to send, or that it was not sent.</summary>
+    /// <summary>Something of our own for the driver who cannot look: the text he is about to send, or that it was not sent.</summary>
     private void Speak(string text)
     {
         if (_world.Voice is null || Now < _silentUntil) return;
         StopReading();
-        Read([(_feed.Text.ForVoice(text), null)], asked: true);
+        Read([(text, null)], asked: true);
     }
 
     private void Read(List<(string, ChatMessage?)> lines, bool asked)
@@ -151,7 +161,7 @@ public sealed partial class ChatDesk
     {
         if (trouble.Length > 0)
         {
-            _busyUntil = Now + VoiceRests;
+            _pauseUntil = Now + VoiceRests;
             StopReading(reading);
             // The note about a dictated answer matters more.
             if (message is not null) Say(trouble);
@@ -164,7 +174,7 @@ public sealed partial class ChatDesk
         // The engineer talks. What the driver asked for waits for him; anything else can come later, if it is not too old by then.
         else if (!reading.Asked || ++reading.Tries > MostTries)
         {
-            _busyUntil = Now + EngineerPause;
+            _pauseUntil = Now + EngineerPause;
             StopReading(reading);
         }
         ReadOn(reading);
@@ -183,7 +193,7 @@ public sealed partial class ChatDesk
     {
         var isSilent = Now < _silentUntil;
         StopReading();
-        _silentUntil = isSilent ? double.NegativeInfinity : Now + SilenceLasts;
+        _silentUntil = isSilent ? 0 : Now + SilenceLasts;
         Say(isSilent ? "The chat may be read aloud again." : "The chat is silent for ten minutes.", 6);
     }
 
@@ -199,12 +209,12 @@ public sealed partial class ChatDesk
         }
         if (released) return;
         if (_world.Ears is not { } ears) Say("Nobody can write down what you say yet. Choose who listens on the engineer page.");
-        else if (_target is not { } target) Say(WhyNobody());
+        else if (_target is null) Say(WhyNobody());
         else
         {
             StopReading();
-            var dictation = new Dictation(Now, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            (_recording, _target, _draft, _draftUntil) = (dictation, target, "", double.PositiveInfinity);
+            var dictation = _recording = new Dictation(Now, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            Draft("", double.PositiveInfinity);
             Say("Speak now.", LongestRecording);
             Start(() => DictateAsync(ears, dictation));
         }
@@ -237,14 +247,14 @@ public sealed partial class ChatDesk
     private void Dictated(string text, string trouble)
     {
         _recording = null;
-        text = ChatText.Outgoing(text, _target is { } to && _links.GetValueOrDefault(to.Platform)?.Source is { } source ? source.LongestFor(to) : 500);
+        text = ChatText.Outgoing(text, LongestDraft, out var cut);
         if (text.Length == 0)
         {
             Say(trouble);
             return;
         }
-        (_draft, _draftUntil) = (text, Now + DraftLasts);
-        Say(_target is not null ? "Press send, or record again." : "Choose on the chat page who gets it.", DraftLasts);
-        Speak(_target is { Author.Length: > 0 } person ? $"{person.Author}: {text}" : text);
+        Draft(text, Now + DraftLasts);
+        Say(_target is null ? "Choose on the chat page who gets it." : cut ? "Only this much fits. Press send, or record again." : "Press send, or record again.", DraftLasts);
+        Speak(_feed.Text.ForVoice(_target is { Author.Length: > 0 } person ? $"{person.Author}: {text}" : text));
     }
 }

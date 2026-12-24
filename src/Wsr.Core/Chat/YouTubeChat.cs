@@ -45,12 +45,11 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     /// <summary>How often to look for a stream that has not begun or has ended: often at first, then seldom. The searches of a whole evening and night stay below YouTube's 100 a day.</summary>
     private const int EagerLooks = 15, EveningLooks = 50;
     private readonly YouTubePlace _place = YouTubePlace.From(where);
-    /// <summary>Only the key is left, which can read but not write.</summary>
-    private volatile bool _loginEnded;
     private string _channelId = "", _video = "", _me = "", _myName = "";
     private volatile string _chat = "";
-    /// <summary>Where the last answer ended. Kept after every piece, so a break in the middle loses nothing.</summary>
-    private string _page = "";
+    /// <summary>Where the last answer of which chat ended. Kept after every piece, so a break loses nothing.</summary>
+    private string _page = "", _pageOf = "";
+    private long _pageAt;
     private volatile int _looks;
     private volatile TaskCompletionSource _hurry = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _plain;
@@ -104,7 +103,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             var mine = (await GetAsync("channels?part=id,snippet&mine=true", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault();
             (_me, _myName) = (mine.Text("id"), mine.Get("snippet").Text("customUrl"));
         }
-        catch (ChatException) when (_loginEnded)
+        catch (ChatException) when (SignedIn is null)
         {
             // A key does not know who asks.
         }
@@ -117,16 +116,18 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         {
             (_chat, var title) = await LookAsync(stop).ConfigureAwait(false);
             if (_chat.Length > 0) return title;
-            to.Tell(Health.Waiting, $"Waiting for your YouTube stream to begin.{(_looks < EagerLooks ? "" : " To look right now, switch YouTube off and on.")}");
+            if (Searches && !budget.MaySearch) to.Tell(Health.Attention, "YouTube allows no more searches today. Paste the link of your stream here instead of the channel.");
+            else to.Tell(Health.Waiting, $"Waiting for your YouTube stream to begin.{(_looks < EagerLooks ? "" : " To look right now, switch YouTube off and on.")}");
             await PauseAsync(stop).ConfigureAwait(false);
         }
     }
 
-    /// <summary>A search is dear; looking at a known stream or at one's own costs next to nothing.</summary>
+    /// <summary>Only a name is known. A search is dear; looking at a known stream or at one's own costs next to nothing.</summary>
+    private bool Searches => _place.Video.Length == 0 && where.Length > 0;
+
     private async Task PauseAsync(CancellationToken stop)
     {
-        var searches = _place.Video.Length == 0 && where.Length > 0;
-        var minutes = _looks++ switch { < EagerLooks => searches ? 2 : 1, < EveningLooks => 5, _ => searches ? 20 : 5 };
+        var minutes = _looks++ switch { < EagerLooks => Searches ? 2 : 1, < EveningLooks => 5, _ => Searches ? 20 : 5 };
         await _hurry.Task.WaitAsync(TimeSpan.FromMinutes(minutes), time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (_hurry.Task.IsCompleted) _hurry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         stop.ThrowIfCancellationRequested();
@@ -166,9 +167,18 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         if (_channelId.Length == 0) _channelId = (await GetAsync($"channels?part=id&forHandle={Uri.EscapeDataString("@" + _place.Handle)}", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault().Text("id");
         if (_channelId.Length == 0) throw new ChatException($"There is no YouTube channel \"@{_place.Handle}\". Is the name right?");
         if (!budget.MaySearch) return "";
-        var found = await GetAsync($"search?part=id&channelId={_channelId}&eventType=live&type=video", 0, stop).ConfigureAwait(false);
-        budget.Searched();
-        return found.Items("items").FirstOrDefault().Get("id").Text("videoId");
+        try
+        {
+            var found = await GetAsync($"search?part=id&channelId={_channelId}&eventType=live&type=video", 0, stop).ConfigureAwait(false);
+            budget.Searched();
+            return found.Items("items").FirstOrDefault().Get("id").Text("videoId");
+        }
+        catch (NothingLeft)
+        {
+            // Searches are counted apart from the units: the chat itself can still be read.
+            budget.Searched(wasLast: true);
+            return "";
+        }
     }
 
     // ---- reading ----
@@ -177,7 +187,8 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     {
         title = ChatText.Plain(title, 40);
         to.Rooms(SignedIn is null ? [] : [new ChatRoom(_chat, "YouTube")]);
-        _page = "";
+        // After a long break the last few messages are enough. All the others would come as if they were new, and be read aloud.
+        if (_pageOf != _chat || time.GetElapsedTime(_pageAt).TotalMinutes > 10) (_page, _pageOf) = ("", _chat);
         var broken = 0;
         while (true)
         {
@@ -187,7 +198,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             budget.Spend(YouTubeBudget.PerOpening);
             try
             {
-                await OpenAsync(() => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{Pace(cycle)}{(_loginEnded ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
+                await OpenAsync(() => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{Pace(cycle)}{(login is { Ended: true } ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
                 (broken, _looks) = (0, 0);
             }
             catch (IOException) when (++broken < 8)
@@ -232,7 +243,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             }
             // The first answer without a page brings up to 75 messages from before.
             var over = Take(piece, earlier: _page.Length == 0);
-            if (piece.Text("nextPageToken") is { Length: > 0 } next) _page = next;
+            if (piece.Text("nextPageToken") is { Length: > 0 } next) (_page, _pageAt) = (next, time.GetTimestamp());
             if (over) throw new ChatOver("The YouTube stream has ended.");
         }
         if (!answer.Good) throw Fault(answer.Status, default);
@@ -311,7 +322,8 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
 
     // ---- calls ----
 
-    private Login? SignedIn => _loginEnded ? null : login;
+    /// <summary>Null when only the key is left, which can read but not write.</summary>
+    private Login? SignedIn => login is { Ended: false } ? login : null;
 
     private async Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop)
     {
@@ -324,7 +336,6 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             catch (ChatException) when (key.Length > 0 && where.Length > 0)
             {
                 // Reading goes on with the key: better than no chat tonight.
-                _loginEnded = true;
                 to.Rooms([]);
             }
         }
@@ -346,7 +357,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     private static Exception Fault(int status, JsonElement error)
     {
         var reason = Reason(error);
-        if (Says("quotaExceeded") || Says("dailyLimitExceeded") || (Says("RESOURCE_EXHAUSTED") && Says("quota"))) return new NothingLeft();
+        if (Says("quotaExceeded") || Says("dailyLimitExceeded") || (Says("RESOURCE_EXHAUSTED") && Says("per day"))) return new NothingLeft();
         if (Says("liveChatEnded") || Says("liveChatNotFound")) return new ChatOver("The YouTube stream has ended.");
         if (Says("liveStreamingNotEnabled")) return new ChatException("Live streaming is not switched on for your YouTube channel yet.");
         if (Says("liveChatDisabled")) return new ChatOver("The chat of this YouTube stream is switched off.");

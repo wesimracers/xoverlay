@@ -69,6 +69,15 @@ internal static class Line
         }
     }
 
+    /// <summary>An honest hole in the feed instead of a hidden one. Below five seconds it is not worth a word.</summary>
+    /// <param name="heardAt">The last sign of life from the service, 0 = this is the first time.</param>
+    public static void SayGap(this IChatSink to, ChatPlatform platform, long heardAt, TimeProvider time)
+    {
+        var gap = heardAt == 0 ? 0 : time.GetElapsedTime(heardAt).TotalSeconds;
+        if (gap < 5) return;
+        to.Add(new ChatMessage(platform, $"gap-{time.GetTimestamp()}", "") { Kind = ChatKind.System, Text = $"{(gap < 90 ? $"{gap:F0} seconds" : $"{gap / 60:F0} minutes")} of {platform} chat are missing here" });
+    }
+
     public static Task<ILiveSocket> OpenAsync(this IWeb web, string address, IReadOnlyList<WebHeader> headers, TimeProvider time, CancellationToken stop) =>
         WithinAsync(15, limit => web.ConnectAsync(address, headers, limit), time, stop);
 
