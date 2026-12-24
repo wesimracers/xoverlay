@@ -236,6 +236,7 @@ public sealed class OverlaysPage : Page
         }
         if (!touch.Held) _drag = null;
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
+        if (touch.Focused) ui.FocusRing(place, ui.Px(3));
         if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
         if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key) Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
         for (var i = 0; i < columns.Length; i++)
@@ -386,6 +387,7 @@ public sealed class OverlaysPage : Page
     /// <summary>The right control for every kind of option. What makes no sense in the file counts as the start value.</summary>
     private static bool DrawOption(Ui ui, OptionSpec option, ref string text)
     {
+        var known = text;
         switch (option)
         {
             case SwitchOption o:
@@ -399,9 +401,12 @@ public sealed class OverlaysPage : Page
                 text = number.ToString("0.###");
                 return true;
             case ChoiceOption o:
+                if (!o.Choices.Any(choice => choice.Value == known)) text = o.Default;
                 var few = o.Choices.Count <= 3 && o.Choices.All(choice => choice.Title.Length <= 12);
                 return few ? ui.Segments(o.Title, ref text, o.Choices, o.Help) : ui.Choice(o.Title, ref text, o.Choices, o.Help);
-            case ColorOption o: return ui.Color(o.Title, ref text, o.Help);
+            case ColorOption o:
+                if (!Rgba.TryParse(text, out _)) text = StartOf(o);
+                return ui.Color(o.Title, ref text, o.Help);
             case OrderOption o: return DrawOrder(ui, o, ref text);
             default: return false;
         }
@@ -442,8 +447,8 @@ public sealed class OverlaysPage : Page
             var name = layout.Name;
             if (ui.TextBox("Name", ref name, most: 24) && name.Trim() is { Length: > 0 } wish && !settings.Layouts.Exists(known => known.Name == wish))
             {
-                if (settings.FixedLayout == layout.Name) settings.FixedLayout = wish;
-                layout.Name = _layout = wish;
+                Rename(settings, layout, wish);
+                _layout = wish;
                 changed = true;
             }
         }
@@ -473,6 +478,15 @@ public sealed class OverlaysPage : Page
             changed = true;
         }
         if (changed) app.Save();
+    }
+
+    /// <summary>Wheel buttons name the layout they switch to, so they follow.</summary>
+    private static void Rename(AppSettings settings, LayoutSettings layout, string name)
+    {
+        foreach (var mapping in settings.Buttons.Profiles.SelectMany(profile => profile.Mappings).Concat(settings.Buttons.Always))
+            if (AppCommand.Parse(mapping.Action.Command) is { Kind: CommandKind.SwitchLayout } command && command.Argument == layout.Name) mapping.Action.Command = (command with { Argument = name }).ToString();
+        if (settings.FixedLayout == layout.Name) settings.FixedLayout = name;
+        layout.Name = name;
     }
 
     private static bool DrawSessions(Ui ui, List<SessionKind> chosen)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
@@ -263,6 +264,23 @@ public sealed class PagesTests
         Assert.DoesNotContain("rpm", layout.Overlays.Keys);
         stage.Click("Same as in the normal layout");
         Assert.Empty(layout.Overlays);
+    }
+
+    [Fact]
+    public void A_wheel_button_follows_when_its_layout_gets_another_name()
+    {
+        var app = App(app =>
+        {
+            app.Settings.Layouts.Add(new LayoutSettings { Name = "Layout 1" });
+            app.Settings.Buttons.Profiles[0].Mappings.Add(new() { Input = "Joy:rim:Button 3", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.SwitchLayout, "Layout 1").ToString() } });
+            app.Settings.FixedLayout = "Layout 1";
+        });
+        var stage = Open("Overlays", app).Click("Normal layout").Click("Layout 1");
+        var chosen = stage.Find("Layout 1")!.Value;
+        stage.Click(chosen.Right + 50, chosen.Y + 10); // The gear beside the list.
+        var name = stage.Find("Name")!.Value;
+        stage.Click(name.Right + 40, name.Y + (name.Height / 2)).Key(UiKey.A, ctrl: true).Type("Night race").Key(UiKey.Enter);
+        Assert.Equal(("Night race", "Night race", "switch-layout:Night race"), (app.Settings.Layouts[0].Name, app.Settings.FixedLayout, app.Settings.Buttons.Profiles[0].Mappings[0].Action.Command));
     }
 
     [Fact]
