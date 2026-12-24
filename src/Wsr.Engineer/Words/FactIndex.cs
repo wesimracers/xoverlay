@@ -69,20 +69,16 @@ internal sealed class FactIndex
             foreach (var car in Each(cars))
                 _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
         NameWorstTyre();
-        // A forecast of who would be ahead after a stop puts nobody there now.
-        var (isAhead, isBehind) = (Has("ahead."), Has("behind."));
-        HasRivals = isAhead || isBehind || !(Has("road_ahead.") || Has("road_behind."));
+        HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));
         if (Entries.Find(entry => entry.Fact.Path == "me.place") is { Fact.Value: >= 1 } place)
         {
-            if (place.Fact.Value > 1 && isAhead) Add("ahead.place", place.Fact.Value - 1, Subject.Ahead);
-            if (isBehind) Add("behind.place", place.Fact.Value + 1, Subject.Behind);
+            if (place.Fact.Value > 1 && Entries.Exists(entry => entry.Subject.HasFlag(Subject.Ahead))) Add("ahead.place", place.Fact.Value - 1, Subject.Ahead);
+            if (Entries.Exists(entry => entry.Subject.HasFlag(Subject.Behind))) Add("behind.place", place.Fact.Value + 1, Subject.Behind);
         }
 
         // Who is P4 has P3 ahead and P5 behind.
         void Add(string path, float value, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, value, "", place.Fact.Trust), car, Claim.None));
-
-        bool Has(string block) => sheet.Facts.Any(fact => fact.Path.StartsWith(block, StringComparison.Ordinal));
 
         string? Text(string path) => sheet.Facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
     }

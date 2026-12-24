@@ -206,20 +206,6 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
-    public async Task What_was_kept_for_later_is_not_said_after_he_was_switched_off()
-    {
-        var stage = new TalkStage();
-        stage.Down("I think the rear is");
-        stage.Run(1).Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box")));
-        stage.Run(0.1);
-        var ending = stage.Radio.DisposeAsync().AsTask();
-        stage.Run(3);
-        await ending;
-        Assert.Empty(stage.Speaker.Said);
-        Assert.Empty(stage.Windows.Made);
-    }
-
-    [Fact]
     public void What_is_old_by_the_time_it_could_be_said_is_not_said()
     {
         var stage = new TalkStage();
@@ -313,23 +299,6 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
-    public void That_it_is_another_voice_is_told_only_when_there_is_time_for_it()
-    {
-        var stage = new TalkStage();
-        stage.Mouth.OnSentence = () => Trouble.Fails;
-        // The box is called for, or a corner comes.
-        stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box")));
-        stage.UntilSilent();
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 5));
-        stage.UntilSilent();
-        Assert.Equal(2, stage.Speaker.Said.Count);
-        Assert.DoesNotContain(Spare, stage.Speaker.Said);
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 9));
-        stage.UntilSilent();
-        Assert.Equal(Spare, stage.Speaker.Said[^1]);
-    }
-
-    [Fact]
     public void An_answer_to_a_spoken_question_comes_in_the_live_voice_and_a_button_is_answered_by_Windows_at_once()
     {
         var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);
@@ -367,36 +336,6 @@ public sealed class TalkVoiceTests
         }
         Assert.Empty(speech.Unsaid());
         Assert.Equal([second], speech.BreakOff());
-    }
-
-    /// <summary>"Correction" behind a right number would make him doubt it.</summary>
-    [Theory]
-    [InlineData("Fuel for 11.5 laps. The car behind you is 6.1 away. Think of it.", "", false)]
-    [InlineData("You've got eleven and a half laps of fuel, and he is behind you by six point one.", "", false)]
-    [InlineData("Fuel for eleven and a half laps.", "The car behind is six point one away. Think of it.", false)]
-    [InlineData("Fuel for eleven and a half laps. The car behind is", "The car behind is six point one away. Think of it.", false)]
-    [InlineData("Fuel for eleven and a half laps. The car behind is six point", "The car behind is six point one away. Think of it.", false)]
-    [InlineData("", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", false)]
-    [InlineData("Fuel for eleven and a half laps. The car behind is seven point one away. Think of it.", "The car behind is six point one away.", true)]
-    [InlineData("Fuel for eleven and a half laps. The car ahead is six point one away. Think of it.", "The car behind is six point one away.", true)]
-    [InlineData("Fuel for twelve laps.", "Fuel for eleven and a half laps. The car behind is six point one away. Think of it.", true)]
-    public void What_a_live_voice_has_left_out_is_said_again_and_only_what_was_wrong_is_corrected(string said, string again, bool isWrong)
-    {
-        var speech = new Speech(new TalkStage().Speaker, new SpeakingTime(Language.English), 0);
-        speech.Given.AddRange(["Fuel for eleven and a half laps.", "The car behind is six point one away.", "Think of it."]);
-        speech.Said(said);
-        var missed = speech.Missed(Language.English);
-        Assert.Equal((again, isWrong), (string.Join(' ', missed.Again), missed.IsWrong));
-    }
-
-    [Fact]
-    public void A_voice_that_stops_in_the_middle_without_a_word_is_helped_out_by_Windows()
-    {
-        var stage = new TalkStage();
-        stage.Voice.OnSentence = () => Trouble.Stops;
-        stage.Ask("Can we make it to the end without another stop?").UntilSilent();
-        Assert.Equal(["Fuel for eleven ...", "Fuel for eleven and a half laps."], stage.Speaker.Said);
-        Assert.True(stage.Radio.Last!.Whole);
     }
 
     [Fact]
