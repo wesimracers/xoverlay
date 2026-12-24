@@ -13,6 +13,8 @@
     <NoWarn>$(NoWarn);CA1416;CA1806;CA5392;CA1401;CA1838</NoWarn>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <PublishAot>true</PublishAot>
+    <!-- A fifth smaller, and measured beside three games it costs the processor nothing. -->
+    <OptimizationPreference>Size</OptimizationPreference>
     <EventSourceSupport>false</EventSourceSupport>
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
