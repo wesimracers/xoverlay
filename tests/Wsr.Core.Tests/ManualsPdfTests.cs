@@ -216,8 +216,8 @@ public sealed class ManualsPdfTests
                 pdf.Pages(good).Stream(200, "", new byte[8 << 20]).Object(100, $"<< /Type /Page /Contents [{string.Join(' ', Enumerable.Repeat("200 0 R", 1000))}] >>");
                 break;
             case "form in itself":
-                pdf.Pages(good + string.Concat(Enumerable.Repeat("/X Do ", 50))).Object(2, "<< /Type /Pages /Resources 7 0 R /Kids [100 0 R] >>")
-                    .Object(7, "<< /Font << /F1 3 0 R >> /XObject << /X 8 0 R >> >>").Stream(8, "/Subtype /Form", string.Concat(Enumerable.Repeat("/X Do ", 1000)));
+                pdf.Pages(good + string.Concat(Enumerable.Repeat("/X Do ", 50))).Object(2, "<< /Type /Pages /Resources 7 0 R /Kids [100 0 R] >>").Object(7, "<< /Font << /F1 3 0 R >> /XObject << /X 8 0 R >> >>")
+                    .Stream(8, "/Subtype /Form", string.Concat(Enumerable.Repeat("/X Do ", 1000)));
                 break;
             case "pages in a circle": pdf.Pages(good).Object(2, "<< /Type /Pages /Resources << /Font << /F1 3 0 R >> >> /Kids [100 0 R 2 0 R 100 0 R 2 0 R] >>"); break;
             case "deep lists": pdf.Pages(good).Object(50, new string('[', 200_000)).Object(51, string.Concat(Enumerable.Repeat("<</A", 100_000))); break;
