@@ -1,3 +1,4 @@
+using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -150,6 +151,25 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         {
             Log.Error("copying a recording", error);
             done(false);
+        }
+    });
+
+    public void SavePicture(string name, Surface picture, Action<bool> done) => _worker.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(Reports);
+            Png.Save(Path.Combine(Reports, name + ".png"), picture);
+            done(true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("saving a picture", error);
+            done(false);
+        }
+        finally
+        {
+            picture.Dispose();
         }
     });
 
