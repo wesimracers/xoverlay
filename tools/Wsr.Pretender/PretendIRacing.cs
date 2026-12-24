@@ -19,8 +19,6 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     private readonly TextWriter _log;
     private readonly uint _message = RegisterWindowMessage(GameMessage.Name);
     private readonly byte* _shown;
-    /// <summary>The crew has done everything, and he is not on the track again.</summary>
-    private bool _isServed = true;
 
     public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log)
     {
@@ -37,7 +35,6 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     {
         lock (_game)
         {
-            Order(frame);
             _game.Take(frame);
             _game.Publish();
         }
@@ -53,16 +50,6 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
         Copy(entry, 4);
         Copy(40, 8);
         PulseEvent(_news.SafeWaitHandle.DangerousGetHandle());
-    }
-
-    /// <summary>A full tank for every stop. Like the real game it takes that off the list when the crew is done, and asks for it again on the track.</summary>
-    private void Order(Frame frame)
-    {
-        var player = frame.Player;
-        var isServed = player is { InPitStall: true, PitServiceActive: false } || (_isServed && frame.HasPlayer && frame.PlayerCar.OnPitRoad);
-        if (isServed) _game.PitServices = 0;
-        else if (_isServed) (_game.PitServices, _game.PitFuel) = ((uint)PitService.Fuel, MathF.Round(player.FuelLitres / player.FuelFraction));
-        _isServed = isServed;
     }
 
     public void Receive(uint message, uint command, int amount)
