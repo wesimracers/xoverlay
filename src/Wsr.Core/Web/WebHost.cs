@@ -11,13 +11,13 @@ namespace Wsr.Core.Web;
 
 /// <summary>
 /// Keeps open what the settings ask for and nothing else: one small web server for this PC, and one for the home network,
-/// which finds only the pit wall and the sign on the door there. So switching these on or off never disturbs OBS.
+/// which finds only the pit wall there. So switching the pit wall on or off never disturbs OBS.
 /// </summary>
 /// <param name="makePages">Called when the first page is wanted.</param>
 /// <param name="homeAddress">Our address in the home network, null = none. May take a moment.</param>
 public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISecretStore secrets) : IStreamPages, IDisposable
 {
-    private const string WallName = "pit-wall-code", DoorName = "door-code";
+    private const string CodeName = "pit-wall-code";
     /// <summary>Without letters that look alike.</summary>
     private const string CodeLetters = "23456789abcdefghjkmnpqrstuvwxyz";
     private const int CodeLength = 10;
@@ -30,7 +30,7 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
     private volatile AppSettings _wanted = new();
     private AppSettings? _applied;
     private volatile WebPages? _pages;
-    private volatile string _hereProblem = "", _homeProblem = "", _phoneAddress = "", _doorAddress = "", _wallCode = "", _doorCode = "";
+    private volatile string _hereProblem = "", _homeProblem = "", _phoneAddress = "", _code = "";
     private Timer? _lookAgain;
     private bool _ended;
 
@@ -42,17 +42,13 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
 
     public string Problem => _hereProblem.Length > 0 ? _hereProblem : _homeProblem;
 
-    /// <summary>OBS gets nothing at all. Otherwise a problem only concerns the phones.</summary>
+    /// <summary>OBS gets nothing at all. Otherwise a problem only concerns the pit wall.</summary>
     public bool ObsIsCutOff => _hereProblem.Length > 0;
 
     /// <summary>Pages open right now.</summary>
     public int Open => _pages?.Open ?? 0;
 
     public string PhoneAddress => _phoneAddress;
-
-    public string DoorAddress => _doorAddress;
-
-    public string DoorSays => _pages?.DoorSays ?? "";
 
     public bool? CoverNow => _pages?.CoverNow;
 
@@ -82,21 +78,13 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
     {
         lock (_turn)
         {
-            _wallCode = MakeCode(WallName);
+            MakeCode();
             Close(ref _home);
         }
         Arrange();
     });
 
-    public void NewDoorCode() => Task.Run(() =>
-    {
-        lock (_turn) _doorCode = MakeCode(DoorName);
-        Arrange();
-    });
-
-    private static bool IsWanted(StreamSettings stream) => stream.GarageCover || stream.Page.On || ForPhones(stream);
-
-    private static bool ForPhones(StreamSettings stream) => stream.Phone.On || stream.Door;
+    private static bool IsWanted(StreamSettings stream) => stream.GarageCover || stream.Page.On || stream.Phone.On;
 
     /// <summary>Opens and closes what is needed now. Comes back by itself while something is missing or may change.</summary>
     private void Arrange()
@@ -120,7 +108,7 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
                 _hereProblem = "The pages could not be started. The log says why.";
             }
             _lookAgain ??= new Timer(_ => Arrange());
-            _lookAgain.Change(Problem.Length > 0 ? TryAgainMs : ForPhones(wanted.Stream) ? LookAgainMs : Timeout.Infinite, Timeout.Infinite);
+            _lookAgain.Change(Problem.Length > 0 ? TryAgainMs : wanted.Stream.Phone.On ? LookAgainMs : Timeout.Infinite, Timeout.Infinite);
         }
     }
 
@@ -132,13 +120,11 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
         _applied = wanted;
         _hereProblem = KeepOpen(ref _here, ref _herePlace, stream.GarageCover || stream.Page.On ? "127.0.0.1" : "", stream.Port, pages.AnswerHere);
 
-        var address = ForPhones(stream) ? homeAddress()?.ToString() ?? "" : "";
-        if (stream.Phone.On && _wallCode.Length == 0) _wallCode = FindCode(WallName);
-        if (stream.Door && _doorCode.Length == 0) _doorCode = FindCode(DoorName);
-        _homeProblem = KeepOpen(ref _home, ref _homePlace, address, stream.Port, request => pages.AnswerHome(request, address, _wanted.Stream.Phone.On ? _wallCode : "", _wanted.Stream.Door ? _doorCode : ""));
-        if (ForPhones(stream) && address.Length == 0) _homeProblem = "This PC is in no home network at the moment. The pages for your phones start as soon as it is.";
-        var home = address.Length > 0 && _homeProblem.Length == 0 ? $"http://{address}:{stream.Port}" : "";
-        (_phoneAddress, _doorAddress) = (home.Length > 0 && stream.Phone.On ? $"{home}/wall/{_wallCode}" : "", home.Length > 0 && stream.Door ? $"{home}/door/{_doorCode}" : "");
+        var address = stream.Phone.On ? homeAddress()?.ToString() ?? "" : "";
+        if (stream.Phone.On && _code.Length == 0) FindCode();
+        _homeProblem = KeepOpen(ref _home, ref _homePlace, address, stream.Port, request => pages.AnswerHome(request, address, _code));
+        if (stream.Phone.On && address.Length == 0) _homeProblem = "This PC is in no home network at the moment. The pit wall starts as soon as it is.";
+        _phoneAddress = address.Length > 0 && _homeProblem.Length == 0 ? $"http://{address}:{stream.Port}/wall/{_code}" : "";
     }
 
     private void CloseAll()
@@ -149,7 +135,7 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
         Close(ref _home);
         _lookAgain?.Dispose();
         (_pages, _applied, _lookAgain) = (null, null, null);
-        _hereProblem = _homeProblem = _phoneAddress = _doorAddress = "";
+        _hereProblem = _homeProblem = _phoneAddress = "";
     }
 
     /// <summary>Makes sure that a server is open at this address, or none if it is empty. Returns what is wrong, in words for the user.</summary>
@@ -180,32 +166,31 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
     }
 
     /// <summary>The code of last time, so the phone finds its page again. Otherwise a new one.</summary>
-    private string FindCode(string name)
+    private void FindCode()
     {
         try
         {
-            if (secrets.Read(name) is { Length: > 0 } known) return known;
+            _code = secrets.Read(CodeName) ?? "";
         }
         catch (Exception error)
         {
-            Log.Error($"reading {name}", error);
+            Log.Error("reading the pit wall code", error);
         }
-        return MakeCode(name);
+        if (_code.Length == 0) MakeCode();
     }
 
-    private string MakeCode(string name)
+    private void MakeCode()
     {
-        var code = RandomNumberGenerator.GetString(CodeLetters, CodeLength);
+        _code = RandomNumberGenerator.GetString(CodeLetters, CodeLength);
         try
         {
-            secrets.Write(name, code);
+            secrets.Write(CodeName, _code);
         }
         catch (Exception error)
         {
             // It works until the app is closed. Then the phone has to scan again.
-            Log.Error($"keeping {name}", error);
+            Log.Error("keeping the pit wall code", error);
         }
-        return code;
     }
 
     public void Dispose()
