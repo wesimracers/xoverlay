@@ -53,6 +53,7 @@ internal sealed class Tape
 
     private Tape Closed()
     {
+        if (Times.Count == 0) throw new ArgumentException("There is no race in this recording.");
         _info = _info with { SessionId = 1, GameBuild = "2026.12.16.02" };
         var counts = _cars.Select(cars => cars.Count(car => !float.IsNaN(car.Place) && !car.Pits)).Order().ToList();
         OnTrack = counts[counts.Count / 2];
