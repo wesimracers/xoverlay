@@ -234,7 +234,7 @@ public sealed partial class Radio
                 line.Fed = Now;
                 break;
             case LiveSound sound when line.Speech is { } speech:
-                speech.Sound(sound.Pcm.Span, line.Voice.Traits.SampleRateOut);
+                Sound(speech, sound.Pcm.Span, line.Voice.Traits.SampleRateOut);
                 line.Fed = Now;
                 break;
             case LiveSilent when line.Speech is { } speech: HasSaid(line, speech); break;

@@ -1,4 +1,5 @@
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
@@ -67,6 +68,7 @@ public sealed partial class Radio
     {
         try
         {
+            var since = Now;
             var urgency = call.Line?.Urgency ?? Phrases.Find(call.Name).Urgency;
             // What the director says while a question is being worked on is the answer to it, or reads back what a brain has noted.
             var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
@@ -95,7 +97,7 @@ public sealed partial class Radio
             else prepared?.Stop.CancelSoon();
             Interrupt();
 
-            var speech = _onAir = new Speech(_speaker, _time, call) { Complete = true, Question = question?.Id, IsBeginning = true };
+            var speech = _onAir = new Speech(_speaker, _time, since, call) { Complete = true, Question = question?.Id, IsBeginning = true };
             speech.Sentences.Add(line.Text);
             speech.Facts.AddRange(line.Facts);
             speech.Begin();
@@ -187,7 +189,7 @@ public sealed partial class Radio
         else
         {
             speech.Words(text + " ");
-            speech.Sound(clip.Sound, clip.Rate);
+            Sound(speech, clip.Sound, clip.Rate);
             // Once is enough: he should know that it is still the same engineer. And again when his own voice has been back.
             if (!clip.Spare) _toldOfSpare = false;
             else if (!_setup.WindowsSpeaks && _clips.Fault is not null && !_toldOfSpare && speech.Complete && speech.Owed == 1)
@@ -213,10 +215,17 @@ public sealed partial class Radio
             {
                 _onAir = speech;
                 speech.Begin();
+                Sound(speech, [], 0);
                 Settle();
                 return;
             }
         }
+    }
+
+    private void Sound(Speech speech, ReadOnlySpan<byte> pcm, int rate)
+    {
+        speech.Sound(pcm, rate);
+        if (double.IsNaN(speech.Began) && speech is { Begun: true, HasSound: true }) speech.Began = Now;
     }
 
     /// <summary>"One moment" may come to its end, it is that short. But nobody waits for it when no voice has begun with it.</summary>
@@ -304,6 +313,8 @@ public sealed partial class Radio
         speech.Line?.Release(speech);
         speech.End();
         if (_onAir == speech) _onAir = null;
+        // Neither what he said nor about whom: this diary may be sent with a report.
+        if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {(double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s")}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
         _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
         {
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],
