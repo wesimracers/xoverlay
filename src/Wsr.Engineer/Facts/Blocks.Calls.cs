@@ -15,7 +15,8 @@ internal sealed partial class Blocks
     private static readonly ConcurrentDictionary<string, string[]> Needs = new();
 
     private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call =>
-        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!')).Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
+        [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!'))
+                .Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
             .Select(path => path[..path.IndexOf('.', StringComparison.Ordinal)]).Distinct()]);
 
     public void For(string call, in CallSubject subject)
@@ -80,6 +81,8 @@ internal sealed partial class Blocks
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
+        // "He is in the pits" holds for the whole visit.
+        if (call == "rival.pits" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box")) Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
     private void PenaltyFor(in CallSubject subject)
@@ -273,14 +276,21 @@ internal sealed partial class Blocks
 
     private void StopFor(string call)
     {
-        Stop();
-        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
-        // Whoever cannot do another lap after this one comes in, whatever the plan says.
-        var rest = 1 - Mine.LapFraction;
         var (fuel, energy) = (race.Fuel, race.Energy);
         var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        const float littleLater = 0.05f; // the laps to go may be up to a second old
-        if (!((isEnergy ? energy.LapsLeft : fuel.LapsLeft) < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
+        var left = isEnergy ? energy.LapsLeft : fuel.LapsLeft;
+        if (call == "box.empty")
+        {
+            // What it rests on, for "prove it".
+            Sheet.Block(isEnergy ? "energy" : "fuel");
+            Put("left", left, FactKind.Laps, 1);
+        }
+        Stop();
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        // Whoever cannot do another lap after this one comes in, whatever the plan says. The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
+        var rest = 1 - Mine.LapFraction;
+        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
         Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 

@@ -530,6 +530,15 @@ a en     I can't see a slide in the last lap. Tell me where you feel it.
 a pt     Não vejo uma escorregada na última volta. Diz-me onde a sentes.
 a es     No veo un deslizamiento en la última vuelta. Dime dónde lo notas.
 
+[D4] G2 | bill_3.lost_by_pace_s
+look compare_cars {"car_a":"me","car_b":"leader","laps":10}
+q en     Why am I so far behind the leader?
+q pt     Por que estou tão longe do líder?
+q es     ¿Por qué estoy tan lejos del líder?
+a en     Mostly pace. You've lost {bill_3.lost_by_pace_s} to him that way.
+a pt     Principalmente ritmo. Perdeste {bill_3.lost_by_pace_s} para ele assim.
+a es     Sobre todo por ritmo. Has perdido {bill_3.lost_by_pace_s} con él por eso.
+
 # ---- orders and the radio ----
 
 [M1] G2 |
