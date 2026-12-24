@@ -1,0 +1,306 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Setup.Cars;
+
+/// <summary>
+/// Puts a car together from several places that describe it: the general words, its kind, the car itself, the user's file. The
+/// later one wins, for every single value. Whatever makes no sense is told and skipped, and the value below it counts.
+/// This happens when somebody asks for the car: in one evening that is a handful out of a hundred.
+/// </summary>
+internal sealed class CarReader
+{
+    private const string Manuals = "https://s100.iracing.com/wp-content/uploads/";
+    private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
+        CarKeys = ["paths", "names", "class", "wheelbase", "kg", "abs", "tractionControl", "hybrid", "rideHeight", "wing", "settings", "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual"],
+        SettingKeys = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers];
+    private readonly JsonElement _ours;
+    /// <summary>By name of the car: all places that describe it, the most general first.</summary>
+    private readonly Dictionary<string, Layer[]> _places = [];
+    /// <summary>What the games call the cars, and which car that is.</summary>
+    private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Names of LMU, whose beginning is enough.</summary>
+    private readonly List<(string Letters, string Car)> _beginnings = [];
+    private readonly ConcurrentDictionary<string, CarFacts> _ready = new();
+
+    /// <summary>A place that describes something. Mistakes are only expected, and told, in the user's.</summary>
+    private readonly record struct Layer(JsonElement Json, bool IsOwn);
+
+    /// <param name="ours">Our data file: "order", "settings", "kinds", "cars". Both documents stay open.</param>
+    /// <param name="own">The user's file: cars by name, written like ours.</param>
+    public CarReader(JsonElement ours, JsonElement? own)
+    {
+        _ours = ours;
+        var corrections = own is { } file ? OwnByCar(file) : [];
+        foreach (var entry in ours.GetProperty("cars").EnumerateObject())
+            Add(entry.Name, corrections.Remove(entry.Name, out var correction) ? [.. Kinds(entry.Value), new Layer(entry.Value, false), correction] : [.. Kinds(entry.Value), new Layer(entry.Value, false)]);
+        foreach (var (name, added) in corrections)
+        {
+            var kinds = Kinds(added.Json).ToList();
+            if (kinds.Count == 0 && added.Json.TryGetProperty("kind", out _)) Tell($"{name}: \"kind\" must be one of {string.Join(", ", ours.GetProperty("kinds").EnumerateObject().Select(kind => kind.Name))}. Skipped.");
+            Add(name, [.. kinds, added]);
+        }
+    }
+
+    /// <summary>One plain sentence each. The user's mistakes are all known at the start, not in the middle of a race.</summary>
+    public List<string> Problems { get; } = [];
+
+    private void Tell(string problem)
+    {
+        if (!Problems.Contains(problem)) Problems.Add(problem);
+    }
+
+    public IEnumerable<CarFacts> All => _places.Keys.Select(Get);
+
+    public CarFacts? Find(string carPath)
+    {
+        if (_names.TryGetValue(Plain(carPath), out var exact)) return Get(exact);
+        // iRacing writes its names in small letters only, LMU never does.
+        if (!carPath.Any(char.IsAsciiLetterUpper)) return null;
+        var asked = Letters(carPath);
+        var (best, longest) = ("", 0);
+        foreach (var (letters, car) in _beginnings)
+            if (letters.Length > longest && asked.StartsWith(letters, StringComparison.Ordinal)) (best, longest) = (car, letters.Length);
+        return longest > 0 ? Get(best) : null;
+    }
+
+    private CarFacts Get(string car) => _ready.TryGetValue(car, out var facts) ? facts : _ready.GetOrAdd(car, Build(car, _places[car]));
+
+    private void Add(string car, Layer[] places)
+    {
+        _places[car] = places;
+        foreach (var name in NamesOf(car, places)) _names[Plain(name)] = car;
+        foreach (var name in List(car, places, "names")) _beginnings.Add((Letters(name), car));
+        if (places[^1].IsOwn) Get(car);
+    }
+
+    /// <summary>The user may leave them out when he already calls the car as the game does.</summary>
+    private IReadOnlyList<string> NamesOf(string car, Layer[] places)
+    {
+        IReadOnlyList<string> names = [.. List(car, places, "paths"), .. List(car, places, "names")];
+        return names.Count > 0 ? names : [car];
+    }
+
+    /// <summary>The user's entries by the name of our car, which he may also call as the game does. The others are cars we do not have.</summary>
+    private Dictionary<string, Layer> OwnByCar(JsonElement own)
+    {
+        var known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var car in _ours.GetProperty("cars").EnumerateObject())
+            foreach (var name in NamesOf(car.Name, [new Layer(car.Value, false)])) known[Plain(name)] = car.Name;
+        foreach (var car in _ours.GetProperty("cars").EnumerateObject()) known[car.Name] = car.Name;
+        var found = new Dictionary<string, Layer>();
+        foreach (var entry in own.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Object) Tell($"{entry.Name}: after the name of a car comes {{ ... }}. Skipped.");
+            else found[known.GetValueOrDefault(Plain(entry.Name), entry.Name)] = new Layer(entry.Value, true);
+        }
+        return found;
+    }
+
+    /// <summary>The kinds a car belongs to, the most general first.</summary>
+    private IEnumerable<Layer> Kinds(JsonElement car)
+    {
+        var chain = new Stack<Layer>();
+        for (var (json, key) = (car, "kind"); json.TryGetProperty(key, out var name) && name.ValueKind == JsonValueKind.String && _ours.GetProperty("kinds").TryGetProperty(name.GetString()!, out var kind); (json, key) = (kind, "like"))
+            chain.Push(new Layer(kind, false));
+        return chain;
+    }
+
+    private CarFacts Build(string key, Layer[] layers)
+    {
+        CheckKeys(key, layers, CarKeys);
+        var settings = Settings(key, layers);
+        var manual = Text(key, layers, "manual");
+        return new CarFacts
+        {
+            Paths = NamesOf(key, layers), Name = key.EndsWith(" (LMU)", StringComparison.Ordinal) ? key[..^6] : key, Class = Text(key, layers, "class"),
+            Wheelbase = Number(key, layers, "wheelbase", 500, 6000) / 1000, WeightKg = Number(key, layers, "kg", 50, 10000), Checked = IsChecked(layers, "wheelbase", "kg"),
+            Hybrid = Yes(key, layers, "hybrid"), HasAbs = Yes(key, layers, "abs"), HasTractionControl = Yes(key, layers, "tractionControl"),
+            RideHeight = RideHeight(key, layers), Wing = Wing(key, layers), Settings = settings,
+            TestOrder = [.. List(key, [new Layer(_ours, false), .. layers], "order").Where(id => Has(key, settings, id))],
+            ManualOrder = [.. List(key, layers, "manualOrder").Where(id => Has(key, settings, id))],
+            InCockpit = [.. List(key, layers, "cockpit").Where(id => Has(key, settings, id))],
+            ControlNames = Map(key, layers, "controls").Where(pair => IsControl(key, pair.Value)).ToDictionary(pair => pair.Key, pair => Enum.Parse<InCarControl>(pair.Value)),
+            Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
+            Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],
+            ManualUrl = manual.Length == 0 || manual.StartsWith("https://", StringComparison.Ordinal) ? manual : Manuals + manual,
+        };
+    }
+
+    /// <summary>Lists may name settings this car does not have. The user hears of names that no car has.</summary>
+    private bool Has(string car, List<SettingFacts> settings, string id)
+    {
+        var has = settings.Exists(setting => setting.Id == id);
+        if (!has && !_ours.GetProperty("settings").TryGetProperty(id, out _)) Tell($"{car}: there is no setting \"{id}\". Skipped.");
+        return has;
+    }
+
+    private bool IsControl(string car, string name)
+    {
+        var isKnown = Enum.TryParse<InCarControl>(name, out _);
+        if (!isKnown) Tell($"{car}: there is no control \"{name}\". Skipped.");
+        return isKnown;
+    }
+
+    // ---- one setting ----
+
+    private List<SettingFacts> Settings(string car, Layer[] layers)
+    {
+        var general = _ours.GetProperty("settings");
+        var found = new List<(string Id, List<Layer> Layers)>();
+        foreach (var layer in layers)
+        {
+            if (!layer.Json.TryGetProperty("settings", out var settings)) continue;
+            if (settings.ValueKind == JsonValueKind.Null) found.Clear();
+            else if (settings.ValueKind != JsonValueKind.Object) Tell($"{car}: after \"settings\" comes {{ ... }}. Skipped.");
+            else
+                foreach (var entry in settings.EnumerateObject())
+                    foreach (var id in Ids(entry.Name)) Take(id, entry.Value, layer.IsOwn);
+        }
+        return [.. found.Select(setting => Setting($"{car}, {setting.Id}", setting.Id, [.. setting.Layers]))];
+
+        void Take(string id, JsonElement value, bool isOwn)
+        {
+            var at = found.FindIndex(setting => setting.Id == id);
+            var isNew = !general.TryGetProperty(id, out var words);
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                if (at >= 0) found.RemoveAt(at);
+            }
+            else if (value.ValueKind != JsonValueKind.Object) Tell($"{car}, {id}: after the name of a setting comes {{ ... }}. Skipped.");
+            else if (isNew && !value.TryGetProperty("name", out _)) Tell($"{car}: there is no setting \"{id}\". For a new one add a \"name\". Skipped.");
+            else if (at >= 0) found[at].Layers.Add(new Layer(value, isOwn));
+            else found.Add((id, isNew ? [new Layer(value, isOwn)] : [new Layer(words, false), new Layer(value, isOwn)]));
+        }
+    }
+
+    /// <summary>"{}-bar abs" stands for "front-bar", "rear-bar" and "abs".</summary>
+    private static IEnumerable<string> Ids(string key) => key.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .SelectMany(id => id.StartsWith("{}", StringComparison.Ordinal) ? (string[])["front" + id[2..], "rear" + id[2..]] : [id]);
+
+    private SettingFacts Setting(string where, string id, Layer[] layers)
+    {
+        CheckKeys(where, layers, SettingKeys);
+        var (min, max) = (Number(where, layers, "min"), Number(where, layers, "max"));
+        if (min > max)
+        {
+            Tell($"{where}: the smallest number is larger than the largest. Both are skipped.");
+            (min, max) = (float.NaN, float.NaN);
+        }
+        var amount = Text(where, layers, "higher", "more", "less", "unknown") switch { "" or "more" => Direction.HigherIsMore, "less" => Direction.HigherIsLess, _ => Direction.Unknown };
+        var balance = Text(where, layers, "balance");
+        return new SettingFacts(id, Text(where, layers, "name"), amount, new BalanceEffect(Sign(0), Sign(1), Sign(2)), Number(where, layers, "step", 0.0001f), min, max, Number(where, layers, "off"),
+            Text(where, layers, "where"), Text(where, layers, "effect"))
+        {
+            Unit = Text(where, layers, "unit"), Choices = List(where, layers, "choices"), Note = Text(where, layers, "note"), Checked = IsChecked(layers, Numbers),
+        };
+
+        // The file says what MORE of it does. A dial that runs backwards turns that round, an unknown one says nothing.
+        Direction Sign(int phase) => (Direction)((balance.Length == 3 ? balance[phase] switch { '+' => 1, '-' => -1, _ => 0 } : 0) * (int)amount);
+    }
+
+    private RideHeightTarget? RideHeight(string car, Layer[] layers)
+    {
+        var target = Inside(car, layers, "rideHeight");
+        return target.Length == 0 ? null : new RideHeightTarget(Number(car, target, "front"), Number(car, target, "rear"), Text(car, target, "note")) { Checked = IsChecked(target, "front", "rear") };
+    }
+
+    private WingRule? Wing(string car, Layer[] layers)
+    {
+        var rule = Inside(car, layers, "wing");
+        if (rule.Length == 0) return null;
+        var (up, down) = (Pair("up"), Pair("down"));
+        return new WingRule(up.Front, up.Rear, down.Front, down.Rear, Number(car, rule, "most")) { Checked = IsChecked(rule, "up", "down") };
+
+        (float Front, float Rear) Pair(string key)
+        {
+            for (var i = rule.Length - 1; i >= 0; i--)
+            {
+                if (!rule[i].Json.TryGetProperty(key, out var pair)) continue;
+                if (pair.ValueKind == JsonValueKind.Array && pair.GetArrayLength() == 2 && pair[0].ValueKind == JsonValueKind.Number && pair[1].ValueKind == JsonValueKind.Number) return (pair[0].GetSingle(), pair[1].GetSingle());
+                Tell($"{car}, wing: \"{key}\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.");
+            }
+            return (float.NaN, float.NaN);
+        }
+    }
+
+    private Layer[] Inside(string where, Layer[] layers, string key)
+    {
+        var inside = new List<Layer>();
+        foreach (var layer in layers)
+        {
+            if (!layer.Json.TryGetProperty(key, out var part)) continue;
+            if (part.ValueKind == JsonValueKind.Null) inside.Clear();
+            else if (part.ValueKind == JsonValueKind.Object) inside.Add(new Layer(part, layer.IsOwn));
+            else Tell($"{where}: after \"{key}\" comes {{ ... }}. Skipped.");
+        }
+        return [.. inside];
+    }
+
+    // ---- one value: the last place that has a good one ----
+
+    private T Last<T>(string where, Layer[] layers, string key, T none, string must, Func<JsonElement, (bool Good, T Value)> read)
+    {
+        for (var i = layers.Length - 1; i >= 0; i--)
+        {
+            if (!layers[i].Json.TryGetProperty(key, out var json)) continue;
+            if (json.ValueKind == JsonValueKind.Null) return none;
+            if (read(json) is (true, var value)) return value;
+            Tell($"{where}: \"{key}\" must be {must}. Skipped.");
+        }
+        return none;
+    }
+
+    private string Text(string where, Layer[] layers, string key, params string[] allowed) =>
+        Last(where, layers, key, "", allowed.Length == 0 ? "a text in quotation marks" : string.Join(", ", allowed.Select(word => $"\"{word}\"")), json =>
+            json.ValueKind == JsonValueKind.String && json.GetString() is { } text && (allowed.Length == 0 || allowed.Contains(text)) ? (true, text) : (false, ""));
+
+    private float Number(string where, Layer[] layers, string key, float least = float.MinValue, float most = float.MaxValue) =>
+        Last(where, layers, key, float.NaN, least == float.MinValue ? "a number" : most == float.MaxValue ? "a number above 0" : $"a number from {least} to {most}", json =>
+            json.ValueKind == JsonValueKind.Number && json.TryGetSingle(out var number) && number >= least && number <= most ? (true, number) : (false, 0));
+
+    private bool Yes(string where, Layer[] layers, string key) =>
+        Last(where, layers, key, false, "true or false", json => (json.ValueKind is JsonValueKind.True or JsonValueKind.False, json.ValueKind == JsonValueKind.True));
+
+    private IReadOnlyList<string> List(string where, Layer[] layers, string key) =>
+        Last<IReadOnlyList<string>>(where, layers, key, [], "a list of texts: [\"one\", \"two\"]", json =>
+            json.ValueKind == JsonValueKind.Array && json.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String) ? (true, [.. json.EnumerateArray().Select(item => item.GetString()!)]) : (false, []));
+
+    /// <summary>Pairs of texts. A null takes one away that a kind has brought.</summary>
+    private Dictionary<string, string> Map(string where, Layer[] layers, string key)
+    {
+        var pairs = new Dictionary<string, string>();
+        foreach (var layer in Inside(where, layers, key))
+            foreach (var pair in layer.Json.EnumerateObject())
+            {
+                if (pair.Value.ValueKind == JsonValueKind.String) pairs[pair.Name] = pair.Value.GetString()!;
+                else pairs.Remove(pair.Name);
+            }
+        return pairs;
+    }
+
+    /// <summary>What the user wrote himself he has seen. Of ours the last place that gives one of the numbers has to say so.</summary>
+    private static bool IsChecked(Layer[] layers, params ReadOnlySpan<string> numbers)
+    {
+        for (var i = layers.Length - 1; i >= 0; i--)
+            foreach (var key in numbers)
+                if (layers[i].Json.TryGetProperty(key, out _)) return layers[i].IsOwn || (layers[i].Json.TryGetProperty("checked", out var said) && said.ValueKind == JsonValueKind.True);
+        return layers.Length > 0 && layers[^1].Json.TryGetProperty("checked", out var plain) && plain.ValueKind == JsonValueKind.True;
+    }
+
+    private void CheckKeys(string where, Layer[] layers, string[] known)
+    {
+        foreach (var layer in layers.Where(layer => layer.IsOwn))
+            foreach (var entry in layer.Json.EnumerateObject())
+                if (!known.Contains(entry.Name) && entry.Name is not ("kind" or "checked")) Tell($"{where}: \"{entry.Name}\" is not a word this file knows. Skipped.");
+    }
+
+    // ---- names ----
+
+    /// <summary>iRacing writes "mx5 mx52016" in one place and "mx5\mx52016" in another.</summary>
+    public static string Plain(string name) => name.Replace('\\', ' ').Trim();
+
+    /// <summary>"Ferrari_296_LMGT3" and "Ferrari 296 LMGT3 Evo" begin with the same letters.</summary>
+    public static string Letters(string name) => string.Concat(name.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
+}

@@ -1,0 +1,276 @@
+using Wsr.Core.Model;
+using Wsr.Core.Setup;
+using Wsr.Core.Setup.Cars;
+
+namespace Wsr.Core.Tests;
+
+public sealed class CarsTests : IDisposable
+{
+    private static readonly CarLibrary Ours = new();
+    private static readonly List<CarFacts> All = [.. Ours.All];
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-cars").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private static CarFacts Car(string path) => Ours.Find(path)!;
+
+    private static SettingFacts Setting(CarFacts car, string id) => car.Settings.Single(setting => setting.Id == id);
+
+    private CarLibrary WithOwn(string json)
+    {
+        var file = Path.Combine(_folder, "my-cars.json");
+        File.WriteAllText(file, json);
+        return new CarLibrary(file);
+    }
+
+    // ---- our own data ----
+
+    [Fact]
+    public void Our_own_facts_have_no_mistake_in_their_form()
+    {
+        Assert.Empty(Ours.Problems);
+        Assert.Equal(103, All.Count);
+        var paths = All.SelectMany(car => car.Paths).ToList();
+        Assert.Equal(paths.Count, paths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (var car in All)
+        {
+            Assert.All(car.Paths, path => Assert.Same(car, Ours.Find(path)));
+            Assert.False(string.IsNullOrEmpty(car.Class), car.Name);
+            Assert.True(float.IsNaN(car.Wheelbase) || car.Wheelbase is > 1.8f and < 3.8f, car.Name);
+            Assert.True(car.ManualUrl.Length == 0 || (car.ManualUrl.StartsWith("https://s100.iracing.com/", StringComparison.Ordinal) && car.ManualUrl.EndsWith(".pdf", StringComparison.Ordinal)), car.Name);
+            Assert.All(car.Dials.Values, id => Assert.Contains(car.Settings, setting => setting.Id == id));
+            Assert.All(car.Settings, setting => Assert.True(setting.Name.Length > 0 && setting.Effect.EndsWith('.') && setting.Phase.Length > 0, $"{car.Name}, {setting.Id}"));
+        }
+    }
+
+    [Theory]
+    [InlineData("GTP", 6), InlineData("LMP2", 2), InlineData("LMP3", 5), InlineData("GT3", 12), InlineData("GT4", 7), InlineData("Hypercar", 14), InlineData("LMGT3", 10)]
+    public void Every_class_of_an_endurance_race_is_covered(string name, int least) => Assert.True(All.Count(car => car.Class == name) >= least);
+
+    [Fact]
+    public void Nobody_hears_advice_about_tyre_pressures()
+    {
+        Assert.DoesNotContain(All.SelectMany(car => car.Settings), setting => setting.Id.Contains("tyre", StringComparison.Ordinal));
+        var texts = All.SelectMany(car => car.Notes.Concat(car.Settings.SelectMany(setting => (string[])[setting.Name, setting.Effect, setting.Note])));
+        Assert.DoesNotContain(texts, text => text.Contains("tyre pressure", StringComparison.OrdinalIgnoreCase) || text.Contains("psi", StringComparison.Ordinal) || text.Contains("kPa", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Where_the_direction_is_unknown_nothing_is_said_about_the_balance()
+    {
+        foreach (var setting in All.SelectMany(car => car.Settings).Where(setting => setting.Amount == Direction.Unknown)) Assert.Equal(default, setting.MoreOversteer);
+        // There is no manual for this car, so its anti-roll bars may count either way.
+        Assert.Equal(Direction.Unknown, Setting(Car("ferrari499p"), "rear-bar").Amount);
+    }
+
+    [Theory]
+    [InlineData("mercedesamgevogt3", "traction-control", Direction.HigherIsLess)]
+    [InlineData("ferrari296gt3", "traction-control", Direction.HigherIsMore)]
+    [InlineData("amvantageevogt3", "front-bar", Direction.HigherIsLess)]
+    [InlineData("amvantageevogt3", "rear-bar", Direction.HigherIsMore)]
+    [InlineData("chevyvettez06rgt3", "rear-bar", Direction.HigherIsLess)]
+    [InlineData("porsche992rgt3", "front-slow-bump", Direction.HigherIsLess)]
+    [InlineData("acuransxevo22gt3", "front-slow-bump", Direction.HigherIsMore)]
+    [InlineData("mclaren720sgt3", "front-bar", Direction.Unknown)]
+    [InlineData("acuraarx06gtp", "front-heave-perch", Direction.HigherIsLess)]
+    public void The_same_dial_counts_up_on_one_car_and_down_on_the_next(string car, string id, Direction higher) => Assert.Equal(higher, Setting(Car(car), id).Amount);
+
+    [Fact]
+    public void A_dial_that_counts_backwards_also_turns_round_what_it_does_to_the_balance()
+    {
+        // A stiffer front bar always means understeer. On the Aston the higher number is the softer bar.
+        Assert.Equal(Direction.HigherIsMore, Setting(Car("amvantageevogt3"), "front-bar").MoreOversteer.Middle);
+        Assert.Equal(Direction.HigherIsLess, Setting(Car("fordmustanggt3"), "front-bar").MoreOversteer.Middle);
+    }
+
+    [Fact]
+    public void A_differential_calms_a_GTP_car_on_the_throttle_and_stirs_up_a_GT3_car()
+    {
+        Assert.Equal(Direction.HigherIsLess, Setting(Car("bmwlmdh"), "diff-preload").MoreOversteer.Exit);
+        Assert.Equal(Direction.HigherIsMore, Setting(Car("bmwm4gt3"), "diff-preload").MoreOversteer.Exit);
+        // The manual says both on different pages.
+        Assert.Equal(Direction.Unknown, Setting(Car("dallarap217"), "diff-preload").MoreOversteer.Exit);
+    }
+
+    [Fact]
+    public void The_wing_is_tested_first_and_the_order_of_the_manual_stays_beside_it()
+    {
+        foreach (var car in All.Where(car => car.TestOrder.Contains("rear-wing"))) Assert.Equal("rear-wing", car.TestOrder[0]);
+        Assert.Equal("front-heave-spring", Car("cadillacvseriesrgtp").ManualOrder[0]);
+        Assert.Equal("front-torsion-turns", Car("dallarap217").ManualOrder[0]);
+        Assert.Empty(Car("ferrari296gt3").ManualOrder);
+    }
+
+    [Fact]
+    public void One_more_wing_on_the_LMP2_is_not_simply_the_opposite_of_one_less()
+    {
+        var rule = Car("dallarap217").Wing!;
+        Assert.Equal((-3, 3.5f, 2, -5), (rule.FrontPerStepUp, rule.RearPerStepUp, rule.FrontPerStepDown, rule.RearPerStepDown));
+        Assert.True(rule.Checked);
+        // The aerodynamics of this car were changed after its manual was written.
+        Assert.False(Car("ferrari296gt3").Wing!.Checked);
+    }
+
+    [Fact]
+    public void Misleading_names_in_the_cockpit_are_known()
+    {
+        Assert.Equal(InCarControl.BrakeBiasMigration, Car("cadillacvseriesrgtp").ControlNames["dcABS"]);
+        Assert.Equal(InCarControl.BrakeBiasTarget, Car("bmwlmdh").ControlNames["dcBrakeMisc"]);
+        Assert.False(Car("ferrari499p").ControlNames.ContainsKey("dcBrakeMisc"));
+        Assert.Empty(Car("bmwm4gt3").ControlNames);
+        // The first traction control is the slip on most GTP cars, but the gain on the Acura.
+        Assert.Equal("traction-control-slip", Car("porsche963gtp").Dials[InCarControl.TractionControl]);
+        Assert.Equal("traction-control-gain", Car("acuraarx06gtp").Dials[InCarControl.TractionControl]);
+        Assert.Equal("stability-control", Car("bmwm4gt4").Dials[InCarControl.TractionControl]);
+    }
+
+    [Fact]
+    public void Numbers_that_nobody_checked_say_so()
+    {
+        Assert.False(Setting(Car("bmwlmdh"), "rear-wing").Checked);
+        Assert.True(Setting(Car("chevyvettez06rgt3"), "front-bar").Checked);
+        Assert.Equal((0, 6), (Setting(Car("chevyvettez06rgt3"), "front-bar").Min, Setting(Car("chevyvettez06rgt3"), "front-bar").Max));
+        // The car was rebuilt in September 2025, its manual was not.
+        Assert.True(float.IsNaN(Setting(Car("bmwm4gt3"), "front-slow-bump").Max));
+    }
+
+    // ---- finding a car ----
+
+    [Fact]
+    public void An_iRacing_car_is_only_found_under_its_exact_name()
+    {
+        Assert.Equal("Mazda MX-5 Cup", Car("mx5 mx52016").Name);
+        Assert.Equal("Mazda MX-5 Cup", Car(@"mx5\mx52016").Name);
+        // Next year's car is not this year's car.
+        Assert.Null(Ours.Find("ferrari296gt3evo"));
+        Assert.Null(Ours.Find(""));
+    }
+
+    [Theory]
+    [InlineData("Ferrari 296 LMGT3 Evo", "Ferrari 296 LMGT3")]
+    [InlineData("Aston Martin Vantage AMR LMGT", "Aston Martin Vantage LMGT3")]
+    [InlineData("Aston Martin Vantage AMR", "Aston Martin Vantage GTE")]
+    [InlineData("Lamborghini Huracán LMGT3 Ev", "Lamborghini Huracan LMGT3 Evo2")]
+    [InlineData("Chevrolet Corvette Z06 LMGT3.", "Chevrolet Corvette Z06 LMGT3.R")]
+    [InlineData("Oreca_07", "Oreca 07")]
+    [InlineData("Peugeot 9X8 2024", "Peugeot 9X8 2024")]
+    [InlineData("Peugeot 9X8", "Peugeot 9X8")]
+    public void An_LMU_car_is_found_with_words_behind_its_name_and_cut_short(string name, string car) => Assert.Equal(car, Car(name).Name);
+
+    [Fact]
+    public void The_Ferrari_of_iRacing_and_the_Ferrari_of_LMU_are_two_cars()
+    {
+        Assert.Equal("GTP", Car("ferrari499p").Class);
+        Assert.Equal("Hypercar", Car("Ferrari 499P").Class);
+        Assert.Equal("Ferrari 499P", Car("Ferrari 499P").Name);
+    }
+
+    // ---- the user's own file ----
+
+    [Fact]
+    public void What_the_user_writes_wins_and_everything_else_stays()
+    {
+        var cars = WithOwn("""
+            {
+              // softer than the manual says
+              "Ferrari 296 GT3": { "wheelbase": 2661, "settings": { "{}-bar": { "min": 1, "max": 4, "higher": "less", "note": "Tried it." }, "gears": null }, "notes": ["Nervous when empty."], },
+              "porsche963gtp": { "class": "GTP car" },
+              "Ferrari 499P (LMU)": { "kg": 1060 },
+              "My new GT3": { "kind": "gt3", "paths": ["mynewgt3"], "settings": { "magic": { "name": "Magic button", "effect": "Does magic." } } }
+            }
+            """);
+        Assert.Empty(cars.Problems);
+        var ferrari = cars.Find("ferrari296gt3")!;
+        var bar = Setting(ferrari, "rear-bar");
+        Assert.Equal((2.661f, 4, Direction.HigherIsLess, "Tried it.", true), (ferrari.Wheelbase, bar.Max, bar.Amount, bar.Note, bar.Checked));
+        Assert.DoesNotContain(ferrari.Settings, setting => setting.Id == "gears");
+        Assert.Contains("Nervous when empty.", ferrari.Notes);
+        Assert.Equal(1350, ferrari.WeightKg);
+        Assert.Equal(12, Setting(ferrari, "abs").Max);
+        Assert.Equal("GTP car", cars.Find("porsche963gtp")!.Class);
+        Assert.Equal(1060, cars.Find("Ferrari 499P")!.WeightKg);
+        Assert.True(float.IsNaN(cars.Find("ferrari499p")!.WeightKg));
+        var added = cars.Find("mynewgt3")!;
+        Assert.Equal(("My new GT3", "GT3", true), (added.Name, added.Class, added.HasAbs));
+        Assert.Equal("Does magic.", Setting(added, "magic").Effect);
+    }
+
+    [Fact]
+    public void A_broken_entry_is_told_in_plain_words_and_our_fact_counts_again()
+    {
+        var cars = WithOwn("""
+            {
+              "Ferrari 296 GT3": {
+                "wheelbase": "long", "colour": "red", "abs": 1,
+                "settings": { "front-bar": { "higher": "stiffer", "step": -1 }, "abs": { "min": 30, "max": 3 }, "frontbar": { "step": 1 }, "rear-bar": 5 },
+                "wing": { "up": [1] }, "cockpit": ["brake-bias", "horn"], "controls": { "dcHorn": "Horn" }
+              },
+              "Porsche 963": 12,
+              "New car": { "kind": "gt5", "paths": "newcar" }
+            }
+            """);
+        Assert.Equal(
+        [
+            "Porsche 963: after the name of a car comes { ... }. Skipped.",
+            "Ferrari 296 GT3: \"colour\" is not a word this file knows. Skipped.",
+            "Ferrari 296 GT3: there is no setting \"frontbar\". For a new one add a \"name\". Skipped.",
+            "Ferrari 296 GT3, rear-bar: after the name of a setting comes { ... }. Skipped.",
+            "Ferrari 296 GT3, front-bar: \"higher\" must be \"more\", \"less\", \"unknown\". Skipped.",
+            "Ferrari 296 GT3, front-bar: \"step\" must be a number above 0. Skipped.",
+            "Ferrari 296 GT3, abs: the smallest number is larger than the largest. Both are skipped.",
+            "Ferrari 296 GT3: \"wheelbase\" must be a number from 500 to 6000. Skipped.",
+            "Ferrari 296 GT3: \"abs\" must be true or false. Skipped.",
+            "Ferrari 296 GT3, wing: \"up\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.",
+            "Ferrari 296 GT3: there is no setting \"horn\". Skipped.",
+            "Ferrari 296 GT3: there is no control \"Horn\". Skipped.",
+        ], cars.Problems.Take(12));
+        Assert.StartsWith("New car: \"kind\" must be one of gtp, lmp2, ", cars.Problems[^2], StringComparison.Ordinal);
+        Assert.Equal((14, "New car: \"paths\" must be a list of texts: [\"one\", \"two\"]. Skipped."), (cars.Problems.Count, cars.Problems[^1]));
+        var ferrari = cars.Find("ferrari296gt3")!;
+        Assert.Equal((2.66f, true, Direction.HigherIsMore, -1), (ferrari.Wheelbase, ferrari.HasAbs, Setting(ferrari, "front-bar").Amount, ferrari.Wing!.FrontPerStepUp));
+    }
+
+    [Theory]
+    [InlineData("{\n  \"Ferrari 296 GT3\": {\n    \"kg\": 1350\n    \"abs\": true\n  }\n}", "my-cars.json has a mistake near line 4, so nothing of it is used. Often a comma or a quotation mark is missing.")]
+    [InlineData("[]", "my-cars.json must begin with { and end with }, so nothing of it is used.")]
+    [InlineData("{ \"Ferrari 296 GT3\": { \"class\": \"\\ud800\" } }", "my-cars.json cannot be understood, so nothing of it is used.")]
+    public void A_file_that_cannot_be_read_costs_none_of_our_facts(string json, string problem)
+    {
+        var cars = WithOwn(json);
+        Assert.Equal([problem], cars.Problems);
+        Assert.Equal(2.66f, cars.Find("ferrari296gt3")!.Wheelbase);
+    }
+
+    [Fact]
+    public void The_example_for_the_user_is_correct_and_changes_nothing_until_he_uses_it()
+    {
+        var cars = new CarLibrary(Path.Combine(_folder, "my-cars.json"));
+        var file = cars.PrepareOwn();
+        cars.ReadOwn();
+        Assert.Empty(cars.Problems);
+        Assert.Equal(All.Count, cars.All.Count());
+        // Every example works when its strokes are removed.
+        var examples = File.ReadLines(file).Select(line => line.Trim() is ['/', '/', ' ', var first, ..] example && first is '"' or ' ' or '}' ? example[3..] : line);
+        cars = WithOwn(string.Join('\n', examples));
+        Assert.Empty(cars.Problems);
+        Assert.Equal(Direction.HigherIsLess, Setting(cars.Find("ferrari296gt3")!, "front-bar").Amount);
+        Assert.Equal(2.7f, cars.Find("mynewgt3")!.Wheelbase);
+        // What he has written is never overwritten.
+        Assert.Equal(file, cars.PrepareOwn());
+        Assert.Equal(All.Count + 1, new CarLibrary(file).All.Count());
+    }
+
+    [Fact]
+    public void A_correction_counts_without_starting_the_app_again()
+    {
+        var cars = WithOwn("{}");
+        var file = Path.Combine(_folder, "my-cars.json");
+        File.WriteAllText(file, """{ "ferrari296gt3": { "kg": 1400 } }""");
+        Assert.Equal(1350, cars.Find("ferrari296gt3")!.WeightKg);
+        cars.ReadOwn();
+        Assert.Equal(1400, cars.Find("ferrari296gt3")!.WeightKg);
+        File.Delete(file);
+        cars.ReadOwn();
+        Assert.Equal(1350, cars.Find("ferrari296gt3")!.WeightKg);
+    }
+}

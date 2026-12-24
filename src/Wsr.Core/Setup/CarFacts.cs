@@ -3,21 +3,46 @@ namespace Wsr.Core.Setup;
 /// <summary>What a higher number of a setting does. Unknown means: never state a direction, let the driver's test decide.</summary>
 public enum Direction : sbyte { Unknown = 0, HigherIsMore = 1, HigherIsLess = -1 }
 
-/// <summary>Average ride height on track in millimetres at which the car works best.</summary>
-public sealed record RideHeightTarget(float Front, float Rear, string Note);
+/// <summary>Average ride height on track in millimetres at which the car works best. NaN = the note says it in words.</summary>
+public sealed record RideHeightTarget(float Front, float Rear, string Note)
+{
+    /// <inheritdoc cref="SettingFacts.Checked"/>
+    public bool Checked { get; init; }
+}
 
-/// <summary>What must change together with one step of rear wing to keep the balance: one of the two. Up and down differ on some cars (LMP2: front -3.0 mm for +1, but +2.0 mm for -1).</summary>
-public sealed record WingRule(float FrontPerStepUp, float RearPerStepUp, float FrontPerStepDown, float RearPerStepDown, float MostDownforceWing);
+/// <summary>
+/// What must change together with the rear wing to keep the balance: one of the two, in millimetres for a change of 1 in the
+/// number of the wing, whatever its smallest step is. Up and down differ on some cars (LMP2: front -3.0 mm for +1, but +2.0 mm for -1).
+/// </summary>
+public sealed record WingRule(float FrontPerStepUp, float RearPerStepUp, float FrontPerStepDown, float RearPerStepDown, float MostDownforceWing)
+{
+    /// <inheritdoc cref="SettingFacts.Checked"/>
+    public bool Checked { get; init; }
+}
 
 /// <summary>Direction of the balance when the number goes up, by phase: a differential can do the opposite on entry and exit.</summary>
 public readonly record struct BalanceEffect(Direction Entry, Direction Middle, Direction Exit);
 
-/// <summary>One adjustable thing on one car.</summary>
+/// <summary>One adjustable thing on one car. All numbers are those the game shows.</summary>
 /// <param name="Id">Our own stable name: "rear-wing", "front-bar", "traction-control".</param>
+/// <param name="Amount">More of what the name says: more wing, a stiffer bar, more help, more camber, a raised corner for perches and pushrods.</param>
 /// <param name="MoreOversteer">HigherIsMore = more oversteer in that phase.</param>
 /// <param name="Step">Smallest step, NaN when unknown.</param>
 /// <param name="Off">The number that switches it off, NaN when it cannot be switched off.</param>
-public sealed record SettingFacts(string Id, string Name, Direction Amount, BalanceEffect MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect);
+public sealed record SettingFacts(string Id, string Name, Direction Amount, BalanceEffect MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect)
+{
+    /// <summary>"mm", "N/mm", "degrees", "clicks"; empty for plain numbers.</summary>
+    public string Unit { get; init; } = "";
+    /// <summary>Everything there is to choose from, in the order of the garage, where it has no even steps: "Soft", "Medium", "Stiff". Empty when unknown.</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
+    /// <summary>What is special about it on this car, empty when nothing is.</summary>
+    public string Note { get; init; } = "";
+    /// <summary>
+    /// The numbers were read on the page of the manual or in the game, not only taken over from somewhere, and no later
+    /// update is known to have changed them. False = say "probably". Directions need no such mark: a doubtful one is Unknown.
+    /// </summary>
+    public bool Checked { get; init; }
+}
 
 /// <summary>
 /// Facts about one car, in our own words, from the official manuals. Never the manual's text. Order of trust when they
@@ -29,7 +54,9 @@ public sealed record CarFacts
     public IReadOnlyList<string> Paths { get; init; } = [];
     public string Name { get; init; } = "";
     public string Class { get; init; } = "";
+    /// <summary>Metres.</summary>
     public float Wheelbase { get; init; } = float.NaN;
+    /// <summary>Dry, as the manual says. The balance of performance moves it every season: work with the corner weights.</summary>
     public float WeightKg { get; init; } = float.NaN;
     public bool Hybrid { get; init; }
     public bool HasAbs { get; init; }
@@ -39,19 +66,24 @@ public sealed record CarFacts
     public IReadOnlyList<SettingFacts> Settings { get; init; } = [];
     /// <summary>Setting ids in the order worth testing on this car.</summary>
     public IReadOnlyList<string> TestOrder { get; init; } = [];
+    /// <summary>The order the car's own manual recommends, where it is another one (GTP and LMP2: ride height before wing).</summary>
+    public IReadOnlyList<string> ManualOrder { get; init; } = [];
     /// <summary>The game's own variable and what it really is on this car, only where its name misleads: "dcABS" is brake migration on the Cadillac GTP.</summary>
     public IReadOnlyDictionary<string, Model.InCarControl> ControlNames { get; init; } = new Dictionary<string, Model.InCarControl>();
+    /// <summary>Which setting a cockpit control turns, only where it is not the one of the same name: the first traction control is the slip on most GTP cars and the gain on the LMP2.</summary>
+    public IReadOnlyDictionary<Model.InCarControl, string> Dials { get; init; } = new Dictionary<Model.InCarControl, string>();
     /// <summary>Setting ids the driver can change while driving.</summary>
     public IReadOnlyList<string> InCockpit { get; init; } = [];
     /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
+    /// <summary>Empty when the car has no official manual: then the engineer must say so.</summary>
     public string ManualUrl { get; init; } = "";
-    /// <summary>The numbers were checked by a person, not only read by a script.</summary>
+    /// <summary>For wheelbase and weight, see <see cref="SettingFacts.Checked"/>.</summary>
     public bool Checked { get; init; }
 }
 
 public interface ICarLibrary
 {
-    /// <summary>Null when there is no manual for the car: then the engineer must say so.</summary>
+    /// <summary>Null when nothing at all is known about the car. Any thread.</summary>
     CarFacts? Find(string carPath);
 }
