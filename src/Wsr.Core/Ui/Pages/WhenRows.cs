@@ -35,12 +35,12 @@ internal static class WhenRows
         return true;
     }
 
-    /// <summary>"in Le Mans Ultimate, in practice and in the race, but only in the Porsche 963".</summary>
+    /// <summary>"in Le Mans Ultimate, in practice and in the race, but only with Porsche 963".</summary>
     public static string InWords(UseWhen when, Func<string, string> nameOf)
     {
         var game = when.Game switch { Sim.IRacing => "in iRacing", Sim.LeMansUltimate => "in Le Mans Ultimate", Sim.RFactor2 => "in rFactor 2", _ => "in every game" };
         var sessions = when.Sessions.Count == 0 ? "" : $", {Format.List([.. Sessions.Where(known => when.Sessions.Contains(known.Kind)).Select(known => known.InWords)])}";
-        var cars = when.Cars.Count switch { 0 => "", <= 2 => $", but only in the {string.Join(" or the ", when.Cars.Select(nameOf))}", var many => $", but only in {many} cars" };
+        var cars = when.Cars.Count switch { 0 => "", <= 2 => $", but only with {string.Join(" or ", when.Cars.Select(nameOf))}", var many => $", but only with {many} cars" };
         return game + sessions + cars;
     }
 }

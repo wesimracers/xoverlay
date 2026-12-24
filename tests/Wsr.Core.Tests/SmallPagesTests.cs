@@ -82,7 +82,7 @@ public sealed class SmallPagesTests : IDisposable
     [Fact]
     public void A_layout_and_a_button_profile_come_by_themselves_in_the_same_way()
     {
-        const string words = "in iRacing, in practice and in the race, but only in the Acura ARX-06";
+        const string words = "in iRacing, in practice and in the race, but only with Acura ARX-06";
         var stage = Open("Overlays", app =>
         {
             var when = new UseWhen { Game = Sim.IRacing, Sessions = [SessionKind.Race, SessionKind.Practice], Cars = ["acuraarx06gtp"] };
@@ -97,7 +97,7 @@ public sealed class SmallPagesTests : IDisposable
 
         stage.Open("Buttons");
         Assert.True(stage.Shows($"Switches on by itself {words}."), stage.Read());
-        stage.Click("Settings of this profile").Click("Acura ARX-06 GTP");
+        stage.Click("Settings of this profile").Click("Acura ARX-06");
         Assert.Empty(stage.App.Settings.Buttons.Profiles[0].When.Cars);
     }
 
