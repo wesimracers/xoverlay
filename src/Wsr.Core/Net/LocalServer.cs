@@ -72,8 +72,8 @@ public sealed class LocalServer : IDisposable
             {
                 client.NoDelay = true;
                 var stream = client.GetStream();
-                using var patience = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-                patience.CancelAfter(TimeSpan.FromSeconds(10));
+                // Not ended with the server: the last page of a sign-in is still on its way when the sign-in is over.
+                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 if (await ReadAsync(stream, ((IPEndPoint)client.Client.RemoteEndPoint!).Address, patience.Token).ConfigureAwait(false) is not { } request) return;
                 var answer = request.Method == "GET" ? _answer(request) : LocalAnswer.Text("Only GET", "text/plain", 405);
                 await stream.WriteAsync(Head(answer), patience.Token).ConfigureAwait(false);

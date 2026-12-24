@@ -50,7 +50,7 @@ public sealed class OpenAiBrainTests
         var done = Assert.IsType<BrainDone>(events[^1]);
         Assert.Equal((StopReason.Finished, "Fuel is fine."), (done.Reason, done.Turn.Text));
         // 5,500 in: 3,000 of it cached, 1,500 newly cached, so 1,000 are left at the full price.
-        Assert.Equal(new AiUsage("openai", "gpt-6-luna", 1000, 3000, 1500, 200, CostUsd: 0.0004175m), Assert.Single(_spending.All));
+        Assert.Equal(new AiUsage("openai", "gpt-6-luna", 1000, 3000, 1500, 200), Assert.Single(_spending.All));
 
         var body = Sent(0);
         Assert.Equal("Bearer sk-test", _web.Calls.Single().Headers.Single(header => header.Name == "Authorization").Value);
@@ -99,6 +99,23 @@ public sealed class OpenAiBrainTests
         Assert.Contains("\"function_call\"", input);
     }
 
+    /// <summary>They are locked for the account that made them. A new key, or the plan instead of the key, and OpenAI refuses every later question of the conversation.</summary>
+    [Theory]
+    [InlineData("invalid_encrypted_content", "input[2].encrypted_content")]
+    [InlineData("unknown_parameter", "input[3].namespace")]
+    public async Task Hidden_thoughts_of_another_account_do_not_end_the_conversation(string code, string param)
+    {
+        var turn = new BrainTurn("talk-1", "gpt-6-luna", "Checking.", [new ToolCall("call_1", "get_car", "{}")], JsonElement.Parse("""[{"type":"reasoning","encrypted_content":"secret"},{"type":"function_call","call_id":"call_1","name":"get_car","namespace":"race","arguments":"{}"}]"""));
+        var asked = Ask("And now?", before: [turn, new ToolAnswered("call_1", "get_car", "{}", false)]);
+        _web.On(Answers, 400, $$$"""{"error":{"message":"x","type":"invalid_request_error","code":"{{{code}}}","param":"{{{param}}}"}}""");
+        _web.On(Answers, 200, Entries(Words("Yes."), Message, Done)).On(Answers, 200, Entries(Words("Yes."), Message, Done));
+        var brain = Brain();
+        Assert.Equal("Yes.", (await All(brain.RunAsync(asked, default))).OfType<BrainText>().Single().Delta);
+        await All(brain.RunAsync(asked, default));
+        Assert.Equal([true, false, false], _web.Calls.Select(call => FakeWeb.BodyOf(call).Contains("secret")));
+        Assert.Contains("Checking.", FakeWeb.BodyOf(_web.Calls.Last()));
+    }
+
     [Fact]
     public async Task Data_from_the_game_is_never_given_as_an_instruction()
     {
@@ -127,6 +144,16 @@ public sealed class OpenAiBrainTests
         Assert.DoesNotContain("sk-", error.Message);
         Assert.Single(_web.Calls);
         Assert.Empty(_spending.All);
+    }
+
+    /// <summary>The code goes to the log and to the settings page. Somewhere between here and OpenAI, somebody may put a whole sentence there.</summary>
+    [Theory]
+    [InlineData("""{"error":"Incorrect API key provided: sk-proj-abcdef"}""")]
+    [InlineData("""{"error":{"code":"you asked: how is my fuel","type":"x y","message":"sk-proj-abcdef"}}""")]
+    public async Task A_sentence_of_the_service_never_becomes_a_code(string answer)
+    {
+        _web.On(Answers, 400, answer);
+        Assert.Equal((AiErrorKind.BadRequest, "http_400"), await Fails(Brain().RunAsync(Ask("Fuel?"), default)) is var error ? (error.Kind, error.Code) : default);
     }
 
     [Fact]
@@ -178,11 +205,11 @@ public sealed class OpenAiBrainTests
         Assert.Equal(2, _web.Calls.Count);
         // Both answers had begun, so both are paid for.
         Assert.Equal(2, _spending.All.Count);
-        Assert.All(_spending.All, used => Assert.True(used.FreshTokens > 50 && used.CostUsd > 0));
+        Assert.All(_spending.All, used => Assert.True(used.FreshTokens > 50));
     }
 
     [Fact]
-    public async Task An_interrupted_answer_is_counted_too()
+    public async Task An_interrupted_answer_is_counted_too_but_not_a_question_that_was_never_sent()
     {
         var body = new SlowBody().Add(Words("You have "), Words("eleven laps "));
         _web.On(Answers, _ => new WebAnswer(200, [], body));
@@ -193,6 +220,9 @@ public sealed class OpenAiBrainTests
                 if (happened is BrainText { Delta: "eleven laps " }) await stop.CancelAsync();
         });
         Assert.True(Assert.Single(_spending.All).OutputTokens > 0);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => All(Brain().RunAsync(Ask("Fuel?"), stop.Token)));
+        Assert.Single(_spending.All);
+        Assert.Single(_web.Calls);
     }
 
     [Fact]
@@ -211,10 +241,12 @@ public sealed class OpenAiBrainTests
     {
         const string aside = """{"type":"response.output_item.added","output_index":0,"item":{"id":"msg_0","type":"message","role":"assistant","phase":"commentary","content":[]}}""";
         _web.On(Answers, 200, Entries("not json", "[]", """{"type":17}""", """{"type":"response.new_thing","x":{}}""", """{"type":"response.output_item.done","output_index":9}""", """{"type":"response.output_text.delta","delta":"\ud800"}""",
-            aside, Words("Let me check that."), Words("Box now.", 1), """{"type":"response.completed"}"""));
+            aside, Words("Let me check that."), Words("Box now.", 1), """{"type":"response.output_item.done","item":{"type":"function_call","call_id":"c","name":"get_car","arguments":"{\"car\":"}}""", """{"type":"response.completed"}"""));
         var events = await All(Brain().RunAsync(Ask("Box?"), default));
         Assert.Equal(["Box now."], events.OfType<BrainText>().Select(text => text.Delta));
-        Assert.Equal("Box now.", events.OfType<BrainDone>().Single().Turn.Text);
+        var turn = events.OfType<BrainDone>().Single().Turn;
+        // Whoever looks it up gets JSON, whatever the model wrote.
+        Assert.Equal(("Box now.", "{}"), (turn.Text, turn.Calls.Single().ArgumentsJson));
     }
 
     [Fact]
@@ -229,8 +261,6 @@ public sealed class OpenAiBrainTests
         Assert.Equal(["none", "low", "low", "low"], Enumerable.Range(0, 4).Select(call => Sent(call).GetProperty("reasoning").GetProperty("effort").GetString()));
         // Thinking needs room of its own.
         Assert.Equal((300, 2300), (Sent(0).GetProperty("max_output_tokens").GetInt32(), Sent(1).GetProperty("max_output_tokens").GetInt32()));
-        // Its price is unknown, and that is said.
-        Assert.Null(_spending.All.First().CostUsd);
     }
 
     [Fact]
@@ -253,7 +283,7 @@ public sealed class OpenAiBrainTests
         string[] forbidden = ["max_output_tokens", "prompt_cache_key", "prompt_cache_options", "previous_response_id", "service_tier", "metadata", "temperature", "truncation", "safety_identifier"];
         Assert.All(forbidden, field => Assert.False(body.TryGetProperty(field, out _), field));
         Assert.Equal(("namespace", "get_car"), (body.GetProperty("tools")[0].GetProperty("type").GetString(), body.GetProperty("tools")[0].GetProperty("tools")[0].GetProperty("name").GetString()));
-        Assert.Equal(("openai-plan", 0m), (_spending.All.Single().Provider, _spending.All.Single().CostUsd));
+        Assert.Equal("openai-plan", _spending.All.Single().Provider);
         await brain.WarmUpAsync(Ask(""), default);
         Assert.Single(_web.Calls);
     }

@@ -15,7 +15,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
     /// <summary>A key with a line break or a letter from another script would only fail later, and confusingly.</summary>
     public async ValueTask<string> KeyAsync(CancellationToken stop)
     {
-        var key = (await keys.GetAsync(Provider, stop).ConfigureAwait(false)).Trim();
+        var key = (await keys.GetAsync(Provider, stop)).Trim();
         return key.Length > 0 && !key.AsSpan().ContainsAnyExceptInRange('!', '~') ? key : throw Failed(plan ? OpenAiErrors.SignInAgain : OpenAiErrors.NoKey);
     }
 
@@ -26,11 +26,11 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
     {
         for (var renewed = false; ; renewed = true)
         {
-            var key = await KeyAsync(stop).ConfigureAwait(false);
+            var key = await KeyAsync(stop);
             WebAnswer answer;
             try
             {
-                answer = await web.SendAsync(call with { Headers = [.. call.Headers, With(key)] }, stop).ConfigureAwait(false);
+                answer = await web.SendAsync(call with { Headers = [.. call.Headers, With(key)] }, stop);
             }
             catch (WebFault fault)
             {
@@ -48,7 +48,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
                 ReadOnlyMemory<byte> body = default;
                 try
                 {
-                    body = await answer.ReadAllAsync(stop, most: 1 << 16).ConfigureAwait(false);
+                    body = await answer.ReadAllAsync(stop, most: 1 << 16);
                 }
                 catch (WebFault)
                 {
@@ -69,7 +69,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
         if (!error.Retryable || tries >= MostTries) return false;
         var wait = error.RetryAfter ?? TimeSpan.FromSeconds((error.Kind == AiErrorKind.Network ? 0.2 : 0.7) * tries * (1 + (Random.Shared.NextDouble() * 0.3)));
         if (wait > LongestWait) return false;
-        await Task.Delay(wait, clock, stop).ConfigureAwait(false);
+        await Task.Delay(wait, clock, stop);
         return true;
     }
 

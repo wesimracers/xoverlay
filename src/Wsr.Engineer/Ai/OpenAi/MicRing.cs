@@ -2,12 +2,13 @@ namespace Wsr.Engineer.Ai.OpenAi;
 
 /// <summary>
 /// The last twenty seconds of the microphone. The audio thread writes and never waits; the conversation reads where it
-/// likes, so what was said while the connection was being built, or was lost with one, can be sent again.
+/// likes, so what was said while the connection was being built, or was lost with one, can be sent again. Takes no memory
+/// before somebody talks.
 /// </summary>
 internal sealed class MicRing
 {
     private const int Size = 1 << 20;
-    private readonly byte[] _sound = new byte[Size];
+    private byte[] _sound = [];
     private long _head;
 
     /// <summary>All bytes ever written. A place in the sound stays the same place for ever.</summary>
@@ -15,6 +16,7 @@ internal sealed class MicRing
 
     public void Write(ReadOnlySpan<byte> sound)
     {
+        if (_sound.Length == 0) _sound = new byte[Size];
         sound = sound[..(sound.Length & ~1)];
         if (sound.Length > Size) sound = sound[^Size..];
         var at = (int)(_head % Size);

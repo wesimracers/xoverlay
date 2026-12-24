@@ -26,23 +26,24 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
     {
         for (var tries = 1; ; tries++)
         {
+            stop.ThrowIfCancellationRequested();
             WebAnswer? answer = null;
             try
             {
                 var call = new WebCall("POST", "https://api.openai.com/v1/audio/transcriptions") { Body = form, ContentType = contentType, Patience = TimeSpan.FromSeconds(15) };
-                answer = await _calls.SendAsync(call, stop).ConfigureAwait(false);
-                using var text = JsonDocument.Parse(await answer.ReadAllAsync(stop).ConfigureAwait(false));
+                answer = await _calls.SendAsync(call, stop);
+                using var text = JsonDocument.Parse(await answer.ReadAllAsync(stop));
                 return text.RootElement.Text("text").Trim();
             }
             catch (Exception error) when (error is AiException or WebFault or JsonException)
             {
                 var fault = error is AiException known ? known.Error : OpenAiErrors.CutOff;
-                if (!await _calls.WaitAsync(fault, tries, stop).ConfigureAwait(false)) throw new AiException(fault);
+                if (!await _calls.WaitAsync(fault, tries, stop)) throw new AiException(fault);
             }
             finally
             {
                 answer?.Dispose();
-                if (answer is not null || stop.IsCancellationRequested) spending.Add(OpenAiModels.Priced(new AiUsage(Provider, model, Seconds: seconds)));
+                if (answer is not null || stop.IsCancellationRequested) spending.Add(new AiUsage(Provider, model, Seconds: seconds));
             }
         }
     }

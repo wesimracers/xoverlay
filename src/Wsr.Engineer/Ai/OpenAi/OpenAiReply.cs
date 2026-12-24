@@ -51,7 +51,7 @@ internal sealed class OpenAiReply
             case "response.output_item.done" when entry.Inner("item").ValueKind == JsonValueKind.Object:
                 var item = entry.Inner("item").Clone();
                 _items.Add(item);
-                if (item.Text("type") == "function_call") _calls.Add(new ToolCall(item.Text("call_id"), item.Text("name"), item.Text("arguments")));
+                if (item.Text("type") == "function_call") _calls.Add(new ToolCall(item.Text("call_id"), item.Text("name"), Json.ObjectOrEmpty(item.Text("arguments"))));
                 break;
             case "response.refusal.delta":
                 _refused = true;

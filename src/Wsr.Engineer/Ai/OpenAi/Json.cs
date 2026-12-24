@@ -24,5 +24,19 @@ internal static class Json
         }
     }
 
+    /// <summary>What a model wrote for a look-up. Always an object, so that nobody else has to deal with a broken one.</summary>
+    public static string ObjectOrEmpty(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? text : "{}";
+        }
+        catch (JsonException)
+        {
+            return "{}";
+        }
+    }
+
     public static long Number(this JsonElement from, string name) => from.Inner(name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : 0;
 }

@@ -28,9 +28,10 @@ internal static class OpenAiErrors
     public static Said Read(JsonElement answer)
     {
         var error = answer.Inner("error") is { ValueKind: not JsonValueKind.Undefined } inner ? inner : answer;
-        return error.ValueKind == JsonValueKind.String ? new Said(Short(error.GetString()!), "", "") : new Said(Short(error.Text("code")), Short(error.Text("type")), Short(error.Text("param")));
+        return error.ValueKind == JsonValueKind.String ? new Said(Word(answer.Text("error")), "", "") : new Said(Word(error.Text("code")), Word(error.Text("type")), Word(error.Text("param")));
 
-        static string Short(string text) => text.Length > 60 ? text[..60] : text;
+        // Goes to the log, so a sentence in this place, with a key or a question in it, must not get through.
+        static string Word(string text) => text.Length <= 60 && !text.AsSpan().ContainsAnyExceptInRange('!', '~') ? text : "";
     }
 
     public static Said Read(ReadOnlyMemory<byte> answer)

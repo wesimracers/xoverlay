@@ -38,7 +38,7 @@ public sealed class OpenAiSpeechTests
         var file = call.Body.Span[(form.IndexOf("RIFF", StringComparison.Ordinal))..];
         Assert.Equal((64_000, 16_000, 64_036), (BinaryPrimitives.ReadInt32LittleEndian(file[40..]), BinaryPrimitives.ReadInt32LittleEndian(file[24..]), BinaryPrimitives.ReadInt32LittleEndian(file[4..])));
         Assert.Equal("\r\n--", Encoding.ASCII.GetString(file[64_044..64_048]));
-        Assert.Equal(new AiUsage("openai", "gpt-transcribe", Seconds: 2, CostUsd: 0.00015m), Assert.Single(_spending.All));
+        Assert.Equal(new AiUsage("openai", "gpt-transcribe", Seconds: 2), Assert.Single(_spending.All));
     }
 
     [Fact]
@@ -107,7 +107,9 @@ public sealed class OpenAiSpeechTests
         await FakeLine.Soon(() => line.Appended("instructions").Length == 1);
         await Play(line, clock, 13, "", loud: false);
         Assert.Equal(AiErrorKind.Timeout, (await Assert.ThrowsAsync<AiException>(() => silent)).Error.Kind);
-        Assert.Equal(0, await Make(mouth, "  "));
+        // Nothing that anybody could say. A line would wait for it, and cost money, for ever.
+        foreach (var nothing in (string[])["  ", "...", "\U0001F44D"]) Assert.Equal(0, await Make(mouth, nothing).WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(service.NobodyCalls);
     }
 
     private static async Task<int> Make(OpenAiMouth mouth, string text)

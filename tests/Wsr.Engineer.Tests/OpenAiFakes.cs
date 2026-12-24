@@ -193,6 +193,8 @@ internal sealed class FakeLine : ILiveSocket
     public IReadOnlyList<WebHeader> Headers { get; init; } = [];
     public TaskCompletionSource LetIn { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool Gone { get; private set; }
+    /// <summary>The app has said goodbye or hung up.</summary>
+    public bool Left => Gone || Commands is [.., var last] && last.GetProperty("type").GetString() == "session.close";
     public int CloseCode => 0;
     public string CloseReason => "";
 

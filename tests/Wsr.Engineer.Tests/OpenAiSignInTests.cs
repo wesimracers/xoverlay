@@ -52,15 +52,15 @@ public sealed class OpenAiSignInTests : IDisposable
     }
 
     /// <summary>The sign-in service answers the exchange, and shows its public key.</summary>
-    private void Serves(Func<Dictionary<string, string>, string> identity, string access = "access-1", string refresh = "refresh-1", string scope = Everything)
+    private void Serves(Func<Dictionary<string, string>, string> identity, string access = "access-1", string scope = Everything, long earliest = 0)
     {
-        _web.On(Tokens, _ => FakeWeb.Reply(200, Answer(access, refresh, identity(_asked[^1]), scope)));
+        _web.On(Tokens, _ => FakeWeb.Reply(200, Answer(access, "refresh-1", identity(_asked[^1]), scope, earliest)));
         var key = OpenAi.ExportParameters(false);
         _web.On(Signatures, 200, $$"""{"keys":[{"kty":"EC","kid":"key-1"},{"kty":"RSA","use":"sig","alg":"RS256","kid":"key-1","n":"{{Base64Url.EncodeToString(key.Modulus)}}","e":"{{Base64Url.EncodeToString(key.Exponent)}}"}]}""");
     }
 
-    private static string Answer(string access, string refresh, string identity = "", string scope = Everything) =>
-        $$"""{"access_token":"{{access}}","refresh_token":"{{refresh}}","id_token":"{{identity}}","token_type":"Bearer","expires_in":3600,"scope":"{{scope}}","earliest_refresh_at":0}""";
+    private static string Answer(string access, string refresh, string identity = "", string scope = Everything, long earliest = 0) =>
+        $$"""{"access_token":"{{access}}","refresh_token":"{{refresh}}","id_token":"{{identity}}","token_type":"Bearer","expires_in":3600,"scope":"{{scope}}","earliest_refresh_at":{{earliest}}}""";
 
     private async Task<ChatGptSignIn> SignedIn()
     {
@@ -109,6 +109,20 @@ public sealed class OpenAiSignInTests : IDisposable
         Assert.Null(app.Account);
         Assert.Empty(_web.Calls);
         Assert.Equal(AiErrorKind.SignInNeeded, (await Fails(app.TokenAsync(default).AsTask())).Kind);
+    }
+
+    /// <summary>The app is done as soon as it has the answer. The page for the driver is then still on its way.</summary>
+    [Fact]
+    public async Task The_browser_gets_its_page_although_the_server_is_gone()
+    {
+        LocalServer? server = null;
+        server = new LocalServer(System.Net.IPAddress.Loopback, 0, _ =>
+        {
+            server!.Dispose();
+            return LocalAnswer.Text("You can close this page.");
+        });
+        using var page = await _browser.SendAsync(WebCall.Get($"http://127.0.0.1:{server.Port}/"), default);
+        Assert.Equal("You can close this page.", Encoding.UTF8.GetString((await page.ReadAllAsync(default)).Span));
     }
 
     [Fact]
@@ -217,7 +231,7 @@ public sealed class OpenAiSignInTests : IDisposable
     public async Task Ten_questions_at_once_renew_the_sign_in_only_once()
     {
         var app = await SignedIn();
-        _clock.Advance(3301);
+        _clock.Advance(3601);
         var savedBefore = "";
         _web.On(Tokens, _ => FakeWeb.Reply(200, Answer("access-2", "refresh-2")));
         var all = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
@@ -236,10 +250,25 @@ public sealed class OpenAiSignInTests : IDisposable
     }
 
     [Fact]
+    public async Task Nobody_waits_for_a_renewal_while_the_old_token_still_works()
+    {
+        var app = await SignedIn();
+        _clock.Advance(3400);
+        var body = new SlowJson();
+        _web.On(Tokens, _ => new WebAnswer(200, [], body));
+        Assert.Equal("access-1", await app.TokenAsync(default).AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("access-1", await app.TokenAsync(default).AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+        body.Finish(Answer("access-2", "refresh-2"));
+        await FakeLine.Soon(() => _secrets.All["openai-plan"].Contains("refresh-2"));
+        await FakeLine.Soon(() => app.TokenAsync(default).AsTask().Result == "access-2");
+        Assert.Equal(3, _web.Calls.Count);
+    }
+
+    [Fact]
     public async Task An_interrupted_question_does_not_cost_the_sign_in()
     {
         var app = await SignedIn();
-        _clock.Advance(3301);
+        _clock.Advance(3601);
         var body = new SlowJson();
         _web.On(Tokens, _ => new WebAnswer(200, [], body));
         using var stop = new CancellationTokenSource();
@@ -258,43 +287,64 @@ public sealed class OpenAiSignInTests : IDisposable
     public async Task A_full_disk_or_a_short_failure_does_not_end_the_race_without_an_engineer()
     {
         var app = await SignedIn();
-        _clock.Advance(3400);
-        _web.On(Tokens, 502, "<html>");
-        Assert.Equal("access-1", await app.TokenAsync(default));
-
         _secrets.DiskFull = true;
+        _clock.Advance(3601);
         _web.On(Tokens, 200, Answer("access-2", "refresh-2"));
         Assert.Equal("access-2", await app.TokenAsync(default));
+        // An hour later the next one is made with the key that is only in memory, and then the disk has room again.
         _secrets.DiskFull = false;
-        Assert.Equal("access-2", await app.TokenAsync(default));
-        Assert.Contains("refresh-2", _secrets.All["openai-plan"]);
-
-        _clock.Advance(3700);
-        _web.On(Tokens, _ => throw new WebFault(WebFaultKind.NoConnection, "no net"));
+        _clock.Advance(3601);
+        _web.On(Tokens, _ => throw new WebFault(WebFaultKind.NoConnection, "no net")).On(Tokens, 200, Answer("access-3", "refresh-3"));
         Assert.Equal(AiErrorKind.Network, (await Fails(app.TokenAsync(default).AsTask())).Kind);
         Assert.NotNull(app.Account);
+        Assert.Equal("access-3", await app.TokenAsync(default));
+        Assert.Equal("refresh-2", Form(_web.Calls.Last())["refresh_token"]);
+        Assert.Contains("refresh-3", _secrets.All["openai-plan"]);
     }
 
     [Fact]
-    public async Task A_used_key_ends_the_sign_in_unless_somebody_else_has_renewed_it()
+    public async Task A_pc_with_a_slow_clock_can_renew_all_the_same()
+    {
+        var app = App(asked => Accepts(asked));
+        // By the clock of this PC "not before" lies hours in the future.
+        Serves(asked => Identity(asked["nonce"]), earliest: _clock.GetUtcNow().ToUnixTimeSeconds() + 10_000);
+        await app.SignInAsync(false, default);
+        _clock.Advance(3400);
+        Assert.Equal("access-1", await app.TokenAsync(default));
+        Assert.Equal(2, _web.Calls.Count);
+        _clock.Advance(201);
+        _web.On(Tokens, 200, Answer("access-2", "refresh-2"));
+        Assert.Equal("access-2", await app.TokenAsync(default));
+    }
+
+    [Fact]
+    public async Task A_used_key_ends_the_sign_in_but_not_the_registration()
     {
         var app = await SignedIn();
-        // The same shared sign-in, renewed by another Windows user in the meantime.
-        _clock.Advance(3400);
-        _secrets.All["openai-plan"] = _secrets.All["openai-plan"].Replace("access-1", "access-2").Replace("refresh-1", "refresh-2").Replace($"{_clock.GetUtcNow().ToUnixTimeSeconds() + 200}", $"{_clock.GetUtcNow().ToUnixTimeSeconds() + 3600}");
-        Assert.Equal("access-2", await app.TokenAsync(default));
-        Assert.Equal(2, _web.Calls.Count);
-
-        _clock.Advance(3400);
+        _clock.Advance(3601);
         _web.On(Tokens, 400, """{"error":{"code":"refresh_token_reused","message":"x"}}""");
         Assert.Equal((AiErrorKind.SignInNeeded, "refresh_token_reused"), await Fails(app.TokenAsync(default).AsTask()) is var error ? (error.Kind, error.Code) : default);
         Assert.Null(app.Account);
         Assert.False(_secrets.Has("openai-plan"));
-        // The registration stays, so the next sign-in is a short one.
+        // So the next sign-in is a short one.
         Serves(asked => Identity(asked["nonce"]));
         await app.SignInAsync(false, default);
         Assert.Equal("oaiapp_1", _asked[^1]["client_id"]);
         Assert.False(_asked[^1].ContainsKey("id_token_hint"));
+    }
+
+    [Theory]
+    [InlineData("""{"Client":"oaiapp_1","Plan":true,"Expires":99999999999}""")]
+    [InlineData("not json")]
+    public async Task A_sign_in_that_another_version_has_saved_counts_as_none(string saved)
+    {
+        _secrets.All["openai-plan"] = _secrets.All["openai-plan-app"] = saved;
+        var app = App(asked => Accepts(asked));
+        Assert.Null(app.Account);
+        Assert.Equal(AiErrorKind.SignInNeeded, (await Fails(app.TokenAsync(default).AsTask())).Kind);
+        Serves(asked => Identity(asked["nonce"]));
+        await app.SignInAsync(false, default);
+        Assert.Equal("dynamic_agent_client", _asked[0]["client_id"]);
     }
 
     [Fact]

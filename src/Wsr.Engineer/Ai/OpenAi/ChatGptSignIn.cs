@@ -34,8 +34,8 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     /// <summary>A renewal key works once. Two renewals at the same time would end the sign-in.</summary>
     private readonly SemaphoreSlim _one = new(1);
-    private Login? _login;
-    private bool _unsaved, _refused;
+    private volatile Login? _login = Read(secrets, LoginSecret, SignInJson.Default.Login);
+    private volatile bool _refused;
 
     /// <summary>This installation, and the number OpenAI gave it for one account. Survives signing out.</summary>
     internal sealed record App(string Host, string Client = "", string Subject = "", string Email = "");
@@ -44,7 +44,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     internal sealed record Login(string Client, string Email, bool Plan, string Access, string Refresh, string Identity, long Expires, long Earliest);
 
     /// <summary>Null when nobody is signed in.</summary>
-    public ChatGptAccount? Account => (_login ?? Load()) is { } login ? new ChatGptAccount(login.Email, login.Plan) : null;
+    public ChatGptAccount? Account => _login is { } login ? new ChatGptAccount(login.Email, login.Plan) : null;
 
     /// <summary>
     /// Opens the browser and waits until the driver has decided there, ten minutes at most. The account that was active
@@ -54,7 +54,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     /// <exception cref="AiException">With a sentence for the driver. Nothing has changed then.</exception>
     public async Task<ChatGptAccount> SignInAsync(bool otherAccount, CancellationToken stop)
     {
-        var app = Read(AppSecret, SignInJson.Default.App);
+        var app = Read(secrets, AppSecret, SignInJson.Default.App);
         if (app is null) Save(app = new App($"urn:uuid:{Guid.NewGuid()}"));
         if (otherAccount) app = new App(app.Host);
         string state = Secret(), nonce = Secret(), verifier = Secret();
@@ -67,7 +67,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         IReadOnlyDictionary<string, string> back;
         try
         {
-            back = await decided.Task.WaitAsync(DriverTime, _clock, stop).ConfigureAwait(false);
+            back = await decided.Task.WaitAsync(DriverTime, _clock, stop);
         }
         catch (TimeoutException)
         {
@@ -81,31 +81,40 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         Save(app = app with { Client = issued });
 
         using var answer = await AskAsync("oauth/token", stop, ("grant_type", "authorization_code"), ("client_id", issued), ("code", code), ("code_verifier", verifier),
-            ("redirect_uri", $"http://{host}{CallbackPath}"), ("resource", Resource)).ConfigureAwait(false);
+            ("redirect_uri", $"http://{host}{CallbackPath}"), ("resource", Resource));
         var tokens = answer.RootElement;
-        var (subject, email) = await IdentifyAsync(tokens.Text("id_token"), issued, nonce, stop).ConfigureAwait(false);
+        var (subject, email) = await IdentifyAsync(tokens.Text("id_token"), issued, nonce, stop);
         if (app.Subject.Length > 0 && subject != app.Subject) throw OtherAccount();
-
-        await _one.WaitAsync(stop).ConfigureAwait(false);
+        var login = Taken(tokens, new Login(issued, email, Plan: false, "", "", "", 0, 0));
+        Save(app with { Subject = subject, Email = email });
+        // A renewal of the old one that is under way must not write over it.
+        await _one.WaitAsync(stop);
         try
         {
-            Keep(Taken(tokens, new Login(issued, email, Plan: false, "", "", "", 0, 0)));
+            Keep(login);
         }
         finally
         {
             _one.Release();
         }
-        Save(app with { Subject = subject, Email = email });
-        return Account!;
+        return new ChatGptAccount(login.Email, login.Plan);
 
         AiException OtherAccount() => Failed(AiErrorKind.SignInNeeded, "other_account", "That was a different ChatGPT account. To change it, choose \"Use another account\".");
     }
 
     /// <summary>
-    /// What a call to OpenAI needs right now. Stopping only ends the waiting, never a renewal that is under way: its answer
-    /// holds the only key to the next one.
+    /// What a call to OpenAI needs right now. Nobody waits for a renewal as long as the old one still works. Stopping only
+    /// ends the waiting, never a renewal that is under way: its answer holds the only key to the next one.
     /// </summary>
-    public async ValueTask<string> TokenAsync(CancellationToken stop) => (await CurrentAsync().WaitAsync(stop).ConfigureAwait(false)).Access;
+    public async ValueTask<string> TokenAsync(CancellationToken stop)
+    {
+        if (_login is not { } login) throw OpenAiCalls.Failed(OpenAiErrors.SignInAgain);
+        if (!login.Plan) throw Failed(AiErrorKind.SignInNeeded, "plan_not_allowed", "You are signed in, but this app may not use your ChatGPT plan yet. Sign in again to allow it.");
+        if (IsFresh(login)) return login.Access;
+        var works = Works(login);
+        var renewing = RenewAsync();
+        return works ? login.Access : (await renewing.WaitAsync(stop)).Access;
+    }
 
     /// <summary>OpenAI did not accept it although its time is not up: the next call renews it.</summary>
     public void Refused(string token) => _refused |= token == _login?.Access;
@@ -116,29 +125,28 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     /// </summary>
     public async Task<bool> SignOutAsync(CancellationToken stop)
     {
-        await _one.WaitAsync(stop).ConfigureAwait(false);
+        await _one.WaitAsync(stop);
         try
         {
-            if ((_login ?? Load()) is not { } login) return true;
-            var confirmed = false;
-            for (var tries = 0; tries < 2 && !confirmed; tries++)
+            if (_login is not { } login) return true;
+            for (var again = true; ; again = false)
             {
                 try
                 {
-                    using var _ = await AskAsync("oauth/revoke", stop, ("token", login.Refresh), ("token_type_hint", "refresh_token"), ("client_id", login.Client)).ConfigureAwait(false);
-                    confirmed = true;
+                    using var _ = await AskAsync("oauth/revoke", stop, ("token", login.Refresh), ("token_type_hint", "refresh_token"), ("client_id", login.Client));
+                    Keep(null);
+                    return true;
                 }
-                catch (AiException error) when (error.Error.Retryable)
+                catch (AiException error) when (again && error.Error.Retryable)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(1), _clock, stop).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(1), _clock, stop);
                 }
                 catch (AiException)
                 {
-                    break;
+                    Keep(null);
+                    return false;
                 }
             }
-            Forget();
-            return confirmed;
         }
         finally
         {
@@ -188,7 +196,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         else
         {
             if (app.Email.Length > 0) fields.Add(("login_hint", app.Email));
-            if ((_login ?? Load()) is { } login && login.Client == app.Client)
+            if (_login is { } login && login.Client == app.Client)
             {
                 fields.Add(("id_token_hint", login.Identity));
                 // The driver said no to the plan last time and now asks for it.
@@ -206,52 +214,34 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
 
     private long Seconds => _clock.GetUtcNow().ToUnixTimeSeconds();
 
-    private async Task<Login> CurrentAsync()
+    private bool Works(Login login) => !_refused && Seconds < login.Expires;
+
+    /// <summary>OpenAI's "not before" counts only while the old one works: on a PC with a slow clock it would lock the driver out.</summary>
+    private bool IsFresh(Login login) => Works(login) && Seconds < Math.Max(login.Expires - Margin, login.Earliest);
+
+    private async Task<Login> RenewAsync()
     {
-        await _one.WaitAsync().ConfigureAwait(false);
+        await _one.WaitAsync();
         try
         {
-            if (_unsaved && _login is { } waiting) Keep(waiting);
-            if ((_login ??= Load()) is not { } login) throw OpenAiCalls.Failed(OpenAiErrors.SignInAgain);
-            if (!login.Plan) throw Failed(AiErrorKind.SignInNeeded, "plan_not_allowed", "You are signed in, but this app may not use your ChatGPT plan yet. Sign in again to allow it.");
-            if (!Due(login)) return login;
-            // Another Windows user, or a second copy of the app, may have renewed it already.
-            if (!_unsaved && Load() is { } newer && newer.Refresh != login.Refresh)
-            {
-                (_login, _refused, login) = (newer, false, newer);
-                if (!Due(login)) return login;
-            }
-            return await RenewAsync(login).ConfigureAwait(false);
-        }
-        finally
-        {
-            _one.Release();
-        }
-    }
-
-    private bool Due(Login login) => (_refused || Seconds >= login.Expires - Margin) && Seconds >= login.Earliest;
-
-    private async Task<Login> RenewAsync(Login login)
-    {
-        try
-        {
-            using var answer = await AskAsync("oauth/token", CancellationToken.None, ("grant_type", "refresh_token"), ("client_id", login.Client),
-                ("refresh_token", login.Refresh), ("resource", Resource)).ConfigureAwait(false);
+            if (_login is not { } login) throw OpenAiCalls.Failed(OpenAiErrors.SignInAgain);
+            // Somebody else has renewed it while we waited here.
+            if (IsFresh(login)) return login;
+            using var answer = await AskAsync("oauth/token", CancellationToken.None, ("grant_type", "refresh_token"), ("client_id", login.Client), ("refresh_token", login.Refresh), ("resource", Resource));
             var renewed = Taken(answer.RootElement, login);
             Keep(renewed);
             return renewed;
         }
         catch (AiException error) when (IsFinal(error.Error.Code))
         {
-            Forget();
+            Keep(null);
             // OpenAI no longer knows this installation, so the next sign-in has to register again.
-            if (error.Error.Code == "invalid_client" && Read(AppSecret, SignInJson.Default.App) is { } app) Save(new App(app.Host));
+            if (error.Error.Code == "invalid_client" && Read(secrets, AppSecret, SignInJson.Default.App) is { } app) Save(new App(app.Host));
             throw;
         }
-        // The service is away for a moment. What we have works a few minutes longer, and the key for the next try is still good.
-        catch (AiException) when (Seconds < login.Expires && !_refused)
+        finally
         {
-            return login;
+            _one.Release();
         }
     }
 
@@ -276,17 +266,11 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             : value.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(value.GetString(), out var date) ? date.ToUnixTimeSeconds() : 0;
     }
 
-    /// <summary>On disk first. With a full disk the app goes on with what it has in memory, and tries to save it at every call.</summary>
-    private void Keep(Login login)
+    /// <summary>On disk before anybody uses it. When that fails the app goes on with what it has in memory.</summary>
+    private void Keep(Login? login)
     {
+        Written(LoginSecret, login is null ? null : JsonSerializer.Serialize(login, SignInJson.Default.Login));
         (_login, _refused) = (login, false);
-        _unsaved = !Written(LoginSecret, JsonSerializer.Serialize(login, SignInJson.Default.Login));
-    }
-
-    private void Forget()
-    {
-        (_login, _unsaved, _refused) = (null, false, false);
-        Written(LoginSecret, null);
     }
 
     private void Save(App app)
@@ -301,16 +285,15 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             secrets.Write(name, value);
             return true;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error)
         {
             Log.Error("saving the ChatGPT sign-in", error);
             return false;
         }
     }
 
-    private Login? Load() => Read(LoginSecret, SignInJson.Default.Login);
-
-    private T? Read<T>(string name, JsonTypeInfo<T> type) where T : class
+    /// <summary>Null also for something that another version has written and this one does not understand.</summary>
+    private static T? Read<T>(ISecretStore secrets, string name, JsonTypeInfo<T> type) where T : class
     {
         try
         {
@@ -333,8 +316,8 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
                 Body = Encoding.ASCII.GetBytes(Joined(fields)),
                 ContentType = "application/x-www-form-urlencoded",
                 Patience = TimeSpan.FromSeconds(20),
-            }, stop).ConfigureAwait(false);
-            var body = await answer.ReadAllAsync(stop, most: 1 << 18).ConfigureAwait(false);
+            }, stop);
+            var body = await answer.ReadAllAsync(stop, most: 1 << 18);
             if (answer.Good) return JsonDocument.Parse(body.Length > 0 ? body : "{}"u8.ToArray());
             var said = OpenAiErrors.Read(body);
             throw OpenAiCalls.Failed(IsFinal(said.Code) ? OpenAiErrors.SignInAgain with { Code = said.Code } : OpenAiErrors.From(said, answer.Status, plan: true));
@@ -360,9 +343,9 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         {
             var parts = identity.Split('.');
             if (parts.Length != 3) throw NotGenuine();
-            using var answer = await web.SendAsync(WebCall.Get($"{Issuer}/.well-known/jwks.json"), stop).ConfigureAwait(false);
+            using var answer = await web.SendAsync(WebCall.Get($"{Issuer}/.well-known/jwks.json"), stop);
             if (!answer.Good) throw OpenAiCalls.Failed(OpenAiErrors.Unreadable);
-            using var keys = JsonDocument.Parse(await answer.ReadAllAsync(stop, most: 1 << 18).ConfigureAwait(false));
+            using var keys = JsonDocument.Parse(await answer.ReadAllAsync(stop, most: 1 << 18));
             using var head = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[0]));
             using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
             var key = keys.RootElement.GetProperty("keys").EnumerateArray().FirstOrDefault(key => key.Text("kid") == head.RootElement.Text("kid") && key.Text("kty") == "RSA");
@@ -392,6 +375,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     private static AiException Failed(AiErrorKind kind, string code, string text) => OpenAiCalls.Failed(new AiError(kind, code, text, null, false));
 }
 
+[JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(ChatGptSignIn.App))]
 [JsonSerializable(typeof(ChatGptSignIn.Login))]
 internal sealed partial class SignInJson : JsonSerializerContext;

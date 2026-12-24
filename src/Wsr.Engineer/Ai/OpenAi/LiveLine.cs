@@ -76,11 +76,11 @@ internal sealed class LiveLine : IDisposable
         ILiveSocket? socket = null;
         try
         {
-            socket = await web.ConnectAsync("wss://api.openai.com/v1/live/sessions", [key], both.Token).ConfigureAwait(false);
-            await socket.SendAsync(start, binary: false, both.Token).ConfigureAwait(false);
+            socket = await web.ConnectAsync("wss://api.openai.com/v1/live/sessions", [key], both.Token);
+            await socket.SendAsync(start, binary: false, both.Token);
             while (true)
             {
-                var message = await socket.ReceiveAsync(both.Token).ConfigureAwait(false);
+                var message = await socket.ReceiveAsync(both.Token);
                 if (message.Kind == LiveMessageKind.Closed) throw OpenAiCalls.Failed(OpenAiErrors.CutOff);
                 if (Parse(message) is not { } answer) continue;
                 using (answer)
@@ -95,7 +95,7 @@ internal sealed class LiveLine : IDisposable
         }
         catch (Exception error)
         {
-            if (socket is not null) await socket.DisposeAsync().ConfigureAwait(false);
+            if (socket is not null) await socket.DisposeAsync();
             if (error is WebFault fault) throw OpenAiCalls.Failed(OpenAiErrors.From(fault));
             if (error is OperationCanceledException && !stop.IsCancellationRequested) throw OpenAiCalls.Failed(OpenAiErrors.From(new WebFault(WebFaultKind.Timeout, "")));
             throw;
@@ -139,7 +139,7 @@ internal sealed class LiveLine : IDisposable
         _gone.CancelAfter(Farewell);
     }
 
-    /// <summary>For a line on which nothing arrives any more: no farewell, nobody would answer.</summary>
+    /// <summary>Hangs up without a goodbye.</summary>
     public void Dispose() => _gone.Cancel();
 
     private void Send(Action<Utf8JsonWriter> write)
@@ -169,7 +169,7 @@ internal sealed class LiveLine : IDisposable
     {
         try
         {
-            await foreach (var message in _outbox.Reader.ReadAllAsync(_gone.Token).ConfigureAwait(false)) await _socket.SendAsync(message, binary: false, _gone.Token).ConfigureAwait(false);
+            await foreach (var message in _outbox.Reader.ReadAllAsync(_gone.Token)) await _socket.SendAsync(message, binary: false, _gone.Token);
         }
         catch (Exception error) when (error is WebFault or OperationCanceledException or ObjectDisposedException)
         {
@@ -183,7 +183,7 @@ internal sealed class LiveLine : IDisposable
         var billed = false;
         try
         {
-            while (await _socket.ReceiveAsync(_gone.Token).ConfigureAwait(false) is { Kind: not LiveMessageKind.Closed } message)
+            while (await _socket.ReceiveAsync(_gone.Token) is { Kind: not LiveMessageKind.Closed } message)
             {
                 Volatile.Write(ref _lastNews, _clock.GetTimestamp());
                 if (TrySound(message, out var sound, out var bytes)) onNews(new LineEvent(LineNews.Sound, Sound: sound, Bytes: bytes));
@@ -207,7 +207,7 @@ internal sealed class LiveLine : IDisposable
         if (why is not null) Log.Warn($"OpenAI: the live voice ended, {why.Code}");
         _outbox.Writer.TryComplete();
         onNews(new LineEvent(LineNews.Ended, Error: why));
-        await _socket.DisposeAsync().ConfigureAwait(false);
+        await _socket.DisposeAsync();
     }
 
     /// <summary>True when the session is over. Kinds of messages that do not matter to us, or are new, are passed over.</summary>
@@ -245,7 +245,7 @@ internal sealed class LiveLine : IDisposable
             if (seconds <= before) return;
         }
         while (Interlocked.CompareExchange(ref _counted, seconds, before) != before);
-        _spending.Add(OpenAiModels.Priced(new AiUsage(OpenAiModels.Key, _model, Seconds: seconds - before)));
+        _spending.Add(new AiUsage(OpenAiModels.Key, _model, Seconds: seconds - before));
     }
 
     /// <summary>Null for everything that is not JSON.</summary>

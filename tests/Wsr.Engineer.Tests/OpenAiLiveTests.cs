@@ -57,7 +57,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
             if (talking) _talk.Send(Tone(Step, 7000));
             var before = _line.Seconds;
             _clock.Advance(Step);
-            await FakeLine.Soon(() => _line.Gone || _line.Seconds > before);
+            await FakeLine.Soon(() => _line.Left || _line.Seconds > before);
         }
     }
 
@@ -197,7 +197,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         var id = await Asks("how is my fuel");
         await _line.Says("You have about nine laps left.");
         await Speaks(1);
-        await Pass(0.3);
+        await Pass(0.8);
         Assert.Empty(await Delivered());
 
         await _talk.SayAsync("You have eleven laps left.", id, default);
@@ -305,11 +305,9 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.EndListenAsync(true, default);
         await Speaks(1);
         var second = await Next<LiveQuestion>();
+        await Speaks(0.8, loudness: 0);
         await _talk.SayAsync("Fuel is fine.", second.Id, default);
-        await Speaks(0.3);
         Assert.Empty(await Delivered());
-        // Quiet at last. What comes now is the answer.
-        await Speaks(0.3, loudness: 0);
         await _line.Says("Fuel is fine.");
         await Speaks(0.8, loudness: 5000);
         await Speaks(0.8, loudness: 0);
@@ -317,6 +315,60 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         Assert.Equal("Fuel is fine.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
         Assert.All(delivered.OfType<LiveSound>(), sound => Assert.True(BinaryPrimitives.ReadInt16LittleEndian(sound.Pcm.Span) is 0 or 5000));
         Assert.IsType<LiveSilent>(delivered[^1]);
+    }
+
+    /// <summary>
+    /// The model answers by itself with a number it made up, or cannot stop after an interruption. A breath in it looks
+    /// just like the pause before our own text.
+    /// </summary>
+    [Fact]
+    public async Task While_the_model_talks_on_by_itself_our_text_goes_to_a_new_line()
+    {
+        Start("Lap 14, P6.");
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await _line.Says("You have about nine laps left,");
+        await Speaks(1);
+        await _talk.SayAsync("You have eleven laps left.", id, default);
+        await _talk.SayAsync("Box on lap thirty.", id, default);
+        var babbling = _line;
+        await FakeLine.Soon(() => babbling.Left);
+        await babbling.Plays(new byte[14_400]);
+        await babbling.Says(" so stop on lap nine.");
+        await babbling.Plays(Tone(1.5));
+
+        Assert.Contains("how is my fuel", (await Connect()).GetRawText());
+        Assert.Empty(await Delivered());
+        Assert.Equal(["You have eleven laps left.", "Box on lap thirty."], _line.Appended("commentary").Select(command => command.GetProperty("content").GetString()!.Split("word for word: ")[1]));
+        await _line.Says("You have eleven laps left. Box on lap thirty.");
+        await Speaks(3, loudness: 5000);
+        await Speaks(0.8, loudness: 0);
+        var delivered = await Until<LiveSilent>();
+        Assert.Equal("You have eleven laps left. Box on lap thirty.", string.Concat(delivered.OfType<LiveSaid>().Select(said => said.Delta)));
+        Assert.All(delivered.OfType<LiveSound>(), sound => Assert.True(BinaryPrimitives.ReadInt16LittleEndian(sound.Pcm.Span) is 0 or 5000));
+        // It has said what it was asked for. Whatever it adds is its own.
+        await _line.Says(" You have about nine laps left.");
+        await Speaks(1.5);
+        Assert.Empty(await Delivered());
+    }
+
+    /// <summary>The brain writes one sentence after the other. A new line for each of them would cost a second every time.</summary>
+    [Fact]
+    public async Task All_sentences_of_an_answer_stay_on_the_same_line()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        foreach (var sentence in (string[])["Fuel is fine.", "Box on lap thirty."])
+        {
+            await _talk.SayAsync(sentence, id, default);
+            await _line.Says(sentence);
+            await Speaks(1.2);
+            await Speaks(0.4, loudness: 0);
+            Assert.Equal((1.2, 0.4), Heard(await Until<LiveSilent>()));
+        }
+        Assert.False(_line.Left);
+        Assert.Equal(2, _line.Appended("commentary").Length);
     }
 
     [Fact]
@@ -330,7 +382,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.StopSpeakingAsync(TimeSpan.FromSeconds(0.3), default);
         await Speaks(0.5);
         Assert.DoesNotContain(await Delivered(), happened => happened is LiveSilent or LiveFailed);
-        await Speaks(0.3, loudness: 0);
+        await Speaks(0.8, loudness: 0);
         await _talk.SayAsync("Stop on lap thirty.", id, default);
         await Speaks(0.5, loudness: 5000);
         Assert.Equal(5000, BinaryPrimitives.ReadInt16LittleEndian((await Next<LiveSound>()).Pcm.Span));
@@ -349,7 +401,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Break();
         _clock.Advance(Step);
         await _talk.EndListenAsync(true, default);
-        Assert.True(_line.Gone);
+        Assert.True(_line.Left);
         _line = await _service.Line();
         await _line.Open();
         await CatchesUp(6);
@@ -388,7 +440,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
         _talk.Send(Tone(Step, 7000));
         _clock.Advance(Step);
-        await FakeLine.Soon(() => _line.Gone);
+        await FakeLine.Soon(() => _line.Left);
         await Connect(talking: true);
         Assert.InRange(_line.Seconds, 0.07, 0.09);
     }
@@ -511,9 +563,33 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         for (var i = 0; i < 1000; i++) _clock.Advance(Step);
         await Task.Delay(20);
         Assert.True(_service.NobodyCalls);
-        // The next press tries again.
+        // The next press tries again, and as quickly as the first one.
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
+        (await _service.Line()).LetIn.SetException(new WebFault(WebFaultKind.NoConnection, "no net"));
+        await Task.Delay(20);
+        _clock.Advance(0.6);
         await _service.Line();
+    }
+
+    /// <summary>The voice is overloaded, but the brain is another service and thinks on.</summary>
+    [Fact]
+    public async Task An_answer_that_comes_after_the_line_was_given_up_is_spoken_or_given_back()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await _line.Break();
+        while (_events.IsEmpty)
+        {
+            await TriesAgain();
+            if (!_service.NobodyCalls) (await _service.Line()).Refuse(503, """{"error":{"type":"service_unavailable_error","code":"server_is_overloaded"}}""");
+            await Task.Delay(10);
+        }
+        Assert.Equal(AiErrorKind.Overloaded, (await Next<LiveFailed>()).Error.Kind);
+        await _talk.SayAsync("Fuel is fine.", id, default);
+        await TriesAgain();
+        await Connect();
+        Assert.EndsWith("Fuel is fine.", Assert.Single(_line.Appended("commentary")).GetProperty("content").GetString());
     }
 
     [Fact]
@@ -583,9 +659,8 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.DisposeAsync();
         await FakeLine.Soon(() => _line.Commands[^1].GetProperty("type").GetString() == "session.close");
         await _line.Send("""{"type":"session.closed","event_id":"e","reason":"close_requested","session":{},"usage":{"seconds":17}}""");
-        await FakeLine.Soon(() => _line.Gone);
+        await FakeLine.Soon(() => _line.Left);
         Assert.Equal([12, 3, 2], _spending.All.Select(used => used.Seconds));
-        Assert.Equal(17 * 0.05m / 60, _spending.All.Sum(used => used.CostUsd)!.Value, 6);
         await _reading.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -597,7 +672,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Send("""{"type":"session.usage.updated","event_id":"e","usage":{"seconds":5}}""");
         await Pass(20);
         await _line.Break();
-        await FakeLine.Soon(() => _line.Gone);
+        await FakeLine.Soon(() => _line.Left);
         Assert.InRange(_spending.Seconds, 19, 21);
     }
 
@@ -619,6 +694,23 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_noise_is_not_an_answer_and_a_complaint_about_sound_does_not_cost_one()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await _talk.SayAsync("Fuel is fine until lap thirty.", id, default);
+        await Speaks(0.1);
+        await _line.Send("""{"type":"error","event_id":"e","error":{"type":"invalid_request_error","code":"invalid_value","message":"too much sound","param":"audio"}}""");
+        await Speaks(3, loudness: 0);
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveSilent or LiveFailed);
+        await _line.Says("Fuel is fine until lap thirty.");
+        await Speaks(1.5, loudness: 5000);
+        await Speaks(1, loudness: 0);
+        Assert.Equal((1.5, 0.4), Heard(await Until<LiveSilent>()));
+    }
+
+    [Fact]
     public async Task A_sentence_the_model_leaves_out_is_asked_for_again_without_the_others()
     {
         Start();
@@ -631,11 +723,38 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await Speaks(3, loudness: 0);
         var again = Assert.Single(_line.Appended("instructions")).GetProperty("content").GetString()!;
         Assert.Contains("<say>Fuel is fine.</say>", again);
+        // The talk is not over yet, and the radio does not stay open just for silence.
+        var delivered = await Delivered();
+        Assert.Equal((1, 1.5), Heard(delivered));
+        Assert.DoesNotContain(delivered, happened => happened is LiveSilent);
         await _line.Says(" Fuel is fine.");
         await Speaks(0.8);
         await Speaks(8, loudness: 0);
         Assert.Single(_line.Appended("instructions"));
         Assert.DoesNotContain(await Delivered(), happened => happened is LiveFailed);
+    }
+
+    /// <summary>What the model leaves out is asked for again, and what it only writes in its own way is not.</summary>
+    [Theory]
+    [InlineData("Gap is two point three.", "Gap is 2.3.", 1.4, "")]
+    [InlineData("Two point three.", "2.3", 1, "")]
+    [InlineData("Box on lap thirty.|Push now.", "Box on lap 30.", 1.2, "Push now.")]
+    [InlineData("Push now.|Box on lap thirty.", "Box on lap 30.", 1.2, "Push now.")]
+    [InlineData("Box on lap thirty.|Push now.", "Box on lap 30. Push now.", 2.2, "")]
+    [InlineData("You have eleven laps left.", "There are 11 laps remaining.", 1.8, "")]
+    [InlineData("Fuel is fine.|Box on lap thirty.", "Fuel is fine, all good.", 1.5, "Box on lap thirty.")]
+    [InlineData("Fuel is fine until lap thirty.", "Fuel is", 0.5, "Fuel is fine until lap thirty.")]
+    [InlineData("Stay out.|Stay out.", "Stay out.", 0.7, "Stay out.")]
+    [InlineData("O carro da frente está a um vírgula oito segundos.", "O carro da frente está a 1,8 segundos.", 3, "")]
+    [InlineData("Fuel is fine.", "", 0.9, "")]
+    [InlineData("Fuel is fine.", "", 0.1, "Fuel is fine.")]
+    public void A_text_the_model_left_out_is_told_from_one_it_writes_differently(string asked, string heard, double seconds, string owed)
+    {
+        var speech = new LiveSpeech(reading: false, _ => { });
+        foreach (var text in asked.Split('|')) speech.Ask(new Wish(text, text, true), 0);
+        for (var t = 0.0; t < seconds - 0.05; t += 0.1) speech.Sound([.. Enumerable.Repeat((byte)20, 4800)], 4800, t);
+        if (heard.Length > 0) speech.Words(heard);
+        Assert.Equal(owed, string.Join('|', speech.Owed().Select(wish => wish.Text)));
     }
 
     [Fact]
