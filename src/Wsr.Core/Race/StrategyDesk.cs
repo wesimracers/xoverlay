@@ -263,6 +263,8 @@ public sealed partial class StrategyDesk : RaceModule
             if (Race.Finish.LapsTotal != _total || Race.Finish.LapsTotalSafe != _safe) (_total, _safe, _due) = (Race.Finish.LapsTotal, Race.Finish.LapsTotalSafe, true);
         }
         if (me < 0) return;
+        // Under a yellow and while the track changes nobody can know how hard to drive: the word goes at once, not with the next lap.
+        if (Goal.Kind != GoalKind.None && (Race.Session.Neutralised || Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter)) (Goal, _wish) = (PaceGoal.None, default);
         CountStops(Race.Pits[me]);
         Think(me);
     }

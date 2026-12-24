@@ -62,7 +62,7 @@ static int Usage()
     Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72]");
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
-    Console.WriteLine("wsr-lab strategy dry|long|busy|drying|rain|lmu|traffic|<old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7,12 (each once in the place of the player)] [show=yes (every plan)]");
+    Console.WriteLine("wsr-lab strategy dry|two|together|long|busy|traffic|drying|rain|lmu|<old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3], or tables costs, or tables screen <output.png> [width=2560] [height=1440] [pixels=19] [garage=on]");
     Console.WriteLine("wsr-lab tables <folder> <old recording.jsonl>[+<its next part>] [at=600,3000] [scale=1]");

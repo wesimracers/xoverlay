@@ -58,10 +58,12 @@ internal static class StrategyGap
     /// <summary>While the track dries or gets wet the gaps spread twice as much. In simulators passing is easier than in reality: a third of the hold-up is left.</summary>
     private const float Changing = 2, HoldUp = 0.35f;
     /// <summary>With real races 8 of 10 gaps were within so many spreads.</summary>
-    private const float Usual = 1.05f;
+    private const float Usual = 1.05f, Meeting = 1.15f;
     /// <summary>Contact: closer than this many seconds. Farther than so many laps nobody can see.</summary>
     private const float Contact = 0.5f;
     private const int Farthest = 30;
+    /// <summary>Laps: a range wider than this, and half as wide again as the number itself, says nothing.</summary>
+    private const float Widest = 8, WidestShare = 1.5f;
     private const float LikelyEnough = 0.7f;
 
     /// <param name="gap">Seconds the chaser is behind.</param>
@@ -79,14 +81,14 @@ internal static class StrategyGap
         var met = 0f;
         for (var n = 1; n <= Farthest && float.IsNaN(latest) && gap > 0; n++)
         {
-            met = Math.Max(met, HasMet(g - (Contact / lap * 100), g - After(usual, g, d, n), Spread(usual, n) * ranges.WidthAt(n) / Usual * more));
+            met = Math.Max(met, HasMet(g - (Contact / lap * 100), g - After(usual, g, d, n), Spread(usual, n) * ranges.WidthAt(n) / Meeting * more));
             if (met >= 0.1f && float.IsNaN(earliest)) earliest = n;
             if (met >= 0.5f && float.IsNaN(likely)) likely = n;
             if (met >= 0.9f) latest = n;
         }
         if (float.IsNaN(latest) && met >= LikelyEnough) latest = Farthest;
         // Without an end the range says nothing, and what comes after a stop is another story.
-        if (!(likely <= until) || float.IsNaN(latest) || (faster <= 0 && gap >= Contact)) likely = float.NaN;
+        if (!(likely <= until) || float.IsNaN(latest) || latest - earliest > Math.Max(Widest, likely * WidestShare) || (faster <= 0 && gap >= Contact)) likely = float.NaN;
         var percent = lap / 100;
         return new CatchForecast(gap, faster, likely, earliest, latest, laps, expected * percent, (expected - width) * percent, (expected + width) * percent,
             InFront(usual, gap, faster, lap, laps, ranges.WidthAt(laps) / Usual * more), cleanLaps, Trust.Estimated);
@@ -94,12 +96,26 @@ internal static class StrategyGap
 
     /// <summary>
     /// Chance that a gap that has to shrink by one number and is expected to shrink by another has been closed at least once. It swings,
-    /// so once is easier than at the end; Swings says how much of the spread is that and how much is a pace we do not know. From recorded races.
+    /// so once is easier than at the end; Swings says how much of the spread is that and how much is a pace we do not know. With recorded
+    /// races the ranges that follow from it are right in more than 9 of 10 cases.
     /// </summary>
     private static float HasMet(float needed, float shrinks, float spread)
     {
-        const float swings = 0.4f;
-        return needed <= 0 ? 1 : Below(shrinks - needed, spread) + (swings * MathF.Exp(Math.Min(20, 2 * needed * shrinks / (spread * spread))) * Below(-shrinks - needed, spread));
+        const float swings = 0.3f;
+        if (needed <= 0) return 1;
+        var (direct, back) = ((shrinks - needed) / spread, (shrinks + needed) / spread);
+        // exp(2 needed shrinks / spread²) times the bell curve below -back, written so that it cannot run over.
+        var twice = back > 0 ? MathF.Exp(-direct * direct / 2) * Tail(back) : MathF.Exp(2 * needed * shrinks / (spread * spread)) * Bell(-back);
+        return Math.Min(1, Bell(direct) + (swings * twice));
+    }
+
+    /// <summary>The share of a bell curve below a value, and what is left above it, without the factor exp(-value²/2).</summary>
+    private static float Bell(float value) => value > 0 ? 1 - (MathF.Exp(-value * value / 2) * Tail(value)) : MathF.Exp(-value * value / 2) * Tail(-value);
+
+    private static float Tail(float value)
+    {
+        var t = 1 / (1 + (0.2316419f * value));
+        return t * (0.319381530f + (t * (-0.356563782f + (t * (1.781477937f + (t * (-1.821255978f + (t * 1.330274429f)))))))) / MathF.Sqrt(MathF.Tau);
     }
 
     /// <summary>Chance that a car that is so many seconds behind and so much faster per lap is in front after so many laps.</summary>

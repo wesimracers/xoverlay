@@ -41,7 +41,7 @@ internal sealed class StrategyPits(RaceState race)
     /// </summary>
     private const float StartAndLeave = 1.3f, UsualDrive = 30, BrakeAndLaunch = 2, UsualWayIn = 2.2f, UsualWayOut = 4.1f, UsualRoad = 7;
     /// <summary>A stop that took longer had another reason than fuel and tyres.</summary>
-    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8;
+    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, LastTyre = 6;
     private const int Kept = 200, KnownFrom = 2;
 
     private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
@@ -244,8 +244,9 @@ internal sealed class StrategyPits(RaceState race)
         var measured = _flowEnd - _flowSince > 5 && rate is > 0.3f and < 12;
         ForgetFlow();
         if (race.Frame.Player.RepairNeeded || _car.Length == 0) return;
-        var work = stop.StandSeconds - (stop.WaitSeconds > 0 ? stop.WaitSeconds : 0) - 0.5f;
         var now = new CrewRule(race.Info.Rules.SeriesTag, race.Info.Rules.Official, measured ? rate : Crew.LitresPerSecond, Crew.FourTyres, Crew.TyresBesideFuel, _rule?.Late ?? StartAndLeave);
+        // The list of wishes is empty when the crew begins with the last tyre: only what he waits longer than that is no work.
+        var work = stop.StandSeconds - (stop.WaitSeconds > LastTyre ? stop.WaitSeconds - LastTyre : 0) - now.Late;
         var fuel = stop.FuelAdded > 0 ? Crew.FuelHose + (stop.FuelAdded / now.LitresPerSecond) : 0;
         var wheels = BitOperations.PopCount((uint)race.Pits.TyresChanged);
         // In iRacing the crew's list says what was done. Without it, new tyres are only a guess from the time the car stood: nothing to learn from.

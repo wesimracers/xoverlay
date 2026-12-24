@@ -19,7 +19,7 @@ internal sealed partial class StrategyBrain
     /// <summary>Saving more than this share of fuel costs more than it brings.</summary>
     private const float MostSaving = 0.08f;
     /// <summary>What saving costs per lap of 95 s: this times the square of the saved share. Lifting a little is nearly free, a lot is dear.</summary>
-    private const float SavingCost = 100;
+    public const float SavingCost = 100;
     /// <summary>Laps for which the traffic after a stop is looked at, and how much of it is still true one lap later.</summary>
     private const int LapsAhead = 8;
     private const float TrafficHolds = 0.8f;
@@ -125,7 +125,7 @@ internal sealed partial class StrategyBrain
         if (own is null || !(own.Cost < 1e6f)) return null;
         var plan = StandBy(best, normal, saving);
         var (mine, ours) = (Sample(own), Sample(plan));
-        return OptionOf(own) with { Cost = Math.Max(0, own.Cost - Math.Min(best.Cost, own.Cost)), Position = Places([plan, own], [ours, mine], out _)[1], Chance = Better(mine, ours), Hinge = HingeOf(own, plan) };
+        return OptionOf(own, question) with { Cost = Math.Max(0, own.Cost - Math.Min(best.Cost, own.Cost)), Position = Places([plan, own], [ours, mine], out _)[1], Chance = Better(mine, ours), Hinge = HingeOf(own, plan) };
     }
 
     // ---- the problem ----
@@ -170,13 +170,14 @@ internal sealed partial class StrategyBrain
     /// <param name="save">Share of the fuel saved per lap.</param>
     private StintProblem ProblemOf(float save)
     {
-        var (range, full, fill) = (float.PositiveInfinity, float.PositiveInfinity, 0f);
+        var (range, home, full, fill) = (float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, 0f);
         foreach (var (supply, rate) in Supplies())
         {
             var use = supply.PerLap * (1 - save);
-            (range, full) = (Math.Min(range, AtTheLine(supply) / use), Math.Min(full, (supply.Capacity - supply.Reserve) / use));
-            fill = Math.Max(fill, use / rate);
+            (range, home) = (Math.Min(range, AtTheLine(supply, supply.Reserve) / use), Math.Min(home, AtTheLine(supply, KeptToTheFlag(supply)) / use));
+            (full, fill) = (Math.Min(full, (supply.Capacity - supply.Reserve) / use), Math.Max(fill, use / rate));
         }
+        if (_in.Lengths[0].Laps - _in.Lap <= (int)(home + Hair)) range = home;
         var second = _in.Pace / 95;
         var underYellow = CheaperUnderYellow * (_in.Drive + _in.Extra + 30);
         // A tank that holds more than the race needs is as good as one that holds just that.
@@ -206,16 +207,18 @@ internal sealed partial class StrategyBrain
         if (_in.HasEnergy) yield return (_in.Energy, Math.Max(0.1f, _in.Crew.EnergyPerSecond * 100));
     }
 
+    /// <summary>What can still be used at the next line when so much has to stay in the tank, never below 0.</summary>
+    private float AtTheLine(in Supply supply, float kept) => Math.Max(0, supply.Level - kept - (supply.PerLap * (1 - _in.Share)));
+
     /// <summary>
-    /// What can still be used at the next line, never below 0. The nearer the flag, the less can go wrong: with two laps to go nobody
-    /// comes in for a cup of fuel because of the reserve. So only that part of it counts that the laps to come may really need.
+    /// The nearer the flag, the less can go wrong: with two laps to go nobody comes in for a cup of fuel because of the reserve. Only that
+    /// part of it counts that the laps to come may really need.
     /// </summary>
-    private float AtTheLine(in Supply supply)
+    private float KeptToTheFlag(in Supply supply)
     {
         const float least = 0.1f, nineOfTen = 1.6f;
         var laps = Math.Min(_in.Lengths[0].Laps - _in.Lap + 1, supply.Level / supply.PerLap);
-        var kept = supply.Noise > 0 ? Math.Clamp(nineOfTen * supply.Noise * MathF.Sqrt(laps), supply.Reserve * least, supply.Reserve) : supply.Reserve / 2;
-        return Math.Max(0, supply.Level - kept - (supply.PerLap * (1 - _in.Share)));
+        return supply.Noise > 0 ? Math.Clamp(nineOfTen * supply.Noise * MathF.Sqrt(laps), supply.Reserve * least, supply.Reserve) : supply.Reserve / 2;
     }
 
     /// <summary>Dry tyres lose more and more from the first drops on; wet ones lose on a dry track.</summary>
@@ -275,7 +278,7 @@ internal sealed partial class StrategyBrain
         return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, bare, cost);
     }
 
-    private float SavingSeconds(float save, int laps) => laps * SavingCost * save * save * _in.Pace / 95;
+    private float SavingSeconds(float save, int laps) => laps * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
 
     /// <summary>Under a full-course yellow the field crawls: whoever stops now loses only half as much.</summary>
     private float YellowGain => _in.Yellow ? CheaperUnderYellow * (_in.Drive + _in.Extra + 30) : 0;
@@ -320,7 +323,7 @@ internal sealed partial class StrategyBrain
     private float ShareFor(int stops, int laps)
     {
         var most = float.NegativeInfinity;
-        foreach (var (supply, _) in Supplies()) most = Math.Max(most, 1 - ((AtTheLine(supply) + (stops * (supply.Capacity - supply.Reserve))) / (laps * supply.PerLap)));
+        foreach (var (supply, _) in Supplies()) most = Math.Max(most, 1 - ((AtTheLine(supply, stops == 0 ? KeptToTheFlag(supply) : supply.Reserve) + (stops * (supply.Capacity - supply.Reserve))) / (laps * supply.PerLap)));
         return laps > 0 ? most + (Hair / 2 / laps) : float.NaN;
     }
 

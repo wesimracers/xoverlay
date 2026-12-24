@@ -60,6 +60,8 @@ internal sealed record StrategyInput
     public Supply Fuel { get; init; }
     public Supply Energy { get; init; }
     public bool HasEnergy { get; init; }
+    /// <summary>What saving costs this driver, as a multiple of what it usually costs.</summary>
+    public float SavingPrice { get; init; } = 1;
 
     public int TyreAge { get; init; }
     /// <summary>Laps until the fitted set, and a new one, is worn to the point where it costs real time. NaN when unknown.</summary>

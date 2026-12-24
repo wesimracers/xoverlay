@@ -22,6 +22,8 @@ internal sealed class StrategySaving(RaceState race)
     private const float LitresPerMetre = 0.0006f, LongestLift = 150, ShortestStraight = 300;
     private const int Straights = 4;
 
+    private const float LeastPrice = 0.3f, HighestPrice = 30;
+
     private readonly List<Lap> _laps = [];
     private NormalUse? _known;
     private bool _recalled;
@@ -29,10 +31,13 @@ internal sealed class StrategySaving(RaceState race)
     /// <param name="Against">Seconds slower than the class at that time, NaN when the lap says nothing about pace.</param>
     private readonly record struct Lap(int Number, float Against, float Use, float Coasting, TyreKind Tyre);
 
+    /// <summary>What saving costs this driver, as a multiple of what it usually costs: 1 until his own laps have shown it.</summary>
+    public float Price { get; private set; } = 1;
+
     public void Reset()
     {
         _laps.Clear();
-        (_known, _recalled) = (null, false);
+        (_known, _recalled, Price) = (null, false, 1);
     }
 
     private KnowledgeKey Key => new("normal-use", race.Info.Sim, race.Info.Track.Key, race.Info.PlayerCar.Path);
@@ -98,6 +103,9 @@ internal sealed class StrategySaving(RaceState race)
         List<float> saving = [.. laps.Where(lap => Saves(lap) && !float.IsNaN(lap.Against)).Select(lap => lap.Against)], usual = [.. laps.Where(lap => !Saves(lap) && !float.IsNaN(lap.Against)).Select(lap => lap.Against)];
         var known = saving.Count >= Few && usual.Count >= Few;
         var perLap = known ? saving.Average() - usual.Average() : float.NaN;
+        // The bill and the plan must speak of the same price, or one says "save" and the other that it is too dear.
+        var share = known ? 1 - (laps.Where(Saves).Average(lap => lap.Use) / normal!.PerLap) : 0;
+        if (share >= LessFuel) Price = Math.Clamp(perLap / (StrategyBrain.SavingCost * share * share * race.Pace[race.Me].Typical / 95), LeastPrice, HighestPrice) is > 0 and var price ? price : 1;
         var trust = !known ? Trust.Unknown : saving.Count >= Enough && usual.Count >= Enough ? Trust.Measured : Trust.Estimated;
         return new SavingBill(perLap, perLap * saving.Count, answer.ExtraStop, saving.Count, usual.Count, lift, where, trust);
     }
