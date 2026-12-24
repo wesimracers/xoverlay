@@ -132,7 +132,7 @@ public sealed class LapsEdgeTests
         Assert.Equal([1, 2, 3, 4, 5, 6], stage.Laps(1).All.ToArray().Select(lap => lap.Number));
         Assert.Equal([true, true, false, false, true], stage.Laps(1).All[1..].ToArray().Select(lap => (lap.Marks & LapMarks.Incomplete) == 0));
         Assert.Equal((true, 6), (stage.Pits(1).Complete, stage.Pits(1).StintLaps));
-        Assert.All(stage.Events, happened => Assert.True(happened.Kind is RaceEventKind.SessionStarted or RaceEventKind.GreenFlag or RaceEventKind.LapCompleted or RaceEventKind.PersonalBest or RaceEventKind.ClassBest, happened.Kind.ToString()));
+        Assert.All(stage.Events, happened => Assert.True(happened.Kind is RaceEventKind.SessionStarted or RaceEventKind.GreenFlag or RaceEventKind.LapCompleted or RaceEventKind.LapAnalysed or RaceEventKind.PersonalBest or RaceEventKind.ClassBest, happened.Kind.ToString()));
     }
 
     [Fact]
