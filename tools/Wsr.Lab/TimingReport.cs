@@ -13,7 +13,9 @@ namespace Wsr.Lab;
 internal sealed class TimingReport
 {
     private static readonly double[] MinutesLeft = [0, 5, 10, 20, 30, 45, 60, 90, 1000];
-    private readonly Dictionary<int, RaceState> _others = [];
+    /// <summary>The same race without a player, because his fuel is not that of the others, and what each of them would be told in his place.</summary>
+    private readonly RaceState _field = new(NoKnowledge.Instance);
+    private readonly Dictionary<int, RaceFinish> _others = [];
     private readonly Dictionary<int, List<(double At, int Total, int Other, int Safe, float Certainty)>> _said = [];
     private readonly List<(double At, int Total)> _oldSaid = [];
     private readonly RaceState _race = new(NoKnowledge.Instance);
@@ -53,32 +55,32 @@ internal sealed class TimingReport
 
     private void Take(Frame frame, RaceInfo info, JsonElement shown, int sample)
     {
-        _me = frame.PlayerIndex;
+        (_me, frame.PlayerIndex) = (frame.PlayerIndex, -1);
+        _field.Update(frame, info);
+        frame.PlayerIndex = _me;
         _race.Update(frame, info);
         while (_race.Events.TryNext(ref _seen, out var happened)) Note(happened);
         if (_me >= 0 && frame.Cars[_me].LapFraction > 0.1f) _lastDelta = _race.Delta.Against(DeltaAgainst.SessionBest);
         if (_race.Session is not { IsRace: true, Phase: >= SessionPhase.Racing }) return;
-        Hear(_race);
+        Hear(_me, _race.Finish);
         if (Path(shown, "fuel", "finish_projection", "finish_lap") is { ValueKind: JsonValueKind.Number } old && !_race.Finish.Finished) _oldSaid.Add((frame.SessionTime, (int)old.GetDouble()));
         if (sample % 4 == 0 && _race.Session.Phase == SessionPhase.Racing) NoteGaps(frame, shown);
         if (sample % 20 == 0) NoteSectors(shown);
-        // Last, because everybody else has another player: his fuel and pedals are not theirs.
-        frame.Player.Clear();
         for (var car = 0; car < frame.CarCount; car++)
         {
             if (car == _me || info.Driver(car) is not { IsPaceCar: false }) continue;
-            if (!_others.TryGetValue(car, out var race)) _others[car] = race = new RaceState(NoKnowledge.Instance);
+            if (!_others.TryGetValue(car, out var finish)) _others[car] = finish = new RaceFinish(_field);
             frame.PlayerIndex = car;
-            race.Update(frame, info);
-            Hear(race);
+            finish.Update();
+            Hear(car, finish);
         }
     }
 
-    private void Hear(RaceState race)
+    private void Hear(int car, RaceFinish finish)
     {
-        if (race.Me < 0 || race.Finish.Finished || race.Session.Settling) return;
-        if (!_said.TryGetValue(race.Me, out var said)) _said[race.Me] = said = [];
-        said.Add((race.Frame.SessionTime, race.Finish.LapsTotal, race.Finish.LapsTotalOther, race.Finish.LapsTotalSafe, race.Finish.Certainty));
+        if (car < 0 || finish.Finished || _race.Session.Settling) return;
+        if (!_said.TryGetValue(car, out var said)) _said[car] = said = [];
+        said.Add((_race.Frame.SessionTime, finish.LapsTotal, finish.LapsTotalOther, finish.LapsTotalSafe, finish.Certainty));
     }
 
     private void Note(in RaceEvent happened)
@@ -174,16 +176,18 @@ internal sealed class TimingReport
         var (ours, oldSame, oldOther) = (new List<float>(), new List<float>(), new List<float>());
         foreach (var gap in _gaps)
         {
-            if (gap.Lapped || !line.TryGetValue((gap.Car, gap.Lap), out var mine) || !line.TryGetValue((gap.Ahead, gap.Lap), out var ahead)) continue;
+            if (gap.Lapped || TruthAt(gap.Lap) is not { } truth) continue;
             // Right after the line the game still shows the time of the lap before.
-            ours.Add(MathF.Min(Off(gap.Gap, mine - ahead), line.TryGetValue((gap.Car, gap.Lap - 1), out mine) && line.TryGetValue((gap.Ahead, gap.Lap - 1), out ahead) ? Off(gap.Gap, mine - ahead) : float.MaxValue));
-            if (!float.IsNaN(gap.Old)) (gap.Lap == gap.AheadLap ? oldSame : oldOther).Add(Off(gap.Old, line[(gap.Car, gap.Lap)] - line[(gap.Ahead, gap.Lap)]));
+            var before = TruthAt(gap.Lap - 1) ?? truth;
+            ours.Add(Off(gap.Gap));
+            if (!float.IsNaN(gap.Old)) (gap.Lap == gap.AheadLap ? oldSame : oldOther).Add(Off(gap.Old));
+
+            float Off(float said) => (float)Math.Min(Math.Abs(said - truth), Math.Abs(said - before));
+            double? TruthAt(int lap) => line.TryGetValue((gap.Car, lap), out var mine) && line.TryGetValue((gap.Ahead, lap), out var ahead) ? mine - ahead : null;
         }
         Print("gap to the class leader against the clock at the line, cars on his lap", ours);
         Print("  the old app, both cars in the same lap", oldSame);
         Print("  the old app, leader one lap further for a moment", oldOther);
-
-        static float Off(float said, double truth) => MathF.Abs(said - (float)truth);
     }
 
     private void NoteSectors(JsonElement shown)

@@ -51,7 +51,7 @@ internal sealed partial class PaceJson : JsonSerializerContext;
 public sealed class PaceBook : RaceModule
 {
     /// <summary>Laps: looked at, for the median, needed at all, and needed for the slope. With fewer laps noise looks like a slope.</summary>
-    private const int Newest = 40, Middle = 9, Enough = 3, EnoughForSlope = 8;
+    private const int LookBack = 40, Middle = 9, Enough = 3, EnoughForSlope = 8;
     /// <summary>A lap that is slower than the median by more than this counts as no slower: one spin must not colour ten laps.</summary>
     private const float SlowestCounted = 1.02f;
     /// <summary>Shares of a lap: normal spread before the class has shown its own, the smallest that is believed, and how much a stint usually changes per lap.</summary>
@@ -164,14 +164,14 @@ public sealed class PaceBook : RaceModule
 
     private void Learn(int car, ReadOnlySpan<LapRecord> laps)
     {
-        Span<float> times = stackalloc float[Newest], free = stackalloc float[Newest], stint = stackalloc float[Newest], age = stackalloc float[Newest];
+        Span<float> times = stackalloc float[LookBack], free = stackalloc float[LookBack], stint = stackalloc float[LookBack], age = stackalloc float[LookBack];
         var (count, freeCount, stintCount) = (0, 0, 0);
         var pace = _cars[car];
         // The first lap on other tyres shows the change, long before one of them counts.
         var (shift, tyre, old) = (pace.Shift, TyreMark.KindOf(laps[^1].Tyre), float.MinNumber(pace.Forecast, pace.Early));
         var guess = (pace.Tyre, tyre) switch { (TyreKind.Dry, TyreKind.Wet) => old * (1 + DryGain), (TyreKind.Wet, TyreKind.Dry) => old * (1 - DryGain), _ => pace.Early };
         var newest = default(LapRecord);
-        for (var i = laps.Length - 1; i >= 0 && count < Newest; i--)
+        for (var i = laps.Length - 1; i >= 0 && count < LookBack; i--)
         {
             ref readonly var lap = ref laps[i];
             if (lap.Number < _watches[car].From || TyreMark.KindOf(lap.Tyre) != tyre) break;
@@ -193,7 +193,7 @@ public sealed class PaceBook : RaceModule
             pace.Early = count == 0 ? guess : Mean(times[..count], 0, float.PositiveInfinity);
             return;
         }
-        Span<float> sorted = stackalloc float[Newest];
+        Span<float> sorted = stackalloc float[LookBack];
         times[..count].CopyTo(sorted);
         pace.Typical = MedianOf(sorted[..Math.Min(count, Middle)]);
         pace.Now = Mean(times[..count], 0.2f, pace.Typical * SlowestCounted);
@@ -242,7 +242,7 @@ public sealed class PaceBook : RaceModule
     /// <summary>The middle one of the slopes between all pairs of laps, drawn towards 0 as long as noise could have made it.</summary>
     private static float SlopeOf(ReadOnlySpan<float> age, ReadOnlySpan<float> times, float noise, float usual)
     {
-        Span<float> slopes = stackalloc float[Newest * (Newest - 1) / 2];
+        Span<float> slopes = stackalloc float[LookBack * (LookBack - 1) / 2];
         var count = 0;
         for (var i = 0; i < times.Length; i++)
             for (var j = i + 1; j < times.Length; j++) slopes[count++] = (times[i] - times[j]) / (age[i] - age[j]);
