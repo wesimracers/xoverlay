@@ -314,7 +314,7 @@ public sealed class StandingsOverlay : Overlay
             return;
         }
         var lap = race.Session.Racing ? race.Frame.Cars[row.Car].Lap : 0;
-        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, race.Laps[row.Car].Best, 2), style.Value, style.Theme.Label, TextAlign.Right);
+        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, row.Car), 2), style.Value, style.Theme.Label, TextAlign.Right);
         else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, style.Theme.Label, TextAlign.Right);
     }
 

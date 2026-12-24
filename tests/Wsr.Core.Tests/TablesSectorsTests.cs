@@ -52,6 +52,42 @@ public sealed class TablesSectorsTests
         Assert.InRange(picture.Count(DrawKind.Fill, picture.Style.Theme.Loss), 0, 1);
     }
 
+    /// <summary>LMU says so while the lap is still running. A first sector of the driver that is five seconds too short would be the best of the day.</summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void Who_cuts_a_corner_gets_no_star_for_it_and_the_lap_is_crossed_out(bool isCut, int stars)
+    {
+        const int me = 19;
+        var signs = new List<int>();
+        var overlay = new SectorsOverlay();
+        TablePicture? running = null, finished = null;
+        TablesStage.Play(TablesStage.Script with { Sim = Sim.LeMansUltimate }, 600, Cut, after: context =>
+        {
+            var race = context.Race;
+            if (race.Frame.Cars[me].LapsCompleted == 3 && race.Sectors.Running(me, 0) > 0) running ??= TablesStage.Draw(overlay, context);
+            if (race.Laps[me].All is [.., { Number: 4 }]) finished ??= TablesStage.Draw(overlay, context);
+        });
+        foreach (var picture in new[] { running!, finished! })
+        {
+            var cell = picture.Style.Columns.ToArray().Single(column => column.Spec.Id == "s1");
+            var count = 0;
+            foreach (ref readonly var command in picture.List.Commands)
+                if (command.Kind == DrawKind.Shape && command.Box.X == cell.X && command.Box.Bottom < picture.Style.HeaderHeight + picture.Style.RowHeight) count++;
+            signs.Add(count);
+        }
+        Assert.Equal([stars, stars], signs);
+        Assert.Equal((0, isCut ? 1 : 0), (running!.Count(DrawKind.Fill, running.Style.Theme.Label), finished!.Count(DrawKind.Fill, finished.Style.Theme.Label)));
+
+        void Cut(Frame frame)
+        {
+            ref var car = ref frame.Cars[me];
+            if (car.LapsCompleted != 3) return;
+            car.RunningSectors = car.RunningSectors with { One = car.RunningSectors.One - 5 };
+            if (isCut) car.Flags |= CarFlags.LapInvalid;
+        }
+    }
+
     [Fact]
     public void Three_on_dry_and_three_on_wet_tyres_when_there_are_both()
     {

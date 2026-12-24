@@ -63,6 +63,7 @@ internal sealed class WebOutput
     {
         if (_readers.Count == 0) return;
         var context = _viewers ? Cleaned(driver) : driver;
+        if (_viewers) context.HidesPlans = _hidesPlans;
         for (var i = 0; i < _pictures.Length; i++)
         {
             var picture = _pictures[i];
@@ -116,7 +117,7 @@ internal sealed class WebOutput
     private OverlayContext Cleaned(OverlayContext driver)
     {
         if (_cleaned?.Race != driver.Race) _cleaned = new OverlayContext(driver.Race);
-        (_cleaned.Heart, _cleaned.Garage, _cleaned.HidesPlans) = (driver.Heart, driver.Garage, _hidesPlans);
+        (_cleaned.Heart, _cleaned.Garage) = (driver.Heart, driver.Garage);
         return _cleaned;
     }
 

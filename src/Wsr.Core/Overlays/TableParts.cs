@@ -40,6 +40,9 @@ public static class TableParts
         return laps.Last > 0 && !(laps.All is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(laps.Last));
     }
 
+    /// <summary>The best lap that counts, the one the game ranks by. Our own lap book also keeps a better one that was cut.</summary>
+    public static float BestLap(RaceState race, int car) => race.Frame.Cars[car].BestLap is > 0 and var best ? best : race.Laps[car].Best;
+
     /// <summary>The car with the best last lap of a class, -1 when nobody has one.</summary>
     public static int FastestLast(RaceState race, ClassTable table)
     {
@@ -179,6 +182,16 @@ public static class TableParts
         Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), known ? Trust.Measured : Trust.Unknown, color, font);
     }
 
+    /// <summary>A lap that does not count: still there, but crossed out.</summary>
+    public static void Struck(DisplayList list, OverlayStyle style, Box cell, float seconds, int decimals)
+    {
+        Span<char> buffer = stackalloc char[16];
+        var text = Format.LapTime(buffer, seconds, decimals);
+        var width = Math.Min(cell.Width, (int)style.Value.Measure(text));
+        list.Text(cell, text, style.Value, style.Theme.Label, TextAlign.Right);
+        list.Fill(new Box(cell.Right - width, cell.Y + (cell.Height / 2), width, Math.Max(1, style.Unit / 3)), style.Theme.Label);
+    }
+
     /// <summary>A dotted line on the border of two rows: places in between are left out.</summary>
     public static void LeftOut(DisplayList list, OverlayStyle style, int y)
     {
@@ -263,7 +276,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
-            case "best": TableParts.Time(list, style, cell, _race.Laps[car].Best, 1, _quiet); break;
+            case "best": TableParts.Time(list, style, cell, TableParts.BestLap(_race, car), 1, _quiet); break;
             case "average": Average(cell); break;
             case "last": Last(cell); break;
             case "incidents":
@@ -293,16 +306,11 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
         return float.IsNaN(threat) ? SameLap : threat >= MyRace;
     }
 
-    /// <summary>The newest lap, also one that does not count: that is crossed out.</summary>
     private void Last(Box cell)
     {
-        var laps = _race.Laps[car];
-        var struck = laps.Last > 0 && !TableParts.LastCounts(_race, car);
-        TableParts.Time(list, style, cell, laps.Last, 1, struck ? style.Theme.Label : _quiet, Fastest ? BestOf.Class : BestOf.Nobody);
-        if (!struck) return;
-        Span<char> buffer = stackalloc char[16];
-        var width = Math.Min(cell.Width, (int)style.Value.Measure(Format.LapTime(buffer, laps.Last, 1)));
-        list.Fill(new Box(cell.Right - width, cell.Y + (cell.Height / 2), width, Math.Max(1, style.Unit / 3)), style.Theme.Label);
+        var last = _race.Laps[car].Last;
+        if (last > 0 && !TableParts.LastCounts(_race, car)) TableParts.Struck(list, style, cell, last, 1);
+        else TableParts.Time(list, style, cell, last, 1, _quiet, Fastest ? BestOf.Class : BestOf.Nobody);
     }
 
     private void Average(Box cell)

@@ -91,11 +91,18 @@ public sealed class SectorsOverlay : Overlay
         return count;
     }
 
-    /// <summary>The time of the lap the sectors belong to. For a moment after the line the game has not published it: then what the sectors add up to.</summary>
-    private static float LastLap(RaceState race, int car)
+    /// <summary>The lap the sectors belong to. False for a moment after the line: the game has not published it yet.</summary>
+    private static bool TryLast(RaceState race, int car, out LapRecord lap)
     {
         var laps = race.Laps[car];
-        if (laps.All is [.., var newest] && !(newest.EndedAt < laps.RunningSince - 1)) return newest.Time;
+        lap = laps.All is [.., var newest] ? newest : default;
+        return laps.All.Length > 0 && !(lap.EndedAt < laps.RunningSince - 1);
+    }
+
+    /// <summary>The time of that lap. Until it is published: what the sectors add up to.</summary>
+    private static float LastLap(RaceState race, int car)
+    {
+        if (TryLast(race, car, out var lap)) return lap.Time;
         var sum = 0f;
         for (var sector = 0; sector < race.Sectors.Count; sector++) sum += race.Sectors.Last(car, sector);
         return race.Sectors.Count > 0 ? sum : float.NaN;
@@ -125,9 +132,10 @@ public sealed class SectorsOverlay : Overlay
                     if (place > 0) list.Text(cell, Format.Whole(buffer, place), mine ? style.ValueBold : style.Value, mine ? theme.Key : theme.Label, TextAlign.Right);
                     break;
                 case "s1" or "s2" or "s3": Sector(style, list, cell, race, car, driver.ClassId, SlotOf(column.Spec.Id), isPlayer); break;
+                case "lap" when TryLast(race, car, out var last) && last.Time > 0 && (last.Marks & LapMarks.Invalid) != 0: TableParts.Struck(list, style, cell, last.Time, 3); break;
                 case "lap":
                     var lap = LastLap(race, car);
-                    TableParts.Time(list, style, cell, lap, 3, theme.Text, lap <= race.Laps.ClassBest(driver.ClassId) ? BestOf.Class : mine && lap <= race.Laps[car].Best ? BestOf.Driver : BestOf.Nobody);
+                    TableParts.Time(list, style, cell, lap, 3, theme.Text, lap <= race.Laps.ClassBest(driver.ClassId) ? BestOf.Class : mine && lap <= TableParts.BestLap(race, car) ? BestOf.Driver : BestOf.Nobody);
                     break;
                 default: cells.Draw(column.Spec.Id, cell); break;
             }
@@ -141,8 +149,12 @@ public sealed class SectorsOverlay : Overlay
         var running = isPlayer ? race.Sectors.Running(car, sector) : float.NaN;
         var isNew = !float.IsNaN(running);
         var time = isNew ? running : race.Sectors.Last(car, sector);
-        var best = time <= race.Sectors.ClassBest(classId, sector) ? BestOf.Class : car == race.Me && time <= race.Sectors.Best(car, sector) ? BestOf.Driver : BestOf.Nobody;
+        var marks = isNew ? race.Laps[car].RunningMarks : TryLast(race, car, out var last) ? last.Marks : LapMarks.None;
+        var best = IsBest(race.Sectors.ClassBest(classId, sector)) ? BestOf.Class : car == race.Me && IsBest(race.Sectors.Best(car, sector)) ? BestOf.Driver : BestOf.Nobody;
         TableParts.Time(list, style, cell, time, 3, isNew ? style.Theme.Key : style.Theme.Text, best, isNew ? style.ValueBold : style.Value);
+
+        // On a lap that was cut, or through the pits, a sector can be shorter than the best one without being it.
+        bool IsBest(float known) => time == known || (time < known && (marks & (LapMarks.Invalid | LapMarks.In | LapMarks.Out)) == 0);
     }
 
     /// <param name="to">The car he is compared with. Himself = his best lap, when nobody else has driven one.</param>
@@ -166,7 +178,7 @@ public sealed class SectorsOverlay : Overlay
             var slot = SlotOf(column.Spec.Id);
             if (slot < 0 && column.Spec.Id != "lap") continue;
             var cell = new Box(column.X, y, column.Width, style.RowHeight);
-            var seconds = slot >= 0 ? lost[slot] : LastLap(race, me) - (to == me ? race.Laps[me].Best : LastLap(race, to));
+            var seconds = slot >= 0 ? lost[slot] : LastLap(race, me) - (to == me ? TableParts.BestLap(race, me) : LastLap(race, to));
             if (float.IsNaN(seconds)) continue;
             left = left == 0 ? column.X : Math.Min(left, column.X);
             var text = Format.Signed(buffer, seconds, 3);

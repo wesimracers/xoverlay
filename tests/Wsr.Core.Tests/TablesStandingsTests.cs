@@ -196,18 +196,25 @@ public sealed class TablesStandingsTests
         var line = picture.Lines.First(line => line.StartsWith($"1 {race.Info.Driver(leader)!.CarNumber} ", StringComparison.Ordinal));
         Assert.Contains(Format.LapTime(buffer, race.Laps[leader].Best, 2).ToString(), line, StringComparison.Ordinal);
         Assert.Contains(Format.Number(buffer, race.Standings.Mine.Rows[1].GapToLeader, 2).ToString(), picture.Lines.First(line => line.StartsWith("2 ", StringComparison.Ordinal)), StringComparison.Ordinal);
+        // Our own book also keeps a quicker lap that was cut. The game ranks by the one that counts, and so do the gaps below.
+        race.Laps[leader].Best -= 1;
+        picture.Again();
+        Assert.Contains(line, picture.Lines);
     }
 
     [Fact]
-    public void The_best_last_lap_of_a_class_has_a_star_and_a_lap_that_does_not_count_never()
+    public void The_best_last_lap_of_a_class_has_a_star_and_a_lap_that_does_not_count_is_crossed_out()
     {
-        var context = TablesStage.Play(TablesStage.Script, 420);
-        var race = context.Race;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        var stars = picture.Count(DrawKind.Shape, picture.Style.Theme.Best);
-        Assert.InRange(stars, 1, 3);
-        var mine = race.Standings.Mine!;
-        var fastest = TableParts.FastestLast(race, mine);
-        Assert.Equal(mine.Rows.ToArray().Min(row => race.Laps[row.Car].Last), race.Laps[fastest].Last);
+        var race = TablesStage.Shared(Sim.LeMansUltimate).Race;
+        var fastest = TableParts.FastestLast(race, race.Standings.Mine!);
+        Assert.Equal(race.Standings.Mine!.Rows.ToArray().Min(row => race.Laps[row.Car].Last), race.Laps[fastest].Last);
+        // The same race again, only that this car cuts a corner on every lap.
+        var context = TablesStage.Play(TablesStage.Script with { Sim = Sim.LeMansUltimate }, 420, frame => frame.Cars[fastest].Flags |= CarFlags.LapInvalid);
+        Assert.NotEqual(fastest, TableParts.FastestLast(context.Race, context.Race.Standings.Mine!));
+        foreach (var (now, struck) in new[] { (race, 0), (context.Race, 1) })
+        {
+            var picture = TablesStage.Draw(new StandingsOverlay(), new OverlayContext(now) { Garage = true });
+            Assert.Equal((3, struck), (picture.Count(DrawKind.Shape, picture.Style.Theme.Best), picture.Count(DrawKind.Fill, picture.Style.Theme.Label)));
+        }
     }
 }
