@@ -1,17 +1,57 @@
+using Wsr.Core.Model;
+
 namespace Wsr.Core.Race;
 
+/// <summary>What can happen. The text says what <see cref="RaceEvent.Value"/> and <see cref="RaceEvent.Before"/> hold; NaN when it says nothing.</summary>
 public enum RaceEventKind : byte
 {
     None,
     // Session
-    SessionStarted, GreenFlag, CautionStarted, CautionEnded, LastLap, Checkered, PlayerFinished,
+    /// <summary>We follow a session from here on, also when it was already running.</summary>
+    SessionStarted,
+    /// <summary>Races only, and only when we saw it.</summary>
+    GreenFlag,
+    CautionStarted, CautionEnded,
+    /// <summary>The player has begun the last lap.</summary>
+    LastLap,
+    /// <summary>The chequered flag is out. iRacing shows it up to 7 s before the winner is there, see <see cref="SessionTracker.WonAt"/>.</summary>
+    Checkered,
+    PlayerFinished,
     // Every car
-    LapCompleted, PersonalBest, ClassBest, PositionGained, PositionLost, PitEntered, PitExited, TyreKindChanged, PaceSlower, PaceFaster,
-    PenaltyGiven, PenaltyServed, Retired, CarStopped, BackUnderway, DriverChanged,
+    /// <summary>Value = lap time; Lap = the finished lap, not the running one. The whole record is the newest in <see cref="CarLaps.All"/>.</summary>
+    LapCompleted,
+    /// <summary>Value and Before = lap times. Not for the first two laps of a race: they always beat the start.</summary>
+    PersonalBest, ClassBest,
+    PositionGained, PositionLost,
+    /// <summary>The car turned in from the track. Comes when it is sure, at most 5 s later.</summary>
+    PitEntered,
+    /// <summary>The car drove out, also after a tow or from the garage. Value = seconds in the lane, Before = seconds standing.</summary>
+    PitExited,
+    /// <summary>From wet to dry tyres or back at a stop. Value and Before = <see cref="TyreKind"/>.</summary>
+    TyreKindChanged,
+    PaceSlower, PaceFaster,
+    /// <summary>Value = seconds when the game says it. Kind and reason: <see cref="CarStatusBoard.LastPenalty"/>.</summary>
+    PenaltyGiven, PenaltyServed,
+    /// <summary>Out of the race: the game says so, or the car has been away for two minutes. One in eight comes back: then BackUnderway.</summary>
+    Retired,
+    /// <summary>Standing on the track, not in the pits.</summary>
+    CarStopped,
+    /// <summary>After CarStopped or Retired.</summary>
+    BackUnderway,
+    /// <summary>Another person drives the same car.</summary>
+    DriverChanged,
     // The player
-    IncidentPoints, NearMiss, OffTrack, DriverMark, BlueFlag, ClosingFast, SetupChanged, ControlChanged, TankLow, ServiceStarted, ServiceFinished,
+    IncidentPoints, NearMiss, OffTrack, DriverMark, BlueFlag, ClosingFast, SetupChanged,
+    /// <summary>Other = (int)<see cref="InCarControl"/>, Value and Before = its setting. Once when the driver has stopped turning.</summary>
+    ControlChanged,
+    TankLow,
+    ServiceStarted,
+    /// <summary>Value = seconds the crew worked.</summary>
+    ServiceFinished,
     // Conditions
-    WetnessChanged, RainStarted, RainStopped, DeclaredWet, DeclaredDry,
+    /// <summary>Value and Before = <see cref="WeatherSample.Wetness"/>.</summary>
+    WetnessChanged,
+    RainStarted, RainStopped, DeclaredWet, DeclaredDry,
     // Conclusions
     StrategyChanged, CrossoverNear, TyresAging,
     /// <summary>Corner passes and driving numbers of the player's last lap are ready.</summary>
@@ -29,21 +69,29 @@ public readonly record struct RaceEvent(long Number, RaceEventKind Kind, double 
 
 /// <summary>
 /// The story of the session as a list of events. The newest 1024 stay in memory. Readers keep the last number they saw
-/// and ask for everything after it, so nobody needs to subscribe.
+/// and ask for everything after it, so nobody needs to subscribe. It watches the player's cockpit and the weather itself;
+/// everything else is told by the module that knows it.
 /// </summary>
 public sealed class RaceEventLog(RaceState race) : RaceModule(race)
 {
     private const int Size = 1024;
     private readonly RaceEvent[] _ring = new RaceEvent[Size];
+    private readonly Steady<float>[] _controls = new Steady<float>[(int)InCarControl.Count];
+    private Steady<bool> _blue, _rain, _wet;
+    private Steady<byte> _wetness;
+    private RaceInfo? _info;
+    private double _drivingSince = double.NaN, _serviceSince = double.NaN;
+    private bool _mark, _started;
 
     public long LastNumber { get; private set; }
 
-    public void Add(RaceEventKind kind, int car = -1, int other = -1, float value = float.NaN, float before = float.NaN)
+    /// <param name="lap">The lap it belongs to when that is not the running one.</param>
+    public void Add(RaceEventKind kind, int car = -1, int other = -1, float value = float.NaN, float before = float.NaN, int lap = -1)
     {
         var known = (uint)car < (uint)Frame.CarCount;
         LastNumber++;
         _ring[LastNumber % Size] = new RaceEvent(LastNumber, kind, Race.Now, Frame.SessionTime, car, other, value, before,
-            known ? Frame.Cars[car].Lap : -1, known ? Frame.Cars[car].LapFraction : float.NaN);
+            lap >= 0 || !known ? lap : Frame.Cars[car].Lap, known ? Frame.Cars[car].LapFraction : float.NaN);
     }
 
     /// <summary>The next event after <paramref name="number"/>; false when there is none yet.</summary>
@@ -59,11 +107,99 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         return true;
     }
 
+    /// <summary>The list goes on: readers may be behind. Only what we compare with is forgotten.</summary>
     public override void Reset()
     {
+        Array.Clear(_controls);
+        (_blue, _rain, _wet, _wetness) = (default, default, default, default);
+        _info = null;
+        (_drivingSince, _serviceSince) = (double.NaN, double.NaN);
+        (_mark, _started) = (false, false);
     }
 
     public override void Update()
     {
+        WatchWeather();
+        if (Race.Me >= 0) WatchCockpit(Race.Me, Frame.Player);
+        if (!ReferenceEquals(_info, Info)) CompareInfo();
+        _started = true;
+    }
+
+    private void WatchWeather()
+    {
+        var weather = Frame.Weather;
+        if (weather.Wetness > 0 && _wetness.Take(weather.Wetness, Race.Now, 10, out var before)) Add(RaceEventKind.WetnessChanged, value: weather.Wetness, before: before);
+        if (_wet.Take(weather.DeclaredWet, Race.Now, 2, out _)) Add(weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry);
+        if (float.IsNaN(weather.Rain)) return;
+        // A shower comes and goes: it has stopped only after a minute without a drop.
+        var rain = weather.Rain > (_rain.Value ? 0.001f : 0.01f);
+        if (_rain.Take(rain, Race.Now, rain ? 5 : 60, out _)) Add(rain ? RaceEventKind.RainStarted : RaceEventKind.RainStopped);
+    }
+
+    private void WatchCockpit(int me, PlayerSample player)
+    {
+        if (player.DriverMark && !_mark && _started) Add(RaceEventKind.DriverMark, me);
+        _mark = player.DriverMark;
+        // At the start iRacing takes a car that is not over the line yet for a lapping one.
+        var blue = (Frame.Flags & TrackFlags.Blue) != 0 && !(Race.Session.TimeGone < 30);
+        // One car that comes past is one event, also when the flag blinks.
+        if (_blue.Take(blue, Race.Now, blue ? 0.5 : 5, out _) && blue) Add(RaceEventKind.BlueFlag, me);
+        WatchService(me, player.PitServiceActive);
+        WatchControls(me, player);
+    }
+
+    private void WatchService(int me, bool working)
+    {
+        if (working == !double.IsNaN(_serviceSince)) return;
+        if (working && _started) Add(RaceEventKind.ServiceStarted, me);
+        else if (!working) Add(RaceEventKind.ServiceFinished, me, value: (float)(Frame.SessionTime - _serviceSince));
+        _serviceSince = working ? Frame.SessionTime : double.NaN;
+    }
+
+    /// <summary>In the garage the games show other numbers, so a control counts only after five seconds of driving.</summary>
+    private void WatchControls(int me, PlayerSample player)
+    {
+        if (!player.Driving) _drivingSince = double.NaN;
+        else if (double.IsNaN(_drivingSince)) _drivingSince = Race.Now;
+        if (!(Race.Now - _drivingSince > 5)) return;
+        for (var i = 0; i < _controls.Length; i++)
+        {
+            var now = player.Controls[i];
+            if (!float.IsNaN(now) && _controls[i].Take(now, Race.Now, 1, out var before)) Add(RaceEventKind.ControlChanged, me, i, now, before);
+        }
+    }
+
+    private void CompareInfo()
+    {
+        var (old, now) = (_info, Info);
+        _info = now;
+        if (old is null) return;
+        if (old.Setup is { } was && now.Setup is { } setup && (was.UpdateCount != setup.UpdateCount || was.Name != setup.Name)) Add(RaceEventKind.SetupChanged, Race.Me);
+        for (var car = 0; car < now.Drivers.Count; car++)
+        {
+            if (now.Driver(car) is not { } driver || old.Driver(car) is not { } earlier || driver.EntryId != earlier.EntryId || driver.Name.Length == 0 || earlier.Name.Length == 0) continue;
+            if (driver.DriverId > 0 && earlier.DriverId > 0 ? driver.DriverId != earlier.DriverId : driver.Name != earlier.Name) Add(RaceEventKind.DriverChanged, car);
+        }
+    }
+}
+
+/// <summary>A value that counts as changed only after it has stayed the same for a while: flags and dials flicker.</summary>
+internal struct Steady<T> where T : struct, IEquatable<T>
+{
+    private T _next;
+    private double _since;
+    private bool _known;
+
+    public T Value { get; private set; }
+
+    /// <summary>True once when the value has really changed. The first value is no change.</summary>
+    public bool Take(T value, double clock, double seconds, out T before)
+    {
+        before = Value;
+        if (!_known) (_known, Value, _next, _since) = (true, value, value, clock);
+        if (!value.Equals(_next)) (_next, _since) = (value, clock);
+        if (value.Equals(Value) || clock - _since < seconds) return false;
+        Value = value;
+        return true;
     }
 }

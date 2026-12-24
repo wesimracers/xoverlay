@@ -55,6 +55,12 @@ public sealed class RaceSimulator
 
     public DemoClass ClassOf(int car) => _cars[car].Class;
 
+    /// <summary>Session time of every line crossing, the first one at the start of the formation lap.</summary>
+    public IReadOnlyList<double> LineCrossings(int car) => _cars[car].Lines;
+
+    /// <summary>Every finished visit to the pits.</summary>
+    public IReadOnlyList<DemoStop> PitVisits(int car) => _cars[car].Visits;
+
     /// <summary>Seconds the car behind really needs to reach the place where the car ahead is now, at its present pace.</summary>
     public float TrueGap(int behind, int ahead)
     {
@@ -146,11 +152,13 @@ public sealed class RaceSimulator
             {
                 car.Served = true;
                 car.Standing = StandTime(car, weather);
+                car.Visit = car.Visit with { Stood = car.Standing };
                 speed = 0;
             }
             else if (car.Served && fraction is > PitExit and < 0.5f)
             {
                 car.InLane = false;
+                car.Visits.Add(car.Visit with { Out = _time });
             }
         }
         else
@@ -161,7 +169,7 @@ public sealed class RaceSimulator
                 car.Trouble -= seconds;
                 speed *= 0.45f;
             }
-            if (car.WantsStop && fraction is > PitEntry and < 0.99f) (car.InLane, car.Served) = (true, false);
+            if (car.WantsStop && fraction is > PitEntry and < 0.99f) (car.InLane, car.Served, car.Visit) = (true, false, new DemoStop(LapsCompleted(car.Index) + 1, _time, 0, 0, 0, false));
         }
         car.Moving = speed;
         car.Distance += speed * seconds / _track.Length;
@@ -197,9 +205,11 @@ public sealed class RaceSimulator
 
     private void Serviced(Car car, DemoWeather weather)
     {
-        car.Fuel += FuelWanted(car);
         var wantWet = weather.Wetness >= 4;
-        if (car.TyreLaps > 12 || car.Wet != wantWet) (car.TyreLaps, car.Wet) = (0, wantWet);
+        var tyres = car.TyreLaps > 12 || car.Wet != wantWet;
+        car.Visit = car.Visit with { Fuel = FuelWanted(car), NewTyres = tyres };
+        car.Fuel += car.Visit.Fuel;
+        if (tyres) (car.TyreLaps, car.Wet) = (0, wantWet);
         car.Stops++;
         car.WantsStop = false;
         car.Standing = 0;
@@ -216,6 +226,7 @@ public sealed class RaceSimulator
             if (!(car.BestLap <= car.NewLap)) (car.BestLap, car.BestSectors) = (car.NewLap, car.Running);
         }
         car.Running = Splits.Unknown;
+        car.Lines.Add(crossed);
         car.LapStarted = crossed;
         car.GapShown = float.NaN;
         car.TyreLaps++;
@@ -488,6 +499,9 @@ public sealed class RaceSimulator
         public int Index, Stops, TyreLaps, FinishOrder, Patience;
         public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, GapShown = float.NaN, ShownTread, ShownTemp;
         public Splits Running = Splits.Unknown, LastSectors = Splits.Unknown, BestSectors = Splits.Unknown;
+        public readonly List<double> Lines = [];
+        public readonly List<DemoStop> Visits = [];
+        public DemoStop Visit;
         public double Distance, LapStarted = double.NaN, FinishDistance, NewLapAt = double.NaN;
         public float NewLap;
         public bool Wet, InLane, Served, WantsStop, Finished;

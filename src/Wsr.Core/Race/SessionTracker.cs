@@ -6,6 +6,9 @@ namespace Wsr.Core.Race;
 public sealed class SessionTracker(RaceState race) : RaceModule(race)
 {
     private double _settledAt;
+    private Steady<bool> _neutral;
+    private int _leader = -1, _leaderLaps;
+    private bool _watching, _late, _greenTold, _lastLapTold, _endTold;
 
     public SessionKind Kind { get; private set; }
     public SessionPhase Phase { get; private set; }
@@ -21,16 +24,103 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public double TimeLeft { get; private set; } = double.NaN;
     /// <summary>Seconds since the green flag (races) or since the session began, NaN when unknown.</summary>
     public double TimeGone { get; private set; } = double.NaN;
-    /// <summary>Session time of the green flag, NaN before it.</summary>
+    /// <summary>Session time of the green flag, NaN before it. When we came later it is worked out from the clock; NaN when the race has none.</summary>
     public double GreenAt { get; private set; } = double.NaN;
+    /// <summary>We were there at the green flag. False in a running race: what happened before we came is unknown.</summary>
+    public bool SawStart => !_late && !double.IsNaN(GreenAt);
+    /// <summary>Session time at which the winner of the race finished, NaN before. Whoever crosses the line after him has finished too, see <see cref="CarLaps.Finished"/>.</summary>
+    public double WonAt { get; private set; } = double.NaN;
     /// <summary>Full length of the session in seconds, NaN when it is limited by laps only.</summary>
     public double TimeLimit { get; private set; } = double.NaN;
 
-    public override void Reset() => _settledAt = Race.Now + RaceState.SettleSeconds;
+    public override void Reset()
+    {
+        _settledAt = Race.Now + RaceState.SettleSeconds;
+        (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
+        TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
+        (_neutral, _leader) = (default, -1);
+        _watching = _late = _greenTold = _lastLapTold = _endTold = false;
+    }
+
+    public override void Begin() => Race.Events.Add(RaceEventKind.SessionStarted);
 
     public override void Update()
     {
+        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name, TimeLimit) = (session.Kind, session.Name, session.TimeLimit);
         Phase = Frame.Phase;
-        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name) = (session.Kind, session.Name);
+        TimeLeft = Math.Max(0, Frame.TimeRemaining);
+        if (!_watching && Phase != SessionPhase.Unknown)
+        {
+            (_watching, _late, _endTold) = (true, Racing, Phase >= SessionPhase.Checkered);
+            if (_endTold) WonAt = Frame.SessionTime;
+        }
+        if (IsRace && Racing && double.IsNaN(GreenAt))
+        {
+            // While a game loads, a race that is long under way can look like one before the start.
+            _late = _late || SomebodyHasDoneALap();
+            if (!_late) GreenAt = Frame.SessionTime;
+            else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
+        }
+        var worked = TimeLimit - TimeLeft;
+        TimeGone = IsRace ? Frame.SessionTime - GreenAt : double.IsNaN(worked) ? Frame.SessionTime : worked;
+        if (IsRace && Phase >= SessionPhase.Checkered && double.IsNaN(WonAt)) LookForWinner();
+        if (!Settling) Tell();
+    }
+
+    private void Tell()
+    {
+        if (!_endTold && Phase >= SessionPhase.Checkered)
+        {
+            _endTold = true;
+            Race.Events.Add(RaceEventKind.Checkered);
+        }
+        if (!IsRace || !Racing) return;
+        if (!_greenTold && SawStart) Race.Events.Add(RaceEventKind.GreenFlag);
+        _greenTold = true;
+        if (_neutral.Take(Neutralised, Race.Now, 1, out _)) Race.Events.Add(Neutralised ? RaceEventKind.CautionStarted : RaceEventKind.CautionEnded);
+        if (_lastLapTold || Race.Me < 0 || !OnLastLap(Race.Me)) return;
+        _lastLapTold = true;
+        Race.Events.Add(RaceEventKind.LastLap, Race.Me);
+    }
+
+    private bool SomebodyHasDoneALap()
+    {
+        for (var car = 0; car < Frame.CarCount; car++)
+            if (Frame.Cars[car].LapsCompleted > 0) return true;
+        return false;
+    }
+
+    /// <summary>The forecast says so, or this lap must be the last: by the lap limit, begun under the white flag, or begun after the clock had run out.</summary>
+    private bool OnLastLap(int me)
+    {
+        ref readonly var mine = ref Frame.Cars[me];
+        if (Race.Laps[me].Finished) return false;
+        if (Race.Finish.LastLap || (Frame.LapLimit > 0 && mine.LapsCompleted == Frame.LapLimit - 1)) return true;
+        // Whoever leads the race and comes round after zero has finished with that.
+        return Race.Passed(me, 0, out _) && double.IsNaN(WonAt) && ((Frame.Flags & TrackFlags.White) != 0 || (TimeLeft == 0 && mine.Position != 1));
+    }
+
+    /// <summary>
+    /// LMU says it for every car. iRacing only shows the flag when the leader is about to finish, so his crossing counts:
+    /// a car that crosses the line before him has another lap to go.
+    /// </summary>
+    private void LookForWinner()
+    {
+        var (first, farthest) = (-1, double.NegativeInfinity);
+        for (var car = 0; car < Frame.CarCount; car++)
+        {
+            ref readonly var sample = ref Frame.Cars[car];
+            if (Info.Driver(car) is not { IsPaceCar: false }) continue;
+            if (sample.Outcome == CarOutcome.Finished)
+            {
+                WonAt = Frame.SessionTime;
+                return;
+            }
+            if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
+        }
+        // Compared with the leader of the frame before: position and lap count may change a moment apart.
+        if (_leader >= 0 && Race.Passed(_leader, 0, out var at)) WonAt = at;
+        else if (_leader >= 0 && Frame.Cars[_leader].LapsCompleted > _leaderLaps) WonAt = Frame.SessionTime;
+        else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
     }
 }

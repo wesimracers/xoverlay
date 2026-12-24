@@ -113,8 +113,11 @@ public sealed class RaceState
         if (!ReferenceEquals(info, Info)) TakeInfo(info);
         for (var car = 0; car < Frame.MaxCars; car++)
         {
+            ref readonly var sample = ref frame.Cars[car];
             _before[car] = _now[car];
-            _now[car] = frame.Cars[car].InWorld ? (frame.Cars[car].LapFraction, frame.Cars[car].SeenAt) : (float.NaN, double.NaN);
+            // A new place without a new time (iRacing's clock stalls for a step) waits for the next one, or the line gets lost.
+            if (!sample.InWorld) _now[car] = (float.NaN, double.NaN);
+            else if (sample.SeenAt != _now[car].At) _now[car] = (sample.LapFraction, sample.SeenAt);
         }
         Session.Update();
         if (Session.Settling) return;
