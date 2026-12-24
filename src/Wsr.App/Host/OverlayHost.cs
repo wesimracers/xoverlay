@@ -22,7 +22,7 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 internal sealed class OverlayHost : IDisposable
 {
     private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
-    private const double BudgetSeconds = 0.0015;
+    private const double BudgetSeconds = 0.0015, OutOfTheCar = 2;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
@@ -32,12 +32,16 @@ internal sealed class OverlayHost : IDisposable
     private List<Screen> _screens = [];
     private long _lastStep;
     private (RaceState? Race, long Info, SessionKind Session) _laidOut;
+    /// <summary>The driver's car and the session were known when the windows were laid out.</summary>
+    private bool _fits;
     /// <summary>What everything about the race looks at: the running session, or while the game shows a replay the moment in the picture.</summary>
     private OverlayContext _shown = null!;
+    /// <summary>Since when, on the clock of the running session.</summary>
+    private double _since;
     private bool _late;
     private OverlayContext? _sample;
     private int _first;
-    private double _nextCost;
+    private double _nextCost, _drove = double.NegativeInfinity;
     private bool _editing;
     private string _arranged = "";
 
@@ -71,9 +75,11 @@ internal sealed class OverlayHost : IDisposable
     public void Follow(RaceState race, bool late, int watched)
     {
         _late = late;
-        if (!ReferenceEquals(race, _shown.Race)) _shown = race.IsPast ? new OverlayContext(race) : Context;
-        if (!race.IsPast || _shown.Pointed.Car == watched) return;
-        _shown.Pointed = watched < 0 ? PointedCar.None : new PointedCar(watched, double.PositiveInfinity);
+        if (!ReferenceEquals(race, _shown.Race)) (_shown, _since) = (race.IsPast ? new OverlayContext(race) { Example = _editing } : Context, Context.Race.Now);
+        if (!race.IsPast) return;
+        // What the engineer said before is no answer to a question about the replay.
+        if (Context.Card.Clock >= _since) (_shown.Card, _shown.Tap) = (Context.Card, Context.Tap);
+        if (_shown.Pointed.Car != watched) _shown.Pointed = watched < 0 ? PointedCar.None : new PointedCar(watched, double.PositiveInfinity);
     }
 
     /// <summary>What is shown of a replay, null when the game shows none or nobody knows anything about it.</summary>
@@ -99,7 +105,7 @@ internal sealed class OverlayHost : IDisposable
     /// <param name="layout">See <see cref="CommandKind.EditLayout"/>.</param>
     public void Edit(bool on, string layout)
     {
-        (_editing, _arranged, Context.Example) = (on, on ? layout : "", on);
+        (_editing, _arranged, Context.Example, _shown.Example) = (on, on ? layout : "", on, on);
         if (on && _sample is null) Task.Run(() => _sample = SampleRace.Make());
         Apply(_settings);
         foreach (var item in _items) item.Window?.SetMovable(on);
@@ -121,7 +127,7 @@ internal sealed class OverlayHost : IDisposable
         var settings = _settings;
         Context.Race.Settings = settings.Race;
         var race = _shown.Race;
-        _laidOut = (race, race.Info.Version, race.Session.Kind);
+        (_laidOut, _fits) = ((race, race.Info.Version, race.Session.Kind), race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
         var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
@@ -133,21 +139,27 @@ internal sealed class OverlayHost : IDisposable
             var screen = Placement.Home(item.Settings, _screens, game);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Overlay.Measure(ContextOf(item.Overlay), item.Style);
-            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Max(4, height));
+            item.Place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
     }
 
     /// <summary>
-    /// The game, the session, the car and the classes decide which layout is used and how large tables are. A window that
-    /// changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// The game, the session, the car, the classes and whether the driver sits in it decide which layout is used and how large
+    /// overlays are. A window that changes its size costs the game a frame, so this waits until the car stands or nobody drives.
+    /// Who starts the app in the middle of a race gets the right sizes at once: until then they are those of no game at all.
     /// </summary>
-    private void FollowSession()
+    private void FollowSession(double clock)
     {
-        var race = _shown.Race;
-        if (!race.Live || _laidOut == (race, race.Info.Version, race.Session.Kind) || (!race.IsPast && race.Frame.Player.Driving && !(race.Frame.Player.Speed < 1))) return;
+        var (race, player) = (_shown.Race, Context.Race.Frame.Player);
+        // One picture without the driver may be a hiccup, and a car that still rolls is still raced.
+        if (player.Driving || player.Speed >= 1) _drove = clock;
+        // What was then is shown as it looked then.
+        var garage = !race.IsPast && clock - _drove > OutOfTheCar;
+        if ((_laidOut == (race, race.Info.Version, race.Session.Kind) && garage == _shown.Garage) || (!race.IsPast && _fits && player.Driving && !(player.Speed < 1))) return;
         if (_laidOut.Race == race && _laidOut.Session != race.Session.Kind) _byButton.Clear();
+        _shown.Garage = garage;
         LayOut();
     }
 
@@ -156,7 +168,7 @@ internal sealed class OverlayHost : IDisposable
         var step = (long)(clock * StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
-        FollowSession();
+        FollowSession(clock);
         var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < _items.Count; i++)
         {
@@ -209,7 +221,9 @@ internal sealed class OverlayHost : IDisposable
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
-            item.Overlay.Compose(_editing && context.Race.Me < 0 && _sample is { } sample ? sample : context, item.Style, now);
+            var shown = _editing && context.Race.Me < 0 && _sample is { } sample ? sample : context;
+            shown.Garage = context.Garage;
+            item.Overlay.Compose(shown, item.Style, now);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
