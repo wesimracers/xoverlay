@@ -122,7 +122,7 @@ public sealed class PagesImportTests
         Assert.Equal(["last", "number", "interval", "best"], columns.Select(column => column.Spec.Id));
         // They were always shown in capitals.
         Assert.Equal(["LAST", "NR", "INT", "BEST"], columns.Select(column => column.Header));
-        Assert.Equal([14f, 4.2f, 6.6f, 7f], columns.Select(column => column.Digits));
+        Assert.Equal([14f, 4.2f, 5.8f, 7f], columns.Select(column => column.Digits));
         // The seconds on the road never worked there, so "off" was no choice.
         Assert.Equal([true, true, true, false], columns.Select(column => column.On));
         Assert.Equal("4", settings.Overlays["relative"].Options["ahead"]);
@@ -215,6 +215,9 @@ public sealed class PagesImportTests
         // Who had made no list had the one of the old app.
         Assert.Contains(shield.AllowedApps, app => app is { Name: "Apple Music", Process: "AppleMusic" });
     }
+
+    [Fact]
+    public void The_length_of_the_pedal_trace_comes_along() => Assert.Equal("20", Import("""{"input_settings":{"window_seconds":20}}""").Settings.Overlays["inputs"].Options["seconds"]);
 
     [Fact]
     public void What_starts_anew_is_said_when_the_driver_had_changed_it() => Assert.Equal(["Not taken over: the order of the alerts and the tyre temperatures."],
