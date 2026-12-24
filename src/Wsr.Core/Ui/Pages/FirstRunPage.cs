@@ -191,7 +191,7 @@ public sealed class FirstRunPage : Page
         if (_report is not { } report)
         {
             ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed.");
-            if (_overlayManager is not null) Found(ui, "Overlay Manager", "Your overlays, columns, fuel rules, marked drivers and protection.", Shapes.Eye);
+            if (_overlayManager is not null) Found(ui, "Overlay Manager", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
             if (_inputForge is not null) Found(ui, "InputForge", "Your button mappings, profiles and layers.", Shapes.Keys);
             return;
         }
@@ -209,8 +209,11 @@ public sealed class FirstRunPage : Page
         var box = ui.Take(ui.Px(76));
         ui.List.Fill(box, UiTheme.Card, ui.Px(8));
         ui.List.Shape(new Box(box.X + ui.Px(20), box.Y + ui.Px(24), ui.Px(28), ui.Px(28)), icon, UiTheme.Accent);
-        ui.List.Text(new Box(box.X + ui.Px(68), box.Y + ui.Px(14), box.Width - ui.Px(80), ui.Px(24)), title, ui.Heading, UiTheme.Strong);
-        ui.List.Text(new Box(box.X + ui.Px(68), box.Y + ui.Px(40), box.Width - ui.Px(80), ui.Px(22)), text, ui.Body, UiTheme.Soft);
+        using (ui.Column(Box.FromEdges(box.X + ui.Px(68), box.Y + ui.Px(11), box.Right - ui.Px(12), box.Bottom)))
+        {
+            ui.Heading2(title);
+            ui.Paragraph(text, UiTheme.Soft);
+        }
         ui.Space();
     }
 

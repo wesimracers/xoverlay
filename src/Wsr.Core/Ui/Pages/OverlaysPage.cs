@@ -116,14 +116,14 @@ public sealed class OverlaysPage : Page
         foreach (var overlay in app.Overlays)
         {
             var it = new Edited(app, layout, overlay.Spec);
-            var id = it.Spec.Id;
+            var title = it.Spec.Title;
             var line = ui.Take(ui.Px(36));
-            var chosen = !_editsRule && id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id);
-            if (ui.SurfaceAt(line, id, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (id, "", false);
-            ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), it.Spec.Title, chosen ? ui.BodyBold : ui.Body, it.Now.On ? UiTheme.Strong : UiTheme.Soft);
+            var chosen = !_editsRule && it.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id);
+            if (ui.SurfaceAt(line, title, chosen, spare: ui.Px(60))) (_chosen, _column, _editsRule) = (it.Spec.Id, "", false);
+            ui.List.Text(new Box(line.X + ui.Px(12), line.Y, line.Width - ui.Px(76), line.Height), title, chosen ? ui.BodyBold : ui.Body, it.Now.On ? UiTheme.Strong : UiTheme.Soft);
             if (it.Own) ui.List.Fill(new Box(line.X + ui.Px(3), line.Y + ui.Px(15), ui.Px(5), ui.Px(5)), UiTheme.Accent, ui.Px(3));
             var on = it.Now.On;
-            if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), id + " on", ref on)) it.Change(now => now.On = on);
+            if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
         }
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
@@ -159,8 +159,8 @@ public sealed class OverlaysPage : Page
     {
         using (ui.Column(room with { Width = room.Width - ui.Px(12) }))
         {
-            var head = ui.Take(ui.Px(28));
-            ui.List.Text(head, it.Spec.Title, ui.Heading, UiTheme.Strong);
+            var head = ui.Rest;
+            ui.Heading2(it.Spec.Title);
             var own = it.Own;
             if (own || it.Changed)
             {

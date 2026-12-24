@@ -40,7 +40,7 @@ internal static class PageSheet
         Parts =
         [
             new("Engineer", Health.Good, "Ready. $0.12 this session.", "Engineer"), new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons"), new("Quiet while racing", Health.Good, "On. Nothing has disturbed you so far.", "Quiet"),
-            new("Race chat", Health.Attention, "The sign-in at Twitch ends tomorrow. Sign in again after the race.", "Chat"), new("Stream page", Health.Off, "Off", ""),
+            new("Race chat", Health.Attention, "The sign-in at Twitch ends tomorrow. Sign in again after the race.", "Chat"), new("Setups", Health.Attention, "The setup folder of iRacing was not found. Start iRacing once, or choose the folder on the page Setup.", "Setup"), new("Stream page", Health.Off, "Off", ""),
         ],
     };
 

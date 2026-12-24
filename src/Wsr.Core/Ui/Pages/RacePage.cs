@@ -77,9 +77,7 @@ public sealed class RacePage : Page
         }
         foreach (var (car, rpm) in race.RedlineByCar.Where(entry => entry.Key != mine).ToArray())
         {
-            if (!ui.Row(car, "", 140, out var place)) continue;
-            ui.List.Text(place with { Width = place.Width - ui.Px(44) }, $"{rpm} rpm", ui.Body, UiTheme.Text, TextAlign.Right);
-            if (!ui.IconAt(new Box(place.Right - ui.Px(32), place.Y + ui.Px(6), ui.Px(32), ui.Px(32)), "Remove " + car, Shapes.Trash)) continue;
+            if (!ui.Row(car, $"Shifts at {rpm} rpm.", 32, out var place) || !ui.IconAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Remove " + car, Shapes.Trash)) continue;
             race.RedlineByCar.Remove(car);
             changed = true;
         }

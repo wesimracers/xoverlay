@@ -82,7 +82,7 @@ public sealed class EngineerPage : Page
         {
             var head = ui.Rest with { Height = ui.Px(40) };
             ui.PageTitle("Engineer");
-            changed |= ui.ToggleAt(Box.FromEdges(head.Right - ui.Px(42), head.Y, head.Right, head.Bottom), "on", ref engineer.On);
+            changed |= ui.ToggleAt(Box.FromEdges(head.Right - ui.Px(42), head.Y, head.Right, head.Bottom), "Engineer on", ref engineer.On);
             if (!engineer.On) ui.Paragraph("Off: no microphone, no connection, no cost.", UiTheme.Soft);
         }
         if (engineer.On)
@@ -301,7 +301,7 @@ internal sealed class KeyBox
             return;
         }
         var key = "";
-        if (ui.TextBoxAt(ui.Take(ui.Px(36)), "new key", ref key, "Paste a key here. That is all it needs.", secret: true, most: 400))
+        if (ui.TextBoxAt(ui.Take(ui.Px(36)), "Key", ref key, "Paste a key here. That is all it needs.", secret: true, most: 400))
         {
             key = key.Trim().Trim('"', '\'');
             if (AiService.OwnerOf(key) is { } owner) Keep(ui, app, owner, key);

@@ -82,8 +82,8 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         var brand = ui.Take(ui.Px(68));
         Logo.Draw(ui.List, new Box(brand.X + ui.Px(18), brand.Y + ui.Px(20), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
         ui.List.Text(new Box(brand.X + ui.Px(56), brand.Y + ui.Px(2), ui.Px(150), brand.Height), "wesimracers", ui.Heading, UiTheme.Strong);
-        if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("search"));
-        ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "search", ref _search, "Find a setting", live: true);
+        if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
+        ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
         ui.Space(10);
         Span<(string, int)> entries = new (string, int)[_menu.Length];
         for (var i = 0; i < _menu.Length; i++) entries[i] = (_menu[i].Title, _menu[i].Icon);

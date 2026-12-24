@@ -41,14 +41,14 @@ public sealed class HomePage : Page
         var past = trouble.Length == 0 && status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
         var side = ui.Px(76);
         var width = ui.Width - side;
-        var height = ui.Px(36) + (ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (past.Length > 0 ? ui.Px(8) + (ui.CountLines(past, ui.Small, width) * ui.Px(18)) : 0);
+        var height = (ui.CountLines(title, ui.Title, width) * ui.Px(36)) + (ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (past.Length > 0 ? ui.Px(8) + (ui.CountLines(past, ui.Small, width) * ui.Px(18)) : 0);
         var box = ui.Take(Math.Max(ui.Px(60), height));
         var circle = new Box(box.X, box.Y + ui.Px(2), ui.Px(56), ui.Px(56));
         ui.List.Fill(circle, color.WithAlpha(0.14f), circle.Width / 2f);
         ui.List.Shape(circle.Inset(ui.Px(14)), icon, color);
         using (ui.Column(new Box(box.X + side, box.Y, width, box.Height)))
         {
-            ui.List.Text(ui.Take(ui.Px(34)), title, ui.Title, UiTheme.Strong);
+            ui.Paragraph(title, UiTheme.Strong, ui.Title);
             ui.Paragraph(text);
             if (past.Length == 0) return;
             ui.Space(8);
@@ -60,20 +60,25 @@ public sealed class HomePage : Page
     {
         var across = ui.Width >= ui.Px(720) ? 3 : 2;
         var gap = ui.Px(12);
-        var height = ui.Px(82);
-        for (var row = 0; row * across < parts.Count; row++)
+        var inner = ((ui.Width + gap) / across) - gap - ui.Px(46);
+        foreach (var row in parts.Chunk(across))
         {
-            var line = ui.Take(height + gap);
-            for (var i = 0; i < across && (row * across) + i < parts.Count; i++)
+            // Room for two lines; a longer text makes its whole row higher.
+            var lines = Math.Max(2, row.Max(part => ui.CountLines(part.Text, ui.Small, inner)));
+            var line = ui.Take(ui.Px(46) + (lines * ui.Px(18)) + gap);
+            for (var i = 0; i < row.Length; i++)
             {
-                var part = parts[(row * across) + i];
-                var left = line.X + (i * (line.Width + gap) / across);
-                var box = Box.FromEdges(left, line.Y, line.X + ((i + 1) * (line.Width + gap) / across) - gap, line.Y + height);
+                var part = row[i];
+                var box = Box.FromEdges(line.X + (i * (line.Width + gap) / across), line.Y, line.X + ((i + 1) * (line.Width + gap) / across) - gap, line.Bottom - gap);
                 if (part.Page.Length == 0) ui.List.Fill(box, UiTheme.Card, ui.Px(6));
                 else if (ui.SurfaceAt(box, part.Name, chosen: false, UiTheme.Card)) ui.GoTo = part.Page;
                 ui.List.Fill(new Box(box.X + ui.Px(16), box.Y + ui.Px(20), ui.Px(8), ui.Px(8)), ColorOf(part.Health), ui.Px(4));
-                ui.List.Text(new Box(box.X + ui.Px(34), box.Y + ui.Px(12), box.Width - ui.Px(44), ui.Px(24)), part.Name, ui.BodyBold, UiTheme.Strong);
-                using (ui.Column(new Box(box.X + ui.Px(34), box.Y + ui.Px(37), box.Width - ui.Px(46), box.Height))) ui.Paragraph(part.Text, UiTheme.Soft, ui.Small);
+                using (ui.Column(new Box(box.X + ui.Px(34), box.Y + ui.Px(14), inner, box.Height)))
+                {
+                    ui.Paragraph(part.Name, UiTheme.Strong, ui.BodyBold);
+                    ui.Space(2);
+                    ui.Paragraph(part.Text, UiTheme.Soft, ui.Small);
+                }
             }
         }
     }
