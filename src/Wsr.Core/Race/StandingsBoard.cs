@@ -50,8 +50,8 @@ public sealed class ClassTable
 /// the leader where it exists. iRacing measures that time at the line, for a certain lap, and only times of the same lap may be
 /// compared: with a time of the leader's next lap a GT3 car would be off by what a GT3 lap takes longer than a GTP lap.
 /// Whoever has been in the pits, has spun or crawls since then is no longer where that time says: until his next time at the line
-/// the pace curves tell how far he is behind. LMU and rFactor 2 only guess the time: there everything comes from the pace curves,
-/// five times a second.
+/// we measure ourselves how long ago the car ahead was where he is now. LMU and rFactor 2 only guess the time: there we always measure,
+/// five times a second, and in iRacing too when the driver wants live gaps.
 /// </summary>
 public sealed class StandingsBoard : RaceModule
 {
@@ -331,7 +331,7 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var mine = ref _cars[car];
         ref readonly var theirs = ref _cars[ahead];
         var lap = Math.Min(mine.Newest, theirs.Newest);
-        if (lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasLost(car, lap) && !HasLost(ahead, lap))
+        if (!Race.Settings.LiveGaps && lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasLost(car, lap) && !HasLost(ahead, lap))
         {
             var gap = AtLine(car, lap).Behind - AtLine(ahead, lap).Behind;
             if (gap > 0.05f) return gap;
@@ -339,11 +339,28 @@ public sealed class StandingsBoard : RaceModule
         var road = theirs.LapFraction - mine.LapFraction;
         if (road < 0) road += 1;
         var laps = (int)Math.Round(theirs.Distance - mine.Distance - road);
-        var way = laps < 0 ? -Race.Curves.Seconds(car, theirs.LapFraction, mine.LapFraction).Value : Race.Curves.Seconds(car, mine.LapFraction, theirs.LapFraction).Value + (laps == 0 ? 0 : laps * LapOf(car));
+        var way = laps < 0 ? -Race.Curves.Seconds(car, theirs.LapFraction, mine.LapFraction).Value : Race.Curves.Seconds(car, mine.LapFraction, theirs.LapFraction).Value;
         // Every place counts for its own moment: between two timing tables of LMU and rFactor 2 only the player's car moves on, and at
         // the flag the race of a car stands still. A little below 0 the two are side by side and the game still has the old order.
         var seconds = (float)(mine.SeenAt - theirs.SeenAt) + way;
+        if (laps >= 0) seconds = Since(car, ahead, seconds) + (laps == 0 ? 0 : laps * LapOf(car));
         return seconds < -SideBySide ? float.NaN : Math.Max(0, seconds);
+    }
+
+    /// <summary>
+    /// How long ago the car ahead was where this one is now. That is measured, and on the line it is just what the game says there. Only a
+    /// car ahead that has lost time since, in the pits or in a spin, is nearer than that. Then the way to where it is now counts, as soon as
+    /// it is shorter by more than such an estimate can be wrong; it takes over bit by bit, so the number does not jump.
+    /// </summary>
+    private float Since(int car, int ahead, float way)
+    {
+        ref readonly var mine = ref _cars[car];
+        var was = Race.Curves.WasAt(ahead, mine.LapFraction);
+        // At the flag both stand on the line, and the winner may have come past it again since.
+        if (!(was <= _cars[ahead].SeenAt) || Race.Laps[car].Finished) return way;
+        var since = (float)(mine.SeenAt - was);
+        var nearer = Math.Max(0, since - way);
+        return since - Math.Clamp(1.5f * (nearer - (way * 0.05f) - 0.2f), 0, nearer);
     }
 
     /// <summary>A normal lap. The last one may have ended in the pits.</summary>
