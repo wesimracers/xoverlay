@@ -11,8 +11,6 @@ internal enum TrayLook : byte { Waiting, Connected, Attention }
 internal sealed unsafe class Tray(nint window, uint message) : IDisposable
 {
     private const uint Add = 0, Modify = 1, Delete = 2, HasMessage = 1, HasIcon = 2, HasTip = 4, HasBalloon = 16;
-    /// <summary>Comes with the message of the icon.</summary>
-    public const uint NotificationClicked = 0x405;
     private readonly nint[] _icons = [MakeIcon(TrayLook.Waiting), MakeIcon(TrayLook.Connected), MakeIcon(TrayLook.Attention)];
     private TrayLook _look;
     private string _tip = "wesimracers";

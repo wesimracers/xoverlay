@@ -4,7 +4,6 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
@@ -87,12 +86,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     {
         _posts.Enqueue(action);
         User32.PostMessage(_window, PostMessageId, 0, 0);
-    }
-
-    /// <summary>For a driver who has no window of ours before him: a notification of Windows, and a click on it opens the settings. Never while a game has a session.</summary>
-    public void Tell(string title, string text)
-    {
-        if (!_parts.Loop.Status.Connected && !MainWindow.IsInFront) _tray.Notify(title, text);
     }
 
     public int Run(bool openWindow)
@@ -226,6 +219,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             service.Check();
             var state = service.State;
+            if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
@@ -234,7 +228,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
+            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
             ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
@@ -292,12 +286,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
-                OpenSettings();
-                return true;
-            case TrayMessage when (uint)l is Tray.NotificationClicked:
-                // Notifications tell about setups only.
-                Service<ShopDesk>().OpensPage = true;
-                _shell.Open("Setup");
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is User32.WM_RBUTTONUP:

@@ -1,6 +1,6 @@
 # Guide
 
-You do not have to read this. Start the app, answer four short questions and drive. Come back when you want to know more.
+You do not have to read this. Start the app, answer a few short questions and drive. Come back when you want to know more.
 
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
@@ -28,6 +28,8 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 
 **You used Overlay Manager or InputForge?** The first start finds their settings and brings them along: overlays, columns, fuel rules, marked drivers, buttons, profiles and layers. The old files are only read. Close the old apps before you race, or everything happens twice.
+
+**You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
 The app lives beside the clock. Click its sign to open the window.
 
@@ -133,10 +135,6 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
-**Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, and it learns from your answer. Nothing of yours is overwritten, and *Undo* takes everything back. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop. Whoever wants that can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
-
-**On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it.
-
 **Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
 
 He gives no advice on tyre pressures.
@@ -159,7 +157,9 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
-**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: stops, fuel use, plan, incident points.
+**The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
+
+**Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 
 ## Quiet while racing
 
