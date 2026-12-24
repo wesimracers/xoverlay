@@ -120,13 +120,14 @@ public sealed partial class StrategyDesk : RaceModule
     private const double LookEvery = 2, RunEvery = 5, Settles = 1, WhileUnknown = 15;
     private readonly StrategyPits _pits;
     private readonly StrategyField _field;
-    private readonly StrategyBrain _brain = new();
+    private StrategyBrain _brain = new();
     private readonly StrategySaving _saving;
     private AgreedPlan[] _agreed = [];
     private GoalWish _wish;
     private double _nextLook, _lastRun, _dueAt;
     private long _seen;
-    private int _lap, _total, _safe, _yellows, _made, _stopLap;
+    private Steady<int> _lap;
+    private int _total, _safe, _yellows, _made, _stopLap;
     private bool _running, _begun;
 
     public StrategyDesk(RaceState race) : base(race)
@@ -227,12 +228,14 @@ public sealed partial class StrategyDesk : RaceModule
 
     public override void Reset()
     {
+        // The old one may still be thinking, and it keeps some megabytes for that.
+        _brain = new StrategyBrain();
         _pits.Reset();
         _field.Reset();
         _saving.Reset();
         _sun.Clear();
         (_agreed, _input, _nextLook, _lastRun, _dueAt, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
-        (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (-1, -1, -1, 0, -1, -1, false, false);
+        (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (default, -1, -1, 0, -1, -1, false, false);
         (_reckoned, _likelierSince) = (-1, int.MaxValue);
         (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
         Take(new StrategyAnswer());
@@ -259,7 +262,7 @@ public sealed partial class StrategyDesk : RaceModule
         // The app was gone, or the game stood still: anything may have happened.
         if (Race.Session.Away > 0) ThinkAgain();
         var me = Race.Me;
-        if (me >= 0 && Race.Pits[me] is { InLane: true, Standing: true }) _pits.Watch(Frame.Player.FuelLitres, Frame.SessionTime);
+        if (me >= 0 && Race.Pits[me].InLane) _pits.Watch();
         _field.Lifts.Watch();
         if (Race.Now >= _nextLook)
         {
@@ -339,11 +342,8 @@ public sealed partial class StrategyDesk : RaceModule
             if (Plan is not null) Take(new StrategyAnswer());
             return;
         }
-        var lap = Frame.PlayerCar.Lap;
         // The counter of a game can go wild for a moment.
-        if (lap < _lap - 1) return;
-        if (lap != _lap) ThinkAgain();
-        _lap = lap;
+        if (_lap.Take(Frame.PlayerCar.Lap, Race.Now, Settles, out _)) _dueAt = double.MinNumber(_dueAt, Race.Now);
         if (_running || Race.Now - _lastRun < RunEvery || !(Race.Now >= _dueAt || (Plan is null && Race.Now - _lastRun > WhileUnknown))) return;
         (_dueAt, _lastRun) = (double.NaN, Race.Now);
         if (LookAround() is { } input) Ask(input);

@@ -61,8 +61,17 @@ public sealed partial class StrategyDesk
         return input with { GoalPossible = GoalIsPossible(input, me) };
     }
 
-    /// <summary>One lap says little about the use, and the first of a race least of all: a plan made from it would be another one a lap later. With what earlier sessions say it is enough.</summary>
-    private static bool IsGuess(ResourcePlan plan) => plan is { Available: true, LapsKnown: 1 } && float.IsNaN(plan.Noise);
+    /// <summary>
+    /// One lap says little about the use, and the first of a race least of all: a plan made from it would be another one a lap later. With what
+    /// earlier sessions say it is enough, and so it is on other tyres when the laps before are known.
+    /// </summary>
+    private bool IsGuess(ResourcePlan plan)
+    {
+        if (plan is not { Available: true, LapsKnown: 1 } || !float.IsNaN(plan.Noise)) return false;
+        var laps = 0;
+        foreach (ref readonly var lap in Race.Laps[Race.Me].All) laps += lap.CountsForFuel ? 1 : 0;
+        return laps < 2;
+    }
 
     /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>
     private float ShareOf(int car, float place)
@@ -235,9 +244,9 @@ public sealed partial class StrategyDesk
         {
             var plan = _field.PlanOf(car.Car);
             if (float.IsNaN(plan.LapsUntilStop) || plan.Trust == Trust.Unknown) continue;
-            // His laps are not mine: at the same time I am on another one.
-            var from = lap + (int)Math.Floor(Math.Max(0, plan.LapsUntilStop - 1.5f) * _field.PaceOf(car.Car) / _field.PaceOf(me));
-            if (from <= last && _field.StopsInBar(car.Car) >= SureEnough) marks.Add(new(NextKind.RivalStop, from, from + 2, car.Car));
+            // His laps are not mine: the bar is on the lap that I am on when he comes in, and on the two beside it.
+            var at = lap + (int)(Frame.PlayerCar.LapFraction + (plan.LapsUntilStop * _field.PaceOf(car.Car) / _field.PaceOf(me)));
+            if (at - 1 <= last && _field.StopsInBar(car.Car) >= SureEnough) marks.Add(new(NextKind.RivalStop, Math.Max(lap, at - 1), at + 1, car.Car));
         }
     }
 
@@ -248,7 +257,7 @@ public sealed partial class StrategyDesk
         var lead = -forecast.Gap / Race.Pace[me].Forecast;
         var laps = (MathF.Ceiling(lead) - lead) * Race.Pace[me].Forecast / forecast.PerLap;
         if (laps < 1 || lap + laps > last || laps * 0.2f > 2) return;
-        marks.Add(new(NextKind.LeaderLapsMe, lap + (int)(laps * 0.8f), lap + (int)MathF.Ceiling(laps * 1.2f), leader));
+        marks.Add(new(NextKind.LeaderLapsMe, lap + (int)(Frame.PlayerCar.LapFraction + (laps * 0.8f)), lap + (int)(Frame.PlayerCar.LapFraction + (laps * 1.2f)), leader));
     }
 
     // ---- low sun ----

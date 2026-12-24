@@ -12,10 +12,6 @@ internal sealed partial class StrategyBrain
     /// <summary>Seconds: laps that cost less more than the best one belong to the window, and a new plan must be better by more than this.</summary>
     private const float AsGood = 2, WorthChanging = 2;
     private const float SureEnough = 0.7f;
-    /// <summary>Seconds that waiting one lap with a stop is worth in changing weather, and at most: a lap later it may be clear which tyres are the right ones, and that saves a whole stop.</summary>
-    private const float ChangingTrack = 1.5f, ChangingMost = 10;
-    /// <summary>Share of its price that a stop is cheaper while the field crawls behind the safety car.</summary>
-    private const float CheaperUnderYellow = 0.55f;
     /// <summary>Saving more than this share of fuel costs more than it brings.</summary>
     private const float MostSaving = 0.08f;
     /// <summary>What saving costs per lap of 95 s: this times the square of the saved share. Lifting a little is nearly free, a lot is dear.</summary>
@@ -47,7 +43,12 @@ internal sealed partial class StrategyBrain
     private readonly record struct Draw(float Lane, float Tyres, float Fade, float Weight, float Saving, float Traffic, float World);
 
     /// <summary>One way the race may go on: how long it lasts and when it rains.</summary>
-    private readonly record struct World(StrategyPlanner Planner, StintProblem Problem, int Laps, float Chance);
+    private readonly record struct World(StrategyPlanner Planner, StintProblem Problem, int Laps, float Chance)
+    {
+        /// <summary>From the end of this lap on he sees that the rain comes otherwise than in the likeliest world, and what is best from there. Null: how long a race lasts he does not see.</summary>
+        public int Apart { get; init; }
+        public Stop[]? Else { get; init; }
+    }
 
     /// <summary>A plan, worked out for every world.</summary>
     /// <param name="First">Laps before the first stop, -1 = no stop in the likeliest world.</param>
@@ -96,6 +97,7 @@ internal sealed partial class StrategyBrain
         for (var i = 0; i < ideas.Count; i++)
             options.Add(OptionOf(ideas[i]) with { Cost = ideas[i].Cost - cheapest, Position = places[i], Chance = i == 0 ? float.NaN : Better(costs[i], costs[0]), Hinge = i == 0 ? default : HingeOf(ideas[i], plan) });
         var chosen = options[0];
+        options.RemoveAll(option => option != chosen && option.Stops.Any(static stop => stop is { Fuel: <= 0, Energy: not > 0, Tyres: TyreMark.Unknown }));
         options.Sort(static (a, b) => a.Cost.CompareTo(b.Cost));
         var more = Cheapest(normal.Where(idea => idea.Likely.Length == best.Likely.Length + 1));
         var (goal, wish) = GoalOf(chosen, plan);
@@ -122,7 +124,7 @@ internal sealed partial class StrategyBrain
             var planned = Cheapest(normal.Where(idea => idea.First == first));
             if (planned is null) return null;
             var exact = planned.Likely[0];
-            if (question.Tyres is { } tyres) exact = exact with { Tyres = tyres == TyreKind.Unknown ? -1 : tyres == TyreMark.KindOf(_in.Tyre) || _worlds[0].Problem.OnOther is null ? 0 : 1 };
+            if (question.Tyres is { } tyres) exact = exact with { Tyres = TyresOf(tyres) };
             if (RangeAfter(question, first) is { } range) exact = exact with { Range = range };
             own = Enumerable.Range(1, planned.Likely.Length + 2).Select(count => Make(_worlds, count, first, 0, (exact.Range, exact.Tyres))).Where(idea => idea is not null).MinBy(idea => idea!.Cost);
         }
@@ -148,15 +150,24 @@ internal sealed partial class StrategyBrain
             // Three ways: it stays dry, it rains as early as it can, or as late as it can.
             var (chance, likely) = (input.Rain.Chance, input.Lengths[0].Laps - input.Lap);
             (float From, float Chance)[] ways = [(float.NaN, 1 - chance), (input.Rain.Earliest, chance / 2), (input.Rain.Latest, chance / 2)];
-            _worlds = [.. ways.OrderByDescending(way => way.Chance).Select(way => new World(Next(), InRain(problem, way.From, likely), likely, way.Chance))];
-            // Three times as much to work out, so one stop more than needed has to do.
-            foreach (var world in _worlds) world.Planner.Solve(world.Problem, Math.Max(0, CountsFor(world.Problem) - 1));
+            ways = [.. ways.OrderByDescending(way => way.Chance)];
+            _worlds = new World[ways.Length];
+            for (var i = 0; i < ways.Length; i++)
+            {
+                var world = new World(Next(), InRain(problem, ways[i].From, likely), likely, ways[i].Chance);
+                // Three times as much to work out, so one stop more than needed has to do.
+                world.Planner.Solve(world.Problem, Math.Max(0, CountsFor(world.Problem) - 1));
+                var apart = (int)MathF.Ceiling(float.MinNumber(ways[0].From, ways[i].From));
+                _worlds[i] = i == 0 ? world : world with { Apart = apart, Else = BestIn(world, apart, likely - 1) };
+            }
         }
         else
         {
             var planner = Next();
             planner.Solve(problem with { Laps = Math.Max(0, laps) }, CountsFor(problem with { Laps = laps }), laps - (input.Lengths.Min(length => length.Laps) - input.Lap));
-            _worlds = [.. input.Lengths.Select(length => new World(planner, problem, Math.Max(0, length.Laps - input.Lap), length.Chance))];
+            // Numbers that are hardly possible are left out before: what is left is the whole.
+            var all = input.Lengths.Sum(length => length.Chance);
+            _worlds = [.. input.Lengths.Select(length => new World(planner, problem, Math.Max(0, length.Laps - input.Lap), length.Chance / all))];
         }
         _fewest = FewestStops(_worlds[0].Problem, _worlds[0].Laps);
         return true;
@@ -185,7 +196,6 @@ internal sealed partial class StrategyBrain
         }
         if (_in.Lengths[0].Laps - _in.Lap <= (int)(home + Hair)) range = home;
         var second = _in.Pace / 95;
-        var underYellow = CheaperUnderYellow * (_in.Drive + _in.Extra + 30);
         // A tank that holds more than the race needs is as good as one that holds just that.
         var most = Math.Clamp(_in.Lengths.Max(length => length.Laps) - _in.Lap + 1, 1, FullestTank);
         var unit = new StintProblem
@@ -194,9 +204,10 @@ internal sealed partial class StrategyBrain
             Age = Math.Max(0, _in.TyreAge) + 1, Life = Life(_in.TyreLife, _in.TyreAge + 1), NewLife = Life(_in.NewTyreLife, 0),
             Lane = _in.Drive + _in.Extra + _in.Late + _in.Crew.FuelHose, FillLap = fill, FourTyres = _in.Crew.FourTyres, Together = _in.Crew.TyresBesideFuel,
             Fade = _in.Fade, Weight = LitreOnBoard * second * _in.Fuel.PerLap, Warming = _in.Pace * ColdTyres,
-            Waiting = (_in.Yellows * _in.Pace / 3600 * underYellow) + (_in.IsChanging ? ChangingTrack : 0), WaitingMost = (_in.Yellows > 0 ? underYellow : 0) + (_in.IsChanging ? ChangingMost : 0),
+            Yellows = _in.Yellows * _in.Pace / 3600, IsChanging = _in.IsChanging,
         };
-        if (_in.Sets == 0) unit = unit with { FourTyres = 1000 };
+        // Only dry tyres can run out.
+        if (_in.Sets == 0) unit = unit with { Sets = TyreMark.KindOf(_in.Tyre) == TyreKind.Wet ? (true, false) : (false, true) };
         if (float.IsNaN(_in.Gain)) return unit;
         // Nobody can look far ahead: the trend of now counts for ten laps, then it stays as it is.
         var other = new float[11];
@@ -257,7 +268,12 @@ internal sealed partial class StrategyBrain
                 continue;
             }
             for (var first = 0; first <= problem.Range && first < laps; first++)
+            {
                 if (Make(worlds, count, first, save) is { } idea) ideas.Add(idea);
+                // What would be right at this stop if the weather goes the other way can be the better bet.
+                foreach (var world in worlds)
+                    if (first < world.Apart && BestIn(world, first, first) is [var work, ..] && Make(worlds, count, first, save, (work.Range, work.Tyres)) is { } bet) ideas.Add(bet);
+            }
         }
         return ideas;
     }
@@ -270,31 +286,50 @@ internal sealed partial class StrategyBrain
         for (var i = 0; i < worlds.Length; i++)
         {
             var (planner, problem, laps, chance) = worlds[i];
-            var found = first >= laps ? 0 : planner.Best(count, first, laps, _buffer, exact);
-            if (found < 0 && i == 0) return null;
-            // A lap more can cost a stop more.
-            if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
-            stops[i] = _buffer[..Math.Max(0, found)];
+            // Until he sees what the weather does, the stop is the same: on this lap, with as much fuel and these tyres.
+            if (worlds[i].Else is { } other) stops[i] = first < 0 || first >= worlds[i].Apart ? other : BestIn(worlds[i], first, first, (stops[0][0].Range, stops[0][0].Tyres));
+            else
+            {
+                var found = first >= laps ? 0 : planner.Best(count, first, laps, _buffer, exact);
+                if (found < 0 && i == 0) return null;
+                // A lap more can cost a stop more.
+                if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
+                stops[i] = _buffer[..Math.Max(0, found)];
+            }
             cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
         }
-        var bare = cost;
-        cost += TrafficAfter(stops[0].Length, first);
-        if (first is 0 or 1) cost -= YellowGain;
-        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, bare, cost);
+        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(stops[0].Length, first) - YellowGain(worlds[0].Problem, stops[0]));
+    }
+
+    /// <summary>The best stops in one world when the first one is made between these laps, however many it takes; none when nobody has said what to do there and that is best.</summary>
+    private Stop[] BestIn(in World world, int from, int to, (int, int)? work = null)
+    {
+        Stop[] best = [];
+        var least = work is null ? world.Problem.CostOf([], world.Laps) : float.PositiveInfinity;
+        for (var first = from; first <= Math.Min(to, world.Problem.Range); first++)
+        {
+            for (var count = 1; count <= (world.Planner.Counted ? StrategyPlanner.MostCounted : 1); count++)
+            {
+                if (world.Planner.Best(count, first, world.Laps, _buffer, work) is not (> 0 and var found) || !(world.Problem.CostOf(_buffer.AsSpan(0, found), world.Laps) is var cost && cost < least)) continue;
+                (best, least) = (_buffer[..found], cost);
+            }
+        }
+        return best;
     }
 
     private float SavingSeconds(float save, int laps) => laps * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
 
     /// <summary>Under a full-course yellow the field crawls: whoever stops now loses only half as much.</summary>
-    private float YellowGain => _in.Yellow ? CheaperUnderYellow * (_in.Drive + _in.Extra + 30) : 0;
+    private float YellowGain(StintProblem problem, Stop[] stops) =>
+        _in.Yellow && stops is [{ After: 0 or 1 } first, ..] ? StintProblem.CheaperUnderYellow * problem.StopCost(Math.Max(0, first.Range - problem.Range + first.After), first.Tyres >= 0) : 0;
 
     private static Idea? Cheapest(IEnumerable<Idea> ideas) => ideas.MinBy(idea => idea.Cost);
 
     /// <summary>The same idea: as many stops, on the same kinds of tyres. On which lap is a detail.</summary>
     private static bool IsSame(Idea one, Idea other) => one.Likely.Length == other.Likely.Length && KindsOn(one).SequenceEqual(KindsOn(other));
 
-    /// <summary>In a race of a day the number of stops is no idea of its own: it follows from the stints.</summary>
-    private bool HasAsMany(Idea idea, int stops) => idea.Likely.Length == stops || (!_worlds[0].Planner.Counted && idea.Likely.Length > 0 && stops > 0);
+    /// <summary>In a long race the number of stops is no idea of its own: it follows from the stints.</summary>
+    private static bool HasAsMany(Idea idea, int stops) => idea.Likely.Length == stops || (!idea.Worlds[0].Planner.Counted && idea.Likely.Length > 0 && stops > 0);
 
     private static int[] KindsOn(Idea idea)
     {
@@ -304,35 +339,40 @@ internal sealed partial class StrategyBrain
     }
 
     /// <summary>
-    /// How much less has to be used per lap to get along with one stop less, or without the one that only a longer race would need.
+    /// How much less has to be used per lap to get along with one stop less, or without the one that only a longer race would need. Saving
+    /// that leaves as many stops as before is none: its few drops less to fill would look cheaper by a tenth.
     /// </summary>
     /// <param name="share">Share to save for one stop less in the likeliest race; NaN when there is none to save.</param>
     private Idea? SavingIdea(List<Idea> normal, out float share)
     {
-        share = _fewest > 0 ? ShareFor(_fewest - 1, _worlds[0].Laps) : float.NaN;
+        var stops = Math.Max(0, _fewest - 1);
+        share = _fewest > 0 ? ShareFor(stops, _worlds[0].Laps) : float.NaN;
         if (normal.Count == 0 || _in.Rain.Chance > 0.1f) return null;
-        Idea? best = null;
+        // For which length? Every lap has its price, and a race that gets longer than that brings the stop back.
+        var (save, least) = (0f, float.PositiveInfinity);
         foreach (var laps in _worlds.Select(world => world.Laps).Distinct())
         {
-            var stops = Math.Max(0, _fewest - 1);
-            var save = ShareFor(_fewest == 0 ? 0 : stops, laps);
-            if (save is not (> 0 and <= MostSaving) || (_fewest == 0 && laps <= _worlds[0].Laps)) continue;
-            var problem = ProblemOf(save) with { Laps = _worlds.Max(world => world.Laps) };
-            var planner = Next();
-            planner.Solve(problem, CountsFor(problem), problem.Laps - _worlds.Min(world => world.Laps));
-            World[] worlds = [.. _worlds.Select(world => world with { Planner = planner, Problem = problem })];
-            var ideas = Ideas(worlds, save);
-            if (Cheapest(ideas) is { } idea && (best is null || idea.Cost < best.Cost)) (best, _saved) = (idea, ideas);
+            if (ShareFor(stops, laps) is not (> 0 and <= MostSaving and var one) || (_fewest == 0 && laps <= _worlds[0].Laps)) continue;
+            var cost = SavingSeconds(one, laps) + (_worlds.Where(world => world.Laps > laps).Sum(world => world.Chance) * _worlds[0].Problem.StopCost(1, false));
+            if (cost < least) (save, least) = (one, cost);
         }
-        return best;
+        if (save == 0) return null;
+        var problem = ProblemOf(save) with { Laps = _worlds.Max(world => world.Laps) };
+        var planner = Next();
+        planner.Solve(problem, CountsFor(problem), problem.Laps - _worlds.Min(world => world.Laps));
+        _saved = Ideas([.. _worlds.Select(world => world with { Planner = planner, Problem = problem })], save).FindAll(idea => idea.Likely.Length <= stops);
+        return Cheapest(_saved);
     }
 
-    /// <summary>Share of the use per lap that has to be saved to drive so many laps with so many full tanks more.</summary>
+    /// <summary>Share of the use per lap that has to be saved to drive so many laps with so many full tanks more, 0 when nothing has.</summary>
     private float ShareFor(int stops, int laps)
     {
-        var most = float.NegativeInfinity;
-        foreach (var (supply, _) in Supplies()) most = Math.Max(most, 1 - ((AtTheLine(supply, stops == 0 ? KeptToTheFlag(supply) : supply.Reserve) + (stops * (supply.Capacity - supply.Reserve))) / (laps * supply.PerLap)));
-        return laps > 0 ? most + (Hair / 2 / laps) : float.NaN;
+        const float step = 0.001f;
+        var share = 0f;
+        foreach (var (supply, _) in Supplies()) share = Math.Max(share, 1 - ((AtTheLine(supply, stops == 0 ? KeptToTheFlag(supply) : supply.Reserve) + (stops * (supply.Capacity - supply.Reserve))) / (laps * supply.PerLap)));
+        // He can stop only at the end of a lap: with what is left of a tank there nobody drives another one. And a step more, or every stint would hang on a hair.
+        while (laps > 0 && share <= MostSaving && FewestStops(ProblemOf(share), laps) > stops) share += step;
+        return share > 0 ? share + step : 0;
     }
 
     /// <summary>Home without another stop, however much has to be saved for it.</summary>
@@ -356,16 +396,20 @@ internal sealed partial class StrategyBrain
         // A lap that is just out of reach for the tank: the same idea on the next possible one is no other plan. When he has stayed out on it, the best of the laps that are left counts.
         var first = standing.Length == 0 ? -1 : standing[0].Lap - _in.Lap;
         var same = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => HasAsMany(idea, standing.Length));
-        var old = standing.Length > 0 && first < 0 ? Cheapest(same) : same.MinBy(idea => Math.Abs(idea.First - first));
+        var old = standing.Length > 0 && first < 0 ? Cheapest(same) : same.MinBy(idea => (Math.Abs(idea.First - first), idea.Cost));
         if (old is null || !(old.Cost < 1e6f)) return best;
         if (old.Cost - best.Cost > WorthChanging && Better(Sample(best), Sample(old)) >= SureEnough) return best;
         // New tyres or not is often the same to a tenth of a second. What was said stays.
-        if (standing.Length == 0 || TyresOf(standing[0]) is var tyres && old.Likely[0].Tyres == tyres) return old;
+        if (standing.Length == 0 || TyresOf(TyreMark.KindOf(standing[0].Tyres)) is var tyres && old.Likely[0].Tyres == tyres) return old;
         return Make(old.Worlds, old.Likely.Length, old.First, old.Save, (old.Likely[0].Range, tyres)) is { } kept && kept.Cost - old.Cost < WorthChanging ? kept : old;
     }
 
-    /// <summary>What an earlier plan said about the tyres at a stop, as the planner says it.</summary>
-    private int TyresOf(in PlannedStop stop) => stop.Tyres == TyreMark.Unknown ? -1 : TyreMark.KindOf(stop.Tyres) == TyreMark.KindOf(_in.Tyre) || _worlds[0].Problem.OnOther is null ? 0 : 1;
+    /// <summary>A kind of tyre as the planner says it, -1 for none and when there is no new set of it.</summary>
+    private int TyresOf(TyreKind kind)
+    {
+        var isOther = kind != TyreMark.KindOf(_in.Tyre) && _worlds[0].Problem.OnOther is not null;
+        return kind == TyreKind.Unknown || !(isOther ? _worlds[0].Problem.Sets.Other : _worlds[0].Problem.Sets.Mine) ? -1 : isOther ? 1 : 0;
+    }
 
     // ---- luck ----
 
@@ -373,7 +417,7 @@ internal sealed partial class StrategyBrain
     private float[] Sample(Idea idea)
     {
         var costs = new float[Draws];
-        var (second, traffic) = (_in.Pace / 95, TrafficAfter(idea.Likely.Length, idea.First));
+        var (second, traffic, gain) = (_in.Pace / 95, TrafficAfter(idea.Likely.Length, idea.First), YellowGain(idea.Worlds[0].Problem, idea.Likely));
         for (var i = 0; i < Draws; i++)
         {
             var luck = _draws[i];
@@ -386,8 +430,7 @@ internal sealed partial class StrategyBrain
                 Fade = Math.Max(0, problem.Fade + (luck.Fade * second * (_in.FadeKnown ? 0.0125f : 0.04f))), Weight = problem.Weight * (1 + (0.3f * luck.Weight)),
             };
             costs[i] = changed.CostOf(idea.Stops[at], laps) + (SavingSeconds(idea.Save, laps) * MathF.Exp(0.5f * luck.Saving));
-            costs[i] += traffic * Math.Max(0, 1 + (0.5f * luck.Traffic));
-            if (idea.First is 0 or 1) costs[i] -= YellowGain;
+            costs[i] += (traffic * Math.Max(0, 1 + (0.5f * luck.Traffic))) - gain;
         }
         return costs;
     }

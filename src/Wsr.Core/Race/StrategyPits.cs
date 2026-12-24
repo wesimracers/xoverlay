@@ -41,7 +41,7 @@ internal sealed class StrategyPits(RaceState race)
     /// </summary>
     private const float StartAndLeave = 1.3f, UsualDrive = 30, BrakeAndLaunch = 2, UsualWayIn = 2.2f, UsualWayOut = 4.1f, UsualRoad = 7;
     /// <summary>A stop that took longer had another reason than fuel and tyres.</summary>
-    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, LastTyre = 6, TellsApart = 5;
+    private const float LongestStand = 75, ShortestFull = 15, LongestLate = 8, TellsApart = 5;
     private const int Kept = 200, KnownFrom = 2;
 
     private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
@@ -55,6 +55,9 @@ internal sealed class StrategyPits(RaceState race)
     private bool _hasNews;
     private float _low, _flowFrom, _flowUntil;
     private double _flowSince, _flowEnd;
+    /// <summary>When the crew began with the first tyre and with the third one, and whether fuel was still to come at the first.</summary>
+    private double _firstTyre, _thirdTyre;
+    private bool _besideFuel;
 
     /// <summary>Seconds from the pit entry to the exit without standing.</summary>
     public float Drive { get; private set; } = UsualDrive;
@@ -92,7 +95,7 @@ internal sealed class StrategyPits(RaceState race)
         _stands.Clear();
         (_before, _crews, _rule, _car, _info, _me, _hasNews) = (null, new([]), null, "", null, -1, false);
         (Drive, WayIn, WayOut, Known, Crew) = (UsualDrive, UsualWayIn, UsualWayOut, 0, new());
-        ForgetFlow();
+        ForgetVisit();
     }
 
     public void Begin()
@@ -116,18 +119,24 @@ internal sealed class StrategyPits(RaceState race)
     {
         if (ReferenceEquals(race.Info, _info) && race.Me == _me && !_hasNews) return;
         (_info, _me, _hasNews) = (race.Info, race.Me, false);
-        if (race.Info.PlayerCar.Path.Length == 0 && _car.Length == 0) return;
         if (race.Info.PlayerCar.Path is { Length: > 0 } car && car != _car)
         {
             _car = car;
             _crews = race.Knowledge.Load(CrewKey, StrategyJson.Default.CrewNote) is { } note && !GameUpdate.Between(race.Info.Sim, note.GameBuild, race.Info.GameBuild) ? note : new([]);
         }
         _rule = Array.Find(_crews.Rules, IsNow);
-        Crew = race.Info.PitTimes ?? Usual();
+        Crew = race.Info.PitTimes is { } told ? Whole(told, Usual()) : Usual();
         if (race.Info.PitTimes is not null) return;
         if (_rule is { } rule) Crew = Crew with { LitresPerSecond = rule.LitresPerSecond, TwoTyres = Crew.TwoTyres * rule.FourTyres / Crew.FourTyres, FourTyres = rule.FourTyres, TyresBesideFuel = rule.Together };
         else if (race.Frame.Sim == Sim.IRacing) CompareWithClass();
     }
+
+    /// <summary>What the game's own table does not hold, or no longer calls by its name, is as usual: one number that is missing must not make every plan unknown.</summary>
+    private static PitTimes Whole(PitTimes told, PitTimes usual) => told with
+    {
+        EnergyPerSecond = told.EnergyPerSecond > 0 ? told.EnergyPerSecond : usual.EnergyPerSecond, EnergyHose = float.MaxNumber(told.EnergyHose, 0),
+        FuelDelay = float.IsNaN(told.FuelDelay) ? usual.FuelDelay : told.FuelDelay, TyreDelay = float.IsNaN(told.TyreDelay) ? usual.TyreDelay : told.TyreDelay,
+    };
 
     private bool IsNow(CrewRule rule) => rule.Tag == race.Info.Rules.SeriesTag && rule.Official == race.Info.Rules.Official;
 
@@ -156,7 +165,7 @@ internal sealed class StrategyPits(RaceState race)
     {
         if (stop.DriveThrough || !(stop.StandSeconds < LongestStand) || !(stop.LaneSeconds > stop.StandSeconds))
         {
-            if (car == race.Me) ForgetFlow();
+            if (car == race.Me) ForgetVisit();
             return;
         }
         Note(_drives, stop.LaneSeconds - stop.StandSeconds);
@@ -228,48 +237,58 @@ internal sealed class StrategyPits(RaceState race)
         return sorted[values.Count / 2];
     }
 
-    /// <summary>In every frame while the driver's car stands in the pits: how fast does the fuel come in?</summary>
-    public void Watch(float litres, double now)
+    /// <summary>In every frame while the driver's car is in the pit lane: how fast does the fuel come in, and when does the crew begin with each pair of tyres?</summary>
+    public void Watch()
     {
+        var (litres, now) = (race.Frame.Player.FuelLitres, race.Frame.SessionTime);
         if (!(litres >= _low)) (_low, _flowSince) = (litres, double.NaN);
         else if (double.IsNaN(_flowSince) && litres > _low + 0.3f) (_flowFrom, _flowUntil, _flowSince, _flowEnd) = (litres, litres, now, now);
         else if (litres > _flowUntil) (_flowUntil, _flowEnd) = (litres, now);
+        // iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in.
+        var begun = BitOperations.PopCount((uint)race.Pits.TyresChanged);
+        if (begun > 0 && double.IsNaN(_firstTyre)) (_firstTyre, _besideFuel) = (now, (race.Frame.Player.PitRequest & PitService.Fuel) != 0);
+        if (begun > 2 && double.IsNaN(_thirdTyre)) _thirdTyre = now;
     }
 
-    public void ForgetFlow() => (_low, _flowFrom, _flowUntil, _flowSince, _flowEnd) = (float.NaN, float.NaN, float.NaN, double.NaN, double.NaN);
+    public void ForgetVisit() => (_low, _flowFrom, _flowUntil, _flowSince, _flowEnd, _firstTyre, _thirdTyre) = (float.NaN, float.NaN, float.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
 
     /// <summary>
-    /// The speed of the fuel is measured. Whether tyres are changed at the same time or afterwards, the length of the work says:
-    /// what fits better counts, whatever the rules of the series promise. Hosts can change all of this.
+    /// What the own stop has shown wins over whatever the rules of the series promise: hosts can change all of this. The speed of the fuel is
+    /// measured. In iRacing the list of wishes shows when the crew begins with each pair of tyres and whether fuel flows meanwhile. LMU has one
+    /// table for all cars. In rFactor 2 only the length of the work tells it.
     /// </summary>
     private void LearnCrew(in PitStop stop)
     {
+        const float quickest = 3, slowest = 60;
         var rate = (_flowUntil - _flowFrom) / (float)(_flowEnd - _flowSince);
-        var measured = _flowEnd - _flowSince > 5 && rate is > 0.3f and < 12;
-        ForgetFlow();
+        var isMeasured = _flowEnd - _flowSince > 5 && rate is > 0.3f and < 12;
+        var (pair, isSeen, isBeside) = ((float)(_thirdTyre - _firstTyre), !double.IsNaN(_firstTyre), _besideFuel);
+        ForgetVisit();
         if (race.Frame.Player.RepairNeeded || _car.Length == 0) return;
-        var now = new CrewRule(race.Info.Rules.SeriesTag, race.Info.Rules.Official, measured ? rate : Crew.LitresPerSecond, Crew.FourTyres, Crew.TyresBesideFuel, _rule?.Late ?? StartAndLeave);
-        // The list of wishes is empty when the crew begins with the last tyre: only what he waits longer than that is no work.
-        var work = stop.StandSeconds - (stop.WaitSeconds > LastTyre ? stop.WaitSeconds - LastTyre : 0) - now.Late;
-        var fuel = stop.FuelAdded > 0 ? Crew.FuelHose + (stop.FuelAdded / now.LitresPerSecond) : 0;
-        var wheels = BitOperations.PopCount((uint)race.Pits.TyresChanged);
-        // In iRacing the crew's list says what was done. Without it, new tyres are only a guess from the time the car stood: nothing to learn from.
-        var isSeen = race.Frame.Sim != Sim.IRacing || race.Pits.SeesCrew;
-        if (isSeen && stop.NewTyres && wheels is 0 or > 2 && race.Info.PitTimes is null && work - fuel is var idle and > -2)
-        {
-            var (beside, after) = (MathF.Abs(idle - Math.Max(0, now.FourTyres - fuel)), MathF.Abs(idle - now.FourTyres));
-            // With hardly any fuel both ways take as long.
-            if (Math.Min(fuel, now.FourTyres) > TellsApart) now = now with { Together = beside < after };
-            if ((now.Together ? beside : after) > 2 && idle is > 3 and < 60) now = now with { FourTyres = now.Together ? fuel + idle : idle };
-        }
-        else if (!measured && !isSeen) return;
-        // What is left over is his own: stopping on the marks, waking up when the crew is done. Half of it comes from what was known before.
+        var now = new CrewRule(race.Info.Rules.SeriesTag, race.Info.Rules.Official, isMeasured ? rate : Crew.LitresPerSecond, Crew.FourTyres, Crew.TyresBesideFuel, _rule?.Late ?? Late(FullStop));
+        var filled = new StopWork(Math.Max(0, stop.FuelAdded), stop.EnergyAdded > 0 ? stop.EnergyAdded / 100 : 0);
+        var filling = (Crew with { LitresPerSecond = now.LitresPerSecond }).Stand(filled);
         if (isSeen)
         {
-            var done = new StopWork(Math.Max(0, stop.FuelAdded), stop.EnergyAdded > 0 ? stop.EnergyAdded / 100 : 0, !stop.NewTyres ? 0 : wheels is 1 or 2 ? 2 : 4);
-            var late = stop.StandSeconds - (Crew with { LitresPerSecond = now.LitresPerSecond, FourTyres = now.FourTyres, TyresBesideFuel = now.Together }).Stand(done);
-            now = now with { Late = Math.Clamp((now.Late + late) / 2, -LongestLate / 2, LongestLate) };
+            if (filling > TellsApart) now = now with { Together = isBeside };
+            // The second pair begins a little before the first one is quite done.
+            if (pair * 2 is > quickest and < slowest && MathF.Abs((pair * 2) - now.FourTyres) > now.FourTyres / 10) now = now with { FourTyres = pair * 2 };
         }
+        else if (race.Frame.Sim == Sim.RFactor2 && stop.NewTyres && stop.StandSeconds - stop.WaitSeconds - filling is > quickest and < slowest and var more)
+        {
+            // With hardly any fuel both ways take as long.
+            if (Math.Min(filling, now.FourTyres) > TellsApart) now = now with { Together = MathF.Abs(more - Math.Max(0, now.FourTyres - filling)) < MathF.Abs(more - now.FourTyres) };
+            now = now with { FourTyres = now.Together ? filling + more : more };
+        }
+        // In iRacing only the list says what was done. Without it new tyres are a guess from the time the car stood.
+        if (race.Frame.Sim != Sim.IRacing || race.Pits.SeesCrew)
+        {
+            // What is left over is his own: stopping on the marks, waking up when the crew is done. A single long sleep is no habit.
+            var done = filled with { Tyres = !stop.NewTyres ? 0 : BitOperations.PopCount((uint)race.Pits.TyresChanged) is 1 or 2 ? 2 : 4 };
+            var late = stop.StandSeconds - (Crew with { LitresPerSecond = now.LitresPerSecond, FourTyres = now.FourTyres, TyresBesideFuel = now.Together }).Stand(done);
+            now = now with { Late = now.Late + ((Math.Clamp(late, -LongestLate / 2, LongestLate) - now.Late) / 3) };
+        }
+        else if (!isMeasured) return;
         _crews = new CrewNote([.. _crews.Rules.Where(rule => !IsNow(rule)), now]) { GameBuild = race.Info.GameBuild };
         race.Knowledge.Save(CrewKey, _crews, StrategyJson.Default.CrewNote);
         _hasNews = true;

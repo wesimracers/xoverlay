@@ -184,6 +184,9 @@ public sealed class TablesFuelTests
         picture = Draw(context);
         Assert.Equal("SAVING ~ +12 s STOP ~ 35 s", picture.Lines[^1]);
         Assert.Equal(picture.Style.Theme.Key, picture.Find("+12 s").Color);
+        // The plan asks for saving, and he has not begun: how much is missing is what he needs then.
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 35, 0, 9, 40, [1, 7], Trust.Unknown));
+        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
     }
 
     [Fact]

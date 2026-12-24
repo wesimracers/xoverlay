@@ -14,16 +14,14 @@ internal sealed partial class StrategyBrain
     /// <param name="own">What the driver has named himself for the first stop.</param>
     private StopOption OptionOf(Idea idea, PlanQuestion? own = null)
     {
-        var problem = idea.Worlds[0].Problem;
         var stops = new PlannedStop[idea.Likely.Length];
         var (fuel, energy) = (new Tank(_in.Fuel, idea.Save, _in.Share), new Tank(_in.Energy, idea.Save, _in.Share));
         var laps = _in.Lengths.Max(length => length.Laps) - _in.Lap;
         for (var i = 0; i < stops.Length; i++)
         {
             var (stop, isLast) = (idea.Likely[i], i == stops.Length - 1);
-            var isFull = stop.Range >= problem.Full;
-            var litres = fuel.Fill(stop, isFull, isLast, laps, i == 0 ? own?.Fuel : null);
-            var percent = _in.HasEnergy ? energy.Fill(stop, isFull, isLast, laps, i == 0 ? own?.Energy : null) : float.NaN;
+            var litres = fuel.Fill(stop, isLast, laps, i == 0 ? own?.Fuel : null);
+            var percent = _in.HasEnergy ? energy.Fill(stop, isLast, laps, i == 0 ? own?.Energy : null) : float.NaN;
             var until = isLast ? _worlds[0].Laps : idea.Likely[i + 1].After;
             stops[i] = new PlannedStop(_in.Lap + stop.After, litres, percent, stop.Tyres == 0 && WillBeDry(stop.After, until) ? _in.Dry : MarkOf(stop.Tyres));
         }
@@ -65,31 +63,35 @@ internal sealed partial class StrategyBrain
         private float _level = supply.Level + (supply.PerLap * (1 - save) * share), _filled;
         private int _driven = -1;
 
-        /// <summary>What to add at this stop. At the last one it is what the longest race that is still likely may need.</summary>
-        public float Fill(in Stop stop, bool isFull, bool isLast, int laps, float? named)
+        /// <summary>
+        /// What to add at this stop: up to the brim when not even one lap more would fit, else what the stint takes. Beside energy that ends
+        /// first a full tank would only be weight. At the last stop it is what the longest race that is still likely may need.
+        /// </summary>
+        public float Fill(in Stop stop, bool isLast, int laps, float? named)
         {
             _level = Math.Max(0, _level - (_use * (stop.After - _driven)));
             _driven = stop.After;
             var room = Math.Max(0, supply.Capacity - _level);
-            var wanted = isFull ? room : (stop.Range * _use) + supply.Reserve - _level;
+            var wanted = ((stop.Range + 1) * _use) + supply.Reserve > supply.Capacity ? room : (stop.Range * _use) + supply.Reserve - _level;
             if (isLast && supply.Need > 0) wanted = Math.Max(wanted, supply.Need - _filled - ((supply.PerLap - _use) * laps));
-            var add = Math.Clamp(named ?? wanted, 0, room);
+            var add = Math.Clamp(named is >= 0 and var his ? his : wanted, 0, room);
             (_level, _filled) = (_level + add, _filled + add);
             return add;
         }
     }
 
-    /// <summary>All laps on which the first stop costs nearly the same, traffic aside.</summary>
+    /// <summary>All laps on which the first stop costs nearly the same, traffic aside, and the one of the plan.</summary>
     private (int First, int Last) WindowOf(Idea plan, List<Idea> normal)
     {
         if (plan.First < 0) return (0, 0);
-        var costs = (plan.Save > 0 ? _saved : normal).Where(idea => HasAsMany(idea, plan.Likely.Length)).ToDictionary(idea => idea.First, idea => idea.Bare);
-        if (costs.Count == 0) return (_in.Lap + plan.First, _in.Lap + plan.First);
-        var (first, least) = costs.MinBy(pair => pair.Value);
-        var last = first;
-        while (costs.TryGetValue(first - 1, out var before) && before < least + AsGood) first--;
-        while (costs.TryGetValue(last + 1, out var after) && after < least + AsGood) last++;
-        return (_in.Lap + first, _in.Lap + last);
+        var same = (plan.Save > 0 ? _saved : normal).FindAll(idea => HasAsMany(idea, plan.Likely.Length));
+        var best = same.MinBy(idea => idea.Bare) ?? plan;
+        var (first, last) = (best.First, best.First);
+        while (IsAsGood(first - 1)) first--;
+        while (IsAsGood(last + 1)) last++;
+        return (_in.Lap + Math.Min(first, plan.First), _in.Lap + Math.Max(last, plan.First));
+
+        bool IsAsGood(int after) => same.Exists(idea => idea.First == after && idea.Bare < best.Bare + AsGood);
     }
 
     /// <summary>What every stop costs.</summary>

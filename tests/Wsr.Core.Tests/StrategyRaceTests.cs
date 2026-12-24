@@ -85,6 +85,29 @@ public sealed class StrategyRaceTests
         Assert.Equal(1, stops);
     }
 
+    /// <summary>On the first lap on wet tyres nobody knows what they use. What the laps before have shown is still a better plan than none.</summary>
+    [Fact]
+    public void The_plan_stays_after_a_change_to_other_tyres()
+    {
+        var (planned, wet) = (false, 0);
+        Play(DemoScript.RainBegins with { RaceSeconds = 5400 }, 3400, null, (race, _) =>
+        {
+            Assert.True(race.Strategy.Plan is not null || !planned, $"L{race.Frame.PlayerCar.Lap}");
+            planned |= race.Strategy.Plan is not null;
+            wet += race.Tyres.Kind(race.Me) == TyreKind.Wet ? 1 : 0;
+        });
+        Assert.True(wet > 300);
+    }
+
+    [Fact]
+    public void A_lap_counter_that_runs_wild_for_a_moment_does_not_silence_him()
+    {
+        var race = Play(DemoScript.Dry, 1200, null, static (_, _) => { }, static frame => frame.PlayerCar.Lap = (int)frame.SessionTime == 800 ? 255 : frame.PlayerCar.Lap).Race;
+        // Hours of silence would follow if he waited for lap 255.
+        var last = System.Text.Json.JsonSerializer.Deserialize(race.Strategy.Reasons, StrategyJson.Default.StrategyInput)!;
+        Assert.InRange(last.Lap, race.Frame.PlayerCar.Lap - 1, race.Frame.PlayerCar.Lap);
+    }
+
     [Fact]
     public void Who_has_just_taken_other_tyres_is_not_called_in_again()
     {

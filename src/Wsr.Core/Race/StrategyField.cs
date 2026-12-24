@@ -263,7 +263,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var empty = race.SameClass(car, race.Me) && _ownTank > 0 ? StrategyGap.Below(Soon + race.Pits[car].StintLaps + place - (_ownTank * Thrifty * _filled[car]), OwnDoubt) : 0;
         var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), empty);
         var isExpected = needs >= 0.5f;
-        var next = requested ? 1 - place : isExpected ? Math.Max(left, 1) : float.NaN;
+        // He comes in at the end of a lap: of the last one that his energy lasts, else of the one nearest to what he has shown.
+        var line = requested ? 1 : Math.Max(1, MathF.Floor(left + place + (energy >= 0 ? 0 : 0.5f)));
+        var next = requested || isExpected ? line - place : float.NaN;
         return plan with { LapsUntilStop = next, StopSoon = soon, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
     }
 

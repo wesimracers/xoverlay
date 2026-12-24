@@ -42,11 +42,16 @@ public sealed class StrategyPitsTests
     public void In_LMU_the_tyres_come_on_top_of_the_energy() => Assert.Equal(34.8f, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90)).Crew.Stand(new StopWork(0, 0.57f, 4)), 0.1f);
 
     [Fact]
-    public void What_the_game_tells_itself_wins()
+    public void What_the_game_tells_itself_wins_and_what_it_leaves_out_is_as_usual()
     {
-        var told = new PitTimes { LitresPerSecond = 5, FourTyres = 9 };
-        Assert.Same(told, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90, told: told)).Crew);
+        var told = new PitTimes { LitresPerSecond = 5, FourTyres = 9, EnergyPerSecond = float.NaN, FuelDelay = float.NaN, TyreDelay = float.NaN };
+        var pits = Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90, told: told));
+        Assert.Equal(9 + (0.5f / 0.025f), pits.Crew.Stand(new StopWork(0, 0.5f, 4)));
+        Assert.InRange(pits.Loss(new StopWork(50, 0.5f, 4)), 50, 80);
     }
+
+    [Fact]
+    public void Before_the_game_has_said_which_car_it_is_a_stop_costs_what_is_usual() => Assert.InRange(Crew(Stage(Sim.IRacing, "", "", 90)).Loss(new StopWork(85, 0, 4)), 70, 110);
 
     /// <summary>The player stops for 40 litres in 20 seconds, or for as many as are said, and four tyres in 24. iRacing takes tyres off the list of wishes when the crew begins with them, and the fuel when it is in.</summary>
     /// <param name="together">The crew works on the tyres while the fuel runs in.</param>
@@ -115,6 +120,47 @@ public sealed class StrategyPitsTests
         }
         var pits = Crew(Stage(Sim.IRacing, "IMSA", "porsche963gtp", 90, notes));
         Assert.Equal(30, pits.Stand(new StopWork(40, 0, 4)), 1.5f);
+    }
+
+    /// <summary>He has slept: the crew was done long before he drove off.</summary>
+    [Theory]
+    [InlineData("IMSA", true)]
+    [InlineData("", false)]
+    public void Who_waits_in_his_box_does_not_make_the_crew_slow(string tag, bool together)
+    {
+        var notes = new Notebook();
+        var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
+        stage.RunTo(2.5);
+        Stop(stage, together, late: 14);
+        var pits = Crew(Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes));
+        Assert.Equal((together, 24), (pits.Crew.TyresBesideFuel, MathF.Round(pits.Crew.FourTyres)));
+        Assert.InRange(pits.Stand(new StopWork(40, 0, 4)), together ? 24 : 44, together ? 29 : 49);
+    }
+
+    /// <summary>Forty seconds for the energy, and twelve for four tyres on top.</summary>
+    [Fact]
+    public void In_LMU_the_time_for_the_energy_is_not_taken_for_that_of_the_tyres()
+    {
+        var notes = new Notebook();
+        var (stage, began) = (Stage(Sim.LeMansUltimate, "", "porsche_963", 90, notes), double.NaN);
+        float Gone() => double.IsNaN(began) ? 0 : (float)(stage.Time - began);
+        stage.Cars[0].Twist = sample =>
+        {
+            if (sample.Spot == TrackSpot.PitStall && double.IsNaN(began)) began = stage.Time;
+            return sample with { EnergyFraction = 0.05f + (0.025f * Math.Min(Gone(), 38)) };
+        };
+        stage.Cockpit = player =>
+        {
+            player.FuelLitres = 10 + (4 * Math.Min(Gone(), 15));
+            player.PitServiceActive = player.InPitStall = Gone() is > 0 and < 50;
+            Array.Fill(player.TyreWear, Gone() > 50 ? 1 : 0.6f);
+        };
+        stage.RunTo(2.5);
+        stage.Stop(0, 52);
+        stage.Run(3);
+        var pits = Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90, notes));
+        Assert.Equal((12, false), (pits.Crew.FourTyres, pits.Crew.TyresBesideFuel));
+        Assert.Equal(52, pits.Stand(new StopWork(60, 0.95f, 4)), 1.5f);
     }
 
     [Fact]

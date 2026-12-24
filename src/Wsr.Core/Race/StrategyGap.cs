@@ -25,9 +25,9 @@ internal sealed record StrategyClass(params string[] Names)
     [
         new("gt4") { Wide = 1.03f, Fade = 0.05f, Stuck = 0.25f },
         new("gt3") { FrontWide = 0.71f, FrontPower = 0.81f, FrontKept = 0.92f, FrontFades = 50, Held = 0.59f, Fade = 0.08f, Stuck = 0.21f },
-        new("gtp", "hypercar", "lmdh", "lmh", "lmp1") { Wide = 1.36f, Power = 0.6f, Kept = 0.73f, Fades = 71, FrontWide = 0.7f, FrontPower = 0.76f, FrontKept = 0.57f, FrontFades = 37, Held = 0.49f, Fade = 0.065f, Stuck = 0.36f },
-        new("lmp2") { Wide = 1.41f, Power = 0.69f, Kept = 0.82f, Fades = 54, FrontWide = 0.97f, FrontPower = 0.84f, FrontKept = 0.88f, FrontFades = 50, Held = 0.76f, Fade = 0.06f, Stuck = 0.46f },
-        new("lmp3") { Wide = 1.31f, Power = 0.69f, Kept = 0.98f, Fades = 39, FrontWide = 0.95f, FrontPower = 0.82f, FrontKept = 0.96f, FrontFades = 95, Held = 0.57f, Fade = 0.05f, Stuck = 0.45f },
+        new("gtp", "hyper", "lmdh", "lmh", "499p", "lmp1") { Wide = 1.36f, Power = 0.6f, Kept = 0.73f, Fades = 71, FrontWide = 0.7f, FrontPower = 0.76f, FrontKept = 0.57f, FrontFades = 37, Held = 0.49f, Fade = 0.065f, Stuck = 0.36f },
+        new("lmp2", "p217") { Wide = 1.41f, Power = 0.69f, Kept = 0.82f, Fades = 54, FrontWide = 0.97f, FrontPower = 0.84f, FrontKept = 0.88f, FrontFades = 50, Held = 0.76f, Fade = 0.06f, Stuck = 0.46f },
+        new("lmp3", "p320") { Wide = 1.31f, Power = 0.69f, Kept = 0.98f, Fades = 39, FrontWide = 0.95f, FrontPower = 0.82f, FrontKept = 0.96f, FrontFades = 95, Held = 0.57f, Fade = 0.05f, Stuck = 0.45f },
         new(""),
     ];
 

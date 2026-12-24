@@ -55,6 +55,40 @@ public sealed class StrategyBrainTests
         Assert.Empty(_brain.Solve(At(1, laps, 29) with { IsAhead = true }).Letters);
     }
 
+    /// <summary>With four stops to come nobody counts them any more, with three he does: half a percent less fuel a lap lies just between the two.</summary>
+    [Fact]
+    public void A_stop_less_in_a_long_race_is_found_too()
+    {
+        var answer = _brain.Solve(At(1, 119, 30));
+        Assert.Equal(3, answer.Plan!.Stops.Count);
+        Assert.InRange(answer.Plan.Save / 3, 0.004f, 0.02f);
+        Assert.InRange(answer.Plan.Stops[0].Lap, answer.Window.First, answer.Window.Last);
+        Assert.True(answer.LitreWorth > 1);
+    }
+
+    /// <summary>Short stops and tyres that fade fast: four stops are the quickest way, one more than he needs. Some drops less in the tank would make that a tenth cheaper, but win nothing.</summary>
+    [Fact]
+    public void Saving_that_wins_no_stop_is_not_asked_for()
+    {
+        var input = At(13, 90, 6.3f) with { Share = 0.9665668f, Lengths = [new(90, 0.6307609f), new(91, 0.34923908f), new(92, 0.02f)], Pace = 81.08226f, TyreAge = 34, Fade = 0.10557381f, Drive = 16.234102f, Extra = -1.3631403f };
+        var answer = _brain.Solve(input with
+        {
+            Fuel = new Supply(21.645369f, 3.451294f, 123.7037f, 0, 0.059712555f, 253.8499f), Crew = new PitTimes { LitresPerSecond = 3.0925925f, FourTyres = 11.6867075f, TwoTyres = 10, TyresBesideFuel = true },
+        });
+        Assert.Equal((4, 0f), (answer.Plan!.Stops.Count, answer.Plan.Save));
+    }
+
+    /// <summary>The virtual energy lasts 25 laps, a full tank would last 36.</summary>
+    [Fact]
+    public void Beside_energy_that_ends_first_the_tank_gets_only_what_the_stint_takes()
+    {
+        // From the end of this lap on 13 laps are on board, 85 are to be driven: three times all the energy that fits.
+        var input = At(11, 96, 14) with { HasEnergy = true, Energy = new Supply(57, 4, 100, 1, 0.05f, 288) };
+        var stops = _brain.Solve(input with { Fuel = input.Fuel with { Capacity = 108.5f }, Crew = input.Crew with { EnergyPerSecond = 0.025f } }).Plan!.Stops;
+        Assert.Equal(3, stops.Count);
+        Assert.All(stops, stop => Assert.InRange(stop.Fuel, 23 * 3, 25 * 3));
+    }
+
     [Fact]
     public void The_same_input_gives_the_same_answer_also_when_it_was_stored()
     {
@@ -121,6 +155,45 @@ public sealed class StrategyBrainTests
     [Fact]
     public void Under_a_yellow_a_stop_is_cheap_and_comes_at_once() =>
         Assert.InRange(_brain.Solve(At(20, 50, 11) with { Yellow = true, Yellows = 1 }).Plan!.Stops[0].Lap, 20, 21);
+
+    [Fact]
+    public void Under_a_yellow_nobody_comes_in_for_nothing()
+    {
+        // The tank lasts to the flag, the tyres are ten laps old.
+        var answer = _brain.Solve(At(30, 50, 25) with { Yellow = true, Yellows = 1, TyreAge = 10, IsChanging = true });
+        Assert.Empty(answer.Plan!.Stops);
+        Assert.All(answer.Options, option => Assert.All(option.Stops, stop => Assert.True(stop.Fuel > 0 || stop.Tyres != TyreMark.Unknown)));
+    }
+
+    /// <summary>Whether it rains he sees himself. Until then the stop that a dry race needs is the plan, or none.</summary>
+    [Theory]
+    [InlineData(0.3f)]
+    [InlineData(0.6f)]
+    public void Rain_that_may_come_brings_nobody_in_for_new_dry_tyres(float chance)
+    {
+        Assert.Empty(_brain.Solve(At(20, 40, 25) with { Rain = new RainAhead(chance, 5, 15) }).Plan!.Stops);
+        // When he has to stop anyway he waits as long as the tank lasts: then he knows more.
+        var stop = Assert.Single(_brain.Solve(At(20, 60, 12) with { Rain = new RainAhead(chance, 5, 15) }).Plan!.Stops);
+        Assert.InRange(stop.Lap, 30, 31);
+    }
+
+    [Fact]
+    public void Who_has_no_dry_set_left_still_gets_wet_tyres()
+    {
+        // Ten seconds a lap: the rain has begun.
+        var answer = _brain.Solve(At(21, 60, 12) with { Gain = 10, Sets = 0 });
+        Assert.Equal('W', answer.Plan!.Stops[0].Tyres);
+        Assert.DoesNotContain(answer.Options, option => option.Stops.Any(stop => stop.Tyres == 'D'));
+        Assert.All(_brain.Solve(At(21, 60, 12) with { Sets = 0, Fade = 0.2f }).Plan!.Stops, stop => Assert.Equal(TyreMark.Unknown, stop.Tyres));
+    }
+
+    [Fact]
+    public void What_a_plan_costs_does_not_depend_on_how_many_lengths_are_left_out()
+    {
+        var input = At(11, 50, 20);
+        var (all, most) = (_brain.Solve(input), _brain.Solve(input with { Lengths = [new(50, 0.85f)] }));
+        Assert.Equal(all.Options.Select(option => option.Cost), most.Options.Select(option => option.Cost));
+    }
 
     [Fact]
     public void A_stop_waits_for_rain_that_comes_soon()

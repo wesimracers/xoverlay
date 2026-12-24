@@ -27,6 +27,8 @@ internal sealed record StintProblem
     public float FillLap { get; init; }
     public float FourTyres { get; init; }
     public bool Together { get; init; }
+    /// <summary>There is a new set of the kind fitted now, and one of the other kind.</summary>
+    public (bool Mine, bool Other) Sets { get; init; } = (true, true);
     /// <summary>What one more lap of age costs per lap, and what carrying the fuel for one more lap costs.</summary>
     public float Fade { get; init; }
     public float Weight { get; init; }
@@ -35,12 +37,9 @@ internal sealed record StintProblem
     /// <summary>What a lap on the fitted kind and on the other kind of tyre costs more than on the better one, lap by lap; the last one holds for the rest. Null when there is no question.</summary>
     public float[]? OnMine { get; init; }
     public float[]? OnOther { get; init; }
-    /// <summary>
-    /// What it is worth to have the first stop still ahead: a full-course yellow may come, or it gets clear which tyres are the right ones. For
-    /// the first lap, and at most.
-    /// </summary>
-    public float Waiting { get; init; }
-    public float WaitingMost { get; init; }
+    /// <summary>Chance per lap of a full-course yellow, and whether a lap later it may be clear which tyres are the right ones: whoever still has his first stop ahead wins then.</summary>
+    public float Yellows { get; init; }
+    public bool IsChanging { get; init; }
 
     /// <summary>
     /// Laps that are worked out one by one. In a race of a day nobody knows today how it fits at its end, so behind them there are no whole
@@ -48,8 +47,12 @@ internal sealed record StintProblem
     /// </summary>
     public const int Horizon = 300;
 
+    /// <summary>Share of its price that a stop is cheaper while the field crawls behind the safety car.</summary>
+    public const float CheaperUnderYellow = 0.55f;
     /// <summary>A tyre past its life costs a second at once and then more with every lap.</summary>
     private const float WornOut = 1, WornMore = 0.15f, WornMost = 4;
+    /// <summary>Seconds that waiting one lap is worth in changing weather, and at most: the right tyres at once save a whole stop.</summary>
+    private const float Clearing = 1.5f, ClearingMost = 10;
 
     /// <summary>What the age of the tyres costs on one lap.</summary>
     public float AgeCost(int age, bool isNew)
@@ -66,6 +69,10 @@ internal sealed record StintProblem
         var (fuel, change) = (fill * FillLap, tyres ? FourTyres : 0);
         return Lane + (Together ? Math.Max(fuel, change) : fuel + change);
     }
+
+    /// <summary>What it is worth to have a stop of this price still ahead for so many laps. Never as much as the stop: who needs none does not win by planning one.</summary>
+    private float Waiting(int laps, float stop) =>
+        (CheaperUnderYellow * stop * (1 - MathF.Exp(-laps * Yellows))) + (IsChanging ? ClearingMost * (1 - MathF.Exp(-laps * Clearing / ClearingMost)) : 0);
 
     /// <summary>The stint that costs least per lap when one follows the other, and what a lap of it costs on average, its stop included.</summary>
     public (int Laps, float PerLap) BestStint()
@@ -104,7 +111,8 @@ internal sealed record StintProblem
             while (next < stops.Length && stops[next].After == lap)
             {
                 var stop = stops[next++];
-                cost += StopCost(Math.Max(0, stop.Range - range), stop.Tyres >= 0);
+                var seconds = StopCost(Math.Max(0, stop.Range - range), stop.Tyres >= 0);
+                cost += next == 1 ? seconds - Waiting(lap, seconds) : seconds;
                 range = Math.Max(range, stop.Range);
                 if (stop.Tyres >= 0) (age, isNew, kind) = (0, true, stop.Tyres);
             }
@@ -112,8 +120,7 @@ internal sealed record StintProblem
             cost += AgeCost(age, isNew) + LoadCost(lap, range, kind);
             (range, age) = (range - 1, age + 1);
         }
-        if (laps > seen) cost += AtTheHorizon(range, age, laps - seen, BestStint().PerLap).Cost;
-        return stops.Length > 0 && Waiting > 0 ? cost - (WaitingMost * (1 - MathF.Exp(-stops[0].After * Waiting / WaitingMost))) : cost;
+        return laps > seen ? cost + AtTheHorizon(range, age, laps - seen, BestStint().PerLap).Cost : cost;
     }
 }
 
@@ -132,10 +139,14 @@ internal sealed class StrategyPlanner
     private float[] _drive = [], _next = [], _now = [];
     /// <summary>What a lap costs on a new set and on that of now, by age.</summary>
     private readonly float[] _new = new float[OldestTyre + 1], _old = new float[OldestTyre + 1];
-    /// <summary>For every lap and state the best stop: laps to fill up to (10 bits), 1 + kind of tyre (2 bits), and whether it is better than driving on.</summary>
+    /// <summary>
+    /// For every lap and state the best stop: laps to fill up to (10 bits), 1 + kind of tyre (2 bits), and whether it is better than driving on.
+    /// It has room only for the ages that tyres can have on that lap, and Starts says where a lap begins.
+    /// </summary>
     private ushort[] _what = [];
+    private readonly int[] _starts = new int[StintProblem.Horizon + 1];
     private StintProblem _problem = new();
-    private int _laps, _shorter, _full, _ages, _kinds, _counts, _size;
+    private int _laps, _shorter, _full, _ages, _kinds, _counts;
     private (int Laps, float PerLap) _stint;
 
     /// <summary>Every number of stops has its own best way.</summary>
@@ -150,9 +161,10 @@ internal sealed class StrategyPlanner
         _ages = Math.Min(problem.Age + _laps, OldestTyre) + 1;
         _kinds = problem.OnOther is null ? 1 : 2;
         (Counted, _counts, _stint) = (counts > 0, Math.Max(1, counts + 1), problem.BestStint());
-        _size = _counts * _kinds * (_full + 1) * _ages;
-        if (_now.Length < _size) (_drive, _next, _now) = (new float[_size], new float[_size], new float[_size]);
-        if (_what.Length < _size * _laps) _what = new ushort[_size * _laps];
+        var size = At(_counts, 0, 0);
+        if (_now.Length < size) (_drive, _next, _now) = (new float[size], new float[size], new float[size]);
+        for (var lap = 0; lap < _laps; lap++) _starts[lap + 1] = _starts[lap] + (Row(_counts, 0, 0) * AgesAt(lap).Width);
+        if (_what.Length < _starts[_laps]) _what = new ushort[_starts[_laps]];
         for (var age = 0; age < _ages; age++) (_new[age], _old[age]) = (problem.AgeCost(age, true), problem.AgeCost(age, false));
         AtTheEnd();
         for (var lap = _laps - 1; lap >= 0; lap--)
@@ -163,7 +175,9 @@ internal sealed class StrategyPlanner
         }
     }
 
-    private int At(int count, int kind, int range) => ((((count * _kinds) + kind) * (_full + 1)) + range) * _ages;
+    private int Row(int count, int kind, int range) => (((count * _kinds) + kind) * (_full + 1)) + range;
+
+    private int At(int count, int kind, int range) => Row(count, kind, range) * _ages;
 
     private void AtTheEnd()
     {
@@ -176,12 +190,13 @@ internal sealed class StrategyPlanner
 
     /// <summary>
     /// The ages tyres can have before this lap. A set fitted since now is no older than the laps since then: 0 to Young - 1. The set of
-    /// now has one age, or a few when the race may be shorter: From to End - 1.
+    /// now has one age, or a few when the race may be shorter: From to End - 1. Width = how many ages these are.
     /// </summary>
-    private (int Young, int From, int End) AgesAt(int lap)
+    private (int Young, int From, int End, int Width) AgesAt(int lap)
     {
         var (young, mine) = (Math.Min(lap + 1, _ages), Math.Min(_problem.Age + lap, _ages - 1));
-        return (young, Math.Max(young, mine - _shorter), Math.Max(young, mine + 1));
+        var (from, end) = (Math.Max(young, mine - _shorter), Math.Max(young, mine + 1));
+        return (young, from, end, young + end - from);
     }
 
     /// <summary>With less in the tank than this the flag is out of reach with so many stops, whatever is done.</summary>
@@ -190,7 +205,7 @@ internal sealed class StrategyPlanner
     /// <summary>The cost of driving one more lap from every state and going on in the best way from there.</summary>
     private void Drive(int lap)
     {
-        var (young, mine, end) = AgesAt(lap);
+        var (young, mine, end, _) = AgesAt(lap);
         for (var count = 0; count < _counts; count++)
         {
             var least = Math.Max(1, LeastRange(lap, count));
@@ -212,8 +227,8 @@ internal sealed class StrategyPlanner
     /// <summary>Drive on or stop? For every level of the tank and tyres of every age.</summary>
     private void Decide(int lap)
     {
-        var what = _what.AsSpan(_size * lap, _size);
-        var (young, mine, end) = AgesAt(lap);
+        var what = _what.AsSpan(_starts[lap], _starts[lap + 1] - _starts[lap]);
+        var (young, mine, end, width) = AgesAt(lap);
         Span<float> fresh = stackalloc float[_full + 1], best = stackalloc float[_ages];
         Span<ushort> how = stackalloc ushort[_full + 1], to = stackalloc ushort[_ages];
         for (var count = 0; count < _counts; count++)
@@ -221,9 +236,8 @@ internal sealed class StrategyPlanner
             var after = Counted ? count - 1 : count;
             if (after < 0)
             {
-                var all = _kinds * (_full + 1) * _ages;
-                _drive.AsSpan(0, all).CopyTo(_now);
-                what[..all].Clear();
+                _drive.AsSpan(0, At(1, 0, 0)).CopyTo(_now);
+                what[..(Row(1, 0, 0) * width)].Clear();
                 continue;
             }
             NewTyres(after, fresh, how);
@@ -231,13 +245,13 @@ internal sealed class StrategyPlanner
             for (var kind = 0; kind < _kinds; kind++)
             {
                 _now.AsSpan(At(count, kind, 0), least * _ages).Fill(float.PositiveInfinity);
-                what.Slice(At(count, kind, 0), least * _ages).Clear();
+                what.Slice(Row(count, kind, 0) * width, least * width).Clear();
                 best.Fill(float.PositiveInfinity);
                 to.Clear();
                 // Keeping the tyres: from the full tank downwards, the best amount so far stays the best one.
                 for (var range = _full; range >= least; range--)
                 {
-                    var (at, filled) = (At(count, kind, range), range * _problem.FillLap);
+                    var (at, slot, filled) = (At(count, kind, range), Row(count, kind, range) * width, range * _problem.FillLap);
                     var drive = _drive.AsSpan(at, _ages);
                     var kept = _drive.AsSpan(At(after, kind, range), _ages);
                     for (var age = 0; age < end; age = age + 1 == young ? mine : age + 1)
@@ -246,7 +260,7 @@ internal sealed class StrategyPlanner
                         if (fresh[range] < stop) (stop, act) = (fresh[range], how[range]);
                         var stops = stop < drive[age];
                         _now[at + age] = stops ? stop : drive[age];
-                        what[at + age] = stops ? (ushort)(act | StopNow) : act;
+                        what[slot++] = stops ? (ushort)(act | StopNow) : act;
                         if (kept[age] + filled < best[age]) (best[age], to[age]) = (kept[age] + filled, (ushort)range);
                     }
                 }
@@ -261,6 +275,7 @@ internal sealed class StrategyPlanner
         how.Clear();
         for (var kind = 0; kind < _kinds; kind++)
         {
+            if (!(kind == 0 ? _problem.Sets.Mine : _problem.Sets.Other)) continue;
             for (var range = 0; range <= _full; range++)
             {
                 for (var filled = Math.Max(1, range); filled <= _full; filled++)
@@ -287,7 +302,9 @@ internal sealed class StrategyPlanner
         else if (count >= _counts) return -1;
         for (var lap = 0; lap < laps; lap++)
         {
-            var what = _what[(_size * (_laps - laps + lap)) + At(count, kind, range) + age];
+            var solved = _laps - laps + lap;
+            var (young, from, _, width) = AgesAt(solved);
+            var what = _what[_starts[solved] + (Row(count, kind, range) * width) + (age < young ? age : young + age - from)];
             if (first < 0 || written > 0 ? (what & StopNow) != 0 : lap == first)
             {
                 var (filled, tyres) = (what & 1023, (what >> 10 & 3) - 1);

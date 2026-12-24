@@ -37,7 +37,7 @@ internal sealed partial class StrategyBrain
             // Nothing to fill any more: whoever comes in all the same gets a drop.
             var stop = found > 0 ? _buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
             // The same work as in the plan.
-            if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(planned) };
+            if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(TyreMark.KindOf(planned.Tyres)) };
             exits[first] = ExitAfter(first, problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0));
         }
         return _exits[count] = exits;

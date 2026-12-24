@@ -90,6 +90,23 @@ public sealed class StrategyAdviceTests
         Assert.Equal(sim == Sim.LeMansUltimate, race.Energy.Available);
     }
 
+    /// <summary>In a small class there are sometimes three others to compare with and sometimes not: the bill never takes one lap against them and the next one against the clock.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void The_bill_is_right_in_a_small_class_too(int cars)
+    {
+        var (lifts, checks) = (new Plant(PlantKind.Lifts, 1500, 3600, 0, Strength: 120), 0);
+        Play(DemoScript.Dry with { Field = [(DemoScript.Gtp, cars), (DemoScript.Gt3, 6)], Player = 0, Plants = [lifts], RaceSeconds = 5400, Noise = 0.0005f }, 2900, (race, truth) =>
+        {
+            if (race.Strategy.Saving is not { PerLap: not float.NaN } bill) return;
+            checks++;
+            Assert.InRange(bill.PerLap - truth.PerLap(0, lifts).Seconds, -0.5f, 0.5f);
+        });
+        Assert.True(checks > 300);
+    }
+
     [Fact]
     public void Who_does_not_save_gets_no_bill() => Play(DemoScript.Dry, 2600, static (race, _) => Assert.True(race.Strategy.Saving is null or { LiftAt.Count: > 0 }));
 
