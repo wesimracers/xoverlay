@@ -54,8 +54,7 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat, pulse and what the engineer says do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
+        foreach (var overlay in AllOverlays.Create())
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
