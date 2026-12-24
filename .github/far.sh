@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L views out only=map; cp -r tools/Wsr.Lab/bin/Release/net10.0 out/lab
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "FAIL|Passed|Failed|Assert|Expected|Actual" | cut -c1-240; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "FAIL|Passed|Failed|Assert" | cut -c1-240
