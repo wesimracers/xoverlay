@@ -172,8 +172,8 @@ public sealed partial class NewcomerTests : IDisposable
         var root = Root();
         var code = string.Concat(Directory.EnumerateFiles(Path.Combine(root, "src", "Wsr.Core"), "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).Select(File.ReadAllText));
         var names = Quoted().Matches(NoName().Replace(File.ReadAllText(Path.Combine(root, text)), "\0")).Select(match => match.Groups[1].Value).Distinct().Except(NotOurs).ToList();
-        Assert.NotEmpty(names);
-        Assert.Empty(names.Where(name => !code.Contains($"\"{name}\"", StringComparison.Ordinal)));
+        var gone = names.FindAll(name => !code.Contains($"\"{name}\"", StringComparison.Ordinal));
+        Assert.True(names.Count > 0 && gone.Count == 0, $"Not in the program: {string.Join(", ", gone)}");
     }
 
     private static string Root([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", ".."));

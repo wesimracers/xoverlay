@@ -230,9 +230,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
+        // A game that was closed, or has crashed, with him in the car leaves its last moment behind: nobody drives any more.
+        var drives = _reader is not null && _race.Frame.Player.Driving;
         _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
-            info.PlayerCar.Name, _race.Frame.Player.Driving, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
-            _race.Frame.Player is { Driving: true, Speed: > 5 }, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
+            info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
+            drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
             inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
         _framesSeen = 0;
         _worstStep = 0;
