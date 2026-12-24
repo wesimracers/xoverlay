@@ -1,3 +1,4 @@
+using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -203,7 +204,8 @@ public sealed class StrategyOverlay : Overlay
         if (race.Info.Driver(back.CarAhead) is not { } ahead) return float.IsNaN(back.TrafficCost) ? "" : "in traffic";
         Span<char> number = stackalloc char[12];
         var code = ClassPlates.For(ahead, style.Plates, 1).Code;
-        return back.TrainAhead > 1 ? Format.Line(buffer, $"behind {back.TrainAhead} {code}") : float.IsNaN(back.GapAhead) ? Format.Line(buffer, $"behind {code}") : Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {code}");
+        if (back.TrainAhead > 1) return Format.Line(buffer, $"behind {back.TrainAhead} {code}");
+        return float.IsNaN(back.GapAhead) ? Format.Line(buffer, $"behind {code}") : Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {code}");
     }
 
     /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
@@ -305,7 +307,11 @@ public sealed class StrategyOverlay : Overlay
             Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, Format.Line(text, $"{Place(place, race, mark.Car)} pits"), theme.Key, ahead ? 0 : 1);
         }
         for (var i = 0; i < now.Orders.Count; i++)
-            if (now.Orders[i] is { When: OrderWhen.OnLap } order) Mark(list, style, lanes, taken, (int)order.Value - now.Lap, (int)order.Value - now.Lap, order.Words.Length > 0 ? order.Words : order.Topic.Length > 0 ? order.Topic : "reminder", theme.Text, 1, Bell);
+        {
+            if (now.Orders[i] is not { When: OrderWhen.OnLap } order) continue;
+            var (lap, words) = ((int)order.Value - now.Lap, order.Words.Length > 0 ? order.Words : order.Topic.Length > 0 ? ButtonWords.TopicOf(order.Topic) : "reminder");
+            Mark(list, style, lanes, taken, lap, lap, words, theme.Text, 1, Bell);
+        }
         for (var i = 0; i < now.Next.Count; i++)
             if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, "low sun", theme.Caution, 0);
     }
@@ -380,7 +386,9 @@ public sealed class StrategyOverlay : Overlay
         list.Text(row, until, left <= 1 ? style.ValueBold : style.Value, left <= 1 ? theme.Caution : theme.Text, TextAlign.Right);
         var x = row.X + style.DigitsToPixels(13);
         if (!float.IsNaN(door.Need)) list.Text(new Box(x, row.Y, style.DigitsToPixels(7), row.Height), Format.Line(buffer, $"save {Format.Number(number, door.Need * 100)}%"), style.Value, theme.Text);
-        if (!float.IsNaN(door.Worth)) TableParts.Value(list, style, new Box(x + style.DigitsToPixels(7), row.Y, style.DigitsToPixels(5.5f), row.Height), Format.Line(buffer, $"{Format.Number(number, door.Worth)} s"), Trust.Estimated, theme.Text);
+        if (float.IsNaN(door.Worth)) return;
+        var worth = new Box(x + style.DigitsToPixels(7), row.Y, style.DigitsToPixels(5.5f), row.Height);
+        TableParts.Value(list, style, worth, Format.Line(buffer, $"{Format.Number(number, door.Worth)} s"), Trust.Estimated, theme.Text);
     }
 
     /// <summary>One of the other plans agreed before the race: its letter, what it is, and what it costs against the one in use.</summary>

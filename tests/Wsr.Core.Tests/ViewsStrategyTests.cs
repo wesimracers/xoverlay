@@ -161,12 +161,13 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         var now = Moment;
         var other = Plan(Stop(22), Stop(38)) with { Cost = 4.4f };
         // The strategist works everything out anew with every lap: a plan is known by its stops.
-        now = now with { Letters = [('A', Plan(Stop(24))), ('B', other)], Orders = [new(OrderWhen.OnLap, 31, "fuel"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)] };
+        now = now with { Letters = [('A', Plan(Stop(24))), ('B', other)], Orders = [new(OrderWhen.OnLap, 31, "gap-ahead"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)] };
         var rows = Rows(now);
         Assert.StartsWith("A|ANY LAP", rows[0]);
         Assert.Equal("B|2 stops, L22|~+4 s", Joined(rows[^2]));
         Assert.Equal("gap behind under 2.0 s, rain", rows[^1]);
-        Assert.Contains(rows, row => row.Contains("fuel"));
+        // The same words as for a button that asks for it.
+        Assert.Contains("gap ahead", rows);
     }
 
     [Fact]
