@@ -17,14 +17,30 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
 {
     public static readonly Preparation Empty = new(RaceStage.NoCar, "", "", 0, "", [], float.NaN, [], 0);
 
+    /// <summary>Laps of the race as far as anybody can tell beforehand, 0 when nobody can.</summary>
+    public int Laps { get; init; }
+    /// <summary>Where it has gone wrong again and again on other evenings, strongest first, each with its place in words.</summary>
+    public IReadOnlyList<(string Where, HotSpot Spot)> Trouble { get; init; } = [];
+
     public static Preparation Of(RaceState race, Remembered earlier)
     {
         var info = race.Info;
         if (race.Me < 0 || info.Driver(race.Me) is not { } driver) return Empty;
         var stage = !race.Session.IsRace ? RaceStage.Practice : race.Laps[race.Me].Finished || race.Session.Phase == SessionPhase.CoolDown ? RaceStage.Over : race.Session.Racing ? RaceStage.Racing : RaceStage.BeforeStart;
         var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, info.Rules.IncidentPenaltyAt);
-        return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit);
+        return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit)
+        {
+            Laps = LapsOf(info, Readiness.LapOf(race, driver)),
+            Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race.Track.PlaceAt(spot.Fraction)) ?? $"at {spot.Fraction * 100:F0} % of the lap", spot))],
+        };
     }
+
+    private static int LapsOf(RaceInfo info, float lap) => info.Sessions.FirstOrDefault(session => session.Kind == SessionKind.Race) switch
+    {
+        { LapLimit: > 0 and var laps } => laps,
+        { TimeLimit: > 0 and var seconds } when lap > 0 => (int)Math.Ceiling(seconds / lap),
+        _ => 0,
+    };
 }
 
 /// <summary>Looks at the race once per second, and only while somebody looks at the page.</summary>
