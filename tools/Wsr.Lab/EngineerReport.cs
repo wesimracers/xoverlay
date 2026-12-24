@@ -4,6 +4,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Tests;
 
@@ -44,6 +45,7 @@ internal static class EngineerReport
         var (line, pits) = (new StageLine(), new StageDesk());
         var director = new Director(line, pits, () => settings) { CanThink = true };
         var show = new Show(director, line, held);
+        Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
             var script = Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };

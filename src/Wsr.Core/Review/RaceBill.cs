@@ -56,6 +56,8 @@ public sealed record RaceBill
     public int Place { get; init; }
     /// <summary>Laps that both have finished: up to there they are compared.</summary>
     public int Laps { get; init; }
+    /// <summary>All laps of the other car. More than <see cref="Laps"/> when the driver was lapped or left earlier.</summary>
+    public int TheirLaps { get; init; }
     /// <summary>Seconds between the two at that line, positive = the other one was ahead.</summary>
     public float Gap { get; init; }
     /// <summary>In the order of <see cref="BillPart"/>. There is no line where neither car has anything.</summary>
@@ -81,7 +83,7 @@ public sealed record RaceBill
             if (me.Counts[part] + other.Counts[part] > 0) lines.Add(new BillLine((BillPart)part, tenths[part] / 10f, me.Shown(part, last), other.Shown(part, last), me.Counts[part], other.Counts[part]));
         Estimate(BillPart.Traffic, me.Traffic, other.Traffic);
         Estimate(BillPart.Penalties, me.Penalties, other.Penalties);
-        return new RaceBill { Laps = last, Gap = gap / 10f, Lines = lines };
+        return new RaceBill { Laps = last, TheirLaps = theirs.Laps[^1].Number, Gap = gap / 10f, Lines = lines };
 
         void Estimate(BillPart part, (float Seconds, int Count) my, (float Seconds, int Count) its)
         {

@@ -42,7 +42,7 @@ internal static class ChatSheet
             [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first."), [ChatPlatform.YouTube] = new("YouTube", Health.Attention, "YouTube needs a key of your own Google project first."),
             [ChatPlatform.Discord] = new("Discord", Health.Attention, "Discord needs the token of your own bot first."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Attention, "Sign in to Pulsoid first."),
         },
-        Note = "Nobody can write down what you say yet. Choose who listens on the engineer page.",
+        Note = "This could not be saved. Is the disk full?",
     };
 
     private static ChatView InUse()
