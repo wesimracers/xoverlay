@@ -3,7 +3,6 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
-using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -36,6 +35,7 @@ internal sealed class OverlayHost : IDisposable
     private int _first;
     private double _nextCost;
     private bool _editing;
+    private string _arranged = "";
 
     public OverlayHost(IEnumerable<Overlay> overlays)
     {
@@ -72,20 +72,17 @@ internal sealed class OverlayHost : IDisposable
 
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
-    public bool Editing
-    {
-        get => _editing;
-        set
-        {
-            _editing = value;
-            foreach (var item in _items) item.Window?.SetMovable(value);
-            if (value && _sample is null) Task.Run(() => _sample = SampleRace.Make());
-        }
-    }
+    public bool Editing => _editing;
 
-    /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it.</summary>
-    public List<ShownText> Shown() =>
-        [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+    /// <summary>Lets the driver move the overlays, or ends it.</summary>
+    /// <param name="layout">See <see cref="CommandKind.EditLayout"/>.</param>
+    public void Edit(bool on, string layout)
+    {
+        (_editing, _arranged, Context.Example) = (on, on ? layout : "", on);
+        if (on && _sample is null) Task.Run(() => _sample = SampleRace.Make());
+        Apply(_settings);
+        foreach (var item in _items) item.Window?.SetMovable(on);
+    }
 
     public void Apply(AppSettings settings)
     {
@@ -100,7 +97,8 @@ internal sealed class OverlayHost : IDisposable
         var race = Context.Race;
         race.Settings = settings.Race;
         _laidOut = (race.Info.Version, race.Session.Kind);
-        var layout = settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
+        var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
+            : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
         Layout = layout;
         var game = Screens.Primary(_screens);
@@ -261,9 +259,6 @@ internal sealed class OverlayHost : IDisposable
         public bool Fresh = true;
         public int Errors, Paints, Pixels;
         public long Ticks;
-
-        /// <summary>What was painted last.</summary>
-        public DisplayList Picture => _now;
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {

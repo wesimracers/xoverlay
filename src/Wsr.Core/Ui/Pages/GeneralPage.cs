@@ -1,0 +1,112 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Ui.Pages;
+
+/// <param name="Id">The account's own number (SID): names can change.</param>
+public sealed record WindowsUser(string Id, string Name);
+
+/// <param name="With">Ids of the others who use the same settings and laps. Empty = only mine.</param>
+/// <param name="Logins">They also use the same AI keys.</param>
+public sealed record Sharing(IReadOnlyList<string> With, bool Logins)
+{
+    public static readonly Sharing Nobody = new([], false);
+}
+
+/// <summary>Settings, laps and AI keys alone or together with other Windows users. The app implements it.</summary>
+public interface IDataHome
+{
+    /// <summary>Other people with an account on this PC. Empty = nobody to share with, so nobody is asked.</summary>
+    IReadOnlyList<WindowsUser> OtherUsers { get; }
+
+    Sharing Now { get; }
+
+    /// <summary>Does it. Returns in plain words what the driver must know or do next, empty when there is nothing.</summary>
+    string Change(Sharing wish);
+
+    /// <summary>Those who use a shared setup on this PC already and let this user in. Empty = nobody, or he uses it himself.</summary>
+    IReadOnlyList<WindowsUser> SharedBy { get; }
+
+    /// <summary>Something was decided that begins with the next start.</summary>
+    bool WaitsForStart { get; }
+
+    /// <summary>What the others type in once to use the same keys, empty while they are not shared.</summary>
+    string Code { get; }
+
+    /// <summary>Somebody shares his keys with this user, who has not typed in the present code yet.</summary>
+    bool WantsCode { get; }
+
+    /// <summary>False when the code does not open them.</summary>
+    bool Enter(string code);
+}
+
+/// <summary>Start, sharing with other Windows users, limits, recording, about.</summary>
+public sealed class GeneralPage : Page
+{
+    private static readonly (float, string)[] Processor = [(1, "1 %"), (2, "2 %"), (5, "5 %"), (10, "10 %"), (20, "20 %")];
+    private static readonly (int, string)[] Memory = [(256, "256 MB"), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (8192, "8 GB")];
+    private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
+    private string _sharingNote = "";
+
+    public override string Title => "General";
+    public override int Icon => Shapes.Gear;
+    public override double RefreshEvery => 1;
+
+    public override void Draw(Ui ui, IAppModel app)
+    {
+        var settings = app.Settings;
+        ui.PageTitle("General");
+        var changed = false;
+        var desk = app.Service<IHelpDesk>();
+        if (desk.StartsWithWindows is { } starts)
+            using (ui.Card())
+                if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);
+        DrawSharing(ui, app);
+        using (ui.Card("Limits", "The game always comes first."))
+        {
+            changed |= ui.Choice("Processor", ref settings.Limits.MaxCpuPercent, Ui.OrNow(Processor, settings.Limits.MaxCpuPercent, "0.# \\%"), $"Now {app.Status.CpuPercent:F1} %. Above the limit the overlays update less often.");
+            changed |= ui.Choice("Memory", ref settings.Limits.MaxMemoryMb, Ui.OrNow(Memory, settings.Limits.MaxMemoryMb, "0 MB"), $"{(app.Status.MemoryMb > 0 ? $"Now {app.Status.MemoryMb:F0} MB. " : "")}Above the limit the app gives back what it can spare.");
+        }
+        using (ui.Card("Recording"))
+        {
+            changed |= ui.Toggle("Keep the data of my races", ref settings.Recording.On, "Only on this PC. The review, the engineer and everything the app learns need it.");
+            if (settings.Recording.On) changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
+        }
+        using (ui.Card("About"))
+        {
+            ui.Value("Version", typeof(GeneralPage).Assembly.GetName().Version?.ToString(3) ?? "", help: "Free for everybody and open source (MIT licence). The engineer is an AI, and so are its voices.");
+            if (ui.Button("Project page", ButtonLook.Quiet)) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
+            if (ui.More())
+            {
+                if (ui.Row("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", 110, out var place)
+                    && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Ask again"))
+                {
+                    settings.General.FirstRunDone = false;
+                    changed = true;
+                }
+                changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
+            }
+        }
+        if (changed) app.Save(ui.SameStep);
+    }
+
+    private void DrawSharing(Ui ui, IAppModel app)
+    {
+        var home = app.Service<IDataHome>();
+        if (home.OtherUsers.Count == 0) return;
+        using var card = ui.Card("Other Windows users of this PC", "Whoever you share with has the same overlays, buttons and learned laps as you.");
+        var now = home.Now;
+        foreach (var user in home.OtherUsers)
+        {
+            var on = now.With.Contains(user.Id);
+            if (ui.Toggle($"Share with {user.Name}", ref on)) _sharingNote = home.Change(now with { With = on ? [.. now.With, user.Id] : [.. now.With.Where(id => id != user.Id)] });
+        }
+        var logins = now.Logins;
+        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle("Share your AI keys too", ref logins, "Then they also use your AI credit. Sign-ins, for example at Twitch or ChatGPT, stay your own.")) _sharingNote = home.Change(now with { Logins = logins });
+        if (home.Code.Length > 0 && ui.More("The code for the others")) ui.Value(home.Code, "", help: "They type it in once, at this place.");
+        var code = "";
+        if (home.WantsCode && ui.TextBox("Code for the shared AI keys", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same keys now." : "This code does not fit. Please look at it again.";
+        if (_sharingNote.Length > 0) ui.Notice(_sharingNote, UiTheme.Accent, Shapes.Info);
+        if (home.WaitsForStart && ui.Button("Start again now", enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
+    }
+}
