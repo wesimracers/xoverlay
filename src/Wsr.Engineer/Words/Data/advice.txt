@@ -84,13 +84,13 @@ es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora
 es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, en cada vuelta. Con eso nos saltamos una parada.
 ? goal.why=reaches_flag
 en    calm  Save fuel, so we reach the flag. | Save fuel now. That way we reach the flag without another stop.
-en    warm  Save fuel, then we reach the flag. | Save fuel now, then we reach the flag without another stop.
+en    warm  Save fuel, then we reach the flag. | Save fuel now, or we need another stop.
 en    tough Save fuel, or we stop again. | Save fuel, every lap. Otherwise we have to stop again.
 pt-BR calm  Economiza combustível pra ir até a bandeirada. | Economiza combustível agora. Assim a gente vai até a bandeirada sem parar.
 pt-BR warm  Economiza combustível, aí vamos até a bandeirada. | Economiza combustível agora, aí a gente vai até a bandeirada sem parar.
 pt-BR tough Economiza combustível, senão paramos de novo. | Economiza combustível, toda volta. Senão a gente vai ter que parar de novo.
-pt-PT calm  Poupa combustível, para irmos até à bandeirada. | Poupa combustível agora. Assim vamos até à bandeirada sem parar.
-pt-PT warm  Poupa combustível, e vamos até à bandeirada. | Poupa combustível agora, e vamos até à bandeirada sem parar.
+pt-PT calm  Poupa combustível, para irmos até ao fim. | Poupa combustível agora. Assim vamos até ao fim sem parar.
+pt-PT warm  Poupa combustível, e vamos até ao fim. | Poupa combustível agora, assim vamos até ao fim sem parar.
 pt-PT tough Poupa combustível, senão paramos outra vez. | Poupa combustível, todas as voltas. Senão temos de parar outra vez.
 es    calm  Ahorra combustible para ir hasta la bandera. | Ahorra combustible ahora. Así vamos hasta la bandera sin parar.
 es    warm  Ahorra combustible y vamos hasta la bandera. | Ahorra combustible ahora, y vamos hasta la bandera sin parar.
@@ -478,7 +478,7 @@ en    any  Your setup is older than the last change to this car.
 pt-BR any  O seu acerto é mais antigo que a última mudança neste carro.
 pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro.
 es-ES any  Tu reglaje es anterior al último cambio de este coche.
-es-419 any  Tu reglaje es anterior al último cambio de este auto.
+es-419 any  Tu puesta a punto es anterior al último cambio de este auto.
 
 [need.first] 4
 ? need.first=pit_lane
@@ -555,7 +555,7 @@ en    any  Stop changing the car. Back to the first setup. | Stop changing the c
 pt-BR any  Chega de mexer no carro. Volta pro primeiro acerto. | Chega de mexer no carro. Volta pro primeiro acerto, depois a gente olha a pilotagem.
 pt-PT any  Chega de mexer no carro. Volta à primeira afinação. | Chega de mexer no carro. Volta à primeira afinação, depois olhamos para a condução.
 es-ES any  Deja de cambiar el coche. Vuelve al primer reglaje. | Deja de cambiar el coche. Vuelve al primer reglaje, luego miramos la conducción.
-es-419 any  Deja de cambiar el auto. Vuelve al primer reglaje. | Deja de cambiar el auto. Vuelve al primer reglaje, luego miramos el manejo.
+es-419 any  Deja de cambiar el auto. Vuelve a la primera puesta a punto. | Deja de cambiar el auto. Vuelve a la primera puesta a punto, luego miramos el manejo.
 
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.
