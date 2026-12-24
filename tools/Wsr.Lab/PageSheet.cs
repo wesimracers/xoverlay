@@ -3,7 +3,6 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Review;
@@ -119,8 +118,12 @@ internal static class PageSheet
         ("races", at => Open(at, "Races")),
         ("races-more", at => Open(at, "Races").ScrollTo("Erase this session", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Erase this session").Turn(at, 3)),
         ("races-first", at => Open(at, "Races", app => app.Extras.Insert(0, new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance)))),
-        ("car", at => Open(at, "Car")),
-        ("car-settings", at => Open(at, "Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
+        ("setup", at => Open(at, "Setup")),
+        ("setup-test", at => Open(at, "Setup").Click("Start")),
+        ("setup-setups", at => Open(at, "Setup").Click("Setups")),
+        ("setup-results", at => Open(at, "Setup").Click("Results")),
+        ("car", at => Open(at, "Setup").Click("Car")),
+        ("car-settings", at => Open(at, "Setup").Click("Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
         ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
         ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
         ("buttons-more", at => Open(at, "Buttons").Turn(at, 30)),
@@ -148,11 +151,7 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app =>
-        {
-            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
-            app.Settings.Recording.OldTelemetry = true;
-        })),
+        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -163,7 +162,6 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
-        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -187,7 +185,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
+            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
         });
     }
 

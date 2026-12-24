@@ -7,6 +7,9 @@ namespace Wsr.Core.Games.IRacing;
 /// <summary>The folder where iRacing keeps its telemetry files. Everything runs on the worker, one file after another, so that other work gets in between.</summary>
 public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : ITelemetryFiles
 {
+    /// <summary>Files that lie only in the cloud (OneDrive): opening one would download hundreds of megabytes.</summary>
+    private const FileAttributes OnlyInCloud = FileAttributes.Offline | (FileAttributes)0x440000;
+
     public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "telemetry");
 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
@@ -22,23 +25,12 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
         return [.. sessions.Select(SessionOf)];
     }
 
-    public async Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop)
-    {
-        var heads = new List<TelemetryHead>();
-        foreach (var path in await worker.RunAsync(() => Newest(int.MaxValue), stop).ConfigureAwait(false))
-            if (await worker.RunAsync(() => ShortHeadOf(path), stop).ConfigureAwait(false) is { } head) heads.Add(head);
-        return heads;
-    }
-
-    private TelemetryHead? ShortHeadOf(string path) => HeadOf(path) is not { } head ? null
-        : new TelemetryHead(Sim.IRacing, head.StartedAt, DateTimeOffset.UnixEpoch.AddSeconds(head.ClockStart), NameOf(head.Info.Track), head.Info.PlayerCar.Path, KnowsCar: true, path, new FileInfo(path).Length);
-
     private string[] Newest(int files)
     {
         try
         {
             if (!Directory.Exists(folder)) return [];
-            return [.. new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(CloudFile.IsHere).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName)];
+            return [.. new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(file => (file.Attributes & OnlyInCloud) == 0).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName)];
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -74,7 +66,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
             file.Read(LapCutter.Channels, cutter.Take, stop);
             cutter.Finish();
             var info = file.Info;
-            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps) { Class = info.Driver(file.Player)?.ClassName ?? "", Setup = info.Setup }, cutter.Laps);
+            return (new RecordedRun(file.StartedAt, KindOf(info, file.Session), info.GameBuild, info.Track, info.PlayerCar, PrintOf(info.Setup), cutter.RunLaps), cutter.Laps);
         }
         catch (IOException error)
         {
@@ -83,10 +75,8 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
         }
     }
 
-    /// <summary>Driving alone changes the last temperatures, pressures and the tread. All the rest stays as long as nobody touches the setup.</summary>
-    private static long PrintOf(SetupSheet? setup) => setup is null ? 0 : StableHash.Of(0, string.Join('\n', setup.Values
-        .Where(item => !item.Key.Contains("/Last", StringComparison.Ordinal) && !item.Key.EndsWith("/TreadRemaining", StringComparison.Ordinal))
-        .OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => $"{item.Key}={item.Value}")));
+    /// <summary>The number by which the setup lab knows it too.</summary>
+    private static long PrintOf(SetupSheet? setup) => setup is null ? 0 : SetupReader.PrintOf(setup);
 
     private static SessionKind KindOf(RaceInfo info, int session) => info.Session(session)?.Kind ?? SessionKind.Unknown;
 
@@ -99,14 +89,13 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     private static RecordedSession SessionOf(List<Head> files)
     {
         var (first, last) = (files[0], files[^1]);
+        var track = first.Info.Track;
         var kind = KindOf(first.Info, first.Session) switch
         {
             SessionKind.Testing => "Testing", SessionKind.Practice => "Practice", SessionKind.Qualifying => "Qualifying", SessionKind.WarmUp => "Warm-up", SessionKind.Race => "Race", _ => "",
         };
-        return new RecordedSession(first.StartedAt, NameOf(first.Info.Track), first.Info.PlayerCar.Path, kind, [.. files.Select(file => file.Path)]) { Setup = last.Info.Setup };
+        return new RecordedSession(first.StartedAt, track.Layout.Length > 0 ? $"{track.Name}, {track.Layout}" : track.Name, first.Info.PlayerCar.Path, kind, [.. files.Select(file => file.Path)]) { Setup = last.Info.Setup };
     }
-
-    private static string NameOf(TrackInfo track) => track.Layout.Length > 0 ? $"{track.Name}, {track.Layout}" : track.Name;
 
     /// <summary>What a file tells before its rows begin.</summary>
     /// <param name="ClockStart">When the clock of the session stood at zero. Files of one session agree about it to a second.</param>

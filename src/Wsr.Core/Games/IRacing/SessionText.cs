@@ -40,6 +40,7 @@ internal sealed class SessionText(ICarLibrary cars)
     private DriverEntry?[] _drivers = [];
     private int[] _incidents = [];
     private SetupSheet? _setup;
+    private SetupOrigin _origin;
     private CarFacts? _facts;
 
     /// <param name="session">Number of the running session, for texts that do not say it themselves.</param>
@@ -268,7 +269,7 @@ internal sealed class SessionText(ICarLibrary cars)
 
     private void ReadDrivers(ReadOnlySpan<byte> part, bool whole)
     {
-        var (tank, share, car, passed) = (double.NaN, 1.0, new PlayerCarInfo(), 1);
+        var (tank, share, car, passed, loaded) = (double.NaN, 1.0, new PlayerCarInfo(), 1, "");
         var lines = new TextLines(part, stackalloc char[TextParts.LongestKey]);
         while (lines.Next() && lines.Key is not "Drivers")
         {
@@ -284,6 +285,7 @@ internal sealed class SessionText(ICarLibrary cars)
                 case "DriverCarGearNumForward": car = car with { ForwardGears = Math.Max(0, lines.Whole()) }; break;
                 case "DriverSetupName": car = car with { SetupName = Text(lines) }; break;
                 case "DriverSetupIsModified": car = car with { SetupModified = lines.Yes() }; break;
+                case "DriverSetupLoadTypeName": loaded = Text(lines); break;
                 case "DriverSetupPassedTech": passed = lines.Whole(); break;
             }
         }
@@ -303,13 +305,15 @@ internal sealed class SessionText(ICarLibrary cars)
         if (!drivers.SequenceEqual(_drivers)) (_drivers, _changed) = (drivers, true);
         _incidents = incidents;
         ReadTyres(part);
+        // "user" may be his own or a bought one, and into one of the game's own he may have typed anything. "invalid" was seen in fixed races.
+        _origin = _rules.FixedSetup || loaded == "fixed" ? SetupOrigin.Series : loaded is "iracing" or "baseline" && !car.SetupModified ? SetupOrigin.Game : SetupOrigin.Unknown;
         var mine = _drivers.ElementAtOrDefault(_player);
         _facts = mine is null ? null : cars.Find(mine.CarPath);
         Keep(ref _car, car with
         {
             Path = mine?.CarPath ?? "", Name = mine?.CarName ?? "", TankLitres = (float)(tank * share), Wheelbase = _facts?.Wheelbase ?? float.NaN, SetupPassedTech = passed != 0,
         });
-        if (_setup is not null && (_setup.CarPath != _car.Path || _setup.Name != _car.SetupName)) Keep(ref _setup, _setup with { CarPath = _car.Path, Name = _car.SetupName });
+        if (_setup is not null && (_setup.CarPath != _car.Path || _setup.Name != _car.SetupName || _setup.Origin != _origin)) Keep(ref _setup, _setup with { CarPath = _car.Path, Name = _car.SetupName, Origin = _origin });
     }
 
     private static float Positive(in TextLines lines) => lines.Number() is > 0 and var number ? (float)number : float.NaN;
@@ -393,7 +397,7 @@ internal sealed class SessionText(ICarLibrary cars)
             else if (lines.Key is "CornerWeight" && lines.Number() == 0) return;
             else values[string.Concat(string.Concat(path.Select(step => step.Key + "/")), lines.Key)] = Text(lines);
         }
-        if (values.Count > 0) Keep(ref _setup, new SetupSheet(_car.Path, _car.SetupName, updates, values));
+        if (values.Count > 0) Keep(ref _setup, new SetupSheet(_car.Path, _car.SetupName, updates, values) { Origin = _origin });
     }
 
     private string Text(in TextLines lines) => lines.Value.IsEmpty ? "" : lines.Text(_utf8);
