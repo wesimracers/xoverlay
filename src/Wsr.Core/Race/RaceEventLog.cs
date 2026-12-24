@@ -148,11 +148,15 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         WatchControls(me, player);
     }
 
-    /// <summary>In the garage the games show other numbers, so a control counts only after five seconds of driving.</summary>
+    /// <summary>In the garage the games show other numbers and a new setup brings its own, so we compare only what is seen from five seconds of driving on.</summary>
     private void WatchControls(int me, PlayerSample player)
     {
         if (!player.Driving) _drivingSince = double.NaN;
-        else if (double.IsNaN(_drivingSince)) _drivingSince = Race.Now;
+        else if (double.IsNaN(_drivingSince))
+        {
+            _drivingSince = Race.Now;
+            Array.Clear(_controls);
+        }
         if (!(Race.Now - _drivingSince > 5)) return;
         for (var i = 0; i < _controls.Length; i++)
         {
@@ -180,15 +184,16 @@ internal struct Steady<T> where T : struct, IEquatable<T>
 {
     private T _next;
     private double _since;
-    private bool _known;
 
+    /// <summary>A value has been taken.</summary>
+    public bool Known { get; private set; }
     public T Value { get; private set; }
 
     /// <summary>True once when the value has really changed. The first value is no change.</summary>
     public bool Take(T value, double clock, double seconds, out T before)
     {
         before = Value;
-        if (!_known) (_known, Value, _next, _since) = (true, value, value, clock);
+        if (!Known) (Known, Value, _next, _since) = (true, value, value, clock);
         if (!value.Equals(_next)) (_next, _since) = (value, clock);
         if (value.Equals(Value) || clock - _since < seconds) return false;
         Value = value;

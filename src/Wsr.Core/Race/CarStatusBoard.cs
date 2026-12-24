@@ -50,15 +50,17 @@ public sealed class CarStatusBoard : RaceModule
     /// </summary>
     public Reading Incidents(int car)
     {
-        var points = car == Race.Me && Frame.Player.Incidents >= 0 ? Frame.Player.Incidents : Frame.Cars[car].Incidents;
-        if (points >= 0) return Reading.Measured(points);
+        if (PointsOf(car) is >= 0 and var points) return Reading.Measured(points);
         if (Frame.Sim == Sim.IRacing) return Reading.Estimated(_cars[car].Guess);
         if (Frame.Sim != Sim.LeMansUltimate) return Reading.Unknown;
         return Race.Session is { IsRace: true, SawStart: false } ? Reading.Estimated(_cars[car].Contacts) : Reading.Measured(_cars[car].Contacts);
     }
 
+    /// <summary>The game's own number for the car, a whole team together, -1 when it gives none.</summary>
+    internal int PointsOf(int car) => Frame.Cars[car].Incidents < 0 && car == Race.Me ? Frame.Player.Incidents : Frame.Cars[car].Incidents;
+
     /// <summary>Penalties this session, given minus served, -1 when unknown.</summary>
-    public int OpenPenalties(int car) => _cars[car].Penalties;
+    public int OpenPenalties(int car) => _cars[car].Penalties.Known ? _cars[car].Penalties.Value : -1;
 
     public PenaltyNote LastPenalty(int car) => _cars[car].Note;
 
@@ -90,7 +92,7 @@ public sealed class CarStatusBoard : RaceModule
         if (state.Out || (away > GoneAfter && Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing })) return CarStatus.Gone;
         // It blinks: that is no news about the car. In practice a car that stays away is in the garage.
         if (!sample.InWorld) return away < GoneAfter ? state.Status : CarStatus.None;
-        if (state.Penalties > 0) return CarStatus.Penalty;
+        if (state.Penalties.Value > 0) return CarStatus.Penalty;
         if ((sample.Flags & CarFlags.Repair) != 0) return CarStatus.MustRepair;
         if ((sample.Flags & CarFlags.Warning) != 0) return CarStatus.CutWarning;
         if (state.Stopped) return CarStatus.Stopped;
@@ -134,7 +136,7 @@ public sealed class CarStatusBoard : RaceModule
             Race.Events.Add(RaceEventKind.BackUnderway, car);
         }
         // Who was never seen driving has not retired but not started, and the end of the race is no retirement.
-        if (state.Out || !Race.Session.IsRace || !(retired || (running && state.Ran && Frame.SessionTime - state.AwayFrom > RetiredAfter))) return;
+        if (state.Out || state.Disqualified || !Race.Session.IsRace || !(retired || (running && state.Ran && Frame.SessionTime - state.AwayFrom > RetiredAfter))) return;
         state.Out = true;
         if (state.Known) Race.Events.Add(RaceEventKind.Retired, car);
     }
@@ -142,7 +144,7 @@ public sealed class CarStatusBoard : RaceModule
     private void WatchStop(int car, ref State state, in CarSample sample, bool running)
     {
         var pits = Race.Pits[car];
-        if (pits.InLane) state.Stopped = false;
+        if (pits.InLane || pits.Visiting) state.Stopped = false;
         else if (state.Stopped)
         {
             var moved = MathF.Abs(sample.LapFraction - state.StopPlace);
@@ -164,22 +166,51 @@ public sealed class CarStatusBoard : RaceModule
     {
         if (!running || sample.OnPitRoad || sample.Spot is not (TrackSpot.OnTrack or TrackSpot.OffTrack) || sample.SeenAt - Race.Pits[car].LeftAt < 20 || Race.Session.Neutralised || sample.LapsCompleted < 1)
         {
-            (state.Slow, state.PaceAt) = (false, double.NaN);
+            (state.Slow, state.PaceAt, state.Pace) = (false, double.NaN, float.NaN);
             return;
         }
         var elapsed = sample.SeenAt - state.PaceAt;
         if (elapsed < PaceWindow) return;
-        if (elapsed < PaceWindow * 2 && Race.Curves.Seconds(car, state.PaceFrom, sample.LapFraction) is { IsKnown: true } usual) state.Slow = elapsed > usual.Value * (state.Slow ? 1.15 : 1.4);
+        // Not PaceCurves.Seconds: it follows a slower car after a quarter of a lap, and a car that limps home would be a normal one.
+        state.Pace = elapsed < PaceWindow * 2 ? (float)elapsed / Usual(Race.Curves.CellTimes(car), state.PaceFrom, sample.LapFraction) : float.NaN;
         (state.PaceFrom, state.PaceAt) = (sample.LapFraction, sample.SeenAt);
+        state.Slow = state.Pace > 1.15f && state.Pace > (state.Slow ? 1.15f : 1.4f) * FieldPace();
+    }
+
+    /// <summary>Seconds the car needed for this piece in its own last laps. NaN when they are not known.</summary>
+    private static float Usual(ReadOnlySpan<float> cells, float from, float to)
+    {
+        if (cells.IsEmpty) return float.NaN;
+        var (at, end) = (from * cells.Length, (to < from ? to + 1 : to) * cells.Length);        // never more than two laps
+        var seconds = 0f;
+        while (at < end)
+        {
+            var next = MathF.Min(MathF.Floor(at) + 1, end);
+            seconds += (next - at) * cells[(int)at % cells.Length];
+            at = next;
+        }
+        return seconds;
+    }
+
+    /// <summary>In rain everybody is slower than usual: the middle car of the field.</summary>
+    private float FieldPace()
+    {
+        Span<float> paces = stackalloc float[Frame.MaxCars];
+        var count = 0;
+        foreach (ref readonly var state in _cars.AsSpan())
+            if (state.Pace > 0) paces[count++] = state.Pace;
+        paces[..count].Sort();
+        return paces[(count - 1) / 2];
     }
 
     /// <summary>LMU and rFactor 2 count the open penalties, iRacing shows the black flag until the penalty is served.</summary>
     private void WatchPenalties(int car, ref State state, in CarSample sample, bool back)
     {
         var open = sample.PenaltyCount >= 0 ? sample.PenaltyCount : Frame.Sim == Sim.IRacing ? (sample.Flags & CarFlags.Black) != 0 ? 1 : 0 : -1;
+        if (open is < 0 or > 20) return;
         // iRacing takes the flag away when the driver leaves and after the race: that is not a served penalty.
-        var before = back || state.Penalties < 0 || Race.Laps[car].Finished ? open : state.Penalties;
-        state.Penalties = open;
+        if (back || Race.Laps[car].Finished) state.Penalties = default;
+        if (!state.Penalties.Take(open, Race.Now, 1, out var before)) return;
         for (var i = before; i < open; i++) Give(car, ref state, false, PenaltyKind.Unknown, PenaltyReason.Unknown, float.NaN);
         for (var i = open; i < before; i++) Serve(car, ref state, false);
     }
@@ -198,21 +229,17 @@ public sealed class CarStatusBoard : RaceModule
         }
     }
 
-    /// <summary>The text and the counter of the game tell the same story a moment apart: one penalty, one event.</summary>
     private void Give(int car, ref State state, bool byText, PenaltyKind kind, PenaltyReason reason, float seconds)
     {
-        var again = Frame.SessionTime - state.GivenAt < SameStory && state.GivenByText != byText;
+        var again = state.Given.Heard(byText, Frame.SessionTime);
         if (byText || !again) state.Note = new PenaltyNote(kind, reason, Frame.SessionTime, false);
-        (state.GivenAt, state.GivenByText) = (again ? double.NaN : Frame.SessionTime, byText);
         if (!again) Race.Events.Add(RaceEventKind.PenaltyGiven, car, value: seconds);
     }
 
     private void Serve(int car, ref State state, bool byText)
     {
-        var again = Frame.SessionTime - state.ServedAt < SameStory && state.ServedByText != byText;
         state.Note = state.Note with { Served = true };
-        (state.ServedAt, state.ServedByText) = (again ? double.NaN : Frame.SessionTime, byText);
-        if (!again) Race.Events.Add(RaceEventKind.PenaltyServed, car);
+        if (!state.Served.Heard(byText, Frame.SessionTime)) Race.Events.Add(RaceEventKind.PenaltyServed, car);
     }
 
     /// <summary>iRacing counts what happens in a row as its worst part: off the track, then a contact = 4, not 5.</summary>
@@ -224,16 +251,37 @@ public sealed class CarStatusBoard : RaceModule
         (state.Blamed, state.BlamedAt) = (worst, Frame.SessionTime);
     }
 
+    /// <summary>The text and the counter of the game tell the same story a moment apart: one penalty, one event.</summary>
+    private struct Echo
+    {
+        private double _at;
+        /// <summary>Told once so far: above 0 by text, below 0 by the counter.</summary>
+        private int _open;
+
+        /// <summary>True when this is only the other half of what is known already.</summary>
+        public bool Heard(bool byText, double now)
+        {
+            if (!(now - _at < SameStory)) _open = 0;
+            var again = byText ? _open < 0 : _open > 0;
+            _open += byText ? 1 : -1;
+            _at = now;
+            return again;
+        }
+    }
+
     private struct State
     {
-        public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, GivenAt = double.NaN, ServedAt = double.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Penalties = -1, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
+        public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, Pace = float.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
 
         /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired.</summary>
-        public bool Known, Ran, Out, Disqualified, Stopped, Slow, Off, Broken, GivenByText, ServedByText;
+        public bool Known, Ran, Out, Disqualified, Stopped, Slow, Off, Broken;
         public CarStatus Status;
-        public double At, AwayFrom, PaceAt, GivenAt, ServedAt, BlamedAt, ContactAt;
-        public float StopPlace, PaceFrom, Guess;
-        public int Penalties, Blamed, Contacts;
+        public double At, AwayFrom, PaceAt, BlamedAt, ContactAt;
+        /// <summary>Pace: time for the last piece of track against the usual one, 1 = as always.</summary>
+        public float StopPlace, PaceFrom, Pace, Guess;
+        public int Blamed, Contacts;
+        public Steady<int> Penalties;
+        public Echo Given, Served;
         public PenaltyNote Note;
     }
 }

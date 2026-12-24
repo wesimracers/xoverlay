@@ -57,7 +57,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         if (IsRace && Racing && double.IsNaN(GreenAt))
         {
             // While a game loads, a race that is long under way can look like one before the start.
-            _late = _late || SomebodyHasDoneALap();
+            _late = _late || LapsAreDone();
             if (!_late) GreenAt = Frame.SessionTime;
             else if (!Settling) GreenAt = Frame.SessionTime + TimeLeft - TimeLimit;
         }
@@ -83,11 +83,16 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         Race.Events.Add(RaceEventKind.LastLap, Race.Me);
     }
 
-    private bool SomebodyHasDoneALap()
+    /// <summary>By more than a quarter of the cars: at the start iRacing counts one too many for some of them.</summary>
+    private bool LapsAreDone()
     {
+        var (all, done) = (0, 0);
         for (var car = 0; car < Frame.CarCount; car++)
-            if (Frame.Cars[car].LapsCompleted > 0) return true;
-        return false;
+        {
+            all += Frame.Cars[car].InWorld ? 1 : 0;
+            done += Frame.Cars[car].LapsCompleted > 0 ? 1 : 0;
+        }
+        return done > all / 4;
     }
 
     /// <summary>The forecast says so, or this lap must be the last: by the lap limit, begun under the white flag, or begun after the clock had run out.</summary>
@@ -113,14 +118,23 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             if (Info.Driver(car) is not { IsPaceCar: false }) continue;
             if (sample.Outcome == CarOutcome.Finished)
             {
-                WonAt = Frame.SessionTime;
+                WonAt = JustCrossed(car, out var line) ? line : Frame.SessionTime;
                 return;
             }
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        // Compared with the leader of the frame before: position and lap count may change a moment apart.
-        if (_leader >= 0 && Race.Passed(_leader, 0, out var at)) WonAt = at;
+        // Compared with the leader of the frame before: position and lap count may change a moment apart. The flag can also come with the crossing.
+        if (JustCrossed(_leader >= 0 ? _leader : first, out var at)) WonAt = at;
         else if (_leader >= 0 && Frame.Cars[_leader].LapsCompleted > _leaderLaps) WonAt = Frame.SessionTime;
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
+    }
+
+    /// <summary>In this frame or, as the lap book has seen it, up to two seconds ago.</summary>
+    private bool JustCrossed(int car, out double at)
+    {
+        at = double.NaN;
+        if (car < 0) return false;
+        if (!Race.Passed(car, 0, out at)) at = Race.Laps[car].RunningSince;
+        return Frame.SessionTime - at < 2;
     }
 }

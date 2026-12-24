@@ -19,6 +19,7 @@ internal sealed class LapsStage
     public KnownFacts Known;
     public Action<PlayerSample>? Cockpit;
     public double Time = 100, Clock = 5000, Step = 0.1, PublishAfter = 1.6, Left = double.NaN;
+    public int LapLimit = -1;
     private long _seen;
 
     /// <param name="at">Laps car 0 has done when we come; every further car is a hundredth of a lap behind the one before.</param>
@@ -41,6 +42,13 @@ internal sealed class LapsStage
         stage.Run(12);
         stage.Phase = SessionPhase.Racing;
         return stage;
+    }
+
+    /// <summary>The game goes on to another part of the event.</summary>
+    public void NextSession(SessionKind kind, SessionPhase phase)
+    {
+        Phase = phase;
+        Info = Info with { SessionId = Info.SessionId + 1, Version = Info.Version + 1, Sessions = [new SessionItem(0, kind, kind.ToString(), 3600, -1)] };
     }
 
     public CarLaps Laps(int car) => Race.Laps[car];
@@ -88,7 +96,7 @@ internal sealed class LapsStage
     {
         var sim = Frame.Sim;
         Frame.Clear();
-        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock) = (sim, 1, 0, Time, Clock);
+        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock, Frame.LapLimit) = (sim, Info.SessionId, 0, Time, Clock, LapLimit);
         (Frame.Phase, Frame.Flags, Frame.Weather, Frame.TimeRemaining, Frame.Known, Frame.PlayerIndex, Frame.CarCount) = (Phase, Flags, Weather, Left, Known, 0, Cars.Length);
         for (var i = 0; i < Cars.Length; i++) Frame.Cars[i] = Cars[i].Sample(Time);
         Frame.Player.Driving = true;
@@ -111,12 +119,14 @@ internal sealed class StageCar
     public CarFlags Flags;
     public char Tyre = 'D';
     public float LastLap = float.NaN, BestLap = float.NaN, Energy = float.NaN;
-    public int PitStops = -1, Penalties = -1;
+    public int PitStops = -1, Penalties = -1, Position;
     public CarOutcome Outcome = CarOutcome.Running;
     /// <summary>What the game counts when that is not what the car has driven.</summary>
     public int? Laps;
     /// <summary>The game gives no time for the next lap; it still tells laps and times of a car that is away (iRacing's results text).</summary>
     public bool Silent, Reported;
+    /// <summary>The last word on what the game shows of this car.</summary>
+    public Func<CarSample, CarSample>? Twist;
 
     public void Move(double time, double step, double publishAfter)
     {
@@ -130,9 +140,11 @@ internal sealed class StageCar
         _line = at;
     }
 
-    public CarSample Sample(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap } : CarSample.Unknown : CarSample.Unknown with
+    public CarSample Sample(double time) => Twist?.Invoke(Seen(time)) ?? Seen(time);
+
+    private CarSample Seen(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap } : CarSample.Unknown : CarSample.Unknown with
     {
         Spot = Spot, OnPitRoad = OnPitRoad, SeenAt = time, LapFraction = (float)(Distance - Math.Floor(Distance)), LapsCompleted = Laps ?? (int)Math.Floor(Distance), Lap = (Laps ?? (int)Math.Floor(Distance)) + 1,
-        LastLap = LastLap, BestLap = BestLap, Flags = Flags, Tyre = Tyre, PitStops = PitStops, PenaltyCount = Penalties, EnergyFraction = Energy, Outcome = Outcome,
+        LastLap = LastLap, BestLap = BestLap, Speed = Stands ? 0 : (float)(LapsStage.Length / LapTime / Slower), Flags = Flags, Tyre = Tyre, PitStops = PitStops, PenaltyCount = Penalties, EnergyFraction = Energy, Outcome = Outcome, Position = Position,
     };
 }
