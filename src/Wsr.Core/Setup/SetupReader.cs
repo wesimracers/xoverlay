@@ -12,7 +12,7 @@ namespace Wsr.Core.Setup;
 internal sealed record SetupLine(string Path, LineMeaning Meaning, string Text, float Number, string Unit, int Decimals, int Position, int Lowest, int Highest)
 {
     /// <summary>A real unit says by itself what a higher number means. Clicks and dials do not: they run the other way on some cars. Neither does the angle of an anti-roll bar's blade.</summary>
-    public bool HasRealUnit => Unit is "N/mm" or "mm" or "cm" or "in" or "deg" or "Nm" or "%" or "kPa" or "psi" or "bar" or "lbf/in" or "Turns" or "kW" && !Meaning.Id.EndsWith("-bar", StringComparison.Ordinal) || Meaning.Id == "brake-bias";
+    public bool HasRealUnit => Unit is "N/mm" or "mm" or "cm" or "in" or "deg" or "Nm" or "ft" or "%" or "kPa" or "psi" or "bar" or "lbf/in" or "Turns" or "kW" && !Meaning.Id.EndsWith("-bar", StringComparison.Ordinal) || Meaning.Id == "brake-bias";
 }
 
 /// <summary>Turns the garage texts of the games into settings with numbers.</summary>
@@ -29,12 +29,12 @@ internal static class SetupReader
     private static List<SetupLine> ReadNow(SetupSheet sheet)
     {
         var lines = new List<SetupLine>(sheet.Values.Count);
-        var seen = new HashSet<(string, Corner4)>();
+        var seen = new HashSet<(string, Corner4, string)>();
         foreach (var (path, text) in sheet.Values)
         {
             var meaning = SettingNames.Of(path, sheet.Values.ContainsKey);
             var position = sheet.Positions.TryGetValue(path, out var known) ? known : new SettingPosition(-1);
-            if (meaning.Kind == LineKind.Setting && meaning.Id != "gears" && !seen.Add((meaning.Id, meaning.Place))) continue;
+            if (meaning.Kind == LineKind.Setting && meaning.Id != "gears" && position.Now < 0 && !seen.Add((meaning.Id, meaning.Place, text))) continue;
             var (number, unit, decimals) = Number(text);
             lines.Add(new SetupLine(path, meaning, text, number, unit, decimals, position.Now, position.Lowest, position.Highest));
         }
@@ -94,14 +94,19 @@ internal static class SetupReader
         if (one.Position >= 0 && two.Position >= 0) return one.Position == two.Position;
         if (one.Text == two.Text) return true;
         if (one.Unit != two.Unit || float.IsNaN(one.Number) || float.IsNaN(two.Number)) return false;
-        var free = sameFuel || one.Meaning.Area is not (Area.RideHeight or Area.Alignment or Area.Springs) ? 0 : one.Unit switch { "deg" => 0.15f, "mm" when one.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => 1.5f, "Turns" => 0.05f, _ => 0 };
+        var free = sameFuel || one.Meaning.Area is not (Area.RideHeight or Area.Alignment or Area.Springs) ? 0 : one.Unit switch { "deg" => 0.15f, "mm" or "in" when one.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => 1.5f * PerMillimetre(one.Unit), "Turns" => 0.05f, _ => 0 };
         return MathF.Abs(one.Number - two.Number) <= free + 0.0001f;
     }
 
     public static bool SameFuel(IEnumerable<SetupLine> one, IEnumerable<SetupLine> two) => !(MathF.Abs(FuelOf(one) - FuelOf(two)) > 1);
 
-    /// <summary>In the unit of the garage, NaN when it does not show the fuel.</summary>
-    public static float FuelOf(IEnumerable<SetupLine> lines) => lines.FirstOrDefault(line => line.Meaning.Id == SetupDifference.Fuel)?.Number ?? float.NaN;
+    /// <summary>NaN when the garage does not show the fuel.</summary>
+    public static float FuelOf(IEnumerable<SetupLine> lines) => lines.FirstOrDefault(line => line.Meaning.Id == SetupDifference.Fuel) is { } fuel ? LitresOf(fuel) : float.NaN;
+
+    public static float LitresOf(SetupLine fuel) => fuel.Number * (fuel.Unit.StartsWith("gal", StringComparison.OrdinalIgnoreCase) ? 3.785f : 1);
+
+    /// <summary>One millimetre in the unit of the garage.</summary>
+    public static float PerMillimetre(string unit) => unit switch { "cm" => 0.1f, "in" => 1 / 25.4f, _ => 1 };
 
     /// <summary>False for the first moments in the garage: iRacing then shows a car that hangs in the air.</summary>
     public static bool StandsOnItsWheels(SetupSheet sheet)

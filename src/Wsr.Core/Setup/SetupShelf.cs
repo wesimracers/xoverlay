@@ -33,14 +33,13 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
     public bool BoughtAllowed { get => _boughtAllowed; set => _boughtAllowed = value; }
 
     /// <summary>The setups of a car, the one that was on it last first.</summary>
-    public IReadOnlyList<ShelfSetup> Of(Sim sim, string car)
-    {
-        if (_cars.TryGetValue((sim, car), out var known)) return known;
-        return _cars[(sim, car)] = knowledge.Load(Key(sim, car), SetupJson.Default.ShelfDocument)?.Setups ?? [];
-    }
+    public IReadOnlyList<ShelfSetup> Of(Sim sim, string car) => _cars.TryGetValue((sim, car), out var known) ? known : Load(sim, car);
+
+    /// <summary>Reads them again, because the driver may have erased what was learned.</summary>
+    public IReadOnlyList<ShelfSetup> Load(Sim sim, string car) => _cars[(sim, car)] = knowledge.Load(Key(sim, car), SetupJson.Default.ShelfDocument)?.Setups ?? [];
 
     /// <summary>Takes in the setup that is on the car now and gives it back as the shelf knows it. Null while the car does not stand on its wheels yet.</summary>
-    /// <param name="before">What was on the car before in this session. The same name and other values: the driver has changed it in the garage.</param>
+    /// <param name="before">What was on the car before in this session, with all its laps. The same name and other values: the driver has changed it in the garage.</param>
     public ShelfSetup? Take(Sim sim, SetupSheet sheet, ShelfSetup? before, bool isFixed, string build, DateTimeOffset now)
     {
         if (sheet.Values.Count == 0 || !SetupReader.StandsOnItsWheels(sheet)) return null;
@@ -48,10 +47,13 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
         var setups = Of(sim, sheet.CarPath);
         var known = Find(setups, sheet);
         var (from, isCopy) = known is null && said == SetupOrigin.Unknown ? ParentOf(setups, sheet, before) : (0, false);
+        // Every turn in the garage is another setup. One that was only passed on the way to the next, and never driven, is not worth keeping.
+        var passed = before is { Laps: 0 } && before.Name == sheet.Name ? setups.FirstOrDefault(setup => setup is { Laps: 0, Told: SetupOrigin.Unknown, From: not 0 } && setup.Print == before.Print && setup != known) : null;
+        if (passed is not null && from == passed.Print) (from, isCopy) = (passed.From, isCopy && passed.IsCopy);
         var fresh = known is null
             ? new ShelfSetup(SetupReader.PrintOf(sheet), sheet.Name, said, from, isCopy, build, now, now, 0, sheet)
             : known with { Name = sheet.Name.Length > 0 ? sheet.Name : known.Name, Told = known.Told == SetupOrigin.Unknown ? said : known.Told, Last = now, Build = build, Sheet = sheet };
-        Keep(sim, sheet.CarPath, [.. setups.Where(setup => setup != known).Prepend(fresh).OrderByDescending(setup => setup.Last)]);
+        Keep(sim, sheet.CarPath, [.. setups.Where(setup => setup != known && setup != passed).Prepend(fresh).OrderByDescending(setup => setup.Last)]);
         return fresh;
     }
 
@@ -99,11 +101,38 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
 
     public bool IsRestricted(SetupOrigin origin) => origin is SetupOrigin.Unknown or SetupOrigin.Bought && !BoughtAllowed;
 
-    /// <summary>The name for people and for an AI: a restricted setup only gets a number.</summary>
+    /// <summary>
+    /// What the setups are called, by their print. One that was changed in the garage keeps the name of its file, so the later
+    /// ones of a name also say what is different from the first: "race_v3, rear wing 8 degrees".
+    /// </summary>
+    public static IReadOnlyDictionary<long, string> Titles(IEnumerable<ShelfSetup> setups)
+    {
+        var (titles, taken) = (new Dictionary<long, string>(), new HashSet<string>());
+        foreach (var namesakes in setups.GroupBy(setup => setup.Name))
+        {
+            var first = namesakes.MinBy(setup => setup.First)!;
+            foreach (var setup in namesakes.OrderBy(setup => setup.First))
+            {
+                var title = $"{(setup.Name.Length > 0 ? setup.Name : "Setup without a name")}{(setup == first ? "" : Different(first, setup))}";
+                var name = title;
+                for (var number = 2; !taken.Add(name); number++) name = $"{title} ({number})";
+                titles[setup.Print] = name;
+            }
+        }
+        return titles;
+
+        static string Different(ShelfSetup first, ShelfSetup setup)
+        {
+            var changes = SetupDifference.Between(first.Sheet, setup.Sheet, null).Where(SetupDifference.IsSetting).ToList();
+            return changes.Count > 2 ? $", {changes.Count} changes" : string.Concat(changes.Select(change => $", {SettingNames.InSentence(change.Name)} {change.To}"));
+        }
+    }
+
+    /// <summary>The name for an AI: a restricted setup only gets a number, and it is not used to describe others either.</summary>
     public string LabelOf(IReadOnlyList<ShelfSetup> setups, ShelfSetup setup)
     {
         var origin = OriginOf(setups, setup);
-        if (!IsRestricted(origin)) return setup.Name.Length > 0 ? setup.Name : "setup without a name";
+        if (!IsRestricted(origin)) return Titles(setups.Where(other => !IsRestricted(OriginOf(setups, other))))[setup.Print];
         var number = 1 + setups.Count(other => OriginOf(setups, other) == origin && other.First < setup.First);
         return origin == SetupOrigin.Bought ? $"bought setup {number}" : $"setup {number} of unknown origin";
     }

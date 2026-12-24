@@ -290,7 +290,8 @@ internal sealed class TestDrive
     {
         var (old, setup) = (_first, _driven[better]);
         var ahead = Without(better).Skip(_at + 1).SkipWhile(run => Now != old && run.Who == old).ToList();
-        _first = new Contender(setup.Name, setup.Sheet, [], better.Feel);
+        // He may not have saved the change under a name of its own.
+        _first = new Contender(setup.Name != old.Name ? setup.Name : $"{old.Name}, {SettingNames.InSentence(better.Name).Replace(":", "", StringComparison.Ordinal)}", setup.Sheet, [], better.Feel);
         _driven[_first] = setup;
         var changed = ahead.Select(run => run.Who).Where(who => who != old).Distinct().ToDictionary(who => who, who => who.SettingId.Length > 0 ? _bench.OnTopOf(who, setup.Sheet) : who);
         // It is on the car already unless this was the way back: then the next change is made on it at once.
@@ -323,7 +324,7 @@ internal sealed class TestDrive
     /// <summary>The way from what is on the car to what shall be driven, with the fuel of the first setup.</summary>
     private List<SettingChange> Wanted(SetupSheet onCar)
     {
-        var way = SetupDifference.Between(onCar, SheetOf(Now), null).Where(change => !change.IsReading && change.SettingId is not (SetupDifference.Fuel or SetupDifference.Tyres)).ToList();
+        var way = SetupDifference.Between(onCar, SheetOf(Now), null).Where(SetupDifference.IsSetting).ToList();
         // What has no exact number ("until the ride height shows 40.2 mm") is in the recipe only, and its words are better than ours.
         foreach (var asked in Now.Changes)
         {
@@ -349,7 +350,7 @@ internal sealed class TestDrive
     private bool IsMade(SettingChange change, ShelfSetup onCar)
     {
         var now = LineOf(onCar.Sheet);
-        if (change.SettingId == SetupDifference.Fuel) return now is not null && MathF.Abs(now.Number - SetupReader.Number(change.To).Number) <= 2;
+        if (change.SettingId == SetupDifference.Fuel) return !(MathF.Abs(SetupReader.FuelOf(SetupReader.Read(onCar.Sheet)) - SetupReader.FuelOf(SetupReader.Read(SheetOf(_first)))) > 2);
         return IsExact(change) ? SetupReader.Same(LineOf(SheetOf(Now)), now, sameFuel: false) : now is not null && now.Text != change.From;
 
         SetupLine? LineOf(SetupSheet sheet) => SetupReader.Read(sheet).FirstOrDefault(line => line.Path == change.Path);
@@ -359,7 +360,7 @@ internal sealed class TestDrive
     {
         var onCar = _bench.ShowsSetups && _phase is TestPhase.Load or TestPhase.Drive ? _bench.OnCar(Now) : null;
         IReadOnlyList<SettingChange> also = onCar is null || Now.Changes.Count == 0 || _driven.ContainsKey(Now) || onCar.Print == _driven.GetValueOrDefault(_first)?.Print ? []
-            : [.. SetupDifference.Between(Now.Sheet, onCar.Sheet, null).Where(change => !change.IsReading && change.SettingId is not (SetupDifference.Fuel or SetupDifference.Tyres) && !Now.Changes.Any(asked => asked.SettingId == change.SettingId))];
+            : [.. SetupDifference.Between(Now.Sheet, onCar.Sheet, null).Where(change => SetupDifference.IsSetting(change) && !Now.Changes.Any(asked => asked.SettingId == change.SettingId))];
         var where = EitherOr.For(_complaint, _where);
         var (question, answers) = _phase switch
         {

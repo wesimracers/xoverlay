@@ -11,7 +11,8 @@ namespace Wsr.Core.Setup;
 /// </summary>
 internal sealed class RunBook
 {
-    private const int Most = 60;
+    /// <summary>The store does not read files above a megabyte. Lap times are kept much longer than corners.</summary>
+    private const int MostRuns = 60, MostLaps = 800, MostPasses = 6000;
     private readonly IKnowledge _knowledge;
     private readonly KnowledgeKey _key;
 
@@ -27,8 +28,10 @@ internal sealed class RunBook
     /// <summary>Adds a run, or puts it in the place of the same one that has gone on since.</summary>
     public void Take(TestRun run)
     {
-        var others = Runs.Where(known => known.At != run.At).ToList();
-        Runs = [.. others.Skip(Math.Max(0, others.Count - Most + 1)), run];
+        List<TestRun> runs = [.. Runs.Where(known => known.At != run.At), run];
+        while (runs.Count > MostRuns || (runs.Count > 1 && runs.Sum(known => known.Laps.Count) > MostLaps)) runs.RemoveAt(0);
+        for (var i = 0; i < runs.Count - 1 && runs.Sum(known => known.Passes.Count) > MostPasses; i++) runs[i] = runs[i] with { Passes = [] };
+        Runs = runs;
     }
 
     public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);

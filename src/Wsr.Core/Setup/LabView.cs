@@ -17,9 +17,10 @@ internal sealed record PlacesDocument : KnowledgeDocument
 [JsonSerializable(typeof(PlacesDocument))]
 internal sealed partial class PlacesJson : JsonSerializerContext;
 
+/// <param name="Title">See <see cref="SetupShelf.Titles"/>.</param>
 /// <param name="Restricted">Nothing of it goes to an AI.</param>
 /// <param name="LapsHere">Laps on this track that count.</param>
-internal sealed record ShelfEntry(ShelfSetup Setup, SetupOrigin Origin, bool Restricted, int LapsHere);
+internal sealed record ShelfEntry(ShelfSetup Setup, string Title, SetupOrigin Origin, bool Restricted, int LapsHere);
 
 /// <summary>A setup against the one that everything is compared with.</summary>
 /// <param name="Other">A race lap of the one it is compared with, from the same evenings. Never compare race laps of different results.</param>

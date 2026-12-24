@@ -14,7 +14,6 @@ internal sealed class SetupEvening
     public readonly MemoryKnowledge Knowledge;
     public readonly StageTime Time = new();
     private readonly Random _random = new(3);
-    private long _session = 1;
 
     public SetupEvening(SetupSheet? setup, SessionKind kind = SessionKind.Testing, Sim sim = Sim.IRacing, MemoryKnowledge? knowledge = null, string car = "demogt3")
     {
@@ -77,20 +76,11 @@ internal sealed class SetupEvening
         Park();
     }
 
+    /// <summary>An hour later, in the garage of another session.</summary>
     public void NewSession(RaceInfo info, SessionKind kind = SessionKind.Testing)
     {
-        Stage.Info = info with { SessionId = ++_session, Sessions = [new SessionItem(0, kind, kind.ToString(), 3600, -1)] };
+        Stage.Info = info with { SessionId = Stage.Info.SessionId + 1, Sessions = [new SessionItem(0, kind, kind.ToString(), 3600, -1)] };
         Time.Now = Time.Now.AddHours(1);
-        var (frame, start) = (Stage.Frame, Stage.Clock);
-        while (Stage.Clock < start + 10)
-        {
-            Stage.Clock += 0.1;
-            Stage.Time += 0.1;
-            frame.Clear();
-            (frame.SessionId, frame.Clock, frame.SessionTime, frame.SessionIndex, frame.PlayerIndex, frame.CarCount, frame.Phase) = (_session, Stage.Clock, Stage.Time, 0, 0, 1, SessionPhase.Racing);
-            frame.Cars[0] = Car.Sample(Stage.Time);
-            Stage.Race.Update(frame, Stage.Info);
-            Lab.Follow(Stage.Race);
-        }
+        Park();
     }
 }

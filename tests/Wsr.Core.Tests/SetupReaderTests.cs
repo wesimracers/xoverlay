@@ -138,6 +138,22 @@ public sealed class SetupReaderTests
     }
 
     [Fact]
+    public void In_lmu_tyres_are_a_choice_for_the_race_and_no_two_settings_are_taken_for_one()
+    {
+        var dry = SetupStage.Lmu(changes: [("GENERAL/FrontTireCompound", "Medium", 1), ("FRONTLEFT/Compound", "Medium", 1), ("ENGINE/EngineMixture", "1", 1), ("ENGINE/EngineBoost", "1", 1), ("SUSPENSION/FrontWheelTrack", "1 cm", 2)]);
+        var wet = SetupStage.Lmu(changes: [("GENERAL/FrontTireCompound", "Wet", 3), ("FRONTLEFT/Compound", "Wet", 3), ("ENGINE/EngineMixture", "2", 2), ("ENGINE/EngineBoost", "3", 3), ("SUSPENSION/FrontWheelTrack", "2 cm", 3)]);
+        Assert.Equal(["Engine map", "Engine boost", "Front wheel track", "Front tyres", "Left front tyres"], SetupDifference.Between(dry, wet, null).Select(change => change.Name));
+        Assert.Equal(SetupReader.PrintOf(dry), SetupReader.PrintOf(SetupStage.Lmu(changes: [("GENERAL/FrontTireCompound", "Wet", 3), ("FRONTLEFT/Compound", "Wet", 3), ("ENGINE/EngineMixture", "1", 1), ("ENGINE/EngineBoost", "1", 1), ("SUSPENSION/FrontWheelTrack", "1 cm", 2)])));
+    }
+
+    [Theory]
+    [InlineData("Chassis/Rear/TrackThing", "Track thing")]
+    [InlineData("GENERAL/CGHeight", "CG height")]
+    [InlineData("CONTROLS/ABS", "ABS")]
+    [InlineData("REARLEFT/BrakeDisc", "Left rear brake disc")]
+    public void Lines_that_nobody_knows_still_get_a_readable_name(string path, string name) => Assert.Equal((LineKind.Unknown, name), SettingNames.Of(path, _ => false) is var meaning ? (meaning.Kind, meaning.Name) : default);
+
+    [Fact]
     public void Both_sides_of_an_axle_are_one_change_and_a_single_side_is_named()
     {
         var both = SetupDifference.Between(SetupStage.Gt3(), SetupStage.Gt3(changes: [("Chassis/LeftFront/SpringRate", "250 N/mm"), ("Chassis/RightFront/SpringRate", "250 N/mm")]), null);

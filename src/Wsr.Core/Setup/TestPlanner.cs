@@ -28,7 +28,7 @@ internal sealed record Route(Contender First, IReadOnlyList<PlannedRun> Runs, fl
     public static SettingChange? SameFuel(SetupSheet who, SetupSheet first)
     {
         var (mine, common) = (Fuel(who), Fuel(first));
-        return mine is null || common is null || !(MathF.Abs(mine.Number - common.Number) > 2) ? null : new SettingChange(mine.Path, "Fuel", SetupDifference.Fuel, mine.Text, common.Text, float.NaN, IsReading: false) { Words = "the same for everybody" };
+        return mine is null || common is null || !(MathF.Abs(SetupReader.LitresOf(mine) - SetupReader.LitresOf(common)) > 2) ? null : new SettingChange(mine.Path, "Fuel", SetupDifference.Fuel, mine.Text, common.Text, float.NaN, IsReading: false) { Words = "the same for everybody" };
 
         static SetupLine? Fuel(SetupSheet sheet) => SetupReader.Read(sheet).FirstOrDefault(line => line.Meaning.Id == SetupDifference.Fuel);
     }

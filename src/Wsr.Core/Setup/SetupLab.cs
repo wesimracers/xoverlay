@@ -2,6 +2,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Setup;
@@ -53,6 +54,7 @@ public sealed class SetupLab : ITestBench
     private IReadOnlyDictionary<int, string> _cornerNames = new Dictionary<int, string>();
     /// <summary>The runs, setups and reference that the results on show were worked out from.</summary>
     private (IReadOnlyList<TestRun>? Runs, IReadOnlyList<ShelfSetup>? Setups, long Reference) _worked;
+    private (IReadOnlyList<ShelfSetup> Setups, IReadOnlyDictionary<long, string> Names) _titles = ([], new Dictionary<long, string>());
     private volatile LabView _view = LabView.Empty;
     private volatile IReadOnlyList<ClickEffect> _effects = [];
     private volatile bool _nothingHelps;
@@ -70,6 +72,20 @@ public sealed class SetupLab : ITestBench
     public ISetupShelf Shelf => _shelf;
 
     internal LabView View => _view;
+
+    /// <summary>One sentence for the start page.</summary>
+    public (Health Health, string Text) State
+    {
+        get
+        {
+            var view = _view;
+            if (view.Place is null) return (Health.Waiting, "Get into a car once, then its setup appears.");
+            if (view.Test is { Phase: not TestPhase.Done } test) return (Health.Good, $"A test is running, run {test.At + 1} of {test.Runs.Count}.");
+            if (view.Trial is not null) return (Health.Good, "A test of one corner is running.");
+            var unknown = view.Setups.Count(entry => entry.Origin == SetupOrigin.Unknown);
+            return unknown > 0 ? (Health.Attention, unknown == 1 ? "Say where your new setup is from." : $"Say where {unknown} setups are from.") : (Health.Good, "Every clean lap in practice counts.");
+        }
+    }
 
     private IReadOnlyList<LabPlace> Places => _places ??= _knowledge.Load(PlacesKey, PlacesJson.Default.PlacesDocument)?.Places ?? [];
 
@@ -125,6 +141,10 @@ public sealed class SetupLab : ITestBench
             CloseRun();
             _clicks.Clear();
             (_game, _build, _isFixed, _lapFromGame, _onCar, _session) = (place, build, isFixed, lap, null, _time.GetUtcNow().ToUnixTimeSeconds());
+            // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
+            _shelf.Load(place.Sim, place.Car);
+            _feelings.Load();
+            _places = null;
             Remember(place);
             Open(place);
         });
@@ -274,7 +294,8 @@ public sealed class SetupLab : ITestBench
     private void SetupIs(SetupSheet sheet)
     {
         BackToGame();
-        if (_place is not { } place || _shelf.Take(place.Sim, sheet, _onCar, _isFixed, _build, _time.GetUtcNow()) is not { } setup) return;
+        var before = _run is { } open && open.Print == _onCar?.Print ? _onCar with { Laps = _onCar.Laps + open.Laps.Count } : _onCar;
+        if (_place is not { } place || _shelf.Take(place.Sim, sheet, before, _isFixed, _build, _time.GetUtcNow()) is not { } setup) return;
         if (_run is not null && _run.Print != setup.Print) CloseRun();
         _onCar = setup;
         var setups = _shelf.Of(place.Sim, place.Car);
@@ -400,6 +421,7 @@ public sealed class SetupLab : ITestBench
     {
         if (_place is not { } place || _book is not { } book) return;
         var setups = _shelf.Of(place.Sim, place.Car);
+        if (_titles.Setups != setups) _titles = (setups, SetupShelf.Titles(setups));
         var before = _view;
         var driven = book.Runs.GroupBy(run => run.Print).ToDictionary(runs => runs.Key, runs => runs.Sum(run => Judge.Counted(run).Count));
         var test = _test?.View();
@@ -411,7 +433,7 @@ public sealed class SetupLab : ITestBench
         _view = new LabView
         {
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = test,
-            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print)) : null!)],
+            Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print)) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
             Reference = reference, Results = results, Corners = _cornerNames, Scores = _feelings.Scores, GarageNews = _news,
             Feelings = isAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],

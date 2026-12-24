@@ -138,6 +138,41 @@ public sealed class SetupPlannerTests
     }
 
     [Fact]
+    public void Where_the_garage_offers_a_list_the_next_entry_is_one_step()
+    {
+        var facts = new CarFacts
+        {
+            Settings =
+            [
+                new("front-bar-size", "Size", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Choices = ["Disconnected", "Soft", "Medium", "Stiff"] },
+                new("front-torsion-bar", "Torsion bar", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Unit = "mm", Choices = ["13.90", "14.34", "14.76"] },
+                new("stability-control", "Stability", Direction.HigherIsMore, default, float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Choices = ["Off", "On"] },
+            ],
+        };
+        var bar = Recipes.Make(Prototype(), "front-bar-size", 1, facts)!;
+        Assert.Equal(("Front anti-roll bar size: 1 step stiffer", "Medium", "Stiff"), (bar.Name, bar.Changes[0].From, bar.Changes[0].To));
+        Assert.Null(Recipes.Make(bar.Sheet, "front-bar-size", 1, facts));
+        Assert.Contains(Recipes.Propose(Prototype(), facts, Feeling.Understeer, FeelingPhase.Middle), idea => idea.Name == "Front anti-roll bar size: 1 step softer");
+        var torsion = Recipes.Make(Prototype(), "front-torsion-bar", 1, facts)!;
+        Assert.Equal(("14.76 mm", "14.76 mm", "14.76 mm"), (torsion.Changes[0].To, torsion.Sheet.Values["Chassis/LeftFront/TorsionBarOD"], torsion.Sheet.Values["Chassis/RightFront/TorsionBarOD"]));
+        Assert.Null(Recipes.Make(Prototype(changes: ("Chassis/InCarAdjustments/DscSetting", "On")), "stability-control", -1, facts));
+        // Without the list a word cannot be turned.
+        Assert.Null(Recipes.Make(Prototype(), "front-bar-size", 1, null));
+    }
+
+    [Fact]
+    public void A_garage_in_inches_and_gallons_gets_the_same_changes()
+    {
+        var facts = Facts with { Settings = [.. Facts.Settings.Select(setting => setting.Id == "rear-ride-height" ? setting with { Unit = "mm" } : setting)] };
+        var inches = Gt3(changes: [("Chassis/LeftFront/RideHeight", "1.969 in"), ("Chassis/RightFront/RideHeight", "1.969 in"), ("Chassis/LeftRear/RideHeight", "2.598 in"), ("Chassis/RightRear/RideHeight", "2.598 in"), ("Chassis/FrontBrakes/TotalToeIn", "-0.047 in"), ("Chassis/Rear/FuelLevel", "13.2 gal")]);
+        Assert.Equal([("rear-wing", "8 degrees"), ("rear-ride-height", "about 2.775 in")], Recipes.Make(inches, "rear-wing", 1, facts)!.Changes.Select(change => (change.SettingId, change.To)));
+        Assert.Equal("about 2.480 in", Recipes.Make(inches, "rear-ride-height", -1, facts)!.Changes[0].To);
+        Assert.Equal("about -0.031 in", Recipes.Make(inches, "front-toe", 1, facts)!.Changes[0].To);
+        Assert.NotNull(Route.SameFuel(inches, inches with { Values = new Dictionary<string, string>(inches.Values) { ["Chassis/Rear/FuelLevel"] = "10.6 gal" } }));
+        Assert.Null(Route.SameFuel(inches, inches with { Values = new Dictionary<string, string>(inches.Values) { ["Chassis/Rear/FuelLevel"] = "12.9 gal" } }));
+    }
+
+    [Fact]
     public void Where_nobody_knows_what_a_higher_number_does_the_name_only_says_up_or_down()
     {
         var facts = Facts with { Settings = [new("abs", "ABS", Direction.Unknown, default, 1, 1, 12, 0, "", "")] };

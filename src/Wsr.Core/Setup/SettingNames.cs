@@ -71,8 +71,10 @@ internal static class SettingNames
         ("{}-torsion-turns", "{} torsion bar turns", Area.Springs, "", "", "TorsionBarTurns"),
         ("{}-bump-gap", "{} bump rubber gap", Area.Springs, "larger", "smaller", "BumpRubberGap"),
         ("{}-packer", "{} packer", Area.Springs, "more", "less", "Packer"),
-        ("{}-tender-spring", "{} tender spring", Area.Springs, "stiffer", "softer", "TenderSpring Front3rdTenderSpring Rear3rdTenderSpring"),
-        ("{}-tender-travel", "{} tender travel", Area.Springs, "more", "less", "TenderTravel Front3rdTenderTravel Rear3rdTenderTravel"),
+        ("{}-tender-spring", "{} tender spring", Area.Springs, "stiffer", "softer", "TenderSpring"),
+        ("{}-tender-travel", "{} tender travel", Area.Springs, "more", "less", "TenderTravel"),
+        ("{}-heave-tender-spring", "{} third tender spring", Area.Springs, "stiffer", "softer", "Front3rdTenderSpring Rear3rdTenderSpring"),
+        ("{}-heave-tender-travel", "{} third tender travel", Area.Springs, "more", "less", "Front3rdTenderTravel Rear3rdTenderTravel"),
         ("{}-slow-bump", "{} slow bump", Area.Dampers, "", "", "LsCompDamping LowSpeedCompressionDamping BumpStiffness SlowBump"),
         ("{}-fast-bump", "{} fast bump", Area.Dampers, "", "", "HsCompDamping HighSpeedCompressionDamping FastBump"),
         ("{}-bump-slope", "{} fast bump slope", Area.Dampers, "", "", "HsCompDampSlope HsDampSlope"),
@@ -104,7 +106,8 @@ internal static class SettingNames
         ("abs", "ABS", Area.Cockpit, "", "", "AbsSetting AntiLockBrakeSetting AntilockBrakeSystemMap"),
         ("stability-control", "Stability control", Area.Cockpit, "", "", "DscSetting AbsTcEscSetting"),
         ("throttle-shape", "Throttle shape", Area.Cockpit, "", "", "ThrottleShape ThrottleShapeSetting ThrottleResponse ThrottleSetting"),
-        ("engine-map", "Engine map", Area.Cockpit, "", "", "EngineMapSetting FdsSetting EngineMixture EngineBoost"),
+        ("engine-map", "Engine map", Area.Cockpit, "", "", "EngineMapSetting FdsSetting EngineMixture"),
+        ("engine-boost", "Engine boost", Area.Cockpit, "", "", "EngineBoost"),
         ("engine-braking", "Engine braking", Area.Cockpit, "", "", "EngineBrakingMap"),
         ("power-steering", "Power steering", Area.Cockpit, "", "", "PowerSteeringAssist EpasSetting"),
         ("hybrid", "Hybrid mode", Area.Cockpit, "", "", "MguKDeployMode HybridRearDriveEnabled"),
@@ -143,14 +146,19 @@ internal static class SettingNames
         return id;
     }
 
+    /// <summary>The name in the middle of a sentence: "rear wing", but "ABS".</summary>
+    public static string InSentence(string name) => name.Length > 1 && char.IsUpper(name[1]) ? name : char.ToLowerInvariant(name[0]) + name[1..];
+
     /// <param name="isThere">Whether the setup has this path too. GT3 cars show a bump rubber gap where the ride height can be set, all others only show the height.</param>
     public static LineMeaning Of(string path, Func<string, bool> isThere)
     {
         var split = path.LastIndexOf('/');
         var (section, leaf) = (split < 0 ? "" : path[..split], path[(split + 1)..]);
         var place = PlaceOf(section, leaf);
+        var front = IsFront(section, leaf, place);
         if (leaf is "FuelLevel" or "Fuel") return new LineMeaning(LineKind.Drive, SetupDifference.Fuel, "Fuel", Area.Other, Corner4.Whole);
-        if (leaf is "TireType" or "Compound") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, "Tyres", Area.Other, place);
+        if (leaf is "TireType") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, "Tyres", Area.Other, place);
+        if (leaf is "Compound" or "FrontTireCompound" or "RearTireCompound") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, $"{End()} tyres", Area.Other, place);
         if (Others.TryGetValue(leaf, out var kind)) return Plain(kind);
         if (leaf.EndsWith("Defl", StringComparison.Ordinal) || leaf.StartsWith("SpeedIn", StringComparison.Ordinal)) return Plain(LineKind.Reading);
         // The calculator page repeats the wing; its heights are only questions to the calculator.
@@ -163,14 +171,14 @@ internal static class SettingNames
         var third = section.EndsWith("Heave", StringComparison.Ordinal) || section.EndsWith("3Rd", StringComparison.Ordinal);
         if (area == Area.Dampers && (third || section.EndsWith("Roll", StringComparison.Ordinal)))
             (id, name) = third ? (id.Replace("{}", "{}-heave", StringComparison.Ordinal), name.Replace("{}", "{} heave", StringComparison.Ordinal)) : (id.Replace("{}", "{}-roll", StringComparison.Ordinal), name.Replace("{}", "{} roll", StringComparison.Ordinal));
-        if (id == "gears") name = Words(leaf, place);
-        var front = IsFront(section, leaf, place);
-        id = id.Replace("{}", front ? "front" : "rear", StringComparison.Ordinal);
-        name = name.Replace("{}", place switch { Corner4.LeftFront => "Left front", Corner4.RightFront => "Right front", Corner4.LeftRear => "Left rear", Corner4.RightRear => "Right rear", _ => front ? "Front" : "Rear" }, StringComparison.Ordinal);
+        if (id == "gears") name = Words(leaf);
+        (id, name) = (id.Replace("{}", front ? "front" : "rear", StringComparison.Ordinal), name.Replace("{}", End(), StringComparison.Ordinal));
         var isReading = leaf == "RideHeight" && char.IsAsciiLetterLower(section[^1]) && !isThere($"{section}/BumpRubberGap");
         return new LineMeaning(isReading ? LineKind.Reading : LineKind.Setting, id, name, area, place, up, down);
 
-        LineMeaning Plain(LineKind of) => new(of, "", Words(leaf, place), Area.Other, place);
+        LineMeaning Plain(LineKind of) => new(of, "", place == Corner4.Whole ? Words(leaf) : $"{End()} {Words(leaf, begins: false)}", Area.Other, place);
+
+        string End() => place switch { Corner4.LeftFront => "Left front", Corner4.RightFront => "Right front", Corner4.LeftRear => "Left rear", Corner4.RightRear => "Right rear", _ => front ? "Front" : "Rear" };
     }
 
     /// <summary>LMU writes its sections in capitals, iRacing "LeftFrontTire" or "RightRearDamper".</summary>
@@ -191,14 +199,16 @@ internal static class SettingNames
         return section[(section.LastIndexOf('/') + 1)..].StartsWith("Front", StringComparison.Ordinal);
     }
 
-    /// <summary>"TrackBarHeight" becomes "Track bar height".</summary>
-    private static string Words(string leaf, Corner4 place)
+    /// <summary>"TrackBarHeight" becomes "Track bar height", "CGHeight" becomes "CG height".</summary>
+    private static string Words(string leaf, bool begins = true)
     {
-        var words = new System.Text.StringBuilder(place switch { Corner4.LeftFront => "Left front ", Corner4.RightFront => "Right front ", Corner4.LeftRear => "Left rear ", Corner4.RightRear => "Right rear ", _ => "" });
+        var words = new System.Text.StringBuilder();
         for (var i = 0; i < leaf.Length; i++)
         {
-            if (i > 0 && char.IsUpper(leaf[i]) && !char.IsUpper(leaf[i - 1])) words.Append(' ');
-            words.Append(words.Length > 0 && (i + 1 >= leaf.Length || !char.IsUpper(leaf[i + 1])) ? char.ToLowerInvariant(leaf[i]) : leaf[i]);
+            var (afterCapital, beforeSmall) = (i > 0 && char.IsUpper(leaf[i - 1]), i + 1 < leaf.Length && char.IsLower(leaf[i + 1]));
+            if (i > 0 && char.IsUpper(leaf[i]) && (!afterCapital || beforeSmall)) words.Append(' ');
+            var staysLarge = (i == 0 && begins) || (i + 1 < leaf.Length ? !beforeSmall : afterCapital);
+            words.Append(staysLarge ? leaf[i] : char.ToLowerInvariant(leaf[i]));
         }
         return words.ToString();
     }

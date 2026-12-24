@@ -111,7 +111,8 @@ public sealed class SetupShelfTests
         _shelf.Tell(Sim.IRacing, "demogt3", first.Print, SetupOrigin.Own);
         Assert.Equal(SetupOrigin.Own, OriginOf(third.Sheet));
         // Going back to the start closes the chain to a ring. That must not hang or lose the origin.
-        Take(SetupStage.Gt3("race", 4), before: third, minute: 3);
+        _shelf.AddLaps(Sim.IRacing, "demogt3", third.Print, 3);
+        Take(SetupStage.Gt3("race", 4), before: third with { Laps = 3 }, minute: 3);
         Assert.Equal(SetupOrigin.Own, OriginOf(third.Sheet));
     }
 
@@ -137,6 +138,42 @@ public sealed class SetupShelfTests
         Assert.Equal("Chassis/LeftFront/SpringRate=179 N/mm", $"Chassis/LeftFront/SpringRate={again[0].Sheet.Values["Chassis/LeftFront/SpringRate"]}");
         // The driven one is kept although it is the oldest, with its laps and its origin.
         Assert.Equal((12, SetupOrigin.Bought), again.Where(setup => setup.Name == "shop").Select(setup => (setup.Laps, setup.Told)).Single());
+    }
+
+    [Fact]
+    public void Steps_that_nobody_has_driven_are_forgotten_on_the_way_to_the_next_one()
+    {
+        var file = Take(SetupStage.Gt3("race"));
+        _shelf.Tell(Sim.IRacing, "demogt3", file.Print, SetupOrigin.Bought);
+        var setup = file;
+        for (var blades = 1; blades <= 7; blades++)
+            if (blades != 3) setup = Take(SetupStage.Gt3("race", blades, ("Chassis/Rear/ArbBlades", $"{blades}")), before: setup, minute: blades);
+        Assert.Equal(["7", "3"], Blades());
+        Assert.Equal(SetupOrigin.Bought, OriginOf(setup.Sheet));
+        // One that was driven stays, and so does one with a name of its own.
+        _shelf.AddLaps(Sim.IRacing, "demogt3", setup.Print, 5);
+        setup = Take(SetupStage.Gt3("race", 8, ("Chassis/Rear/ArbBlades", "6")), before: setup with { Laps = 5 }, minute: 8);
+        setup = Take(SetupStage.Gt3("race softer", 9, ("Chassis/Rear/ArbBlades", "5")), before: setup, minute: 9);
+        Take(SetupStage.Gt3("race softer", 10), before: setup, minute: 10);           // and back to the file
+        Assert.Equal(["3", "6", "7"], Blades());
+
+        IEnumerable<string> Blades() => _shelf.Of(Sim.IRacing, "demogt3").Select(entry => entry.Sheet.Values["Chassis/Rear/ArbBlades"]);
+    }
+
+    [Fact]
+    public void Several_setups_of_one_file_name_say_what_is_different()
+    {
+        var first = Take(SetupStage.Gt3("race"));
+        var bar = Take(SetupStage.Gt3("race", 2, ("Chassis/Rear/ArbBlades", "5")), before: first with { Laps = 3 }, minute: 1);
+        var more = Take(SetupStage.Gt3("race", 3, ("Chassis/Rear/ArbBlades", "5"), ("Chassis/InCarAdjustments/AbsSetting", "6 (ABS)"), ("Chassis/GearsDifferential/DiffPreload", "60 Nm")), before: bar with { Laps = 3 }, minute: 2);
+        var two = Take(SetupStage.Gt3("race", 4, ("Chassis/InCarAdjustments/AbsSetting", "6 (ABS)"), ("Chassis/LeftFront/SpringRate", "250 N/mm"), ("Chassis/RightFront/SpringRate", "250 N/mm")), before: more with { Laps = 3 }, minute: 3);
+        var also = Take(SetupStage.Gt3("race", 5, ("Chassis/Rear/ArbBlades", "1"), ("Chassis/InCarAdjustments/AbsSetting", "3 (ABS)"), ("Chassis/GearsDifferential/DiffPreload", "40 Nm")), before: two with { Laps = 3 }, minute: 4);
+        var titles = SetupShelf.Titles([first, bar, more, two, also]);
+        Assert.Equal(["race", "race, rear anti-roll bar 5", "race, 3 changes", "race, front spring 250 N/mm, ABS 6 (ABS)", "race, 3 changes (2)"], new[] { first, bar, more, two, also }.Select(setup => titles[setup.Print]));
+        // Towards an AI a closed setup is not used to describe an open one.
+        _shelf.Tell(Sim.IRacing, "demogt3", first.Print, SetupOrigin.Bought);
+        _shelf.Tell(Sim.IRacing, "demogt3", bar.Print, SetupOrigin.Own);
+        Assert.Equal("race", _shelf.ForAi(bar.Sheet).Label);
     }
 
     // ---- what may leave this PC ----

@@ -92,9 +92,9 @@ public sealed partial class SetupPage
         if (_wish == Wish.Setups)
         {
             using var card = ui.Card("Setups");
-            ui.Choice("Compare with", ref _first, [.. view.Setups.Select(entry => (entry.Setup.Print, NameOf(entry)))], "You come back to this one after every other.");
+            ui.Choice("Compare with", ref _first, [.. view.Setups.Select(entry => (entry.Setup.Print, entry.Title))], "You come back to this one after every other.");
             if (view.Setups.Count == 1) ui.Paragraph("Load another setup of this car in the garage once, then it appears here.", UiTheme.Soft);
-            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, KnownOf(view, other));
+            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, KnownOf(view, other) is { } known ? $"{WordsOf(known.Verdict)} so far, {Count(known.Laps, "lap")}" : "Not compared here yet");
             if (view.Place!.Sim == Sim.RFactor2) DrawAddByName(ui, lab);
             return;
         }
@@ -105,7 +105,7 @@ public sealed partial class SetupPage
                 ui.Paragraph("This game does not show what is in a setup, so there are no ideas for changes. Compare two setups instead.", UiTheme.Soft);
                 return;
             }
-            ui.Choice("Starting from", ref _first, [.. view.Setups.Where(HasValues).Select(entry => (entry.Setup.Print, NameOf(entry)))]);
+            ui.Choice("Starting from", ref _first, [.. view.Setups.Where(HasValues).Select(entry => (entry.Setup.Print, entry.Title))]);
             if (ui.Choice("What bothers you?", ref _complaint, Complaints)) _wanted.Clear();
             if (HasPlace && ui.Segments("Where?", ref _where, [(FeelingPhase.Everywhere, "All over"), (FeelingPhase.Entry, "Entry"), (FeelingPhase.Middle, "Middle"), (FeelingPhase.Exit, "Exit")])) _wanted.Clear();
             ui.Divider();
@@ -136,8 +136,11 @@ public sealed partial class SetupPage
 
     private static Func<string, float> StepsOf(LabView view) => id => view.Steps.GetValueOrDefault(id, float.NaN);
 
-    private static string KnownOf(LabView view, Contender who) =>
-        view.Results.FirstOrDefault(result => result.Setup.Sheet == who.Sheet) is { } known ? $"{WordsOf(known.Time.Verdict)} so far, {Count(known.Time.Laps, "lap")}" : "Not compared here yet";
+    private static Evidence? KnownOf(LabView view, Contender who)
+    {
+        var print = SetupReader.PrintOf(who.Sheet);
+        return view.Results.FirstOrDefault(result => result.Setup.Print == print)?.Time;
+    }
 
     private void DrawOffer(Ui ui, Contender offer, string help)
     {
@@ -178,11 +181,11 @@ public sealed partial class SetupPage
 
         Route Plan(IReadOnlyList<Contender> others) => TestPlanner.Plan(first, others, _minutes, _isThorough, view.Lap, double.IsNaN(view.Noise) ? UsualNoise : view.Noise);
 
-        static Contender Whole(ShelfEntry entry) => new(NameOf(entry), entry.Setup.Sheet, [], "");
+        static Contender Whole(ShelfEntry entry) => new(entry.Title, entry.Setup.Sheet, [], "");
     }
 
     /// <summary>What looked good so far is worth another try, and what looked bad is not.</summary>
-    private static int PromiseOf(LabView view, Contender who) => view.Results.FirstOrDefault(result => result.Setup.Sheet == who.Sheet)?.Time.Verdict switch
+    private static int PromiseOf(LabView view, Contender who) => KnownOf(view, who)?.Verdict switch
     {
         Verdict.LikelyBetter => 3,
         Verdict.LeaningBetter => 2,

@@ -180,6 +180,43 @@ public sealed class SetupLabTests
     }
 
     [Fact]
+    public void What_was_erased_does_not_come_back_and_new_things_are_kept_again_in_the_next_session()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Drive(3);
+        evening.Knowledge.Erase();
+        evening.NewSession(evening.Stage.Info with { Setup = Other });
+        Assert.Equal(["race_v3"], evening.View.Setups.Select(entry => entry.Setup.Name));
+        Assert.Empty(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs);
+        evening.Drive(3);
+        Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs);
+    }
+
+    /// <summary>The store never reads files above a megabyte again.</summary>
+    [Fact]
+    public void Even_after_years_the_files_stay_small_and_the_newest_runs_are_whole()
+    {
+        var knowledge = new MemoryKnowledge();
+        var book = new RunBook(knowledge, Sim.IRacing, "long", "demogt3");
+        for (var i = 0; i < 90; i++)
+        {
+            var laps = Enumerable.Range(1, i % 9 == 0 ? 45 : 8).Select(lap => new LapRecord(lap, 123.456f, LapMarks.None, 86400.4, 'D', 1, (short)lap, (short)lap, 2.345f, 45.678f, float.NaN, 31.234f, 0.123f)).ToList();
+            book.Take(new TestRun("a setup with a long name#12", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i), "2026.12.16.02", new float[(int)InCarControl.Count], laps,
+                [.. laps.SelectMany(lap => Enumerable.Range(1, 30).Select(corner => new CornerPass { Corner = corner, Lap = lap.Number, Time = 12.345f, BalanceEntry = -1.234f, BalanceMiddle = 1.234f, BalanceExit = 0.123f, SlideSeconds = 0.234f, BrakePoint = 123.456f, Gear = 3 }))], []) { Print = long.MaxValue - i });
+        }
+        book.Save();
+        var shelf = new SetupShelf(knowledge);
+        for (var i = 0; i < 50; i++) shelf.Take(Sim.LeMansUltimate, Lmu($"a setup with a long name {i}", 1, [.. Enumerable.Range(0, 140).Select(line => ($"SUSPENSION/SomethingLong{line:000}", "123.4 N/mm (soft)", 1 + ((i + line) % 20)))]), null, isFixed: false, "1.5.0.2", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i));
+        Assert.All(knowledge.Files, file => Assert.InRange(file.Value.Length, 10_000, 800_000));
+
+        var again = new RunBook(knowledge, Sim.IRacing, "long", "demogt3").Runs;
+        Assert.Equal(60, again.Count);
+        Assert.Equal(8 * 30, again[^1].Passes.Count);
+        Assert.Empty(again[0].Passes);
+        Assert.NotEmpty(again[0].Laps);
+    }
+
+    [Fact]
     public void A_game_without_setups_is_tested_with_names()
     {
         var evening = new SetupEvening(null, sim: Sim.RFactor2, car: "rf2car");

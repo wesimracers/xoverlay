@@ -48,9 +48,9 @@ internal static class Recipes
         var lines = SetupReader.Read(sheet).Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure } && line.Meaning.Place is Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear).DistinctBy(line => line.Meaning.Id).ToList();
         IEnumerable<(SetupLine Line, int Up)> wanted;
         if (complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy)
-            wanted = lines.Select(line => (line, Up: UpFor(line, FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => SetupDifference.OrderOf(pair.line.Meaning, car));
+            wanted = lines.Select(line => (line, Up: UpFor(line, SetupDifference.FactsOf(line, car), phase, complaint == Feeling.Understeer ? 1 : -1))).OrderBy(pair => SetupDifference.OrderOf(pair.line.Meaning, car));
         else if (Cures.TryGetValue(complaint, out var cures))
-            wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, FactsOf(line, car)) * cure.More)));
+            wanted = cures.SelectMany(cure => lines.Where(line => line.Meaning.Id == cure.Id).Select(line => (line, Up: UpForMore(line, SetupDifference.FactsOf(line, car)) * cure.More)));
         else
             wanted = lines.Where(line => line.Meaning.Area <= Area.Alignment && (Balance.ContainsKey(line.Meaning.Id) || car?.TestOrder.Contains(line.Meaning.Id) == true)).OrderBy(line => SetupDifference.OrderOf(line.Meaning, car)).Select(line => (line, 1));
         return [.. wanted.Where(pair => pair.Up != 0).Select(pair => Make(sheet, pair.Line.Meaning.Id, pair.Up, car, learned)).OfType<Contender>()];
@@ -59,7 +59,7 @@ internal static class Recipes
     /// <summary>The setup with one thing turned up or down by a step that can be felt, and with what must go with it. Null when the car has no such setting or it is at its end.</summary>
     public static Contender? Make(SetupSheet sheet, string id, int up, CarFacts? car, Func<string, float>? learned = null)
     {
-        if (Turn(sheet, id, line => up * SizeOf(line, FactsOf(line, car), StepOf(line, car, learned)), car, learned) is not var (changed, main, line)) return null;
+        if (Turn(sheet, id, line => up * SizeOf(line, SetupDifference.FactsOf(line, car), StepOf(line, car, learned)), car, learned) is not var (changed, main, line)) return null;
         var changes = new List<SettingChange> { main };
         if (id == SetupDifference.RearWing && car?.Wing is { } rule)
         {
@@ -77,12 +77,12 @@ internal static class Recipes
         {
             var (end, height) = by > 0 ? ("rear", wing.RearPerStepUp * by) : ("front", wing.FrontPerStepDown * -by);
             if (!(height > 0)) return;
-            if (Turn(changed, end + "-ride-height", _ => height, car, learned) is var (raised, correction, _))
+            if (Turn(changed, end + "-ride-height", line => height * SetupReader.PerMillimetre(line.Unit), car, learned) is var (raised, correction, _))
             {
                 changed = raised;
                 changes.Add(correction with { Words = "keeps the balance" });
             }
-            else if (HeightOf(sheet, end) is { } now) AddTarget(end, $"{(now.Number + height).ToString("F1", CultureInfo.InvariantCulture)} {now.Unit}");
+            else if (HeightOf(sheet, end) is { } now) AddTarget(end, $"{(now.Number + (height * SetupReader.PerMillimetre(now.Unit))).ToString("F" + now.Decimals, CultureInfo.InvariantCulture)} {now.Unit}");
         }
 
         // GT3 cars in iRacing move the perch with the spring by themselves: there the height is a setting and stays.
@@ -124,8 +124,16 @@ internal static class Recipes
                 values[line.Path] = float.IsNaN(step) ? $"{Math.Abs(position - line.Position)} {(Math.Abs(position - line.Position) == 1 ? "click" : "clicks")} {(position > line.Position ? "up" : "down")}" : Written(line, line.Number + (step * (position - line.Position) * (id == "brake-bias" ? -1 : 1)));
                 continue;
             }
+            var facts = SetupDifference.FactsOf(line, car);
+            if (facts is not null && SetupDifference.PlaceIn(facts.Choices, line.Text) is >= 0 and var at)
+            {
+                // The garage offers a list, and the next one in it is a step.
+                var next = at + Math.Sign(by(line));
+                if (next < 0 || next == facts.Choices.Count || (line.Meaning.Area == Area.Cockpit && facts.Choices[next] is "Off" or "0")) return null;
+                values[line.Path] = facts.Choices[next] + line.Text[facts.Choices[at].Length..];
+                continue;
+            }
             if (float.IsNaN(line.Number)) return null;
-            var facts = FactsOf(line, car);
             var number = line.Number + by(line);
             if (!float.IsNaN(step) && step > 0) number = line.Number + (MathF.Round(by(line) / step) * step);
             if (facts is not null) number = Math.Clamp(number, float.IsNaN(facts.Min) ? float.MinValue : facts.Min, float.IsNaN(facts.Max) ? float.MaxValue : facts.Max);
@@ -139,7 +147,7 @@ internal static class Recipes
         var change = SetupDifference.Between(sheet, changed, car, learned).FirstOrDefault(change => change.SettingId == id);
         if (change is null) return null;
         // Without a known step the garage may not offer exactly this number.
-        var isExact = lines[0].Position >= 0 || !float.IsNaN(StepOf(lines[0], car, learned));
+        var isExact = lines[0].Position >= 0 || !float.IsNaN(StepOf(lines[0], car, learned)) || SetupDifference.PlaceIn(SetupDifference.FactsOf(lines[0], car)?.Choices ?? [], lines[0].Text) >= 0;
         return (changed, isExact ? change : change with { To = "about " + change.To }, lines[0]);
     }
 
@@ -159,7 +167,7 @@ internal static class Recipes
     /// <summary>What the library says, else what was learned from the setups of this car. Dials and clicks go one by one.</summary>
     private static float StepOf(SetupLine line, CarFacts? car, Func<string, float>? learned)
     {
-        if (FactsOf(line, car) is { Step: > 0 } facts) return facts.Step;
+        if (SetupDifference.FactsOf(line, car) is { Step: > 0 } facts) return facts.Step;
         var seen = learned?.Invoke(line.Meaning.Id) ?? float.NaN;
         return !float.IsNaN(seen) ? seen : line.Unit.Length == 0 && line.Decimals == 0 ? 1 : float.NaN;
     }
@@ -167,23 +175,22 @@ internal static class Recipes
     /// <summary>Large enough to be felt: twice the effect needs a quarter of the laps. In the unit of the setting.</summary>
     private static float SizeOf(SetupLine line, SettingFacts? facts, float step)
     {
+        var millimetre = SetupReader.PerMillimetre(line.Unit);
         var size = line.Meaning.Area switch
         {
             Area.Wing => 1,
-            Area.RideHeight when line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => (line.Meaning.Id[0] == 'f' ? 2 : 3) * (line.Unit == "cm" ? 0.1f : 1),
+            Area.RideHeight when line.Meaning.Id.EndsWith("ride-height", StringComparison.Ordinal) => (line.Meaning.Id[0] == 'f' ? 2 : 3) * millimetre,
             Area.RideHeight or Area.Springs or Area.Bars when line.Unit is "N/mm" or "lbf/in" => MathF.Abs(line.Number) * 0.1f,
-            Area.Bars or Area.Springs or Area.RideHeight => facts is { Min: var least, Max: var most } && most - least >= 6 ? 2 : 1,
-            Area.Differential => line.Unit == "Nm" ? 20 : 2,
+            Area.Bars or Area.Springs or Area.RideHeight => (facts is { Min: var least, Max: var most } && most - least >= 6 ? 2 : 1) * millimetre,
+            Area.Differential => line.Unit switch { "Nm" => 20, "ft" => 15, "%" => 10, _ => 2 },
             Area.Dampers => 3,
-            Area.Alignment => line.Meaning.Id.EndsWith("camber", StringComparison.Ordinal) ? 0.3f : line.Unit == "deg" ? 0.1f : 0.4f,
+            Area.Alignment => line.Meaning.Id.EndsWith("camber", StringComparison.Ordinal) ? 0.3f : line.Unit == "deg" ? 0.1f : 0.4f * millimetre,
             _ => 1,
         };
         return float.IsNaN(step) ? size : Math.Max(step, size);
     }
 
     // ---- which way ----
-
-    private static SettingFacts? FactsOf(SetupLine line, CarFacts? car) => car?.Settings.FirstOrDefault(facts => facts.Id == line.Meaning.Id);
 
     /// <summary>1 when the number must go up for this change of balance, -1 when down, 0 when nobody knows.</summary>
     /// <param name="oversteer">1 = more of it is wanted, -1 = less.</param>

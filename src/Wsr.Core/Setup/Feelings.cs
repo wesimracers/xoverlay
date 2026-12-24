@@ -31,6 +31,9 @@ internal sealed class FeelingBook(IKnowledge knowledge)
 
     public IReadOnlyList<FeelingScore> Scores => _scores ??= knowledge.Load(Key, FeelingJson.Default.FeelingDocument)?.Scores ?? [];
 
+    /// <summary>Reads them again, because the driver may have erased what was learned.</summary>
+    public void Load() => _scores = null;
+
     /// <summary>What a complaint can be measured by, null when by nothing.</summary>
     public static Measure? MeasureOf(Feeling complaint) => complaint switch
     {

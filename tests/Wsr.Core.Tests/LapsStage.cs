@@ -88,7 +88,7 @@ internal sealed class LapsStage
     {
         var sim = Frame.Sim;
         Frame.Clear();
-        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock) = (sim, 1, 0, Time, Clock);
+        (Frame.Sim, Frame.SessionId, Frame.SessionIndex, Frame.SessionTime, Frame.Clock) = (sim, Info.SessionId, 0, Time, Clock);
         (Frame.Phase, Frame.Flags, Frame.Weather, Frame.TimeRemaining, Frame.Known, Frame.PlayerIndex, Frame.CarCount) = (Phase, Flags, Weather, Left, Known, 0, Cars.Length);
         for (var i = 0; i < Cars.Length; i++) Frame.Cars[i] = Cars[i].Sample(Time);
         Frame.Player.Driving = true;

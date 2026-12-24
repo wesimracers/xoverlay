@@ -25,6 +25,9 @@ internal static class SetupDifference
             .OrderBy(pair => pair.Line.Meaning.Kind switch { LineKind.Reading => 2, LineKind.Drive => 1, _ => 0 }).ThenBy(pair => OrderOf(pair.Line.Meaning, car)).Select(pair => pair.Change)];
     }
 
+    /// <summary>Somebody has changed it: no reading, and no choice for the drive like fuel and tyres.</summary>
+    public static bool IsSetting(SettingChange change) => !change.IsReading && change.SettingId is not (Fuel or Tyres);
+
     /// <summary>
     /// How much such a change can do to the lap time, in percent, as a standard deviation. One step of most settings is lost
     /// in the noise, a step of wing is not. Two setups made by different people are not further apart than half a percent.
@@ -32,7 +35,7 @@ internal static class SetupDifference
     public static double ExpectedGain(IEnumerable<SettingChange> changes)
     {
         const double step = 0.1, wing = 0.25, least = 0.15, most = 0.5;
-        var sum = changes.Where(change => !change.IsReading && change.SettingId is not (Fuel or Tyres)).Sum(change =>
+        var sum = changes.Where(IsSetting).Sum(change =>
         {
             var size = (change.SettingId == RearWing ? wing : step) * (float.IsNaN(change.Steps) ? 2 : Math.Min(5, Math.Abs(change.Steps)));
             return size * size;
@@ -75,15 +78,31 @@ internal static class SetupDifference
     {
         var meaning = line.Meaning;
         var isReading = meaning.Kind == LineKind.Reading;
-        var facts = car?.Settings.FirstOrDefault(setting => setting.Id == meaning.Id && meaning.Id.Length > 0);
+        var facts = FactsOf(line, car);
         var change = new SettingChange(line.Path, meaning.Name, meaning.Id, one?.Text ?? "", two?.Text ?? "", float.NaN, isReading);
         if (isReading || one is null || two is null) return change;
         var difference = one.Unit == two.Unit ? two.Number - one.Number : float.NaN;
         var step = facts is { Step: > 0 } known ? known.Step : learned?.Invoke(meaning.Id) ?? float.NaN;
-        var steps = one.Position >= 0 && two.Position >= 0 ? two.Position - one.Position : difference / step;
+        var steps = one.Position >= 0 && two.Position >= 0 ? two.Position - one.Position : facts is not null && PlaceIn(facts.Choices, one.Text) is >= 0 and var from && PlaceIn(facts.Choices, two.Text) is >= 0 and var to ? to - from : difference / step;
         // A step that does not fit into the difference is not the step of this car.
         if (MathF.Abs(steps - MathF.Round(steps)) > 0.05f) steps = float.NaN;
         return change with { Steps = MathF.Round(steps), Words = Words(line, facts, float.IsNaN(difference) ? steps : difference, MathF.Round(steps)) };
+    }
+
+    /// <summary>What the library says about a setting. Its numbers are left out when this garage shows another unit, inches for example.</summary>
+    public static SettingFacts? FactsOf(SetupLine line, CarFacts? car)
+    {
+        if (line.Meaning.Id.Length == 0 || car?.Settings.FirstOrDefault(setting => setting.Id == line.Meaning.Id) is not { } facts) return null;
+        var isSame = facts.Unit.Length == 0 || line.Unit.Length == 0 || facts.Unit.Equals(line.Unit, StringComparison.OrdinalIgnoreCase) || (line.Unit == "deg" && facts.Unit.StartsWith("deg", StringComparison.Ordinal));
+        return isSame ? facts : facts with { Step = float.NaN, Min = float.NaN, Max = float.NaN, Off = float.NaN, Choices = [] };
+    }
+
+    /// <summary>Place of a text of the garage in the list of what it offers, -1 when it is not in there.</summary>
+    public static int PlaceIn(IReadOnlyList<string> choices, string text)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (text.StartsWith(choices[i], StringComparison.OrdinalIgnoreCase) && (text.Length == choices[i].Length || text[choices[i].Length] == ' ')) return i;
+        return -1;
     }
 
     /// <summary>"2 steps stiffer". When nobody knows what a higher number does, it only says which way the number goes: "2 steps up".</summary>

@@ -54,7 +54,7 @@ public sealed partial class SetupPage
             if (isChange || change.SettingId == SetupDifference.Fuel) DrawToDo(ui, change, done, test.Now.Name.EndsWith(change.Words, StringComparison.Ordinal) ? "" : change.Words);
         if (isChange) ui.Paragraph("Save it under a new name, so that you can come back to it.", UiTheme.Soft);
         else if (test.At > 0 && test.ToDo.Where(item => item.Change.SettingId != SetupDifference.Fuel).ToList() is { Count: > 0 and < 6 } back)
-            ui.Paragraph($"Or put back: {string.Join(", ", back.Select(item => $"{item.Change.Name.ToLowerInvariant()} {item.Change.To}"))}.", UiTheme.Soft);
+            ui.Paragraph($"Or put back: {string.Join(", ", back.Select(item => $"{SettingNames.InSentence(item.Change.Name)} {item.Change.To}"))}.", UiTheme.Soft);
         DrawAlso(ui, test);
         if (test.LapNote.Length > 0) ui.Paragraph($"That lap was not for this run: {test.LapNote}.", UiTheme.Warn, ui.Heading);
         else ui.Paragraph($"Then {Count(test.Runs[test.At].Laps, "clean lap")}.", UiTheme.Text, ui.Heading);
@@ -89,7 +89,7 @@ public sealed partial class SetupPage
 
     private static void DrawAlso(Ui ui, TestView test)
     {
-        if (test.Also.Count > 0) ui.Paragraph($"Also different on the car: {string.Join(", ", test.Also.Take(4).Select(change => change.Name.ToLowerInvariant()))}{(test.Also.Count > 4 ? " and more" : "")}. It is tested along with the rest.", UiTheme.Warn);
+        if (test.Also.Count > 0) ui.Paragraph($"Also different on the car: {string.Join(", ", test.Also.Take(4).Select(change => SettingNames.InSentence(change.Name)))}{(test.Also.Count > 4 ? " and more" : "")}. It is tested along with the rest.", UiTheme.Warn);
     }
 
     private static void DrawDrive(Ui ui, TestView test)
@@ -134,7 +134,7 @@ public sealed partial class SetupPage
         var began = test.Runs[0].Who;
         Headline(ui, $"{(began == test.First ? "Stay with" : "Go on with")} {test.First.Name}");
         if (began != test.First)
-            foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, StepsOf(view)).Where(change => !change.IsReading && change.SettingId is not (SetupDifference.Fuel or SetupDifference.Tyres)).Take(6)) DrawToDo(ui, change, done: true, change.Words);
+            foreach (var change in SetupDifference.Between(began.Sheet, test.First.Sheet, view.Facts, StepsOf(view)).Where(SetupDifference.IsSetting).Take(6)) DrawToDo(ui, change, done: true, change.Words);
         ui.Paragraph(test.Results.Count == 0 ? "Nothing was compared this time. The laps still count." : "Every lap of today counts again when you drive the same another evening.", UiTheme.Soft);
     }
 

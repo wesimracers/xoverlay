@@ -125,10 +125,25 @@ internal static class SetupStage
 internal sealed class MemoryKnowledge : IKnowledge
 {
     public readonly ConcurrentDictionary<KnowledgeKey, byte[]> Files = new();
+    private readonly ConcurrentDictionary<KnowledgeKey, bool> _erased = new();
 
-    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Files.TryGetValue(key, out var json) ? JsonSerializer.Deserialize(json, type) : null;
+    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
+    {
+        _erased.TryRemove(key, out _);
+        return Files.TryGetValue(key, out var json) ? JsonSerializer.Deserialize(json, type) : null;
+    }
 
-    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => Files[key] = JsonSerializer.SerializeToUtf8Bytes(document, type);
+    /// <summary>What was erased is only written again by somebody who knows that it is gone.</summary>
+    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument
+    {
+        if (!_erased.ContainsKey(key)) Files[key] = JsonSerializer.SerializeToUtf8Bytes(document, type);
+    }
+
+    public void Erase()
+    {
+        foreach (var key in Files.Keys) _erased[key] = true;
+        Files.Clear();
+    }
 }
 
 /// <summary>A clock that a test moves.</summary>

@@ -14,8 +14,6 @@ public sealed partial class SetupPage
     private long _one, _two, _open;
     private bool _isAskingBought;
 
-    private static string NameOf(ShelfEntry entry) => entry.Setup.Name.Length > 0 ? entry.Setup.Name : "Setup without a name";
-
     // ---- shelf ----
 
     private void DrawSetups(Ui ui, IAppModel app, SetupLab lab, LabView view)
@@ -32,7 +30,7 @@ public sealed partial class SetupPage
 
     private static void DrawEntry(Ui ui, SetupLab lab, LabView view, ShelfEntry entry)
     {
-        var name = NameOf(entry);
+        var name = entry.Title;
         using var scope = ui.Scope(entry.Setup.Print.ToString());
         if (!ui.Row(name, AboutOf(entry, view), 250, out var place)) return;
         var height = ui.Px(32);
@@ -96,7 +94,7 @@ public sealed partial class SetupPage
         using var card = ui.Card("Compare two");
         var line = ui.Take(ui.Px(36));
         var half = (line.Width - ui.Px(12)) / 2;
-        IReadOnlyList<(long, string)> names = [.. view.Setups.Select(entry => (entry.Setup.Print, NameOf(entry)))];
+        IReadOnlyList<(long, string)> names = [.. view.Setups.Select(entry => (entry.Setup.Print, entry.Title))];
         ui.ChoiceAt(new Box(line.X, line.Y, half, ui.Px(32)), "First setup", ref _one, names);
         ui.ChoiceAt(new Box(line.Right - half, line.Y, half, ui.Px(32)), "Second setup", ref _two, names);
         ui.Space(8);
@@ -133,7 +131,7 @@ public sealed partial class SetupPage
         using (ui.Card("What your laps say"))
         {
             var chosen = view.Reference;
-            if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, NameOf(entry)))], $"{Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
+            if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, entry.Title))], $"{Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
         }
@@ -149,7 +147,7 @@ public sealed partial class SetupPage
         ui.List.Text(head.Race, "In a race, with mistakes", ui.Small, UiTheme.Soft, TextAlign.Right);
         foreach (var result in view.Results)
         {
-            var name = view.Entry(result.Setup.Print) is { } entry ? NameOf(entry) : result.Setup.Name;
+            var name = view.Entry(result.Setup.Print)?.Title ?? result.Setup.Name;
             var line = Parts(ui, ui.Take(ui.Px(52)));
             var isOpen = _open == result.Setup.Print;
             if (ui.IconAt(new Box(line.Name.X, line.Name.Y + ui.Px(12), ui.Px(28), ui.Px(28)), $"More about {name}", isOpen ? Shapes.ChevronDown : Shapes.ChevronRight, UiTheme.Soft)) (_open, _) = (isOpen ? 0 : result.Setup.Print, ui.Changed());
