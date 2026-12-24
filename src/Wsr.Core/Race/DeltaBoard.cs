@@ -72,9 +72,6 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Lap time this lap will become if the rest is driven like the session best.</summary>
     public float PredictedLap => _best.LapTime + Against(DeltaAgainst.SessionBest);
 
-    /// <summary>The same with the rest driven like another lap.</summary>
-    public float Predicted(DeltaAgainst reference) => SecondsAt(reference, 1) + Against(reference);
-
     /// <summary>The lap began at the line, nothing of it is missing, and it is no lap out of or into the pits.</summary>
     private bool IsRunning => _next > 0 && Race.Me >= 0 && !Frame.Cars[Race.Me].OnPitRoad && (Race.Laps[Race.Me].RunningMarks & LapMarks.Out) == 0;
 

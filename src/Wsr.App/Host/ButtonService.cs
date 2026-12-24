@@ -26,6 +26,8 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     private volatile InputLoop? _loop;
     private ButtonSettings _settings = new() { Always = [] };
     private byte[] _applied = [];
+    /// <summary>Programs of the quiet list. This app knows them only by name, but that is enough to notice when one runs as administrator.</summary>
+    private string[] _otherGames = [];
     private ButtonPlan _always = ButtonPlan.Empty;
     private double _watchedUntil;
     private bool _chatOff;
@@ -60,9 +62,14 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     {
         var (buttons, chatOff) = (settings.Buttons, settings.Chat is { Twitch: false, YouTube: false, Discord: false });
         // The active profile changes with a button press while driving. That alone must not let go of what is held.
-        var content = JsonSerializer.SerializeToUtf8Bytes(new ButtonSettings { On = buttons.On, Profiles = buttons.Profiles, Devices = buttons.Devices, Always = buttons.Always, TapMilliseconds = buttons.TapMilliseconds }, SettingsJson.Default.ButtonSettings);
+        var content = JsonSerializer.SerializeToUtf8Bytes(new ButtonSettings { On = buttons.On, Profiles = buttons.Profiles, Devices = buttons.Devices, Always = buttons.Always, TapMilliseconds = buttons.TapMilliseconds, LongPressMilliseconds = buttons.LongPressMilliseconds }, SettingsJson.Default.ButtonSettings);
         var before = _settings.ActiveProfile;
         _settings = buttons;
+        if (!_otherGames.SequenceEqual(settings.Shield.Games))
+        {
+            _otherGames = [.. settings.Shield.Games];
+            _loop?.Know(Games());
+        }
         if (content.AsSpan().SequenceEqual(_applied) && chatOff == _chatOff)
         {
             if (before != buttons.ActiveProfile) _loop?.Use(buttons, onlyProfile: true);
@@ -78,10 +85,14 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     {
         if (_loop is { Failed: false }) return;
         _loop?.Dispose();
-        // Games without overlays are known by name only. That is enough to notice when one runs as administrator.
+        _loop = new InputLoop(this, Games(), _settings, _situation);
+    }
+
+    private Dictionary<string, Sim> Games()
+    {
         var games = new Dictionary<string, Sim>(_games, _games.Comparer);
-        foreach (var program in _app.Settings.Shield.Games) games.TryAdd(program, Sim.None);
-        _loop = new InputLoop(this, games, _settings, _situation);
+        foreach (var program in _otherGames) games.TryAdd(program, Sim.None);
+        return games;
     }
 
     public bool Handle(AppCommand command)

@@ -51,7 +51,7 @@ internal sealed class Parts : IDisposable
         // Memory and games. What is played teaches nothing about the driver: it gets a memory of its own.
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
         var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, Worker);
-        ICarLibrary cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
+        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
@@ -66,7 +66,7 @@ internal sealed class Parts : IDisposable
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
-        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
+        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [recording, buttons, chat, pages, telemetry, lmu, quiet, doctor, updates];
@@ -75,6 +75,7 @@ internal sealed class Parts : IDisposable
         // What the settings pages ask for.
         var missing = new NotConnectedYet();
         app.Offer(cars);
+        app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
         app.Offer<IPitCommands>(new IRacingPitCommands(Loop));
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
@@ -90,7 +91,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
             new GeneralPage(), new UpdatesPage(),
         ];
     }
