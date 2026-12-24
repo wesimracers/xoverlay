@@ -33,7 +33,7 @@ public sealed record Folders(string Own, string Data, string Problem = "", Versi
     private const string Mark = "used by ", Before = "before sharing", Arriving = "arriving";
 
     /// <summary>Beginnings of names that never go along from one folder to the other.</summary>
-    private static readonly string[] Private = ["place.json", "versions.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "crash", "running", "logs", Mark, Before, Arriving];
+    private static readonly string[] Private = ["place.json", "versions.json", "secrets", "shared-logins", "quiet.json", "telemetry-files", "crash", "running", "logs", "notes", "voice", Mark, Before, Arriving];
 
     /// <summary>
     /// The folders for this start. Going together and going apart happens here, before any file is open, and always by copying:
