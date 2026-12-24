@@ -14,7 +14,7 @@ internal static class RaceWorth
     private const LapMarks Trouble = LapMarks.Incident | LapMarks.OffTrack, NotDriven = LapMarks.Out | LapMarks.First | LapMarks.Neutralised | LapMarks.Refuelled, Unfinished = LapMarks.In | LapMarks.Incomplete;
 
     /// <param name="time">Lap time of the second setup against the first over the same runs.</param>
-    public static (RaceLap First, RaceLap Second) Of(IReadOnlyList<Side> sides, Evidence time)
+    public static (RaceLap First, RaceLap Second) Of(IReadOnlyList<RunSide> sides, Evidence time)
     {
         var (one, two) = (Costs(sides.Where(side => !side.Other)), Costs(sides.Where(side => side.Other)));
         var known = one.Concat(two).Where(cost => cost > 0).DefaultIfEmpty(UsualCost).Average();
@@ -45,7 +45,7 @@ internal static class RaceWorth
     }
 
     /// <summary>For every lap what it lost through a mistake, 0 for a clean one, NaN when the mistake ended the lap.</summary>
-    private static List<float> Costs(IEnumerable<Side> sides)
+    private static List<float> Costs(IEnumerable<RunSide> sides)
     {
         var costs = new List<float>();
         foreach (var side in sides)
@@ -67,5 +67,5 @@ internal static class RaceWorth
         return costs;
     }
 
-    private static float MeanOf(IReadOnlyList<Side> sides, bool other) => sides.Where(side => side.Other == other).SelectMany(side => Judge.Counted(side.Run)).Select(lap => lap.Time).DefaultIfEmpty(float.NaN).Average();
+    private static float MeanOf(IReadOnlyList<RunSide> sides, bool other) => sides.Where(side => side.Other == other).SelectMany(side => Judge.Counted(side.Run)).Select(lap => lap.Time).DefaultIfEmpty(float.NaN).Average();
 }

@@ -13,18 +13,21 @@ internal sealed class RunBook
 {
     /// <summary>The store does not read files above a megabyte. Lap times are kept much longer than corners. Some drivers turn a knob on every other lap, so runs can be short.</summary>
     private const int MostRuns = 200, MostLaps = 800, MostPasses = 6000;
+    /// <summary>Share of the lap within which two corners are the same one: the slowest point is not in the same place on every evening.</summary>
+    private const float SamePlace = 0.015f;
     private readonly IKnowledge _knowledge;
     private readonly KnowledgeKey _key;
+    private IReadOnlyList<Corner>? _today;
 
     public RunBook(IKnowledge knowledge, Sim sim, string track, string car)
     {
         (_knowledge, _key) = (knowledge, new KnowledgeKey("test-runs", sim, track, car));
         var known = knowledge.Load(_key, RunsJson.Default.RunsDocument);
-        (Runs, CornerNames) = ([.. (known?.Runs ?? []).Select(run => run.Open())], known?.Corners ?? new Dictionary<int, string>());
+        (Runs, Corners) = ([.. (known?.Runs ?? []).Select(run => run.Open())], known?.Corners ?? new Dictionary<int, KnownCorner>());
     }
 
-    /// <summary>What the corners of the track are called, by the number they have in the runs.</summary>
-    public IReadOnlyDictionary<int, string> CornerNames { get; set; }
+    /// <summary>By the number they have in the runs.</summary>
+    public IReadOnlyDictionary<int, KnownCorner> Corners { get; private set; }
 
     /// <summary>Oldest first.</summary>
     public IReadOnlyList<TestRun> Runs { get; private set; }
@@ -38,7 +41,41 @@ internal sealed class RunBook
         Runs = runs;
     }
 
-    public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], Corners = CornerNames, GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);
+    public void Save() => _knowledge.Save(_key, new RunsDocument { Runs = [.. Runs.Select(StoredRun.Of)], Corners = Corners, GameBuild = Runs.Count > 0 ? Runs[^1].GameBuild : "" }, RunsJson.Default.RunsDocument);
+
+    /// <summary>
+    /// The corners as they are counted now. After more laps the app may know one more or one less than on the evening before:
+    /// then the older runs get the numbers of today. True when it was so.
+    /// </summary>
+    public bool Know(IReadOnlyList<Corner> today)
+    {
+        if (today.Count == 0 || ReferenceEquals(today, _today)) return false;
+        _today = today;
+        var before = Corners;
+        Corners = Named(today);
+        var numbers = before.ToDictionary(old => old.Key, old => today.Where(corner => Apart(corner, old.Value) < SamePlace).MinBy(corner => Apart(corner, old.Value))?.Number ?? 0);
+        if (numbers.All(corner => corner.Key == corner.Value)) return false;
+        Runs = [.. Runs.Select(run => run with
+        {
+            Passes = [.. run.Passes.Where(pass => numbers.GetValueOrDefault(pass.Corner) > 0).Select(pass => pass with { Corner = numbers[pass.Corner] })],
+            Feelings = [.. run.Feelings.Select(note => note with { Corner = numbers.GetValueOrDefault(note.Corner) })],
+        })];
+        return true;
+
+        static float Apart(Corner corner, KnownCorner old) => MathF.Abs(corner.Apex - old.Place) is var apart && apart > 0.5f ? 1 - apart : apart;
+    }
+
+    private static Dictionary<int, KnownCorner> Named(IReadOnlyList<Corner> corners)
+    {
+        var names = corners.Select(NameOf).ToList();
+        return corners.Select((corner, i) => (corner.Number, Known: new KnownCorner(names[i] + Part(i), corner.Apex))).ToDictionary(corner => corner.Number, corner => corner.Known);
+
+        // Our own count is not the official one: without a number or a name only the place on the lap is certain.
+        static string NameOf(Corner corner) => corner is { Official: > 0, HasOwnName: false } ? $"Turn {corner.Official}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
+
+        // The two halves of one turn have the same number.
+        string Part(int i) => names.Count(name => name == names[i]) == 1 ? "" : $", part {names.Take(i + 1).Count(name => name == names[i])}";
+    }
 
     /// <summary>
     /// The driver's own spread from lap to lap here, in percent of the lap: how much two laps in a row differ, so that fuel
@@ -71,19 +108,19 @@ internal sealed class RunBook
     /// The runs that say something about this pair. Not only those with exactly these two setups: when the same change was
     /// tried on another evening from another starting point, with a softer bar on both sides for example, it counts too.
     /// </summary>
-    private List<Side> SidesOf(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf)
+    private List<RunSide> SidesOf(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf)
     {
         var lines = shelf.Append(first).Append(second).DistinctBy(setup => setup.Print).ToDictionary(setup => setup.Print, setup => SetupReader.Read(setup.Sheet).ToDictionary(line => line.Path));
         var (one, two) = (lines[first.Print], lines[second.Print]);
         var changed = one.Keys.Union(two.Keys).Where(path => !Same(one, two, path)).ToList();
-        var sides = new List<Side>();
+        var sides = new List<RunSide>();
         foreach (var run in Runs)
         {
             if (!lines.TryGetValue(run.Print, out var here)) continue;
             var (isFirst, isSecond) = (changed.TrueForAll(path => Same(here, one, path)), changed.TrueForAll(path => Same(here, two, path)));
             if (isFirst == isSecond) continue;
             var rest = one.Keys.Union(here.Keys).Except(changed).Where(path => !Same(here, one, path)).Order(StringComparer.Ordinal).Select(path => $"{path}={here.GetValueOrDefault(path)?.Text}");
-            sides.Add(new Side(run, isSecond, string.Join(';', rest)));
+            sides.Add(new RunSide(run, isSecond, string.Join(';', rest)));
         }
         return sides;
 
@@ -94,9 +131,12 @@ internal sealed class RunBook
     }
 }
 
+/// <param name="Place">Its slowest point as a share of the lap.</param>
+internal sealed record KnownCorner(string Name, float Place);
+
 internal sealed record RunsDocument : KnowledgeDocument
 {
-    public IReadOnlyDictionary<int, string> Corners { get; init; } = new Dictionary<int, string>();
+    public IReadOnlyDictionary<int, KnownCorner> Corners { get; init; } = new Dictionary<int, KnownCorner>();
     public IReadOnlyList<StoredRun> Runs { get; init; } = [];
 }
 

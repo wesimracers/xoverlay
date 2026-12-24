@@ -177,7 +177,7 @@ public sealed partial class SetupPage
         // Only what stands out of its own noise and matters beside the largest.
         var most = time.Corners.Select(corner => MathF.Abs(corner.Gain)).DefaultIfEmpty(0).Max();
         var corners = time.Corners.Where(corner => view.Corners.ContainsKey(corner.Corner) && MathF.Abs(corner.Gain) > Math.Max(corner.Noise, Math.Max(0.02f, most / 4))).OrderByDescending(corner => MathF.Abs(corner.Gain)).Take(4).ToList();
-        if (corners.Count > 0) ui.Paragraph($"Mostly here: {string.Join(", ", corners.Select(corner => $"{view.Corners[corner.Corner]} {Seconds(corner.Gain)} {(corner.Gain > 0 ? "faster" : "slower")}"))}.");
+        if (corners.Count > 0) ui.Paragraph($"Mostly here: {string.Join(", ", corners.Select(corner => $"{view.Corners[corner.Corner]} ({Seconds(corner.Gain)} {(corner.Gain > 0 ? "faster" : "slower")})"))}.");
         if (Math.Max(result.Race.Mistakes, result.Other.Mistakes) >= 0.01f) ui.Paragraph($"Mistakes cost {result.Race.Mistakes:0.00} s a lap with it, and {result.Other.Mistakes:0.00} s with the other one.");
         DrawSaid(ui, view, view.Entry(result.Setup.Print));
         ui.Paragraph($"From {Count(time.Laps, "lap")} on {Count(time.Sessions, "evening")}, changed over {Count(time.Switches, "time")}.", UiTheme.Soft);

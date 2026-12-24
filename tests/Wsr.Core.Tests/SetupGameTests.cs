@@ -1,4 +1,5 @@
 using System.Text;
+using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Games.Lmu;
@@ -51,6 +52,37 @@ public sealed class SetupGameTests
         game.Save("Another Track/copy.svm", saved, day: 4);
         Assert.Equal("copy", game.NameOf(saved));                            // twice the same: the one he saved last
         Assert.Equal("", game.NameOf(Lmu(changes: [.. saved.Values.Keys.Select(path => (path, "another value", 77))])));
+    }
+
+    /// <summary>With the first setup the car is slow in the fourth bend. The track, its corners and how they were driven come from the real modules.</summary>
+    [Fact]
+    public void A_setup_that_helps_in_one_corner_is_found_there()
+    {
+        // With a small tank the car comes in after some laps, and leaves with the other setup.
+        var script = TrackEvening.Alone(DemoScript.Gt3 with { Tank = 16 }) with { Noise = 0.002f, RaceSeconds = 4000 };
+        var (without, bend) = (new RaceSimulator(script), new Plant(PlantKind.SlowPlace, 0, 0, 0, Place: 0.32f, Length: 0.04f, Strength: 0.1f));
+        without.RunUntil(4000, 0.25, new Frame(), _ => { });
+        double[] leaves = [0, .. without.PitVisits(0).Select(stop => stop.Out)];
+        var slow = leaves.Zip(leaves.Skip(1)).Where((_, stint) => stint % 2 == 0).Select(stint => bend with { From = (float)stint.First, Until = (float)stint.Second });
+        var evening = new TrackEvening(script with { Plants = [.. slow] });
+        var (lab, setups) = (new SetupLab(new MemoryKnowledge(), new StageCars(), RunAtOnce.Instance), new[] { Gt3("first"), Gt3("second", 2, ("Chassis/Rear/ArbBlades", "5")) });
+        evening.Info = evening.Info with { Sessions = [evening.Info.Sessions[0] with { Kind = SessionKind.Testing }], Setup = setups[0] };
+        // While the car stands he sits in the garage.
+        evening.Edit = frame => frame.Player.Driving &= frame.PlayerCar.Spot != TrackSpot.PitStall;
+        while (evening.Truth.Time < 4000 && (evening.Truth.Stops(0) < 6 || evening.Race.Frame.Player.Driving)) evening.Run(evening.Truth.Time + 1, _ =>
+        {
+            var setup = setups[evening.Truth.Stops(0) % 2];
+            if (evening.Info.Setup != setup) evening.Info = evening.Info with { Setup = setup, Version = evening.Info.Version + 1 };
+            lab.Follow(evening.Race);
+        });
+
+        var (view, truth) = (lab.View, without.PerLap(0, bend).Seconds);
+        var time = Assert.Single(view.Results).Time;
+        Assert.True(time.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter, time.ToString());
+        Assert.InRange(truth, time.Low, time.High);
+        Assert.Equal(evening.Race.Track.Corners.Count, time.Corners.Count);
+        Assert.All(time.Corners, corner => Assert.Equal(corner.Corner == 4 ? truth : 0, corner.Gain, 0.05f));
+        Assert.Contains("Mostly here: Turn 4 (0.", new SetupWindow(lab).Click("Results").Click("second", right: -42).Sentences, StringComparison.Ordinal);     // the arrow before the name
     }
 
     /// <summary>There and back three times; the second setup is 0.6 s faster.</summary>

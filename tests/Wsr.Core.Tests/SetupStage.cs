@@ -87,9 +87,9 @@ internal static class SetupStage
     public static double Bell(Random random) => Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
 
     /// <summary>Runs in the given order, "ABBA ABA" = two evenings. B is the second setup. Every run has an out lap and a lap on cold tyres before the laps that count.</summary>
-    public static List<Side> Drive(Random random, string order, Truth truth, int laps = 3)
+    public static List<RunSide> Drive(Random random, string order, Truth truth, int laps = 3)
     {
-        var sides = new List<Side>();
+        var sides = new List<RunSide>();
         var evening = new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
         foreach (var runs in order.Split(' '))
         {
@@ -106,7 +106,7 @@ internal static class SetupStage
                     var marks = lap == 1 ? LapMarks.Out : lap == 2 ? LapMarks.FreshTyres : spins ? LapMarks.OffTrack : LapMarks.None;
                     driven.Add(new LapRecord(number, (float)(time + (spins ? truth.SpinCost : 0)), marks, number * 90, 'D', 1, (short)lap, (short)lap, 3, fuel, float.NaN, 30, 0));
                 }
-                sides.Add(new Side(new TestRun(other ? "b#1" : "a#1", evening.AddMinutes(12 * i), "2026.12.16.02", [], driven, [], []) { Session = evening.ToUnixTimeSeconds() }, other));
+                sides.Add(new RunSide(new TestRun(other ? "b#1" : "a#1", evening.AddMinutes(12 * i), "2026.12.16.02", [], driven, [], []) { Session = evening.ToUnixTimeSeconds() }, other));
             }
             evening = evening.AddDays(1);
         }
@@ -114,7 +114,7 @@ internal static class SetupStage
     }
 
     /// <summary>The same evenings as somebody sees them who looks after every single lap.</summary>
-    public static IEnumerable<List<Side>> LookAfterEveryLap(List<Side> sides)
+    public static IEnumerable<List<RunSide>> LookAfterEveryLap(List<RunSide> sides)
     {
         for (var i = 0; i < sides.Count; i++)
             for (var laps = 3; laps <= sides[i].Run.Laps.Count; laps++) yield return [.. sides.Take(i), sides[i] with { Run = sides[i].Run with { Laps = [.. sides[i].Run.Laps.Take(laps)] } }];

@@ -6,7 +6,7 @@ namespace Wsr.Core.Setup;
 /// <summary>A run and which side of a comparison it stands on.</summary>
 /// <param name="Other">Driven with the second setup, false = with the first.</param>
 /// <param name="Rest">What else was different from the first setup, as text. Only runs with the same rest stand against each other.</param>
-internal readonly record struct Side(TestRun Run, bool Other, string Rest = "");
+internal readonly record struct RunSide(TestRun Run, bool Other, string Rest = "");
 
 /// <summary>What is normal for a measure, in percent of the lap, degrees, seconds or metres. "Spread" = how far off the expectation may be.</summary>
 /// <param name="Noise">From lap to lap.</param>
@@ -44,7 +44,7 @@ internal static class Judge
     /// <param name="expected">How large the difference can be, in the unit of the scale: standard deviation.</param>
     /// <param name="noise">The driver's own spread from lap to lap, NaN when unknown. Percent of the lap for lap times.</param>
     /// <param name="season">Of the game as it is now, see <see cref="SeasonOf"/>.</param>
-    public static Evidence Compare(IReadOnlyList<Side> sides, Measure about, double expected, double noise = double.NaN, FeelingPhase phase = FeelingPhase.Everywhere, int season = 0)
+    public static Evidence Compare(IReadOnlyList<RunSide> sides, Measure about, double expected, double noise = double.NaN, FeelingPhase phase = FeelingPhase.Everywhere, int season = 0)
     {
         var usual = MiddleOf(sides.SelectMany(side => Counted(side.Run)).Select(lap => (double)lap.Time));
         var rows = InOneWeather(RowsOf(sides, about, phase, usual), sides);
@@ -151,12 +151,12 @@ internal static class Judge
     /// <param name="order">True = with the second setup, false = with the first, null = with another one that is not asked about.</param>
     public static double Foresee(IReadOnlyList<bool?> order, int lapsEach, double noise)
     {
-        var sides = new List<Side>();
+        var sides = new List<RunSide>();
         for (var i = 0; i < order.Count; i++)
         {
             if (order[i] is not { } other) continue;
             var laps = Enumerable.Range(3, lapsEach).Select(lap => new LapRecord((i * (lapsEach + 2)) + lap, 100, LapMarks.None, 0, TyreMark.Unknown, 1, (short)lap, (short)lap, float.NaN, float.NaN, float.NaN, float.NaN, 0));
-            sides.Add(new Side(new TestRun("", default, "", [], [.. laps], [], []), other));
+            sides.Add(new RunSide(new TestRun("", default, "", [], [.. laps], [], []), other));
         }
         var scale = Scale.Of(Measure.LapTime);
         return Build(RowsOf(sides, Measure.LapTime, FeelingPhase.Everywhere, 100), sides, scale, scale.Noise, season: 0).Model.Sharpness(noise, scale.RunNoise);
@@ -164,7 +164,7 @@ internal static class Judge
 
     // ---- which laps, and what they say ----
 
-    private static List<Row> RowsOf(IReadOnlyList<Side> sides, Measure about, FeelingPhase phase, double usual)
+    private static List<Row> RowsOf(IReadOnlyList<RunSide> sides, Measure about, FeelingPhase phase, double usual)
     {
         // Balance is compared with what is usual in the corner, so that a corner that could not be measured on one lap does not shift the lap.
         var balances = about != Measure.Balance ? [] : sides.SelectMany(side => side.Run.Passes).GroupBy(pass => pass.Corner)
@@ -199,18 +199,18 @@ internal static class Judge
     };
 
     /// <summary>Only laps on a track as wet as in most of them: a setup for the rain is another question.</summary>
-    private static List<Row> InOneWeather(List<Row> rows, IReadOnlyList<Side> sides) =>
+    private static List<Row> InOneWeather(List<Row> rows, IReadOnlyList<RunSide> sides) =>
         rows.GroupBy(row => row.Lap.Wetness switch { < 3 => 0, < 5 => 1, _ => 2 }).OrderByDescending(group => Math.Min(group.Count(row => sides[row.Side].Other), group.Count(row => !sides[row.Side].Other)))
             .ThenByDescending(group => group.Count()).FirstOrDefault()?.ToList() ?? [];
 
-    private static Doubt WhyUnfair(IEnumerable<Row> block, IReadOnlyList<Side> sides)
+    private static Doubt WhyUnfair(IEnumerable<Row> block, IReadOnlyList<RunSide> sides)
     {
         var (one, two) = (block.Where(row => !sides[row.Side].Other).ToList(), block.Where(row => sides[row.Side].Other).ToList());
         if (Math.Abs(MeanOf(one, FuelOf) - MeanOf(two, FuelOf)) > FuelApart) return Doubt.OtherFuel;
         return Math.Abs(MeanOf(one, row => row.Lap.TrackTemp) - MeanOf(two, row => row.Lap.TrackTemp)) > DegreesApart ? Doubt.OtherWeather : Doubt.None;
     }
 
-    private static int Swaps(IEnumerable<Row> block, IReadOnlyList<Side> sides)
+    private static int Swaps(IEnumerable<Row> block, IReadOnlyList<RunSide> sides)
     {
         var order = block.Select(row => sides[row.Side]).Distinct().OrderBy(side => side.Run.At).ToList();
         return order.Zip(order.Skip(1)).Count(pair => pair.First.Other != pair.Second.Other);
@@ -231,7 +231,7 @@ internal static class Judge
     // ---- the causes ----
 
     /// <returns>With the model: for every cause how much more of it was in the laps with the second setup, only for the driver's own learning.</returns>
-    private static (LapModel Model, double[] Learned) Build(List<Row> rows, IReadOnlyList<Side> sides, Scale scale, double expected, int season)
+    private static (LapModel Model, double[] Learned) Build(List<Row> rows, IReadOnlyList<RunSide> sides, Scale scale, double expected, int season)
     {
         var (blocks, sessions) = (rows.Max(row => row.Block) + 1, rows.Select(row => sides[row.Side].Run.Session).Distinct().ToList());
         // Learning and warming up are partly a habit of the driver, the same every evening (the first of these causes), partly different each time.
@@ -278,7 +278,7 @@ internal static class Judge
     /// Where on the lap the difference is: every corner with half of the straights around it. Among twelve corners one always
     /// looks large, so all are pulled towards zero, the more the less they really differ from each other.
     /// </summary>
-    private static List<CornerGain> Corners(List<Row> rows, IReadOnlyList<Side> sides, Scale scale, double usual, int season)
+    private static List<CornerGain> Corners(List<Row> rows, IReadOnlyList<RunSide> sides, Scale scale, double usual, int season)
     {
         var times = new Dictionary<(int Side, int Lap, int Corner), float>();
         foreach (var side in rows.Select(row => row.Side).Distinct())

@@ -254,6 +254,27 @@ public sealed class SetupLabTests
         Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs);
     }
 
+    /// <summary>After more laps the app may know another corner in between, and then all the others behind it have new numbers.</summary>
+    [Fact]
+    public void When_the_corners_are_counted_anew_the_older_runs_follow()
+    {
+        var knowledge = new MemoryKnowledge();
+        var book = new RunBook(knowledge, Sim.IRacing, "stage", "demogt3");
+        Assert.False(book.Know([At(1, 0.1f, 1), At(2, 0.5f), At(3, 0.99f)]));
+        book.Take(new TestRun("", default, "", [], [], [.. Enumerable.Range(1, 3).Select(corner => new CornerPass { Corner = corner, Time = corner })], [.. Enumerable.Range(0, 4).Select(corner => new FeelingNote(default, corner, FeelingPhase.Entry, Feeling.Understeer, 2, 1, ""))]));
+        book.Save();
+
+        book = new RunBook(knowledge, Sim.IRacing, "stage", "demogt3");
+        Assert.False(book.Know([At(1, 0.102f, 1), At(2, 0.495f), At(3, 0.001f)]));      // the slowest point is not in the same place every evening
+        Assert.True(book.Know([At(1, 0.1f, 1), At(2, 0.3f, 2), At(3, 0.33f, 2), At(4, 0.5f)]));
+        var run = Assert.Single(book.Runs);
+        Assert.Equal([(1, 1f), (4, 2f)], run.Passes.Select(pass => (pass.Corner, pass.Time)));
+        Assert.Equal([0, 1, 4, 0], run.Feelings.Select(note => note.Corner));
+        Assert.Equal(["Turn 1", "Turn 2, part 1", "Turn 2, part 2", "Corner at 50%"], book.Corners.Values.Select(corner => corner.Name));
+
+        static Corner At(int number, float place, int official = 0) => new() { Number = number, Official = official, Apex = place };
+    }
+
     /// <summary>The store never reads files above a megabyte again.</summary>
     [Fact]
     public void Even_after_years_the_files_stay_small_and_the_newest_runs_are_whole()

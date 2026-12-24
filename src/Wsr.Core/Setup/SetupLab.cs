@@ -31,8 +31,6 @@ public sealed class SetupLab : ITestBench
     private double _droveAt = double.NegativeInfinity;
     private string _car = "", _track = "";
     private SetupSheet? _setup;
-    private IReadOnlyList<Corner>? _corners;
-    private IReadOnlyDictionary<int, string> _names = new Dictionary<int, string>();
 
     // ---- worker ----
     private readonly SetupShelf _shelf;
@@ -140,7 +138,7 @@ public sealed class SetupLab : ITestBench
         (_epoch, _car, _track, _setup) = (race.Epoch, info.PlayerCar.Path, info.Track.Key, null);
         var track = info.Track.Layout.Length > 0 ? $"{info.Track.Name}, {info.Track.Layout}" : info.Track.Name;
         var place = new LabPlace(info.Sim, info.PlayerCar.Path, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : info.PlayerCar.Path, info.Track.Key, track.Length > 0 ? track : info.Track.Key);
-        var (build, isFixed, lap) = (info.GameBuild, info.Rules.FixedSetup, info.Driver(race.Me)?.ReferenceLap ?? float.NaN);
+        var (build, isFixed, lap, corners) = (info.GameBuild, info.Rules.FixedSetup, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners);
         Do(() =>
         {
             CloseRun();
@@ -152,7 +150,15 @@ public sealed class SetupLab : ITestBench
             _places = null;
             Remember(place);
             Open(place);
+            Know(corners);
         });
+    }
+
+    private void Know(IReadOnlyList<Corner> corners)
+    {
+        if (_place != _game || _book is not { } book || !book.Know(corners)) return;
+        // The corners have other numbers now: also in the run that goes on. A test of one of them is over.
+        (_run, _trial) = (book.Runs.FirstOrDefault(run => run.At == _run?.At), null);
     }
 
     private void TakeSetup(RaceInfo info)
@@ -178,22 +184,14 @@ public sealed class SetupLab : ITestBench
     {
         var passes = race.Driving.LastPasses;
         var controls = (float[])race.Frame.Player.Controls.Clone();
-        if (!ReferenceEquals(race.Track.Corners, _corners))
-        {
-            _corners = race.Track.Corners;
-            _names = _corners.ToDictionary(corner => corner.Number, corner => NameOf(corner, race.Track.PlaceAt(corner.Apex)));
-        }
-        var (names, drives) = (_names, race.Frame.Player.Driving);
+        var (corners, drives) = (race.Track.Corners, race.Frame.Player.Driving);
         Do(() =>
         {
-            if (_book is not null) _book.CornerNames = names;
+            Know(corners);
             PassesDone(passes, controls);
             if (!drives) SaveRun();
         });
     }
-
-    /// <summary>Our own count of the corners is not the official one: without a number or a name only the place on the lap is certain.</summary>
-    private static string NameOf(Corner corner, Place place) => place.Name is { Length: > 0 } name ? name : place.Turn > 0 ? $"Turn {place.Turn}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
 
     private void TakeClick(in RaceEvent happened)
     {
@@ -474,7 +472,7 @@ public sealed class SetupLab : ITestBench
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = test,
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
-            Reference = reference, Results = results, Corners = book.CornerNames, Scores = _feelings.Scores, GarageNews = _news,
+            Reference = reference, Results = results, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [],
             Feelings = isAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
         };

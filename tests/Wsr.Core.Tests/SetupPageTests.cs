@@ -200,7 +200,11 @@ public sealed class SetupPageTests
 
     private static void KnowCorners(SetupEvening evening)
     {
-        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[] { new Corner { Number = 1, Name = "Turn 1", Apex = 0.2f }, new Corner { Number = 2, Name = "The Loop", Apex = 0.6f }, new Corner { Number = 3, Apex = 0.87f } });
+        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[]
+        {
+            new Corner { Number = 1, Official = 1, BrakingStart = 0.17f, Entry = 0.18f, Apex = 0.2f, Exit = 0.23f }, new Corner { Number = 2, Official = 2, Name = "The Loop", HasOwnName = true, BrakingStart = 0.57f, Entry = 0.58f, Apex = 0.6f, Exit = 0.64f },
+            new Corner { Number = 3, BrakingStart = 0.84f, Entry = 0.85f, Apex = 0.87f, Exit = 0.9f },
+        });
         Analysed(evening, new CornerPass { Corner = 1, Time = 5 });
     }
 

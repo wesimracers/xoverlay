@@ -10,7 +10,7 @@ public sealed class SetupEvidenceTests
 {
     private const double Expected = 0.3;
 
-    private static Evidence Judged(List<Side> sides) => Judge.Compare(sides, Measure.LapTime, Expected);
+    private static Evidence Judged(List<RunSide> sides) => Judge.Compare(sides, Measure.LapTime, Expected);
 
     /// <summary>Share of the evenings in which something is true.</summary>
     private static double Share(int evenings, Func<Random, bool> isTrue) => Enumerable.Range(0, evenings).AsParallel().WithDegreeOfParallelism(4).Count(seed => isTrue(new Random((seed * 7919) + 13))) / (double)evenings;
@@ -43,7 +43,7 @@ public sealed class SetupEvidenceTests
         Assert.True(Mean(sides, true) < Mean(Drive(new Random(5), "AB", new Truth(Noise: 0.15, Learning: 0.08, WarmUp: 0)), false) - 0.3);
         Assert.InRange(Judged(sides).Gain, -0.2, 0.2);
 
-        static double Mean(List<Side> sides, bool other) => sides.Where(side => side.Other == other).SelectMany(side => Judge.Counted(side.Run)).Average(lap => lap.Time);
+        static double Mean(List<RunSide> sides, bool other) => sides.Where(side => side.Other == other).SelectMany(side => Judge.Counted(side.Run)).Average(lap => lap.Time);
     }
 
     // ---- with a real one ----
@@ -106,7 +106,7 @@ public sealed class SetupEvidenceTests
 
     // ---- fair or not ----
 
-    private static List<Side> Changed(List<Side> sides, bool other, Func<LapRecord, LapRecord> change) => [.. sides.Select(side => side.Other == other ? side with { Run = side.Run with { Laps = [.. side.Run.Laps.Select(change)] } } : side)];
+    private static List<RunSide> Changed(List<RunSide> sides, bool other, Func<LapRecord, LapRecord> change) => [.. sides.Select(side => side.Other == other ? side with { Run = side.Run with { Laps = [.. side.Run.Laps.Select(change)] } } : side)];
 
     [Fact]
     public void Another_amount_of_fuel_is_no_fair_comparison_and_the_corrected_value_stays_an_estimate()
