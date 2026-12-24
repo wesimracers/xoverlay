@@ -1,0 +1,776 @@
+# Answers as an AI gives them, on a full race picture. language | question | what must be true | sentence. A test puts in right and wrong numbers.
+en |  |  | Fuel for {fuel.left_laps}.
+en |  |  | Car ahead, {ahead.gap_s}.
+en |  |  | Car behind, {behind.gap_s}.
+en |  |  | The leader has {leader.gap_s}.
+en |  |  | {session.to_go_laps} to go.
+en |  |  | Last lap, {me.last_lap_time}.
+en |  |  | Your best is {me.best_lap_time}.
+en |  |  | Front left at {tyres.lf_tread_pct}.
+en |  |  | You're {me.place}.
+en |  |  | {fuel.left_l} left.
+en | Where are we? |  | You're {me.place} in class, {me.place_all} overall. Once everyone has stopped you're effectively {me.net_place}.
+en | Where are we? |  | {me.place}, and you've gained {me.gained} since the start.
+en | Who's behind me and is he quicker? | behind.faster=me | Ruiz in car {behind.car}, {behind.gap_s} back. You're the quicker one by {behind.faster_by_s_per_lap}.
+en | Who's behind me and is he quicker? | behind.faster=him | That's Ruiz, {behind.gap_s} behind you, and he's {behind.faster_by_s_per_lap} faster.
+en | Gap behind? | behind.gap_trend=growing | {behind.gap_s}, and it's growing.
+en | Gap behind? | behind.gap_trend=closing | {behind.gap_s}, and he's closing in at {behind.gap_change_s_per_lap}.
+en | How far is the next car in my class? |  | {ahead.gap_s} up the road, that's Moreau.
+en | Gap ahead? | ahead.gap_trend=closing | {ahead.gap_s} to Moreau, and you're reeling him in.
+en | Can I still catch the car ahead? | ahead.gap_trend=closing | You're taking {ahead.gap_change_s_per_lap} out of him, with {session.to_go_laps} left. The gap is {ahead.gap_s}.
+en | Is the car right behind me for position? |  | No, that's an LMP2, lapped traffic, {road_behind.gap_s} back.
+en | How many laps in the tank? |  | You've got fuel for {fuel.left_laps}.
+en | How's fuel? |  | {fuel.left_laps} of fuel on board, that's {fuel.left_l}.
+en | How's fuel? |  | We're {fuel.short_laps} short on fuel, so there's another stop to come: {stop.stops_left} left.
+en | How much do I add? |  | Add {fuel.add_l} at the next stop.
+en | Do I make it on fuel? |  | No. You have {fuel.left_laps} in the tank and {session.to_go_laps} to go.
+en | Fuel use? |  | You're burning {fuel.use_l_per_lap}.
+en | How big is the tank? |  | The tank holds {fuel.tank_l}.
+en | How many laps left? |  | {session.to_go_laps} to the flag, about {session.left_min}.
+en | How many laps left? |  | We're on {session.lap} of a race of {session.total_laps}.
+en | Box now or later? | stop.call=stay_out | Later. Stay out, the plan is {stop.on_lap}.
+en | Box now or later? | stop.call=stay_out | Stay out for now. The window runs from {stop.from_lap} to {stop.to_lap}.
+en | Box now or later? | stop.call=box | Box this lap, box.
+en | Where do I come out if I box now? |  | You'd come out {stop.now_place}, {stop.now_ahead_gap_s} behind the next car and {stop.now_behind_gap_s} ahead of the one after.
+en | What does a stop cost? |  | A stop costs us {stop.loss_s}.
+en | How many stops left? |  | {stop.stops_left} to go.
+en | How are the tyres? |  | {tyres.used_laps} old. The front left is at {tyres.lf_tread_pct}, the rear right at {tyres.rr_tread_pct}.
+en | How are the tyres? |  | Front right has {tyres.rf_tread_pct} left.
+en | How long do these last? |  | I'd say another {tyres.good_for_laps}.
+en | How long do these last? |  | My estimate is {tyres.good_for_laps} more on this set.
+en | Is it getting drier? | weather.trend=drying | Yes, the track is drying out.
+en | Is it getting drier? | weather.trend=steady | No real change, it's staying the same.
+en | Is it raining? | weather.rain=no | No, it's not raining.
+en | How's the track? | weather.track=dry | The track is dry, {weather.track_c}, with the air at {weather.air_c}.
+en | How many incident points do I have left? |  | You have {limits.left_points} left before the penalty.
+en | How many incident points do I have left? |  | You're on {limits.points}, the limit is {limits.limit_points}.
+en | What was my last lap? |  | {me.last_lap_time}. Your best is still {me.best_lap_time}.
+en | What was my last lap? |  | Last lap was a {me.last_lap_time}, and you're averaging {me.pace_lap_time}.
+en | How fast is the car ahead? |  | Moreau did a {ahead.last_lap_time} last lap, you did a {me.last_lap_time}.
+en | How fast is the car ahead? | ahead.faster=me | You're {ahead.faster_by_s_per_lap} quicker than Moreau.
+en | How fast is the car ahead? | ahead.faster=him | He's faster than you by {ahead.faster_by_s_per_lap}.
+en | How long is he out? |  | The car ahead is {ahead.stint_laps} into his stint.
+en | Has the car behind stopped? |  | Car {behind.car} has made {behind.stops}.
+en | How far is the leader? |  | The leader is {leader.gap_s} ahead of you.
+en | How far is the leader? |  | You're {leader.gap_s} off the lead.
+en |  | ahead.gap_trend=closing | You're closing on the car ahead, {ahead.gap_s} now.
+en |  | behind.gap_trend=closing | Car behind is catching, {behind.gap_s}. Keep your exits clean.
+en |  | behind.gap_trend=growing | You're stretching the gap behind, {behind.gap_s} now.
+en |  | ahead.gap_trend=growing | Moreau is getting away, {ahead.gap_s} now.
+en |  |  | Fuel for {fuel.left_laps}. Box on {stop.on_lap}, I think.
+en |  |  | Traffic ahead: GT3, {road_ahead.gap_s}.
+en |  |  | {me.place}. Next car is Moreau, {ahead.gap_s}.
+en |  |  | Good lap, {me.last_lap_time}.
+en |  | ahead.gap_trend=steady | Gap ahead is holding at {ahead.gap_s}.
+en |  |  | {stop.stops_left} to go, plan is {stop.on_lap}.
+en |  |  | You're {ahead.gap_s} behind Moreau and {behind.gap_s} ahead of Ruiz.
+en |  | behind.gap_trend=growing behind.faster=me | Ruiz is dropping back by {behind.gap_change_s_per_lap}, he's {behind.gap_s} behind.
+en |  |  | Tyres are {tyres.used_laps} old, still {tyres.good_for_laps} in them by my numbers.
+en |  |  | We need {fuel.add_l} at the stop to get to the end.
+en |  |  | {session.left_min} on the clock, {session.to_go_laps} to go.
+en |  | ahead.gap_trend=closing | Moreau's lead is down to {ahead.gap_s}.
+en |  |  | You lost {corner.lost_s} in turn five.
+en |  |  | You're losing {corner.lost_s} {corner.where}.
+en | What's my situation? | ahead.gap_trend=closing | Copy. You're running {me.place} in class. Gap to Moreau is {ahead.gap_s} and you're gaining {ahead.gap_change_s_per_lap}.
+en | How's the fight ahead? | ahead.gap_trend=closing | He's {ahead.gap_s} up the road and you're taking {ahead.gap_change_s_per_lap} a lap out of him.
+en | Talk to me about the guy behind | behind.gap_trend=closing | Ruiz is on a charge, {behind.gap_s} back and closing by {behind.gap_change_s_per_lap}.
+en | Talk to me about the guy behind | behind.gap_trend=growing | No threat for now. Ruiz is {behind.gap_s} behind and falling back.
+en | Fuel check |  | Fuel's good for {fuel.left_laps}, and we'll need {fuel.add_l} at the stop.
+en | Fuel check |  | {fuel.left_l} left in the tank. At {fuel.use_l_per_lap} that's {fuel.left_laps}.
+en | Can we make it to the end without stopping? |  | Negative. There's {fuel.left_laps} in the tank with {session.to_go_laps} still to run.
+en | Can we make it to the end without stopping? |  | Not on this tank, we're missing {fuel.short_laps}.
+en | What is the plan? |  | Plan is to box on {stop.on_lap}. The window opens on {stop.from_lap} and closes on {stop.to_lap}.
+en | What's the plan? |  | {stop.stops_left} remaining, the next one on {stop.on_lap}.
+en | Should I come in now? | stop.call=stay_out | Not yet, stay out. Coming in now would drop you to {stop.now_place}.
+en | Should I come in now? | stop.call=box | Yes, box now. You rejoin in {stop.now_place}.
+en | What happens if I pit this lap? |  | You'd rejoin {stop.now_ahead_gap_s} behind car 19 with car 77 {stop.now_behind_gap_s} behind you.
+en | What happens if I pit this lap? |  | You lose about {stop.loss_s} and come back out {stop.now_place}.
+en | Tyre status? |  | {tyres.used_laps} on this set. Lowest tread is {tyres.lf_tread_pct} on the front left.
+en | Tyre status? |  | Fronts are at {tyres.lf_tread_pct} and {tyres.rf_tread_pct}, left and right.
+en | How long can I run these tyres? |  | They should last another {tyres.good_for_laps}, so we're fine until the stop.
+en | Weather update | weather.rain=no weather.track=dry | Dry track, no rain. Track temperature {weather.track_c}, air {weather.air_c}.
+en | Weather update | weather.trend=drying | The track keeps drying, temperature is {weather.track_c}.
+en | How many incidents have I got? |  | {limits.points} so far, so {limits.left_points} before you get a penalty.
+en | How many incidents have I got? |  | {limits.points} out of {limits.limit_points}.
+en | Was that lap any good? |  | That was a {me.last_lap_time}. Your best today is a {me.best_lap_time}.
+en | What pace am I running? |  | You're lapping in the {me.pace_lap_time} range.
+en | What pace is Moreau running? | ahead.faster=him | Moreau's last lap was a {ahead.last_lap_time}. He's got {ahead.faster_by_s_per_lap} on you.
+en | What pace is Moreau running? | ahead.faster=me | Moreau's last lap was a {ahead.last_lap_time}, and you're {ahead.faster_by_s_per_lap} quicker on average.
+en | How far back is the leader? |  | The leader is Weber, {leader.gap_s} up the road.
+en | Who's this LMP2 behind? |  | That's traffic, a faster class. He's {road_behind.gap_s} off your bumper.
+en | How long is this race still? |  | Another {session.left_min}, or {session.to_go_laps}.
+en | Where am I losing time? |  | Mostly in turn five, {corner.lost_s} per lap.
+en | Where am I losing time? |  | Turn five costs you {corner.lost_s}.
+en | What position am I in overall? |  | {me.place_all} overall, {me.place} in class.
+en | Did I gain any positions? |  | Yes, you're up {me.gained} since the start.
+en | What lap is it? |  | Lap {session.lap}, with {session.to_go_laps} remaining.
+en |  | ahead.gap_trend=closing behind.gap_trend=growing | You're pulling away from Ruiz, {behind.gap_s} now, and catching Moreau, {ahead.gap_s}.
+en |  | ahead.gap_trend=growing behind.gap_trend=closing | Moreau is pulling away and Ruiz is catching you. {behind.gap_s} behind.
+en |  |  | Heads up, GT3 traffic in {road_ahead.gap_s}.
+en |  |  | Reminder: {limits.left_points} until the next penalty, keep it on track.
+en | Status? | ahead.gap_trend=closing behind.gap_trend=growing | {me.place}. Moreau's {ahead.gap_s} ahead and coming back to you, Ruiz is {behind.gap_s} behind and dropping off.
+en | How much do I have on Ruiz? | behind.gap_trend=growing | You have {behind.gap_s} on him, and you're opening it up.
+en | How much do I have on Ruiz? | behind.gap_trend=closing | {behind.gap_s}. He's been taking {behind.gap_change_s_per_lap} a lap out of that.
+en | Is Moreau beatable? | ahead.gap_trend=closing ahead.faster=me | I think so. You're lapping {ahead.faster_by_s_per_lap} faster and the gap is only {ahead.gap_s}.
+en | Is Moreau beatable? | ahead.gap_trend=growing ahead.faster=him | Tough one. He's pulling {ahead.gap_change_s_per_lap} on you, and he's already {ahead.gap_s} up front.
+en | Fuel numbers please |  | {fuel.left_l} on board, burning {fuel.use_l_per_lap}, so {fuel.left_laps} from here.
+en | Fuel numbers please |  | You can go {fuel.left_laps} before the tank is dry.
+en | How short are we? |  | We come up {fuel.short_laps} short at this rate.
+en | When do we stop? |  | I have you down for {stop.on_lap}, anywhere between {stop.from_lap} and {stop.to_lap} works.
+en | When do we stop? |  | We're looking at {stop.on_lap} for the stop.
+en | How many more times do we stop? |  | {stop.stops_left}, if nothing changes.
+en | If I come in this time around, where am I? |  | You'd slot in at {stop.now_place}, {stop.now_ahead_gap_s} off car 19.
+en | If I come in this time around, where am I? |  | {stop.now_place}, with car 77 only {stop.now_behind_gap_s} behind.
+en | Are my tyres shot? |  | Not yet. The rear left is still at {tyres.lr_tread_pct} and they've done {tyres.used_laps}.
+en | Are my tyres shot? |  | Should be good for {tyres.good_for_laps} yet.
+en | How hot is it out there? |  | {weather.air_c} in the air and {weather.track_c} on the asphalt.
+en | Am I close to a penalty? |  | You've used {limits.points} of your {limits.limit_points}.
+en | Am I close to a penalty? |  | {limits.left_points} to go, so stay inside the lines.
+en | Lap time? |  | {me.last_lap_time}, against a best of {me.best_lap_time}.
+en | Lap time? |  | {me.last_lap_time} last time around.
+en | What's Ruiz doing? | behind.faster=him | He ran a {behind.last_lap_time}, and on average he's {behind.faster_by_s_per_lap} quicker than you.
+en | Where's the leader? |  | Weber leads, he's {leader.gap_s} in front of you.
+en | What's that car coming up behind? |  | LMP2 coming through, {road_behind.gap_s} back.
+en | How long to go? |  | {session.to_go_laps}, roughly {session.left_min}.
+en | How long to go? |  | We've got {session.left_min} on the clock.
+en | Where can I find time? |  | {corner.where}, that's where you leave {corner.lost_s}.
+en |  | behind.gap_trend=closing | Watch your mirrors, Ruiz is {behind.gap_s} back and getting closer.
+en |  | ahead.gap_trend=closing | Keep going, the gap to Moreau is shrinking, {ahead.gap_s} now.
+en |  |  | You've lost {corner.lost_s} there.
+en | How are we looking? | ahead.gap_trend=closing | Looking good. {me.place} in class, Moreau is {ahead.gap_s} ahead and the gap is coming down every lap.
+en | How are we looking? | behind.gap_trend=closing ahead.gap_trend=steady | {me.place}. Nothing changing ahead, but Ruiz has cut it to {behind.gap_s}.
+en | What do I need to do to catch Moreau? | ahead.gap_trend=closing | Just keep this rhythm. You're {ahead.gap_s} back and gaining {ahead.gap_change_s_per_lap}, with {session.to_go_laps} to do it.
+en | What do I need to do to catch Moreau? | ahead.gap_trend=growing | Right now he's edging away, so tidy up the exits first. It's {ahead.gap_s}.
+en | Is Ruiz a threat? | behind.gap_trend=closing behind.faster=him | He could be. He's {behind.gap_s} behind and he has {behind.faster_by_s_per_lap} in hand on you.
+en | Is Ruiz a threat? | behind.gap_trend=growing behind.faster=me | No. You've got {behind.gap_s} on him and he's losing {behind.gap_change_s_per_lap}.
+en | Do we have enough fuel? |  | Not to the flag. We're good for {fuel.left_laps} and the race has {session.to_go_laps} left.
+en | Do we have enough fuel? |  | We don't, we need another {fuel.short_laps} worth of fuel.
+en | What are you putting in? |  | {fuel.add_l}, that gets us to the end.
+en | Consumption? |  | {fuel.use_l_per_lap} on average, {fuel.left_l} remaining.
+en | Are we pitting soon? |  | On {stop.on_lap}. That's the plan as it stands.
+en | Are we pitting soon? |  | The window is {stop.from_lap} to {stop.to_lap}, I'd go for {stop.on_lap}.
+en | How bad is a stop right now? |  | It costs {stop.loss_s} and puts you in {stop.now_place}.
+en | How bad is a stop right now? |  | You drop to {stop.now_place}, behind car 19 by {stop.now_ahead_gap_s}.
+en | What are my tyres like? |  | Worn but fine. {tyres.used_laps} on them, and the front right is down to {tyres.rf_tread_pct}.
+en | What are my tyres like? |  | {tyres.lf_tread_pct} front left, {tyres.rf_tread_pct} front right, {tyres.lr_tread_pct} rear left, {tyres.rr_tread_pct} rear right.
+en | Can I push? |  | You can, the tyres have {tyres.good_for_laps} left in them.
+en | Any rain about? | weather.rain=no weather.track=dry | None. The track is dry and it's {weather.air_c} out there.
+en | Is the track cooling down? |  | It's at {weather.track_c} now.
+en | How many X's? |  | {limits.points}. You can afford {limits.left_points} more.
+en | Give me a delta to my best |  | Your best is a {me.best_lap_time}, the last one was a {me.last_lap_time}.
+en | Give me my average |  | Your average is a {me.pace_lap_time}.
+en | How many stops has Moreau done? |  | Moreau has {ahead.stops} behind him.
+en | Where's Weber? |  | Out front, {leader.gap_s} clear of you.
+en | How much longer? |  | {session.left_min} left, call it {session.to_go_laps}.
+en | Which lap is this? |  | This is {session.lap} of {session.total_laps}.
+en | Where's the time going? |  | The biggest one is turn five. You give up {corner.lost_s} there every lap.
+en |  | ahead.gap_trend=closing | You're all over him. {ahead.gap_s} to Moreau.
+en |  | behind.gap_trend=closing | Ruiz has found some pace. {behind.gap_s} and closing.
+en |  | behind.gap_trend=steady | Ruiz is holding station, {behind.gap_s} behind you.
+en |  |  | Slower car in {road_ahead.gap_s}, a GT3.
+en |  |  | Good job. {me.last_lap_time}, right on your average of {me.pace_lap_time}.
+en |  |  | {limits.left_points} until a penalty. Be careful.
+en | Radio check, how's it going? | behind.gap_trend=steady | Loud and clear. You're {me.place}, {behind.gap_s} up on Ruiz and that's not moving much.
+en | What's the gap to the lead? |  | It's {leader.gap_s} to Weber at the front.
+en | How is my race? | ahead.gap_trend=growing behind.gap_trend=growing | Quiet race. Moreau is stretching his legs, {ahead.gap_s}, and Ruiz isn't a factor at {behind.gap_s}.
+en | Should I let him go? | behind.faster=him behind.gap_trend=closing | Ruiz has better pace, about {behind.faster_by_s_per_lap}. Don't fight him too hard, he's {behind.gap_s} off you.
+en | How long before I run dry? |  | {fuel.left_laps}, give or take.
+en | How much fuel do we take? |  | We'll add {fuel.add_l} next time in.
+en | Tell me about fuel |  | Tank's at {fuel.left_l}. You use {fuel.use_l_per_lap}, so we fall {fuel.short_laps} short.
+en | Are we on a one stop? |  | {stop.stops_left} from here, first one around {stop.on_lap}.
+en | What if I pit now? |  | You'd be {stop.now_place} with {stop.now_ahead_gap_s} to car 19 and {stop.now_behind_gap_s} back to car 77.
+en | How much life in the fronts? |  | Left front {tyres.lf_tread_pct}, right front {tyres.rf_tread_pct}. I'd plan for {tyres.good_for_laps} more.
+en | How old are these tyres? |  | They're {tyres.used_laps} old.
+en | What's the temperature? |  | Track is {weather.track_c}, air is {weather.air_c}.
+en | Did I get an incident for that? |  | You're at {limits.points} now, the penalty comes at {limits.limit_points}.
+en | Was I quicker than him? |  | You did {me.last_lap_time}, he did {ahead.last_lap_time}.
+en | What's my best? |  | {me.best_lap_time} is your best so far.
+en | Am I consistent? |  | Very. You're averaging {me.pace_lap_time}.
+en | How far into the race are we? |  | We're on {session.lap}, {session.to_go_laps} to run.
+en | When's the end? |  | About {session.left_min} from now.
+en |  | ahead.gap_trend=closing | He's in range now, {ahead.gap_s}. Pressure him.
+en |  | behind.gap_trend=closing | Defend the inside, Ruiz is only {behind.gap_s} behind and he's coming.
+en |  |  | GT3 up ahead, {road_ahead.gap_s}. Take him on the exit.
+en |  |  | You're losing {corner.lost_s} a lap in turn five, brake a bit later.
+en |  |  | {me.gained} gained since the green flag. Keep it up.
+en |  | stop.call=box | Box, box. In this lap.
+pt-BR |  |  | Combustível para {fuel.left_laps}.
+pt-BR |  |  | O da frente, {ahead.gap_s}.
+pt-BR |  |  | O de trás, {behind.gap_s}.
+pt-BR |  |  | O líder está a {leader.gap_s}.
+pt-BR |  |  | Faltam {session.to_go_laps}.
+pt-BR |  |  | Última volta, {me.last_lap_time}.
+pt-BR |  |  | A melhor, {me.best_lap_time}.
+pt-BR |  |  | Dianteiro esquerdo a {tyres.lf_tread_pct}.
+pt-BR |  |  | {me.place}.
+pt-BR |  |  | {fuel.left_l} no tanque.
+pt-BR | Onde a gente tá? |  | Você é {me.place} na classe e {me.place_all} no geral. Quando todos pararem, na prática é {me.net_place}.
+pt-BR | Onde a gente tá? |  | {me.place}, e você já ganhou {me.gained} desde a largada.
+pt-BR | Quem tá atrás de mim? | behind.faster=me | É o Ruiz, {behind.gap_s} atrás. Você está mais rápido, {behind.faster_by_s_per_lap}.
+pt-BR | Quem tá atrás de mim? | behind.faster=him | É o Ruiz, a {behind.gap_s}, e ele está {behind.faster_by_s_per_lap} mais rápido.
+pt-BR | Quanto tá pro de trás? | behind.gap_trend=growing | {behind.gap_s}, e aumentando.
+pt-BR | Quanto tá pro de trás? | behind.gap_trend=closing | {behind.gap_s}, e ele está tirando {behind.gap_change_s_per_lap}.
+pt-BR | Quanto tá pro da frente? |  | {ahead.gap_s} pro Moreau.
+pt-BR | Quanto tá pro da frente? | ahead.gap_trend=closing | {ahead.gap_s} pro Moreau, e você está encostando nele.
+pt-BR | Dá pra pegar ele? | ahead.gap_trend=closing | Você está tirando {ahead.gap_change_s_per_lap} dele, com {session.to_go_laps} pela frente. A diferença é de {ahead.gap_s}.
+pt-BR | O carro atrás é por posição? |  | Não, é um LMP2, retardatário, a {road_behind.gap_s}.
+pt-BR | Quantas voltas tem no tanque? |  | Você tem combustível para {fuel.left_laps}.
+pt-BR | Como tá o combustível? |  | Tem {fuel.left_l} no tanque, dá para {fuel.left_laps}.
+pt-BR | Como tá o combustível? |  | [Falta/Faltam] {fuel.short_laps} de combustível para chegar ao fim, então ainda não acabou: mais {stop.stops_left}.
+pt-BR | Quanto eu coloco? |  | Coloca {fuel.add_l} na próxima parada.
+pt-BR | Dá pra chegar com esse combustível? |  | Não. Você tem {fuel.left_laps} no tanque e [falta/faltam] {session.to_go_laps} de corrida.
+pt-BR | Quanto eu tô gastando? |  | Você está gastando {fuel.use_l_per_lap}.
+pt-BR | Quanto cabe no tanque? |  | Cabem {fuel.tank_l} no tanque.
+pt-BR | Quantas voltas faltam? |  | [Falta/Faltam] {session.to_go_laps}, uns {session.left_min}.
+pt-BR | Quantas voltas faltam? |  | Estamos na {session.lap}, a corrida tem {session.total_laps} no total.
+pt-BR | Paro agora ou depois? | stop.call=stay_out | Depois. Fica na pista, o plano é a {stop.on_lap}.
+pt-BR | Paro agora ou depois? | stop.call=stay_out | Fica na pista por enquanto. A janela vai da {stop.from_lap} até a {stop.to_lap}.
+pt-BR | Paro agora ou depois? | stop.call=box | Box nesta volta, box.
+pt-BR | Onde eu volto se parar agora? |  | Você volta em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo e {stop.now_behind_gap_s} na frente do seguinte.
+pt-BR | Quanto custa a parada? |  | A parada custa {stop.loss_s}.
+pt-BR | Quantas paradas faltam? |  | [Falta/Faltam] {stop.stops_left}.
+pt-BR | Como tão os pneus? |  | Já têm {tyres.used_laps}. O dianteiro esquerdo está com {tyres.lf_tread_pct} e o traseiro direito com {tyres.rr_tread_pct}.
+pt-BR | Como tão os pneus? |  | O dianteiro direito ainda tem {tyres.rf_tread_pct}.
+pt-BR | Quanto esses pneus aguentam? |  | Acho que mais {tyres.good_for_laps}.
+pt-BR | Quanto esses pneus aguentam? |  | Pela minha estimativa, esse jogo dura mais {tyres.good_for_laps}.
+pt-BR | Tá secando? | weather.trend=drying | Sim, a pista está secando.
+pt-BR | Tá chovendo? | weather.rain=no | Não, não está chovendo.
+pt-BR | Como tá a pista? | weather.track=dry | A pista está seca, com {weather.track_c}, e o ar com {weather.air_c}.
+pt-BR | Quantos incidentes ainda tenho? |  | Você ainda tem {limits.left_points} antes da punição.
+pt-BR | Quantos incidentes ainda tenho? |  | Você está com {limits.points} de incidente, o limite é {limits.limit_points}.
+pt-BR | Quanto foi a última? |  | {me.last_lap_time}. A sua melhor ainda é {me.best_lap_time}.
+pt-BR | Quanto foi a última? |  | A última foi {me.last_lap_time}, e o seu ritmo médio é {me.pace_lap_time}.
+pt-BR | Como tá o ritmo do da frente? |  | O Moreau fez {ahead.last_lap_time} na última, você fez {me.last_lap_time}.
+pt-BR | Como tá o ritmo do da frente? | ahead.faster=me | Você está {ahead.faster_by_s_per_lap} mais rápido que o Moreau.
+pt-BR | Como tá o ritmo do da frente? | ahead.faster=him | Ele está mais rápido que você, {ahead.faster_by_s_per_lap}.
+pt-BR | Há quanto tempo ele tá na pista? |  | O carro da frente já está com {ahead.stint_laps} de stint.
+pt-BR | O de trás já parou? |  | O carro {behind.car} já fez {behind.stops}.
+pt-BR | E o líder? |  | O líder está {leader.gap_s} na sua frente.
+pt-BR | E o líder? |  | Você está a {leader.gap_s} do líder.
+pt-BR |  | ahead.gap_trend=closing | Você está chegando no carro da frente, {ahead.gap_s} agora.
+pt-BR |  | behind.gap_trend=closing | O carro de trás está chegando, {behind.gap_s}. Capricha nas saídas de curva.
+pt-BR |  | behind.gap_trend=growing | Você está abrindo do carro de trás, {behind.gap_s} agora.
+pt-BR |  | ahead.gap_trend=growing | O Moreau está escapando, {ahead.gap_s} agora.
+pt-BR |  |  | Combustível para {fuel.left_laps}. Acho que o box é na {stop.on_lap}.
+pt-BR |  |  | Tráfego na frente: GT3, a {road_ahead.gap_s}.
+pt-BR |  |  | {me.place}. O próximo é o Moreau, a {ahead.gap_s}.
+pt-BR |  |  | Boa volta, {me.last_lap_time}.
+pt-BR |  | ahead.gap_trend=steady | A diferença pro da frente está estável em {ahead.gap_s}.
+pt-BR |  |  | Mais {stop.stops_left}, o plano é a {stop.on_lap}.
+pt-BR |  |  | Você está {ahead.gap_s} atrás do Moreau e {behind.gap_s} na frente do Ruiz.
+pt-BR |  | behind.gap_trend=growing behind.faster=me | O Ruiz está ficando para trás, {behind.gap_change_s_per_lap}, já está a {behind.gap_s}.
+pt-BR |  |  | Os pneus têm {tyres.used_laps}, e ainda aguentam umas {tyres.good_for_laps}, pelas minhas contas.
+pt-BR |  |  | A gente precisa colocar {fuel.add_l} na parada para chegar ao fim.
+pt-BR |  |  | {session.left_min} no relógio, [falta/faltam] {session.to_go_laps}.
+pt-BR |  | ahead.gap_trend=closing | A vantagem do Moreau caiu para {ahead.gap_s}.
+pt-BR |  |  | Você perdeu {corner.lost_s} na curva cinco.
+pt-BR |  |  | Você está perdendo {corner.lost_s} {corner.where}.
+pt-BR | Como é que tá a situação? | ahead.gap_trend=closing | Você tá em {me.place} na classe, com o Moreau {ahead.gap_s} à frente, e você vem tirando {ahead.gap_change_s_per_lap}.
+pt-BR | E a briga lá na frente? | ahead.gap_trend=closing | O Moreau está a {ahead.gap_s} e você está diminuindo, {ahead.gap_change_s_per_lap}.
+pt-BR | Fala do cara de trás | behind.gap_trend=closing | O Ruiz vem forte, está a {behind.gap_s} e tirando {behind.gap_change_s_per_lap} de você.
+pt-BR | Fala do cara de trás | behind.gap_trend=growing | Sem ameaça agora. O Ruiz está {behind.gap_s} atrás e perdendo contato.
+pt-BR | Confere o combustível |  | Combustível dá para mais {fuel.left_laps}, e na parada vamos colocar {fuel.add_l}.
+pt-BR | Confere o combustível |  | Restam {fuel.left_l} no tanque. Gastando {fuel.use_l_per_lap}, são {fuel.left_laps}.
+pt-BR | Dá pra ir até o fim sem parar? |  | Não dá. Tem {fuel.left_laps} no tanque e ainda são {session.to_go_laps} de corrida.
+pt-BR | Dá pra ir até o fim sem parar? |  | Com esse tanque não, [falta/faltam] {fuel.short_laps}.
+pt-BR | Qual é o plano? |  | O plano é parar na {stop.on_lap}. A janela abre na {stop.from_lap} e fecha na {stop.to_lap}.
+pt-BR | Qual é o plano? |  | Ainda [falta/faltam] {stop.stops_left}, a próxima é na {stop.on_lap}.
+pt-BR | Entro agora? | stop.call=stay_out | Ainda não, continua na pista. Entrando agora você cairia para {stop.now_place}.
+pt-BR | Entro agora? | stop.call=box | Sim, entra agora. Você volta em {stop.now_place}.
+pt-BR | E se eu parar nessa volta? |  | Você voltaria {stop.now_ahead_gap_s} atrás do carro 19, com o carro 77 {stop.now_behind_gap_s} atrás de você.
+pt-BR | E se eu parar nessa volta? |  | Você perde {stop.loss_s} e volta em {stop.now_place}.
+pt-BR | Situação dos pneus? |  | Esse jogo tem {tyres.used_laps}. O pior é o dianteiro esquerdo, com {tyres.lf_tread_pct} de borracha.
+pt-BR | Até onde vão esses pneus? |  | Eles devem aguentar mais {tyres.good_for_laps}, então dá até a parada.
+pt-BR | Como tá o tempo? | weather.rain=no weather.track=dry | Pista seca e sem chuva. Pista com {weather.track_c}, ar com {weather.air_c}.
+pt-BR | Como tá o tempo? | weather.trend=drying | A pista continua secando, a temperatura dela é de {weather.track_c}.
+pt-BR | Quantos incidentes eu tenho? |  | {limits.points} até agora, então restam {limits.left_points} até a punição.
+pt-BR | Quantos incidentes eu tenho? |  | {limits.points} de {limits.limit_points}.
+pt-BR | Essa volta foi boa? |  | Foi {me.last_lap_time}. A sua melhor é {me.best_lap_time}.
+pt-BR | Qual é o meu ritmo? |  | Você está virando na casa de {me.pace_lap_time}.
+pt-BR | Qual é o ritmo do Moreau? | ahead.faster=him | A última volta dele foi {ahead.last_lap_time}. Ele é {ahead.faster_by_s_per_lap} mais rápido que você.
+pt-BR | Qual é o ritmo do Moreau? | ahead.faster=me | A última volta do Moreau foi {ahead.last_lap_time}, e você está sendo {ahead.faster_by_s_per_lap} mais rápido na média.
+pt-BR | Quantas vezes o Ruiz parou? |  | O Ruiz já parou, foram {behind.stops}.
+pt-BR | O líder tá longe? |  | O líder é o Weber, {leader.gap_s} à frente.
+pt-BR | Quem é esse LMP2 atrás? |  | É tráfego, de uma classe mais rápida. Está a {road_behind.gap_s} de você.
+pt-BR | Quanto falta de corrida? |  | Mais {session.left_min}, ou {session.to_go_laps}.
+pt-BR | Onde eu perco tempo? |  | Principalmente na curva cinco, {corner.lost_s} por volta.
+pt-BR | Onde eu perco tempo? |  | A curva cinco te custa {corner.lost_s}.
+pt-BR | Em que posição eu tô no geral? |  | {me.place_all} no geral, {me.place} na classe.
+pt-BR | Ganhei posição? |  | Ganhou, você subiu {me.gained} desde a largada.
+pt-BR | Que volta é essa? |  | Volta {session.lap}, e [falta/faltam] {session.to_go_laps}.
+pt-BR |  | ahead.gap_trend=closing behind.gap_trend=growing | Você está abrindo do Ruiz, {behind.gap_s} agora, e chegando no Moreau, {ahead.gap_s}.
+pt-BR |  | ahead.gap_trend=growing behind.gap_trend=closing | O Moreau está abrindo e o Ruiz está chegando em você. {behind.gap_s} atrás.
+pt-BR |  |  | Atenção, tráfego de GT3 a {road_ahead.gap_s}.
+pt-BR |  |  | Lembrete: {limits.left_points} até a próxima punição, cuidado com os limites de pista.
+pt-BR | Resumo? | ahead.gap_trend=closing behind.gap_trend=growing | {me.place}. O Moreau tá {ahead.gap_s} na frente e você tá alcançando, o Ruiz tá {behind.gap_s} atrás e ficando.
+pt-BR | Quanto eu tenho pro Ruiz? | behind.gap_trend=growing | Você tem {behind.gap_s} de vantagem, e tá aumentando.
+pt-BR | Quanto eu tenho pro Ruiz? | behind.gap_trend=closing | {behind.gap_s}. Ele vem tirando {behind.gap_change_s_per_lap}.
+pt-BR | Dá pra passar o Moreau? | ahead.gap_trend=closing ahead.faster=me | Acho que dá. Você tá {ahead.faster_by_s_per_lap} mais rápido e a diferença é só de {ahead.gap_s}.
+pt-BR | Dá pra passar o Moreau? | ahead.gap_trend=growing ahead.faster=him | Difícil. Ele abre {ahead.gap_change_s_per_lap} de você, e já tem {ahead.gap_s} de frente.
+pt-BR | Números de combustível |  | {fuel.left_l} no tanque, consumo de {fuel.use_l_per_lap}, então são {fuel.left_laps} a partir daqui.
+pt-BR | Números de combustível |  | Dá pra rodar {fuel.left_laps} antes de secar o tanque.
+pt-BR | Quanto falta de combustível? |  | Nesse ritmo faltam {fuel.short_laps}.
+pt-BR | Quando a gente para? |  | Pensei na {stop.on_lap}, mas qualquer coisa entre a {stop.from_lap} e a {stop.to_lap} serve.
+pt-BR | Quando a gente para? |  | A parada fica para a {stop.on_lap}.
+pt-BR | Quantas vezes ainda paramos? |  | {stop.stops_left}, se nada mudar.
+pt-BR | Se eu entrar agora, onde eu fico? |  | Você cai em {stop.now_place}, {stop.now_ahead_gap_s} atrás do carro 19.
+pt-BR | Se eu entrar agora, onde eu fico? |  | {stop.now_place}, com o carro 77 só {stop.now_behind_gap_s} atrás.
+pt-BR | Meus pneus acabaram? |  | Ainda não. O traseiro esquerdo tá com {tyres.lr_tread_pct} e eles rodaram {tyres.used_laps}.
+pt-BR | Meus pneus acabaram? |  | Ainda rendem {tyres.good_for_laps}, eu acho.
+pt-BR | Tá muito quente? |  | {weather.air_c} no ar e {weather.track_c} no asfalto.
+pt-BR | Tô perto de uma punição? |  | Você já usou {limits.points} dos {limits.limit_points}.
+pt-BR | Tô perto de uma punição? |  | [Falta/Faltam] {limits.left_points}, então fica dentro das linhas.
+pt-BR | Tempo de volta? |  | {me.last_lap_time}, contra {me.best_lap_time} da melhor.
+pt-BR | Tempo de volta? |  | {me.last_lap_time} na passagem.
+pt-BR | O que o Ruiz tá fazendo? | behind.faster=him | Ele virou {behind.last_lap_time}, e na média é {behind.faster_by_s_per_lap} mais rápido que você.
+pt-BR | Cadê o líder? |  | O Weber lidera, {leader.gap_s} à sua frente.
+pt-BR | Que carro é esse chegando atrás? |  | É um LMP2 passando, {road_behind.gap_s} atrás.
+pt-BR | Falta muito? |  | {session.to_go_laps}, mais ou menos {session.left_min}.
+pt-BR | Falta muito? |  | Temos {session.left_min} no cronômetro.
+pt-BR | Onde eu ganho tempo? |  | {corner.where}, é ali que você deixa {corner.lost_s}.
+pt-BR |  | behind.gap_trend=closing | Olho no espelho, o Ruiz tá {behind.gap_s} atrás e chegando.
+pt-BR |  | ahead.gap_trend=closing | Continua assim, a diferença pro Moreau tá diminuindo, {ahead.gap_s} agora.
+pt-BR |  |  | Você deixou {corner.lost_s} ali.
+pt-BR | Como a gente tá? | ahead.gap_trend=closing | Tamo bem. {me.place} na classe, o Moreau tá {ahead.gap_s} à frente e a diferença cai a cada volta.
+pt-BR | Como a gente tá? | behind.gap_trend=closing ahead.gap_trend=steady | {me.place}. Na frente nada mudou, mas o Ruiz já baixou pra {behind.gap_s}.
+pt-BR | O que eu preciso fazer pra pegar o Moreau? | ahead.gap_trend=closing | É só manter esse ritmo. Você tá {ahead.gap_s} atrás e ganhando {ahead.gap_change_s_per_lap}, com {session.to_go_laps} pra fazer isso.
+pt-BR | O que eu preciso fazer pra pegar o Moreau? | ahead.gap_trend=growing | Agora ele tá abrindo, então capricha nas saídas primeiro. São {ahead.gap_s}.
+pt-BR | O Ruiz é uma ameaça? | behind.gap_trend=closing behind.faster=him | Pode ser. Ele tá {behind.gap_s} atrás e tem {behind.faster_by_s_per_lap} de ritmo sobre você.
+pt-BR | O Ruiz é uma ameaça? | behind.gap_trend=growing behind.faster=me | Não. Você tem {behind.gap_s} sobre ele, e ele perde {behind.gap_change_s_per_lap}.
+pt-BR | Tem combustível suficiente? |  | Até a bandeirada não. Temos para {fuel.left_laps} e a corrida ainda tem {session.to_go_laps}.
+pt-BR | Tem combustível suficiente? |  | Não tem, precisamos de mais {fuel.short_laps} de combustível.
+pt-BR | Quanto vocês vão botar? |  | {fuel.add_l}, com isso a gente chega no fim.
+pt-BR | Consumo? |  | {fuel.use_l_per_lap} em média, restam {fuel.left_l}.
+pt-BR | A gente para logo? |  | Na {stop.on_lap}. Por enquanto o plano é esse.
+pt-BR | A gente para logo? |  | A janela é da {stop.from_lap} à {stop.to_lap}, eu iria na {stop.on_lap}.
+pt-BR | Quanto custa parar agora? |  | Custa {stop.loss_s} e te deixa em {stop.now_place}.
+pt-BR | Quanto custa parar agora? |  | Você cai pra {stop.now_place}, atrás do carro 19 por {stop.now_ahead_gap_s}.
+pt-BR | Como estão meus pneus? |  | Gastos, mas bem. {tyres.used_laps} neles, e o dianteiro direito já tá em {tyres.rf_tread_pct}.
+pt-BR | Como estão meus pneus? |  | {tyres.lf_tread_pct} no dianteiro esquerdo, {tyres.rf_tread_pct} no dianteiro direito, {tyres.lr_tread_pct} no traseiro esquerdo e {tyres.rr_tread_pct} no traseiro direito.
+pt-BR | Posso forçar? |  | Pode, os pneus ainda têm {tyres.good_for_laps}.
+pt-BR | Tem chuva por aí? | weather.rain=no weather.track=dry | Nada. A pista tá seca e faz {weather.air_c} lá fora.
+pt-BR | A pista tá esfriando? |  | Tá com {weather.track_c} agora.
+pt-BR | Quantos incidentes? |  | {limits.points}. Dá pra tomar mais {limits.left_points}.
+pt-BR | Compara com a minha melhor |  | A sua melhor é {me.best_lap_time}, a última foi {me.last_lap_time}.
+pt-BR | Qual a minha média? |  | A sua média é {me.pace_lap_time}.
+pt-BR | Quantas paradas o Moreau fez? |  | O Moreau tem {ahead.stops} até aqui.
+pt-BR | Cadê o Weber? |  | Lá na ponta, {leader.gap_s} na sua frente.
+pt-BR | Quanto tempo falta? |  | {session.left_min}, ou seja, {session.to_go_laps}.
+pt-BR | Que volta é essa? |  | Essa é a {session.lap} de {session.total_laps}.
+pt-BR | Onde tá indo o tempo? |  | A maior perda é na curva cinco. Você perde {corner.lost_s} ali em toda volta.
+pt-BR |  | ahead.gap_trend=closing | Você tá grudando nele. {ahead.gap_s} pro Moreau.
+pt-BR |  | behind.gap_trend=closing | O Ruiz achou ritmo. {behind.gap_s} e chegando.
+pt-BR |  | behind.gap_trend=steady | O Ruiz tá mantendo a distância, {behind.gap_s} atrás de você.
+pt-BR |  |  | Carro mais lento a {road_ahead.gap_s}, um GT3.
+pt-BR |  |  | Boa. {me.last_lap_time}, bem na sua média de {me.pace_lap_time}.
+pt-BR |  |  | [Falta/Faltam] {limits.left_points} para uma punição. Cuidado.
+pt-BR | Testando rádio, como tá indo? | behind.gap_trend=steady | Te ouço bem. Você tá em {me.place}, com {behind.gap_s} pro Ruiz, e isso não tá mudando.
+pt-BR | Qual a diferença pra ponta? |  | São {leader.gap_s} pro Weber, lá na frente.
+pt-BR | Como tá minha corrida? | ahead.gap_trend=growing behind.gap_trend=growing | Corrida tranquila. O Moreau vai embora, {ahead.gap_s}, e o Ruiz não preocupa, tá a {behind.gap_s}.
+pt-BR | Deixo ele passar? | behind.faster=him behind.gap_trend=closing | O Ruiz tem mais ritmo, uns {behind.faster_by_s_per_lap}. Não briga demais, ele tá a {behind.gap_s} de você.
+pt-BR | Quanto falta pra secar? |  | {fuel.left_laps}, mais ou menos.
+pt-BR | Quanto a gente bota? |  | Vamos botar {fuel.add_l} na próxima.
+pt-BR | Me fala do combustível |  | O tanque tá com {fuel.left_l}. Você usa {fuel.use_l_per_lap}, então [falta/faltam] {fuel.short_laps} no fim.
+pt-BR | É uma parada só? |  | {stop.stops_left} daqui pra frente, a primeira lá pela {stop.on_lap}.
+pt-BR | E se eu parar já? |  | Você ficaria em {stop.now_place}, com {stop.now_ahead_gap_s} pro carro 19 e {stop.now_behind_gap_s} pro carro 77 atrás.
+pt-BR | Quanta vida têm os dianteiros? |  | Dianteiro esquerdo {tyres.lf_tread_pct}, dianteiro direito {tyres.rf_tread_pct}. Eu contaria com mais {tyres.good_for_laps}.
+pt-BR | Quantas voltas têm esses pneus? |  | Eles têm {tyres.used_laps}.
+pt-BR | Qual a temperatura? |  | A pista tá com {weather.track_c}, o ar com {weather.air_c}.
+pt-BR | Tomei incidente por isso? |  | Você tá com {limits.points} agora, a punição vem com {limits.limit_points}.
+pt-BR | Fui mais rápido que ele? |  | Você fez {me.last_lap_time}, ele fez {ahead.last_lap_time}.
+pt-BR | Qual a minha melhor? |  | {me.best_lap_time} é a sua melhor até aqui.
+pt-BR | Tô constante? |  | Muito. A sua média é de {me.pace_lap_time}.
+pt-BR | Em que pé tá a corrida? |  | Estamos na {session.lap}, ainda [falta/faltam] {session.to_go_laps}.
+pt-BR | Quando acaba? |  | Daqui a uns {session.left_min}.
+pt-BR |  | ahead.gap_trend=closing | Ele tá no alcance, {ahead.gap_s}. Põe pressão.
+pt-BR |  | behind.gap_trend=closing | Defende por dentro, o Ruiz tá só {behind.gap_s} atrás e tá vindo.
+pt-BR |  |  | GT3 logo à frente, {road_ahead.gap_s}. Passa ele na saída.
+pt-BR |  |  | Você tá perdendo {corner.lost_s} por volta na curva cinco, freia um pouco mais tarde.
+pt-BR |  |  | Ganhou {me.gained} desde a bandeira verde. Continua assim.
+pt-BR |  | stop.call=box | Box, box. Entra nesta volta.
+pt-PT |  |  | Combustível para {fuel.left_laps}.
+pt-PT |  |  | O da frente, {ahead.gap_s}.
+pt-PT |  |  | O de trás, {behind.gap_s}.
+pt-PT |  |  | O líder está a {leader.gap_s}.
+pt-PT |  |  | Faltam {session.to_go_laps}.
+pt-PT |  |  | Última volta, {me.last_lap_time}.
+pt-PT |  |  | A melhor, {me.best_lap_time}.
+pt-PT |  |  | Dianteiro esquerdo a {tyres.lf_tread_pct}.
+pt-PT |  |  | {me.place}.
+pt-PT |  |  | {fuel.left_l} no tanque.
+pt-PT | Onde estamos? |  | Estás em {me.place} na classe e em {me.place_all} à geral. Quando todos pararem, na prática és {me.net_place}.
+pt-PT | Quem vem atrás de mim? | behind.faster=me | É o Ruiz, {behind.gap_s} atrás. Estás mais rápido, {behind.faster_by_s_per_lap}.
+pt-PT | A quanto está o de trás? | behind.gap_trend=closing | {behind.gap_s}, e está a tirar-te {behind.gap_change_s_per_lap}.
+pt-PT | A quanto está o de trás? | behind.gap_trend=growing | {behind.gap_s}, e a aumentar.
+pt-PT | A quanto está o da frente? | ahead.gap_trend=closing | {ahead.gap_s} para o Moreau, e estás a aproximar-te.
+pt-PT | Consigo apanhá-lo? | ahead.gap_trend=closing | Estás a ganhar-lhe {ahead.gap_change_s_per_lap}, com {session.to_go_laps} pela frente. A diferença é de {ahead.gap_s}.
+pt-PT | Quantas voltas tenho no depósito? |  | Tens combustível para {fuel.left_laps}.
+pt-PT | Como está o combustível? |  | Tens {fuel.left_l} no depósito, dá para {fuel.left_laps}.
+pt-PT | Como está o combustível? |  | [Falta/Faltam] {fuel.short_laps} de combustível para chegar ao fim, por isso ainda há mais {stop.stops_left}.
+pt-PT | Quanto meto? |  | Mete {fuel.add_l} na próxima paragem.
+pt-PT | Quantas voltas faltam? |  | [Falta/Faltam] {session.to_go_laps}, uns {session.left_min}.
+pt-PT | Entro agora ou depois? | stop.call=stay_out | Depois. Mantém-te em pista, o plano é a {stop.on_lap}.
+pt-PT | Entro agora ou depois? | stop.call=box | Box nesta volta, box.
+pt-PT | Onde saio se parar agora? |  | Sais em {stop.now_place}, {stop.now_ahead_gap_s} atrás do próximo.
+pt-PT | Quanto custa a paragem? |  | A paragem custa {stop.loss_s}.
+pt-PT | Quantas paragens faltam? |  | [Falta/Faltam] {stop.stops_left}.
+pt-PT | Como estão os pneus? |  | Já têm {tyres.used_laps}. O dianteiro esquerdo está a {tyres.lf_tread_pct} e o traseiro direito a {tyres.rr_tread_pct}.
+pt-PT | Quanto aguentam estes pneus? |  | Acho que mais {tyres.good_for_laps}.
+pt-PT | Está a secar? | weather.trend=drying | Sim, a pista está a secar.
+pt-PT | Está a chover? | weather.rain=no | Não, não está a chover.
+pt-PT | Como está a pista? | weather.track=dry | A pista está seca, a {weather.track_c}, e o ar a {weather.air_c}.
+pt-PT | Quantos incidentes ainda tenho? |  | Ainda tens {limits.left_points} antes da penalização.
+pt-PT | Quanto foi a última? |  | {me.last_lap_time}. A tua melhor ainda é {me.best_lap_time}.
+pt-PT | E o ritmo do da frente? |  | O Moreau fez {ahead.last_lap_time} na última, tu fizeste {me.last_lap_time}.
+pt-PT | E o ritmo do da frente? | ahead.faster=me | Estás {ahead.faster_by_s_per_lap} mais rápido do que o Moreau.
+pt-PT | E o líder? |  | O líder está {leader.gap_s} à tua frente.
+pt-PT |  | ahead.gap_trend=closing | Estás a chegar ao carro da frente, {ahead.gap_s} agora.
+pt-PT |  | behind.gap_trend=closing | O carro de trás está a aproximar-se, {behind.gap_s}. Cuidado com as saídas de curva.
+pt-PT |  | behind.gap_trend=growing | Estás a fugir ao carro de trás, {behind.gap_s} agora.
+pt-PT |  | ahead.gap_trend=growing | O Moreau está a fugir, {ahead.gap_s} agora.
+pt-PT |  |  | Tráfego à frente: GT3, a {road_ahead.gap_s}.
+pt-PT |  |  | Estás {ahead.gap_s} atrás do Moreau e {behind.gap_s} à frente do Ruiz.
+pt-PT |  |  | Perdeste {corner.lost_s} na curva cinco.
+pt-PT |  |  | {session.left_min} no relógio, [falta/faltam] {session.to_go_laps}.
+pt-PT | Qual é a situação? | ahead.gap_trend=closing | Vais em {me.place} na classe, com o Moreau {ahead.gap_s} à frente, e estás a tirar-lhe {ahead.gap_change_s_per_lap}.
+pt-PT | E o de trás? | behind.gap_trend=closing | O Ruiz vem forte, está a {behind.gap_s} e a aproximar-se {behind.gap_change_s_per_lap}.
+pt-PT | E o de trás? | behind.gap_trend=growing | Sem ameaça por agora. O Ruiz está {behind.gap_s} atrás e a perder terreno.
+pt-PT | Verifica o combustível |  | O combustível dá para mais {fuel.left_laps}, e na paragem metemos {fuel.add_l}.
+pt-PT | Dá para ir até ao fim sem parar? |  | Não dá. Há {fuel.left_laps} no depósito e ainda são {session.to_go_laps} de corrida.
+pt-PT | Qual é o plano? |  | O plano é parar na {stop.on_lap}. A janela abre na {stop.from_lap} e fecha na {stop.to_lap}.
+pt-PT | Entro agora? | stop.call=stay_out | Ainda não, fica em pista. Se entrares agora sais em {stop.now_place}.
+pt-PT | E se parar nesta volta? |  | Sairias {stop.now_ahead_gap_s} atrás do carro 19, com o carro 77 {stop.now_behind_gap_s} atrás de ti.
+pt-PT | Estado dos pneus? |  | Este jogo tem {tyres.used_laps}. O pior é o dianteiro esquerdo, com {tyres.lf_tread_pct} de borracha.
+pt-PT | Até onde vão estes pneus? |  | Devem aguentar mais {tyres.good_for_laps}, por isso dão até à paragem.
+pt-PT | Como está o tempo? | weather.rain=no weather.track=dry | Pista seca e sem chuva. Pista a {weather.track_c}, ar a {weather.air_c}.
+pt-PT | Quantos incidentes tenho? |  | {limits.points} até agora, por isso restam {limits.left_points} até à penalização.
+pt-PT | Essa volta foi boa? |  | Foi {me.last_lap_time}. A tua melhor é {me.best_lap_time}.
+pt-PT | Qual é o ritmo do Moreau? | ahead.faster=him | A última volta dele foi {ahead.last_lap_time}. É {ahead.faster_by_s_per_lap} mais rápido do que tu.
+pt-PT | O líder está longe? |  | O líder é o Weber, {leader.gap_s} à frente.
+pt-PT | Quanto falta de corrida? |  | Mais {session.left_min}, ou {session.to_go_laps}.
+pt-PT | Onde perco tempo? |  | Sobretudo na curva cinco, {corner.lost_s} por volta.
+pt-PT | Em que posição estou à geral? |  | {me.place_all} à geral, {me.place} na classe.
+pt-PT |  | ahead.gap_trend=closing behind.gap_trend=growing | Estás a abrir para o Ruiz, {behind.gap_s} agora, e a chegar ao Moreau, {ahead.gap_s}.
+pt-PT |  |  | Atenção, tráfego de GT3 a {road_ahead.gap_s}.
+pt-PT | Resumo? | ahead.gap_trend=closing behind.gap_trend=growing | {me.place}. O Moreau está {ahead.gap_s} à frente e estás a alcançá-lo, o Ruiz está {behind.gap_s} atrás e a ficar.
+pt-PT | Quanto tenho para o Ruiz? | behind.gap_trend=growing | Tens {behind.gap_s} de vantagem, e está a aumentar.
+pt-PT | Quanto tenho para o Ruiz? | behind.gap_trend=closing | {behind.gap_s}. Ele tem-te tirado {behind.gap_change_s_per_lap}.
+pt-PT | Consigo passar o Moreau? | ahead.gap_trend=closing ahead.faster=me | Acho que sim. Estás {ahead.faster_by_s_per_lap} mais rápido e a diferença é só de {ahead.gap_s}.
+pt-PT | Números do combustível |  | {fuel.left_l} no depósito, consumo de {fuel.use_l_per_lap}, portanto são {fuel.left_laps} a partir daqui.
+pt-PT | Quando paramos? |  | A paragem fica para a {stop.on_lap}.
+pt-PT | Quantas vezes ainda paramos? |  | {stop.stops_left}, se nada mudar.
+pt-PT | Se entrar agora, onde fico? |  | Ficas em {stop.now_place}, {stop.now_ahead_gap_s} atrás do carro 19.
+pt-PT | Os meus pneus já foram? |  | Ainda não. O traseiro esquerdo está a {tyres.lr_tread_pct} e fizeram {tyres.used_laps}.
+pt-PT | Está muito calor? |  | {weather.air_c} no ar e {weather.track_c} no asfalto.
+pt-PT | Estou perto de uma penalização? |  | Já usaste {limits.points} dos {limits.limit_points}.
+pt-PT | Tempo da volta? |  | {me.last_lap_time}, contra {me.best_lap_time} da melhor.
+pt-PT | O que está o Ruiz a fazer? | behind.faster=him | Ele fez {behind.last_lap_time}, e em média é {behind.faster_by_s_per_lap} mais rápido do que tu.
+pt-PT | Onde está o líder? |  | O Weber lidera, {leader.gap_s} à tua frente.
+pt-PT | Falta muito? |  | {session.to_go_laps}, mais ou menos {session.left_min}.
+pt-PT | Onde ganho tempo? |  | {corner.where}, é aí que deixas {corner.lost_s}.
+pt-PT |  | behind.gap_trend=closing | Olho no espelho, o Ruiz está {behind.gap_s} atrás e a chegar.
+pt-PT |  | ahead.gap_trend=closing | Continua assim, a diferença para o Moreau está a diminuir, {ahead.gap_s} agora.
+pt-PT | Como estamos? | ahead.gap_trend=closing | Estamos bem. {me.place} na classe, o Moreau está {ahead.gap_s} à frente e a diferença desce a cada volta.
+pt-PT | O que preciso de fazer para apanhar o Moreau? | ahead.gap_trend=closing | É só manter este ritmo. Estás {ahead.gap_s} atrás e a ganhar {ahead.gap_change_s_per_lap}, com {session.to_go_laps} para o fazer.
+pt-PT | O Ruiz é uma ameaça? | behind.gap_trend=growing behind.faster=me | Não. Tens {behind.gap_s} sobre ele, e ele perde {behind.gap_change_s_per_lap}.
+pt-PT | Temos combustível suficiente? |  | Até à bandeirada não. Temos para {fuel.left_laps} e a corrida ainda tem {session.to_go_laps}.
+pt-PT | Quanto vão meter? |  | {fuel.add_l}, com isso chegamos ao fim.
+pt-PT | Consumo? |  | {fuel.use_l_per_lap} em média, restam {fuel.left_l}.
+pt-PT | Paramos em breve? |  | Na {stop.on_lap}. Por agora o plano é esse.
+pt-PT | Quanto custa parar agora? |  | Custa {stop.loss_s} e deixa-te em {stop.now_place}.
+pt-PT | Como estão os meus pneus? |  | Gastos, mas bem. {tyres.used_laps} em cima, e o dianteiro direito já está a {tyres.rf_tread_pct}.
+pt-PT | Posso atacar? |  | Podes, os pneus ainda têm {tyres.good_for_laps}.
+pt-PT | Há chuva? | weather.rain=no weather.track=dry | Nada. A pista está seca e estão {weather.air_c} lá fora.
+pt-PT | Quantos incidentes? |  | {limits.points}. Podes levar mais {limits.left_points}.
+pt-PT | Qual é a minha média? |  | A tua média é {me.pace_lap_time}.
+pt-PT | Onde está o Weber? |  | Lá na frente, {leader.gap_s} à tua frente.
+pt-PT | Que volta é esta? |  | Esta é a {session.lap} de {session.total_laps}.
+pt-PT | Onde perco mais? |  | A maior perda é na curva cinco. Perdes {corner.lost_s} ali em todas as voltas.
+pt-PT |  | behind.gap_trend=closing | O Ruiz encontrou ritmo. {behind.gap_s} e a chegar.
+pt-PT |  |  | Carro mais lento a {road_ahead.gap_s}, um GT3.
+pt-PT | Teste de rádio, como está a correr? | behind.gap_trend=steady | Ouço-te bem. Estás em {me.place}, com {behind.gap_s} para o Ruiz, e isso não está a mudar.
+pt-PT | Qual é a diferença para a frente da corrida? |  | São {leader.gap_s} para o Weber, lá na frente.
+pt-PT | Quanto metemos? |  | Vamos meter {fuel.add_l} na próxima.
+pt-PT | Fala-me do combustível |  | O depósito está com {fuel.left_l}. Gastas {fuel.use_l_per_lap}, por isso [falta/faltam] {fuel.short_laps} no fim.
+pt-PT | E se eu parar já? |  | Ficarias em {stop.now_place}, com {stop.now_ahead_gap_s} para o carro 19 e {stop.now_behind_gap_s} para o carro 77 atrás.
+pt-PT | Quantas voltas têm estes pneus? |  | Têm {tyres.used_laps}.
+pt-PT | Qual é a temperatura? |  | A pista está a {weather.track_c}, o ar a {weather.air_c}.
+pt-PT | Fui mais rápido do que ele? |  | Fizeste {me.last_lap_time}, ele fez {ahead.last_lap_time}.
+pt-PT | Estou constante? |  | Muito. A tua média é de {me.pace_lap_time}.
+pt-PT | Em que ponto está a corrida? |  | Estamos na {session.lap}, ainda [falta/faltam] {session.to_go_laps}.
+pt-PT |  | ahead.gap_trend=closing | Ele está ao alcance, {ahead.gap_s}. Põe-lhe pressão.
+pt-PT |  |  | Estás a perder {corner.lost_s} por volta na curva cinco, trava um pouco mais tarde.
+es-ES |  |  | Combustible para {fuel.left_laps}.
+es-ES |  |  | El de delante, {ahead.gap_s}.
+es-ES |  |  | El de detrás, {behind.gap_s}.
+es-ES |  |  | El líder está a {leader.gap_s}.
+es-ES |  |  | Quedan {session.to_go_laps}.
+es-ES |  |  | Última vuelta, {me.last_lap_time}.
+es-ES |  |  | Tu mejor, {me.best_lap_time}.
+es-ES |  |  | Delantero izquierdo al {tyres.lf_tread_pct}.
+es-ES |  |  | Vas {me.place}.
+es-ES |  |  | Te quedan {fuel.left_l}.
+es-ES | ¿Dónde estamos? |  | Vas {me.place} en la clase y {me.place_all} en la general. Cuando paren todos, en la práctica serías {me.net_place}.
+es-ES | ¿Dónde estamos? |  | {me.place}, y has ganado {me.gained} desde la salida.
+es-ES | ¿Quién va detrás? | behind.faster=me | Es Ruiz, a {behind.gap_s}. Tú vas más rápido, {behind.faster_by_s_per_lap}.
+es-ES | ¿Quién va detrás? | behind.faster=him | Es Ruiz, a {behind.gap_s}, y va {behind.faster_by_s_per_lap} más rápido.
+es-ES | ¿A cuánto tengo al de detrás? | behind.gap_trend=growing | {behind.gap_s}, y aumentando.
+es-ES | ¿A cuánto tengo al de detrás? | behind.gap_trend=closing | {behind.gap_s}, y te está recortando {behind.gap_change_s_per_lap}.
+es-ES | ¿A cuánto está el de delante? |  | Moreau está a {ahead.gap_s}.
+es-ES | ¿A cuánto está el de delante? | ahead.gap_trend=closing | A {ahead.gap_s}, y te estás acercando.
+es-ES | ¿Lo puedo pillar? | ahead.gap_trend=closing | Le recortas {ahead.gap_change_s_per_lap}, con {session.to_go_laps} por delante. La diferencia es de {ahead.gap_s}.
+es-ES | ¿El de detrás es por posición? |  | No, es un LMP2, un doblado, a {road_behind.gap_s}.
+es-ES | ¿Cuántas vueltas tengo en el depósito? |  | Tienes combustible para {fuel.left_laps}.
+es-ES | ¿Cómo voy de combustible? |  | Quedan {fuel.left_l} en el depósito, te da para {fuel.left_laps}.
+es-ES | ¿Cómo voy de combustible? |  | Te [falta/faltan] {fuel.short_laps} de combustible para llegar al final, así que aún queda parar: {stop.stops_left} más.
+es-ES | ¿Cuánto cargo? |  | Carga {fuel.add_l} en la próxima parada.
+es-ES | ¿Llego con el combustible? |  | No. Tienes {fuel.left_laps} en el depósito y [queda/quedan] {session.to_go_laps} de carrera.
+es-ES | ¿Cuánto estoy gastando? |  | Estás gastando {fuel.use_l_per_lap}.
+es-ES | ¿Cuánto cabe en el depósito? |  | En el depósito caben {fuel.tank_l}.
+es-ES | ¿Cuántas vueltas quedan? |  | [Queda/Quedan] {session.to_go_laps}, unos {session.left_min}.
+es-ES | ¿Cuántas vueltas quedan? |  | Estamos en la {session.lap}, la carrera tiene {session.total_laps} en total.
+es-ES | ¿Paro ahora o después? | stop.call=stay_out | Después. Quédate en pista, el plan es la {stop.on_lap}.
+es-ES | ¿Paro ahora o después? | stop.call=stay_out | Sigue en pista de momento. La ventana va de la {stop.from_lap} a la {stop.to_lap}.
+es-ES | ¿Paro ahora o después? | stop.call=box | Box en esta vuelta, box.
+es-ES | ¿Dónde salgo si paro ahora? |  | Sales {stop.now_place}, {stop.now_ahead_gap_s} por detrás del siguiente y {stop.now_behind_gap_s} por delante del otro.
+es-ES | ¿Cuánto cuesta la parada? |  | La parada cuesta {stop.loss_s}.
+es-ES | ¿Cuántas paradas quedan? |  | [Queda/Quedan] {stop.stops_left}.
+es-ES | ¿Cómo van los neumáticos? |  | Llevan {tyres.used_laps}. El delantero izquierdo está al {tyres.lf_tread_pct} y el trasero derecho al {tyres.rr_tread_pct}.
+es-ES | ¿Cómo van los neumáticos? |  | Al delantero derecho le queda un {tyres.rf_tread_pct}.
+es-ES | ¿Cuánto aguantan estos? |  | Creo que otras {tyres.good_for_laps}.
+es-ES | ¿Cuánto aguantan estos? |  | Según mis cuentas, este juego aguanta {tyres.good_for_laps} más.
+es-ES | ¿Se está secando? | weather.trend=drying | Sí, la pista se está secando.
+es-ES | ¿Está lloviendo? | weather.rain=no | No, no está lloviendo.
+es-ES | ¿Cómo está la pista? | weather.track=dry | La pista está seca, a {weather.track_c}, y el aire a {weather.air_c}.
+es-ES | ¿Cuántos incidentes me quedan? |  | Te quedan {limits.left_points} antes de la sanción.
+es-ES | ¿Cuántos incidentes me quedan? |  | Llevas {limits.points} de incidentes, el límite es {limits.limit_points}.
+es-ES | ¿Qué tal la última? |  | {me.last_lap_time}. Tu mejor sigue siendo {me.best_lap_time}.
+es-ES | ¿Qué tal la última? |  | La última fue {me.last_lap_time}, y tu ritmo medio es {me.pace_lap_time}.
+es-ES | ¿Qué ritmo lleva el de delante? |  | Moreau ha hecho {ahead.last_lap_time} en la última, tú has hecho {me.last_lap_time}.
+es-ES | ¿Qué ritmo lleva el de delante? | ahead.faster=me | Vas {ahead.faster_by_s_per_lap} más rápido que Moreau.
+es-ES | ¿Qué ritmo lleva el de delante? | ahead.faster=him | Va más rápido que tú, {ahead.faster_by_s_per_lap}.
+es-ES | ¿Cuánto lleva fuera? |  | El de delante lleva {ahead.stint_laps} de stint.
+es-ES | ¿El de detrás ha parado ya? |  | El coche {behind.car} ya ha hecho {behind.stops}.
+es-ES | ¿Y el líder? |  | El líder está {leader.gap_s} por delante.
+es-ES | ¿Y el líder? |  | Estás a {leader.gap_s} del líder.
+es-ES |  | ahead.gap_trend=closing | Te estás acercando al de delante, {ahead.gap_s} ahora.
+es-ES |  | behind.gap_trend=closing | El de detrás se está acercando, {behind.gap_s}. Cuida las salidas de curva.
+es-ES |  | behind.gap_trend=growing | Le estás abriendo hueco al de detrás, {behind.gap_s} ahora.
+es-ES |  | ahead.gap_trend=growing | Moreau se te escapa, {ahead.gap_s} ahora.
+es-ES |  |  | Combustible para {fuel.left_laps}. Creo que el box es en la {stop.on_lap}.
+es-ES |  |  | Tráfico delante: GT3, a {road_ahead.gap_s}.
+es-ES |  |  | {me.place}. El siguiente es Moreau, a {ahead.gap_s}.
+es-ES |  |  | Buena vuelta, {me.last_lap_time}.
+es-ES |  | ahead.gap_trend=steady | La diferencia con el de delante se mantiene en {ahead.gap_s}.
+es-ES |  |  | {stop.stops_left} más, el plan es la {stop.on_lap}.
+es-ES |  |  | Estás {ahead.gap_s} por detrás de Moreau y {behind.gap_s} por delante de Ruiz.
+es-ES |  |  | Los neumáticos llevan {tyres.used_laps}, y les quedan unas {tyres.good_for_laps} según mis cuentas.
+es-ES |  |  | Necesitamos cargar {fuel.add_l} en la parada para llegar al final.
+es-ES |  |  | {session.left_min} en el reloj, [queda/quedan] {session.to_go_laps}.
+es-ES |  | ahead.gap_trend=closing | La ventaja de Moreau ha bajado a {ahead.gap_s}.
+es-ES |  |  | Has perdido {corner.lost_s} en la curva cinco.
+es-ES |  |  | Estás perdiendo {corner.lost_s} {corner.where}.
+es-ES | ¿Cuál es la situación? | ahead.gap_trend=closing | Vas {me.place} en tu clase, con Moreau {ahead.gap_s} por delante, y le estás quitando {ahead.gap_change_s_per_lap}.
+es-ES | ¿Y la pelea de delante? | ahead.gap_trend=closing | Moreau está a {ahead.gap_s} y te acercas a razón de {ahead.gap_change_s_per_lap}.
+es-ES | Háblame del de detrás | behind.gap_trend=closing | Ruiz viene fuerte, está a {behind.gap_s} y te recorta {behind.gap_change_s_per_lap}.
+es-ES | Háblame del de detrás | behind.gap_trend=growing | De momento no es una amenaza. Ruiz está {behind.gap_s} por detrás y perdiendo terreno.
+es-ES | Comprueba el combustible |  | El combustible da para {fuel.left_laps} más, y en la parada metemos {fuel.add_l}.
+es-ES | Comprueba el combustible |  | Quedan {fuel.left_l} en el depósito. Gastando {fuel.use_l_per_lap}, son {fuel.left_laps}.
+es-ES | ¿Llegamos al final sin parar? |  | No. Hay {fuel.left_laps} en el depósito y aún son {session.to_go_laps} de carrera.
+es-ES | ¿Llegamos al final sin parar? |  | Con este depósito no, nos [falta/faltan] {fuel.short_laps}.
+es-ES | ¿Cuál es el plan? |  | El plan es parar en la {stop.on_lap}. La ventana abre en la {stop.from_lap} y cierra en la {stop.to_lap}.
+es-ES | ¿Cuál es el plan? |  | Aún [queda/quedan] {stop.stops_left}, la próxima en la {stop.on_lap}.
+es-ES | ¿Entro ahora? | stop.call=stay_out | Todavía no, sigue en pista. Si entras ahora caerías a {stop.now_place}.
+es-ES | ¿Entro ahora? | stop.call=box | Sí, entra ahora. Vuelves a pista {stop.now_place}.
+es-ES | ¿Y si paro en esta vuelta? |  | Saldrías {stop.now_ahead_gap_s} por detrás del coche 19, con el coche 77 {stop.now_behind_gap_s} por detrás de ti.
+es-ES | ¿Y si paro en esta vuelta? |  | Pierdes {stop.loss_s} y vuelves {stop.now_place}.
+es-ES | ¿Estado de los neumáticos? |  | Este juego lleva {tyres.used_laps}. El peor es el delantero izquierdo, con un {tyres.lf_tread_pct} de goma.
+es-ES | ¿Hasta dónde llegan estos neumáticos? |  | Deberían aguantar {tyres.good_for_laps} más, así que llegamos a la parada.
+es-ES | ¿Qué tiempo hace? | weather.rain=no weather.track=dry | Pista seca y sin lluvia. Pista a {weather.track_c}, aire a {weather.air_c}.
+es-ES | ¿Qué tiempo hace? | weather.trend=drying | La pista sigue secándose, su temperatura es de {weather.track_c}.
+es-ES | ¿Cuántos incidentes llevo? |  | {limits.points} hasta ahora, así que te quedan {limits.left_points} hasta la sanción.
+es-ES | ¿Cuántos incidentes llevo? |  | {limits.points} de {limits.limit_points}.
+es-ES | ¿Ha sido buena esa vuelta? |  | Ha sido un {me.last_lap_time}. Tu mejor es {me.best_lap_time}.
+es-ES | ¿Cuál es mi ritmo? |  | Estás rodando en {me.pace_lap_time}.
+es-ES | ¿Qué ritmo tiene Moreau? | ahead.faster=him | Su última vuelta ha sido {ahead.last_lap_time}. Es {ahead.faster_by_s_per_lap} más rápido que tú.
+es-ES | ¿Qué ritmo tiene Moreau? | ahead.faster=me | La última de Moreau ha sido {ahead.last_lap_time}, y de media eres {ahead.faster_by_s_per_lap} más rápido.
+es-ES | ¿El líder está lejos? |  | El líder es Weber, {leader.gap_s} por delante.
+es-ES | ¿Quién es ese LMP2 de detrás? |  | Es tráfico, de una clase más rápida. Lo tienes a {road_behind.gap_s}.
+es-ES | ¿Cuánto queda de carrera? |  | Otros {session.left_min}, o {session.to_go_laps}.
+es-ES | ¿Dónde pierdo tiempo? |  | Sobre todo en la curva cinco, {corner.lost_s} por vuelta.
+es-ES | ¿Dónde pierdo tiempo? |  | La curva cinco te cuesta {corner.lost_s}.
+es-ES | ¿En qué posición voy en la general? |  | {me.place_all} en la general, {me.place} en la clase.
+es-ES | ¿He ganado posiciones? |  | Sí, has ganado {me.gained} desde la salida.
+es-ES | ¿Qué vuelta es? |  | Vuelta {session.lap}, y [queda/quedan] {session.to_go_laps}.
+es-ES |  | ahead.gap_trend=closing behind.gap_trend=growing | Te estás escapando de Ruiz, {behind.gap_s} ahora, y acercándote a Moreau, {ahead.gap_s}.
+es-ES |  | ahead.gap_trend=growing behind.gap_trend=closing | Moreau se escapa y Ruiz se te acerca. {behind.gap_s} por detrás.
+es-ES |  |  | Atención, tráfico de GT3 a {road_ahead.gap_s}.
+es-ES | ¿Resumen? | ahead.gap_trend=closing behind.gap_trend=growing | {me.place}. Moreau va {ahead.gap_s} por delante y lo estás cazando, Ruiz va {behind.gap_s} por detrás y se queda.
+es-ES | ¿Cuánto le saco a Ruiz? | behind.gap_trend=growing | Le sacas {behind.gap_s}, y va en aumento.
+es-ES | ¿Cuánto le saco a Ruiz? | behind.gap_trend=closing | {behind.gap_s}. Te viene quitando {behind.gap_change_s_per_lap}.
+es-ES | ¿Puedo pasar a Moreau? | ahead.gap_trend=closing ahead.faster=me | Creo que sí. Vas {ahead.faster_by_s_per_lap} más rápido y la diferencia es solo de {ahead.gap_s}.
+es-ES | ¿Puedo pasar a Moreau? | ahead.gap_trend=growing ahead.faster=him | Difícil. Te mete {ahead.gap_change_s_per_lap}, y ya va {ahead.gap_s} por delante.
+es-ES | Números de combustible |  | {fuel.left_l} en el depósito, consumo de {fuel.use_l_per_lap}, o sea {fuel.left_laps} desde aquí.
+es-ES | Números de combustible |  | Puedes hacer {fuel.left_laps} antes de quedarte seco.
+es-ES | ¿Cuánto nos falta? |  | A este ritmo nos [falta/faltan] {fuel.short_laps} de combustible.
+es-ES | ¿Cuándo paramos? |  | Te tengo apuntado para la {stop.on_lap}, cualquier cosa entre la {stop.from_lap} y la {stop.to_lap} vale.
+es-ES | ¿Cuándo paramos? |  | La parada es en la {stop.on_lap}.
+es-ES | ¿Cuántas veces más paramos? |  | {stop.stops_left}, si nada cambia.
+es-ES | Si entro ahora, ¿dónde quedo? |  | Quedas {stop.now_place}, {stop.now_ahead_gap_s} por detrás del coche 19.
+es-ES | ¿Mis neumáticos están acabados? |  | Todavía no. El trasero izquierdo está al {tyres.lr_tread_pct} y han hecho {tyres.used_laps}.
+es-ES | ¿Hace mucho calor? |  | {weather.air_c} en el aire y {weather.track_c} en el asfalto.
+es-ES | ¿Estoy cerca de una sanción? |  | Has gastado {limits.points} de {limits.limit_points}.
+es-ES | ¿Estoy cerca de una sanción? |  | Te [queda/quedan] {limits.left_points}, así que no te salgas.
+es-ES | ¿Tiempo de vuelta? |  | {me.last_lap_time}, contra {me.best_lap_time} de tu mejor.
+es-ES | ¿Qué hace Ruiz? | behind.faster=him | Ha rodado en {behind.last_lap_time}, y de media es {behind.faster_by_s_per_lap} más rápido que tú.
+es-ES | ¿Dónde está el líder? |  | Weber lidera, {leader.gap_s} por delante de ti.
+es-ES | ¿Qué coche viene por detrás? |  | Es un LMP2 que viene pasando, a {road_behind.gap_s}.
+es-ES | ¿Queda mucho? |  | {session.to_go_laps}, más o menos {session.left_min}.
+es-ES | ¿Dónde gano tiempo? |  | {corner.where}, ahí te dejas {corner.lost_s}.
+es-ES |  | behind.gap_trend=closing | Ojo al retrovisor, Ruiz está a {behind.gap_s} y acercándose.
+es-ES |  | ahead.gap_trend=closing | Sigue así, la diferencia con Moreau está bajando, {ahead.gap_s} ahora.
+es-ES | ¿Cómo vamos? | ahead.gap_trend=closing | Vamos bien. {me.place} en la clase, Moreau está {ahead.gap_s} por delante y la diferencia baja cada vuelta.
+es-ES | ¿Cómo vamos? | behind.gap_trend=closing ahead.gap_trend=steady | {me.place}. Delante no cambia nada, pero Ruiz ya lo ha bajado a {behind.gap_s}.
+es-ES | ¿Qué hago para coger a Moreau? | ahead.gap_trend=closing | Mantén este ritmo. Estás {ahead.gap_s} por detrás y le ganas {ahead.gap_change_s_per_lap}, con {session.to_go_laps} para hacerlo.
+es-ES | ¿Es Ruiz una amenaza? | behind.gap_trend=closing behind.faster=him | Puede serlo. Está {behind.gap_s} por detrás y tiene {behind.faster_by_s_per_lap} de ritmo sobre ti.
+es-ES | ¿Es Ruiz una amenaza? | behind.gap_trend=growing behind.faster=me | No. Le llevas {behind.gap_s} y él pierde {behind.gap_change_s_per_lap}.
+es-ES | ¿Tenemos combustible suficiente? |  | Hasta la bandera no. Tenemos para {fuel.left_laps} y a la carrera le quedan {session.to_go_laps}.
+es-ES | ¿Tenemos combustible suficiente? |  | No, necesitamos {fuel.short_laps} más de combustible.
+es-ES | ¿Cuánto vais a meter? |  | {fuel.add_l}, con eso llegamos al final.
+es-ES | ¿Consumo? |  | {fuel.use_l_per_lap} de media, quedan {fuel.left_l}.
+es-ES | ¿Paramos pronto? |  | En la {stop.on_lap}. De momento ese es el plan.
+es-ES | ¿Paramos pronto? |  | La ventana va de la {stop.from_lap} a la {stop.to_lap}, yo iría en la {stop.on_lap}.
+es-ES | ¿Qué cuesta parar ahora? |  | Cuesta {stop.loss_s} y te deja {stop.now_place}.
+es-ES | ¿Cómo están mis neumáticos? |  | Gastados, pero bien. {tyres.used_laps} encima, y el delantero derecho ya está al {tyres.rf_tread_pct}.
+es-ES | ¿Cómo están mis neumáticos? |  | {tyres.lf_tread_pct} el delantero izquierdo, {tyres.rf_tread_pct} el delantero derecho, {tyres.lr_tread_pct} el trasero izquierdo y {tyres.rr_tread_pct} el trasero derecho.
+es-ES | ¿Puedo apretar? |  | Sí, a los neumáticos les quedan {tyres.good_for_laps}.
+es-ES | ¿Hay lluvia? | weather.rain=no weather.track=dry | Nada. La pista está seca y hay {weather.air_c} fuera.
+es-ES | ¿Cuántos incidentes? |  | {limits.points}. Te puedes permitir {limits.left_points} más.
+es-ES | Compárame con mi mejor |  | Tu mejor es {me.best_lap_time}, la última ha sido {me.last_lap_time}.
+es-ES | ¿Cuál es mi media? |  | Tu media es {me.pace_lap_time}.
+es-ES | ¿Cuántas paradas ha hecho Moreau? |  | Moreau lleva {ahead.stops}.
+es-ES | ¿Dónde está Weber? |  | En cabeza, {leader.gap_s} por delante de ti.
+es-ES | ¿Cuánto falta? |  | {session.left_min}, o sea {session.to_go_laps}.
+es-ES | ¿Qué vuelta es esta? |  | Esta es la {session.lap} de {session.total_laps}.
+es-ES | ¿Dónde se va el tiempo? |  | Lo más grande es la curva cinco. Pierdes {corner.lost_s} ahí en cada vuelta.
+es-ES |  | ahead.gap_trend=closing | Lo tienes a tiro. {ahead.gap_s} con Moreau.
+es-ES |  | behind.gap_trend=closing | Ruiz ha encontrado ritmo. {behind.gap_s} y acercándose.
+es-ES |  | behind.gap_trend=steady | Ruiz mantiene la distancia, {behind.gap_s} por detrás de ti.
+es-ES |  |  | Coche más lento a {road_ahead.gap_s}, un GT3.
+es-ES |  |  | Bien. {me.last_lap_time}, justo en tu media de {me.pace_lap_time}.
+es-ES |  |  | [Queda/Quedan] {limits.left_points} para una sanción. Cuidado.
+es-ES | Prueba de radio, ¿cómo va? | behind.gap_trend=steady | Te oigo bien. Vas {me.place}, con {behind.gap_s} sobre Ruiz, y eso no se mueve.
+es-ES | ¿Qué diferencia hay con la cabeza? |  | Son {leader.gap_s} con Weber, en cabeza.
+es-ES | ¿Cómo va mi carrera? | ahead.gap_trend=growing behind.gap_trend=growing | Carrera tranquila. Moreau se marcha, {ahead.gap_s}, y Ruiz no preocupa, está a {behind.gap_s}.
+es-ES | ¿Lo dejo pasar? | behind.faster=him behind.gap_trend=closing | Ruiz tiene más ritmo, unas {behind.faster_by_s_per_lap}. No te pelees demasiado, está a {behind.gap_s} de ti.
+es-ES | ¿Cuánto me queda hasta quedarme seco? |  | {fuel.left_laps}, más o menos.
+es-ES | ¿Cuánto echamos? |  | Echaremos {fuel.add_l} en la próxima.
+es-ES | Háblame del combustible |  | El depósito está en {fuel.left_l}. Gastas {fuel.use_l_per_lap}, así que nos [falta/faltan] {fuel.short_laps}.
+es-ES | ¿Es a una parada? |  | {stop.stops_left} de aquí al final, la primera sobre la {stop.on_lap}.
+es-ES | ¿Y si paro ya? |  | Quedarías {stop.now_place}, con {stop.now_ahead_gap_s} con el coche 19 y {stop.now_behind_gap_s} con el coche 77 detrás.
+es-ES | ¿Cuántas vueltas tienen estos neumáticos? |  | Tienen {tyres.used_laps}.
+es-ES | ¿Qué temperatura hay? |  | La pista está a {weather.track_c}, el aire a {weather.air_c}.
+es-ES | ¿He sido más rápido que él? |  | Tú has hecho {me.last_lap_time}, él ha hecho {ahead.last_lap_time}.
+es-ES | ¿Soy constante? |  | Mucho. Tu media es de {me.pace_lap_time}.
+es-ES | ¿En qué punto está la carrera? |  | Estamos en la {session.lap}, aún [queda/quedan] {session.to_go_laps}.
+es-ES | ¿Cuándo acaba? |  | En unos {session.left_min}.
+es-ES |  | ahead.gap_trend=closing | Lo tienes a tu alcance, {ahead.gap_s}. Métele presión.
+es-ES |  | behind.gap_trend=closing | Defiende por dentro, Ruiz está solo {behind.gap_s} por detrás y viene.
+es-ES |  |  | GT3 justo delante, {road_ahead.gap_s}. Pásalo a la salida.
+es-ES |  |  | Estás perdiendo {corner.lost_s} por vuelta en la curva cinco, frena un poco más tarde.
+es-ES |  |  | Has ganado {me.gained} desde la bandera verde. Sigue así.
+es-419 |  |  | Combustible para {fuel.left_laps}.
+es-419 |  |  | El de adelante, {ahead.gap_s}.
+es-419 |  |  | El de atrás, {behind.gap_s}.
+es-419 |  |  | El líder está a {leader.gap_s}.
+es-419 |  |  | Quedan {session.to_go_laps}.
+es-419 |  |  | Última vuelta, {me.last_lap_time}.
+es-419 |  |  | Tu mejor, {me.best_lap_time}.
+es-419 |  |  | Delantero izquierdo al {tyres.lf_tread_pct}.
+es-419 |  |  | Vas {me.place}.
+es-419 |  |  | Te quedan {fuel.left_l}.
+es-419 | ¿Dónde estamos? |  | Vas {me.place} en tu clase y {me.place_all} en la general.
+es-419 | ¿Quién va atrás? | behind.faster=him | Es Ruiz, a {behind.gap_s}, y es {behind.faster_by_s_per_lap} más rápido.
+es-419 | ¿A cuánto está el de atrás? | behind.gap_trend=closing | {behind.gap_s}, y te está descontando {behind.gap_change_s_per_lap}.
+es-419 | ¿A cuánto está el de atrás? | behind.gap_trend=growing | {behind.gap_s}, y creciendo.
+es-419 | ¿A cuánto está el de adelante? | ahead.gap_trend=closing | {ahead.gap_s}, y lo estás alcanzando.
+es-419 | ¿Lo puedo alcanzar? | ahead.gap_trend=closing | Le descuentas {ahead.gap_change_s_per_lap}, y quedan {session.to_go_laps}. La diferencia es de {ahead.gap_s}.
+es-419 | ¿Cómo voy de combustible? |  | Tienes combustible para {fuel.left_laps}.
+es-419 | ¿Cómo voy de combustible? |  | Te [falta/faltan] {fuel.short_laps} de combustible para llegar al final.
+es-419 | ¿Cuánto cargo? |  | Carga {fuel.add_l} en la próxima parada.
+es-419 | ¿Cuántas vueltas quedan? |  | [Queda/Quedan] {session.to_go_laps}, unos {session.left_min}.
+es-419 | ¿Paro ahora? | stop.call=stay_out | No, quédate en pista. El plan es la {stop.on_lap}.
+es-419 | ¿Paro ahora? | stop.call=box | Sí, box en esta vuelta.
+es-419 | ¿Dónde salgo si paro ahora? |  | Saldrías {stop.now_place}, {stop.now_ahead_gap_s} detrás del siguiente.
+es-419 | ¿Cómo están las llantas? |  | Tienen {tyres.used_laps}. La delantera izquierda está al {tyres.lf_tread_pct} y la trasera derecha al {tyres.rr_tread_pct}.
+es-419 | ¿Cuánto aguantan? |  | Creo que unas {tyres.good_for_laps} más.
+es-419 | ¿Está lloviendo? | weather.rain=no | No, no está lloviendo.
+es-419 | ¿Cómo está la pista? | weather.track=dry | La pista está seca, a {weather.track_c}, y el aire a {weather.air_c}.
+es-419 | ¿Cuántos incidentes me quedan? |  | Te quedan {limits.left_points} antes de la sanción.
+es-419 | ¿Cómo fue la última? |  | {me.last_lap_time}. Tu mejor sigue siendo {me.best_lap_time}.
+es-419 | ¿Y el ritmo del de adelante? |  | Moreau hizo {ahead.last_lap_time} en la última, tú hiciste {me.last_lap_time}.
+es-419 | ¿Y el líder? |  | El líder está {leader.gap_s} adelante.
+es-419 |  | ahead.gap_trend=closing | Te estás acercando al de adelante, {ahead.gap_s} ahora.
+es-419 |  | behind.gap_trend=closing | El de atrás se acerca, {behind.gap_s}. Cuida las salidas.
+es-419 |  |  | Tráfico adelante: GT3, a {road_ahead.gap_s}.
+es-419 |  |  | Estás {ahead.gap_s} detrás de Moreau y {behind.gap_s} adelante de Ruiz.
+es-419 |  |  | Perdiste {corner.lost_s} en la curva cinco.
+es-419 | ¿Cuál es la situación? | ahead.gap_trend=closing | Vas {me.place} en tu clase, con Moreau {ahead.gap_s} adelante, y le estás sacando {ahead.gap_change_s_per_lap}.
+es-419 | Háblame del de atrás | behind.gap_trend=closing | Ruiz viene fuerte, está a {behind.gap_s} y te descuenta {behind.gap_change_s_per_lap}.
+es-419 | Háblame del de atrás | behind.gap_trend=growing | Por ahora no es amenaza. Ruiz está {behind.gap_s} atrás y perdiendo terreno.
+es-419 | Revisa el combustible |  | El combustible alcanza para {fuel.left_laps} más, y en la parada cargamos {fuel.add_l}.
+es-419 | ¿Llegamos al final sin parar? |  | No. Hay {fuel.left_laps} en el tanque y todavía son {session.to_go_laps} de carrera.
+es-419 | ¿Cuál es el plan? |  | El plan es parar en la {stop.on_lap}. La ventana abre en la {stop.from_lap} y cierra en la {stop.to_lap}.
+es-419 | ¿Entro ahora? | stop.call=stay_out | Todavía no, sigue en pista. Si entras ahora caerías a {stop.now_place}.
+es-419 | ¿Y si paro en esta vuelta? |  | Saldrías {stop.now_ahead_gap_s} atrás del auto 19, con el auto 77 {stop.now_behind_gap_s} detrás de ti.
+es-419 | ¿Estado de las llantas? |  | Este juego lleva {tyres.used_laps}. La peor es la delantera izquierda, con {tyres.lf_tread_pct} de goma.
+es-419 | ¿Hasta dónde llegan estas llantas? |  | Deberían aguantar {tyres.good_for_laps} más, así que llegamos a la parada.
+es-419 | ¿Cómo está el clima? | weather.rain=no weather.track=dry | Pista seca y sin lluvia. Pista a {weather.track_c}, aire a {weather.air_c}.
+es-419 | ¿Cuántos incidentes llevo? |  | {limits.points} hasta ahora, te quedan {limits.left_points} hasta la sanción.
+es-419 | ¿Fue buena esa vuelta? |  | Fue un {me.last_lap_time}. Tu mejor es {me.best_lap_time}.
+es-419 | ¿Qué ritmo tiene Moreau? | ahead.faster=him | Su última vuelta fue {ahead.last_lap_time}. Es {ahead.faster_by_s_per_lap} más rápido que tú.
+es-419 | ¿El líder está lejos? |  | El líder es Weber, {leader.gap_s} adelante.
+es-419 | ¿Cuánto queda de carrera? |  | Otros {session.left_min}, o {session.to_go_laps}.
+es-419 | ¿Dónde pierdo tiempo? |  | Sobre todo en la curva cinco, {corner.lost_s} por vuelta.
+es-419 |  | ahead.gap_trend=closing behind.gap_trend=growing | Te estás alejando de Ruiz, {behind.gap_s} ahora, y acercándote a Moreau, {ahead.gap_s}.
+es-419 |  |  | Atención, tráfico de GT3 a {road_ahead.gap_s}.
+es-419 | ¿Resumen? | ahead.gap_trend=closing behind.gap_trend=growing | {me.place}. Moreau va {ahead.gap_s} adelante y lo estás alcanzando, Ruiz va {behind.gap_s} atrás y se queda.
+es-419 | ¿Cuánto le llevo a Ruiz? | behind.gap_trend=growing | Le llevas {behind.gap_s}, y va creciendo.
+es-419 | ¿Cuánto le llevo a Ruiz? | behind.gap_trend=closing | {behind.gap_s}. Te viene sacando {behind.gap_change_s_per_lap}.
+es-419 | Números de combustible |  | {fuel.left_l} en el tanque, consumo de {fuel.use_l_per_lap}, o sea {fuel.left_laps} desde acá.
+es-419 | ¿Cuándo paramos? |  | La parada es en la {stop.on_lap}.
+es-419 | ¿Cuántas veces más paramos? |  | {stop.stops_left}, si nada cambia.
+es-419 | Si entro ahora, ¿dónde quedo? |  | Quedas {stop.now_place}, {stop.now_ahead_gap_s} atrás del auto 19.
+es-419 | ¿Mis llantas están acabadas? |  | Todavía no. La trasera izquierda está al {tyres.lr_tread_pct} y ya hicieron {tyres.used_laps}.
+es-419 | ¿Hace mucho calor? |  | {weather.air_c} en el aire y {weather.track_c} en el asfalto.
+es-419 | ¿Estoy cerca de una sanción? |  | Ya usaste {limits.points} de {limits.limit_points}.
+es-419 | ¿Tiempo de vuelta? |  | {me.last_lap_time}, contra {me.best_lap_time} de tu mejor.
+es-419 | ¿Qué hace Ruiz? | behind.faster=him | Giró en {behind.last_lap_time}, y en promedio es {behind.faster_by_s_per_lap} más rápido que tú.
+es-419 | ¿Queda mucho? |  | {session.to_go_laps}, más o menos {session.left_min}.
+es-419 |  | behind.gap_trend=closing | Ojo al espejo, Ruiz está a {behind.gap_s} y acercándose.
+es-419 | ¿Cómo vamos? | ahead.gap_trend=closing | Vamos bien. {me.place} en la clase, Moreau está {ahead.gap_s} adelante y la diferencia baja cada vuelta.
+es-419 | ¿Qué hago para alcanzar a Moreau? | ahead.gap_trend=closing | Mantén este ritmo. Estás {ahead.gap_s} atrás y le ganas {ahead.gap_change_s_per_lap}, con {session.to_go_laps} para hacerlo.
+es-419 | ¿Ruiz es una amenaza? | behind.gap_trend=growing behind.faster=me | No. Le llevas {behind.gap_s} y él pierde {behind.gap_change_s_per_lap}.
+es-419 | ¿Tenemos combustible suficiente? |  | Hasta la bandera no. Tenemos para {fuel.left_laps} y a la carrera le quedan {session.to_go_laps}.
+es-419 | ¿Cuánto van a cargar? |  | {fuel.add_l}, con eso llegamos al final.
+es-419 | ¿Paramos pronto? |  | En la {stop.on_lap}. Por ahora ese es el plan.
+es-419 | ¿Qué cuesta parar ahora? |  | Cuesta {stop.loss_s} y te deja {stop.now_place}.
+es-419 | ¿Cómo están mis llantas? |  | Gastadas, pero bien. {tyres.used_laps} encima, y la delantera derecha ya está al {tyres.rf_tread_pct}.
+es-419 | ¿Puedo apretar? |  | Sí, a las llantas les quedan {tyres.good_for_laps}.
+es-419 | ¿Hay lluvia? | weather.rain=no weather.track=dry | Nada. La pista está seca y hay {weather.air_c} afuera.
+es-419 | ¿Cuál es mi promedio? |  | Tu promedio es {me.pace_lap_time}.
+es-419 | ¿Dónde está Weber? |  | En la punta, {leader.gap_s} adelante tuyo.
+es-419 | ¿Qué vuelta es esta? |  | Esta es la {session.lap} de {session.total_laps}.
+es-419 | ¿Dónde se va el tiempo? |  | Lo más grande es la curva cinco. Pierdes {corner.lost_s} ahí en cada vuelta.
+es-419 |  | behind.gap_trend=closing | Ruiz encontró ritmo. {behind.gap_s} y acercándose.
+es-419 |  |  | Auto más lento a {road_ahead.gap_s}, un GT3.
+es-419 | Prueba de radio, ¿cómo va? | behind.gap_trend=steady | Te escucho bien. Vas {me.place}, con {behind.gap_s} sobre Ruiz, y eso no se mueve.
+es-419 | ¿Cuánto cargamos? |  | Cargaremos {fuel.add_l} en la próxima.
+es-419 | Háblame del combustible |  | El tanque está en {fuel.left_l}. Gastas {fuel.use_l_per_lap}, así que nos [falta/faltan] {fuel.short_laps}.
+es-419 | ¿Y si paro ya? |  | Quedarías {stop.now_place}, con {stop.now_ahead_gap_s} con el auto 19 y {stop.now_behind_gap_s} con el auto 77 atrás.
+es-419 | ¿Cuántas vueltas tienen estas llantas? |  | Tienen {tyres.used_laps}.
+es-419 | ¿Qué temperatura hay? |  | La pista está a {weather.track_c}, el aire a {weather.air_c}.
+es-419 | ¿Fui más rápido que él? |  | Tú hiciste {me.last_lap_time}, él hizo {ahead.last_lap_time}.
+es-419 | ¿En qué punto está la carrera? |  | Estamos en la {session.lap}, todavía [queda/quedan] {session.to_go_laps}.
+es-419 |  | ahead.gap_trend=closing | Lo tienes al alcance, {ahead.gap_s}. Mételes presión.
+es-419 |  |  | Estás perdiendo {corner.lost_s} por vuelta en la curva cinco, frena un poco más tarde.

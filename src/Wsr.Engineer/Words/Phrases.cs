@@ -1,0 +1,116 @@
+using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
+
+namespace Wsr.Engineer.Words;
+
+/// <param name="Urgency">0 cannot wait, 1 answers the driver, 2 is over soon, 3 is useful, 4 is nice.</param>
+/// <param name="Facts">What it rests on, for "Prove it".</param>
+/// <param name="Seconds">Estimated speaking time.</param>
+public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<Fact> Facts, float Seconds);
+
+/// <summary>
+/// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, answers.txt and radio.txt, one block
+/// per call with all languages below each other; how to read them stands at the top of calls.txt. A call is said only when the
+/// facts it speaks of are in the sheet, so it can never claim more than they do.
+/// </summary>
+public sealed class Phrases(Language language, Character character, SpeakingTime time)
+{
+    private static readonly string[] Characters = ["calm", "warm", "tough"];
+    private static readonly Lazy<Dictionary<string, Call>> All = new(Read);
+    private readonly Dictionary<string, int> _said = [];
+
+    /// <summary>One way to say a call, short for the short straights and long where there is room.</summary>
+    internal readonly record struct Wording(string Language, string Character, string Short, string Long);
+
+    /// <summary>The wordings that are right while the conditions hold: "path=text", "path" = is known, "!path" = is not.</summary>
+    internal sealed record Case(string[] Conditions, List<Wording> Wordings);
+
+    internal sealed record Call(string Name, int Urgency, List<Case> Cases);
+
+    public static IReadOnlyCollection<string> Calls => All.Value.Keys;
+
+    internal static Call Find(string call) => All.Value[call];
+
+    /// <summary>
+    /// The call for this moment, or null when the sheet lacks the facts for it. Wordings take turns, so what comes often does not
+    /// always sound the same.
+    /// </summary>
+    /// <param name="room">Seconds there are to speak: the long form when it fits, else the short one.</param>
+    public Line? Say(string call, FactSheet sheet, float room = float.PositiveInfinity)
+    {
+        var found = All.Value[call];
+        var check = new SentenceCheck(language, sheet);
+        foreach (var part in found.Cases)
+        {
+            if (!part.Conditions.All(condition => Holds(condition, sheet))) continue;
+            var wordings = part.Wordings.Where(IsMine).ToList();
+            var turn = _said.GetValueOrDefault(call);
+            for (var i = 0; i < wordings.Count; i++)
+            {
+                var wording = wordings[(turn + i) % wordings.Count];
+                if (Finish(wording.Long, false) is { } full && full.Seconds <= room) return full;
+                if (Finish(wording.Short, true) is { } brief) return brief;
+            }
+
+            Line? Finish(string text, bool brief)
+            {
+                if (check.Say(Agree(text, sheet), brief) is not var (words, facts)) return null;
+                _said[call] = turn + 1;
+                return new Line(call, found.Urgency, words, facts, time.Seconds(words));
+            }
+        }
+        return null;
+    }
+
+    private bool IsMine(Wording wording) => IsFor(wording, language, character);
+
+    internal static bool IsFor(Wording wording, Language language, Character character) =>
+        (wording.Character == "any" || wording.Character == Characters[(int)character]) && (wording.Language == language.Code() || (wording.Language.Length == 2 && language.Code().StartsWith(wording.Language, StringComparison.Ordinal)));
+
+    private static bool Holds(string condition, FactSheet sheet)
+    {
+        var split = condition.Split('=');
+        var path = split[0].TrimStart('!');
+        var known = sheet.Facts.Any(fact => (fact.Path == path || Slots.IsTwin(fact.Path, path)) && fact.Kind != FactKind.NotReported && (split.Length < 2 || fact.Text == split[1] || (float.TryParse(split[1], out var value) && fact.Value == value)));
+        return known != (condition[0] == '!');
+    }
+
+    /// <summary>"[Falta/Faltam] {session.to_go_laps}": the verb agrees with the number that follows.</summary>
+    internal string Agree(string text, FactSheet sheet)
+    {
+        for (var open = text.IndexOf('['); open >= 0; open = text.IndexOf('['))
+        {
+            var close = text.IndexOf(']', open);
+            var forms = text[(open + 1)..close].Split('/');
+            var path = text[(text.IndexOf('{', close) + 1)..text.IndexOf('}', close)];
+            var fact = sheet.Facts.FirstOrDefault(fact => fact.Path == path || Slots.IsTwin(fact.Path, path));
+            var one = Lexicon.For(language)["is-one"].Contains(Speaker.For(language).Say(fact)?.Split(' ')[0]);
+            text = text[..open] + forms[one ? 0 : 1] + text[(close + 1)..];
+        }
+        return text;
+    }
+
+    private static Dictionary<string, Call> Read()
+    {
+        var calls = new Dictionary<string, Call>();
+        Call? call = null;
+        foreach (var line in Lexicon.Lines("calls.txt").Concat(Lexicon.Lines("answers.txt")).Concat(Lexicon.Lines("radio.txt")))
+        {
+            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (line[0] == '[')
+            {
+                call = new Call(words[0][1..^1], int.Parse(words[1]), []);
+                calls.Add(call.Name, call);
+                if (words.Length > 2) call.Cases.Add(new Case(words[2..], []));
+            }
+            else if (line[0] == '?') call!.Cases.Add(new Case(words[1..], []));
+            else
+            {
+                if (call!.Cases.Count == 0) call.Cases.Add(new Case([], []));
+                var forms = line[(line.IndexOf(words[1], words[0].Length, StringComparison.Ordinal) + words[1].Length)..].Split('|', StringSplitOptions.TrimEntries);
+                call.Cases[^1].Wordings.Add(new Wording(words[0], words[1], forms[0], forms[^1]));
+            }
+        }
+        return calls;
+    }
+}
