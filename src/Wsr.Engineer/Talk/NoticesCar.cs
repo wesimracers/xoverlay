@@ -317,7 +317,7 @@ internal sealed class CheckNotice() : Notice("checks")
         {
             _rules = true;
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
-            if (Checks.PitRules(race.Info.Rules.SeriesTag, before) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
+            if (Checks.PitRules(race.Info.Rules.SeriesTag, before, stops: race.Fuel.Margin < 0) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
     }
 
