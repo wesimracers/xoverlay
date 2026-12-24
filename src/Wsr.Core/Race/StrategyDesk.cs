@@ -9,8 +9,6 @@ public readonly record struct RejoinForecast
     public int ClassPosition { get; init; }
     public int CarAhead { get; init; }
     public float GapAhead { get; init; }
-    /// <summary>Cars of the same class as <see cref="CarAhead"/> that follow each other within 1.5 seconds and begin with it: "behind 4 GT3". 0 = not counted.</summary>
-    public int TrainAhead { get; init; }
     public int CarBehind { get; init; }
     public float GapBehind { get; init; }
     /// <summary>Seconds lost to traffic in the first three laps out, an estimate.</summary>
@@ -112,14 +110,10 @@ public readonly record struct RivalPlan(int Car, float LapsUntilStop, float Stop
 public sealed class StrategyDesk(RaceState race) : RaceModule(race)
 {
     /// <summary>Total time a stop costs under green, learned for this track.</summary>
-    public Reading PitLoss { get; private set; } = Reading.Unknown;
-    /// <summary>Best option first, for every idea (how many stops, wet or dry) only its best one. Empty until the race has enough data.</summary>
+    public Reading PitLoss => Reading.Unknown;
+    /// <summary>Best option first. Empty until the race has enough data.</summary>
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
-    /// <summary>
-    /// The plan we stand by. Replaced only by one that is better by more than 2 s with a chance of at least 70%, so advice does not
-    /// jump from lap to lap. A stop leaves it in the moment it has been made, without waiting for the next look: else everybody
-    /// who reads it would call the driver in once more. Null until there is one.
-    /// </summary>
+    /// <summary>The plan we stand by. Replaced only by one that is better by more than 2 s with a chance of at least 70%, so advice does not jump from lap to lap. Null until there is one.</summary>
     public StopOption? Plan { get; private set; }
     /// <summary>First and last lap of the stop window in which every lap costs less than two seconds more than the best. (0, 0) when no stop is needed, (-1, -1) while unknown.</summary>
     public (int First, int Last) Window { get; private set; } = (-1, -1);
@@ -136,7 +130,7 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     /// <summary>Choices about to disappear, the most urgent first, at most three.</summary>
     public IReadOnlyList<Door> Doors { get; private set; } = [];
     public IReadOnlyList<NextMark> Next { get; private set; } = [];
-    /// <summary>Plan A, B and C as agreed before the race, with all their stops. The letter stays with the idea while its laps move, see <see cref="LetterOf"/>.</summary>
+    /// <summary>Plan A, B and C as agreed before the race. The letter stays with the idea while its laps move.</summary>
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
@@ -144,31 +138,6 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     public IReadOnlyList<float> PlaceChances { get; private set; } = [];
     /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
     public float LitreWorth { get; private set; } = float.NaN;
-
-    /// <summary>
-    /// The letter of the idea that a plan follows: as many stops in the whole race, and from now on on the same kinds of tyres.
-    /// '\0' when it is none of those agreed on. The one answer for screen and voice.
-    /// </summary>
-    /// <param name="made">Real stops so far, see <see cref="CarPits.Count"/>: a plan holds only those that are still to come.</param>
-    public static char LetterOf(StopOption plan, IReadOnlyList<(char Letter, StopOption Plan)> letters, int made)
-    {
-        // A stop that keeps the tyres fits to any kind, but only when no other idea says exactly the same.
-        for (var exact = 1; exact >= 0; exact--)
-        {
-            for (var i = 0; i < letters.Count; i++)
-            {
-                var agreed = letters[i].Plan.Stops;
-                var same = made >= 0 && agreed.Count == made + plan.Stops.Count;
-                for (var stop = 0; same && stop < plan.Stops.Count; stop++)
-                {
-                    var (one, other) = (Model.TyreMark.KindOf(agreed[made + stop].Tyres), Model.TyreMark.KindOf(plan.Stops[stop].Tyres));
-                    same = one == other || (exact == 0 && (one == Model.TyreKind.Unknown || other == Model.TyreKind.Unknown));
-                }
-                if (same) return letters[i].Letter;
-            }
-        }
-        return '\0';
-    }
 
     /// <summary>Forecast for two cars of any class, over the given number of laps.</summary>
     public CatchForecast Catch(int chaser, int target, int laps = 10) => default;

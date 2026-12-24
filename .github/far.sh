@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; for t in Core Engineer; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at (Xunit|System|Microsoft)|^$" | cut -c1-900 | tail -40; done
+dotnet build tests/Wsr.Engineer.Tests -c Release -v q 2>&1 | grep -E "error|warning" | sort -u | head; for i in $(seq 1 10); do dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "Passed Wsr|^$" | cut -c1-260 | tail -24; done

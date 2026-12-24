@@ -54,7 +54,7 @@ public sealed class IncidentBook : RaceModule
     public int DisqualifyAt { get; private set; } = -1;
     /// <summary>Points left before the next penalty, -1 when there is no limit.</summary>
     public int Left => NextPenaltyAt < 0 || Points < 0 ? -1 : Math.Max(0, NextPenaltyAt - Points);
-    /// <summary>LMU: track-limit points and the number of them at which the next penalty comes, NaN elsewhere.</summary>
+    /// <summary>LMU: track-limit points and their limit, NaN elsewhere.</summary>
     public float TrackLimitPoints { get; private set; } = float.NaN;
     public float TrackLimitAt { get; private set; } = float.NaN;
 
@@ -123,11 +123,7 @@ public sealed class IncidentBook : RaceModule
             return;
         }
         // Above the limit the next multiple of it counts.
-        if (quarters && now >= limit)
-        {
-            limit *= (now / Math.Max(1, limit)) + 1;
-            TrackLimitAt = limit * Quarter;
-        }
+        if (quarters) limit *= (now / Math.Max(1, limit)) + 1;
         if (Count(now)) _nextReckoning = 0;
         if (Race.Now < _nextReckoning) return;
         _nextReckoning = Race.Now + ReckonEvery;
