@@ -35,7 +35,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
     private long _row;
     private double _shownTime, _lineAt = double.NegativeInfinity, _east = double.NaN, _north = double.NaN;
     private int _number, _stint = stint, _stintLap, _tyreLaps;
-    private bool _stopped, _nextIsNew;
+    private bool _stopped, _nextIsNew, _fromPits;
 
     public List<RecordedLap> Laps { get; } = [];
     public List<RunLap> RunLaps { get; } = [];
@@ -144,17 +144,16 @@ internal sealed class LapCutter(IbtFile file, int stint)
         var seconds = (at - lap.Begin) / file.RowsPerSecond;
         var complete = lap.FromLine && atLine && seconds > ShortestLap;
         var time = complete ? (float)seconds : float.NaN;
-        _stintLap++;
         // The first lap tells whether the tyres are new or how far they have gone already. From there on laps are counted.
-        if (_stintLap > 1) _tyreLaps += _tyreLaps > 0 ? 1 : 0;
-        else _tyreLaps = _before[Odometer] >= 0 && _length > 0 ? Math.Max(1, (int)Math.Round(_before[Odometer] / _length)) : -1;
+        if (++_stintLap > 1) _tyreLaps += _tyreLaps > 0 ? 1 : 0;
+        else (_tyreLaps, _fromPits) = (_before[Odometer] >= 0 && _length > 0 ? Math.Max(1, (int)Math.Round(_before[Odometer] / _length)) : -1, (lap.Marks & LapMarks.Out) != 0);
         Laps.Add(new RecordedLap(_stint, _number, time, (lap.Marks & LapMarks.Out) != 0, (lap.Marks & LapMarks.In) != 0, complete, lap.Heights.Ranges(), _hasSplitter ? lap.Heights.SplitterDips : -1));
         var marks = lap.Marks;
         if (!complete) marks |= LapMarks.Incomplete;
         if (_isRace && _number <= 1) marks |= LapMarks.First;
         if (lap.FuelAdded > Refill) marks |= LapMarks.Refuelled;
         if (lap.Wetness > 0 && _before[Wetness] > 0 && lap.Wetness != _before[Wetness]) marks |= LapMarks.TrackChanged;
-        if (_stintLap == 2 && _tyreLaps == 2) marks |= LapMarks.FreshTyres;
+        if (_stintLap == 2 && _tyreLaps == 2 && _fromPits) marks |= LapMarks.FreshTyres;
         var tyre = _before[Tyre] >= 0 && _before[Tyre] < _marks.Count ? _marks[(int)_before[Tyre]] : TyreMark.Unknown;
         var record = new LapRecord(_number, time, marks, _before[Clock] + ((at - _row) / file.RowsPerSecond), tyre, _before[Wetness] > 0 ? (byte)_before[Wetness] : (byte)0, (short)_stintLap, (short)_tyreLaps,
             (float)(lap.Fuel - _before[Fuel] + lap.FuelAdded), (float)_before[Fuel], float.NaN, (float)_before[TrackTemp], 0);

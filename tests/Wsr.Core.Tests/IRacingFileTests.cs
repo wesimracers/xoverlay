@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
@@ -30,9 +31,9 @@ public sealed class IRacingFileTests : IDisposable
     /// <param name="text">Changes the text of the file.</param>
     /// <param name="row">Changes each row before it is written; the number is its number in the file.</param>
     /// <returns>When the car crossed the line, in seconds of the simulated race, and the fuel it had then.</returns>
-    private List<(double At, float Fuel)> Drive(string name, double seconds, int session = 0, double clock = 0, bool finish = true, Func<string, string>? text = null, Action<FakeIRacing, Frame, int>? row = null)
+    private List<(double At, float Fuel)> Drive(string name, double seconds, int session = 0, double clock = 0, bool finish = true, Func<string, string>? text = null, Action<FakeIRacing, Frame, int>? row = null, DemoScript? script = null)
     {
-        var (race, frame, lines) = (new RaceSimulator(Small), new Frame(), new List<(double, float)>());
+        var (race, frame, lines) = (new RaceSimulator(script ?? Small), new Frame(), new List<(double, float)>());
         var length = race.Info.Track.LengthMetres;
         var game = new FakeIRacing(8, OnlyInFiles) { LapMetres = length };
         race.Step(1 / 60.0, frame);
@@ -91,7 +92,7 @@ public sealed class IRacingFileTests : IDisposable
         var run = await Run();
         Assert.Equal((SessionKind.Race, "2026.12.16.02", "iracing-900", "demogtp", "demo.sto"), (run.Kind, run.GameBuild, run.Track.Key, run.Car.Path, run.Car.SetupName));
         var (first, second) = (run.Laps[0].Lap, run.Laps[1].Lap);
-        Assert.Equal((LapMarks.First, LapMarks.FreshTyres), (first.Marks, second.Marks));
+        Assert.Equal((LapMarks.First, LapMarks.None), (first.Marks, second.Marks));
         Assert.Equal((1, 1, 2, 2), (first.StintLap, first.TyreLaps, second.StintLap, second.TyreLaps));
         Assert.Equal(('D', (byte)1, 30f), (first.Tyre, first.Wetness, first.TrackTemp));
         Assert.Equal(lines[1].Fuel, first.FuelLeft, 0.03f);
@@ -99,6 +100,33 @@ public sealed class IRacingFileTests : IDisposable
         Assert.Equal(lines[2].At, second.EndedAt, 0.02);
         Assert.True(run.Laps[2].Lap is { IsClean: true, CountsForPace: true, CountsForFuel: true });
         Assert.True(run.Laps[^1].Lap.Marks.HasFlag(LapMarks.Incomplete) && run.Laps[^1].Trace.Count == 0);
+    }
+
+    [Fact]
+    public async Task An_old_lap_says_the_same_as_a_lap_driven_live()
+    {
+        // With a stop for fuel in the middle.
+        var script = Small with { FuelAtStart = 0.2f };
+        var live = new RaceState(NoKnowledge.Instance);
+        var info = new RaceSimulator(script).Info with { Sessions = [new(0, SessionKind.Practice, "PRACTICE", 3600, -1), new(1, SessionKind.Race, "RACE", 3600, -1)] };
+        Drive("one.ibt", 300, session: 1, script: script, row: (_, frame, _) =>
+        {
+            (frame.Clock, frame.Known) = (frame.SessionTime, KnownFacts.PitRequest);
+            live.Update(frame, info);
+        });
+        var driven = live.Laps[0].All.ToArray();
+        var old = (await Run()).Laps.Select(lap => lap.Lap).ToArray();
+        Assert.True(driven.Length > 6 && driven.Any(lap => lap.Marks.HasFlag(LapMarks.Refuelled)));
+        for (var i = 0; i < driven.Length; i++)
+        {
+            var (one, two) = (driven[i], old[i]);
+            Assert.Equal((one.Number, one.Marks, one.Tyre, one.Wetness, one.StintLap, one.TyreLaps, one.TrackTemp), (two.Number, two.Marks, two.Tyre, two.Wetness, two.StintLap, two.TyreLaps, two.TrackTemp));
+            Assert.Equal(one.Time, two.Time, 0.002f);
+            Assert.Equal(one.EndedAt, two.EndedAt, 0.02);
+            Assert.Equal(one.FuelLeft, two.FuelLeft, 0.05f);
+            // Live, nothing is written down in the first six seconds of a session.
+            if (i > 0) Assert.Equal(one.FuelUsed, two.FuelUsed, 0.05f);
+        }
     }
 
     [Fact]
