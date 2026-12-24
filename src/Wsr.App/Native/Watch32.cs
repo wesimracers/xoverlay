@@ -74,6 +74,11 @@ internal static unsafe partial class Kernel32
     [LibraryImport("kernel32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+    /// <summary>Times in units of 100 nanoseconds since 1601.</summary>
+    [LibraryImport("kernel32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetProcessTimes(nint process, out long started, out long ended, out long inWindows, out long inProgram);
 }
 
 /// <summary>Load is the share of the whole memory that is in use, percent.</summary>
