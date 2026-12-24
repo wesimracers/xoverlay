@@ -12,15 +12,17 @@ namespace Wsr.Core.Games.IRacing;
 /// in metres, number of rows, metres between them, ..., seconds); then the rows, one about every two metres, 28 bytes each:
 /// seconds since the sector began, metres to the left of the middle of the road, heading, pitch, roll, 4 bytes that were
 /// always 0, then throttle, brake, clutch and gear + 1 as bytes.
+/// The metres are those of the middle of the road, not those the car has driven: see <see cref="SpeedOf"/>.
 /// </summary>
 public static class BlapFile
 {
-    private const int NameAt = 16, CarAt = 144, TrackAt = 1342, BuildAt = 1406, LapTimeAt = 1460, SectorCountAt = 1468, SectorsAt = 1472, SectorBytes = 32, RowBytes = 28;
+    private const int DriverIdAt = 12, NameAt = 16, CarAt = 144, TrackAt = 1342, BuildAt = 1406, LapTimeAt = 1460, SectorCountAt = 1468, SectorsAt = 1472, SectorBytes = 32, RowBytes = 28;
     private const int MostSectors = 64, MostRows = 60_000;
 
-    /// <param name="Car">The game's name of the car's folder: "porsche9922cup".</param>
-    /// <param name="Track">The same for the track: "interlagos gp".</param>
-    public sealed record Head(string Driver, string Car, string Track, DateOnly? Build, float Time);
+    /// <param name="Car">The game's name of the car, see <see cref="Model.PlayerCarInfo.Path"/>: "porsche9922cup", "stockcars toyotacamry2022".</param>
+    /// <param name="Track">The same for the track, see <see cref="Model.TrackInfo.Path"/>: "interlagos gp".</param>
+    /// <param name="DriverId">His number at iRacing. Only to be compared with the driver's own, never kept or logged.</param>
+    public sealed record Head(string Driver, long DriverId, string Car, string Track, DateOnly? Build, float Time);
 
     /// <summary>What stands at the top, null when it is no such file or a kind we do not know.</summary>
     /// <param name="file">At least the first <see cref="HeadBytes"/> bytes.</param>
@@ -29,7 +31,11 @@ public static class BlapFile
         if (file.Length < HeadBytes || !file.StartsWith("BLAP"u8) || BinaryPrimitives.ReadInt32LittleEndian(file[4..]) != 3) return null;
         var time = BinaryPrimitives.ReadSingleLittleEndian(file[LapTimeAt..]);
         var build = DateOnly.TryParseExact(Text(file, BuildAt, 10), "yyyy.MM.dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : (DateOnly?)null;
-        return time is > 5 and < 3600 ? new Head(Text(file, NameAt, 64), Text(file, CarAt, 64), Text(file, TrackAt, 64).Replace('\\', ' '), build, time) : null;
+        var driver = BinaryPrimitives.ReadInt32LittleEndian(file[DriverIdAt..]);
+        return time is > 5 and < 3600 ? new Head(Text(file, NameAt, 64), driver, NameOf(Text(file, CarAt, 64)), NameOf(Text(file, TrackAt, 64)), build, time) : null;
+
+        // Two folders in one another, where the session text has a space.
+        static string NameOf(string path) => path.Replace('\\', ' ').Trim();
     }
 
     public const int HeadBytes = SectorsAt;
@@ -66,8 +72,8 @@ public static class BlapFile
     /// <summary>The rows of the sectors lie a little closer or farther apart: put onto one ruler.</summary>
     private static TargetLap InSteps(ReadOnlySpan<byte> rows, List<float> metres, List<float> seconds, List<int> lines, float length, Head head)
     {
-        var steps = (int)MathF.Round(length / TargetLap.Step);
-        var (time, throttle, brake, gear, side) = (new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new float[steps + 1]);
+        var steps = TargetLap.StepsFor(length);
+        var (time, throttle, brake, gear, side, heading) = (new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new float[steps + 1], new float[steps + 1]);
         sbyte engaged = 1;
         for (var (step, row) = (0, 0); step <= steps; step++)
         {
@@ -77,6 +83,7 @@ public static class BlapFile
             time[step] = seconds[row] + (share * (seconds[row + 1] - seconds[row]));
             var (before, after) = (lines[row] * RowBytes, lines[row + 1] * RowBytes);
             side[step] = Number(rows, before + 4) + (share * (Number(rows, after + 4) - Number(rows, before + 4)));
+            heading[step] = Number(rows, before + 8) + (share * MathF.IEEERemainder(Number(rows, after + 8) - Number(rows, before + 8), MathF.Tau));
             var pedals = (share < 0.5f ? before : after) + 24;
             (throttle[step], brake[step]) = (rows[pedals], rows[pedals + 1]);
             // Between two gears the file says neutral for a moment.
@@ -84,7 +91,37 @@ public static class BlapFile
             gear[step] = engaged;
         }
         (time[0], time[^1]) = (0, head.Time);
-        return new TargetLap(length, time, throttle, brake, gear) { Source = TargetSource.LapFile, Driver = head.Driver, Build = head.Build, Side = side };
+        return new TargetLap(length, time, throttle, brake, gear) { Source = TargetSource.LapFile, Driver = head.Driver, Build = head.Build, Side = side, Speed = SpeedOf(length / steps, time, side, heading) };
+    }
+
+    /// <summary>
+    /// What the speedometer showed. The way is measured along the middle of the road, and on the inside of a bend a car has less
+    /// to drive: in hairpins that is up to a tenth. The bend of the road comes out of the heading of the car and how it moves
+    /// across the road.
+    /// </summary>
+    private static float[] SpeedOf(float step, float[] time, float[] side, float[] heading)
+    {
+        // Steps to both sides: hands tremble, the road does not.
+        const int bend = 7, across = 2;
+        var speed = new float[time.Length];
+        for (var i = 0; i < speed.Length; i++)
+        {
+            var (from, to) = Around(i, bend);
+            var turns = MathF.IEEERemainder(heading[to] - heading[from], MathF.Tau) - MathF.Atan(Across(to)) + MathF.Atan(Across(from));
+            var along = 1 - (turns / ((to - from) * step) * side[i]);
+            (from, to) = Around(i, 1);
+            speed[i] = (to - from) * step / Math.Max(1e-4f, time[to] - time[from]) * MathF.Sqrt((along * along) + (Across(i) * Across(i)));
+        }
+        return speed;
+
+        (int From, int To) Around(int i, int steps) => (Math.Max(0, i - steps), Math.Min(time.Length - 1, i + steps));
+
+        // Metres to the left for every metre along the road.
+        float Across(int i)
+        {
+            var (from, to) = Around(i, across);
+            return (side[to] - side[from]) / ((to - from) * step);
+        }
     }
 
     private static float Number(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadSingleLittleEndian(bytes[at..]);

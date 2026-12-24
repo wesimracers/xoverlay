@@ -105,7 +105,7 @@ internal sealed class SessionText(ICarLibrary cars)
     private void ReadWeekend(ReadOnlySpan<byte> part)
     {
         var (evt, trackId, turns, official, team, isReplay) = (0, 0, 0, false, false, false);
-        var (name, layout, direction, kind, build, tag, cautions) = ("", "", "", "", "", "", "");
+        var (path, name, layout, direction, kind, build, tag, cautions) = ("", "", "", "", "", "", "", "");
         var (length, pitSpeed) = (double.NaN, double.NaN);
         var (penaltyAt, penaltyEvery, disqualifyAt, repairs, isFixed) = (-1, -1, -1, -1, false);
         var lines = new TextLines(part, stackalloc char[TextParts.LongestKey]);
@@ -116,6 +116,7 @@ internal sealed class SessionText(ICarLibrary cars)
                 case "Encoding": _utf8 = lines.Value.StartsWith("UTF"u8); break;
                 case "SubSessionID": evt = Math.Max(0, lines.Whole()); break;
                 case "TrackID": trackId = lines.Whole(); break;
+                case "TrackName": path = Text(lines); break;
                 case "TrackDisplayName": name = Text(lines); break;
                 case "TrackConfigName": layout = Text(lines); break;
                 case "TrackLength": length = lines.Number() * 1000; break;
@@ -141,7 +142,7 @@ internal sealed class SessionText(ICarLibrary cars)
         Keep(ref _build, build);
         Keep(ref _place, new TrackInfo
         {
-            Key = $"iracing-{trackId}", Name = name, Layout = layout, LengthMetres = length > 0 ? (float)length : float.NaN, PitSpeedLimit = pitSpeed > 0 ? (float)pitSpeed : float.NaN,
+            Key = $"iracing-{trackId}", Path = path, Name = name, Layout = layout, LengthMetres = length > 0 ? (float)length : float.NaN, PitSpeedLimit = pitSpeed > 0 ? (float)pitSpeed : float.NaN,
             TurnCount = turns, IsOval = direction is "left" or "right" || kind.Contains("oval", StringComparison.Ordinal),
         });
         Keep(ref _rules, new EventRules
