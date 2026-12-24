@@ -60,6 +60,12 @@ public sealed class ChatTextTests
     }
 
     [Theory]
+    [InlineData("GT2", "a gt2 car, no gt20", "a g\u00B7\u00B7 car, no gt20")]
+    [InlineData("troll_99*", "Troll_99x again", "T\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7x again")]
+    [InlineData("covid-19", "covid-19!", "c\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7!")]
+    public void Own_words_may_have_digits_and_signs(string word, string raw, string shown) => Assert.Equal(shown, Clean(raw, with: new ChatText([word], "en")).Text);
+
+    [Theory]
     [InlineData("bananas are allowed, so is a bandana")]
     [InlineData("nice pass in the cockpit view, great class battle on the grass")]
     [InlineData("the Wankel engine at Monza, Autodromo Nazionale")]
@@ -115,9 +121,28 @@ public sealed class ChatTextTests
     [Fact]
     public void An_answer_is_never_longer_than_the_service_takes_and_ends_at_a_word()
     {
-        Assert.Equal("thanks for", ChatText.Outgoing("thanks for watching", 12));
-        Assert.Equal("one line only", ChatText.Outgoing(" one\nline \u202Eonly ", 100));
-        Assert.Equal("a\U0001F525", ChatText.Outgoing("a\U0001F525\U0001F525", 4));
+        Assert.Equal("thanks for", ChatText.Outgoing("thanks for watching", 12, out _));
+        Assert.Equal("one line only", ChatText.Outgoing(" one\nline \u202Eonly ", 100, out _));
+        Assert.Equal("a\U0001F525", ChatText.Outgoing("a\U0001F525\U0001F525", 4, out var cut));
+        Assert.True(cut);
+    }
+
+    [Fact]
+    public void His_own_answer_is_read_back_to_the_end()
+    {
+        var answer = string.Join(' ', Enumerable.Range(0, 60).Select(number => $"word{(char)('a' + (number % 26))}"));
+        Assert.Equal(answer, Text.ForVoice(answer));
+    }
+
+    [Fact]
+    public void What_the_author_corrects_is_never_spoken_as_it_was_and_the_picture_of_a_link_is_no_correction()
+    {
+        var feed = new ChatFeed(Text);
+        feed.Add(new ChatMessage(ChatPlatform.Discord, "1", "c") { Author = "Jo", Text = "see https://example.com/race?", Spoken = "see https://example.com/race?" });
+        feed.Change(ChatPlatform.Discord, "1", "see https://example.com/race?");
+        Assert.False(feed.Messages[0].Read);
+        feed.Change(ChatPlatform.Discord, "1", "stay out");
+        Assert.Equal(("stay out", "Jo: stay out", true), (feed.Messages[0].Text, feed.Messages[0].Spoken, feed.Messages[0].Read));
     }
 
     [Fact]

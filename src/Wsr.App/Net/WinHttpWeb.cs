@@ -8,19 +8,21 @@ namespace Wsr.App.Net;
 /// <summary>
 /// The internet through Windows itself: its proxy settings, its certificates, HTTP/2 and compression where the other side
 /// offers them. No thread of ours waits for anything, so without a call or a live connection nothing is running. One for
-/// the whole app, because calls to the same address then share a connection.
+/// the whole app, because calls to the same address then share a connection. Dispose it last: Windows does not end the
+/// calls that are still running then.
 /// </summary>
 internal sealed class WinHttpWeb : IWeb, IDisposable
 {
-    private static readonly TimeSpan LivePatience = TimeSpan.FromSeconds(30);
     private readonly Lock _gate = new();
-    private nint _session;
+    private nint _session, _liveSession;
     private bool _disposed;
+
+    public TimeSpan LivePatience { get; init; } = LiveSocket.Patience;
 
     /// <summary>Starts on another thread: looking up proxy and address can take a moment, and the caller may be a window.</summary>
     public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => Task.Run(() => AskAsync(call, stop), stop);
 
-    public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => Task.Run(() => OpenLiveAsync(address, headers, stop), stop);
+    public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => Task.Run(() => LiveSocket.OpenAsync(() => OpenLiveAsync(address, headers, stop)), stop);
 
     private async Task<WebAnswer> AskAsync(WebCall call, CancellationToken stop)
     {
@@ -58,7 +60,8 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
     {
         WebRules.Check(headers);
         var target = WebRules.Address(address);
-        var connection = WinHttp.Connect(Session(), target.IdnHost, (ushort)target.Port, 0);
+        // Live connections have a session of their own: there they never get a connection that an earlier call left behind and that may be dead by now.
+        var connection = WinHttp.Connect(live ? Session(ref _liveSession) : Session(ref _session), target.IdnHost, (ushort)target.Port, 0);
         var flags = WinHttp.LeaveAddressAlone | (target.Scheme is "https" or "wss" ? WinHttp.Secure : 0);
         var opened = connection == 0 ? 0 : WinHttp.OpenRequest(connection, method, target.PathAndQuery, 0, 0, 0, flags);
         if (opened == 0)
@@ -137,18 +140,18 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
         return length;
     }
 
-    private unsafe nint Session()
+    private unsafe nint Session(ref nint session)
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_session != 0) return _session;
-            _session = WinHttp.Open("wesimracers", WinHttp.AutomaticProxy, 0, 0, WinHttp.Asynchronous);
-            if (_session == 0) throw new WebFault(WebFaultKind.Other, $"Windows does not let this app use the internet (error {WinHttpHandle.LastError}).");
+            if (session != 0) return session;
+            session = WinHttp.Open("wesimracers", WinHttp.AutomaticProxy, 0, 0, WinHttp.Asynchronous);
+            if (session == 0) throw new WebFault(WebFaultKind.Other, $"Windows does not let this app use the internet (error {WinHttpHandle.LastError}).");
             // Many homes have an IPv6 that does not work; without this every call there would first wait for it.
             var on = 1;
-            WinHttp.SetOption(_session, WinHttp.Ipv6FastFallback, &on, sizeof(int));
-            return _session;
+            WinHttp.SetOption(session, WinHttp.Ipv6FastFallback, &on, sizeof(int));
+            return session;
         }
     }
 
@@ -158,7 +161,8 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
         {
             _disposed = true;
             if (_session != 0) WinHttp.CloseHandle(_session);
-            _session = 0;
+            if (_liveSession != 0) WinHttp.CloseHandle(_liveSession);
+            _session = _liveSession = 0;
         }
     }
 

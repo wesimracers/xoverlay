@@ -27,7 +27,7 @@ public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<
 /// </summary>
 public sealed class LocalServer : IDisposable
 {
-    private const int MostHeaderBytes = 16384, MostReaders = 32;
+    private const int MostHeaderBytes = 16384, MostReaders = 100;
     private readonly TcpListener _listener;
     private readonly Func<LocalRequest, LocalAnswer> _answer;
     private readonly CancellationTokenSource _stop = new();
@@ -59,6 +59,8 @@ public sealed class LocalServer : IDisposable
             catch (Exception error) when (error is OperationCanceledException or SocketException or ObjectDisposedException)
             {
                 if (_stop.IsCancellationRequested) return;
+                // The system takes no connection at the moment. Asking without a pause would cost a whole processor core.
+                await Task.Delay(100).ConfigureAwait(false);
             }
         }
     }
@@ -72,8 +74,8 @@ public sealed class LocalServer : IDisposable
             {
                 client.NoDelay = true;
                 var stream = client.GetStream();
-                using var patience = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-                patience.CancelAfter(TimeSpan.FromSeconds(10));
+                // Not ended with the server: the last page of a sign-in is still on its way when the sign-in is over.
+                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 if (await ReadAsync(stream, ((IPEndPoint)client.Client.RemoteEndPoint!).Address, patience.Token).ConfigureAwait(false) is not { } request) return;
                 var answer = request.Method == "GET" ? _answer(request) : LocalAnswer.Text("Only GET", "text/plain", 405);
                 await stream.WriteAsync(Head(answer), patience.Token).ConfigureAwait(false);

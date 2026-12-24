@@ -28,17 +28,19 @@ public sealed class ChatOverlay : Overlay
 
     private static int LineHeight(SizedFont font) => (int)MathF.Round(font.Size * 1.3f);
 
+    /// <summary>Two columns: the sign of the service or an icon, and everything that is read.</summary>
+    private static (int Sign, int Text) Columns(OverlayStyle style) => (3 * style.Unit, (5 * style.Unit) + Wide(style.Label, "TW"));
+
     /// <summary>Draws one message above <paramref name="bottom"/> and moves that up. False when it does not fit: half a line helps nobody.</summary>
     private static bool TryMessage(ChatLine line, OverlayStyle style, DisplayList list, ref int bottom)
     {
         var theme = style.Theme;
         var height = LineHeight(style.Value);
-        var left = 3 * style.Unit;
+        var (left, textLeft) = Columns(style);
         var (sign, tint) = line.Platform switch
         {
             "Twitch" => ("TW", Rgba.Rgb(0xB9A3FF)), "YouTube" => ("YT", Rgba.Rgb(0xFF9A8F)), "Discord" => ("DC", Rgba.Rgb(0x9DB4FF)), _ => ("", theme.Off),
         };
-        var textLeft = left + (sign.Length == 0 ? 0 : Wide(style.Label, "TW") + (2 * style.Unit));
         var room = list.Width - (2 * style.Unit) - textLeft;
         var name = line.Author.Length == 0 ? 0 : Math.Min(room / 2, Wide(style.ValueBold, line.Author) + (2 * style.Unit));
         var place = line.Channel.Length == 0 ? 0 : Math.Min(room / 4, Wide(style.Label, line.Channel) + (2 * style.Unit));
@@ -66,7 +68,8 @@ public sealed class ChatOverlay : Overlay
     {
         if (chat.ReplyTo.Length == 0 && chat.Draft.Length == 0 && chat.Note.Length == 0 && !chat.Recording) return list.Height;
         var theme = style.Theme;
-        int left = 3 * style.Unit, room = list.Width - (2 * style.Unit) - left, small = LineHeight(style.Label), large = LineHeight(style.Value);
+        var (left, textLeft) = Columns(style);
+        int room = list.Width - (2 * style.Unit) - textLeft, small = LineHeight(style.Label), large = LineHeight(style.Value);
         Span<int> noteRows = stackalloc int[2], draftRows = stackalloc int[MostDraftRows];
         var notes = Rows(chat.Note, style.Label, room, noteRows);
         var drafts = Rows(chat.Draft, style.Value, room, draftRows);
@@ -79,10 +82,8 @@ public sealed class ChatOverlay : Overlay
         list.Fill(new Box(0, top, list.Width, height), theme.PanelAlt);
         list.Fill(new Box(0, top, list.Width, Math.Max(1, style.Unit / 4)), theme.Line);
         var y = top + style.Unit + (style.Unit / 2);
-        var icon = small;
-        if (chat.Recording) list.Shape(new Box(left - (style.Unit / 2), y, icon, icon), Shapes.Microphone, theme.Loss);
-        else list.Shape(new Box(left - (style.Unit / 2), y, icon, icon), Shapes.ChevronRight, theme.Label);
-        list.Text(new Box(left + icon, y, room - icon, small), chat.ReplyTo.Length > 0 ? chat.ReplyTo : "nobody chosen", style.Label, chat.ReplyTo.Length > 0 ? theme.Text : theme.Off);
+        list.Shape(new Box(left, y, small, small), chat.Recording ? Shapes.Microphone : Shapes.ChevronRight, chat.Recording ? theme.Loss : theme.Label);
+        list.Text(new Box(textLeft, y, room, small), chat.ReplyTo.Length > 0 ? chat.ReplyTo : "nobody chosen", style.Label, chat.ReplyTo.Length > 0 ? theme.Text : theme.Caution);
         y += small;
         y = Draw(chat.Draft, draftRows[..drafts], style.Value, theme.Key, large);
         Draw(chat.Note, noteRows[..notes], style.Label, theme.Label, small);
@@ -95,7 +96,7 @@ public sealed class ChatOverlay : Overlay
             var from = 0;
             foreach (var end in ends)
             {
-                list.Text(new Box(left, y, room, row), text[from..end].TrimStart(), font, color);
+                list.Text(new Box(textLeft, y, room, row), text[from..end].TrimStart(), font, color);
                 from = end;
                 y += row;
             }

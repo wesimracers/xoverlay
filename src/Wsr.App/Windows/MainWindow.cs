@@ -29,6 +29,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private Dib? _picture;
     private TextEditor? _editor;
     private EditBox? _wanted;
+    /// <summary>The offer to take a pasted key out of the clipboard, as long as it is on the screen.</summary>
+    private (string Text, uint Copied)? _offer;
     private bool _tracking, _drawing, _hiddenFromRecordings;
     private string _said = "";
 
@@ -131,6 +133,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 _wanted = null;
                 _shell.Draw(_ui, _app, _now, sheet.Surface.Width, sheet.Surface.Height, happened);
                 happened = default;
+                KeepOffer();
                 // A page may have shown a dialog, and meanwhile the window got another size.
                 if (!_ui.Again && sheet == _picture) break;
             }
@@ -183,7 +186,12 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     private void TellScreenReader(UiNode[] nodes)
     {
-        ScreenReader.Show(new ScreenReader.Picture(Handle, nodes, _ui.Focused, _editor?.Handle ?? 0, _editor?.Id ?? 0));
+        if (_editor is { Handle: not 0 } editor && Array.Find(nodes, node => node.Id == editor.Id) is { } box)
+        {
+            editor.Name(box);
+            nodes = Array.FindAll(nodes, node => node != box);
+        }
+        ScreenReader.Show(new ScreenReader.Picture(Handle, nodes, _ui.Focused));
         if (_ui.Message != _said && _ui.Message.Length > 0) ScreenReader.Say(_ui.Message);
         _said = _ui.Message;
     }
@@ -199,16 +207,28 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         if (tooLong) _ui.Toast($"That is too long. This box takes {_wanted?.Most} letters.");
         else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text)))
-        {
-            var copied = User32.GetClipboardSequenceNumber();
-            _ui.Toast("Your key is still in the clipboard, where every program can read it.", "Clear it", () => ClearClipboard(copied));
-        }
+            OfferToClear($"{(_wanted is { Secret: true } ? "Your key" : "That looks like a key. It")} is still in the clipboard, where every program can read it.", User32.GetClipboardSequenceNumber());
         Draw(default);
+    }
+
+    private void OfferToClear(string text, uint copied)
+    {
+        _offer = (text, copied);
+        _ui.Toast(text, "Clear it", () => ClearClipboard(copied));
+    }
+
+    /// <summary>Most people paste and press Enter at once. Then the page says that the key is saved, and the offer goes on behind that.</summary>
+    private void KeepOffer()
+    {
+        if (_offer is not { } offer || _ui.Message == offer.Text) return;
+        _offer = null;
+        if (_ui.Message.Length > 0 && User32.GetClipboardSequenceNumber() == offer.Copied) OfferToClear($"{_ui.Message} The key is still in the clipboard.", offer.Copied);
     }
 
     /// <summary>Only when nothing else was copied since.</summary>
     private void ClearClipboard(uint copied)
     {
+        _offer = null;
         if (User32.GetClipboardSequenceNumber() == copied && !WindowsDesktop.WriteClipboard(Handle, "")) _ui.Toast("Another program is using the clipboard.", "Try again", () => ClearClipboard(copied));
         else _ui.Toast(WindowsDesktop.KeepsClipboardHistory ? "Your key is gone from the clipboard. Windows + V still lists it, please delete it there too." : "Your key is gone from the clipboard.");
     }
@@ -338,7 +358,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                     Draw(default);
                 }
                 return 0;
-            case User32.WM_SETCURSOR when (l & 0xFFFF) == 1:
+            // The text field asks here first and has its own pointer.
+            case User32.WM_SETCURSOR when (l & 0xFFFF) == 1 && (nint)w == Handle:
                 User32.SetCursor(User32.LoadCursor(0, _ui.Cursor switch { UiCursor.Hand => 32649, UiCursor.Text => 32513, UiCursor.Move => 32646, UiCursor.SizeColumn => 32644, _ => 32512 }));
                 return 1;
             case User32.WM_CLOSE:
@@ -360,7 +381,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _tracking = User32.TrackMouseEvent(ref track) != 0;
     }
 
-    public static bool Pressed(int key) => User32.GetAsyncKeyState(key) < 0;
+    /// <summary>As it was when the present message was sent. A quick hand may have let go since.</summary>
+    public static bool Pressed(int key) => User32.GetKeyState(key) < 0;
 
     public static UiEvent KeyEvent(UiKey key) => new(UiEventKind.Key, Key: key, Shift: Pressed(ShiftKey), Ctrl: Pressed(Control));
 

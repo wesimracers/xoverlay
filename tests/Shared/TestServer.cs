@@ -14,6 +14,7 @@ internal sealed class TestServer : IDisposable
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Func<TestVisitor, Task> _script;
     private readonly bool _secure;
+    private volatile bool _over;
 
     public TestServer(Func<TestVisitor, Task> script, bool secure = false)
     {
@@ -27,13 +28,16 @@ internal sealed class TestServer : IDisposable
 
     private async Task AcceptAsync()
     {
-        try
+        while (!_over)
         {
-            while (true) _ = ServeAsync(await _listener.AcceptTcpClientAsync());
-        }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException)
-        {
-            // The test is over.
+            try
+            {
+                _ = ServeAsync(await _listener.AcceptTcpClientAsync());
+            }
+            catch (Exception error) when (error is SocketException or InvalidOperationException)
+            {
+                // The test is over. Or, on Windows only: a caller has left before he was let in, and the others still want to come in.
+            }
         }
     }
 
@@ -68,13 +72,18 @@ internal sealed class TestServer : IDisposable
         return X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null);
     }
 
-    public void Dispose() => _listener.Dispose();
+    public void Dispose()
+    {
+        _over = true;
+        _listener.Dispose();
+    }
 }
 
 /// <summary>One caller of a <see cref="TestServer"/>.</summary>
 internal sealed class TestVisitor(TcpClient client, Stream stream)
 {
-    private readonly byte[] _buffer = new byte[65536];
+    // Small at first: a caller may keep many connections open that he never uses.
+    private byte[] _buffer = new byte[1024];
     private int _length, _bodyStart;
 
     /// <summary>First line and headers as they arrived.</summary>
@@ -85,11 +94,15 @@ internal sealed class TestVisitor(TcpClient client, Stream stream)
     /// <summary>Empty when missing.</summary>
     public string Header(string name) => Head.Split("\r\n").FirstOrDefault(line => line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..].Trim() ?? "";
 
+    /// <summary>Waits for the first question, or for the next one after a question without a body. False when the caller hangs up.</summary>
     public async Task<bool> ReadHeadAsync()
     {
+        _buffer.AsSpan(_bodyStart, _length - _bodyStart).CopyTo(_buffer);
+        (_length, _bodyStart) = (_length - _bodyStart, 0);
         int end;
         while ((end = _buffer.AsSpan(0, _length).IndexOf("\r\n\r\n"u8)) < 0)
         {
+            if (_length == _buffer.Length) Array.Resize(ref _buffer, _length * 2);
             var read = await stream.ReadAsync(_buffer.AsMemory(_length));
             if (read == 0) return false;
             _length += read;
@@ -102,6 +115,7 @@ internal sealed class TestVisitor(TcpClient client, Stream stream)
     public async Task<string> ReadBodyAsync()
     {
         var wanted = _bodyStart + int.Parse(Header("Content-Length"));
+        if (wanted > _buffer.Length) Array.Resize(ref _buffer, wanted);
         while (_length < wanted) _length += await stream.ReadAsync(_buffer.AsMemory(_length));
         return Encoding.UTF8.GetString(_buffer, _bodyStart, wanted - _bodyStart);
     }

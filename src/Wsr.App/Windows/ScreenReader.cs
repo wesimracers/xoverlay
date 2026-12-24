@@ -17,11 +17,14 @@ internal static unsafe class ScreenReader
     /// <summary>Posted to the window when there is something for <see cref="TryTake"/>.</summary>
     public const uint Wish = User32.WM_APP + 21;
 
-    /// <param name="Field">The text field of Windows that lies over a box, 0 = none. It speaks for itself, but only we know its name.</param>
-    internal sealed record Picture(nint Window, UiNode[] Nodes, int Focused, nint Field, int FieldBox);
+    /// <param name="Nodes">Without the box that somebody types in: Windows' own field lies there and speaks for itself, see <see cref="Name"/>.</param>
+    internal sealed record Picture(nint Window, UiNode[] Nodes, int Focused);
 
     private const int Fine = 0, Gone = unchecked((int)0x80040201), Disabled = unchecked((int)0x80040200), NotPossible = unchecked((int)0x80131509), Refused = unchecked((int)0x80070005),
         NoSuchFace = unchecked((int)0x80004002), Failed = unchecked((int)0x80004005);
+    private const uint WholeField = 0xFFFFFFFC;
+    private static readonly Guid Labels = new("B5F8350B-0548-48B1-A6EE-88BD00B4A5E7"), LabelsFace = new("6E26E776-04F0-495D-80E4-3330352E3169"),
+        NameLabel = new("608D3DF8-8128-4AA7-A428-F55E49267291"), HelpLabel = new("C831E11F-44DB-4A99-9768-CB8F978B7231");
     private static readonly ConcurrentQueue<UiAction> Wishes = new();
     private static readonly UiNode Root = new(0, -1, UiRole.Group, "", default);
     private static volatile Picture? _now;
@@ -33,7 +36,7 @@ internal static unsafe class ScreenReader
 
     public static nint Answer(nint window, nuint w, nint l)
     {
-        _now ??= new Picture(window, [], 0, 0, 0);
+        _now ??= new Picture(window, [], 0);
         var root = FaceOf(0, SimpleFace);
         var answer = Automation.UiaReturnRawElementProvider(window, w, l, root);
         Drop(root);
@@ -47,12 +50,11 @@ internal static unsafe class ScreenReader
         _now = now;
         if (!Automation.UiaClientsAreListening()) return;
         if (before is null || !before.Nodes.Select(node => node.Id).SequenceEqual(now.Nodes.Select(node => node.Id))) Tell(0, root => Automation.UiaRaiseStructureChangedEvent((void*)root, 2, null, 0));
-        // Windows' own field tells about itself.
-        if (now.Focused != 0 && now.Focused != before?.Focused && now.Focused != now.FieldBox) Tell(now.Focused, node => Automation.UiaRaiseAutomationEvent((void*)node, 20005));
+        if (now.Focused != 0 && now.Focused != before?.Focused && Find(now, now.Focused) is not null) Tell(now.Focused, node => Automation.UiaRaiseAutomationEvent((void*)node, 20005));
         if (before is null) return;
         var old = before.Nodes.ToDictionary(node => node.Id);
         foreach (var node in now.Nodes)
-            if (node.Role != UiRole.Text && node.Id != now.FieldBox && old.TryGetValue(node.Id, out var was) && (was.On != node.On || was.Value != node.Value)) TellChange(was, node);
+            if (node.Role != UiRole.Text && old.TryGetValue(node.Id, out var was) && (was.On != node.On || was.Value != node.Value)) TellChange(was, node);
     }
 
     /// <summary>Reads something aloud that appeared by itself.</summary>
@@ -67,6 +69,25 @@ internal static unsafe class ScreenReader
         {
             // Windows before 2017.
         }
+    }
+
+    /// <summary>Only we know what Windows' text field is for. It is not joined with our own list: Windows gets stuck on that.</summary>
+    public static void Name(nint field, UiNode box)
+    {
+        var labels = Com.Create(Labels, LabelsFace);
+        var set = (delegate* unmanaged<nint, nint, uint, uint, Guid*, char*, int>)Com.Method(labels, 7);
+        foreach (var (kind, text) in new[] { (NameLabel, box.Name), (HelpLabel, box.Help) })
+            fixed (char* words = text) set(labels, field, WholeField, 0, &kind, words);
+        Com.Release(labels);
+    }
+
+    /// <summary>Before the field is destroyed.</summary>
+    public static void Unname(nint field)
+    {
+        var labels = Com.Create(Labels, LabelsFace);
+        var kinds = stackalloc Guid[] { NameLabel, HelpLabel };
+        ((delegate* unmanaged<nint, nint, uint, uint, Guid*, int, int>)Com.Method(labels, 9))(labels, field, WholeField, 0, kinds, 2);
+        Com.Release(labels);
     }
 
     public static void Close(nint window)
@@ -125,7 +146,6 @@ internal static unsafe class ScreenReader
     private static Variant PropertyOf(Picture now, UiNode node, int property)
     {
         const int type = 30003, name = 30005, hasFocus = 30008, canFocus = 30009, enabled = 30010, automationId = 30011, help = 30013, isControl = 30016, isContent = 30017, isPassword = 30019, outOfSight = 30022, framework = 30024;
-        var lent = node.Id == now.FieldBox && now.Field != 0;
         return property switch
         {
             framework => Variant.Of("wesimracers"),
@@ -133,8 +153,6 @@ internal static unsafe class ScreenReader
             name => Variant.Of(node.Role == UiRole.Text && node.Value.Length > 0 ? $"{node.Name}: {node.Value}" : node.Name),
             help => Variant.Of(node.Help),
             automationId => Variant.Of($"{node.Role}.{node.Name}"),
-            // Windows knows the rest about its own field better.
-            _ when lent => default,
             type => Variant.Of(TypeOf(now, node)),
             hasFocus => Variant.Of(node.Id == now.Focused),
             canFocus => Variant.Of(node.Focusable),
@@ -169,7 +187,7 @@ internal static unsafe class ScreenReader
     // One block of memory per element, with one face for each interface. A face begins with the address of its table of
     // methods, which is all that COM asks for, and then leads back to the element.
 
-    private const int SimpleFace = 0, FragmentFace = 1, RootFace = 2, OverrideFace = 3, InvokeFace = 4, ToggleFace = 5, ValueFace = 6, RangeFace = 7, SelectionFace = 8, ExpandFace = 9, FaceCount = 10;
+    private const int SimpleFace = 0, FragmentFace = 1, RootFace = 2, InvokeFace = 3, ToggleFace = 4, ValueFace = 5, RangeFace = 6, SelectionFace = 7, ExpandFace = 8, FaceCount = 9;
 
     private struct Face { public nint* Methods; public Element* Owner; }
 
@@ -181,7 +199,7 @@ internal static unsafe class ScreenReader
     private static readonly Guid Unknown = new("00000000-0000-0000-C000-000000000046");
     private static readonly Guid[] Names =
     [
-        new("D6DD68D1-86FD-4332-8666-9ABEDEA2D24C"), new("F7063DA8-8359-439C-9297-BBC5299A7D87"), new("620CE2A5-AB8F-40A9-86CB-DE3C75599B58"), new("1D5DF27C-8947-4425-B8D9-79787BB460B8"),
+        new("D6DD68D1-86FD-4332-8666-9ABEDEA2D24C"), new("F7063DA8-8359-439C-9297-BBC5299A7D87"), new("620CE2A5-AB8F-40A9-86CB-DE3C75599B58"),
         new("54FCB24B-E18E-47A2-B4D3-ECCBE77599A2"), new("56D00BD0-C4F4-433C-A836-1A52A57E0892"), new("C7935180-6FB3-4201-B174-7DF73ADBF64A"), new("36DC7AEF-33E6-4691-AFE1-2BE7274B3D33"),
         new("2ACAD808-B2D4-452D-A407-91FF1AD167B2"), new("D847D3A5-CAB0-4A98-8C32-ECB45C59AD24"),
     ];
@@ -197,7 +215,6 @@ internal static unsafe class ScreenReader
             [(nint)(delegate* unmanaged<Face*, int, void**, int>)&Navigate, (nint)(delegate* unmanaged<Face*, nint*, int>)&RuntimeId, (nint)(delegate* unmanaged<Face*, ScreenBox*, int>)&Bounds, (nint)(delegate* unmanaged<Face*, nint*, int>)&InnerWindows,
                 (nint)(delegate* unmanaged<Face*, int>)&TakeFocus, (nint)(delegate* unmanaged<Face*, void**, int>)&FragmentRoot],
             [(nint)(delegate* unmanaged<Face*, double, double, void**, int>)&FromPoint, (nint)(delegate* unmanaged<Face*, void**, int>)&Focused],
-            [(nint)(delegate* unmanaged<Face*, nint, void**, int>)&ForWindow],
             [press],
             [press, isOn],
             [(nint)(delegate* unmanaged<Face*, char*, int>)&SetText, (nint)(delegate* unmanaged<Face*, nint*, int>)&Text, (nint)(delegate* unmanaged<Face*, int*, int>)&IsTextFixed],
@@ -271,7 +288,7 @@ internal static unsafe class ScreenReader
         for (var i = 0; i < FaceCount; i++)
         {
             if (*wanted != Names[i] && (i != SimpleFace || *wanted != Unknown)) continue;
-            if (i is RootFace or OverrideFace && owner->Id != 0) return NoSuchFace;
+            if (i == RootFace && owner->Id != 0) return NoSuchFace;
             Interlocked.Increment(ref owner->References);
             *found = (Face*)&owner->Faces + i;
             return Fine;
@@ -297,18 +314,17 @@ internal static unsafe class ScreenReader
 
     [UnmanagedCallersOnly]
     private static int Pattern(Face* self, int pattern, void** face) =>
-        Read(self, (nint*)face, (now, node) => FaceFor(pattern, node.Role) is >= 0 and var number && (node.Id != now.FieldBox || now.Field == 0) ? (nint)FaceOf(node.Id, number) : 0);
+        Read(self, (nint*)face, (_, node) => FaceFor(pattern, node.Role) is >= 0 and var number ? (nint)FaceOf(node.Id, number) : 0);
 
     [UnmanagedCallersOnly]
     private static int Property(Face* self, int property, Variant* value) => Read(self, value, (now, node) => PropertyOf(now, node, property));
 
-    /// <summary>What Windows itself knows about a real window: ours, and the text field in it.</summary>
+    /// <summary>What Windows itself knows about our window.</summary>
     [UnmanagedCallersOnly]
     private static int Host(Face* self, void** provider) => Read(self, (nint*)provider, static (now, node) =>
     {
         void* host = null;
-        var window = node.Id == 0 ? now.Window : node.Id == now.FieldBox ? now.Field : 0;
-        if (window != 0) Automation.UiaHostProviderFromHwnd(window, &host);
+        if (node.Id == 0) Automation.UiaHostProviderFromHwnd(now.Window, &host);
         return (nint)host;
     });
 
@@ -350,7 +366,7 @@ internal static unsafe class ScreenReader
     [UnmanagedCallersOnly]
     private static int FragmentRoot(Face* self, void** face) => Read(self, (nint*)face, static (_, _) => (nint)FaceOf(0, RootFace));
 
-    // ---- IRawElementProviderFragmentRoot and IRawElementProviderHwndOverride ----
+    // ---- IRawElementProviderFragmentRoot ----
 
     [UnmanagedCallersOnly]
     private static int FromPoint(Face* self, double x, double y, void** face) => Read(self, (nint*)face, (now, _) =>
@@ -362,10 +378,6 @@ internal static unsafe class ScreenReader
 
     [UnmanagedCallersOnly]
     private static int Focused(Face* self, void** face) => Read(self, (nint*)face, static (now, _) => now.Focused != 0 && Find(now, now.Focused) is not null ? (nint)FaceOf(now.Focused, FragmentFace) : 0);
-
-    /// <summary>The text field of Windows takes the place of the box it lies on.</summary>
-    [UnmanagedCallersOnly]
-    private static int ForWindow(Face* self, nint window, void** face) => Read(self, (nint*)face, (now, _) => window != 0 && window == now.Field ? (nint)FaceOf(now.FieldBox, SimpleFace) : 0);
 
     // ---- what can be done with the controls ----
 

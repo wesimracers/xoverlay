@@ -141,7 +141,8 @@ public struct CarSample
     public int LapsCompleted;
     /// <summary>
     /// Position along the lap, 0 at the line. NaN when the car is not in the world. LMU's distance can exceed the lap in the pit
-    /// lane: stop it below 1, never wrap it. iRacing writes a hair less than 0 at the line: that is 0, only its -1 means absent.
+    /// lane: until the game has counted the lap it stops below 1. iRacing writes a hair less than 0 at the line: that is 0, only
+    /// its -1 means absent.
     /// </summary>
     public float LapFraction;
     /// <summary>The game's own reference time for this car MODEL at this position. Never subtract it between different models.</summary>
@@ -192,7 +193,12 @@ public struct CarSample
     /// <summary>World position in metres (LMU, rFactor 2), for the track map.</summary>
     public float X, Z;
 
-    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && !float.IsNaN(LapFraction);
+    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction is >= 0 and <= 1;
+    /// <summary>
+    /// The place is stopped just below 1 and says nothing: the car may be well behind the line already. LMU's reader does that
+    /// in the pit lane and while the counter is late, iRacing's for a car a hair before the line.
+    /// </summary>
+    public readonly bool HeldAtLine => LapFraction is > 0.99999f and < 1;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
     public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }

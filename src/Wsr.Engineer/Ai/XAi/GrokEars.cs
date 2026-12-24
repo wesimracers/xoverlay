@@ -22,7 +22,7 @@ internal sealed class GrokEars(IWeb web, ICredentials credentials, ISpending spe
         // Without a country Portuguese is Brazilian here and Spanish is Mexican.
         address.Append(language switch { "pt-BR" => "pt", "es-419" => "es", _ => language });
         if (model.Length > 0) address.Append("&model=").Append(Uri.EscapeDataString(model));
-        foreach (var word in words.Where(word => word.Length is > 0 and <= 50).Take(100)) address.Append("&keyterm=").Append(Uri.EscapeDataString(word));
+        foreach (var word in words.Select(Spoken.Only).Where(word => word.Length is > 0 and <= 50).Take(100)) address.Append("&keyterm=").Append(Uri.EscapeDataString(word));
         var key = await _account.KeyAsync(stop);
         var socket = await _account.ConnectAsync(address.ToString(), [new("Authorization", $"Bearer {key}")], stop);
         try

@@ -43,6 +43,8 @@ public sealed class AudioVoiceTests
         Assert.Equal(expected, voices[VoiceChoice.Rank(voices, "", language)[0]].Name);
         Assert.Empty(VoiceChoice.Rank(voices, "Hortense", "it-IT"));
         Assert.Empty(VoiceChoice.Rank([new VoiceInfo("Nobody", "Nobody", [], false)], "Nobody", "en"));
+        // No wish is not the wish for a voice without a name.
+        Assert.Equal([1, 0], VoiceChoice.Rank([Voice("", "en-GB"), Voice("Mark", "en-US")], "", "en"));
         // Old voices name the language twice, with and without the country. That makes them no better.
         Assert.Equal([0, 1], VoiceChoice.Rank([Voice("Mark", "en-US"), new VoiceInfo("Sam", "Sam", ["en-US", "en"], false)], "", "en"));
     }
@@ -78,7 +80,7 @@ public sealed class AudioVoiceTests
     }
 
     [Fact]
-    public async Task An_engine_that_hangs_costs_one_sentence_and_is_never_asked_again()
+    public async Task An_engine_that_hangs_costs_one_sentence_and_is_not_asked_again_until_it_comes_back()
     {
         var (first, second) = (new FakeEngine(24000, Voice("Maria", "pt-BR")), new FakeEngine(24000, Voice("Maria", "pt-BR")));
         first.Works.Reset();
@@ -94,6 +96,23 @@ public sealed class AudioVoiceTests
         first.Works.Set();
         second.Works.Set();
         await Tones.Until(() => first.Disposed && second.Disposed, "the threads left behind have cleaned up");
+        // They were only slow, as everything is when Windows has just started: they may read again.
+        Assert.NotEmpty(await Say(voice, "copy", "pt-BR"));
+        Assert.Equal("Maria: copy", first.Said[^1]);
+    }
+
+    [Fact]
+    public async Task Sentences_that_waited_behind_a_hanging_one_are_read_by_the_next_engine()
+    {
+        var (first, second) = (new FakeEngine(24000, Voice("Maria", "pt-BR")), new FakeEngine(24000, Voice("Maria", "pt-BR")));
+        first.Works.Reset();
+        var voice = new LocalVoice(() => first, () => second) { Hopeless = TimeSpan.FromSeconds(0.3) };
+        var lost = Say(voice, "one", "pt-BR");
+        var others = Task.WhenAll(Say(voice, "two", "pt-BR"), Say(voice, "three", "pt-BR"));
+        await Assert.ThrowsAsync<AiException>(() => lost);
+        Assert.All(await others, Assert.NotEmpty);
+        Assert.Equal(["Maria: two", "Maria: three"], second.Said);
+        first.Works.Set();
     }
 
     [Fact]
@@ -110,20 +129,25 @@ public sealed class AudioVoiceTests
     {
         using var stuck = new ManualResetEventSlim();
         var good = new FakeEngine(24000, Voice("Zira", "en-US"));
-        var voice = new LocalVoice(() => { stuck.Wait(); throw new InvalidOperationException(); }, () => good) { Hopeless = TimeSpan.FromSeconds(0.1) };
-        await Tones.Until(() => voice.Voices.Count == 1, "the other voice is listed");
+        var voice = new LocalVoice(() => { stuck.Wait(); throw new InvalidOperationException(); }, () => good) { Hopeless = TimeSpan.FromSeconds(0.3) };
+        // The first sentence, asked for while the search hangs, only comes later.
         Assert.NotEmpty(await Say(voice, "box", "en"));
+        Assert.Single(voice.Voices);
         stuck.Set();
     }
 
     [Fact]
     public async Task Without_a_voice_for_the_language_the_user_learns_where_to_get_one()
     {
-        var voice = new LocalVoice(() => new FakeEngine(24000, Voice("Zira", "en-US")));
+        var installed = new List<VoiceInfo> { Voice("Zira", "en-US") };
+        var voice = new LocalVoice(() => new FakeEngine(24000, [.. installed]));
         var failure = await Assert.ThrowsAsync<AiException>(() => Say(voice, "box nesta volta", "pt-BR"));
         Assert.Contains("Add voices", failure.Message, StringComparison.Ordinal);
         failure = await Assert.ThrowsAsync<AiException>(() => Say(new LocalVoice(), "box", "en"));
         Assert.Equal("no-voice", failure.Error.Code);
+        // He adds one and tries again.
+        installed.Add(Voice("Maria", "pt-BR"));
+        Assert.NotEmpty(await Say(voice, "box nesta volta", "pt-BR"));
     }
 
     [Fact]

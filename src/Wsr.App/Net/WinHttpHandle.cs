@@ -104,14 +104,15 @@ internal sealed class WinHttpHandle : IDisposable
         return new WinHttpHandle(socket, connection, live: true);
     });
 
-    /// <summary>WinHTTP's error numbers, and the two of a connection that was cut, in words for the user.</summary>
+    /// <summary>WinHTTP's error numbers, and the two of a connection that was cut, in words for the user. Whatever ends a live connection or an answer that has begun, it is over.</summary>
     public WebFault FaultOf(uint error) => error switch
     {
+        _ when _live || error == 12017 => Ended(),
         12002 => new(WebFaultKind.Timeout, "No answer in time."),
+        _ when Answered => new(WebFaultKind.Closed, "The answer broke off."),
         12007 => new(WebFaultKind.NoConnection, "There is no internet connection, or this address does not exist."),
         12029 => new(WebFaultKind.NoConnection, "The other side cannot be reached."),
-        12017 => Ended(),
-        12030 or 12152 or 10053 or 10054 => Answered || _live ? new(WebFaultKind.Closed, "The answer broke off.") : new(WebFaultKind.NoConnection, "The connection was lost."),
+        12030 or 12152 or 10053 or 10054 => new(WebFaultKind.NoConnection, "The connection was lost."),
         12037 or 12038 or 12044 or 12045 or 12057 or 12157 or 12169 or 12170 or 12175 or 12179 or 12188 => new(WebFaultKind.Certificate, (_certificate & WinHttp.DateInvalid) != 0
             ? "The secure connection was refused. Check the date and time of this PC."
             : "The secure connection could not be trusted. A virus scanner or a filter in the network may be in the way."),

@@ -48,8 +48,8 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteEndArray();
     }
 
-    /// <summary>Reads rules and look-ups into the cache without an answer.</summary>
-    protected override WebCall WarmUp(BrainRequest request, string key) => new("POST", AnswersAddress)
+    /// <summary>Reads rules and look-ups into the cache without an answer. With a JSON format that is not possible, so then only the line is opened.</summary>
+    protected override WebCall WarmUp(BrainRequest request, string key) => request.AnswerSchema is not null ? base.WarmUp(request, key) : new("POST", AnswersAddress)
     {
         Headers = Headers(key),
         Body = AiJson.Write(json =>
@@ -63,7 +63,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         }),
     };
 
-    protected override AiUsage? WarmUpCost(JsonElement answer) => Count(answer.At("usage"), new AiUsage("", ""));
+    protected override AiUsage? WarmUpCost(JsonElement answer) => answer.At("usage") is { ValueKind: JsonValueKind.Object } usage ? Count(usage, new AiUsage("", "")) : null;
 
     protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls) => WriteMessage(json, "assistant", () =>
     {
@@ -111,12 +111,9 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         var still = request.Depth == ThinkDepth.Off && request.Model.Contains("haiku", StringComparison.Ordinal);
         json.WriteString("model", request.Model);
         json.WriteNumber("max_tokens", most == 0 || still ? most : most + RoomToThink(request.Depth));
-        if (still)
-        {
-            json.WriteStartObject("thinking");
-            json.WriteString("type", "disabled");
-            json.WriteEndObject();
-        }
+        json.WriteStartObject("thinking");
+        json.WriteString("type", still ? "disabled" : "adaptive");
+        json.WriteEndObject();
         json.WriteStartObject("output_config");
         json.WriteString("effort", request.Depth switch { ThinkDepth.High => "high", ThinkDepth.Medium => "medium", _ => "low" });
         if (schema is { } format)
@@ -184,7 +181,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteStartObject();
         json.WriteString("type", "tool_use");
         json.WriteString("id", Id(id));
-        json.WriteString("name", name);
+        json.WriteString("name", Id(name));
         json.WritePropertyName("input");
         json.WriteRawValue(AiJson.ObjectOrEmpty(arguments));
         json.WriteEndObject();
@@ -200,7 +197,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteEndObject();
     }
 
-    /// <summary>Other services put characters into their ids that Claude does not accept.</summary>
+    /// <summary>Other services put characters into their ids and names that Claude does not accept.</summary>
     private static string Id(string id) => string.Concat(id.Select(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' ? letter : '_'));
 
     /// <summary>Every report is the total so far, so it replaces the one before and is never added to it.</summary>

@@ -105,8 +105,8 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
     }
 }
 
-/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: marked drivers, engineer, sign-in and shared data.</summary>
-internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome
+/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: marked drivers, engineer and sign-in.</summary>
+internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn
 {
     public static void KeepMarks(IReadOnlyList<DriverMark> marks) => Log.Warn($"{marks.Count} marked drivers have no place to go yet");
 
@@ -133,8 +133,4 @@ internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome
     public void SignOut()
     {
     }
-
-    public IReadOnlyList<WindowsUser> OtherUsers => [];
-    public Sharing Now => Sharing.Nobody;
-    public string Change(Sharing wish) => "";
 }

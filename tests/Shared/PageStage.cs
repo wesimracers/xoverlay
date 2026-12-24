@@ -27,6 +27,7 @@ internal sealed class PageStage : IAppModel, IUiHost
     }
 
     public AppSettings Settings { get; private set; }
+    public Ui Ui => _ui;
     public AppStatus Status { get; set; } = AppStatus.Empty;
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public List<AppCommand> Commands { get; } = [];

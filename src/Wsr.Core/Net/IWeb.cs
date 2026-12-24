@@ -11,7 +11,7 @@ public interface IWeb
     /// <summary>Sends a call. Returns when the answer begins; its body can be read while it arrives. Failures throw <see cref="WebFault"/>, an error status does not.</summary>
     Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop);
 
-    /// <summary>Opens a live connection ("wss://" or "ws://"). A refused one throws <see cref="WebFault"/> with the status.</summary>
+    /// <summary>Opens a live connection ("wss://" or "ws://"). A refused one throws <see cref="WebFault"/> with the status, one that nobody answers after twice <see cref="LiveSocket.Patience"/>.</summary>
     Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop);
 }
 
@@ -66,6 +66,8 @@ public sealed class WebFault(WebFaultKind kind, string message, int status = 0, 
 {
     public WebFaultKind Kind { get; } = kind;
     public int Status { get; } = status;
+    /// <summary>What the service wrote when it refused a live connection, its first few KB. Only this tells "no credit left" from "too fast". Empty when unknown.</summary>
+    public string Answer { get; init; } = "";
 }
 
 /// <summary>What every <see cref="IWeb"/> checks before anything leaves this PC.</summary>

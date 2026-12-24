@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Text;
@@ -26,6 +27,8 @@ internal sealed class SelfCheck
     private readonly List<string> _lines = [];
     private readonly string _folder;
     private readonly CheckPage _page = new();
+    /// <summary>What went wrong inside a window. The app writes it into its log and goes on, but here somebody wants to know.</summary>
+    private readonly ConcurrentQueue<string> _errors = new();
     private string _trying = "";
     private bool _failed;
 
@@ -36,6 +39,10 @@ internal sealed class SelfCheck
     {
         Directory.CreateDirectory(folder);
         var check = new SelfCheck(folder);
+        Log.Written += line =>
+        {
+            if (line.Contains(" error ", StringComparison.Ordinal)) check._errors.Enqueue(line[..line.IndexOf('\n')]);
+        };
         // Whatever hangs must not keep a build machine or a user waiting.
         using var limit = new Timer(_ => check.GiveUp(), null, LongestRun, Timeout.InfiniteTimeSpan);
         check.TryAll(address);
@@ -56,11 +63,13 @@ internal sealed class SelfCheck
         Must("Clipboard", Clipboard);
         Must("Keys stay secret", Secret);
         Must("Screen reader", Reader);
+        Must("Screen reader in an open box", ReaderInOpenBox);
         Must("List of files", Files);
         Must("Overlays", Overlay);
         Note("Icon beside the clock", TrayIcon);
         MainWindow.Current?.Dispose();
         Note("Memory", Memory);
+        Note("Errors", () => _errors.IsEmpty ? "none happened unseen" : throw new InvalidOperationException(string.Join(" | ", _errors)));
     }
 
     // ---- the internet ----
@@ -92,9 +101,9 @@ internal sealed class SelfCheck
     private static async Task<string> LiveAsync()
     {
         const int count = 20;
-        using var server = new EchoServer();
+        using var server = new LocalServer(IPAddress.Loopback, 0, Echo.Answer);
         using var web = new WinHttpWeb();
-        await using var live = await web.ConnectAsync(server.Address, [new("Authorization", "Bearer check")], default).ConfigureAwait(false);
+        await using var live = await web.ConnectAsync($"ws://127.0.0.1:{server.Port}", [new("Authorization", "Bearer check")], default).ConfigureAwait(false);
         var receiving = Task.Run(async () =>
         {
             for (var i = 0; i < count; i++)
@@ -220,16 +229,30 @@ internal sealed class SelfCheck
 
     private string Reader()
     {
+        const int button = 50000, tick = 50002, box = 50004;
         var window = MainWindow.Current!.Handle;
         var heard = Beside(() => SmallReader.Listen(window));
-        foreach (var (type, name) in (ReadOnlySpan<(int, string)>)[(50004, "Name"), (50004, "Key"), (50002, "Radio"), (50000, "Save")])
-            Expect(heard.Exists(thing => thing.Name == name && thing.Type == type), $"\"{name}\" is not announced. Heard: {string.Join(", ", heard.Select(thing => $"{thing.Type} {thing.Name}"))}");
+        foreach (var (type, name) in (ReadOnlySpan<(int, string)>)[(box, "Name"), (box, "Key"), (tick, "Radio"), (button, "Save")])
+            Expect(heard.Exists(thing => thing.Name == name && thing.Type == type), $"\"{name}\" is not announced. Heard: {In(heard)}");
         Expect(heard.Exists(thing => thing is { Name: "Name", Value: Name }), "the text in a box is not read");
+        Expect(heard.Exists(thing => thing is { Name: "Key", Password: true }), "the box for a key is not announced as a secret one");
         Expect(!heard.Exists(thing => $"{thing.Value}{thing.Name}{thing.Help}".Contains(Key, StringComparison.Ordinal)), "a key would be read aloud");
-        Expect(Beside(() => SmallReader.Press(window, "Radio", 10015)) && Pump(TimeSpan.FromSeconds(2), () => _page.Radio), "could not switch a switch");
-        Expect(Beside(() => SmallReader.Press(window, "Save", 10000)) && Pump(TimeSpan.FromSeconds(2), () => _page.Saved), "could not press a button");
+        Expect(Beside(() => SmallReader.Press(window, "Radio", SmallReader.Switch)) && Pump(TimeSpan.FromSeconds(2), () => _page.Radio), "could not switch a switch");
+        Expect(Beside(() => SmallReader.Press(window, "Save", SmallReader.Button)) && Pump(TimeSpan.FromSeconds(2), () => _page.Saved), "could not press a button");
         return $"hears {heard.Count} things on the page and can press them";
     }
+
+    /// <summary>While somebody types, the field on the box is Windows' own and tells about itself. Only its name comes from us.</summary>
+    private string ReaderInOpenBox()
+    {
+        TabTo("Name");
+        var window = MainWindow.Current!.Handle;
+        var heard = Beside(() => SmallReader.Listen(window)).FindAll(thing => thing.Name == "Name" || thing.Value == Name);
+        Expect(heard is [{ Type: 50004, Name: "Name", Value: Name }], $"heard {In(heard)}");
+        return "hears its name and what is in it";
+    }
+
+    private static string In(List<HeardThing> heard) => string.Join(", ", heard.Select(thing => $"{thing.Type} {thing.Name}"));
 
     /// <summary>Opens the real dialog. Another thread closes it, because nobody is there to choose a file.</summary>
     private static string Files()
@@ -246,7 +269,7 @@ internal sealed class SelfCheck
         });
         var chosen = dialog.Show(window);
         over.Cancel();
-        Expect(chosen is null && closing.IsCompletedSuccessfully, "it did not open");
+        Expect(chosen is null && Pump(TimeSpan.FromSeconds(1), () => closing.IsCompleted) && closing.IsCompletedSuccessfully, "it did not open");
         return "opens and closes";
     }
 
@@ -337,7 +360,8 @@ internal sealed class SelfCheck
         }
         catch (Exception error)
         {
-            Write(otherwise, error.Message);
+            // The user may show this file to others, and Windows likes to put his name into its messages.
+            Write(otherwise, Log.Clean(error.Message));
             _failed |= otherwise == "PROBLEM";
         }
     }

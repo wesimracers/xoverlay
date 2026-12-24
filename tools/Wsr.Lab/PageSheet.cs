@@ -1,3 +1,4 @@
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.Model;
@@ -5,6 +6,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Update;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
@@ -48,6 +50,18 @@ internal static class PageSheet
         ],
     };
 
+    private static readonly UpdateState Found = new(UpdateStep.Found, "Version 1.4.0 is out.", new UpdateNews(new Version(1, 4, 0), default, default, new Version(10, 0), "", 1, "", ["New: the traffic clock names the corner where a faster car reaches you.", "Fixed: fuel after a stop under yellow.", "Fixed: the overlays came back on the wrong monitor when the PC had slept."]));
+
+    private static readonly CheckUp Trouble = new([Checks.Drive("D:", 412L << 20)!, new(true, "A monitor is not connected", "Standings, Fuel and Weather belong to it and show up on the game's monitor instead. Switch it on, or move them.", "Overlays"), new(false, "Version 1.4.0 is out", "It can wait until after the race.", UpdatesPage.Name)]);
+
+    private static readonly string Report = new ProblemReport
+    {
+        Version = "1.3.4+3f2a1bc", Place = "portable", Windows = new Version(10, 0, 26100), Cores = 12, MemoryGb = 32, Game = "iRacing", GameBuild = "2026.12.16.02", Running = TimeSpan.FromMinutes(47), CpuPercent = 0.2f, MemoryMb = 38,
+        Screens = [new(1, "main", new Box(0, 0, 2560, 1440), default, true, 1.25f, 0.233f)], Overlays = ["relative", "standings", "fuel"], Parts = Calm.Parts,
+        Crash = new Fault("Windows stopped it 0xc0000005", ["ntdll.dll + 0x12345"], DateTimeOffset.Now.AddHours(-20), "1.3.4"),
+        Errors = [new Fault("IOException 0x80070020", ["Wsr.Core.Util.SafeFile.Write", "Wsr.Core.Settings.SettingsStore.Flush"], DateTimeOffset.Now, "1.3.4")],
+    }.Write();
+
     private static readonly (string Name, Func<(int Width, int Height, float Scale), Stage> Prepare)[] Scenes =
     [
         ("home", at => Open(at, "Home")),
@@ -82,9 +96,15 @@ internal static class PageSheet
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
-            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "", "", "", InterruptionResult.SecurityQuestion, 1),
+            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("help", at => Open(at, UpdatesPage.Name)),
+        ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
+        ("help-fetching", at => Help(at, desk => (desk.Update, desk.Home) = (Found with { Step = UpdateStep.Fetching, Text = "Fetching 1.4.0.", Share = 0.42f }, ProgramHome.Loose))),
+        ("help-report", at => Help(at, desk => (desk.Crashed, desk.Home, desk.Report) = (true, ProgramHome.Portable, Report)).ScrollTo("Read the report", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Read the report").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -1200))),
+        ("welcome", at => Help(at, desk => desk.AsksWhereToLive = true)),
+        ("welcome-newer", at => Help(at, desk => (desk.AsksWhereToLive, desk.InstalledVersion) = (true, "1.3.2"))),
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
@@ -93,6 +113,13 @@ internal static class PageSheet
         ("first-engineer", at => First(at, old: false).Click("Next")),
         ("search", at => Open(at, "Home").Click("Find a setting").Type("size")),
     ];
+
+    private static Stage Help((int Width, int Height, float Scale) at, Action<StandInDesk> prepare) => Open(at, UpdatesPage.Name, app =>
+    {
+        var desk = new StandInDesk();
+        prepare(desk);
+        app.Extras.Insert(0, desk);
+    });
 
     /// <param name="old">Other people and old apps on this PC, so that every question is asked.</param>
     private static Stage First((int Width, int Height, float Scale) at, bool old = true)
@@ -124,7 +151,7 @@ internal static class PageSheet
         app.Settings.Engineer.SilentKinds = ["GapBehind"];
         prepare?.Invoke(app);
         app.Save();
-        return new Stage(app, [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage()], at.Width, at.Height, at.Scale).Open(page);
+        return new Stage(app, [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()], at.Width, at.Height, at.Scale).Open(page);
     }
 
 }

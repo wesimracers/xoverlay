@@ -36,7 +36,7 @@ internal static class ChatSheet
 
     private static ChatView HalfDone() => new()
     {
-        SignIn = new SignInStep(ChatPlatform.Twitch, "https://www.twitch.tv/activate", "ABCDEFGH"),
+        TwitchNeedsLogin = true, SignIn = new SignInStep(ChatPlatform.Twitch, "https://www.twitch.tv/activate", "ABCDEFGH"),
         Services = new Dictionary<ChatPlatform, PartStatus>
         {
             [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first."), [ChatPlatform.YouTube] = new("YouTube", Health.Attention, "YouTube needs a key of your own Google project first."),
@@ -53,21 +53,21 @@ internal static class ChatSheet
             new(ChatPlatform.Twitch, "1", "c") { Author = "pitwall_pete", Text = "that was close in the first corner, well saved", At = -900 },
             new(ChatPlatform.YouTube, "2", "y") { Author = "Anna", Text = "Good luck for the last hour!", Paid = "€5.00", Kind = ChatKind.Paid, At = -500 },
             new(ChatPlatform.Discord, "3", "d") { Author = "Jo", Room = "#team", Text = "I'm in the car in ten minutes, the tyres are ready and the fuel is in, just bring it home", At = -300 },
-            new(ChatPlatform.Twitch, "gap", "c") { Kind = ChatKind.System, Text = "12 seconds of chat are missing here", At = -200 },
+            new(ChatPlatform.Twitch, "gap", "c") { Kind = ChatKind.System, Text = "12 seconds of Twitch chat are missing here", At = -200 },
             new(ChatPlatform.Twitch, "4", "c") { Author = "driver", Text = "box in two laps", Mine = true, At = -130 },
             new(ChatPlatform.Twitch, "5", "c") { Author = "mark_racing", Text = "how much fuel do you need to the end?", ToMe = true, At = -5 },
         ];
         var target = new ChatTarget(ChatPlatform.Twitch, "c", "Twitch", "5", "mark_racing");
         return new ChatView
         {
-            Messages = [.. raw.Select(text.Clean)], Target = target, TargetHeld = true, Draft = "about thirty litres, it will be tight", Note = "Press send, or record again.",
+            Messages = [.. raw.Select(text.Clean)], Target = target, TargetHeld = true, Draft = "about thirty litres, it will be tight", DraftNumber = 1, Note = "Press send, or record again.",
             Everyone = [new(ChatPlatform.Twitch, "c", "Twitch"), new(ChatPlatform.Discord, "d", "#team")],
             Services = new Dictionary<ChatPlatform, PartStatus>
             {
                 [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver."), [ChatPlatform.YouTube] = new("YouTube", Health.Good, "Reads the chat of \"Spa 24 hours\" every 32 seconds, so that YouTube's free limit lasts to the end."),
                 [ChatPlatform.Discord] = new("Discord", Health.Waiting, "No connection to Discord. It is tried again by itself."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Good, "Your heart rate arrives."),
             },
-            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid", "obs" }, YouTubeUsed = 3120, TwitchNeedsMore = true, DiscordInvitation = "https://discord.com/",
+            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
             DiscordRooms = [new("d", "#team", "Night Shift Racing"), new("e", "#general", "Night Shift Racing", Read: false), new("f", "#results", "League")], Obs = "Connected to OBS 32.2.0. The replay buffer is running.",
         };
     }
@@ -97,7 +97,7 @@ internal static class ChatSheet
             usual, usual with { Draft = "", Note = "" }, usual with { Draft = "", Recording = true, Note = "Speak now." },
             usual with { ReplyTo = "", Draft = "", Note = "" }, usual with { Draft = "thanks a lot, we box in two laps, take new tyres on the left side only and fuel to the end of the race", Note = "Not sent: the moderators have warned you, look at twitch.tv first." },
             new([], "", false, "", ""), ChatPanel.Empty,
-            new([new("Discord", "#a-very-long-channel-name", "a_name_that_never_ends_123", "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung", false, false), new("", "", "", "12 seconds of chat are missing here", false, false), new("YouTube", "", "ЖеняRacing", "Αυτό ήταν απίθανο! Отлично!", false, false)], "", false, "everyone on Twitch", "Sent to a_name_that_never_ends_123 in #a-very-long-channel-name."),
+            new([new("Discord", "#a-very-long-channel-name", "a_name_that_never_ends_123", "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung", false, false), new("", "", "", "12 seconds of Twitch chat are missing here", false, false), new("YouTube", "", "ЖеняRacing", "Αυτό ήταν απίθανο! Отлично!", false, false)], "", false, "everyone on Twitch", "Sent to a_name_that_never_ends_123 in #a-very-long-channel-name."),
         ];
         var sheet = new DisplayList();
         sheet.Begin(1640, 660, Rgba.Rgb(0x55606B));

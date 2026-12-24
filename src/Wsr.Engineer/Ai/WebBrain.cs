@@ -7,8 +7,8 @@ using Wsr.Core.Util;
 namespace Wsr.Engineer.Ai;
 
 /// <summary>
-/// What Claude, Gemini and Grok have in common: from our history to one call, the stream back, one second try without
-/// hidden thinking, and the bill. How each of them wants to be talked to is in its own file.
+/// What Claude, Gemini and Grok have in common: from our history to one call, the stream back, a second try where it can
+/// help, and the bill. How each of them wants to be talked to is in its own file.
 /// </summary>
 internal abstract class WebBrain(string provider, string home, IWeb web, ICredentials credentials, ISpending spending) : IBrain
 {
@@ -19,6 +19,8 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     private readonly AiAccount _account = new(provider, web, credentials, spending);
     /// <summary>Answers whose hidden thinking their own service refused. From then on they go back in our words only.</summary>
     private readonly ConditionalWeakTable<BrainTurn, BrainTurn> _refused = [];
+    /// <summary>The last question and its size in bytes. The next one of the same conversation begins with it, and finds that much in the cache.</summary>
+    private (string Conversation, int Size) _last = ("", 0);
 
     public string Provider => provider;
 
@@ -49,7 +51,36 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         }
     }
 
+    /// <summary>
+    /// Asks once more when it was only bad luck, for example an overload, which these services like to report in an answer
+    /// that has begun well. After the first word there is no second try: the driver would hear the beginning twice.
+    /// </summary>
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
+    {
+        for (var again = false; ; again = true)
+        {
+            await using var events = AnswerAsync(request, stop).GetAsyncEnumerator(stop);
+            for (var first = true; ; first = false)
+            {
+                try
+                {
+                    if (!await events.MoveNextAsync()) yield break;
+                }
+                catch (AiException error) when (first && !again && PauseAfter(error.Error) is { } pause)
+                {
+                    await Task.Delay(pause, stop);
+                    break;
+                }
+                yield return events.Current;
+            }
+        }
+    }
+
+    /// <summary>Null when a second try would not help, or would come too late for somebody in a race.</summary>
+    private static TimeSpan? PauseAfter(AiError error) =>
+        error is { Retryable: true, Kind: not AiErrorKind.Timeout } && (error.RetryAfter ?? TimeSpan.FromSeconds(0.5)) is { TotalSeconds: <= 3 } pause ? pause : null;
+
+    private async IAsyncEnumerable<BrainEvent> AnswerAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
         var answer = Begin();
         try
@@ -88,7 +119,10 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
     protected abstract void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls);
 
     /// <summary>An answer exactly as the service made it.</summary>
-    protected abstract void WriteWhole(Utf8JsonWriter json, JsonElement raw);
+    protected virtual void WriteWhole(Utf8JsonWriter json, JsonElement raw)
+    {
+        foreach (var part in raw.EnumerateArray()) part.WriteTo(json);
+    }
 
     protected abstract void WriteBetween(Utf8JsonWriter json, Between between);
 
@@ -123,10 +157,13 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
             json.WriteEndObject();
         });
         answer.Asked = body.Length;
+        answer.Known = _last.Conversation == request.CacheKey ? Math.Min(_last.Size, body.Length) : 0;
         try
         {
             var patience = TimeSpan.FromSeconds(request.Depth >= ThinkDepth.Medium ? 120 : 30);
-            return await _account.SendAsync(new WebCall("POST", AnswersAddress) { Headers = Headers(key), Body = body, Patience = patience }, stop);
+            var reply = await _account.SendAsync(new WebCall("POST", AnswersAddress) { Headers = Headers(key), Body = body, Patience = patience }, stop);
+            _last = (request.CacheKey, body.Length);
+            return reply;
         }
         catch (AiException error) when (error.Error.Kind != AiErrorKind.Timeout)
         {
@@ -168,6 +205,23 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         WriteBetween(json, between);
     }
 
+    /// <summary>Look-ups in the form that all but Claude want.</summary>
+    protected static void WriteTools(Utf8JsonWriter json, IReadOnlyList<ToolSpec> tools)
+    {
+        json.WriteStartArray("tools");
+        foreach (var tool in tools)
+        {
+            json.WriteStartObject();
+            json.WriteString("type", "function");
+            json.WriteString("name", tool.Name);
+            json.WriteString("description", tool.Description);
+            json.WritePropertyName("parameters");
+            tool.Schema.WriteTo(json);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
     protected static bool HasText(string text) => !string.IsNullOrWhiteSpace(text);
 
     /// <summary>Hidden thinking counts as part of the answer. Only what is used is paid.</summary>
@@ -200,11 +254,10 @@ internal sealed class Between
     ];
 }
 
-/// <summary>One part of an answer: what it was at its start, and the texts and lists that have grown since.</summary>
+/// <summary>One part of an answer: what it was at its start, and the texts that have grown since.</summary>
 internal sealed class GrowingPart(JsonElement start)
 {
     private readonly Dictionary<string, StringBuilder> _texts = [];
-    private readonly Dictionary<string, List<JsonElement>> _lists = [];
 
     public JsonElement Start => start;
     public string Kind { get; } = start.Text("type");
@@ -215,25 +268,19 @@ internal sealed class GrowingPart(JsonElement start)
         text.Append(by);
     }
 
-    public void Grow(string name, JsonElement by)
-    {
-        if (!_lists.TryGetValue(name, out var list)) _lists[name] = list = [.. start.List(name)];
-        list.Add(by);
-    }
-
     public string TextOf(string name) => _texts.TryGetValue(name, out var text) ? text.ToString() : start.Text(name);
 
     /// <summary>The input of a look-up, which is JSON and not text.</summary>
     public string InputOf(string name) =>
         _texts.TryGetValue(name, out var text) ? AiJson.ObjectOrEmpty(text.ToString()) : start.At(name) is { ValueKind: JsonValueKind.Object } whole ? whole.GetRawText() : "{}";
 
-    /// <summary>The part as it came, with its grown texts and lists complete.</summary>
+    /// <summary>The part as it came, with its grown texts complete.</summary>
     /// <param name="input">What the service calls the input of a look-up.</param>
     public void Write(Utf8JsonWriter json, string input)
     {
         json.WriteStartObject();
         foreach (var property in start.EnumerateObject())
-            if (property.Name != input && !_texts.ContainsKey(property.Name) && !_lists.ContainsKey(property.Name)) property.WriteTo(json);
+            if (property.Name != input && !_texts.ContainsKey(property.Name)) property.WriteTo(json);
         if (_texts.ContainsKey(input) || start.At(input).ValueKind != JsonValueKind.Undefined)
         {
             json.WritePropertyName(input);
@@ -241,12 +288,6 @@ internal sealed class GrowingPart(JsonElement start)
         }
         foreach (var (name, text) in _texts)
             if (name != input) json.WriteString(name, text.ToString());
-        foreach (var (name, list) in _lists)
-        {
-            json.WriteStartArray(name);
-            foreach (var element in list) element.WriteTo(json);
-            json.WriteEndArray();
-        }
         json.WriteEndObject();
     }
 }
@@ -262,6 +303,8 @@ internal abstract class StreamedAnswer
     public bool Over { get; protected set; }
     /// <summary>Size of the question in bytes, 0 when the service did not take it.</summary>
     public int Asked { get; set; }
+    /// <summary>How much of it the service has most probably in its cache.</summary>
+    public int Known { get; set; }
     /// <summary>As the service counts, null when it did not come that far.</summary>
     protected AiUsage? Counted { get; set; }
 
@@ -286,8 +329,9 @@ internal abstract class StreamedAnswer
         get
         {
             if (Asked == 0) return null;
-            var usage = Counted ?? new AiUsage("", "", FreshTokens: Asked / 4);
-            return Reason is null ? usage with { OutputTokens = Math.Max(usage.OutputTokens, Text.Length / 4) } : usage;
+            if (Reason is not null && Counted is not null) return Counted;
+            var usage = Counted ?? new AiUsage("", "", FreshTokens: (Asked - Known) / 4, CachedTokens: Known / 4);
+            return usage with { OutputTokens = Math.Max(usage.OutputTokens, Text.Length / 4), Guessed = true };
         }
     }
 }

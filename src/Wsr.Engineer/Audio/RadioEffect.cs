@@ -5,7 +5,8 @@ namespace Wsr.Engineer.Audio;
 /// 18 dB apart in, 3 dB apart out. The numbers were found by measuring how much of a voice survives engine noise (ESTOI):
 /// 0.52 with the radio sound, 0.48 without it, 0.46 for the untouched voice.
 /// </summary>
-public sealed class RadioEffect
+/// <param name="radio">How it begins. <see cref="Process"/> can switch.</param>
+public sealed class RadioEffect(bool radio = false)
 {
     public const int Rate = 24000;
     /// <summary>The voice comes out this many samples late, so the volume is already down when a loud word begins.</summary>
@@ -19,7 +20,7 @@ public sealed class RadioEffect
     private const int CloseLength = Rate * 9 / 100;
     private readonly float[] _full = new float[Delay], _thin = new float[Delay];
     private Filter _high = Filter.HighPass(280, 0.707f), _presence = Filter.Peak(2300, 0.8f, 3), _low1 = Filter.LowPass(3800, 0.541f), _low2 = Filter.LowPass(3800, 1.307f);
-    private float _sum, _power, _gain = Lift, _slope, _mix, _hiss;
+    private float _sum, _power, _gain = Lift, _slope, _mix = radio ? 1 : 0, _hiss;
     private int _count, _at, _closing;
     private uint _random = 0x2545F491;
 

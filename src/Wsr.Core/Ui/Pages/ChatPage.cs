@@ -47,23 +47,25 @@ public sealed record ChatView
     /// <summary>The driver has chosen it, or already has words for it. Otherwise it follows the newest message.</summary>
     public bool TargetHeld { get; init; }
     public string Draft { get; init; } = "";
+    /// <summary>Another number = the draft was changed by somebody else than the page: dictated, sent, or too old.</summary>
+    public int DraftNumber { get; init; }
     public int LongestDraft { get; init; } = 500;
     /// <summary>What happened to the last answer, or why something does not work.</summary>
     public string Note { get; init; } = "";
     public bool Recording { get; init; }
     public bool Reading { get; init; }
     public bool Silent { get; init; }
-    public bool CanRecord { get; init; }
-    public bool CanRead { get; init; }
     public IReadOnlyDictionary<ChatPlatform, PartStatus> Services { get; init; } = new Dictionary<ChatPlatform, PartStatus>();
     public SignInStep? SignIn { get; init; }
     /// <summary>Names of the secrets that are stored.</summary>
     public IReadOnlySet<string> Kept { get; init; } = new HashSet<string>();
     public IReadOnlyList<ChatRoom> DiscordRooms { get; init; } = [];
     public string DiscordInvitation { get; init; } = "";
-    /// <summary>The login lacks a right that something switched on needs.</summary>
-    public bool TwitchNeedsMore { get; init; }
+    /// <summary>There is no login, it has ended, or it lacks a right that something switched on needs.</summary>
+    public bool TwitchNeedsLogin { get; init; }
     public bool TwitchClosed { get; init; }
+    /// <summary>The login has ended.</summary>
+    public bool YouTubeNeedsLogin { get; init; }
     public bool PulsoidClosed { get; init; }
     public int YouTubeUsed { get; init; }
     public string Obs { get; init; } = "";
@@ -77,6 +79,9 @@ public sealed class ChatPage : Page
     private const double Reaction = 0.4;
     private IReadOnlyList<ChatMessage> _shown = [], _shownBefore = [];
     private double _shownSince;
+    private string _draft = "";
+    private int _draftNumber = -1;
+    private bool _setsUpAnswers;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -112,7 +117,7 @@ public sealed class ChatPage : Page
             var clicked = ui.Table("feed", [new("", 1.5f), new("Who", 3.2f), new("Message", 11), new("", 1.3f, TextAlign.Right)], count, chosen < 0 ? -1 : count - 1 - chosen, (row, column) => Cell(ui, view.Messages[count - 1 - row], column), "Nothing was written yet.");
             // A message that has just come in pushes the others down: the click still means what was there before.
             var seen = ui.Host.Clock - _shownSince < Reaction ? _shownBefore : _shown;
-            if (clicked >= 0 && clicked < seen.Count) desk.Address(ChatTarget.For(seen[seen.Count - 1 - clicked]));
+            if (clicked >= 0 && clicked < seen.Count && seen[seen.Count - 1 - clicked] is { Kind: not ChatKind.System } message) desk.Address(ChatTarget.For(message));
         }
         ui.Space(8);
         if (app.Settings.Chat.Replies)
@@ -123,13 +128,17 @@ public sealed class ChatPage : Page
             if (ui.Choice("Your answer goes to", ref next, choices, "Click a message to answer it. Without a choice it is the newest one, or the one that was read aloud last.")) desk.Address(next);
             var line = ui.Take(ui.Px(40));
             var send = ui.ButtonWidth("Send", -1);
-            var draft = view.Draft;
-            if (ui.TextBoxAt(new Box(line.X, line.Y + ui.Px(3), line.Width - send - ui.Px(8), ui.Px(34)), "draft", ref draft, "Write an answer, or record it", most: view.LongestDraft, live: true)) desk.Write(draft);
-            if (ui.ButtonAt(new Box(line.Right - send, line.Y + ui.Px(3), send, ui.Px(34)), "Send", ButtonLook.Primary, enabled: view.Draft.Length > 0 && target is not null)) Press(ui, app, CommandKind.SendReply);
+            // A new draft gets a new box. The old one, with the cursor still in it, would write its own text over what was dictated.
+            if (_draftNumber != view.DraftNumber) (_draftNumber, _draft) = (view.DraftNumber, view.Draft);
+            using (ui.Scope($"draft {_draftNumber}"))
+                if (ui.TextBoxAt(new Box(line.X, line.Y + ui.Px(3), line.Width - send - ui.Px(8), ui.Px(34)), "Your answer", ref _draft, "Write an answer, or record it", most: view.LongestDraft, live: true)) desk.Write(_draft);
+            if (ui.ButtonAt(new Box(line.Right - send, line.Y + ui.Px(3), send, ui.Px(34)), "Send", ButtonLook.Primary, enabled: _draft.Length > 0 && target is not null)) Press(ui, app, CommandKind.SendReply);
         }
-        CommandKind[] kinds = [CommandKind.RecordReply, CommandKind.ReadChat, CommandKind.SilenceChat];
-        var pressed = ui.Buttons((view.Recording ? "Stop recording" : "Record an answer", ButtonLook.Normal), (view.Reading ? "Stop reading" : "Read aloud", ButtonLook.Normal), (view.Silent ? "End the silence" : "Silence for ten minutes", ButtonLook.Normal));
-        if (pressed >= 0) Press(ui, app, kinds[pressed]);
+        List<(CommandKind Kind, string Text)> buttons = [(CommandKind.ReadChat, view.Reading ? "Stop reading" : "Read aloud")];
+        if (app.Settings.Chat.Replies) buttons.Insert(0, (CommandKind.RecordReply, view.Recording ? "Stop recording" : "Record an answer"));
+        if (app.Settings.Chat.ReadAloud || view.Silent) buttons.Add((CommandKind.SilenceChat, view.Silent ? "End the silence" : "Silence for ten minutes"));
+        var pressed = ui.Buttons([.. buttons.Select(button => (button.Text, ButtonLook.Normal))]);
+        if (pressed >= 0) Press(ui, app, buttons[pressed].Kind);
         ui.Paragraph(view.Note.Length > 0 ? view.Note : $"{Keys(app.Settings.Buttons)}On the buttons page you can put recording, sending and reading on your wheel.", view.Note.Length > 0 ? UiTheme.Strong : UiTheme.Soft, ui.Small);
     }
 
@@ -181,15 +190,15 @@ public sealed class ChatPage : Page
         if (!chat.Twitch || view.TwitchClosed) return;
         var signedIn = view.Kept.Contains(TwitchAccount.Secret);
         if (signedIn && ui.TextBox("Channel", ref chat.TwitchChannel, "Your own", "Empty = the channel of the one who signed in.", most: 60)) app.Save();
-        if (view.TwitchNeedsMore) ui.Notice("Twitch has to allow what you have switched on since the last sign-in.", UiTheme.Warn, Shapes.Info);
-        SignIn(ui, desk, view, ChatPlatform.Twitch, !signedIn ? "Sign in with Twitch" : view.TwitchNeedsMore || NeedsYou(view, ChatPlatform.Twitch) ? "Sign in again" : "", signedIn ? TwitchAccount.Secret : "");
+        // When the login has ended, the first line says so.
+        if (signedIn && view.TwitchNeedsLogin && !NeedsYou(view, ChatPlatform.Twitch)) ui.Notice("Twitch has to allow what you have switched on since the last sign-in.", UiTheme.Warn, Shapes.Info);
+        SignIn(ui, desk, view, ChatPlatform.Twitch, view.TwitchNeedsLogin, signedIn ? TwitchAccount.Secret : "");
     }
 
     private static bool NeedsYou(ChatView view, ChatPlatform platform) => view.Services.GetValueOrDefault(platform)?.Health == Health.Attention;
 
-    /// <param name="button">Empty = no sign-in needed now.</param>
     /// <param name="secret">What "Sign out" forgets, empty = nobody is signed in.</param>
-    private static void SignIn(Ui ui, IChatDesk desk, ChatView view, ChatPlatform platform, string button, string secret)
+    private static void SignIn(Ui ui, IChatDesk desk, ChatView view, ChatPlatform platform, bool needed, string secret)
     {
         if (view.SignIn is { Trouble.Length: 0 } step && step.Platform == platform)
         {
@@ -202,11 +211,11 @@ public sealed class ChatPage : Page
             return;
         }
         if (view.SignIn is { } failed && failed.Platform == platform) ui.Notice(failed.Trouble, UiTheme.Warn, Shapes.Warning);
-        if (button.Length > 0 && ui.Button(button, ButtonLook.Primary)) desk.SignIn(platform);
+        if (needed && ui.Button(secret.Length > 0 ? "Sign in again" : $"Sign in with {platform}", ButtonLook.Primary)) desk.SignIn(platform);
         if (secret.Length > 0 && ui.Row($"Your login at {platform}", "Kept encrypted on this PC.", 180, out var place) && ButtonIn(ui, place, "Sign out")) desk.Keep(secret, "");
     }
 
-    private static void YouTube(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
+    private void YouTube(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
     {
         using var card = ui.Card();
         var chat = app.Settings.Chat;
@@ -223,15 +232,17 @@ public sealed class ChatPage : Page
         if (!signedIn) Secret(ui, desk, view, YouTubeChat.KeySecret, hasKey ? "API key" : "4. Paste the key here", "Enough for reading.");
         if (hasKey || signedIn) ui.Meter("Free share of today", view.YouTubeUsed / (float)YouTubeBudget.PerDay, $"{100f * view.YouTubeUsed / YouTubeBudget.PerDay:F0} %", UiTheme.Accent);
         if (!chat.Replies || !(hasKey || signedIn)) return;
-        if (!signedIn && ui.Filter.Length == 0)
+        if (!signedIn)
         {
-            ui.Divider();
-            ui.Paragraph("To answer on YouTube you also have to sign in.", UiTheme.Text);
-            Open(ui, "1. Allow yourself to sign in", "Choose Personal: only you can sign in then, and it does not end after a week.", "https://console.cloud.google.com/auth/overview/personal");
-            Open(ui, "2. Create a client of the type Desktop app", "Then download its file.", "https://console.cloud.google.com/auth/clients");
-            if (ui.Row("3. Choose the file and sign in", "", 180, out var place) && ButtonIn(ui, place, "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
+            if (ui.Row("Answer on YouTube", "YouTube wants you to sign in for that, through the same Google project.", 180, out var place) && !_setsUpAnswers && ButtonIn(ui, place, "Set up")) _setsUpAnswers = ui.Changed();
+            if (_setsUpAnswers)
+            {
+                Open(ui, "1. Allow yourself to sign in", "Choose Personal: only you can sign in then, and it does not end after a week.", "https://console.cloud.google.com/auth/overview/personal");
+                Open(ui, "2. Create a client of the type Desktop app", "Then download its file.", "https://console.cloud.google.com/auth/clients");
+                if (ui.Row("3. Choose the file and sign in", "", 180, out place) && ButtonIn(ui, place, "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
+            }
         }
-        SignIn(ui, desk, view, ChatPlatform.YouTube, signedIn && NeedsYou(view, ChatPlatform.YouTube) ? "Sign in again" : "", signedIn ? YouTubeChat.Secret : "");
+        SignIn(ui, desk, view, ChatPlatform.YouTube, view.YouTubeNeedsLogin, signedIn ? YouTubeChat.Secret : "");
     }
 
     private static void Discord(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
@@ -301,23 +312,30 @@ public sealed class ChatPage : Page
         if (!on) return;
         var signedIn = view.Kept.Contains(Pulsoid.Secret);
         if (view.PulsoidClosed) Secret(ui, desk, view, Pulsoid.Secret, "Token from Pulsoid", "With their paid plan you can make one yourself: pulsoid.net/ui/keys.");
-        else SignIn(ui, desk, view, ChatPlatform.Pulsoid, !signedIn ? "Sign in with Pulsoid" : NeedsYou(view, ChatPlatform.Pulsoid) ? "Sign in again" : "", signedIn ? Pulsoid.Secret : "");
+        else SignIn(ui, desk, view, ChatPlatform.Pulsoid, !signedIn || NeedsYou(view, ChatPlatform.Pulsoid), signedIn ? Pulsoid.Secret : "");
     }
 
     private static void Marks(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
     {
         using var card = ui.Card("Marks in your stream", "One press on the mark button, and you find the moment again after the race.");
         var settings = app.Settings;
-        if (ui.TextBox("OBS Studio", ref settings.Stream.ObsAddress, "127.0.0.1:4455", "Saves the replay, and makes a chapter when you record as Hybrid MP4. In OBS: Tools, WebSocket Server Settings. Empty = off.", most: 100)) app.Save();
-        if (settings.Stream.ObsAddress.Length > 0)
+        var obs = settings.Stream.ObsAddress.Length > 0;
+        if (ui.Toggle("OBS Studio", ref obs, "Saves the replay, and makes a chapter when you record as Hybrid MP4."))
         {
+            settings.Stream.ObsAddress = obs ? Obs.UsualAddress : "";
+            app.Save();
+        }
+        if (obs)
+        {
+            if (ui.TextBox("OBS address", ref settings.Stream.ObsAddress, "", "In OBS under Tools, WebSocket Server Settings. Switch the server on there.", most: 100)) app.Save();
             Secret(ui, desk, view, Obs.Secret, "OBS password", "From the same window in OBS.");
             if (ui.Button("Test OBS")) desk.TestObs();
             if (view.Obs.Length > 0) ui.Paragraph(view.Obs, UiTheme.Text, ui.Small);
             if (ui.Toggle("Mark by itself", ref settings.Recording.MarkObsReplay, "The start, places won and lost, contacts and the finish, at most every 30 seconds.")) app.Save();
         }
         if (!view.TwitchClosed && ui.Toggle("Marker in Twitch", ref settings.Chat.TwitchMarks, "For your past broadcast. Twitch asks for a right of its own.")) app.Save();
-        if (settings.Chat.TwitchMarks && view.TwitchNeedsMore && !settings.Chat.Twitch) SignIn(ui, desk, view, ChatPlatform.Twitch, "Sign in with Twitch", "");
+        // With the chat on, the sign-in stands there.
+        if (settings.Chat is { TwitchMarks: true, Twitch: false } && !view.TwitchClosed && view.TwitchNeedsLogin) SignIn(ui, desk, view, ChatPlatform.Twitch, needed: true, "");
     }
 
     // ---- rows ----

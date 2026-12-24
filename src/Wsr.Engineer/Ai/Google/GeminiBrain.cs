@@ -8,7 +8,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
 {
     public const string Home = "https://generativelanguage.googleapis.com/v1beta";
     /// <summary>Models for other things than talking about a race. Those of the second generation do not know the levels of thinking.</summary>
-    private static readonly string[] Others = ["gemini-2", "image", "banana", "tts", "live", "audio", "transcribe", "embedding", "robotics", "computer", "decision", "customtools"];
+    private static readonly string[] Others = ["gemini-2", "image", "omni", "banana", "tts", "live", "audio", "transcribe", "embedding", "robotics", "computer", "decision", "customtools"];
 
     public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["gemini-helium", "gemini-3.5-flash-lite"] : ["gemini-4-neon", "gemini-4-carbon"];
 
@@ -45,29 +45,10 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
             schema.WriteTo(json);
             json.WriteEndObject();
         }
-        if (request.Tools.Count > 0)
-        {
-            json.WriteStartArray("tools");
-            foreach (var tool in request.Tools)
-            {
-                json.WriteStartObject();
-                json.WriteString("type", "function");
-                json.WriteString("name", tool.Name);
-                json.WriteString("description", tool.Description);
-                json.WritePropertyName("parameters");
-                tool.Schema.WriteTo(json);
-                json.WriteEndObject();
-            }
-            json.WriteEndArray();
-        }
+        if (request.Tools.Count > 0) WriteTools(json, request.Tools);
         json.WriteStartArray("input");
         history();
         json.WriteEndArray();
-    }
-
-    protected override void WriteWhole(Utf8JsonWriter json, JsonElement raw)
-    {
-        foreach (var step in raw.EnumerateArray()) step.WriteTo(json);
     }
 
     /// <summary>Its look-ups are left out here and come as data: Gemini refuses look-ups without its own signature.</summary>
@@ -146,7 +127,6 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
                         case "text": Say(step, delta.Text("text")); break;
                         case "arguments_delta": step.Grow("arguments", delta.Text("arguments")); break;
                         case "thought_signature": step.Grow("signature", delta.Text("signature")); break;
-                        case "thought_summary" when delta.At("content").ValueKind == JsonValueKind.Object: step.Grow("summary", delta.At("content")); break;
                     }
                     break;
                 case "interaction.completed":

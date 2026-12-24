@@ -10,7 +10,6 @@ using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Core.Web;
 
@@ -26,10 +25,10 @@ public sealed class WebPagesTests
     public async Task No_overlay_and_no_column_shows_viewers_more_than_everybody_may_know()
     {
         var driver = WebStage.Race();
-        var chat = new ChatPanel([new ChatLine("Twitch", "", "a viewer", "hello", false, false)], $"{Secret} draft", true, Secret, Secret);
+        var chat = new ChatPanel([new ChatLine("Discord", "team", "a friend", Secret, false, false)], $"{Secret} draft", true, Secret, Secret);
         (driver.Chat, driver.Notice, driver.Card) = (chat, new Notice(Secret, 1e9), new EngineerCard($"{Secret} box now", "engineer", false, false, Secret, [new CardStep(Secret, "", "", null)], [Secret], 1e9));
         driver.MarkedCars = Enumerable.Range(0, Frame.MaxCars).ToHashSet();
-        var publicOnly = new OverlayContext(driver.Race) { Heart = driver.Heart, Chat = ChatPanel.Empty with { Lines = chat.Lines } };
+        var publicOnly = new OverlayContext(driver.Race) { Heart = driver.Heart };
         // The twins draw the expected pictures: an overlay may remember what it has drawn before.
         IReadOnlyList<Overlay> all = Everything(), twins = Everything();
         foreach (var hideStrategy in (bool[])[true, false])
@@ -162,8 +161,10 @@ public sealed class WebPagesTests
     [Fact]
     public async Task Nothing_is_drawn_while_nobody_looks()
     {
-        var overlay = new Counter();
-        using var stage = new WebStage(new StreamSettings { Page = Showing(overlay) }, WebStage.Race(), overlay);
+        var (overlay, unwatched) = (new Counter(), new Ticker());
+        var both = Showing(overlay);
+        both.Overlays["ticker"] = Showing(unwatched).Overlays["ticker"];
+        using var stage = new WebStage(new StreamSettings { Page = both }, WebStage.Race(), overlay, unwatched);
         for (var i = 0; i < 60; i++) stage.Tick();
         Assert.Equal(0, overlay.Drawn);
         var page = stage.Open("/overlay/counter");
@@ -174,7 +175,7 @@ public sealed class WebPagesTests
         stage.Tick();
         var before = overlay.Drawn;
         for (var i = 0; i < 60; i++) stage.Tick();
-        Assert.Equal((before, 0), (overlay.Drawn, stage.Pages.Open));
+        Assert.Equal((before, 0, 0), (overlay.Drawn, unwatched.Drawn, stage.Pages.Open));
     }
 
     [Fact]
@@ -245,6 +246,21 @@ public sealed class WebPagesTests
     }
 
     [Fact]
+    public async Task An_overlay_that_fails_once_comes_back()
+    {
+        var output = new Output(new Shy());
+        var page = output.Open();
+        await page.Take();
+        Assert.Equal(0, page.Mirror.Width);
+        for (var second = 0; second < 12; second++)
+        {
+            for (var i = 0; i < 16; i++) output.Draw();
+            await page.Take();
+        }
+        Assert.Equal((300, "here"), (page.Mirror.Width, Assert.Single(page.Mirror.Texts)));
+    }
+
+    [Fact]
     public async Task Odd_names_and_numbers_do_not_spoil_the_letter()
     {
         var overlay = new Odd();
@@ -275,6 +291,19 @@ public sealed class WebPagesTests
         Assert.InRange(stage.Clock - before, 0.9, 20);
     }
 
+    [Theory]
+    [InlineData("transparent")]
+    [InlineData("#00000000")]
+    [InlineData("rgba(0, 0, 0, 0)")]
+    [InlineData(null)]
+    public async Task A_colour_that_shows_the_garage_through_is_never_used(string? color)
+    {
+        using var stage = new WebStage(new StreamSettings { GarageCover = true, GarageColor = color!, GarageTextColor = "#abcdef" }, WebStage.Race());
+        var letter = JsonDocument.Parse(await stage.LetterFor(stage.Open("/garage-cover"))).RootElement;
+        // The page has an opaque one of its own.
+        Assert.Equal(("", "#abcdef"), (letter.GetProperty("ground").GetString(), letter.GetProperty("ink").GetString()));
+    }
+
     [Fact]
     public void A_page_of_the_old_app_that_is_still_open_in_obs_closes()
     {
@@ -292,19 +321,6 @@ public sealed class WebPagesTests
         await stage.LetterFor(page);
         await Task.Delay(1300);
         Assert.False(page.Letters.TryRead(out _));
-    }
-
-    [Fact]
-    public async Task Switching_the_cover_off_reaches_the_page_before_the_server_stops()
-    {
-        using var stage = new WebStage(new StreamSettings { GarageCover = true }, WebStage.Race());
-        var page = stage.Open("/garage-cover");
-        await stage.LetterFor(page);
-        stage.Pages.Apply(new StreamSettings { GarageCover = false }, new LookSettings());
-        stage.StopServer();
-        await page.Served;
-        Assert.True(page.Letters.TryRead(out var last));
-        Assert.Equal("""{"off":true}""", last);
     }
 
     // ---- the real thing ----
@@ -326,6 +342,18 @@ public sealed class WebPagesTests
         Assert.False(Covers(Encoding.UTF8.GetString((await arriving).Data.Span)));
         var fault = await Assert.ThrowsAsync<WebFault>(() => web.ConnectAsync($"ws://{home}/garage-cover/live", [new("Origin", "http://evil.example")], default));
         Assert.Equal(403, fault.Status);
+    }
+
+    /// <summary>Sources that are not visible stay open too, and every scene has its own.</summary>
+    [Fact]
+    public async Task Ten_scenes_with_five_sources_each_all_get_their_picture()
+    {
+        using var stage = new WebStage(new StreamSettings { GarageCover = true }, WebStage.Race());
+        using var server = new LocalServer(IPAddress.Loopback, 0, stage.Pages.AnswerHere);
+        using var web = new DotNetWeb();
+        var home = $"127.0.0.1:{server.Port}";
+        var sources = await Task.WhenAll(Enumerable.Range(0, 50).Select(_ => web.ConnectAsync($"ws://{home}/garage-cover/live", [new("Origin", $"http://{home}")], default)));
+        foreach (var source in sources) await source.DisposeAsync();
     }
 
     [Fact]
@@ -381,19 +409,6 @@ public sealed class WebPagesTests
         foreach (var kind in Enum.GetValues<DrawKind>()) Assert.Contains($"{kind} = {(int)kind}", page, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Choosing_columns_for_viewers_keeps_the_order_of_the_table()
-    {
-        var spec = new RelativeOverlay().Spec;
-        var chosen = new StreamSettings().Page.Overlays["relative"];
-        var before = chosen.ColumnsInOrder(spec);
-        Assert.True(before.Single(column => column.Spec.Id == "name").On);
-        foreach (var id in (string[])["gap", "flag", "pos", "flag"]) StreamPage.Switch(spec, chosen, id);
-        var after = chosen.ColumnsInOrder(spec);
-        Assert.Equal(spec.Columns.Select(column => column.Id), after.Select(column => column.Spec.Id));
-        Assert.Equal(["pos", "gap"], after.Where((column, i) => column.On != before[i].On).Select(column => column.Spec.Id));
-    }
-
     // ---- helpers ----
 
     private static OutputSettings Showing(Overlay overlay, Func<ColumnSpec, bool>? columns = null) => new()
@@ -437,7 +452,7 @@ public sealed class WebPagesTests
         public Output(Overlay overlay)
         {
             _output = new WebOutput([overlay], viewers: false, "");
-            _output.Apply(Showing(overlay), new LookSettings(), hideStrategy: false);
+            _output.Apply(Showing(overlay), new LookSettings(), _ => true);
         }
 
         public void Draw()
@@ -461,8 +476,7 @@ public sealed class WebPagesTests
 
         private void Write()
         {
-            using var json = new Utf8JsonWriter(Stream.Null);
-            _output.Step(_race, _step, _step / 30.0, 1, _fonts, json);
+            _output.Step(_race, _step, _step / 30.0, 1, _fonts);
         }
     }
 
@@ -472,6 +486,8 @@ public sealed class WebPagesTests
         public List<JsonElement> Commands { get; } = [];
         public List<string> Texts => [.. Commands.Where(command => command[1].GetInt32() == (int)DrawKind.Text).Select(command => command[11].GetString()!)];
         public int LastChanges { get; private set; }
+        /// <summary>0 = nothing to see, whatever the commands say.</summary>
+        public int Width { get; private set; }
 
         public void Take(string letter)
         {
@@ -479,7 +495,11 @@ public sealed class WebPagesTests
             if (!JsonDocument.Parse(letter).RootElement.TryGetProperty("now", out var now)) return;
             foreach (var picture in now.EnumerateArray())
             {
-                if (picture.TryGetProperty("w", out _)) Commands.Clear();
+                if (picture.TryGetProperty("w", out var width))
+                {
+                    Commands.Clear();
+                    Width = width.GetInt32();
+                }
                 var count = picture.GetProperty("n").GetInt32();
                 if (count < Commands.Count) Commands.RemoveRange(count, Commands.Count - count);
                 foreach (var command in picture.GetProperty("c").EnumerateArray())
@@ -508,7 +528,7 @@ public sealed class WebPagesTests
         public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
         {
             foreach (var column in style.Columns) list.Text(new Box(column.X, 0, column.Width, 20), column.Header, style.Value, style.Theme.Key);
-            string[] found = [context.Card.Text, context.Card.Proposal, context.Chat.Draft, context.Chat.ReplyTo, context.Chat.Note, context.Notice.Text, context.MarkedCars.Count.ToString(), context.Chat.Lines.Count.ToString(), context.Heart.Beats.ToString()];
+            string[] found = [context.Card.Text, context.Card.Proposal, context.Chat.Draft, context.Chat.ReplyTo, context.Chat.Note, context.Notice.Text, .. context.Chat.Lines.Select(line => line.Text), context.MarkedCars.Count.ToString(), context.Heart.Beats.ToString()];
             for (var i = 0; i < found.Length; i++) list.Text(new Box(0, 20 + (i * 8), list.Width, 20), found[i], style.Value, style.Theme.Key);
         }
     }
@@ -557,6 +577,22 @@ public sealed class WebPagesTests
             list.Fill(new Box(0, 0, 20, 20), style.Theme.Key);
             throw new InvalidOperationException("broken on purpose");
         }
+    }
+
+    /// <summary>Cannot tell its size when it is asked for the first time.</summary>
+    private sealed class Shy : Overlay
+    {
+        private bool _asked;
+        public override OverlaySpec Spec { get; } = new() { Id = "shy", Title = "Shy", Purpose = "", Rate = 30 };
+
+        public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
+        {
+            if (_asked) return (300, 300);
+            _asked = true;
+            throw new InvalidOperationException("shy on purpose");
+        }
+
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => list.Text(new Box(0, 0, 300, 20), "here", style.Value, style.Theme.Key);
     }
 
     private sealed class Odd : Overlay

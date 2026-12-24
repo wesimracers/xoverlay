@@ -17,7 +17,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 {
     public const string WindowClass = "wesimracers.host";
     private const uint TrayMessage = User32.WM_APP + 1, PostMessageId = User32.WM_APP + 2;
-    public const uint OpenMessage = User32.WM_APP + 3;
+    public const uint OpenMessage = User32.WM_APP + 3, QuitMessage = User32.WM_APP + 4;
     private const nuint StatusTimer = 7;
     private static AppHost? _instance;
     private readonly ConcurrentQueue<Action> _posts = new();
@@ -34,16 +34,17 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden;
     private string _pastProblem = "";
 
-    public AppHost(string folder, bool demo)
+    public AppHost(Folders folders, bool demo)
     {
         _instance = this;
         _demo = demo;
-        _store = new SettingsStore(folder);
+        Folders = folders;
+        _store = new SettingsStore(folders.Data);
         Bus = new CommandBus();
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folder, folder, demo);
+        _parts = new Parts(this, folders.Data, folders.Own, demo);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -57,6 +58,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _parts.Overlays.Clicked += Bus.Send;
     }
 
+    public Folders Folders { get; }
     public CommandBus Bus { get; }
     public AppSettings Settings => _store.Master;
     public AppStatus Status { get; private set; } = AppStatus.Empty;
@@ -199,12 +201,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void UpdateStatus()
     {
         _store.Flush();
+        // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
+        if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
         var loop = _parts.Loop.Status;
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
         if (_arranging && loop.Moving && !_demo) Arrange(false, "");
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
         foreach (var service in _parts.Services)
@@ -272,6 +277,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 return true;
             case OpenMessage:
                 OpenSettings();
+                return true;
+            case QuitMessage:
+                User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
                 OpenSettings();

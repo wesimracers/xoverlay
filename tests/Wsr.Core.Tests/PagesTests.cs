@@ -41,6 +41,32 @@ public sealed class PagesTests
 
     // ---- all pages ----
 
+    [Theory]
+    [InlineData("Home")]
+    [InlineData("Overlays")]
+    [InlineData("Look")]
+    [InlineData("Race")]
+    [InlineData("Engineer")]
+    [InlineData("Quiet")]
+    [InlineData("General")]
+    [InlineData("First start")]
+    public void A_screen_reader_hears_every_control_that_the_keyboard_can_reach(string page)
+    {
+        var stage = Open(page, App(app => app.Settings.General.FirstRunDone = page != "First start"));
+        Hear(stage.Ui, () => stage.Key(UiKey.Tab));
+    }
+
+    /// <summary>Goes through a page with the Tab key and listens.</summary>
+    internal static void Hear(Ui.Ui ui, Action tab)
+    {
+        ui.Nodes = [];
+        var reached = new HashSet<int>();
+        var silent = 0;
+        for (tab(); reached.Add(ui.Focused); tab())
+            if (ui.Nodes.Find(node => node.Id == ui.Focused) is not { Name.Length: > 0 }) silent++;
+        Assert.True(silent == 0, $"{silent} of {reached.Count} controls are silent");
+    }
+
     public static TheoryData<string, int, int, float> AllPages()
     {
         var data = new TheoryData<string, int, int, float>();

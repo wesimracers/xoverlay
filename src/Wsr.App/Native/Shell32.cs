@@ -121,6 +121,9 @@ internal static unsafe partial class User32
     public static partial bool InvalidateRect(nint window, nint area, int erase);
 
     [LibraryImport("user32")]
+    public static partial short GetKeyState(int key);
+
+    [LibraryImport("user32")]
     public static partial nint SetFocus(nint window);
 
     [LibraryImport("user32")]

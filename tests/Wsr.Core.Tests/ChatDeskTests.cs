@@ -6,6 +6,7 @@ using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Tests;
@@ -56,7 +57,7 @@ public sealed class ChatDeskTests : IDisposable
     {
         var line = Prepare();
         _desk.Apply(_settings);
-        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Twitch)?.Health == Ui.Health.Good);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Twitch)?.Health == Health.Good);
         return line;
     }
 
@@ -76,11 +77,13 @@ public sealed class ChatDeskTests : IDisposable
 
     private static string Deleted(string id) => $$"""{"metadata":{"message_type":"notification","subscription_type":"channel.chat.message_delete"},"payload":{"event":{"message_id":"{{id}}"} } }""";
 
-    /// <summary>Lets a message arrive and waits until the driver can have seen it.</summary>
+    /// <summary>Lets a message arrive and waits until the driver has seen that it gets the answer.</summary>
     private async Task Seen(FakeSocket line, string id, string name, string text)
     {
         line.Arrive(Message(id, name, text));
         await _time.Until(() => _panel.ReplyTo == $"{name} on Twitch");
+        _time.Advance(1);
+        await _desk.DoneAsync();
     }
 
     /// <summary>Lets something arrive and waits for its effect without moving the clock.</summary>
@@ -101,6 +104,18 @@ public sealed class ChatDeskTests : IDisposable
     }
 
     private int Answers => _web.Calls.Count(call => call.Address == Write);
+
+    /// <summary>Lets the page look at the desk a few times, as it does every second.</summary>
+    private async Task LookAt(ChatWindow page)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            page.Happen(default);
+            await _desk.DoneAsync();
+            _time.Advance(0.6);
+            await _desk.DoneAsync();
+        }
+    }
 
     [Fact]
     public async Task Everything_off_means_no_connection_and_no_timer()
@@ -255,6 +270,173 @@ public sealed class ChatDeskTests : IDisposable
     }
 
     [Fact]
+    public async Task An_answer_that_was_seen_in_the_chat_has_arrived_whatever_the_line_says_later()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Write("on my way \U0001F525");
+        var hanging = new SlowBody();
+        _web.On(Write, _ => new WebAnswer(200, [], hanging));
+        Press(CommandKind.SendReply);
+        await _time.Until(() => Answers == 1, step: 0);
+        line.Arrive(Message("9", "Driver", "@Mark on my way \U0001F525", user: "100"));
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
+        hanging.End(new WebFault(WebFaultKind.Timeout, "nothing came"));
+        await _desk.DoneAsync();
+        Assert.Equal(("Sent to Mark on Twitch.", ""), (_panel.Note, _panel.Draft));
+        // And the next one does not wait for the line that hangs.
+        _time.Advance(3);
+        _desk.Write("see you there");
+        _web.On(Write, 200, """{"data":[{"message_id":"78","is_sent":true}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => Answers == 2, step: 0);
+    }
+
+    [Fact]
+    public async Task After_an_answer_that_broke_off_the_next_one_can_still_be_sent()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Write("on my way");
+        var broken = new SlowBody();
+        broken.End(new IOException("reset"));
+        _web.On(Write, _ => new WebAnswer(200, [], broken));
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _panel.Note.StartsWith("Maybe sent", StringComparison.Ordinal), step: 0);
+        _time.Advance(3);
+        _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
+    }
+
+    [Fact]
+    public async Task Letters_that_do_not_fit_are_not_lost_in_silence()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Write(string.Join(' ', Enumerable.Range(100, 100).Select(number => $"word{number}")));
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _panel.Note == "Only this much fits on Twitch. Press send again.", step: 0);
+        Assert.Equal((0, 495), (Answers, _panel.Draft.Length));
+        _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => Answers == 1, step: 0);
+        Assert.Contains($"\"message\":\"{_panel.Draft}\"", FakeWeb.BodyOf(_web.Calls.Last()));
+    }
+
+    [Fact]
+    public async Task Words_for_one_channel_do_not_go_to_the_next_one()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Write("on my way");
+        _settings.Chat.TwitchChannel = "other";
+        _web.On("https://api.twitch.tv/helix/users?login=other", 200, """{"data":[{"id":"200","login":"other"}]}""");
+        Prepare();
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services[ChatPlatform.Twitch].Text == "Connected to the chat of other.");
+        _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => Answers == 1, step: 0);
+        Assert.Contains("\"broadcaster_id\":\"100\"", FakeWeb.BodyOf(_web.Calls.Last()));
+        // Words for everybody are meant for the channel that is open now.
+        await _time.Until(() => _panel.Draft.Length == 0);
+        _desk.Address(View.Everyone[0]);
+        _settings.Chat.TwitchChannel = "";
+        Prepare();
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services[ChatPlatform.Twitch].Text == "Connected to the chat of driver.");
+        Assert.NotEqual("200", View.Target?.Channel);
+    }
+
+    [Fact]
+    public async Task A_dictated_draft_is_safe_from_a_cursor_that_was_left_in_the_box()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        var page = new ChatWindow(_settings, _desk);
+        page.Click("Write an answer, or record it");
+        await Dictate();
+        await LookAt(page);
+        Assert.Equal("thanks, box in two laps", _panel.Draft);
+        Assert.Contains("thanks, box in two laps", page.Shown);
+    }
+
+    [Fact]
+    public async Task What_was_typed_and_sent_with_the_button_on_the_wheel_does_not_come_back()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        var page = new ChatWindow(_settings, _desk);
+        page.Click("Write an answer, or record it");
+        page.Type("on my way");
+        await LookAt(page);
+        Assert.Equal("on my way", _panel.Draft);
+        _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
+        await LookAt(page);
+        Assert.Equal("", _panel.Draft);
+        Assert.Contains("Write an answer, or record it", page.Shown);
+    }
+
+    [Fact]
+    public async Task The_newest_message_can_be_chosen_again_while_there_is_a_draft()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        await Seen(line, "2", "Anna", "hi");
+        _desk.Address(ChatTarget.For(View.Messages[0]));
+        _desk.Write("on my way");
+        await _desk.DoneAsync();
+        Assert.Equal("Mark on Twitch", _panel.ReplyTo);
+        _desk.Address(null);
+        await _desk.DoneAsync();
+        Assert.Equal("Anna on Twitch", _panel.ReplyTo);
+    }
+
+    [Theory]
+    [InlineData(0.5, "Mark on Twitch")]
+    [InlineData(1.2, "Anna on Twitch")]
+    public async Task A_press_right_after_the_mark_has_moved_means_the_one_who_was_marked_before(double later, string who)
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "how are the tyres?");
+        await Arrives(line, Message("2", "Anna", "hi"), () => View.Messages.Count == 2);
+        _time.Advance(1.51);
+        await _time.Until(() => _panel.ReplyTo == "Anna on Twitch", step: 0);
+        _time.Advance(later);
+        Press(CommandKind.RecordReply);
+        await _time.Until(() => _panel.Recording, step: 0);
+        Assert.Equal(who, _panel.ReplyTo);
+    }
+
+    [Fact]
+    public async Task While_he_brakes_or_turns_the_answer_goes_to_the_one_he_still_sees_on_the_panel()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "how are the tyres?");
+        // The panel keeps still in corners, so he does not see that somebody else has written.
+        line.Arrive(Message("2", "Anna", "hi"));
+        for (var i = 0; i < 30; i++) await Drive(busy: true);
+        Assert.Equal((2, "Mark on Twitch"), (View.Messages.Count, _panel.ReplyTo));
+        for (var i = 0; i < 20; i++) await Drive(busy: false);
+        Assert.Equal("Anna on Twitch", _panel.ReplyTo);
+        // But never to somebody whose words are gone.
+        line.Arrive(Deleted("2"));
+        for (var i = 0; i < 10; i++) await Drive(busy: true);
+        Assert.Equal("Mark on Twitch", _panel.ReplyTo);
+
+        async Task Drive(bool busy)
+        {
+            _time.Advance(0.1);
+            _desk.Notice(_time.Seconds, 0, double.NaN, busy);
+            await _desk.DoneAsync();
+            await Task.Delay(1);
+        }
+    }
+
+    [Fact]
     public async Task Without_connection_nothing_is_called_certain()
     {
         var line = await Connect();
@@ -311,6 +493,40 @@ public sealed class ChatDeskTests : IDisposable
         Assert.Equal("thanks, box in two laps", _panel.Draft);
     }
 
+    [Theory]
+    [InlineData("pt-BR", "não enviado", "talvez não enviado")]
+    [InlineData("es-419", "no enviado", "quizá no enviado")]
+    public async Task A_failure_is_spoken_in_the_language_of_the_voice(string language, string certain, string uncertain)
+    {
+        _settings.Engineer.Language = language;
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        await Dictate();
+        _web.On(Write, 401, "{}").On("https://id.twitch.tv/oauth2/token", 400, """{"status":400,"message":"Invalid refresh token"}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _voice.Said.Contains(certain), step: 0);
+        Assert.Equal("Not sent: The Twitch login has ended. Please sign in again.", _panel.Note);
+        _time.Advance(3);
+        _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _voice.Said.Contains(uncertain), step: 0);
+    }
+
+    [Fact]
+    public async Task A_draft_that_was_refused_gets_its_time_again()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        await Dictate();
+        _time.Advance(115);
+        _web.On(Write, 200, """{"data":[{"message_id":"","is_sent":false,"drop_reason":{"code":"slow_mode"}}]}""");
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _panel.Note.StartsWith("Not sent: slow mode", StringComparison.Ordinal), step: 0);
+        _time.Advance(20);
+        await _desk.DoneAsync();
+        Assert.Equal("thanks, box in two laps", _panel.Draft);
+    }
+
     [Fact]
     public async Task A_forgotten_draft_is_not_sent_an_hour_later()
     {
@@ -363,9 +579,40 @@ public sealed class ChatDeskTests : IDisposable
             await _desk.DoneAsync();
         }
         Assert.Single(_voice.Said);
+        Assert.True(View.Silent);
         _time.Advance(65);
+        // The page shows the end of the silence also when nobody writes.
+        await _time.Until(() => !View.Silent, step: 0);
         line.Arrive(Message("late", "Anna", "still there?"));
         await _time.Until(() => _voice.Said.Contains("Anna: still there?"));
+    }
+
+    [Fact]
+    public async Task On_a_straight_a_question_is_read_when_it_fits_and_cut_off_when_he_has_to_brake()
+    {
+        _settings.Chat.ReadAloud = true;
+        _voice.Speaks = stop => Task.Delay(Timeout.Infinite, stop).ContinueWith(_ => false, TaskScheduler.Default);
+        var line = await Connect();
+        await Arrives(line, Message("1", "Mark", "how are the tyres?"), () => View.Messages.Count == 1);
+        await Arrives(line, Message("2", "Anna", "good luck"), () => View.Messages.Count == 2);
+        // Mark's words take 2.4 seconds and may use 70 percent of a straight.
+        await Drive(seconds: 8, listen: 3.3);
+        Assert.Empty(_voice.Said);
+        await Drive(seconds: 0.2, listen: 3.6);
+        await _time.Until(() => View.Reading, step: 0);
+        await Drive(seconds: 0.2, listen: 0);
+        await _time.Until(() => !View.Reading, step: 0);
+        Assert.Equal(["Mark: how are the tyres?"], _voice.Said);
+
+        async Task Drive(double seconds, double listen)
+        {
+            for (var end = _time.Seconds + seconds; _time.Seconds < end;)
+            {
+                _time.Advance(0.1);
+                _desk.Notice(_time.Seconds, listen, double.NaN, busy: false);
+                await _desk.DoneAsync();
+            }
+        }
     }
 
     [Fact]
@@ -445,7 +692,7 @@ public sealed class ChatDeskTests : IDisposable
         var watch = _web.Live("wss://dev.pulsoid.net");
         _desk.Apply(_settings);
         Beat(120);
-        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Ui.Health.Good);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Health.Good);
         await _desk.DoneAsync();
         var before = _pictures;
         for (var beats = 121; beats < 150; beats++)
@@ -495,13 +742,13 @@ public sealed class ChatDeskTests : IDisposable
         Assert.DoesNotContain("write", FakeWeb.BodyOf(_web.Calls.First()));
         _web.On("https://id.twitch.tv/oauth2/token", 200, """{"access_token":"a5","refresh_token":"r5","scope":["user:read:chat"]}""");
         Prepare();
-        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Ui.Health.Good, step: 1);
+        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
         Assert.Null(View.SignIn);
         // Answers are switched on later: now, and not before, the page asks for the further right.
-        Assert.False(View.TwitchNeedsMore);
+        Assert.False(View.TwitchNeedsLogin);
         _settings.Chat.Replies = true;
         _desk.Apply(_settings);
-        await _time.Until(() => View.TwitchNeedsMore);
+        await _time.Until(() => View.TwitchNeedsLogin);
         Press(CommandKind.RecordReply);
         await _time.Until(() => _panel.Note == "You cannot write anywhere yet. See the chat page.", step: 0);
     }
@@ -548,6 +795,92 @@ public sealed class ChatDeskTests : IDisposable
         await _time.Until(() => obs.Disposed);
         await _desk.DoneAsync();
         Assert.Empty(_notices);
+    }
+
+    [Fact]
+    public async Task His_own_press_counts_also_right_after_a_mark_that_came_by_itself()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Stream.ObsAddress = "127.0.0.1:4455";
+        _settings.Recording.MarkObsReplay = true;
+        _desk.Apply(_settings);
+        await _desk.DoneAsync();
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        simulator.RunUntil(20, 0.1, new Frame(), frame => race.Update(frame, simulator.Info));
+        _desk.Watch(race);
+        FakeSocket first = Obs(), second = Obs();
+        race.Events.Add(RaceEventKind.PositionGained, race.Me);
+        _desk.Watch(race);
+        await first.Sent();
+        _time.Advance(1);
+        Press(CommandKind.Mark);
+        await second.Sent();
+        await _time.Until(() => _notices.Contains("Marked: OBS chapter"), step: 0);
+
+        FakeSocket Obs()
+        {
+            var obs = _web.Live("ws://127.0.0.1:4455");
+            obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");
+            obs.Arrive("""{"op":2,"d":{}}""");
+            obs.Arrive("""{"op":7,"d":{"requestId":"1","requestStatus":{"result":true}}}""");
+            return obs;
+        }
+    }
+
+    [Fact]
+    public async Task Whoever_wants_only_marks_can_sign_in_and_is_told_what_is_missing()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Chat.TwitchMarks = true;
+        _desk.Keep("twitch", "");
+        _desk.Apply(_settings);
+        _web.On("https://id.twitch.tv/oauth2/revoke", 200, "");
+        Press(CommandKind.Mark);
+        await _time.Until(() => _notices.Count == 1);
+        Assert.Equal("No mark in Twitch: please sign in on the chat page", _notices[0]);
+        Assert.Contains("Sign in with Twitch", new ChatWindow(_settings, _desk).Shown);
+    }
+
+    [Fact]
+    public async Task A_channel_that_does_not_exist_is_no_reason_to_sign_in_again()
+    {
+        _settings.Chat.TwitchChannel = "nobody";
+        _web.On(Validate, 200, """{"login":"driver","user_id":"100"}""").On("https://api.twitch.tv/helix/users?login=nobody", 200, """{"data":[]}""");
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Twitch)?.Health == Health.Attention);
+        Assert.DoesNotContain("Sign in again", new ChatWindow(_settings, _desk).Shown);
+    }
+
+    [Fact]
+    public async Task A_word_that_is_hidden_now_disappears_from_what_is_already_there()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "what a pineapple");
+        _settings.Chat.HiddenWords = ["pineapple"];
+        _desk.Apply(_settings);
+        await _time.Until(() => _panel.Lines is [{ Author: "Mark", Text: "what a p\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7\u00B7" }]);
+    }
+
+    [Fact]
+    public async Task Fifty_times_off_and_on_eats_no_free_units_and_leaves_nothing_running()
+    {
+        const string videos = "https://youtube.googleapis.com/youtube/v3/videos?", stream = "https://youtube.googleapis.com/youtube/v3/liveChat/messages/stream";
+        _settings.Chat.Twitch = false;
+        _secrets.Write("youtube-key", "key");
+        _settings.Chat.YouTubeChannel = " https://youtu.be/abcdefghijk ";
+        for (var i = 0; i < 50; i++)
+        {
+            _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, 200, "[]");
+            _settings.Chat.YouTube = true;
+            _desk.Apply(_settings);
+            await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);
+            Assert.Equal((i + 1) * 6, View.YouTubeUsed);
+            _settings.Chat.YouTube = false;
+            _desk.Apply(_settings);
+            await _time.Until(() => View.Services.Count == 0, step: 0.2);
+        }
+        await _time.Until(() => _time.Running == 0, step: 0);
     }
 
     [Fact]

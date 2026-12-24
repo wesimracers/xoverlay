@@ -151,6 +151,25 @@ public sealed class OtherAiCostTests : IDisposable
         Assert.Equal((0.06m, 1), (book.Session.Usd, Lines()));
     }
 
+    [Theory]
+    // Saved by a table program in Portuguese: not three dollars.
+    [InlineData("0,03")]
+    [InlineData("79228162514264337593543950335")]
+    [InlineData("-5")]
+    [InlineData("many")]
+    public void An_amount_that_makes_no_sense_is_left_out(string amount)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "costs"));
+        File.WriteAllText(File12, $"time\n2026-12-24 20:00:01;ABCDEF01;xai;grok-tts;{amount};exact\n2026-12-24 20:00:02;ABCDEF01;xai;grok-tts;{amount};exact");
+        var book = Open("race");
+
+        book.Add(new AiUsage("anthropic", "claude-opus-5-6", FreshTokens: long.MaxValue));
+        book.Add(ThreeCents);
+        book.Dispose();
+
+        Assert.Equal(0.03m, book.Month.Usd);
+    }
+
     /// <summary>Worked out by hand from the price pages of the services.</summary>
     [Fact]
     public void Prices_are_those_of_the_services()
@@ -169,6 +188,9 @@ public sealed class OtherAiCostTests : IDisposable
         Costs(0.05m, false, new("openai", "gpt-live-1.2", Seconds: 60));
         // What the service itself says is always right.
         Costs(0.0042m, false, new("xai", "grok-4.7", FreshTokens: 1_000_000, CostUsd: 0.0042m));
+        // An answer that was cut off: the service has not counted it.
+        Costs(0.003m, true, new("xai", "grok-tts", Characters: 200, Guessed: true));
+        Costs(0.0042m, true, new("openai", "gpt-6.2-sol", CostUsd: 0.0042m, Guessed: true));
     }
 
     [Fact]

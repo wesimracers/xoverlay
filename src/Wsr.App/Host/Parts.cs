@@ -1,14 +1,18 @@
+using Wsr.App.Games;
 using Wsr.App.Guard;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
+using Wsr.Core.Doctor;
 using Wsr.Core.Games;
 using Wsr.Core.Guard;
 using Wsr.Core.Knowledge;
+using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -39,9 +43,14 @@ internal sealed class Parts : IDisposable
         Worker = new Worker();
 
         // Games and what is shown of them.
-        IReadOnlyList<IGameReader> readers = demo ? [new DemoReader(DemoScript.Busy)] : [];
+        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
+        var lmu = new LmuGame(NoKnowledge.Instance, Worker, _web, cars);
+        IReadOnlyList<IGameReader> readers = demo ? [new DemoReader(DemoScript.Busy)] : [.. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
         Loop = new RaceLoop(readers, NoKnowledge.Instance, Worker, Overlays);
+        Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
+        app.Offer(cars);
+        app.Offer(Manuals);
 
         // Everything that can be switched on and off on its own.
         var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
@@ -49,7 +58,10 @@ internal sealed class Parts : IDisposable
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(microphone, _ => null, voice, new Speaker(sound), () => false));
         var pages = new WebService(Loop, Overlays, secrets);
         var quiet = new QuietRace(app.Post, ownFolder);
-        Services = [buttons, chat, pages, quiet];
+        var doctor = new DoctorService(app, Loop, Worker, NoKnowledge.Instance);
+        doctor.Add(() => [Checks.Logins(secrets.Problem)]);
+        var updates = new UpdateService(app, Loop, doctor, _web);
+        Services = [buttons, chat, pages, lmu, quiet, doctor, updates];
 
         // What the settings pages ask for.
         var missing = new NotConnectedYet();
@@ -59,14 +71,16 @@ internal sealed class Parts : IDisposable
         app.Offer<IQuietList>(quiet);
         app.Offer<IEngineerDesk>(missing);
         app.Offer<IPlanSignIn>(missing);
-        app.Offer<IDataHome>(missing);
+        app.Offer<IDataHome>(new DataHome(app, new SharedLogins(secrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"])));
+        app.Offer<IHelpDesk>(updates);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, NotConnectedYet.KeepMarks));
-        Pages = [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage()];
+        Pages = [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
     }
 
     public Worker Worker { get; }
     public RaceLoop Loop { get; }
     public OverlayHost Overlays { get; }
+    public ManualShelf Manuals { get; }
     /// <summary>In the order of the menu.</summary>
     public IReadOnlyList<Page> Pages { get; }
     public IReadOnlyList<IAppService> Services { get; }

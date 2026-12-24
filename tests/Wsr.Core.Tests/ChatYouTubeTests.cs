@@ -1,6 +1,7 @@
 using System.Text;
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -75,6 +76,19 @@ public sealed class ChatYouTubeTests : IDisposable
         Assert.Equal(0, Budget("another key").Used);
         _time.Set(_time.GetUtcNow().AddDays(1));
         Assert.Equal(0, Budget().Used);
+    }
+
+    [Fact]
+    public void Reading_and_answering_at_the_same_time_are_both_counted()
+    {
+        var budget = Budget();
+        var faults = 0;
+        void Count(string line) => faults += line.Contains("YouTube count", StringComparison.Ordinal) ? 1 : 0;
+        Log.Written += Count;
+        Parallel.For(0, 400, _ => budget.Spend(YouTubeBudget.PerOpening));
+        Log.Written -= Count;
+        Assert.Equal((2000, 0), (budget.Used, faults));
+        Assert.InRange(Budget().Used, 2000, 2050);
     }
 
     [Fact]
@@ -236,6 +250,63 @@ public sealed class ChatYouTubeTests : IDisposable
         await run;
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(20, false)]
+    public async Task After_minutes_without_internet_it_goes_on_where_it_stopped_but_does_not_tell_old_news_as_new(int minutes, bool goesOn)
+    {
+        StreamIsLive();
+        _web.On(Api + "liveChat/messages/stream", 200, """[{"nextPageToken":"p1","items":[]}]""");
+        for (var i = 0; i < 7; i++) _web.On(Api + "liveChat/messages/stream", _ => throw new WebFault(WebFaultKind.NoConnection, "offline"));
+        _web.On(Api + "liveChat/messages/stream", _ =>
+        {
+            _time.Set(_time.GetUtcNow().AddMinutes(minutes));
+            throw new WebFault(WebFaultKind.NoConnection, "still offline");
+        });
+        StreamIsLive();
+        _web.On(Api + "liveChat/messages/stream", 200, "[]");
+        var run = Chat().RunAsync(_stop.Token);
+        await _time.Until(() => _web.Calls.Count >= 12, step: 20);
+        Assert.Equal(goesOn, _web.Calls.ElementAt(11).Address.Contains("pageToken=p1", StringComparison.Ordinal));
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Too_many_calls_in_a_minute_are_not_the_end_of_the_day()
+    {
+        StreamIsLive();
+        _web.On(Api + "liveChat/messages/stream", 429, """[{"error":{"code":429,"message":"Quota exceeded for quota metric 'Queries' and limit 'Queries per minute' of service 'youtube.googleapis.com'.","status":"RESOURCE_EXHAUSTED","details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}]""");
+        _web.On(Api + "liveChat/messages/stream", 200, "[]");
+        var run = Chat().RunAsync(_stop.Token);
+        await _time.Until(() => _to.State.StartsWith("Waiting: No connection", StringComparison.Ordinal), step: 0);
+        await _time.Until(() => _to.State.StartsWith("Good", StringComparison.Ordinal), step: 1);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Searches_that_somebody_else_has_used_up_cost_the_search_and_not_the_chat()
+    {
+        _web.On(Api + "channels?", 200, """{"items":[{"id":"UC1"}]}""");
+        _web.On(Api + "search?", 429, """{"error":{"code":429,"message":"Quota exceeded for quota metric 'Search Queries' and limit 'Search Queries per day' of service 'youtube.googleapis.com'.","status":"RESOURCE_EXHAUSTED"}}""");
+        var budget = Budget();
+        var run = Chat("@driver", budget).RunAsync(_stop.Token);
+        await _time.Until(() => _to.State.Length > 0, step: 0);
+        Assert.Equal("Attention: YouTube allows no more searches today. Paste the link of your stream here instead of the channel.", _to.State);
+        Assert.Equal((1, false), (budget.Used, budget.MaySearch));
+        // The next day it looks again by itself.
+        _web.On(Api + "search?", 200, """{"items":[{"id":{"videoId":"abcdefghijk"}}]}""");
+        StreamIsLive();
+        _web.On(Api + "liveChat/messages/stream", 200, "[]");
+        await _time.Until(() => _time.Running > 0, step: 0);
+        _time.Set(_time.GetUtcNow().AddHours(15));
+        await _time.Until(() => _web.Calls.Any(call => call.Address.Contains("liveChat/messages", StringComparison.Ordinal)), step: 60);
+        Assert.Equal(2, _web.Calls.Count(call => call.Address.StartsWith(Api + "search?", StringComparison.Ordinal)));
+        await _stop.CancelAsync();
+        await run;
+    }
+
     [Fact]
     public async Task Hours_without_internet_cost_no_searches()
     {
@@ -262,6 +333,22 @@ public sealed class ChatYouTubeTests : IDisposable
         var run = chat.RunAsync(_stop.Token);
         await _time.Until(() => !_to.Messages.IsEmpty);
         Assert.EndsWith("To answer, please sign in again.", _to.State);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Theory]
+    [InlineData("@Driver")]
+    [InlineData("https://www.youtube.com/channel/UC1234567890123456789012")]
+    public async Task His_own_channel_needs_no_search_once_he_has_signed_in(string where)
+    {
+        var secrets = new MemorySecrets();
+        secrets.Write("youtube", """{"access":"a1","renew":"r1","client":"c","clientSecret":"s","rights":""}""");
+        _web.On(Api + "channels?part=id,snippet&mine=true", 200, """{"items":[{"id":"UC1234567890123456789012","snippet":{"customUrl":"@driver"}}]}""");
+        _web.On(Api + "liveBroadcasts?part=id,snippet&broadcastStatus=active", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Unlisted","liveChatId":"chat1"}}]}""");
+        _web.On(Api + "liveChat/messages/stream", 200, "[]");
+        var run = new YouTubeChat(_web, Login.Load(_web, secrets, "YouTube", "youtube", GoogleSignIn.TokenAt), "", where, BudgetInMemory, () => double.NaN, _to, _time).RunAsync(_stop.Token);
+        await _time.Until(() => _to.State == "Good: Reads the chat of \"Unlisted\".", step: 0);
         await _stop.CancelAsync();
         await run;
     }
