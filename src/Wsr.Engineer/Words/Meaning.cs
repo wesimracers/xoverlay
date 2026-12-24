@@ -9,9 +9,8 @@ namespace Wsr.Engineer.Words;
 internal enum Subject : ulong
 {
     None = 0,
-    /// <summary>The next cars for position, the leader, the next cars on the road, and up to seven others from look-ups.</summary>
+    /// <summary>The next cars for position, the leader, the next cars on the road, and up to four others from look-ups.</summary>
     Ahead = 1, Behind = 2, Leader = 4, RoadAhead = 8, RoadBehind = 0x800_0000_0000, Car1 = 0x1000_0000_0000_0000, Car2 = 0x2000_0000_0000_0000, Car3 = 0x4000_0000_0000_0000, Car4 = 0x200_0000_0000_0000,
-    Car5 = 0x8_0000_0000_0000, Car6 = 0x400_0000_0000_0000, Car7 = 0x800_0000_0000_0000,
     /// <summary>Traffic, not a rival.</summary>
     Road = RoadAhead | RoadBehind,
     Fuel = 0x10, Energy = 0x20, Tyres = 0x40, Stop = 0x80, Air = 0x100, Track = 0x200, Rain = 0x400, Wind = 0x800, Incidents = 0x1000, Penalty = 0x2000, Catch = 0x4000,
@@ -30,10 +29,6 @@ internal enum Subject : ulong
     Front = LeftFront | RightFront, Rear = LeftRear | RightRear, LeftSide = LeftFront | LeftRear, RightSide = RightFront | RightRear,
     /// <summary>"Faltam nove voltas": to go in the race, short of fuel, left until a penalty. The topic decides.</summary>
     Lacking = 0x400_0000_0000,
-    /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
-    Target = 0x4_0000_0000_0000,
-    /// <summary>How long ago something has happened: these seconds are no gap.</summary>
-    Ago = 0x2_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
     /// <summary>A path with a word nobody has explained here, or a number of the driver's own order: it can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
@@ -47,8 +42,7 @@ internal enum Claim : ulong
     Closing = 1, Growing = 2, Steady = 4, Gaining = 8, Losing = 0x10,
     MeFaster = 0x20, HimFaster = 0x40, Equal = 0x80, FasterNow = 0x100, SlowerNow = 0x200,
     Drying = 0x400, Wetter = 0x800, SteadyTrack = 0x1000,
-    /// <summary>It rains or it will; it has stopped or it will not; it rains at this moment.</summary>
-    Raining = 0x2000, RainOver = 0x4000, RainsNow = 0x4_0000_0000_0000,
+    Raining = 0x2000, RainOver = 0x4000,
     TrackDry = 0x8000, TrackWet = 0x1_0000,
     ShortNow = 0x2_0000, Enough = 0x4_0000,
     BoxNow = 0x8_0000, StayOut = 0x10_0000,
@@ -62,7 +56,6 @@ internal enum Claim : ulong
     DriveThrough = 0x80_0000_0000, StopAndGo = 0x100_0000_0000,
     Damaged = 0x200_0000_0000, NoDamage = 0x400_0000_0000,
     StopAgain = 0x800_0000_0000, NoMoreStops = 0x1000_0000_0000, BoxNext = 0x2000_0000_0000, BoxLater = 0x4000_0000_0000,
-    Softs = 0x8000_0000_0000, Mediums = 0x1_0000_0000_0000, Hards = 0x2_0000_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -72,14 +65,14 @@ internal enum Counted : byte { Something, Stops, Cars, Laps }
 /// <summary>Reads what a fact is about out of its path, "ahead.gap_s" or "fuel.short_laps".</summary>
 internal static class Meaning
 {
-    public const Subject OtherCars = Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4 | Subject.Car5 | Subject.Car6 | Subject.Car7;
+    public const Subject OtherCars = Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4;
     public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | OtherCars;
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
     public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save |
-        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Lacking | Subject.Target;
+        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Lacking;
     /// <summary>Said with these, "a lap" is a number.</summary>
-    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank | Subject.Target);
+    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
     public const Subject Move = Subject.Gained | Subject.Lost | Subject.Cost;
     public const Subject Rate = Subject.Change | Subject.Faster;
@@ -91,9 +84,8 @@ internal static class Meaning
     /// <summary>Claims that exclude each other. The first is the one that depends on which car is meant.</summary>
     public static readonly Claim[] Opposites =
     [
-        Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver | Claim.RainsNow,
-        Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets,
-        Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
+        Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
+        Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.PlacesGained | Claim.PlacesLost,
         Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater,
         Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
@@ -106,15 +98,15 @@ internal static class Meaning
         ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader,
         ["fuel"] = Subject.Fuel, ["energy"] = Subject.Energy, ["tyres"] = Subject.Tyres, ["tyre"] = Subject.Tyres, ["tread"] = Subject.Tyres,
         ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
-        ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["forecast"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
+        ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
-        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
+        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
-        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["won"] = Subject.Gained, ["lost"] = Subject.Lost,
-        ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
+        ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
+        ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
-        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["ends"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier, ["ago"] = Subject.Ago,
+        ["chance"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
     }.ToFrozenDictionary();
 
     /// <summary>Words of a path that add nothing: units, and what the kind already says.</summary>
@@ -122,7 +114,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "result", "bill", "lane", "may", "be", "gone",
+        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "brake", "phase", "test", "run", "role",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -130,14 +122,13 @@ internal static class Meaning
     {
         ["closing"] = Claim.Closing, ["growing"] = Claim.Growing, ["gap trend steady"] = Claim.Steady, ["pace trend steady"] = Claim.MyPaceSteady, ["weather trend steady"] = Claim.SteadyTrack,
         ["faster me"] = Claim.MeFaster, ["faster him"] = Claim.HimFaster, ["faster equal"] = Claim.Equal,
-        ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining | Claim.RainsNow, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
+        ["drying"] = Claim.Drying, ["wetter"] = Claim.Wetter, ["rain yes"] = Claim.Raining, ["rain no"] = Claim.RainOver, ["trend faster"] = Claim.MyPaceUp, ["trend slower"] = Claim.MyPaceDown,
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
         ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
         ["track very wet"] = Claim.TrackWet, ["track extremely wet"] = Claim.TrackWet, ["enough yes"] = Claim.Enough, ["enough no"] = Claim.ShortNow, ["call box"] = Claim.BoxNow, ["call stay out"] = Claim.StayOut,
-        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow,
-        ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks | Claim.Softs, ["tyre medium"] = Claim.Slicks | Claim.Mediums, ["tyre hard"] = Claim.Slicks | Claim.Hards, ["tyre wet"] = Claim.Wets,
-        ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
-        ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue,
+        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow, ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks, ["tyre medium"] = Claim.Slicks, ["tyre hard"] = Claim.Slicks, ["tyre wet"] = Claim.Wets,
+        ["last yes"] = Claim.FinalLap, ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
+        ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
         ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry,
         ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
@@ -157,8 +148,7 @@ internal static class Meaning
         foreach (var word in Parts(words))
             if (Words.TryGetValue(word, out var known)) subject |= known;
             else if (!Plain.Contains(word)) subject |= Subject.Unknown;
-        // Of an event that is all there is to know: whose it was stands in its words. And "nobody_behind" is no car behind.
-        return subject.HasFlag(Subject.Ago) ? Subject.Ago : subject.HasFlag(Subject.Unknown) ? subject & ~Who : subject;
+        return subject;
     }
 
     /// <summary>What this fact proves about direction, order and conditions.</summary>
@@ -169,7 +159,7 @@ internal static class Meaning
             var text = fact.Text.Replace('_', ' ');
             var key = IsTyre(fact.Path) ? "tyre" : Parts(fact.Path)[^1];
             if (key == "tyre" || !(Proves.TryGetValue(text, out var claim) || Proves.TryGetValue($"{string.Join(' ', Parts(fact.Path)[^2..])} {text}", out claim))) claim = Proves.GetValueOrDefault($"{key} {text}");
-            return fact.Path == "session.last_lap" && text == "yes" ? Claim.FinalLap : claim;
+            return key == "lap" && text == "yes" ? Claim.FinalLap : claim;
         }
         var subject = Of(fact.Path);
         var proven = subject.HasFlag(Subject.Catch) ? Claim.Closing : Claim.None;
@@ -178,7 +168,7 @@ internal static class Meaning
         if (fact.Kind is FactKind.Laps or FactKind.Litres or FactKind.Percent or FactKind.Share && subject.HasFlag(Subject.Spare)) proven |= Claim.Enough;
         if (fact.Kind == FactKind.Places && fact.Value > 0) proven |= subject.HasFlag(Subject.Gained) ? Claim.PlacesGained : subject.HasFlag(Subject.Lost) ? Claim.PlacesLost : Claim.None;
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
-        if (fact.Kind == FactKind.Minutes && (subject & ~Subject.Opens) == Subject.Rain) proven |= Claim.Raining;
+        if (subject.HasFlag(Subject.Rain) && fact.Kind == FactKind.Minutes) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
         if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;
@@ -190,7 +180,7 @@ internal static class Meaning
         var subject = Of(path);
         return subject.HasFlag(Subject.ToGo) ? Rounding.WholeUp
             : (subject & (Subject.Short | Subject.Add | Subject.Save)) != 0 ? Rounding.Up
-            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor | Subject.Target)) != 0 ? Rounding.Down : Rounding.Nearest;
+            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor)) != 0 ? Rounding.Down : Rounding.Nearest;
     }
 
     public static bool IsImperial(string path) => Parts(path) is [.., "gal" or "f" or "mph"] or [.., "gal", "per", "lap"];
@@ -220,12 +210,5 @@ internal static class Meaning
 
     private static bool IsTyre(string path) => path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind";
 
-    /// <summary>Of a list of blocks, "corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
-    private static string[] Parts(string path)
-    {
-        var dot = path.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "forecast" or "bill") path = path[..number] + path[dot..];
-        // Points for track limits are points, not a limit, and say nothing about the track.
-        return path.Replace("to_go", "togo", StringComparison.Ordinal).Replace("track_limit", "tracklimit", StringComparison.Ordinal).Split('.', '_');
-    }
+    private static string[] Parts(string path) => path.Replace("to_go", "togo", StringComparison.Ordinal).Split('.', '_');
 }
