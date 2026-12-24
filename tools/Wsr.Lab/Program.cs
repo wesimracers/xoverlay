@@ -7,6 +7,7 @@ return args switch
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),
     ["gaps", var recording] => GapReport.Run(recording),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     _ => Usage(),
 };
 
@@ -18,5 +19,6 @@ static int Usage()
     Console.WriteLine("wsr-lab ui <output.png> [scale]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
+    Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     return 2;
 }

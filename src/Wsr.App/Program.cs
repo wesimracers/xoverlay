@@ -16,6 +16,7 @@ internal static class Program
         {
             ["--bench", var folder] => Bench.Run(folder),
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
+            ["--sound", var folder] => SoundCheck.Run(folder),
             _ => Start(args),
         };
     }
