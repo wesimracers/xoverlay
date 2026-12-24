@@ -107,6 +107,12 @@ es    warm  Plan nuevo. Sin más paradas. | Plan nuevo, sin más paradas. Solo h
 es-ES tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el coche a casa.
 es-419 tough Plan nuevo. Sin más paradas. | Plan nuevo. Sin más paradas. Trae el auto a casa.
 
+# Three, two, one: at one he has to brake for his box.
+[stop.count] 0 stop.count
+en    any  {stop.count}.
+pt    any  {stop.count}.
+es    any  {stop.count}.
+
 [stop.go] 0
 en    any  Go, go, go.
 pt    any  Vai, vai, vai.

@@ -86,11 +86,6 @@ internal sealed class FakeGame
     public string Text = "";
     public List<FakeCar> Cars { get; } = [];
 
-    /// <summary>The blocks, by the names under which Windows shows them.</summary>
-    public IReadOnlyList<(string Name, byte[] Data)> Blocks => _lmu
-        ? [(LmuReader.MemoryName, _main.Data), (LmuReader.GateName, _gate.Data)]
-        : [(RFactor2Reader.InstrumentMemory, _instruments.Data), (RFactor2Reader.TimingMemory, _timing.Data), (RFactor2Reader.RulesMemory, _rules.Data)];
-
     public bool Running { set => _main.Exists = _gate.Exists = _timing.Exists = _instruments.Exists = _rules.Exists = value; }
     /// <summary>Somebody holds LMU's lock.</summary>
     public bool Locked { set => Int(_gate.Data, 4, value ? 1 : 0); }
