@@ -247,6 +247,51 @@ public sealed unsafe partial class InputTests
         Assert.Equal("", host.All);
     }
 
+    /// <summary>The driver gives a key a job on our page, so our own window is in front then. Windows treats that case differently.</summary>
+    [Fact]
+    public void Keys_are_heard_while_our_own_window_is_in_front()
+    {
+        const uint popup = 0x80000000, visible = 0x10000000;
+        var window = User32.CreateWindowEx(0, "STATIC", "wesimracers test", popup | visible, 0, 0, 200, 100, 0, 0, Kernel32.GetModuleHandle(0), 0);
+        var warnings = 0;
+        void Count(string line) => warnings += line.Contains("hook", StringComparison.Ordinal) ? 1 : 0;
+        Log.Written += Count;
+        try
+        {
+            // Whoever has just used the keyboard may come to the front.
+            Send(Alt, true);
+            User32.SetForegroundWindow(window);
+            Send(Alt, false);
+            WaitFor(() => User32.GetForegroundWindow() == window, "our window in front");
+            var host = new Host();
+            using var loop = new InputLoop(host, NoGames, Settings(Line("Key:F13", ActionKind.App, "talk")), Situation.None);
+            WaitFor(() => loop.State is { Now.Profile: "Default" }, "the profile");
+            Thread.Sleep(200);
+            Send(F13, true);
+            WaitFor(() => host.All == "talk", "talk");
+            Send(F13, false);
+            WaitFor(() => host.All == "talk, talk ends", "the end of talk");
+
+            string? heard = null;
+            loop.Watch();
+            loop.Listen(ListenFor.Input, (answer, _) => heard = answer);
+            WaitFor(() => loop.State is { Now.Listening: ListenFor.Input }, "the question");
+            Thread.Sleep(200);
+            Send(F14, true);
+            WaitFor(() => heard is not null, "the answer");
+            // Nobody else gets it: Alt+F4 must not close the window that asks for a key.
+            Assert.Equal(("Key:F14", false), (heard, IsDown(F14)));
+            Send(F14, false);
+            WaitFor(() => loop.State is { Now.Listening: ListenFor.Nothing }, "the end of the question");
+            Assert.Equal(("talk, talk ends", 0), (host.All, warnings));
+        }
+        finally
+        {
+            Log.Written -= Count;
+            User32.DestroyWindow(window);
+        }
+    }
+
     [Fact]
     public void Controllers_are_looked_for_without_disturbing_anything()
     {
