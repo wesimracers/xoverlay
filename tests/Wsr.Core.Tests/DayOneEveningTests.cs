@@ -22,10 +22,12 @@ public sealed class DayOneEveningTests : IDisposable
     [Theory]
     [InlineData(1)]
     [InlineData(9)]
-    [InlineData(20)]
+    [InlineData(18)]
     [InlineData(81)]
-    [InlineData(91)]
-    [InlineData(248)]
+    [InlineData(111)]
+    [InlineData(211)]
+    [InlineData(320)]
+    [InlineData(324)]
     public void Whatever_happens_on_an_evening_nothing_is_made_up(int evening)
     {
         var random = new Random(evening);

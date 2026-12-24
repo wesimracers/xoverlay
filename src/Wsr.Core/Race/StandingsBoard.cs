@@ -301,8 +301,9 @@ public sealed class StandingsBoard : RaceModule
         }
         entry.Newest = Math.Min(entry.Newest, entry.Lap);
         var isLate = sample.InWorld && !finished && Frame.SessionTime - entry.LineAt - Race.Curves.Seconds(car, 0, sample.LapFraction).Value > Late;
-        // Whoever has not come as far as at his pace while nobody looked has perhaps been in the pits.
-        if (isLate || (Race.Session.Away > 0 && !(Math.Abs(sample.SeenAt - seenAt - Race.Curves.Seconds(car, place, sample.LapFraction).Value) < Late))) entry.LateAt = Frame.SessionTime;
+        // Whoever has not come as far as at his pace while nobody looked has perhaps been in the pits. In the first laps the pace is only an estimate.
+        var kept = Late + (Race.Session.Away * 0.05);
+        if (isLate || (Race.Session.Away > 0 && !(Math.Abs(sample.SeenAt - seenAt - Race.Curves.Seconds(car, place, sample.LapFraction).Value) < kept))) entry.LateAt = Frame.SessionTime;
         if (time is not (>= 0 and < float.PositiveInfinity) || entry.Lap < 1 || (time == entry.OldTime && Race.Now - entry.LapAt < LatestTime)) return;
         for (var lap = Math.Max(entry.Newest + 1, entry.Lap - KeptLaps + 1); lap < entry.Lap; lap++) AtLine(car, lap) = (float.NaN, double.NaN);
         AtLine(car, entry.Lap) = (time, entry.LineAt);
