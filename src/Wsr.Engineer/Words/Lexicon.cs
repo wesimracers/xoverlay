@@ -14,6 +14,12 @@ internal sealed class Lexicon
 
     /// <summary>Other ways to write a word: "tá" is "está".</summary>
     public FrozenDictionary<string, string> Same { get; }
+    /// <summary>One word that is two: "pro" is "para o".</summary>
+    public FrozenDictionary<string, string> Apart { get; }
+    /// <summary>Small words that hang on a verb: "-lo" of "apanhá-lo", "te" of "alcanzarte".</summary>
+    public FrozenSet<string> Pronouns { get; }
+    /// <summary>The word that makes a verb the running form, "a chegar", or empty.</summary>
+    public string Progressive { get; }
     public NumberWords Numbers { get; }
     /// <summary>Short forms and what is said for them: "vs" is "against".</summary>
     public FrozenDictionary<string, string> Spelled { get; }
@@ -33,20 +39,25 @@ internal sealed class Lexicon
             _lists[name] = _lists.TryGetValue(name, out var known) ? [.. known, .. items] : items;
         }
         Same = Pairs("same");
+        Apart = Pairs("apart");
+        Pronouns = this["pronouns"].ToFrozenSet();
+        Progressive = this["progressive"].FirstOrDefault() ?? "";
         Numbers = new NumberWords(this);
         Spelled = Pairs("spell");
         _words = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key != "hear.slips")));
         _heardWords = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key.StartsWith("hear.", StringComparison.Ordinal) && list.Key != "hear.slips")));
-        Subjects = new PatternSet<Subject>(Named<Subject>());
-        Claims = new PatternSet<Claim>(Named<Claim>());
+        Subjects = new PatternSet<Subject>(Named<Subject>("no-subject"));
+        Claims = new PatternSet<Claim>(Named<Claim>("no-claim"));
 
         // "<gaps> * down" is one item for each word of the list "gaps".
         IEnumerable<string> Each(string item) => item.Split('<', '>') is [var before, var list, var after] ? _lists[list].Select(word => before + word + after) : [item];
         static HashSet<string> WordsOf(IEnumerable<KeyValuePair<string, string[]>> lists) =>
             [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1)];
         FrozenDictionary<string, string> Pairs(string list) => this[list].Select(item => item.Split('=')).ToFrozenDictionary(pair => pair[0], pair => pair[1]);
-        IEnumerable<(T, string)> Named<T>() where T : struct, Enum => _lists.Where(list => Enum.TryParse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true, out _))
-            .SelectMany(list => list.Value.Select(item => (Enum.Parse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true), item)));
+        // Each list whose name is one of these meanings, and one for what means nothing.
+        IEnumerable<(T, string)> Named<T>(string nothing) where T : struct, Enum => this[nothing].Select(item => (default(T), item)).Concat(
+            from list in _lists where Enum.TryParse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true, out _) from item in list.Value
+            select (Enum.Parse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true), item));
     }
 
     public string[] this[string name] => _lists[name];
