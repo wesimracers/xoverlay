@@ -1,0 +1,191 @@
+using System.Text;
+using Wsr.Engineer.Audio;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Talk;
+
+/// <summary>
+/// One thing he says, from the first word to the last. It remembers which words belong to which sound, so that it knows what the
+/// driver has really heard when it is cut off.
+/// </summary>
+/// <param name="since">When somebody began to wait for it, on the clock of the radio.</param>
+internal sealed class Speech(ISpeaker speaker, SpeakingTime time, double since, Call? call = null)
+{
+    /// <summary>What was said, and how much sound was there before it.</summary>
+    private readonly List<(string Words, double From)> _parts = [];
+    private readonly Queue<(byte[] Pcm, int Rate)> _early = new();
+    private readonly StringBuilder _said = new();
+    private readonly TaskCompletionSource _begun = new(TaskCreationOptions.RunContinuationsAsynchronously), _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TimeSpan _start;
+    /// <summary>Seconds of sound so far.</summary>
+    private double _length;
+
+    /// <summary>Null for an answer out of a conversation.</summary>
+    public Call? Call => call;
+
+    public double Since => since;
+    /// <summary>When its first sound went to the speaker, NaN before that.</summary>
+    public double Began { get; set; } = double.NaN;
+
+    /// <summary>Where its sentences are spoken, and the question they answer there. Null = they are made as clips.</summary>
+    public Link? Line { get; set; }
+    public string? Question { get; init; }
+
+    /// <summary>The brain knows its words: they are in the story.</summary>
+    public bool IsKnown { get; set; }
+
+    /// <summary>The checked sentences, in their order.</summary>
+    public List<string> Sentences { get; } = [];
+    public List<Fact> Facts { get; } = [];
+
+    /// <summary>No more sentences will come.</summary>
+    public bool Complete { get; set; }
+
+    /// <summary>Sentences that a voice is still making.</summary>
+    public int Owed { get; set; }
+
+    /// <summary>It has the air: its sound goes to the driver as it arrives. Before that it waits here.</summary>
+    public bool Begun { get; private set; }
+
+    /// <summary>Somebody is already waiting for the air on its behalf, or for its last word.</summary>
+    public bool IsBeginning { get; set; }
+    public bool IsEnding { get; set; }
+
+    /// <summary>The voice had said something wrong, and that is being put right.</summary>
+    public bool IsCorrected { get; set; }
+
+    /// <summary>He has added that this is another voice.</summary>
+    public bool HasIntroduced { get; set; }
+
+    /// <summary>No voice could say a part of it.</summary>
+    public bool IsLost { get; set; }
+
+    /// <summary>Completes when it has the air, or never needs it any more.</summary>
+    public Task HasBegun => _begun.Task;
+
+    public bool IsOver => _over.Task.IsCompleted;
+
+    /// <summary>Completes when it was heard to its end, cut off, or given up.</summary>
+    public Task Over => _over.Task;
+
+    /// <summary>Ends whatever is still being made for it.</summary>
+    public CancellationToken Stop => Stopping.Token;
+    private CancellationTokenSource Stopping { get; } = new();
+
+    /// <summary>The clip that is delivered last: the next one waits for it.</summary>
+    public Task Making { get; set; } = Task.CompletedTask;
+
+    public string Text => string.Join(' ', Sentences);
+
+    /// <summary>A voice has begun to say it.</summary>
+    public bool HasSound => _length > 0;
+
+    /// <summary>All of it was given out and heard.</summary>
+    public bool IsHeard => Begun && Complete && Owed == 0 && !IsLost && _early.Count == 0 && SecondsUntil(speaker.Heard) >= _length - 0.1;
+
+    public void Begin()
+    {
+        (Begun, _start) = (true, speaker.Heard);
+        while (_early.TryDequeue(out var piece)) speaker.Play(piece.Pcm, piece.Rate);
+        _begun.TrySetResult();
+    }
+
+    /// <summary>What the next sound says. A live voice tells it word by word.</summary>
+    public void Words(string words)
+    {
+        if (!IsOver) _parts.Add((words, _length));
+    }
+
+    public void Sound(ReadOnlySpan<byte> pcm, int rate)
+    {
+        if (IsOver || pcm.Length == 0) return;
+        _length += pcm.Length / 2.0 / rate;
+        if (Begun) speaker.Play(pcm, rate);
+        else _early.Enqueue((pcm.ToArray(), rate));
+    }
+
+    /// <summary>Seconds of sound that were heard when it ended here.</summary>
+    public float SecondsUntil(TimeSpan heard) => (float)(heard - _start).TotalSeconds;
+
+    /// <summary>The words that were heard when the sound ended here.</summary>
+    public string HeardUntil(TimeSpan heard)
+    {
+        var text = new StringBuilder();
+        var seconds = SecondsUntil(heard);
+        for (var i = 0; i < _parts.Count && seconds > _parts[i].From; i++)
+        {
+            var (words, from) = _parts[i];
+            // The last words may still wait for a part of their sound.
+            var to = i + 1 < _parts.Count ? _parts[i + 1].From : Owed == 0 ? _length : Math.Max(_length, from + time.Seconds(words));
+            text.Append(Beginning(words, (seconds - from) / Math.Max(to - from, 0.001))).Append(' ');
+        }
+        return text.ToString().Trim();
+    }
+
+    public void End()
+    {
+        _early.Clear();
+        _begun.TrySetResult();
+        _over.TrySetResult();
+        Stopping.CancelSoon();
+    }
+
+    // What the voice on the line was given, and what it says it has said. A live one is not bound to our words, so somebody has to look.
+
+    public List<string> Given { get; } = [];
+
+    public void Said(string words) => _said.Append(words);
+
+    /// <summary>The sentences the voice has not brought to their end.</summary>
+    /// <param name="broke">The line has let us down. Most voices tell a whole sentence with its first sound, so the last one may lack most of its sound.</param>
+    public IReadOnlyList<string> Unsaid(bool broke = false)
+    {
+        var said = Split(_said.ToString()).Count(IsWhole);
+        // A live one tells word by word.
+        if (broke && said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && _length - last.From < 0.6 * time.Seconds(last.Words)) said--;
+        var ends = 0;
+        return [.. Given.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
+    }
+
+    /// <summary>The line has let us down. Whatever it told of a sentence, only this much of it was to be heard.</summary>
+    /// <returns>What somebody else has to say.</returns>
+    public IReadOnlyList<string> BreakOff()
+    {
+        var rest = Unsaid(broke: true);
+        if (rest.Count > 0 && _parts is [.., var last]) _parts[^1] = last with { Words = Beginning(last.Words, (_length - last.From) / Math.Max(time.Seconds(last.Words), 0.1)) + " " };
+        (Line, Owed) = (null, 0);
+        return rest;
+    }
+
+    /// <summary>The sentences in which a live voice has said another number or turned the sense around. Other words for the same are fine.</summary>
+    public IReadOnlyList<string> SaidWrong(Language language)
+    {
+        var text = string.Join(' ', Given);
+        if (ClipCheck.Compare(text, _said.ToString(), language, wording: false) is null) return [];
+        // Which one it was can be told only when there are as many as there should be.
+        var (given, said) = (Split(text), Split(_said.ToString()));
+        return given.Count != said.Count ? Sentences : [.. given.Where((sentence, at) => ClipCheck.Compare(sentence, said[at], language, wording: false) is not null)];
+    }
+
+    private static string Beginning(string words, double share)
+    {
+        var each = words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', each.Take((int)(each.Length * Math.Clamp(share, 0, 1))));
+    }
+
+    private static bool IsWhole(string sentence) => sentence[^1] is '.' or '!' or '?';
+
+    private static List<string> Split(string text)
+    {
+        List<string> sentences = [];
+        var from = 0;
+        for (var at = 0; at < text.Length; at++)
+        {
+            if (at + 1 < text.Length && !(IsWhole(text[at..(at + 1)]) && char.IsWhiteSpace(text[at + 1]))) continue;
+            if (text[from..(at + 1)].Trim() is { Length: > 0 } sentence) sentences.Add(sentence);
+            from = at + 1;
+        }
+        return sentences;
+    }
+}
