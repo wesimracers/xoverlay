@@ -115,6 +115,8 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         // A fresh sheet for every question: the look-ups are added to it.
         var sheet = new FactSheet(default, sendNames: false);
         foreach (var fact in race.Facts.Facts) sheet.Take(fact);
+        // By his number the look-ups tell him from the others.
+        if (race.Race.Info.Driver(race.Race.Me) is { } me) sheet.Block("me").Outside("car", me.CarNumber, 6).Outside("class", me.ClassName, 20);
         return sheet.Block("about").Word("this_race", "is over, he asks about it on another day. All data are those of that race.").Word("recording", race.IsRecorded ? "there is one: the look-ups show the race as it was at its end" : "there is none any more: only get_past_race knows it");
     }
 

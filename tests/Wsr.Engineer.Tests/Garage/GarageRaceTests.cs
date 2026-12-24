@@ -205,10 +205,10 @@ public sealed class GarageRaceTests : IDisposable
         var session = _memory.Newest(1)[0];
         Assert.NotNull(_memory.RecordingOf(session));
         using var talk = new PastRaceTalk(_memory);
-        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}, and lap nine took {me_laps.lap_9_time}."]);
+        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}. Lap nine took {me_laps.lap_9_time}. Lap forty was slower.", "That's all I can see."]);
         var answer = await talk.AskAsync(session, "What was my best lap?", Reader(brain));
         // As something to read: numbers in digits.
-        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9], and lap 9 took 1:[0-9]{2}\\.[0-9]\\.$", answer);
+        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9]\\. Lap 9 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
         Assert.Contains("rival_1", brain.LastRequest, StringComparison.Ordinal);
         Assert.Contains("is over", brain.LastRequest, StringComparison.Ordinal);
         Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.LastRequest.Contains(driver.Name, StringComparison.Ordinal));
@@ -225,9 +225,9 @@ public sealed class GarageRaceTests : IDisposable
         var session = _memory.Newest(1)[0];
         File.Delete(_memory.RecordingOf(session)!);
         using var talk = new PastRaceTalk(_memory);
-        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap five was a disaster, 2:31.7."]);
+        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap five was a disaster, 2:31.7.", "That's all I can see."]);
         var answer = await talk.AskAsync(session, "How was lap three?", Reader(brain));
-        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\.$", answer);
+        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
         Assert.Contains("there is none any more", brain.LastRequest, StringComparison.Ordinal);
         // Nothing at all to say: then he says that.
         Assert.Contains((await talk.AskAsync(session, "Who was at fault?", Reader(new Planned(["Number 38 hit you on purpose.", "It was number 38."])))).TrimEnd('.'), new[] { "I don't know that", "I can't tell you that" });
