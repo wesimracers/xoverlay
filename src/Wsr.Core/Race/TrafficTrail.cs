@@ -17,11 +17,11 @@ internal sealed class TrafficTrail
     private readonly int[] _count = new int[Frame.MaxCars];
     private readonly double[] _since = new double[Frame.MaxCars];
 
-    /// <summary>The car is on its way, not in the pits, and was measured without a break for a while.</summary>
+    /// <summary>The car is on its way, not in the pits, and was measured without a break for a while. One that is held at the line does not stand there, it is somewhere behind it.</summary>
     public bool OnTrack(Frame frame, int car)
     {
         ref readonly var sample = ref frame.Cars[car];
-        return sample.InWorld && !sample.OnPitRoad && sample.Spot is TrackSpot.OnTrack or TrackSpot.OffTrack && frame.SessionTime - sample.SeenAt < Fresh && sample.SeenAt - _since[car] >= Settled;
+        return sample.InWorld && !sample.HeldAtLine && !sample.OnPitRoad && sample.Spot is TrackSpot.OnTrack or TrackSpot.OffTrack && frame.SessionTime - sample.SeenAt < Fresh && sample.SeenAt - _since[car] >= Settled;
     }
 
     public void Clear()
@@ -39,6 +39,7 @@ internal sealed class TrafficTrail
             if (_count[car] > 0) Break(car);
             return;
         }
+        if (sample.HeldAtLine) return;
         var (at, place) = _newest[car];
         var elapsed = sample.SeenAt - at;
         if (_count[car] > 0)

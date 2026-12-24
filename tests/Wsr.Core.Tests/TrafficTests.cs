@@ -447,6 +447,23 @@ public sealed class TrafficTests
     }
 
     [Fact]
+    public void A_car_that_waits_for_the_counter_at_the_line_does_not_stand_there()
+    {
+        // LMU counts the lap late, or not at all: until then its reader leaves the car just before the line.
+        var stage = Running(new LapsStage(2, sim: Sim.LeMansUltimate, at: -0.3), [(Mine, 0.08)]);
+        stage.RunTo(Math.Ceiling(stage.Cars[1].Distance) - 0.01, car: 1);
+        var cockpit = stage.Cockpit;
+        stage.Cockpit = player =>
+        {
+            cockpit!(player);
+            stage.Frame.Cars[1].LapFraction = Math.Max(stage.Frame.Cars[1].LapFraction, stage.Frame.Cars[1].LapFraction < 0.5f ? MathF.BitDecrement(1) : 0);
+        };
+        stage.Run(6, () => Quiet(stage));
+        stage.Cockpit = cockpit;
+        stage.Run(3, () => Quiet(stage));
+    }
+
+    [Fact]
     public void Cars_measured_five_times_a_second_are_seen_as_well()
     {
         var stage = Running(new LapsStage(4, sim: Sim.LeMansUltimate, at: -0.3), [(Mine, 0.16), (Mine, 0.02), (Faster, -0.06)]);
