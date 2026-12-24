@@ -7,13 +7,13 @@ namespace Wsr.Core.Ui.Pages;
 public sealed record WindowsUser(string Id, string Name);
 
 /// <param name="With">Ids of the others who use the same settings and laps. Empty = only mine.</param>
-/// <param name="Logins">They also use the same sign-ins and keys.</param>
+/// <param name="Logins">They also use the same AI keys.</param>
 public sealed record Sharing(IReadOnlyList<string> With, bool Logins)
 {
     public static readonly Sharing Nobody = new([], false);
 }
 
-/// <summary>Settings, laps and logins alone or together with other Windows users. The app implements it.</summary>
+/// <summary>Settings, laps and AI keys alone or together with other Windows users. The app implements it.</summary>
 public interface IDataHome
 {
     /// <summary>Other people with an account on this PC. Empty = nobody to share with, so nobody is asked.</summary>
@@ -24,16 +24,16 @@ public interface IDataHome
     /// <summary>Does it. Returns in plain words what the driver must know or do next, empty when there is nothing.</summary>
     string Change(Sharing wish);
 
-    /// <summary>Those who share a setup on this PC already and let this user in. Empty = nobody, or this user is in it.</summary>
+    /// <summary>Those who use a shared setup on this PC already and let this user in. Empty = nobody, or he uses it himself.</summary>
     IReadOnlyList<WindowsUser> SharedBy { get; }
 
     /// <summary>Something was decided that begins with the next start.</summary>
     bool WaitsForStart { get; }
 
-    /// <summary>What the others type in once to use the same sign-ins, empty while they are not shared.</summary>
+    /// <summary>What the others type in once to use the same keys, empty while they are not shared.</summary>
     string Code { get; }
 
-    /// <summary>Somebody shares his sign-ins with this user, who has not typed in the code yet.</summary>
+    /// <summary>Somebody shares his keys with this user, who has not typed in the present code yet.</summary>
     bool WantsCode { get; }
 
     /// <summary>False when the code does not open them.</summary>
@@ -101,11 +101,11 @@ public sealed class GeneralPage : Page
             if (ui.Toggle($"Share with {user.Name}", ref on)) _sharingNote = home.Change(now with { With = on ? [.. now.With, user.Id] : [.. now.With.Where(id => id != user.Id)] });
         }
         var logins = now.Logins;
-        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle("Share sign-ins and keys too", ref logins, "Then they also use your AI credit. Twitch is never shared.")) _sharingNote = home.Change(now with { Logins = logins });
+        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle("Share your AI keys too", ref logins, "Then they also use your AI credit. Sign-ins, for example at Twitch or ChatGPT, stay your own.")) _sharingNote = home.Change(now with { Logins = logins });
         if (home.Code.Length > 0 && ui.More("The code for the others")) ui.Value(home.Code, "", help: "They type it in once, at this place.");
         var code = "";
-        if (home.WantsCode && ui.TextBox("Code for the shared sign-ins", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same sign-ins now." : "This code does not fit. Please look at it again.";
+        if (home.WantsCode && ui.TextBox("Code for the shared AI keys", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same keys now." : "This code does not fit. Please look at it again.";
         if (_sharingNote.Length > 0) ui.Notice(_sharingNote, UiTheme.Accent, Shapes.Info);
-        if (home.WaitsForStart && ui.Button("Start again now", enabled: !app.Status.Connected)) app.Do(new AppCommand(CommandKind.StartAgain));
+        if (home.WaitsForStart && ui.Button("Start again now", enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
     }
 }

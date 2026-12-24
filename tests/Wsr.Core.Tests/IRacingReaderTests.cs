@@ -558,17 +558,19 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        long used = 0;
-        for (var i = 0; i < 100; i++)
+        Garbage.AssertNone(() =>
         {
-            evening.Simulator.Step(1 / 60.0, evening.Truth);
-            evening.Game.Take(evening.Truth);
-            evening.Game.Publish();
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            var result = evening.Reader.Read(evening.Frame);
-            used += GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.Equal(ReadResult.Fresh, result);
-        }
-        Assert.Equal(0, used);
+            var used = 0L;
+            for (var i = 0; i < 100; i++)
+            {
+                evening.Simulator.Step(1 / 60.0, evening.Truth);
+                evening.Game.Take(evening.Truth);
+                evening.Game.Publish();
+                var result = ReadResult.Nothing;
+                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
+                Assert.Equal(ReadResult.Fresh, result);
+            }
+            return used;
+        });
     }
 }
