@@ -30,7 +30,6 @@ internal sealed class PortugueseSpeaker : Speaker
     private protected override Noun Position => new("posição", "posições", true);
     private protected override Noun Stop => _brazil ? new("parada", "paradas", true) : new("paragem", "paragens", true);
     private protected override Noun Car => new("carro", "carros");
-    private protected override Noun Changed => new("mudança", "mudanças", true);
     private protected override Noun MetricSpeed => new(Kilometre.One + " por hora", Kilometre.Many + " por hora");
     private protected override Noun ImperialSpeed => new("milha por hora", "milhas por hora", true);
 

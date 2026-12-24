@@ -67,7 +67,7 @@ internal enum Claim : ulong
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
 
-internal enum Counted : byte { Something, Stops, Cars, Laps, Changes }
+internal enum Counted : byte { Something, Stops, Cars, Laps }
 
 /// <summary>Reads what a fact is about out of its path, "ahead.gap_s" or "fuel.short_laps".</summary>
 internal static class Meaning
@@ -197,8 +197,7 @@ internal static class Meaning
 
     public static Counted CountedBy(string path)
     {
-        foreach (var word in Parts(path))
-            if (word switch { "stops" => Counted.Stops, "cars" => Counted.Cars, "laps" => Counted.Laps, "changes" => Counted.Changes, _ => Counted.Something } is not Counted.Something and var counted) return counted;
+        foreach (var word in Parts(path)) if (word is "stops" or "cars" or "laps") return word == "stops" ? Counted.Stops : word == "cars" ? Counted.Cars : Counted.Laps;
         return Counted.Something;
     }
 

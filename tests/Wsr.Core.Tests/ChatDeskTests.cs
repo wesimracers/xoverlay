@@ -569,7 +569,8 @@ public sealed class ChatDeskTests : IDisposable
         };
         var line = await Connect();
         line.Arrive(Message("1", "Mark", "a very long story"));
-        await _time.Until(() => View.Reading);
+        // The desk reads a moment before the voice begins. Who is silenced in that moment never says a word.
+        await _time.Until(() => !_voice.Said.IsEmpty);
         Press(CommandKind.SilenceChat);
         await _time.Until(() => speaking.Task.IsCompleted, step: 0);
         _voice.Speaks = _ => Task.FromResult(true);
