@@ -101,6 +101,9 @@ public sealed partial class Director
     /// </summary>
     public bool StaysHere { get; set; }
 
+    /// <summary>What he says at this moment cannot wait: nothing else may sound now. On the race thread.</summary>
+    public bool SaysUrgent => _remark is { Urgency: 0 };
+
     /// <summary>Which setup may be spoken of, see <see cref="PictureRules"/>.</summary>
     public Core.Setup.ISetupShelf? Shelf { get; init; }
 

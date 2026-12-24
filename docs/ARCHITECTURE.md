@@ -57,7 +57,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
-| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
@@ -111,6 +111,14 @@ A hitch of the game is noted together with what this app did in that second. A s
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
+
+## The target lap
+
+- `race.Target` (`TargetBoard`) holds the lap to drive against. It compares at the same place of the road, corner by corner, and knows when the next braking or throttle point comes. Graph, sound and page take the braking points of a lap from one list, `TargetBraking.In`.
+- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment.
+- A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else.
+- iRacing's folders are only read, and every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
+- `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.
 
 ## Settings pages
 

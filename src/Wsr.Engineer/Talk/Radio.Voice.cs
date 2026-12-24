@@ -86,16 +86,20 @@ public sealed partial class Radio
     {
         try
         {
-            var since = Now;
+            var (since, presses) = (Now, _presses);
             var urgency = call.Line?.Urgency ?? Phrases.Find(call.Name).Urgency;
             // What the director says while a question is being worked on is the answer to it, or reads back what a brain has noted.
             var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
             if (urgency == 1) _promised = null;
-            if (!await HasTurnAsync(urgency, question))
+            if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
+            // Nothing cuts off what cannot wait, and "one moment" is so short that it may come to its end, once a voice has begun with it.
+            while (urgency == 1 && _onAir is { IsUrgent: true } or { Call.Name: Moment, HasSound: true }) await _onAir.Over;
+            if (urgency > 0 && (_press is not null || presses != _presses))
             {
                 Drop(call);
                 return;
             }
+            while (_press is { } press) await press.Over;
             var prepared = _prepared is { } early && ReferenceEquals(early.Call.Facts, call.Facts) ? early : null;
             // The sentence that the director has chosen for this moment always fits, other words may be longer.
             var isReady = prepared is { Line: { } made, Clip: not null } && (call.Line is null || call.Line.Text == prepared.Fixed)
@@ -135,18 +139,6 @@ public sealed partial class Radio
         {
             Interlocked.Decrement(ref _asked);
         }
-    }
-
-    /// <summary>Waits for whatever comes first.</summary>
-    /// <returns>False when the driver has gone on to something else.</returns>
-    private async Task<bool> HasTurnAsync(int urgency, Question? question)
-    {
-        var presses = _presses;
-        if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
-        // Nothing cuts off what cannot wait, and "one moment" is so short that it may come to its end, once a voice has begun with it.
-        while (urgency == 1 && _onAir is { IsUrgent: true } or { Call.Name: Moment, HasSound: true }) await _onAir.Over;
-        while (urgency == 0 && _press is { } press) await press.Over;
-        return urgency == 0 || (_press is null && presses == _presses);
     }
 
     private FactSheet NoFacts => new(_setup.Rules.Units, sendNames: false);
@@ -247,7 +239,7 @@ public sealed partial class Radio
             if (!clip.Spare) _toldOfSpare = false;
             else if (!_setup.WindowsSpeaks && _clips.Fault is not null && !_toldOfSpare && speech is { HasRoom: true, Complete: true, Owed: 1 })
             {
-                (_toldOfSpare, speech.IsLonger) = (true, true);
+                (_toldOfSpare, speech.HasIntroduced) = (true, true);
                 Give(speech, _phrases.Say("radio.backup-voice", NoFacts)!.Text);
             }
         }
@@ -310,16 +302,8 @@ public sealed partial class Radio
         if (speech.IsOver || speech.Line is not { } line) return;
         line.Hush(speech, _speaker.Heard);
         if (why is not null) _clips.Failed(why);
-        SayAgain(speech, speech.BreakOff(_language));
+        foreach (var text in speech.BreakOff()) Give(speech, text, patience: 0);
         TryToEnd(speech);
-    }
-
-    /// <summary>What the live voice has left out or said wrong is said by Windows, as it is.</summary>
-    private void SayAgain(Speech speech, (IReadOnlyList<string> Sentences, bool IsWrong) missed)
-    {
-        speech.IsLonger = speech.HasSound;
-        if (missed.IsWrong) Give(speech, _phrases.Say("radio.correction", NoFacts)!.Text, patience: 0);
-        foreach (var text in missed.Sentences) Give(speech, text, patience: 0);
     }
 
     private void TryToEnd(Speech speech)
@@ -336,11 +320,12 @@ public sealed partial class Radio
         await _speaker.WhenSilentAsync(speech.Stop);
         speech.IsEnding = false;
         if (speech.IsOver || speech.Owed > 0) return;
-        if (speech is { Line.Voice.Traits.SpeaksExactly: false } && speech.Missed(_language) is { Again.Count: > 0 } missed)
+        if (speech is { Line.Voice.Traits.SpeaksExactly: false, IsCorrected: false } && speech.Missed(_language) is ({ Count: > 0 } again, var isWrong))
         {
-            // He chose other words than ours and got a number wrong, or he stopped before the end.
-            speech.Line = null;
-            SayAgain(speech, missed);
+            // He chose other words than ours and got a number wrong, or he stopped before the end. Windows says it as it is.
+            (speech.IsCorrected, speech.Line) = (true, null);
+            if (isWrong) Give(speech, _phrases.Say("radio.correction", NoFacts)!.Text, patience: 0);
+            foreach (var text in again) Give(speech, text, patience: 0);
             return;
         }
         Finish(speech, _speaker.Heard);
@@ -375,7 +360,8 @@ public sealed partial class Radio
         _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
         {
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],
-            Seconds = _setup.Speaks && heard.Length > 0 && speech is { IsLonger: false, Call.Note: null } ? speech.SecondsUntil(end) : float.NaN,
+            // With other words around it the time says nothing about the sentence.
+            Seconds = _setup.Speaks && heard.Length > 0 && speech is { IsCorrected: false, HasIntroduced: false, Call.Note: null } ? speech.SecondsUntil(end) : float.NaN,
         };
         if (speech.Call?.Name != Moment)
         {

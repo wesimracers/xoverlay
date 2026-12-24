@@ -1,0 +1,226 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Ui.Pages;
+
+/// <summary>The ticks before a corner, for the page that switches them on.</summary>
+public interface ICueDesk
+{
+    /// <summary>What is wrong with the speaker and what to do. Empty when all is well.</summary>
+    string Problem { get; }
+    /// <summary>Milliseconds that this kind of speaker usually needs, see <see cref="TargetSettings.SoundDelay"/>.</summary>
+    int UsualDelay { get; }
+    /// <summary>Plays one countdown with the settings of this moment. Returns when its last tick is heard, on the clock of <see cref="IUiHost.Clock"/>.</summary>
+    double LetMeHear();
+}
+
+/// <summary>
+/// Driving against another lap: which one and why, help on the screen and by sound, and where the time is. The corners stand there
+/// by what they are worth, and one of them is open as a graph.
+/// </summary>
+public sealed partial class TargetPage : Page
+{
+    /// <summary>Seconds. A corner worth less than this is not worth a line.</summary>
+    private const float Little = 0.02f;
+    /// <summary>Seconds of the countdown that are shown before and after the line while it plays.</summary>
+    private const float HeardAhead = 1.6f, HeardBehind = 0.8f;
+
+    private string _open = "";
+    private double _heardAt = double.NegativeInfinity, _drawnAt = double.NegativeInfinity;
+    private bool _isAskingBought;
+
+    public override string Title => "Target lap";
+    public override int Icon => Shapes.Stopwatch;
+    public override double RefreshEvery => 1;
+
+    public override void Draw(Ui ui, IAppModel app)
+    {
+        var (laps, view, settings) = (app.Service<ITargetLaps>(), app.Service<TargetWatch>().Now, app.Settings.Race.Target);
+        // Whoever comes back to the page may have put a file into the folder meanwhile.
+        if (ui.Host.Clock - _drawnAt > 3 * RefreshEvery) laps.Look();
+        _drawnAt = ui.Host.Clock;
+        if (ui.Filter.Length == 0)
+        {
+            ui.PageTitle(Title, view.Car.Length > 0 ? $"{view.Car}, {view.Track}" : "");
+            if (view.Car.Length == 0) ui.Paragraph("Get into a car once. The app then finds the lap files for this car and track by itself, and the fastest one becomes your target. Without a file it is your own best lap.");
+        }
+        DrawLap(ui, app, laps, view, settings);
+        // As soon as he has driven, the comparison is what he comes for. Before that he looks for the switches.
+        if (view.IsCompared) DrawCorners(ui, app, laps, view);
+        DrawHelp(ui, app, settings);
+        if (!view.IsCompared) DrawCorners(ui, app, laps, view);
+    }
+
+    // ---- which lap ----
+
+    private void DrawLap(Ui ui, IAppModel app, ITargetLaps laps, TargetView view, TargetSettings settings)
+    {
+        using var card = ui.Card(ui.Filter.Length > 0 ? "The lap" : "");
+        var (now, fitting) = (laps.Now, laps.Fitting);
+        if (ui.Filter.Length == 0 && view.Car.Length > 0) DrawNow(ui, now, fitting, view, settings);
+        if (ui.Filter.Length == 0 && laps.Problem.Length > 0) ui.Notice(laps.Problem, UiTheme.Warn, Shapes.Info);
+        // What was chosen for another car or track is not in this list: there the fastest one counts.
+        var lap = settings.Lap == TargetSettings.None || fitting.Any(one => one.Id == settings.Lap) ? settings.Lap : "";
+        IReadOnlyList<(string, string)> choices = [("", "The fastest lap file, else your own best"), .. fitting.Select(one => (one.Id, NameOf(one))), (TargetSettings.None, "No target")];
+        if (ui.Choice("Drive against", ref lap, choices))
+        {
+            settings.Lap = lap;
+            app.Save();
+        }
+        if (now is { Bought: true } || (ui.Filter.Length > 0 && settings.BoughtAllowed)) DrawBought(ui, app, settings);
+        if (ui.RowButton("A lap file from somewhere else", "A best lap of iRacing (.blap) or a telemetry file (.ibt). Files in iRacing's own folders are found without this.", "Add a file") && ui.Host.PickFile("Add a lap", "Laps|*.blap;*.ibt") is { } file) laps.Add(file);
+    }
+
+    private static void DrawNow(Ui ui, TargetChoice? now, IReadOnlyList<TargetChoice> fitting, TargetView view, TargetSettings settings)
+    {
+        if (now is null)
+        {
+            ui.Paragraph(settings.Lap == TargetSettings.None ? "You drive without a target." : "There is no lap to drive against yet.", UiTheme.Strong, ui.Title);
+            if (settings.Lap != TargetSettings.None) ui.Paragraph("Drive one clean lap, or put a lap file into the folder of this car, below Documents\\iRacing\\setups. It is found the next time you get into the car.");
+            ui.Space();
+            return;
+        }
+        Span<char> buffer = stackalloc char[16];
+        var large = ui.Big(44);
+        var time = Format.LapTime(buffer, now.Time).ToString();
+        var left = (int)MathF.Ceiling(large.Measure(time)) + ui.Px(24);
+        var columns = ui.Split(left, Math.Max(1, ui.Width - ui.Px(16) - left));
+        using (columns.Next()) ui.List.Text(ui.Take(ui.Px(56)), time, large, UiTheme.Strong);
+        using (columns.Next())
+        {
+            ui.Space(6);
+            ui.Paragraph(now.Source == TargetSource.OwnBest ? "Your own best lap here" : now.Driver.Length > 0 ? now.Driver : now.Name, UiTheme.Strong, ui.Heading);
+            ui.Paragraph(WhyThis(now, fitting, settings) + (view.IsWet ? " It is a lap in the dry, so it says nothing while the road is wet." : ""), UiTheme.Soft);
+        }
+        columns.Done();
+        ui.Space();
+    }
+
+    private static string WhyThis(TargetChoice now, IReadOnlyList<TargetChoice> fitting, TargetSettings settings)
+    {
+        var files = fitting.Count(one => one.Source == TargetSource.LapFile);
+        var why = settings.Lap == now.Id ? "You have chosen it."
+            : now.Source == TargetSource.OwnBest ? "There is no lap file for this car and track."
+            : files > 1 ? $"The fastest of {files} lap files for this car and track." : "The only lap file for this car and track.";
+        return now.Build is { } build ? $"{why} Driven with iRacing of {build:d MMM yyyy}." : why;
+    }
+
+    private static string NameOf(TargetChoice lap)
+    {
+        Span<char> buffer = stackalloc char[16];
+        return $"{Format.LapTime(buffer, lap.Time)}  {(lap.Source == TargetSource.OwnBest ? "Your own best lap" : string.Join(", ", new[] { lap.Driver, lap.Name }.Where(part => part.Length > 0)))}";
+    }
+
+    /// <summary>A lap that somebody sells is like a bought setup: the first time it is switched on the rules of the shop come first.</summary>
+    private void DrawBought(Ui ui, IAppModel app, TargetSettings settings)
+    {
+        var on = settings.BoughtAllowed;
+        if (ui.Toggle("An AI may know what it shows", ref on, on ? "What this lap does better than you can go to the AI of your engineer." : "This lap is not yours, so nothing of it goes to an AI. The engineer still tells you about it in his fixed sentences: they stay on this PC."))
+        {
+            _isAskingBought = on;
+            if (!on) Allow(false);
+        }
+        if (!_isAskingBought) return;
+        ui.Notice("The service you have it from may forbid this. Read its rules first. If you are not sure, leave it off.", UiTheme.Warn, Shapes.Warning);
+        var answer = ui.Buttons(("Leave it off", ButtonLook.Normal), ("I have read them, allow it", ButtonLook.Quiet));
+        if (answer < 0) return;
+        _isAskingBought = false;
+        if (answer == 1) Allow(true);
+        ui.Changed();
+
+        void Allow(bool allowed)
+        {
+            settings.BoughtAllowed = allowed;
+            app.Save();
+        }
+    }
+
+    // ---- help while driving ----
+
+    private void DrawHelp(Ui ui, IAppModel app, TargetSettings settings)
+    {
+        using var card = ui.Card("While you drive");
+        DrawGraphSwitch(ui, app);
+        var changed = ui.Toggle("Ticks before the braking point", ref settings.Sound, "Three ticks and a fourth one exactly where you brake. Silent in the pits, on the lap out of them, behind another car and under yellow. A button of your wheel can do this too: \"Braking sound on or off\".");
+        if (settings.Sound || ui.Filter.Length > 0)
+        {
+            changed |= ui.Segments("Where to brake", ref settings.Pace, [(CuePace.StepByStep, "Step by step"), (CuePace.LikeTheTarget, "Like the target")], settings.Pace == CuePace.StepByStep
+                ? "It begins where you brake now and comes a little later each time you manage it, never later than the target." : "At once where the target brakes, only earlier when your car needs more room today.");
+            changed |= ui.Toggle("Only where it is worth most", ref settings.OnlyTheWorst, "In the corners in which the target gains most by its braking. Off = in every corner.");
+            changed |= ui.Toggle("Two notes when the foot goes down", ref settings.ThrottleSound, "Where the target is on the throttle again.");
+            changed |= ui.Toggle("Also in races", ref settings.SoundInRaces, "The rules of the games do not mention sounds like these. If you are not sure, ask who organises your race.");
+            var volume = (int)MathF.Round(settings.Volume * 100);
+            if (ui.Slider("Volume of the ticks", ref volume, 0, 100, "%", "At 50 % a little quieter than your engineer."))
+            {
+                settings.Volume = volume / 100f;
+                changed = true;
+            }
+        }
+        if (changed) app.Save(ui.SameStep);
+        DrawLetMeHear(ui, app, settings);
+    }
+
+    private static void DrawGraphSwitch(Ui ui, IAppModel app)
+    {
+        var overlay = app.Overlays.First(one => one.Spec.Id == "inputs");
+        var usual = overlay.Spec.Options.OfType<NumberOption>().First(option => option.Id == InputsOverlay.Ahead);
+        var now = app.Settings.Overlay(overlay.Spec);
+        var isAhead = !now.Options.TryGetValue(usual.Id, out var written) || !float.TryParse(written, out var seconds) || seconds > 0;
+        var on = now.On && isAhead;
+        if (!ui.Toggle("In the overlay Inputs", ref on, "Under your own pedals what the target did at the same place. Its next braking point runs towards you, with the gear for the corner.")) return;
+        var settings = app.Settings.EditOverlay(overlay.Spec);
+        if (on) (settings.On, _) = (true, settings.Options.Remove(usual.Id));
+        else settings.Options[usual.Id] = "0";
+        app.Save();
+    }
+
+    /// <summary>One countdown to listen to, and a picture of it that runs along: ears and eyes together tell whether the headphones are late.</summary>
+    private void DrawLetMeHear(Ui ui, IAppModel app, TargetSettings settings)
+    {
+        var desk = app.Service<ICueDesk>();
+        if (ui.Filter.Length > 0)
+        {
+            DrawDelay(ui, app, desk, settings);
+            return;
+        }
+        ui.Space(6);
+        var line = ui.Take(ui.Px(40));
+        var button = new Box(line.X, line.Y + ui.Px(3), ui.ButtonWidth("Let me hear it", Shapes.Play), ui.Px(34));
+        if (ui.ButtonAt(button, "Let me hear it", icon: Shapes.Play)) _heardAt = desk.LetMeHear();
+        DrawCountdown(ui, Box.FromEdges(button.Right + ui.Px(16), button.Y, line.Right, button.Bottom), settings);
+        if (desk.Problem.Length > 0) ui.Notice(desk.Problem, UiTheme.Warn, Shapes.Warning);
+        if (ui.More("The last tick comes too late?")) DrawDelay(ui, app, desk, settings);
+    }
+
+    private static void DrawDelay(Ui ui, IAppModel app, ICueDesk desk, TargetSettings settings)
+    {
+        var delay = settings.SoundDelay ?? desk.UsualDelay;
+        if (!ui.Slider("Your headphones need", ref delay, 0, 500, "ms", "Wireless headphones are late, most of those with Bluetooth by a quarter of a second. Move this until the last tick comes exactly when the red reaches the line. In doubt more: too early is safe.")) return;
+        settings.SoundDelay = delay;
+        app.Save(ui.SameStep);
+    }
+
+    /// <summary>What the overlay will look like: the braking runs to the line, a mark for every tick before it.</summary>
+    private void DrawCountdown(Ui ui, Box box, TargetSettings settings)
+    {
+        var wait = (float)(_heardAt - ui.Host.Clock);
+        var plays = wait > -HeardBehind && wait < 60;
+        if (plays) ui.WakeIn(1 / 30.0);
+        // At rest it stands where the first tick is heard.
+        else wait = (float)CueCaller.Lead;
+        var (perSecond, theme) = (box.Width / (HeardAhead + HeardBehind), Theme.Standard);
+        var now = box.X + (int)(HeardBehind * perSecond);
+        var clip = ui.List.Clip;
+        ui.List.Fill(box, UiTheme.Input, ui.Px(6));
+        ui.List.Clip = clip.Intersect(box);
+        var brakes = now + (int)(wait * perSecond);
+        ui.List.Fill(new Box(brakes, box.Y + (box.Height / 4), (int)(0.9f * perSecond), box.Height * 3 / 4), theme.Brake.WithAlpha(0.7f));
+        for (var tick = 1; tick <= CueCaller.Ticks; tick++) ui.List.Fill(new Box(brakes - (int)(tick * CueCaller.Beat * perSecond), box.Bottom - ui.Px(10), ui.Px(2), ui.Px(10)), UiTheme.Soft);
+        ui.List.Fill(new Box(now, box.Y, ui.Px(2), box.Height), UiTheme.Strong);
+        ui.List.Clip = clip;
+    }
+}

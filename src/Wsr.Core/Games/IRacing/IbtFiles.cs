@@ -10,7 +10,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     /// <summary>Files that lie only in the cloud (OneDrive): opening one would download hundreds of megabytes.</summary>
     private const FileAttributes OnlyInCloud = FileAttributes.Offline | (FileAttributes)0x440000;
 
-    public static string UsualPlace => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "telemetry");
+    public static string UsualPlace => Path.Combine(IRacingFolder.Place, "telemetry");
 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
