@@ -11,8 +11,12 @@ public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
     public HeartRate Heart { get; set; } = HeartRate.None;
+    /// <summary>Others are watching, and some may be rivals: what comes out of fuel, stops and plans stays away also where it would only change a colour.</summary>
+    public bool HidesPlans { get; set; }
     /// <summary>For the preview and while the driver arranges: an overlay that is mostly empty (alerts, traffic) shows an example.</summary>
     public bool Example { get; set; }
+    /// <summary>The driver is out of the car: an overlay may be larger and tell more. Changes only together with the size, see <see cref="Overlay.Measure"/>.</summary>
+    public bool Garage { get; set; }
     public ChatPanel Chat { get; set; } = ChatPanel.Empty;
     public EngineerCard Card { get; set; } = EngineerCard.Empty;
     public PointedCar Pointed { get; set; } = PointedCar.None;
@@ -77,7 +81,7 @@ public abstract class Overlay
 {
     public abstract OverlaySpec Spec { get; }
 
-    /// <summary>The size it needs. Asked again when a setting or the session changed (game, classes), never while driving.</summary>
+    /// <summary>The size it needs. Asked again when a setting, the session (game, classes) or <see cref="OverlayContext.Garage"/> changed, never while driving.</summary>
     public abstract (int Width, int Height) Measure(OverlayContext context, OverlayStyle style);
 
     /// <summary>Writes the picture. <paramref name="list"/> has been started with the right size and background.</summary>
