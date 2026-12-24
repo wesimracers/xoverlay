@@ -15,6 +15,7 @@ internal static class Program
         return args switch
         {
             ["--bench", var folder] => Bench.Run(folder),
+            ["--sound", var folder] => SoundCheck.Run(folder),
             _ => Start(args),
         };
     }
