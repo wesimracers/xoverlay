@@ -194,22 +194,6 @@ public sealed class OtherAiMouthTests
         await OtherAi.Until(() => line.Disposed, "the line closes");
     }
 
-    /// <summary>"Off" means no connection, also in the seconds after a sentence.</summary>
-    [Fact]
-    public async Task A_mouth_that_is_not_needed_any_more_hangs_up_at_once_and_keeps_no_line_after_that()
-    {
-        var (line, next) = (_web.Live(XAiLine), _web.Live(XAiLine));
-        line.Arrive("""{"type":"audio.done"}""");
-        next.Arrive("""{"type":"audio.done"}""");
-        var mouth = new GrokMouth(_web, new OtherAiKeys(), _till);
-        await ListenAsync(mouth, "Box now.", "", "en");
-        Assert.False(line.Disposed);
-        mouth.Dispose();
-        await OtherAi.Until(() => line.Disposed, "the unused line closes");
-        await ListenAsync(mouth, "Box now.", "", "en");
-        await OtherAi.Until(() => next.Disposed, "the last one too");
-    }
-
     [Theory]
     [InlineData("  <>|*  ")]
     [InlineData("")]

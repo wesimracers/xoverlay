@@ -37,8 +37,9 @@ public sealed class DeltaOverlay : Overlay
         if (style.Switch("lap"))
         {
             Span<char> buffer = stackalloc char[12];
+            var lap = race.Delta.Predicted(against);
             list.Text(line, "LAP", style.Label, style.Theme.Label);
-            list.Text(line, Format.LapTime(buffer, race.Delta.PredictedLap, 1), style.Value, race.Delta.PredictedLap > 0 ? style.Theme.Key : style.Theme.Off, TextAlign.Right);
+            list.Text(line, Format.LapTime(buffer, lap, 1), style.Value, lap > 0 ? style.Theme.Key : style.Theme.Off, TextAlign.Right);
             line = line.Offset(0, line.Height);
         }
         if (style.Switch("last-race")) LastRace(race, style, list, line);

@@ -48,14 +48,16 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
+        // The invented race knows nothing of rubber, the text of the game does.
+        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, evening.Info);
+            direct.Update(evening.Truth, known);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             // These are empty as long as there is nothing to say.
@@ -66,7 +68,9 @@ public sealed class IRacingReaderTests
 
         DisplayList Draw(Overlay overlay, RaceState race)
         {
-            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 15));
+            // Turn numbers come from our list of circuits, and iRacing has no number for an invented one.
+            var settings = new OverlaySettings { Options = { ["corners"] = "off" } };
+            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, 15));
             var (width, height) = overlay.Measure(context, style);
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);
