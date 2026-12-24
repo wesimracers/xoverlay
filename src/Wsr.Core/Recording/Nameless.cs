@@ -72,6 +72,7 @@ public static class Nameless
     private static RaceInputs WithoutWords(RaceInputs inputs)
     {
         inputs.Settings.RedlineByCar.Clear();       // which cars he drives, and in rFactor 2 for which teams
+        inputs.Settings.Target.Lap = "";            // whose lap he drives against
         return inputs with { Orders = [.. inputs.Orders.Select(order => order with { Words = "" })] };
     }
 

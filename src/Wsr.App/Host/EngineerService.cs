@@ -31,7 +31,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
     /// <summary>What the parts were chosen for.</summary>
     private string _choices = "";
     private bool _knowsWindowsVoices;
-    private int _trial;
 
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
     public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, IWeb web, EngineerLogins logins, string folder)
@@ -84,6 +83,14 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
 
     public IMicrophone Microphone => _microphone;
 
+    // ---- for the ticks before a corner ----
+
+    /// <summary>The device and the volume that he has chosen, also while the engineer is off.</summary>
+    public Speaker Speaker => _speaker;
+
+    /// <summary>On the race thread.</summary>
+    public bool SaysUrgent => _shift?.SaysUrgent ?? false;
+
     /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
     public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
 
@@ -97,13 +104,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
     {
         _settings = settings;
         var engineer = settings.Engineer;
-        if (!engineer.On)
-        {
-            _ = End();
-            return;
-        }
         _speaker.Configure(engineer.Speaker, engineer.Volume, engineer.RadioSound);
-        Arrange(settings);
+        if (engineer.On) Arrange(settings);
+        else _ = End();
     }
 
     /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>
@@ -112,8 +115,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk
         if (_shift is not { } shift) return;
         Arrange(_settings);
         shift.Tick();
-        string[] topics = ["fuel", "gap-ahead", "position", "last-lap", "tyres", "gap-behind", "weather", "pit", "damage"];
-        if (++_trial > 20 && _trial % 7 == 0) Handle(new AppCommand(CommandKind.QuickAsk, topics[_trial / 7 % topics.Length]));
     }
 
     private void Arrange(AppSettings settings)

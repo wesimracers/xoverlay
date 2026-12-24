@@ -1,4 +1,3 @@
-using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
@@ -586,23 +585,21 @@ public sealed class TalkRadioTests
         Assert.Equal(1, stage.Voice.Open);
     }
 
-    /// <summary>Of fifty cars it is the ones around him that he speaks of, and a list of all of them helps no recogniser.</summary>
+    /// <summary>Of 64 cars it is the ones around him that he speaks of, and a list of all of them helps no recogniser.</summary>
     [Fact]
     public void Whoever_hears_him_is_told_the_names_of_those_who_are_near()
     {
         var stage = new TalkStage();
-        var (race, simulator) = (stage.Race.State, new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gt3, 50)], Player = 25 }));
-        var frame = new Frame();
-        RaceInfo? field = null;
-        simulator.RunUntil(300, 0.25, frame, now => race.Update(now, field ??= simulator.Info with { Drivers = [.. simulator.Info.Drivers.Select((driver, car) => driver! with { Name = $"Driver {car}" })] }));
+        DriverEntry[] field = [.. Enumerable.Range(0, 64).Select(car => new DriverEntry { CarIndex = car, CarNumber = $"{car}", Name = $"Driver {car}", ClassId = car % 2, ClassName = car % 2 == 0 ? "GT3" : "GTP" })];
+        var frame = new Frame { SessionId = 1, PlayerIndex = 40, CarCount = 64 };
+        for (var car = 0; car < 64; car++) frame.Cars[car].ClassPosition = (car / 2) + 1;
+        stage.Race.State.Update(frame, new RaceInfo { SessionId = 1, Drivers = field });
         stage.Ask(Hard).UntilSilent();
-
-        var words = stage.Voice.Sessions[0].Request.Words;
-        var rivals = race.Info.Drivers.Where(driver => driver!.CarIndex != race.Me).ToLookup(driver => words.Contains(driver!.Name), driver => Math.Abs(race.Standings.PlaceOf(driver!.CarIndex) - race.Standings.PlaceOf(race.Me)));
-        Assert.Equal((20, 29), (rivals[true].Count(), rivals[false].Count()));
-        Assert.True(rivals[true].Max() <= rivals[false].Min());
-        Assert.DoesNotContain(race.Info.Driver(race.Me)!.Name, words);
-        Assert.Contains("GT3", words);
+        var names = stage.Voice.Sessions[0].Request.Words.Where(word => word.StartsWith("Driver", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(20, names.Length);
+        Assert.Equal(["Driver 36", "Driver 38", "Driver 42", "Driver 44"], names[..4].Order());
+        Assert.Contains("GTP", stage.Voice.Sessions[0].Request.Words);
+        Assert.DoesNotContain("Driver 40", names);
     }
 
     [Fact]
