@@ -226,7 +226,7 @@ public sealed class PagesTests
     }
 
     [Fact]
-    public void A_heading_appears_in_the_picture_while_it_is_typed()
+    public void A_heading_appears_in_the_picture_while_it_is_typed_and_is_one_step_back()
     {
         var app = App();
         var stage = Open("Overlays", app).Click("LAST");
@@ -234,6 +234,8 @@ public sealed class PagesTests
         stage.Click(box.Right + 20, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Type("RUNDE");
         Assert.Equal("RUNDE", Relative(app).Columns.Find(column => column.Id == "last")!.Header);
         Assert.False(stage.Shows("LAST"));
+        stage.Key(UiKey.Enter).Key(UiKey.Z, ctrl: true);
+        Assert.Empty(Relative(app).Columns);
     }
 
     [Fact]

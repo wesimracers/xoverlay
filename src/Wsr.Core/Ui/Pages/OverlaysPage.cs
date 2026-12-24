@@ -17,6 +17,8 @@ public sealed class OverlaysPage : Page
 
     private string _chosen = "", _layout = "", _column = "";
     private bool _editsRule;
+    /// <summary>A heading is being typed: all its letters together are one step back.</summary>
+    private bool _typing;
     private Drag? _drag;
 
     public override string Title => "Overlays";
@@ -298,7 +300,12 @@ public sealed class OverlaysPage : Page
         Label("Width");
         var header = chosen.Header;
         Next(ui.Px(12));
-        if (ui.TextBoxAt(Next(ui.Px(80)), "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true)) it.ChangeColumn(_column, column => column.Header = header);
+        if (ui.TextBoxAt(Next(ui.Px(80)), "Heading of " + chosen.Spec.Title, ref header, chosen.Spec.Header, most: 12, live: true))
+        {
+            it.ChangeColumn(_column, column => column.Header = header, sameStep: _typing);
+            _typing = true;
+        }
+        _typing &= ui.Typing;
         Label("Heading");
         ui.List.Text(Box.FromEdges(line.X, line.Y, x - ui.Px(8), line.Bottom), chosen.Spec.Title, ui.Body, UiTheme.Strong);
 

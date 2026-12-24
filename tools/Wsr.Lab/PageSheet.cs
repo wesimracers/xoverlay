@@ -12,6 +12,9 @@ namespace Wsr.Lab;
 /// <summary>Draws every settings page as a picture, in several window sizes and scales, with a stand-in app behind it.</summary>
 internal static class PageSheet
 {
+    /// <summary>Invented settings of the old apps, so that the first start has something to find.</summary>
+    private static readonly DirectoryInfo Old = Directory.CreateTempSubdirectory("wsr-lab");
+
     public static int Run(string folder, string only, string sizes, string scales)
     {
         Directory.CreateDirectory(folder);
@@ -29,6 +32,7 @@ internal static class PageSheet
                     foreach (var cut in stage.CutOff()) Console.WriteLine($"{name} {size}@{scale}: cut off \"{cut}\"");
                 }
         }
+        Old.Delete(recursive: true);
         return 0;
     }
 
@@ -88,16 +92,14 @@ internal static class PageSheet
     /// <param name="old">Other people and old apps on this PC, so that every question is asked.</param>
     private static Stage First((int Width, int Height, float Scale) at, bool old = true)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "wsr-lab-old");
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "overlay.json"), """{"ui":{"font_size":12},"windows":{"relative":{"x":900,"y":700,"width":365,"height":166,"enabled":true},"rpm":{"x":700,"y":40,"width":570,"height":10},"fuel":{"x":9000,"y":40}},"fuel_settings":{"reserve_liters":1},"heart_settings":{"widget_url":"x"},"race_protection":{"enabled":true}}""");
-        File.WriteAllText(Path.Combine(folder, "blacklist.json"), """{"ids":[11,12,13]}""");
-        File.WriteAllText(Path.Combine(folder, "config.json"), "{}");
+        File.WriteAllText(Path.Combine(Old.FullName, "overlay.json"), """{"ui":{"font_size":12},"windows":{"relative":{"x":900,"y":700,"width":365,"height":166,"enabled":true},"rpm":{"x":700,"y":40,"width":570,"height":10},"fuel":{"x":9000,"y":40}},"fuel_settings":{"reserve_liters":1},"heart_settings":{"widget_url":"x"},"race_protection":{"enabled":true}}""");
+        File.WriteAllText(Path.Combine(Old.FullName, "blacklist.json"), """{"ids":[11,12,13]}""");
+        File.WriteAllText(Path.Combine(Old.FullName, "config.json"), "{}");
         return Open(at, "Home", app =>
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [folder]);
+            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
         });
     }
 
