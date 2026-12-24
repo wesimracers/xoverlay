@@ -32,7 +32,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public bool SawStart => !_late && !double.IsNaN(GreenAt);
     /// <summary>Session time at which the winner of the race finished, NaN before. Whoever crosses the line after him has finished too, see <see cref="CarLaps.Finished"/>.</summary>
     public double WonAt { get; private set; } = double.NaN;
-    /// <summary>Laps of the winner when he finished while nobody looked: whoever has as many has finished too. -1 otherwise, then <see cref="WonAt"/> is exact.</summary>
+    /// <summary>Laps of the winner when he finished while nobody looked: in iRacing whoever has as many has finished too. -1 otherwise, then <see cref="WonAt"/> is exact.</summary>
     internal int WonLaps { get; private set; } = -1;
     /// <summary>Full length of the session in seconds, NaN when it is limited by laps only.</summary>
     public double TimeLimit { get; private set; } = double.NaN;
@@ -117,11 +117,11 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     /// LMU says it for every car. iRacing shows the flag some seconds before the leader is at the line, so his crossing counts:
     /// a car that crosses the line before him has another lap to go. A leader who has just begun a lap when the flag appears
     /// has won already: it came with him, or the game stood still. So has one who is anywhere but before the line when somebody
-    /// looks again or for the first time: the flag and he came while nobody looked.
+    /// looks again: the flag and he came while nobody looked.
     /// </summary>
     private void LookForWinner()
     {
-        var (first, farthest) = (-1, double.NegativeInfinity);
+        var (first, farthest, most) = (-1, double.NegativeInfinity, 0);
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
@@ -131,26 +131,24 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
                 WonAt = LineOf(car);
                 return;
             }
+            most = Math.Max(most, sample.LapsCompleted);
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (NobodyLooked ? 0.9f : 0.3f)) WonAt = LineOf(first);
+        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (Away > 0 ? 0.9f : 0.3f)) WonAt = LineOf(first);
         // Compared with the leader of the frame before: position and lap count may change a moment apart.
         else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
+        if (!(Away > 0) || double.IsNaN(WonAt)) return;
+        WonLaps = most;
+        // The winner has left already. Who is still there may have a lap to go.
+        if (first < 0 || Frame.Cars[first].LapsCompleted < most) WonAt = Frame.SessionTime;
     }
-
-    /// <summary>Right before this frame, or before the app was started at all.</summary>
-    private bool NobodyLooked => Away > 0 || Settling;
 
     /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago. While nobody looked: worked out from where it is now.</summary>
     private double LineOf(int car)
     {
         if (Race.Passed(car, 0, out var at)) return at;
-        if (NobodyLooked)
-        {
-            WonLaps = Frame.Cars[car].LapsCompleted;
-            return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
-        }
+        if (Away > 0) return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
         var since = Race.Laps[car].RunningSince;
         return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }

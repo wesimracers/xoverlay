@@ -238,4 +238,37 @@ public sealed class DayOneHoleTests
         Assert.Equal(filled ? (1, 2, 1) : (-1, -1, 0), (stage.Pits(0).Count, stage.Pits(0).StintLaps, stage.Pits(0).Stops.Length));
         if (filled) Assert.True(float.IsNaN(stage.Pits(0).Stops[0].FuelAdded));
     }
+
+    /// <summary>Flag and winner came while nobody looked, and he has left the server at once. Who is a lap down has still to come round.</summary>
+    [Fact]
+    public void Who_is_a_lap_down_has_not_finished_only_because_the_winner_has_gone()
+    {
+        var stage = Race(Sim.IRacing);
+        (stage.Cars[1].Distance, stage.Cars[2].Distance) = (stage.Cars[0].Distance - 1.4, stage.Cars[0].Distance - 1.45);
+        stage.RunTo(8.9);
+        Miss(stage, 40);
+        stage.Phase = SessionPhase.Checkered;
+        (stage.Cars[0].Away, stage.Cars[0].Reported) = (true, true);
+        stage.Run(10);
+        Assert.Equal((9, 8), (stage.Frame.Cars[0].LapsCompleted, stage.Frame.Cars[1].LapsCompleted));
+        Assert.Equal((true, false, false), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+        stage.RunTo(9.2, 2);
+        Assert.Equal((true, true), (stage.Laps(1).Finished, stage.Laps(2).Finished));
+        Assert.Equal((9, 9), (stage.Laps(1).All[^1].Number, stage.Laps(2).All[^1].Number));
+    }
+
+    /// <summary>In LMU the game itself says who is home. A car that was lapped often can be the first of them.</summary>
+    [Fact]
+    public void Who_has_more_laps_than_a_car_that_is_home_may_still_be_on_his_way()
+    {
+        var stage = Race(Sim.LeMansUltimate);
+        (stage.Cars[0].Distance, stage.Cars[2].Distance) = (stage.Cars[1].Distance - 2.9, stage.Cars[1].Distance - 0.6);
+        stage.RunTo(8.9, 1);
+        Miss(stage, 20);
+        stage.Phase = SessionPhase.Checkered;
+        (stage.Cars[0].Outcome, stage.Cars[1].Outcome) = (CarOutcome.Finished, CarOutcome.Finished);
+        stage.Run(10);
+        Assert.Equal((6, 9, 8), (stage.Frame.Cars[0].LapsCompleted, stage.Frame.Cars[1].LapsCompleted, stage.Frame.Cars[2].LapsCompleted));
+        Assert.Equal((true, true, false), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+    }
 }
