@@ -363,8 +363,6 @@ internal enum Trouble : byte
     Breaks,
     /// <summary>It says something else than it was given.</summary>
     Lies,
-    /// <summary>It is done in the middle of the sentence and does not know it.</summary>
-    Stops,
 }
 
 /// <summary>A voice that hears and speaks, in real time. Word for word or in its own words.</summary>
@@ -381,14 +379,10 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public double Opens { get; set; } = 0.3;
     public double Understands { get; set; } = 0.4;
     public double Begins { get; set; } = 0.4;
-    /// <summary>Seconds of nothing at all before it breaks off: the internet stands still.</summary>
-    public double Stalls { get; set; }
     /// <summary>What happens to the next question, and to the next sentence.</summary>
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
-    /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
-    public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
     public List<Session> Sessions { get; } = [];
     public int Open => Sessions.Count(session => !session.IsClosed);
@@ -421,7 +415,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
         {
             Next();
             (_listening, _question, _saying, Heard) = (true, "", stage.Saying, 0);
-            if (voice.Deaf is { } why) Post(_turn, new LiveFailed(why));
             return default;
         }
 
@@ -433,7 +426,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
         public ValueTask EndListenAsync(bool answer, CancellationToken stop)
         {
             _listening = false;
-            if (answer && voice.Deaf is null) _ = UnderstandAsync(_turn, _saying);
+            if (answer) _ = UnderstandAsync(_turn, _saying);
             return default;
         }
 
@@ -456,9 +449,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             Post(turn, new LiveHeard(words));
             Post(turn, new LiveQuestion(_question, words));
         }
-
-        /// <summary>The line is gone for good.</summary>
-        public void Break() => _events.Writer.TryComplete(new AiException(voice.Error));
 
         public ValueTask AddSaidAsync(string text, CancellationToken stop)
         {
@@ -494,14 +484,10 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
                 if (voice.Exact) Post(turn, new LiveSaid(text + " "));
                 for (var word = 0; word < words.Length; word++)
                 {
-                    if (trouble is Trouble.Breaks or Trouble.Stops && word == words.Length / 2)
+                    if (trouble == Trouble.Breaks && word == words.Length / 2)
                     {
-                        await stage.Wait(voice.Stalls);
-                        if (_speaking != speaking || IsClosed) return;
                         _owed.Clear();
-                        // All our voices report the end of what is still to be heard, and then why there is no more.
-                        if (word > 0) Post(turn, new LiveSilent());
-                        if (word == 0 || trouble == Trouble.Breaks) Post(turn, new LiveFailed(voice.Error));
+                        Post(turn, new LiveFailed(voice.Error));
                         return;
                     }
                     if (!voice.Exact) Post(turn, new LiveSaid(words[word] + " "));

@@ -89,12 +89,10 @@ internal sealed class EngineerShift : IAsyncDisposable
             if (value == _mayTalk) return;
             _mayTalk = value;
             _with.Race.Follow(value ? Watch : null);
-            // He looks at the race before the first command can reach him. The hint on the card has done its work.
+            // He looks at the race before the first command can reach him.
             if (value) OnRaceThread(race =>
             {
-                _said = null;
                 if (race.Live) Watch(race);
-                else ShowCard(race);
             });
         }
     }
@@ -150,8 +148,7 @@ internal sealed class EngineerShift : IAsyncDisposable
                 else _radio.Down();
                 return true;
             case CommandKind.Dismiss:
-                // What waits on the card for a yes or a no is meant first.
-                OnRaceThread(race => _ = (_pits.State != PitDeskState.Waiting && _radio.TakeBack(race)) || _director.Handle(command, race));
+                OnRaceThread(race => _ = _radio.TakeBack(race) || _director.Handle(command, race));
                 return true;
             case CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt or CommandKind.Confirm:
                 OnRaceThread(race =>
@@ -209,7 +206,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         if (_ended || (ReferenceEquals(said, _said) && ReferenceEquals(proof, _proof) && ReferenceEquals(proposal, _proposal))) return;
         (_said, _proof, _proposal) = (said, proof, proposal);
         var look = _settings().Look;
-        _with.Screen.Card = said with { Proof = proof, Proposal = proposal is null ? "" : PitDesk.Describe(proposal.Order, race.Info.PlayerCar.TyreMarks, new Units(look.MetricUnits, look.Celsius)) };
+        _with.Screen.Card = said with { Proof = proof, Proposal = proposal is null ? "" : PitDesk.Describe(proposal.Order, new Units(look.MetricUnits, look.Celsius)) };
     }
 
     private void OnRaceThread(Action<RaceState> work) => _ = _with.Race.AskAsync(race =>

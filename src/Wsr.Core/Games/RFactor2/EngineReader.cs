@@ -128,6 +128,18 @@ public abstract partial class EngineReader : IGameReader
         return ReadResult.Fresh;
     }
 
+    public void GoOnFrom(RaceInfo earlier, IReadOnlyList<int> places)
+    {
+        _grid.Arrange(places, earlier.Drivers);
+        ArrangeClasses(earlier);
+        Array.Fill(_cars, CarSample.Unknown);
+        for (var car = 0; car < _drivers.Length; car++) _drivers[car] = earlier.Driver(car);
+        // Somebody who comes to a running race cannot see how long it is.
+        if (_race && double.IsNaN(_greenAt) && earlier.Session(0) is { TimeLimit: > 0 and var length }) _greenAt = _end - length;
+        // The next look takes the whole table in again.
+        (_clock, _factsOld) = (double.NaN, true);
+    }
+
     public virtual void Close()
     {
         // The session can go on when the game comes back, so everything about it stays.

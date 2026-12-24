@@ -36,8 +36,6 @@ public sealed partial class Radio
         public bool IsNote { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
-        /// <summary>Why nobody can understand him. Known already while he talks, and told when he is done.</summary>
-        public AiError? Fault { get; set; }
         public bool IsUp { get; set; }
         /// <summary>Goes up with every move of the button.</summary>
         public int Moves { get; set; }
@@ -160,8 +158,8 @@ public sealed partial class Radio
             Settle();
             Go(() => CalmAsync(question.Since));
             // The line may have broken for good while he was talking.
-            if (press.Fault is null && !press.Line.IsClosed) await Wait(LongestWaitForWords);
-            if (_question == question) NotHeard(question, press.Fault ?? (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
+            if (!press.Line.IsClosed) await Wait(LongestWaitForWords);
+            if (_question == question) NotHeard(question, (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
         });
     }
 
@@ -244,10 +242,7 @@ public sealed partial class Radio
                 line.Fed = Now;
                 break;
             case LiveSilent when line.Speech is { } speech: HasSaid(line, speech); break;
-            // Before that the voice has reported the end of what can be heard, so nobody may think that this was all.
-            case LiveFailed failed when line.Speech is { } speech: ByOthers(speech, failed.Error); break;
-            // What passes by itself may still pass while he talks.
-            case LiveFailed { Error.Retryable: false } failed when _press is { } press && press.Line == line: press.Fault = failed.Error; break;
+            case LiveFailed failed when line.Speech is { Owed: > 0 } speech: ByOthers(speech, failed.Error); break;
             case LiveFailed failed when question is { Id.Length: 0 }: NotHeard(question, failed.Error); break;
             case LiveEndsSoon: line.EndsSoon = true; break;
         }
@@ -258,8 +253,7 @@ public sealed partial class Radio
     {
         _lineLostAt = Now;
         if (_question is { Id.Length: 0 } question && question.Line == line) NotHeard(question, why);
-        // What is on the air, and an answer that still waits for it.
-        else foreach (var speech in (Speech?[])[_onAir, _question?.Speech]) if (speech is { Owed: > 0 } && speech.Line == line) ByOthers(speech, why);
+        else if (_onAir is { Owed: > 0 } speech && speech.Line == line) ByOthers(speech, why);
     }
 
     private void Answer(Question question)

@@ -1,5 +1,4 @@
 using Wsr.Core.Race;
-using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
@@ -38,11 +37,19 @@ public sealed partial class Radio
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (AiException) when (_question != question)
         {
-            if (error is not AiException) Log.Error("answer of the engineer", error);
-            // The driver may have gone on to something else.
-            if (_question == question) await ApologiseAsync(question, (error as AiException)?.Error);
+            // The driver has gone on to something else.
+        }
+        catch (AiException error)
+        {
+            // What he has said already was checked and stands for itself.
+            if (question.Speech is { Sentences.Count: > 0 } begun) await CompleteAsync(begun);
+            else
+            {
+                question.Speech?.End();
+                await ApologiseAsync(question, error.Error);
+            }
         }
         finally
         {
@@ -109,25 +116,17 @@ public sealed partial class Radio
     }
 
     /// <summary>No brain has answered: he says so, and what he knows himself.</summary>
-    /// <param name="why">Null = a fault of our own.</param>
-    private async Task ApologiseAsync(Question question, AiError? why)
+    private async Task ApologiseAsync(Question question, AiError why)
     {
         question.IsAnswered = true;
-        // What he has said already was checked and stands for itself.
-        if (question.Speech is { Sentences.Count: > 0 } begun)
-        {
-            await CompleteAsync(begun);
-            return;
-        }
-        question.Speech?.End();
-        if (why is { Kind: AiErrorKind.Refused })
+        if (why.Kind == AiErrorKind.Refused)
         {
             _story.TakeBack();
             await FixedAsync("radio.unknown", why.Message);
             return;
         }
-        if (why is not null) await FixedAsync(why.Code == "own_limit" ? "radio.limit" : "radio.offline", why.Message);
-        await NearestAsync(question, "", isApologised: why is not null);
+        await FixedAsync(why.Code == "own_limit" ? "radio.limit" : "radio.offline", why.Message);
+        await NearestAsync(question, "", isApologised: true);
     }
 
     /// <summary>The fixed answer whose words come up in the question, when there is just one.</summary>
@@ -138,21 +137,21 @@ public sealed partial class Radio
         if (!isApologised) await FixedAsync("radio.unknown", missing);
     }
 
-    /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there, and a brain may still know it.</summary>
+    /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there.</summary>
     private async Task<bool> DirectAsync(Heard heard, Question question)
     {
         using var patience = new Patience(RaceAnswers, _clock, question.Stop.Token);
-        _promised = (question, Now + PromiseHolds);
         try
         {
-            if (await _race.AskAsync(race => Direct(heard, race), patience.Token)) return true;
+            _promised = (question, Now + PromiseHolds);
+            var isTaken = await _race.AskAsync(race => Direct(heard, race), patience.Token);
+            if (!isTaken) _promised = null;
+            return isTaken;
         }
-        catch (Exception error) when (!question.Stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
-            if (error is not OperationCanceledException) Log.Error("answer of the engineer", error);
+            return false;
         }
-        _promised = null;
-        return false;
     }
 
     // ---- the forecast he read aloud ----
