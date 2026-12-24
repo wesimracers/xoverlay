@@ -15,6 +15,7 @@ public sealed class CarPanel
         ("wing flap planes gurney", "more downforce", "less downforce"), ("bar size spring bump rebound damping slope", "stiffer", "softer"), ("height perch pushrod turns", "a higher car", "a lower car"),
         ("preload ramps plates coast drive", "more locking", "less locking"), ("camber", "more camber", "less camber"), ("toe", "more toe-in", "more toe-out"), ("bias target migration", "more to the front", "more to the rear"),
         ("abs control slip steering", "more help", "less help"), ("duct radiator", "more closed", "more open"), ("pressure", "more pressure", "less pressure"),
+        ("pads", "more friction", "less friction"), ("cylinder", "a larger one", "a smaller one"),
     ];
 
     /// <summary>More of them do not fit into the table.</summary>

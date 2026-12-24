@@ -146,7 +146,8 @@ public sealed class StreamPage : Page
         if (ui.Toggle("Door sign", ref stream.Door, "An old phone on your door tells everybody at home whether you are racing, and when you are free. No names, no race data.")) app.Save();
         if (!stream.Door) return;
         DrawCode(ui, pages.DoorAddress, pages.NewDoorCode);
-        ui.Value("Right now", "", help: pages.DoorSays.Length > 0 ? pages.DoorSays : "No phone shows it yet.");
+        var (words, color) = pages.DoorSays is { Length: > 0 } says ? (says, UiTheme.Good) : ("No phone shows it", UiTheme.Warn);
+        ui.Value("Right now", words, color);
     }
 
     /// <summary>The QR code, and beside it what to do with it. Nothing while there is no address.</summary>

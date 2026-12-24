@@ -1,5 +1,6 @@
 using Wsr.Core.Manuals;
 using Wsr.Core.Model;
+using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -67,6 +68,14 @@ public sealed class SmallCarPanelTests : IDisposable
         Assert.True(stage.Shows("Disconnected to Stiff"));
         stage.Click("Front anti-roll bar size");
         Assert.True(stage.Shows("To choose from: Disconnected, Soft, Medium, Stiff."));
+        Assert.True(stage.Shows("more friction") && stage.Shows("a larger one"));
+    }
+
+    [Fact]
+    public void Two_kinds_of_brake_pads_are_not_more_or_less()
+    {
+        var pads = new CarLibrary().Find("bmwm4gt4")!.Settings.Single(setting => setting.Id == "brake-pads");
+        Assert.Equal((Direction.Unknown, "Sprint, Endurance"), (pads.Amount, string.Join(", ", pads.Choices)));
     }
 
     [Fact]
