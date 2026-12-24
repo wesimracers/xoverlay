@@ -13,6 +13,9 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     /// <summary>Where the brains get their facts from. Tests bring their own.</summary>
     public Knowledge Knows { get; init; } = Knowledge.Everything;
 
+    /// <summary>False when the driver's own limit is reached: then no line stays open for the next question.</summary>
+    public Func<bool> MaySpend { get; init; } = static () => true;
+
     /// <summary>Hears the driver and speaks the answers. Null when nobody can hear him.</summary>
     public ILiveVoice? Line { get; init; } = Parts.Voice.Part is { } voice and not CascadeVoice ? voice
         : Parts.Ears.Part is not { } ears ? null
@@ -46,6 +49,5 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
 public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps,
     Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
 {
-    /// <summary>He asks about what he is looking at: while the game shows a replay, and we know that moment, it is the race of then.</summary>
-    public static readonly Knowledge Everything = new(static (race, rules) => RacePicture.Whole(race.OnScreen, rules), Lookups.All, static (call, race, rules, stop) => Lookups.AnswerAsync(call, race.OnScreen, rules, stop));
+    public static readonly Knowledge Everything = new(RacePicture.Whole, Lookups.All, Lookups.AnswerAsync);
 }
