@@ -17,6 +17,9 @@ public static class SetupShops
     /// <summary>"VRS" for "vrs", empty for a shop that is not in the table.</summary>
     public static string NameOf(string id) => All.FirstOrDefault(shop => shop.Id == id)?.Name ?? "";
 
+    /// <summary>A shop is called like this.</summary>
+    internal static bool IsName(string word) => Array.Exists(Table, one => one.Shop.Id.Equals(word, StringComparison.OrdinalIgnoreCase) || one.Words.Contains(word.ToLowerInvariant()) || one.Words.Contains($"^{word.ToLowerInvariant()}"));
+
     /// <summary>The shop that stands in the name of a file, by its id. Empty when none does.</summary>
     /// <param name="taken">The word that names it is added.</param>
     internal static string In(string[] words, bool[] taken)
