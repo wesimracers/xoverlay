@@ -182,6 +182,7 @@ internal sealed partial class Blocks
             var next = 1;
             foreach (var each in race.Standings.Classes)
                 if (each.Count > 0 && next <= count) Row(each.Rows[0].Car, next++);
+            if (next == 1) Problem("no_data_yet", "The game has not sent any standings yet.");
             return;
         }
         var table = name.Length == 0 || Token.Fold(name) is "mine" or "my class" ? race.Standings.Mine : TableOf(name);

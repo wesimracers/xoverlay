@@ -38,7 +38,8 @@ internal sealed partial class Blocks
             Sheet.Add("total_may_be", finish.LapsTotalOther, FactKind.Laps, 0, Trust.Estimated);
             Sheet.Add("total_sure", finish.Certainty, FactKind.Share, 0, Trust.Estimated);
         }
-        Yes("last_lap", finish.LastLap && !finish.Finished);
+        // The race itself notices the last lap too, when the forecast had its doubts.
+        Yes("last_lap", !finish.Finished && (finish.LastLap || (HasMe && LastOf(RaceEventKind.LastLap, race.Me) is not null)));
     }
 
     private string? PhaseNow()
