@@ -120,6 +120,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         if (_picture is null || _drawing) return;
         _drawing = true;
+        var clicked = happened.Kind == UiEventKind.Down;
         try
         {
             const int mostPasses = 5;
@@ -143,7 +144,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         }
         // Or it was closed.
         if (_picture is not { } picture) return;
-        LendEditor();
+        LendEditor(clicked);
         HideFromRecordings(_ui.ShowsSecret);
         _dirty.Compare(_shown, _now);
         Painter.Paint(picture.Surface, _now, _fonts, _dirty.Boxes);
@@ -161,7 +162,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     }
 
     /// <summary>Puts the text field where the page wants it, or takes it away.</summary>
-    private void LendEditor()
+    private void LendEditor(bool clicked)
     {
         if (_editor is { } old && old.Id != _wanted?.Id)
         {
@@ -173,8 +174,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         if (_wanted is not { } box) return;
         var isNew = _editor is null;
         _editor ??= new TextEditor(Handle, box, _ui.Body, Draw, Pasted);
-        _editor.Follow(box);
-        if (isNew) _editor.TakeKeyboard();
+        if (_editor.Follow(box)) User32.InvalidateRect(Handle, 0, 0);
+        if (isNew) _editor.TakeKeyboard(selectAll: !clicked);
     }
 
     private void TellScreenReader(UiNode[] nodes)
@@ -187,7 +188,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private void Pasted(string text, bool tooLong)
     {
         if (tooLong) _ui.Toast($"That is too long for this box. Only the first {text.Length} letters fit.");
-        else if (_wanted is { Secret: true } || Ui.LooksLikeKey(text))
+        else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text)))
         {
             var copied = User32.GetClipboardSequenceNumber();
             _ui.Toast("Your key is still in the clipboard, where every program can read it.", "Clear it", () => ClearClipboard(copied));

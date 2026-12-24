@@ -56,7 +56,7 @@ internal sealed class WinHttpHandle : IDisposable
 
     public Task<WebStep> ReadAsync(int most) => Start(handle => Error(WinHttp.ReadData(handle, BufferAddress, (uint)most, 0)));
 
-    public Task<WebStep> LiveReceiveAsync() => Start(handle => WinHttp.LiveReceive(handle, BufferAddress, (uint)Buffer.Length, 0, 0));
+    public Task<WebStep> LiveReceiveAsync() => Start(handle => WinHttp.LiveReceive(handle, BufferAddress, (uint)Buffer.Length, out _, out _));
 
     /// <param name="data">Must not move or change until the step has ended.</param>
     public Task<WebStep> LiveSendAsync(MemoryHandle data, int length, bool binary)

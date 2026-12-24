@@ -83,7 +83,7 @@ public sealed partial class Ui
         Span<int> starts = stackalloc int[columns.Length + 1];
         for (var i = 0; i < columns.Length; i++) starts[i + 1] = starts[i] + (int)(Width * columns[i].Share / sum);
         var header = Take(Px(28));
-        Describe(id, UiRole.Table, name, header, focusable: false);
+        Describe(id, UiRole.Table, name, header with { Height = header.Height + (rows * Px(32)) }, focusable: false);
         for (var i = 0; i < columns.Length; i++)
             List.Text(new Box(header.X + starts[i] + pad, header.Y, starts[i + 1] - starts[i] - (2 * pad), header.Height), columns[i].Title, Small, UiTheme.Soft, columns[i].Align);
         List.Fill(new Box(header.X, header.Bottom - 1, header.Width, Math.Max(1, Px(1))), UiTheme.Border);

@@ -117,6 +117,10 @@ internal static unsafe partial class User32
     public static partial nint CallWindowProc(nint procedure, nint window, uint message, nuint w, nint l);
 
     [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool InvalidateRect(nint window, nint area, int erase);
+
+    [LibraryImport("user32")]
     public static partial nint SetFocus(nint window);
 
     [LibraryImport("user32")]

@@ -19,7 +19,7 @@ public sealed partial class Ui
     private readonly Dictionary<int, float> _scroll = [];
     private Region _region = new();
     private UiEvent _event;
-    private int _mouseX = -1, _mouseY = -1, _scope, _active, _focus;
+    private int _mouseX = -1, _mouseY = -1, _scope, _active, _focus, _lastBox;
     private int _popup, _popupAsked;
     private Box _popupBox;
     private Action? _popupDraw;
@@ -187,7 +187,8 @@ public sealed partial class Ui
     private void MoveFocus(int step)
     {
         if (_focusOrder.Count == 0) return;
-        var at = _focusOrder.FindIndex(entry => entry.Id == _focus);
+        // After Enter in a text box, Tab goes on from there and not from the top.
+        var at = _focusOrder.FindIndex(entry => entry.Id == (_focus != 0 ? _focus : _lastBox));
         at = at < 0 ? (step > 0 ? 0 : _focusOrder.Count - 1) : (at + step + _focusOrder.Count) % _focusOrder.Count;
         _focus = _focusOrder[at].Id;
         _focusMoved = true;
@@ -453,8 +454,9 @@ public sealed partial class Ui
         List.Text(button, _toastButton, BodyBold, Rgba.Rgb(0x0B7A69), TextAlign.Center);
         Describe(Id("toast"), UiRole.Button, _toastButton, button);
         if (!Interact(Id("toast"), button).Clicked) return;
-        _toastAction?.Invoke();
         _toast = "";
         Again = true;
+        // Last, because it may have something to say itself.
+        _toastAction?.Invoke();
     }
 }

@@ -63,7 +63,7 @@ public sealed partial class Ui
         {
             nodes.RemoveAt(nodes.Count - 1);
             _described.Remove(title.Id);
-            node = node with { Help = title.Help };
+            if (title.Help.Length > 0) node = node with { Help = title.Help };
         }
         var id = node.Id;
         // Two pieces with one number would send a screen reader round in circles.

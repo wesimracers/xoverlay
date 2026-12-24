@@ -56,22 +56,25 @@ internal sealed unsafe class TextEditor : IDisposable
 
     public string Text => _text ??= ReadText();
 
-    /// <summary>Follows the box over the page. Whatever is scrolled away is cut off, because our drawing cannot cover it.</summary>
-    public void Follow(in EditBox box)
+    /// <summary>Follows the box over the page. Whatever is scrolled away is cut off, because our drawing cannot cover it. True when the field moved, so the window has to paint what it left behind.</summary>
+    public bool Follow(in EditBox box)
     {
-        if (box.Place == _place && box.InSight == _inSight) return;
+        if (box.Place == _place && box.InSight == _inSight) return false;
         (_place, _inSight) = (box.Place, box.InSight);
         // On the same line as the letters that were drawn there, see Painter.
         var top = _place.Y + ((_place.Height + _capHeight + 1) / 2) - _fontAscent;
-        User32.SetWindowPos(Handle, 0, _place.X, top, _place.Width, _fontHeight, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
         var seen = _inSight.Offset(-_place.X, -top);
-        User32.SetWindowRgn(Handle, _inSight == _place ? 0 : Gdi32.CreateRectRgn(seen.X, seen.Y, seen.Right, seen.Bottom), 1);
+        // Cut first and move then, or it would show for a moment where it must not be seen.
+        User32.SetWindowRgn(Handle, _inSight == _place ? 0 : Gdi32.CreateRectRgn(seen.X, seen.Y, seen.Right, seen.Bottom), 0);
+        User32.SetWindowPos(Handle, 0, _place.X, top, _place.Width, _fontHeight, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOCOPYBITS);
+        return true;
     }
 
-    public void TakeKeyboard()
+    /// <param name="selectAll">For somebody who came with the keyboard. After a click the text must stay where it was seen.</param>
+    public void TakeKeyboard(bool selectAll)
     {
         User32.SetFocus(Handle);
-        SelectAll();
+        if (selectAll) SelectAll();
     }
 
     /// <summary>The click that opened the box also puts the cursor between the right letters.</summary>
@@ -114,19 +117,19 @@ internal sealed unsafe class TextEditor : IDisposable
     /// <summary>True when the message is done with.</summary>
     private bool Receive(uint message, nuint w, nint l)
     {
-        const int controlA = 1, controlF = 6, controlK = 11, controlBackspace = 127;
+        const int controlA = 1, controlF = 6, controlK = 11, controlBackspace = 127, backspace = 8;
         switch (message)
         {
             case User32.WM_KEYDOWN when MainWindow.KeyOf((int)w) is var key && LeavesBox(key):
                 _key(MainWindow.KeyEvent(key));
                 return true;
-            // The letters that belong to those keys: Windows would beep.
-            case User32.WM_CHAR when w is '\t' or '\r' or '\n' or 27 or controlF or controlK: return true;
+            case User32.WM_KEYDOWN when w == backspace && MainWindow.Pressed(MainWindow.Control) && !MainWindow.Pressed(MainWindow.Alt):
+                DeleteWord();
+                return true;
+            // The letters that belong to those keys. Windows would beep or write a box.
+            case User32.WM_CHAR when w is '\t' or '\r' or '\n' or 27 or controlF or controlK or controlBackspace: return true;
             case User32.WM_CHAR when w == controlA:
                 SelectAll();
-                return true;
-            case User32.WM_CHAR when w == controlBackspace:
-                DeleteWord();
                 return true;
             case User32.WM_PASTE:
                 Paste();

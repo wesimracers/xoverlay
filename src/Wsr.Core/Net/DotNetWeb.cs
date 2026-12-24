@@ -67,9 +67,11 @@ public sealed class DotNetWeb : IWeb, IDisposable
         }
         catch (Exception error) when (error is HttpRequestException or IOException or WebSocketException)
         {
-            throw new WebFault(error.GetBaseException() is AuthenticationException || error.InnerException is AuthenticationException || error.InnerException?.InnerException is AuthenticationException ? WebFaultKind.Certificate : lost, error.Message, inner: error);
+            throw new WebFault(IsUntrusted(error) ? WebFaultKind.Certificate : lost, error.Message, inner: error);
         }
     }
+
+    private static bool IsUntrusted(Exception? error) => error is AuthenticationException || (error is not null && IsUntrusted(error.InnerException));
 
     public void Dispose() => _client.Dispose();
 

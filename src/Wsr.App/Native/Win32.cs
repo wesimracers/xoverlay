@@ -76,7 +76,7 @@ internal static unsafe partial class User32
     public const uint WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_CAPTURECHANGED = 0x215, WM_SETCURSOR = 0x20, WM_DISPLAYCHANGE = 0x7E;
     public const uint WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_PAINT = 0xF, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12, WM_USER = 0x400;
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
-    public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400;
+    public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;
     public const uint QS_ALLINPUT = 0x04FF, MWMO_INPUTAVAILABLE = 4, PM_REMOVE = 1;
 
     [LibraryImport("user32", EntryPoint = "RegisterClassExW", SetLastError = true)]

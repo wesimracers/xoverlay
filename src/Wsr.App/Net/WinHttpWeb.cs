@@ -92,10 +92,12 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
     /// <summary>Time limits are ours alone: WinHTTP's own would cut off long thinking after 30 seconds. Redirects and cookies stay with the caller, as in <see cref="DotNetWeb"/>.</summary>
     private static unsafe bool Prepare(nint request, bool live, bool thisPc)
     {
-        uint noCookiesNoRedirects = 1 | 2, forever = uint.MaxValue, gzipAndDeflate = 1 | 2, http2 = 1;
+        uint noCookiesNoRedirects = 1 | 2, forever = uint.MaxValue, nothing = 0, gzipAndDeflate = 1 | 2, http2 = 1;
         WinHttp.SetTimeouts(request, 0, 0, 0, 0);
         WinHttp.SetOption(request, WinHttp.ReceiveResponseTimeout, &forever, sizeof(uint));
         WinHttp.SetOption(request, WinHttp.DisableFeature, &noCookiesNoRedirects, sizeof(uint));
+        // Hanging up must really hang up. Otherwise the rest of a stopped answer is still fetched, and an AI goes on writing it for our money.
+        WinHttp.SetOption(request, WinHttp.MaxDrain, &nothing, sizeof(uint));
         if (thisPc)
         {
             // Not every proxy setting leaves out this PC, where the game and OBS answer.

@@ -10,7 +10,7 @@ internal static unsafe partial class WinHttp
 {
     public const uint AutomaticProxy = 4, Asynchronous = 0x10000000, Secure = 0x00800000, LeaveAddressAlone = 0x40, AddHeader = 0x20000000;
     // Options
-    public const uint ReceiveResponseTimeout = 7, Proxy = 38, Context = 45, DisableFeature = 63, UpgradeToLive = 114, Decompression = 118, EnableProtocol = 133, Ipv6FastFallback = 140, ExpireConnection = 143;
+    public const uint ReceiveResponseTimeout = 7, Proxy = 38, Context = 45, DisableFeature = 63, MaxDrain = 92, UpgradeToLive = 114, Decompression = 118, EnableProtocol = 133, Ipv6FastFallback = 140, ExpireConnection = 143;
     // What a header query asks for
     public const uint StatusCode = 19 | 0x20000000, AllHeaders = 22;
     // Reports to the callback
@@ -71,8 +71,9 @@ internal static unsafe partial class WinHttp
     [LibraryImport("winhttp", EntryPoint = "WinHttpWebSocketSend")]
     public static partial uint LiveSend(nint socket, int kind, nint data, uint length);
 
+    /// <summary>The last two are only for other programs that wait here; ours hears about them in the callback.</summary>
     [LibraryImport("winhttp", EntryPoint = "WinHttpWebSocketReceive")]
-    public static partial uint LiveReceive(nint socket, nint buffer, uint size, nint read, nint kind);
+    public static partial uint LiveReceive(nint socket, nint buffer, uint size, out uint read, out int kind);
 
     [LibraryImport("winhttp", EntryPoint = "WinHttpWebSocketClose")]
     public static partial uint LiveClose(nint socket, ushort code, nint reason, uint length);

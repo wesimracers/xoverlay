@@ -118,7 +118,7 @@ public sealed partial class Ui
         var touch = Interact(id, box);
         DrawInput(box, touch);
         ShowsSecret |= secret;
-        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
+        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.TextBox, name, box) { Help = placeholder, Value = secret ? "" : _editId == id ? _edit : value, Secret = secret, Focusable = true });
         if (Asked(id, UiActionKind.Set) && _asked.Text.Length <= most)
         {
             _edit = value = _asked.Text;
@@ -152,6 +152,7 @@ public sealed partial class Ui
         if (done)
         {
             if (_event.Key == UiKey.Escape) _edit = _editBefore;
+            _lastBox = id;
             _editId = 0;
             _focus = 0;
             Again = true;

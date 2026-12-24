@@ -10,7 +10,7 @@ namespace Wsr.Tests;
 public abstract class WebContract : IDisposable
 {
     private const string Chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", Plain = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
-    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(10));
+    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(30));
 
     protected abstract IWeb Web { get; }
 

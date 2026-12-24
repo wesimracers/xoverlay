@@ -73,6 +73,7 @@ internal static unsafe class ScreenReader
     {
         if (_now is null) return;
         _now = null;
+        Wishes.Clear();
         Automation.UiaReturnRawElementProvider(window, 0, 0, null);
     }
 
@@ -182,22 +183,21 @@ internal static unsafe class ScreenReader
 
     private static nint** MakeTables()
     {
-        nint answer = (nint)(delegate* unmanaged<Face*, void*, int>)&NotFor, press = (nint)(delegate* unmanaged<Face*, int>)&Press, readOnly = (nint)(delegate* unmanaged<Face*, int*, int>)&IsReadOnly,
-            step = (nint)(delegate* unmanaged<Face*, double*, int>)&Step;
+        nint press = (nint)(delegate* unmanaged<Face*, int>)&Press, isOn = (nint)(delegate* unmanaged<Face*, int*, int>)&IsOn, step = (nint)(delegate* unmanaged<Face*, double*, int>)&Step;
         // The order within a line is the order in Windows' own definition.
         nint[][] methods =
         [
             [(nint)(delegate* unmanaged<Face*, int*, int>)&Options, (nint)(delegate* unmanaged<Face*, int, void**, int>)&Pattern, (nint)(delegate* unmanaged<Face*, int, Variant*, int>)&Property, (nint)(delegate* unmanaged<Face*, void**, int>)&Host],
-            [(nint)(delegate* unmanaged<Face*, int, void**, int>)&Navigate, (nint)(delegate* unmanaged<Face*, nint*, int>)&RuntimeId, (nint)(delegate* unmanaged<Face*, ScreenBox*, int>)&Bounds, answer,
+            [(nint)(delegate* unmanaged<Face*, int, void**, int>)&Navigate, (nint)(delegate* unmanaged<Face*, nint*, int>)&RuntimeId, (nint)(delegate* unmanaged<Face*, ScreenBox*, int>)&Bounds, (nint)(delegate* unmanaged<Face*, nint*, int>)&InnerWindows,
                 (nint)(delegate* unmanaged<Face*, int>)&TakeFocus, (nint)(delegate* unmanaged<Face*, void**, int>)&FragmentRoot],
             [(nint)(delegate* unmanaged<Face*, double, double, void**, int>)&FromPoint, (nint)(delegate* unmanaged<Face*, void**, int>)&Focused],
             [(nint)(delegate* unmanaged<Face*, nint, void**, int>)&ForWindow],
             [press],
-            [press, (nint)(delegate* unmanaged<Face*, int*, int>)&IsOn],
-            [(nint)(delegate* unmanaged<Face*, char*, int>)&SetText, (nint)(delegate* unmanaged<Face*, nint*, int>)&Text, readOnly],
-            [(nint)(delegate* unmanaged<Face*, double, int>)&SetNumber, (nint)(delegate* unmanaged<Face*, double*, int>)&Number, readOnly, (nint)(delegate* unmanaged<Face*, double*, int>)&Max, (nint)(delegate* unmanaged<Face*, double*, int>)&Min, step, step],
-            [press, press, (nint)(delegate* unmanaged<Face*, int>)&Never, (nint)(delegate* unmanaged<Face*, int*, int>)&IsOn, (nint)(delegate* unmanaged<Face*, void**, int>)&Container],
-            [(nint)(delegate* unmanaged<Face*, int>)&Open, (nint)(delegate* unmanaged<Face*, int>)&Shut, (nint)(delegate* unmanaged<Face*, int*, int>)&IsOn],
+            [press, isOn],
+            [(nint)(delegate* unmanaged<Face*, char*, int>)&SetText, (nint)(delegate* unmanaged<Face*, nint*, int>)&Text, (nint)(delegate* unmanaged<Face*, int*, int>)&IsTextFixed],
+            [(nint)(delegate* unmanaged<Face*, double, int>)&SetNumber, (nint)(delegate* unmanaged<Face*, double*, int>)&Number, (nint)(delegate* unmanaged<Face*, int*, int>)&IsNumberFixed, (nint)(delegate* unmanaged<Face*, double*, int>)&Max, (nint)(delegate* unmanaged<Face*, double*, int>)&Min, step, step],
+            [press, press, (nint)(delegate* unmanaged<Face*, int>)&Unselect, isOn, (nint)(delegate* unmanaged<Face*, void**, int>)&Container],
+            [(nint)(delegate* unmanaged<Face*, int>)&Open, (nint)(delegate* unmanaged<Face*, int>)&Shut, isOn],
         ];
         var tables = (nint**)NativeMemory.Alloc(FaceCount, (nuint)sizeof(nint*));
         for (var i = 0; i < FaceCount; i++)
@@ -332,6 +332,13 @@ internal static unsafe class ScreenReader
     });
 
     [UnmanagedCallersOnly]
+    private static int InnerWindows(Face* self, nint* array)
+    {
+        *array = 0;
+        return Fine;
+    }
+
+    [UnmanagedCallersOnly]
     private static int TakeFocus(Face* self) => Do(self, UiActionKind.Focus);
 
     [UnmanagedCallersOnly]
@@ -367,15 +374,9 @@ internal static unsafe class ScreenReader
 
     private static bool IsOpen(Face* self) => _now is { } now && Find(now, self->Owner->Id) is { On: true };
 
+    /// <summary>Something is always chosen.</summary>
     [UnmanagedCallersOnly]
-    private static int Never(Face* self) => NotPossible;
-
-    [UnmanagedCallersOnly]
-    private static int NotFor(Face* self, void* answer)
-    {
-        *(nint*)answer = 0;
-        return Fine;
-    }
+    private static int Unselect(Face* self) => NotPossible;
 
     [UnmanagedCallersOnly]
     private static int IsOn(Face* self, int* on) => Read(self, on, static (_, node) => node.On ? 1 : 0);
@@ -384,7 +385,10 @@ internal static unsafe class ScreenReader
     private static int Container(Face* self, void** face) => Read(self, (nint*)face, static (_, node) => (nint)FaceOf(node.Parent, SimpleFace));
 
     [UnmanagedCallersOnly]
-    private static int IsReadOnly(Face* self, int* readOnly) => Read(self, readOnly, static (_, node) => node.Role is UiRole.TextBox or UiRole.Slider ? 0 : 1);
+    private static int IsTextFixed(Face* self, int* isFixed) => Read(self, isFixed, static (_, node) => node.Role == UiRole.TextBox ? 0 : 1);
+
+    [UnmanagedCallersOnly]
+    private static int IsNumberFixed(Face* self, int* isFixed) => Read(self, isFixed, static (_, node) => node.Role == UiRole.Slider ? 0 : 1);
 
     [UnmanagedCallersOnly]
     private static int SetText(Face* self, char* text) => _now is { } now && Find(now, self->Owner->Id)?.Role == UiRole.TextBox ? Do(self, UiActionKind.Set, text: new string(text)) : NotPossible;
