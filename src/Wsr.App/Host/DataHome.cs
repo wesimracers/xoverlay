@@ -24,6 +24,9 @@ internal sealed class DataHome : IDataHome
     private readonly AppHost _app;
     private readonly SharedLogins _logins;
 
+    /// <summary>The keys of the AI services never change by themselves, so several can use the same ones.</summary>
+    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai"]);
+
     /// <param name="logins">Keys that may go along.</param>
     public DataHome(AppHost app, SharedLogins logins)
     {
@@ -78,7 +81,7 @@ internal sealed class DataHome : IDataHome
     {
         _logins.Leave();
         Wish(shares: false);
-        if (_app.Folders.Data == Shared) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
+        if (DataPlace.Load(_app.Folders.Own).IsIn) return "From the next start of wesimracers on you are on your own again. You keep everything as it is now.";
         // He has changed his mind before he ever used it.
         Folders.Leave(Shared, Me);
         return "";

@@ -43,7 +43,7 @@ Everything else is in the [guide](docs/GUIDE.md).
 
 ## What it never does
 
-It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else.
+It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
 
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. Nobody has an official answer, so the choice is yours. Everything else in the app works without him.
 
