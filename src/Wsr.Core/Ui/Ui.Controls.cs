@@ -9,11 +9,14 @@ public sealed partial class Ui
 {
     private const int RowControl = 300;
 
-    /// <summary>What people type for something that has another name here, and how Americans spell it.</summary>
-    private static readonly (string Typed, string Ours)[] SameWords =
+    /// <summary>For the search: how Americans write it.</summary>
+    private static readonly (string Theirs, string Ours)[] Spellings = [("color", "colour"), ("tire", "tyre"), ("licens", "licenc"), ("liter", "litre")];
+
+    /// <summary>For the search: beginnings of words that people know from other programs.</summary>
+    private static readonly (string Theirs, string Ours)[] OtherNames =
     [
-        ("color", "colour"), ("tire", "tyre"), ("license", "licence"), ("liter", "litre"), ("transparent", "seethrough"), ("opacity", "seethrough"), ("bigger", "size"), ("larger", "size"), ("smaller", "size"),
-        ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"), ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"),
+        ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
+        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
     ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
@@ -24,11 +27,15 @@ public sealed partial class Ui
         var text = $"{title} {help} {_cardTitle} {also}".Replace("-", "", StringComparison.Ordinal);
         foreach (var word in Filter.Replace("-", "", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            var found = text.Contains(word, StringComparison.OrdinalIgnoreCase);
-            foreach (var (typed, ours) in SameWords) found |= word.Contains(typed, StringComparison.OrdinalIgnoreCase) && text.Contains(word.Replace(typed, ours, StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase);
+            var found = Says(word);
+            foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
+            // Already while it is being typed.
+            foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
             if (!found) return false;
         }
         return true;
+
+        bool Says(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
     }
 
     private string Titles<T>(IReadOnlyList<(T Value, string Title)> choices) => Filter.Length == 0 ? "" : string.Join(' ', choices.Select(choice => choice.Title));

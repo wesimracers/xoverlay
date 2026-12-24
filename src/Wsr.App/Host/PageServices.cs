@@ -72,14 +72,14 @@ internal sealed unsafe partial class Desktop : IDesktop
     private static partial int EnumFontFamiliesEx(nint dc, LogFont* wanted, delegate* unmanaged<LogFont*, nint, uint, nint, int> visit, nint parameter, uint flags);
 }
 
-/// <summary>Finds the files of Overlay Manager and InputForge. Both can also run from any folder with their settings beside them.</summary>
+/// <summary>Finds the files of Overlay Manager and InputForge. Settings beside the program count first, as in the old apps themselves.</summary>
 internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<string>)> readInputForge, Action<IReadOnlyList<DriverMark>> keep) : IOldApps
 {
     public IReadOnlyList<string> Folders =>
     [
+        .. RunsFrom("OverlayApp"), .. RunsFrom("InputForge"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OverlayApp", "Settings"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InputForge"),
-        .. RunsFrom("OverlayApp"), .. RunsFrom("InputForge"),
     ];
 
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => readInputForge(file);

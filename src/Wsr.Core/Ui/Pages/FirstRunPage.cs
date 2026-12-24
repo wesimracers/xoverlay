@@ -9,7 +9,7 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What the first start needs from the rest of the app to bring old settings along.</summary>
 public interface IOldApps
 {
-    /// <summary>Folders in which Overlay Manager and InputForge keep their files, and those from which they run now.</summary>
+    /// <summary>Folders in which Overlay Manager and InputForge may keep their files, the likeliest first.</summary>
     IReadOnlyList<string> Folders { get; }
 
     /// <summary>InputForge's config.json as our button settings, with plain sentences about what is different from now on. Null = it could not be read.</summary>
@@ -36,7 +36,7 @@ public sealed class FirstRunPage : Page
     private readonly KeyBox _keyBox = new();
     private List<Step> _steps = [];
     private OldFiles? _overlayManager;
-    private byte[]? _inputForge;
+    private (byte[] File, DateTime Changed)? _inputForge;
     private ImportReport? _report;
     private int _at;
     private bool _share, _talks;
@@ -81,17 +81,25 @@ public sealed class FirstRunPage : Page
         _steps.Add(Step.Engineer);
     }
 
-    private void Look(string folder)
+    /// <summary>Returns false when nothing is there.</summary>
+    /// <param name="instead">The driver has shown this folder: it counts more than what was found before.</param>
+    private bool Look(string folder, bool instead = false)
     {
-        _overlayManager ??= OldFiles.Read(folder);
-        var file = Path.Combine(folder, "config.json");
+        var (manager, forge) = (OldFiles.Read(folder), ReadInputForge(folder));
+        (_overlayManager, _inputForge) = instead ? (manager ?? _overlayManager, forge ?? _inputForge) : (_overlayManager ?? manager, _inputForge ?? forge);
+        return manager is not null || forge is not null;
+    }
+
+    private static (byte[] File, DateTime Changed)? ReadInputForge(string folder)
+    {
         try
         {
-            if (_inputForge is null && File.Exists(file)) _inputForge = File.ReadAllBytes(file);
+            var file = Path.Combine(folder, "config.json");
+            return File.Exists(file) ? (File.ReadAllBytes(file), File.GetLastWriteTime(file)) : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // Then there is nothing to bring along.
+            return null;
         }
     }
 
@@ -162,9 +170,8 @@ public sealed class FirstRunPage : Page
     private void Choose(Ui ui)
     {
         if (ui.Host.PickFolder("The folder with overlay.json or config.json") is not { } folder) return;
-        Look(folder);
-        if (_overlayManager is null && _inputForge is null) ui.Toast("There is no overlay.json and no config.json in this folder.");
-        else _steps.Insert(_at, Step.Import);
+        if (!Look(folder, instead: true)) ui.Toast("There is no overlay.json and no config.json in this folder.");
+        else if (!_steps.Contains(Step.Import)) _steps.Insert(_at, Step.Import);
     }
 
     /// <summary>Sharing is done when the driver goes on, not while he still thinks about it. All other answers count at once.</summary>
@@ -207,8 +214,11 @@ public sealed class FirstRunPage : Page
         if (_report is not { } report)
         {
             ui.PageTitle("Bring your old setup along", "Found on this PC. The old files are only read, never changed. What is set here now will be replaced.");
-            if (_overlayManager is not null) Found(ui, "Overlay Manager", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
-            if (_inputForge is not null) Found(ui, "InputForge", "Your button mappings, profiles and layers.", Shapes.Keys);
+            if (_overlayManager is { } manager) Found(ui, $"Overlay Manager, last changed on {manager.Changed:d MMMM yyyy}", "Your overlays, columns, fuel rules, marked drivers and allowed programs.", Shapes.Eye);
+            if (_inputForge is { } forge) Found(ui, $"InputForge, last changed on {forge.Changed:d MMMM yyyy}", "Your button mappings, profiles and layers.", Shapes.Keys);
+            var link = ui.Take(ui.Px(36));
+            ui.LinkAt(link.X, link.Y, link.Height, "Mine are in another folder", out var clicked);
+            if (clicked) Choose(ui);
             return;
         }
         ui.PageTitle(report.Taken.Count > 0 ? "Your old setup is here" : "Nothing could be brought along", "The old apps stay as they were. Close them before you race, or everything happens twice.");
@@ -249,7 +259,7 @@ public sealed class FirstRunPage : Page
         if (report.Marks.Count > 0) old.Keep(report.Marks);
         if (_inputForge is not null)
         {
-            var (buttons, notes) = old.ReadInputForge(_inputForge);
+            var (buttons, notes) = old.ReadInputForge(_inputForge.Value.File);
             if (buttons is null) left.Add("The settings of InputForge could not be read.");
             else
             {

@@ -311,7 +311,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
         _parts.Loop.Dispose();
         _parts.Dispose();
-        _store.Flush();
+        _store.Flush(last: true);
         _tray.Dispose();
         User32.DestroyWindow(_window);
         _instance = null;

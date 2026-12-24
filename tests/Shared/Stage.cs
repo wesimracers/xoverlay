@@ -60,6 +60,8 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public IReadOnlyList<Interruption> Interruptions { get; set; } = [];
 
     public Dictionary<string, string> Secrets { get; } = [];
+    /// <summary>What happens when a key is stored now.</summary>
+    public Exception? DiskFault { get; set; }
     public bool Has(string name) => Secrets.ContainsKey(name);
     public string? Read(string name) => Secrets.GetValueOrDefault(name);
 
@@ -67,6 +69,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     {
         if (value is null) Secrets.Remove(name);
         else Secrets[name] = value;
+        if (DiskFault is { } fault) throw fault;
     }
 }
 

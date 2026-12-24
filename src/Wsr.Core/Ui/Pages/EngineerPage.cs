@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
@@ -134,7 +135,7 @@ public sealed class EngineerPage : Page
             {
                 if (ui.IconAt(Box.FromEdges(place.Right - ui.Px(32), place.Y, place.Right, place.Bottom), $"Remove the key of {service.Name}", Shapes.Trash)) _removing = service.Id;
             }
-            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger) && !ui.Doubled) secrets.Write(service.Id, null);
+            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger) && !ui.Doubled) KeyBox.Store(ui, secrets, service, null);
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
         if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Its voice needs a key.", 220, out var end))
@@ -327,8 +328,22 @@ internal sealed class KeyBox
 
     private static void Keep(Ui ui, IAppModel app, AiService service, string key)
     {
-        app.Service<ISecretStore>().Write(service.Id, key);
+        Store(ui, app.Service<ISecretStore>(), service, key);
         app.Service<IEngineerDesk>().TryKey(service.Id);
-        ui.Toast($"Key of {service.Name} saved.");
+    }
+
+    /// <param name="key">Null forgets it.</param>
+    public static void Store(Ui ui, ISecretStore secrets, AiService service, string? key)
+    {
+        try
+        {
+            secrets.Write(service.Id, key);
+            ui.Toast($"Key of {service.Name} {(key is null ? "removed" : "saved")}.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            Log.Error("saving a key", error);
+            ui.Toast("Windows could not save this. It counts until you close the app. Is the drive full?");
+        }
     }
 }

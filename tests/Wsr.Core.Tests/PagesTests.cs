@@ -94,6 +94,30 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void Settings_that_cannot_be_saved_are_told_and_saved_as_soon_as_it_works()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-store").FullName;
+        try
+        {
+            var data = Path.Combine(folder, "data");
+            File.WriteAllText(data, "A file where the folder should be.");
+            var store = new SettingsStore(data);
+            store.Master.Race.FuelLaps = 7;
+            store.Commit();
+            store.Flush();
+            Assert.StartsWith("Windows does not let this app save your settings", store.Problem, StringComparison.Ordinal);
+            File.Delete(data);
+            store.Flush(last: true);
+            Assert.Equal("", store.Problem);
+            Assert.Equal(7, new SettingsStore(data).Master.Race.FuelLaps);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Escape_in_the_search_box_brings_the_page_back()
     {
         var stage = Open("Home").Click("Find a setting").Type("calm");
@@ -151,7 +175,8 @@ public sealed class PagesTests
     [InlineData("color")]
     [InlineData("tire")]
     [InlineData("colorblind")]
-    [InlineData("transparent")]
+    [InlineData("trans")]
+    [InlineData("transparency")]
     [InlineData("bigger")]
     [InlineData("fps")]
     [InlineData("mph")]
@@ -171,6 +196,9 @@ public sealed class PagesTests
         Assert.True(stage.Shows("Look > Calm"));
         stage.Click("Keep still while I am busy");
         Assert.False(app.Settings.Look.CalmWhenBusy);
+        app.Overlays = [new AllKinds()];
+        stage.Key(UiKey.F, ctrl: true).Key(UiKey.A, ctrl: true).Type("order").Click("Yellow flag");
+        Assert.Equal("closing,-yellow", app.Settings.Overlays["kinds"].Options["order"]);
         stage.Key(UiKey.F, ctrl: true).Key(UiKey.A, ctrl: true).Type("no such thing");
         Assert.True(stage.Shows("Nothing found."));
     }
@@ -547,6 +575,15 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void A_full_drive_is_told_and_the_key_works_until_the_app_ends()
+    {
+        var app = New(app => app.DiskFault = new IOException("There is not enough space on the disk."));
+        var stage = new Stage(app, Pages()).Click("Next").Click("Paste a key here.").Type(ClaudeKey).Key(UiKey.Enter);
+        Assert.True(stage.Shows("Windows could not save this.") && stage.Shows("Key of Claude"));
+        Assert.Equal(["anthropic"], app.Tried);
+    }
+
+    [Fact]
     public void Another_voice_does_not_get_the_model_and_the_name_of_the_last_one()
     {
         var app = App(app => (app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.Voice.Model, app.Settings.Engineer.VoiceName) = ("openai", "gpt-live-1.1", "bossa"));
@@ -727,6 +764,11 @@ public sealed class PagesTests
             File.WriteAllText(Path.Combine(folder, "overlay.json"), "{}");
             Assert.True(stage.Click("I used Overlay Manager or InputForge").Shows("Bring your old setup along"));
             Assert.True(stage.Click("Bring them along").Shows("Nothing could be brought along"));
+            // The found one was an old one. His real settings lie beside the program.
+            stage.Folder = Directory.CreateDirectory(Path.Combine(folder, "program")).FullName;
+            File.WriteAllText(Path.Combine(stage.Folder, "overlay.json"), """{"fuel_settings":{"reserve_liters":2}}""");
+            stage.Click("Undo").Click("Mine are in another folder").Click("Bring them along");
+            Assert.Equal(2, stage.App.Settings.Race.FuelReserve);
         }
         finally
         {

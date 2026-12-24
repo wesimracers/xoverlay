@@ -9,12 +9,13 @@ namespace Wsr.Core.Settings;
 
 /// <summary>The files of Overlay Manager 1.2 as text. Missing ones are empty.</summary>
 /// <param name="Review">race_review_state.json: only used to give marked drivers their names.</param>
-public sealed record OldFiles(string Overlay, string Blacklist = "", string Review = "")
+/// <param name="Changed">When the settings were last written.</param>
+public sealed record OldFiles(string Overlay, string Blacklist = "", string Review = "", DateTime Changed = default)
 {
     /// <summary>Null when this folder has none or does not let us read. Nothing is ever written there.</summary>
     public static OldFiles? Read(string folder)
     {
-        return Text("overlay.json") is { } overlay ? new OldFiles(overlay, Text("blacklist.json") ?? "", Text("race_review_state.json") ?? "") : null;
+        return Text("overlay.json") is { } overlay ? new OldFiles(overlay, Text("blacklist.json") ?? "", Text("race_review_state.json") ?? "", File.GetLastWriteTime(Path.Combine(folder, "overlay.json"))) : null;
 
         string? Text(string name)
         {
@@ -229,7 +230,7 @@ public static class OldImport
             columns.Add(new ColumnSettings
             {
                 // The seconds on the road were broken there, so many drivers had switched them off. They are the point of this overlay.
-                Id = now.Id, On = on || now.Id == "interval", Header = label == usual.Label?.ToUpperInvariant() || label == id.ToUpperInvariant() || label.Length > 12 ? "" : label,
+                Id = now.Id, On = on || now.Id == "interval", Header = label.Equals(usual.Label, StringComparison.OrdinalIgnoreCase) || label.Equals(id, StringComparison.OrdinalIgnoreCase) || label.Length > 12 ? "" : label,
                 // A narrower one fitted the old font, here it would cut off numbers. The car number was widened by the old app itself.
                 Digits = usual.Width > 0 && id != "num" && width > usual.Width + 2 ? Math.Min(MathF.Round((float)(now.Digits * width / usual.Width), 1), 60) : 0,
             });
