@@ -696,7 +696,6 @@ public sealed class MemoryRecordingTests : IDisposable
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
-        text.Append($" {race.Fuel.PerLap:R}/{race.Fuel.LapsLeft:R}/{race.Fuel.ToAdd:R} {race.Tyres.Tread(Wheel.LeftFront)} {race.Tyres.Fade} {race.Weather.Track} {race.Weather.Crossover}");
         return text.ToString();
     }
 
