@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~ScoutPriceTests" 2>&1 | grep -vE "^\s+at (Xunit|System|Microsoft)|^$|^ *Stack Trace" | grep -vE "^  Passed " | cut -c1-1500 | head -220
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -20; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~DayOne" 2>&1 | grep -v "^.xUnit" | cut -c1-900 | tail -60

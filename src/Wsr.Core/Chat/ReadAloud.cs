@@ -5,7 +5,7 @@ internal static class ReadAloud
 {
     /// <summary>Moderators and AutoMod get the first time to delete a message before it is spoken. After the second nobody cares any more.</summary>
     private const double Patience = 4, TooOld = 90;
-    private const double WordsPerSecond = 2.5, ShareOfQuiet = 0.8, Burst = 10;
+    private const double WordsPerSecond = 2.5, ShareOfStraight = 0.7, Burst = 10;
 
     /// <param name="Next">Can be read now.</param>
     /// <param name="Needs">Seconds of quiet with which one of the others could be read; infinity = only when he does not drive; NaN = none waits.</param>
@@ -25,7 +25,7 @@ internal static class ReadAloud
                 again = Math.Min(again, message.At + Patience);
                 continue;
             }
-            var wants = Rank(message) <= 2 ? Seconds(message.Spoken) / ShareOfQuiet : double.PositiveInfinity;
+            var wants = Rank(message) <= 2 ? Seconds(message.Spoken) / ShareOfStraight : double.PositiveInfinity;
             if (room < wants) needs = double.IsNaN(needs) ? wants : Math.Min(needs, wants);
             else if ((next is null || Rank(message) < Rank(next)) && !IsNoise(messages, message)) next = message;
         }

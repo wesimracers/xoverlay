@@ -22,8 +22,14 @@ public sealed class RaceFinish : RaceModule
     private const double ShortStop = 0.43, StopNoise = 12;
     /// <summary>How much the pace of the rest of the race can differ from now on a wet track.</summary>
     private const float WetDoubt = 0.03f;
+    /// <summary>Chance per lap of damage that takes minutes to repair. With it every number said before is wrong.</summary>
+    private const double Repairs = 0.006;
     /// <summary>Seconds after which a player whose car is gone does not race any more as far as we know. When he comes back everything is known again.</summary>
     private const double LongAway = 180;
+    /// <summary>So many seconds after the line the game may not have said yet that the race of a car is over.</summary>
+    private const double JustOver = 2;
+    /// <summary>A hair before the line a place is 1 as a float. For the pace curves 1 is the same as 0, and a lap that is not counted is not over.</summary>
+    internal const float JustBefore = 0.9999999f;
     private readonly (double Distance, double At)[] _seen = new (double, double)[Frame.MaxCars];
     private readonly double[] _chances = new double[Counts];
     /// <summary>The chance of a smaller number than the first one looked at.</summary>
@@ -35,11 +41,11 @@ public sealed class RaceFinish : RaceModule
 
     /// <summary>Laps the player will most likely have done at the finish, -1 when unknown. It stays until another number is clearly more likely.</summary>
     public int LapsTotal { get; private set; }
-    /// <summary>The next most likely number, equal to <see cref="LapsTotal"/> when there is no real doubt.</summary>
+    /// <summary>The next most likely number, equal to <see cref="LapsTotal"/> when only an accident could change it.</summary>
     public int LapsTotalOther { get; private set; }
     /// <summary>The largest number that is still reached with a chance of more than 3%. Fuel and energy are planned for this one: the extra lap costs a second, running dry costs the race.</summary>
     public int LapsTotalSafe { get; private set; }
-    /// <summary>Chance that <see cref="LapsTotal"/> is right as long as nobody has an accident, 0..1.</summary>
+    /// <summary>Chance that <see cref="LapsTotal"/> is right, 0..1. Far from the end it is never near 1: a repair can still come.</summary>
     public float Certainty { get; private set; }
     /// <summary>Laps still to drive including the rest of this one, as a decimal number. NaN when unknown.</summary>
     public float LapsToGo { get; private set; }
@@ -117,6 +123,7 @@ public sealed class RaceFinish : RaceModule
 
     private double ShareOfLap(int car, float place)
     {
+        place = Math.Min(place, JustBefore);
         var (gone, half, rest) = (Race.Curves.Seconds(car, 0, place).Value, Race.Curves.Seconds(car, 0, 0.5f).Value, Race.Curves.Seconds(car, 0.5f, 0).Value);
         var share = gone / (half + rest);
         return share is >= 0 and < 1 ? share : place;
@@ -150,6 +157,9 @@ public sealed class RaceFinish : RaceModule
             return;
         }
         var first = PlanOf(Leader);
+        // Over the line with the clock at zero or all laps done: LMU and rFactor 2 say one timing table later that he has finished.
+        // Until then nothing changes, or he would seem to need another lap.
+        if ((left == 0 || first.Distance >= limit) && first.Distance % 1 * first.Pace < JustOver) return;
         LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out var end) - first.Distance);
         if (!there || PlanOf(me) is not { Pace: > 0 } mine) return;
         var done = (int)Math.Floor(mine.Distance);
@@ -159,6 +169,7 @@ public sealed class RaceFinish : RaceModule
         var from = Math.Max(least, (int)Math.Floor(likely) - (Counts / 2));
         Weigh(first, mine, Leader == me, left, limit, from, least);
         Choose(from);
+        Certainty *= (float)Math.Exp(-Repairs * (LapsTotal - mine.Distance));
         LastLap = LapsTotal == done + 1 && done >= 0 && Certainty >= SureOfLastLap;
         CountDown(me, mine);
     }
@@ -306,7 +317,8 @@ public sealed class RaceFinish : RaceModule
 
     /// <summary>
     /// Order of trust: the car's own laps, even a single one, its class today, its class here in an earlier session, the game's
-    /// reference lap, its last lap. Doubt is how many seconds per lap it may be wrong.
+    /// reference lap. NaN when there is none of them: the first lap of a race contains the start and says nothing.
+    /// Doubt is how many seconds per lap it may be wrong.
     /// </summary>
     private double PaceOf(int car, int classId, out double doubt)
     {
@@ -323,7 +335,6 @@ public sealed class RaceFinish : RaceModule
         {
             // Nobody drives the reference lap in traffic and with a full tank; on a wet track iRacing makes it slower by less than cars really lose.
             known = Info.Driver(car)?.ReferenceLap * (wet ? 1.08f : 1.04f) ?? float.NaN;
-            if (!(known > 0)) known = Race.Laps[car].Last;
             doubt = known * 0.025;
         }
         // Nobody knows how long a track stays wet.
