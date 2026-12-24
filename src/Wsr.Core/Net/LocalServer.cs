@@ -10,7 +10,7 @@ namespace Wsr.Core.Net;
 /// <param name="From">Who asks. Loopback = this PC.</param>
 public sealed record LocalRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query, IReadOnlyDictionary<string, string> Headers, IPAddress From);
 
-/// <summary>What the server sends back: a whole body, or a stream that <see cref="Live"/> writes until the reader leaves.</summary>
+/// <summary>What the server sends back: a whole body, or a stream that <see cref="Live"/> writes until the reader leaves. Status 101 hands the connection over to <see cref="Live"/> as a WebSocket.</summary>
 public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<byte> Body)
 {
     public IReadOnlyList<WebHeader> Headers { get; init; } = [];
@@ -98,7 +98,8 @@ public sealed class LocalServer : IDisposable
     private static byte[] Head(LocalAnswer answer)
     {
         var head = new StringBuilder(256);
-        head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {answer.Status} {(answer.Status < 400 ? "OK" : "Error")}\r\nContent-Type: {answer.ContentType}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n");
+        if (answer.Status == 101) head.Append("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\n");
+        else head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {answer.Status} {(answer.Status < 400 ? "OK" : "Error")}\r\nContent-Type: {answer.ContentType}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n");
         if (answer.Live is null) head.Append(CultureInfo.InvariantCulture, $"Content-Length: {answer.Body.Length}\r\n");
         foreach (var header in answer.Headers) head.Append(CultureInfo.InvariantCulture, $"{header.Name}: {header.Value}\r\n");
         return Encoding.ASCII.GetBytes(head.Append("\r\n").ToString());

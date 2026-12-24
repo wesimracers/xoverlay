@@ -8,6 +8,8 @@ return args switch
     ["gaps", var recording] => GapReport.Run(recording),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
+    ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
+    ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     _ => Usage(),
 };
 
@@ -20,5 +22,7 @@ static int Usage()
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
+    Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
+    Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     return 2;
 }

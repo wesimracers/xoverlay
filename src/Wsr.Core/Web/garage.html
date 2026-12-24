@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Garage cover</title>
+<style>
+@font-face { font-family: wsr; font-weight: 600; src: url(data:font/ttf;base64,{semibold}); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#cover {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 4vw;
+  display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere;
+  background: #0E1116; color: #F2F4F7; font: 600 7vw/1.2 wsr, "Segoe UI", sans-serif;
+}
+.open #cover { display: none; }
+</style>
+</head>
+<body>
+<div id="cover"></div>
+<script>
+'use strict';
+// Covered is the normal state. The page is open only while the app says, every second, that there is nothing to hide.
+// So a crash, a frozen app or an app that has not been started yet never shows a setup to anybody.
+const version = '{version}', patience = 3000;
+const cover = document.getElementById('cover');
+let socket, again, guard, heard = -patience, look = {};
+
+function show(open) {
+  cover.textContent = look.text === undefined ? 'IN THE GARAGE' : look.text;
+  cover.style.background = look.ground || '';
+  cover.style.color = look.ink || '';
+  document.body.className = open || look.off ? 'open' : '';
+}
+
+function connect() {
+  clearTimeout(again);
+  socket = new WebSocket('ws://' + location.host + '/garage-cover/live');
+  socket.onmessage = event => {
+    look = JSON.parse(event.data);
+    heard = performance.now();
+    clearTimeout(guard);
+    guard = setTimeout(() => show(false), patience);
+    show(!look.cover);
+    localStorage.look = event.data;
+    if (look.page && look.page !== version && sessionStorage.page !== look.page) {
+      sessionStorage.page = look.page;
+      location.reload();
+    }
+  };
+  socket.onclose = () => {
+    again = setTimeout(connect, 1000);
+    if (document.hidden) show(false);
+  };
+}
+
+// Timers of a hidden page run late. When the scene comes back, everything must be right at once.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (performance.now() - heard > patience) show(false);
+  if (socket.readyState > 1) connect();
+});
+
+try { look = JSON.parse(localStorage.look || '{}'); } catch (error) { }
+show(false);
+connect();
+// OBS opens its pages once, often before the app has started. From the second time on it then takes the copy kept here.
+if (navigator.serviceWorker && window.caches) {
+  navigator.serviceWorker.register('/worker.js');
+  caches.open('pages').then(pages => pages.add(location.href));
+}
+</script>
+</body>
+</html>
