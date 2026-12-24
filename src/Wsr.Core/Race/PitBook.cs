@@ -181,7 +181,8 @@ public sealed class PitBook : RaceModule
         else if (!(gap <= LongAway) && !(watch.Open && lane)) LoseTrack(pits, ref watch, sample);
 
         var stood = watch.SeenAt - watch.StillFrom;
-        if (!(Apart(sample.LapFraction, watch.StillPlace) * length < Standstill) || (Frame.Sim != Sim.IRacing && sample.Speed > Creeping))
+        var rolls = Frame.Sim != Sim.IRacing && sample.Speed > Creeping;
+        if (rolls || watch.Rolled || !(Apart(sample.LapFraction, watch.StillPlace) * length < Standstill))
         {
             if (watch.Open && stood >= 1)
             {
@@ -190,6 +191,7 @@ public sealed class PitBook : RaceModule
             }
             (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, between);
         }
+        watch.Rolled = rolls;
         pits.Still = (float)(now - watch.StillFrom);
         pits.InLane = lane;
         pits.Standing = lane && pits.Still >= 1;
@@ -353,6 +355,8 @@ public sealed class PitBook : RaceModule
         };
 
         public double SeenAt, StillFrom;
+        /// <summary>It was rolling when it was last measured.</summary>
+        public bool Rolled;
         public float Place, StillPlace, Fuel, Energy;
         public int RealStops;
         // ---- the visit ----
