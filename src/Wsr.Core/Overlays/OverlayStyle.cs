@@ -1,4 +1,3 @@
-using System.Globalization;
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 
@@ -66,7 +65,7 @@ public sealed class OverlayStyle
     public float Number(string id)
     {
         var option = Find<NumberOption>(id);
-        return _settings.Options.TryGetValue(id, out var text) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+        return _settings.Options.TryGetValue(id, out var text) && float.TryParse(text, out var value)
             ? Math.Clamp(value, option.Min, option.Max) : option.Default;
     }
 

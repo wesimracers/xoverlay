@@ -10,8 +10,10 @@ public struct DrawCommand
 {
     public DrawKind Kind;
     public TextAlign Align;
-    /// <summary>The area this command may touch.</summary>
+    /// <summary>Where it is drawn.</summary>
     public Box Box;
+    /// <summary>The part of it that is visible.</summary>
+    public Box Clip;
     public Rgba Color;
     /// <summary>Corner radius, line thickness or shape turn, depending on the kind.</summary>
     public float Size;
@@ -39,6 +41,8 @@ public sealed class DisplayList
     public int Height { get; private set; }
     public Rgba Background { get; private set; }
     public int Count { get; private set; }
+    /// <summary>Everything added from now on is only visible inside this area.</summary>
+    public Box Clip { get; set; }
     public ReadOnlySpan<DrawCommand> Commands => _commands.AsSpan(0, Count);
 
     public ReadOnlySpan<char> TextOf(in DrawCommand command) => _text.AsSpan(command.Start, command.Length);
@@ -51,6 +55,46 @@ public sealed class DisplayList
         Height = height;
         Background = background;
         Count = _textUsed = _valuesUsed = 0;
+        Clip = new Box(0, 0, width, height);
+    }
+
+    /// <summary>Keeps a place for a rectangle whose size is only known later: the card behind the rows written next.</summary>
+    public int FillLater()
+    {
+        Seal(ref Add(DrawKind.Fill, default, default));
+        return Count - 1;
+    }
+
+    public void Complete(int place, Box box, Rgba color, float radius = 0)
+    {
+        ref var command = ref _commands[place];
+        command.Box = box;
+        command.Color = color;
+        command.Size = radius;
+        Seal(ref command);
+    }
+
+    /// <summary>Puts another picture into this one.</summary>
+    public void Include(DisplayList other, int x, int y)
+    {
+        var frame = new Box(x, y, other.Width, other.Height);
+        Fill(frame, other.Background);
+        var clip = Clip;
+        foreach (ref readonly var command in other.Commands)
+        {
+            Clip = clip.Intersect(command.Clip.Offset(x, y));
+            var box = command.Box.Offset(x, y);
+            switch (command.Kind)
+            {
+                case DrawKind.Fill: Fill(box, command.Color, command.Size); break;
+                case DrawKind.Stroke: Stroke(box, command.Color, command.Thickness, command.Size); break;
+                case DrawKind.Text: Text(box, other.TextOf(command), command.Resource, command.Color, command.Align); break;
+                case DrawKind.Shape: Shape(box, command.Resource, command.Color, command.Size); break;
+                case DrawKind.Trace: Trace(box, other.ValuesOf(command), command.Size, command.Color); break;
+                case DrawKind.Line: Line(command.X0 + x, command.Y0 + y, command.X1 + x, command.Y1 + y, command.Size, command.Color); break;
+            }
+        }
+        Clip = clip;
     }
 
     public void Fill(Box box, Rgba color, float radius = 0)
@@ -71,14 +115,16 @@ public sealed class DisplayList
     }
 
     /// <summary>One line of text, centred on its capitals from top to bottom and cut off with an ellipsis when too long.</summary>
-    public void Text(Box box, ReadOnlySpan<char> text, SizedFont font, Rgba color, TextAlign align = TextAlign.Left)
+    public void Text(Box box, ReadOnlySpan<char> text, SizedFont font, Rgba color, TextAlign align = TextAlign.Left) => Text(box, text, font.Id, color, align);
+
+    private void Text(Box box, ReadOnlySpan<char> text, int font, Rgba color, TextAlign align)
     {
         if (box.IsEmpty || text.IsEmpty || color.A == 0) return;
         if (_textUsed + text.Length > _text.Length) Array.Resize(ref _text, Math.Max(_text.Length * 2, _textUsed + text.Length));
         text.CopyTo(_text.AsSpan(_textUsed));
         ref var command = ref Add(DrawKind.Text, box, color);
         command.Align = align;
-        command.Resource = font.Id;
+        command.Resource = font;
         command.Start = _textUsed;
         command.Length = text.Length;
         _textUsed += text.Length;
@@ -126,6 +172,7 @@ public sealed class DisplayList
         command = default;
         command.Kind = kind;
         command.Box = box;
+        command.Clip = Clip;
         command.Color = color;
         return ref command;
     }
@@ -136,6 +183,8 @@ public sealed class DisplayList
         hash = Stir(hash, ((ulong)c.Kind << 56) | ((ulong)c.Align << 48) | c.Color.Value);
         hash = Stir(hash, ((ulong)(uint)c.Box.X << 32) | (uint)c.Box.Y);
         hash = Stir(hash, ((ulong)(uint)c.Box.Width << 32) | (uint)c.Box.Height);
+        hash = Stir(hash, ((ulong)(uint)c.Clip.X << 32) | (uint)c.Clip.Y);
+        hash = Stir(hash, ((ulong)(uint)c.Clip.Width << 32) | (uint)c.Clip.Height);
         hash = Stir(hash, ((ulong)BitConverter.SingleToUInt32Bits(c.Size) << 32) | (uint)(c.Resource * 397) ^ (uint)c.Thickness);
         if (c.Kind == DrawKind.Line)
         {
@@ -208,11 +257,11 @@ public sealed class DirtyRegion
         for (var i = 0; i < shared; i++)
         {
             if (old[i].Hash == now[i].Hash) continue;
-            Add(old[i].Box.Intersect(whole));
-            Add(now[i].Box.Intersect(whole));
+            Add(old[i].Box.Intersect(old[i].Clip));
+            Add(now[i].Box.Intersect(now[i].Clip));
         }
-        for (var i = shared; i < old.Length; i++) Add(old[i].Box.Intersect(whole));
-        for (var i = shared; i < now.Length; i++) Add(now[i].Box.Intersect(whole));
+        for (var i = shared; i < old.Length; i++) Add(old[i].Box.Intersect(old[i].Clip));
+        for (var i = shared; i < now.Length; i++) Add(now[i].Box.Intersect(now[i].Clip));
     }
 
     private void JoinClosest()
@@ -247,7 +296,12 @@ public static class Painter
             surface.Clip = area;
             surface.Erase(area, list.Background);
             foreach (ref readonly var command in list.Commands)
-                if (command.Box.Overlaps(area)) Draw(surface, list, fonts, command);
+            {
+                var visible = command.Clip.Intersect(area);
+                if (!command.Box.Overlaps(visible)) continue;
+                surface.Clip = visible;
+                Draw(surface, list, fonts, command);
+            }
         }
         surface.Clip = surface.Bounds;
     }

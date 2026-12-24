@@ -1,4 +1,3 @@
-using System.Globalization;
 
 namespace Wsr.Core.Drawing;
 
@@ -86,7 +85,7 @@ public sealed class Shape
             Skip();
             var start = at;
             while (at < path.Length && (char.IsDigit(path[at]) || path[at] == '.' || (path[at] == '-' && at == start))) at++;
-            return float.Parse(path.AsSpan(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+            return float.Parse(path.AsSpan(start, at - start));
         }
     }
 

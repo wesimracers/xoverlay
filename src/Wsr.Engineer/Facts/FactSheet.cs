@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Wsr.Core.Race;
 
@@ -43,7 +42,7 @@ public sealed class FactSheet
         if (float.IsNaN(value) || trust == Trust.Unknown) return this;
         Separate(name);
         if (trust == Trust.Estimated) _text.Append('~');
-        _text.Append(kind == FactKind.LapTime ? LapTime(value) : value.ToString("F" + decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)).Append(Unit(kind));
+        _text.Append(kind == FactKind.LapTime ? LapTime(value) : value.ToString("F" + decimals)).Append(Unit(kind));
         if (trust == Trust.Old) _text.Append(" (old)");
         _facts.Add(new Fact(name, value, kind, _subject, trust));
         return this;
@@ -79,7 +78,7 @@ public sealed class FactSheet
         if (name.Length > 0) _text.Append(name).Append(' ');
     }
 
-    private static string LapTime(float seconds) => $"{(int)seconds / 60}:{(seconds % 60).ToString("00.000", CultureInfo.InvariantCulture)}";
+    private static string LapTime(float seconds) => $"{(int)seconds / 60}:{(seconds % 60).ToString("00.000")}";
 
     private static string Unit(FactKind kind) => kind switch
     {
