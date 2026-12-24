@@ -427,7 +427,7 @@ internal sealed class LiveTalk : ILiveVoiceSession
     {
         if (_question is not { Asked: false } question || _down) return;
         // The line has not heard all of it yet, or its words are on the way.
-        if (_line is not null && (_sent < _ring.Head || !_line.HasSentAll || StandsStill(_line, Stuck))) question.Changed = now;
+        if (_line is not null && (_sent < _ring.Head || StandsStill(_line, Stuck))) question.Changed = now;
         var waited = now - question.Changed;
         if (now - question.Released >= TooLong) GiveUpQuestion(_noLine);
         else if (_line is not { } line)

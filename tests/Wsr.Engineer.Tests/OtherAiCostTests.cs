@@ -11,14 +11,10 @@ public sealed class OtherAiCostTests : IDisposable
     private readonly Clock _clock = new() { Now = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero) };
     private readonly EngineerSettings _settings = new();
 
-    private readonly List<CostBook> _open = [];
-
     private string File12 => Path.Combine(_folder, "costs", "2026-12.txt");
 
     public void Dispose()
     {
-        // One may still be writing in the background.
-        foreach (var book in _open) book.Dispose();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
@@ -236,7 +232,6 @@ public sealed class OtherAiCostTests : IDisposable
     private CostBook Open(string session)
     {
         var book = new CostBook(_folder, () => _settings, _clock);
-        _open.Add(book);
         book.StartSession(session);
         return book;
     }
