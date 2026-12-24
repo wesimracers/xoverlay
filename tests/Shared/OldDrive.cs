@@ -12,7 +12,7 @@ internal static class OldDrive
     public static DemoScript Script(int seed) => new() { Track = Park, Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0.002f, Seed = seed };
 
     public static RaceInfo Facts(RaceSimulator race, string build = "2026.12.16.02") =>
-        race.Info with { GameBuild = build, Track = race.Info.Track with { Key = "iracing-900" }, Sessions = [new(0, SessionKind.Practice, "PRACTICE", 3600, -1), new(1, SessionKind.Race, "RACE", 3600, -1), new(2, SessionKind.Qualifying, "QUALIFY", 3600, -1)] };
+        race.Info with { GameBuild = build, Track = race.Info.Track with { Key = "iracing-900" }, Sessions = [new(0, SessionKind.Practice, "PRACTICE", 3600, -1), new(1, SessionKind.Race, "RACE", 3600, -1)] };
 
     /// <param name="watch">Somebody who sits beside him and sees the running game.</param>
     public static void Write(string path, int laps, DateTimeOffset at, string build = "2026.12.16.02", int seed = 1, int session = 0, Action<Frame, RaceInfo>? watch = null)

@@ -20,9 +20,14 @@ public sealed partial class ChatDesk
 
     private void WatchForMarks(RaceState race)
     {
-        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Standings.PlaceOf(race.Me));
+<<<<<<< HEAD
+        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.ClassPosition);
         // After a restart of the app the race is known again with all that has happened: nothing of it happens now.
         if (!_marksByItself || !race.Session.IsRace || race.Epoch != _epoch)
+=======
+        if (race.Me >= 0) (_lap, _place) = (race.Frame.PlayerCar.Lap, race.Standings.PlaceOf(race.Me));
+        if (!_marksByItself || !race.Session.IsRace)
+>>>>>>> b/next
         {
             (_epoch, _lastEvent) = (race.Epoch, race.Events.LastNumber);
             return;

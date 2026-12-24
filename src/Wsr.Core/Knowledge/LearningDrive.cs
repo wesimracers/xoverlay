@@ -93,11 +93,9 @@ internal sealed class LearningDrive(IKnowledge known, ICarLibrary cars, Sim sim,
         // Every file counts its metres from a point of its own.
         var origins = runs.Where(each => each.Laps.Any(IsNormal)).ToDictionary(each => each, each => each.Laps.First(IsNormal).Trace[0]);
         var (race, frame) = (new RaceState(_shelf), new Frame());
-        // Alone on the track a race is like a practice. In qualifying the tanks are empty, and the race state knows that.
-        var kind = run.Kind == SessionKind.Qualifying ? SessionKind.Qualifying : SessionKind.Practice;
         var info = new RaceInfo
         {
-            Sim = sim, Version = 1, SessionId = 1, GameBuild = run.GameBuild, Track = run.Track, PlayerCar = run.Car, Sessions = [new SessionItem(0, kind, "", double.NaN, -1)],
+            Sim = sim, Version = 1, SessionId = 1, GameBuild = run.GameBuild, Track = run.Track, PlayerCar = run.Car, Sessions = [new SessionItem(0, SessionKind.Practice, "Practice", double.NaN, -1)],
             Drivers = [new DriverEntry { CarIndex = 0, EntryId = 1, ClassId = 1, ClassName = run.Class, CarPath = run.Car.Path, CarName = run.Car.Name }],
         };
         var car = new Car(race, frame, info);

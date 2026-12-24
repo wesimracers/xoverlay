@@ -18,6 +18,8 @@ public sealed record CornerPass
     public float Lost { get; init; }
     public float EntrySpeed { get; init; }
     public float ApexSpeed { get; init; }
+    /// <summary>Lap fraction of the slowest point.</summary>
+    public float SlowestAt { get; init; } = float.NaN;
     /// <summary>Gear at the slowest point.</summary>
     public sbyte Gear { get; init; } = sbyte.MinValue;
     public float ExitSpeed { get; init; }

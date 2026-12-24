@@ -19,6 +19,7 @@ internal sealed class FakeSound : ISoundSystem
     public (string Id, int After) Accident { get; set; } = ("", 0);
     public ManualResetEventSlim Works { get; } = new(true);
     public bool Muted { get; set; }
+    public bool Bluetooth { get; set; }
     /// <summary>The speaker opens and takes sound, but its clock stands still.</summary>
     public bool Frozen { get; set; }
     /// <summary>So many times in a row the PC is so busy that everything written is already gone.</summary>
@@ -97,6 +98,7 @@ internal sealed class FakeSound : ISoundSystem
 
         public string Id { get; }
         public bool Muted => _pc.Muted;
+        public bool Bluetooth => _pc.Bluetooth;
 
         public int Waiting
         {
