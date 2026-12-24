@@ -2,6 +2,7 @@ using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 
@@ -82,6 +83,12 @@ public sealed class DirectorStopTests
         var last = new DirectorRace(Short with { RaceSeconds = 0, RaceLaps = lap }) { Plan = new StopOption() };
         last.Until(() => last.Race.Frame.PlayerCar.LapsCompleted >= lap, 1200);
         Assert.DoesNotContain("box.empty", last.Said);
+
+        // In two recorded races he was called in one lap before the end. He stayed out and finished with 0.3 and 0.4 litres, but wanted to have half a litre left.
+        var few = new DirectorRace(Short with { RaceSeconds = 0, RaceLaps = lap }) { Plan = new StopOption() };
+        few.Race.Settings = new RaceSettings { FuelReserve = 5 };
+        few.Until(() => few.Race.Frame.PlayerCar.LapsCompleted >= lap, 1200);
+        Assert.DoesNotContain(few.Said, call => call.StartsWith("box.", StringComparison.Ordinal));
     }
 
     [Fact]

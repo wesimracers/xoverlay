@@ -723,6 +723,7 @@ public sealed class DayOneComebackTests : IDisposable
             Same("stops", seen.Count, known.Count);
             Same("last stop", seen.LastStopLap, known.LastStopLap);
             Same("stint", seen.StintFrom, known.StintFrom);
+            Same("laps since", seen.StintLaps, known.StintLaps);
             Same("tyres", seen.TyresFrom, known.TyresFrom);
             foreach (var stop in known.Stops)
             {

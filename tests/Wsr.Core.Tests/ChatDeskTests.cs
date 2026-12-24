@@ -569,7 +569,8 @@ public sealed class ChatDeskTests : IDisposable
         };
         var line = await Connect();
         line.Arrive(Message("1", "Mark", "a very long story"));
-        await _time.Until(() => View.Reading);
+        // The desk reads a moment before the voice begins. Who is silenced in that moment never says a word.
+        await _time.Until(() => !_voice.Said.IsEmpty);
         Press(CommandKind.SilenceChat);
         await _time.Until(() => speaking.Task.IsCompleted, step: 0);
         _voice.Speaks = _ => Task.FromResult(true);
@@ -582,8 +583,8 @@ public sealed class ChatDeskTests : IDisposable
         Assert.Single(_voice.Said);
         Assert.True(View.Silent);
         _time.Advance(65);
-        // The page shows the end of the silence also when nobody writes.
-        await _time.Until(() => !View.Silent, step: 0);
+        // The page shows the end of the silence also when nobody writes. On a busy machine the desk sets its alarm only after our jump.
+        await _time.Until(() => !View.Silent);
         line.Arrive(Message("late", "Anna", "still there?"));
         await _time.Until(() => _voice.Said.Contains("Anna: still there?"));
     }

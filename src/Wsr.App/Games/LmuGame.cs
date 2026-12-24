@@ -21,7 +21,7 @@ internal sealed class LmuGame : IAppService
     private readonly LmuPage _page;
     private readonly LmuReader _reader;
     private readonly CarNames _names;
-    private readonly Lazy<string> _installed = new(() => LmuFolder.Find(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", "") as string ?? ""));
+    private readonly Lazy<string> _installed = new(FindUserData);
 
     public LmuGame(IKnowledge knowledge, IWorker worker, IWeb web, ICarLibrary? cars = null)
     {
@@ -37,8 +37,11 @@ internal sealed class LmuGame : IAppService
 
     public ITelemetryFiles Recordings { get; }
 
-    /// <summary>LMU's own folder, empty when the game is not found.</summary>
+    /// <summary>LMU's folder "UserData", empty when the game is not on this PC. Any thread.</summary>
     public string UserData => _reader.UserData is { Length: > 0 } folder ? folder : _installed.Value;
+
+    /// <summary>The same without the running game: where Steam has installed it.</summary>
+    public static string FindUserData() => LmuFolder.Find(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", "") as string ?? "");
 
     /// <summary>The same recordings, read by another thread.</summary>
     public ITelemetryFiles RecordingsBy(IWorker worker) => new LmuRecording(() => UserData, _names, worker, () => _reader.Driving);
