@@ -64,9 +64,9 @@ internal sealed class Moment
         if (!race.Session.Neutralised) _neutralAt = double.NaN;
         else if (double.IsNaN(_neutralAt)) _neutralAt = now;
         LookAround(race, now);
-        _ends = race.Session.IsRace && race.Finish is { Finished: false, LapsToGo: < LastLaps };
+        _ends = race.Session.IsRace && race.Finish.LapsToGo < LastLaps;
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
-        var standing = pits is { InLane: true, Standing: true } || player.InPitStall || ((race.Finish.Finished || race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp }) && player.Speed < 1);
+        var standing = pits is { InLane: true, Standing: true } || player.InPitStall || (race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp } && player.Speed < 1);
         InBox = player.Driving && race.Pits.Mine.Step == StopStep.Work;
         // "Go" must not cut off anything.
         _boxFor = InBox ? float.IsNaN(race.Pits.Mine.WorkLeft) ? UnknownWork : race.Pits.Mine.WorkLeft - BeforeGo : float.PositiveInfinity;
@@ -76,8 +76,8 @@ internal sealed class Moment
             : !player.Driving || standing ? ""
             : pits is { InLane: true } ? "he was in the pit lane"
             : now - _troubleAt < AfterTrouble ? "something had just happened to him"
-            // Two by two behind the safety car is no fight, and after the flag there is none either.
-            : now - _neutralAt > OnlyTheOrder || race.Finish.Finished ? ""
+            // Two by two behind the safety car is no fight.
+            : now - _neutralAt > OnlyTheOrder ? ""
             : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
             : now - _besideAt < Spotter ? "the spotter was speaking"
             : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"
@@ -94,7 +94,7 @@ internal sealed class Moment
         // Somebody new, or one who was on the other side before.
         if ((ahead >= 0 && ahead != _ahead) || (behind >= 0 && behind != _behind)) _fightSince = now;
         (_ahead, _behind) = (ahead, behind);
-        _fight = race is { Session.IsRace: true, Finish.Finished: false } && (ahead >= 0 || behind >= 0) && now - _fightSince is > FightFor and < Train;
+        _fight = race.Session.IsRace && (ahead >= 0 || behind >= 0) && now - _fightSince is > FightFor and < Train;
         _arrives = race.Traffic.FasterBehind is [{ MeetsIn: < Arrives }, ..];
 
         static int CloseRival(ReadOnlySpan<RelativeRow> rows, int known) => rows is [{ Role: RelativeRole.Rival } row, ..] && MathF.Abs(row.Interval) < (row.Car == known ? Away : Near) ? row.Car : -1;

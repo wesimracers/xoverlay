@@ -45,7 +45,6 @@ internal sealed class DirectorRace
         _simulator = new RaceSimulator(script ?? Calm);
         Info = _simulator.Info;
         Race = new RaceState(knowledge ?? new TestShelf(Learned.Value));
-        Planted.Silence(Race);
         set?.Invoke(Settings);
         Director = facts is null ? new Director(Line, Desk, () => Settings) { Notes = notes } : new Director(Line, Desk, () => Settings) { Notes = notes, Facts = facts };
     }

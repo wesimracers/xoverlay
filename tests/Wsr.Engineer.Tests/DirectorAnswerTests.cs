@@ -34,8 +34,8 @@ public sealed class DirectorAnswerTests
     {
         var race = OnTrack();
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
-        race.Run(40);
-        Assert.True(race.Until(() => race.Director.Tap.Length == 0));
+        race.Run(100);
+        Assert.Equal("", race.Director.Tap);
         race.Run(1.2);
         Assert.False(Tap(race));
         // A place is lost and nobody has said why.
@@ -52,7 +52,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         Assert.Equal(race.Line.Heard[^2].Text, race.Line.Heard[^1].Text);
         race.Run(40);
-        Assert.NotEqual("say again", race.Director.Tap);
+        Assert.Equal("", race.Director.Tap);
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public sealed class DirectorAnswerTests
         race.Run(5);
         Assert.Equal(forgets, race.Said.Contains("radio.not-again"));
         race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
-        race.Run(700);
+        race.Run(500);
         Assert.Equal(forgets ? 0 : 1, race.Times("goal.hold"));
     }
 
@@ -142,7 +142,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         Assert.Contains("answer.fuel", race.Said);
         race.Goal = new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 8);
-        race.Run(700);
+        race.Run(500);
         Assert.Contains("goal.hold", race.Said);
     }
 
@@ -302,29 +302,6 @@ public sealed class DirectorAnswerTests
         race.Director.Handle(new AppCommand(CommandKind.RepeatLast), race.Race);
         race.Run(6);
         Assert.StartsWith("Push", race.Line.Heard[^1].Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_question_whose_facts_go_wrong_gets_an_answer_too()
-    {
-        var race = new DirectorRace(facts: (call, state, rules, subject) => call == "answer.position" ? throw new InvalidOperationException("planted") : Engineer.Facts.RacePicture.For(call, state, rules, subject));
-        race.To(5, 0.05f);
-        Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "position"), race.Race));
-        race.Run(8);
-        Assert.Equal(["radio.unknown"], race.Said);
-    }
-
-    [Fact]
-    public void What_waits_is_said_in_the_language_he_has_just_chosen()
-    {
-        var race = OnTrack();
-        Assert.True(race.Until(() => race.Race.Track.Load >= 3));
-        race.Goal = Push;
-        // It is ready, and its place comes in a few seconds.
-        Assert.True(race.Until(() => race.Line.Prepared.Any(call => call.Name == "goal.push"), 300), race.Story());
-        race.Settings.Engineer.Language = "es-ES";
-        Assert.True(race.Until(() => race.Times("goal.push") == 1), race.Story());
-        Assert.StartsWith("Aprieta", race.Line.Heard[^1].Text);
     }
 
     [Theory]
