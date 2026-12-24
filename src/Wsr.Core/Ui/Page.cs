@@ -60,8 +60,6 @@ public sealed record AppStatus
     public float ShiftRpm { get; init; } = float.NaN;
     /// <summary>The overlays can be moved on the screen right now.</summary>
     public bool Arranging { get; init; }
-    /// <summary>Whose places are moved then, "iRacing" or "the layout Night race". Empty as long as there is only one set of places.</summary>
-    public string ArrangedFor { get; init; } = "";
     /// <summary>All overlays are off for the moment, by a button.</summary>
     public bool Hidden { get; init; }
     public float CpuPercent { get; init; }

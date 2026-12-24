@@ -36,8 +36,7 @@ public sealed class HomePage : Page
         var on = app.Overlays.Count(overlay => app.Settings.Overlay(overlay.Spec, null, status.Sim).On);
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
         if (ui.GoTo == "Setup" && shops.State is var (_, text) && status.Parts.Any(part => part.Text == text)) shops.OpensPage = true;
-        // Without a game the number says little: opening this window costs more than a whole race.
-        if (status.Connected) ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
+        ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>What has become of downloaded setups, a question about them, and the first look in a new race week. On most days nothing.</summary>
@@ -72,8 +71,7 @@ public sealed class HomePage : Page
     private static void Headline(Ui ui, AppStatus status, CheckUp check)
     {
         var trouble = status.Problem.Length > 0 ? status.Problem : status.Parts.FirstOrDefault(part => part.Health == Health.Broken)?.Text ?? "";
-        var (icon, color, title, text) = status.Arranging ? (Shapes.Eye, UiTheme.Accent, "Move your overlays", $"{OverlaysPage.MoveHelp(status)}{(status.ArrangedFor.Length > 0 ? " For another game or layout choose it on the page Overlays." : "")}")
-            : trouble.Length > 0 ? (Shapes.Warning, UiTheme.Warn, "One thing needs you", trouble)
+        var (icon, color, title, text) = trouble.Length > 0 ? (Shapes.Warning, UiTheme.Warn, "One thing needs you", trouble)
             : status.Hidden ? (Shapes.Eye, UiTheme.Warn, "All overlays are hidden", "Somebody pressed the button for it, here or on the wheel. They stay away until you show them again.")
             : !check.Ready ? (Shapes.Warning, UiTheme.Warn, "Before you race", check.Line)
             : status.Connected ? (Shapes.Check, UiTheme.Good, $"{status.Game} is connected", string.Join("  \u00B7  ", new[] { status.Session, status.Track, status.Car }.Where(part => part.Length > 0)))

@@ -18,8 +18,7 @@ public sealed record KnownPlace(string Track, string Car, int Files);
 public sealed class KnowledgeStore : IKnowledge
 {
     private const int LargestFile = 1 << 20;
-    public const string AnyTrack = "all-tracks", AnyCar = "all-cars";
-    private const string Ending = ".json";
+    private const string AnyTrack = "all-tracks", AnyCar = "all-cars", Ending = ".json";
     private readonly string _folder;
     private readonly IWorker _worker;
     private readonly int _mostFiles;
