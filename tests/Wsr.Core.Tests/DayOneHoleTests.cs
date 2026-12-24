@@ -271,7 +271,9 @@ public sealed class DayOneHoleTests
         stage.Run(10);
         Assert.Equal((6, 9, 8), (stage.Frame.Cars[0].LapsCompleted, stage.Frame.Cars[1].LapsCompleted, stage.Frame.Cars[2].LapsCompleted));
         Assert.Equal((true, true, false), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
-        stage.RunTo(9.1, 2);
+        stage.RunTo(9.01, 2);
+        stage.Cars[2].Outcome = CarOutcome.Finished;
+        stage.Run(1);
         Assert.True(stage.Laps(2).Finished);
     }
 

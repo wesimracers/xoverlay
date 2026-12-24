@@ -743,12 +743,13 @@ public sealed class DayOneComebackTests : IDisposable
         Near("fuel", whole.Fuel.Level, again.Fuel.Level, 0.01f);
         Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
-        Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.2));
+        Near($"seconds to go [{Go(whole)}] [{Go(again)}]", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.2));
         // Who has not seen a whole lap yet can only guess how long the way to the leader is, but not that a car is right behind him.
         foreach (var table in whole.Standings.Classes)
             foreach (var row in table.Rows)
                 if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car}", row.GapToLeader, known.GapToLeader, 2 + (row.GapToLeader * 0.45f));
 
+        static string Go(RaceState race) => $"to go {race.Finish.LapsToGo:F1} laps total {race.Finish.LapsTotal} certain {race.Finish.Certainty:F2} forecast {race.Pace[1].Forecast:F1} early {race.Pace[1].Early:F1} clean {race.Pace[1].CleanLaps} fuel {race.Fuel.Level:F1} per lap {race.Fuel.PerLap:F2} left {race.Session.TimeLeft:F0} class {race.Pace.ClassGuess(race.Info.Driver(1)!.ClassId):F1} learned {race.Pace.Learned(race.Info.Driver(1)!.ClassId):F1} shows {string.Join(" ", Enumerable.Range(0, 4).Select(car => $"{race.Frame.Cars[car].LastLap:F1}/{race.Frame.Cars[car].BestLap:F1}/{race.Pace[car].Early:F1}/{race.Pace[car].Now:F1}"))} pits {race.Pits[1].Count} lane {race.Pits[1].InLane} laps {string.Join(" ", race.Laps[1].All.ToArray().Select(lap => $"{lap.Number}:{lap.Time:F1}{lap.Marks}"))}";
         void Near(string what, double was, double @is, double about) => Assert.True(!(Math.Abs(was - @is) > about), $"at {whole.Frame.SessionTime} {what}: {was:F1} became {@is:F1}");
     }
 
