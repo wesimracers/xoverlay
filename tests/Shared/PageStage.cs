@@ -1,6 +1,7 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
@@ -10,7 +11,8 @@ namespace Wsr.Tests.Shared;
 internal sealed class PageStage : IAppModel, IUiHost
 {
     private const int MostPasses = 6;
-    private readonly Dictionary<Type, object> _services = [];
+    private static readonly CarLibrary Cars = new();
+    private readonly Dictionary<Type, object> _services = new() { [typeof(CarLibrary)] = Cars };
     private readonly Stack<AppSettings> _before = new();
     private readonly FontSet _fonts = new([new BuiltInFonts()], BuiltInFonts.Family);
     private readonly DisplayList _list = new();

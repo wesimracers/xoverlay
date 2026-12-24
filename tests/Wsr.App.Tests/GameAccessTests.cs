@@ -17,7 +17,7 @@ public sealed unsafe class GameAccessTests
     [Fact]
     public void Memory_of_a_game_is_read_and_let_go()
     {
-        var name = $@"Local\wsr-test-{Environment.ProcessId}";
+        var name = $@"Local\wsr-game-{Environment.ProcessId}";
         using var memory = new SharedMemory(name, name + "-news");
         Assert.False(memory.TryOpen());
         using (var file = MemoryMappedFile.CreateNew(name, 100_000))

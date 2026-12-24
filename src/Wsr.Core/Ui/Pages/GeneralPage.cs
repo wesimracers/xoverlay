@@ -70,11 +70,7 @@ public sealed class GeneralPage : Page
         using (ui.Card("Recording"))
         {
             changed |= ui.Toggle("Keep the data of my races", ref settings.Recording.On, "Only on this PC. The review, the engineer and everything the app learns need it.");
-            if (settings.Recording.On)
-            {
-                changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
-                changed |= OldTelemetry(ui, app);
-            }
+            if (settings.Recording.On) changed |= ui.Choice("Use at most", ref settings.Recording.MaxTotalMb, Ui.OrNow(Disk, settings.Recording.MaxTotalMb, "0 MB"), "The oldest races go first.");
         }
         using (ui.Card("About"))
         {
@@ -82,8 +78,7 @@ public sealed class GeneralPage : Page
             if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
             if (ui.More())
             {
-                if (ui.Row("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", 110, out var place)
-                    && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Ask again"))
+                if (ui.RowButton("First start", "All its questions once more. It can also import the settings of Overlay Manager and InputForge.", "Ask again"))
                 {
                     settings.General.FirstRunDone = false;
                     changed = true;
@@ -92,17 +87,6 @@ public sealed class GeneralPage : Page
             }
         }
         if (changed) app.Save(ui.SameStep);
-    }
-
-    private static bool OldTelemetry(Ui ui, IAppModel app)
-    {
-        var (old, recording) = (app.Service<IOldTelemetry>(), app.Settings.Recording);
-        if (old.Found.Files == 0) return false;
-        var reads = recording.OldTelemetry == true;
-        var help = reads && old.State.Length > 0 ? old.State : $"What {old.Found.Games} wrote before this app came: it knows your fuel, corners and tracks. Read bit by bit, only while no game runs.";
-        if (!ui.Toggle("Learn from my old telemetry", ref reads, help)) return false;
-        recording.OldTelemetry = reads;
-        return true;
     }
 
     private void DrawSharing(Ui ui, IAppModel app)
