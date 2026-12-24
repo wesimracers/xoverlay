@@ -1,40 +1,32 @@
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Talk;
 
-/// <summary>What the engineer needs to know every moment to choose when to speak. Refreshed every frame, readable from any thread.</summary>
-/// <param name="Free">Standing, in the pits, in the garage or behind a safety car: speech never disturbs.</param>
-/// <param name="SecondsToBraking">NaN when unknown.</param>
-/// <param name="SecondsSinceExit">Seconds since the last corner was finished, NaN while in one.</param>
-/// <param name="Fighting">A rival or a faster class is within 1.5 seconds.</param>
-public sealed record TalkMoment(double Clock, bool InSession, bool Driving, bool Free, bool Busy, float SecondsToBraking, float SecondsSinceExit, bool Fighting, int Lap, float Fraction)
-{
-    public static readonly TalkMoment None = new(0, false, false, true, false, float.NaN, float.NaN, false, -1, float.NaN);
-}
-
 /// <summary>The engineer's window into the race. The race state itself belongs to the race thread.</summary>
 public interface IRaceAccess
 {
-    TalkMoment Moment { get; }
-
     /// <summary>
-    /// Runs a question on the race thread between two frames. It must be quick, must not change anything and must not
-    /// return objects that keep changing.
+    /// Runs on the race thread after every frame; null stops it. Quick, no waiting, no allocation: notice events, choose the
+    /// moment to speak, stop speech when the driver gets busy, and hand everything else to your own thread.
     /// </summary>
-    Task<T> AskAsync<T>(Func<RaceState, T> question);
+    void Follow(Action<RaceState>? everyFrame);
+
+    /// <summary>Our steady clock now. Minus <see cref="RaceState.Now"/> it is the age of the data: the race state stands still when the game stops sending.</summary>
+    double Clock { get; }
+
+    Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop);
 }
 
 public enum PitOrderResult : byte { Done, NotAccepted, NotSupported, NotNow }
 
 /// <summary>What to set for the next stop. Null = leave as it is.</summary>
-/// <param name="FuelLitres">Amount to add; 0 = no fuel.</param>
-public sealed record PitOrder(float? FuelLitres, bool? Tyres, int? TyreIndex, bool? FastRepair, bool? Windscreen);
+/// <param name="Services">Everything that shall be on, the rest goes off. The same flags the game reports back in <see cref="PlayerSample.PitRequest"/>.</param>
+public sealed record PitOrder(float? FuelLitres, PitService? Services, int? TyreIndex);
 
-/// <summary>The one thing the app may set in a game: iRacing's pit requests, through its official commands, after the driver pressed Confirm.</summary>
 public interface IPitCommands
 {
     bool Supported { get; }
 
-    /// <summary>Sends the order and reads the game's answer back.</summary>
     Task<PitOrderResult> SendAsync(PitOrder order, CancellationToken stop);
 }

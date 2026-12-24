@@ -1,99 +1,129 @@
+using System.Buffers;
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Facts;
 
-/// <summary>What kind of number it is. The sentence check compares only numbers of the same kind.</summary>
+/// <summary>What a value is. The kind also says in which unit of the race model it comes in; only the sheet converts.</summary>
 public enum FactKind : byte
 {
-    Seconds, SecondsPerLap, LapTime, Laps, LapNumber, Position, Places, Litres, LitresPerLap, Percent, Degrees, Celsius, KilometresPerHour, Metres,
-    Points, Count, CarNumber, ClockTime, Beats,
+    Seconds, SecondsPerLap, LapTime, Laps, LapNumber, Place, Places, Litres, LitresPerLap, Celsius, Metres, Millimetres, Points, Count, Corner, Sector, Gear, Percent,
+    /// <summary>In: 0..1. Out: percent.</summary>
+    Share,
+    /// <summary>In: m/s. Out: km/h.</summary>
+    Speed,
+    /// <summary>In: radians. Out: degrees.</summary>
+    Angle,
+    /// <summary>In: seconds. Out: minutes.</summary>
+    Minutes,
+    /// <summary>Text only: a word of ours, a name from outside, a value from the garage screen, something the game does not tell.</summary>
+    Word, Name, Setting, NotReported,
 }
 
-/// <param name="Subject">Who or what it is about: "me", "car 12", "rear left tyre", "turn 5". Two facts of the same kind stay apart by it.</param>
-public readonly record struct Fact(string Name, float Value, FactKind Kind, string Subject, Trust Trust);
+/// <param name="Path">Its name in the JSON, "fuel.laps_left". The AI writes {fuel.laps_left}, we speak the value.</param>
+/// <param name="Value">Exactly as told: converted and rounded. NaN for text.</param>
+public readonly record struct Fact(string Path, FactKind Kind, float Value, string Text, Trust Trust);
 
-/// <summary>
-/// The only way numbers reach an AI. It writes a compact text and remembers every number in it, so that a sentence can
-/// be checked against exactly what the model was told. Unknown values are left out, estimates and old values are marked.
-/// Text that came from other people is quoted and cleaned.
-/// </summary>
-public sealed class FactSheet
+public sealed class FactSheet(bool sendNames)
 {
-    private readonly StringBuilder _text = new(2048);
     private readonly List<Fact> _facts = [];
-    private string _subject = "me";
+    private string _block = "";
 
     public IReadOnlyList<Fact> Facts => _facts;
 
-    public override string ToString() => _text.ToString();
-
-    /// <summary>Starts a new line about something. Everything after it belongs to this subject.</summary>
-    public FactSheet About(string subject, string label = "")
+    /// <summary>Everything after it is about this: "ahead", "fuel".</summary>
+    public FactSheet Block(string name)
     {
-        if (_text.Length > 0) _text.Append('\n');
-        _text.Append(label.Length > 0 ? label : subject).Append(':');
-        _subject = subject;
+        _block = name + ".";
         return this;
     }
 
-    public FactSheet Add(string name, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured)
+    /// <summary>Never a negative number: say the direction as a word beside it ("closing", "slower").</summary>
+    public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured)
     {
-        if (float.IsNaN(value) || trust == Trust.Unknown) return this;
-        Separate(name);
-        if (trust == Trust.Estimated) _text.Append('~');
-        _text.Append(kind == FactKind.LapTime ? LapTime(value) : value.ToString("F" + decimals)).Append(Unit(kind));
-        if (trust == Trust.Old) _text.Append(" (old)");
-        _facts.Add(new Fact(name, value, kind, _subject, trust));
+        if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
+        value = kind switch { FactKind.Share => value * 100, FactKind.Speed => value * 3.6f, FactKind.Angle => value * (180 / MathF.PI), FactKind.Minutes => value / 60, _ => value };
+        return Keep(key, kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust);
+    }
+
+    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust);
+
+    /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>
+    public FactSheet Word(string key, string word) => Keep(key, FactKind.Word, float.NaN, word);
+
+    public FactSheet Setting(string key, string value) => Keep(key, FactKind.Setting, float.NaN, value);
+
+    /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
+    public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
+
+    /// <summary>Any other text from outside, for example a chat message.</summary>
+    public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
+
+    /// <summary>Not on the race thread.</summary>
+    public string ToJson()
+    {
+        var bytes = new ArrayBufferWriter<byte>(4096);
+        using var json = new Utf8JsonWriter(bytes);
+        json.WriteStartObject();
+        var open = "";
+        foreach (var fact in _facts)
+        {
+            if (fact.Kind == FactKind.NotReported) continue;
+            var dot = fact.Path.IndexOf('.', StringComparison.Ordinal);
+            var block = dot < 0 ? "" : fact.Path[..dot];
+            if (block != open)
+            {
+                if (open.Length > 0) json.WriteEndObject();
+                if (block.Length > 0) json.WriteStartObject(block);
+                open = block;
+            }
+            var key = fact.Path.AsSpan(dot + 1);
+            if (fact.Kind == FactKind.LapTime) json.WriteString(key, LapTime(fact.Value));
+            else if (float.IsNaN(fact.Value)) json.WriteString(key, fact.Text);
+            else json.WriteNumber(key, (decimal)fact.Value);
+        }
+        if (open.Length > 0) json.WriteEndObject();
+        List(json, "estimated", _facts.Where(fact => fact.Trust == Trust.Estimated));
+        List(json, "old", _facts.Where(fact => fact.Trust == Trust.Old));
+        List(json, "not_reported", _facts.Where(fact => fact.Kind == FactKind.NotReported));
+        json.WriteEndObject();
+        json.Flush();
+        return Encoding.UTF8.GetString(bytes.WrittenSpan);
+    }
+
+    /// <summary>Nothing that could look like markup, start a new line or turn the writing direction; never half a letter.</summary>
+    private static string Clean(string text, int most)
+    {
+        var clean = new StringBuilder(Math.Min(text.Length, most));
+        foreach (var letter in text.EnumerateRunes())
+        {
+            if (clean.Length + letter.Utf16SequenceLength > most) break;
+            if (Rune.GetUnicodeCategory(letter) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                || (letter.IsBmp && (char)letter.Value is '"' or '<' or '>' or '{' or '}' or '[' or ']' or '`' or '\\')) continue;
+            clean.Append(letter.ToString());
+        }
+        return clean.ToString();
+    }
+
+    private static void List(Utf8JsonWriter json, string name, IEnumerable<Fact> facts)
+    {
+        json.WriteStartArray(name);
+        foreach (var fact in facts) json.WriteStringValue(fact.Path);
+        json.WriteEndArray();
+    }
+
+    private FactSheet Keep(string key, FactKind kind, float value, string text, Trust trust = Trust.Measured)
+    {
+        _facts.Add(new Fact(_block + key, kind, value, text, trust));
         return this;
     }
 
-    public FactSheet Add(string name, Reading reading, FactKind kind, int decimals = 0) => Add(name, reading.Value, kind, decimals, reading.Trust);
-
-    /// <summary>A word of our own, for example "wet" or "in the pits".</summary>
-    public FactSheet Word(string name, string word)
+    /// <summary>Rounds first and splits then, or 59.96 becomes "0:60.0".</summary>
+    private static string LapTime(float seconds)
     {
-        if (word.Length == 0) return this;
-        Separate(name);
-        _text.Append(word);
-        return this;
+        var tenths = (int)MathF.Round(seconds * 10);
+        return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}";
     }
-
-    /// <summary>Text from outside (names, chat). Quoted, shortened and without anything that could look like markup.</summary>
-    public FactSheet Quote(string name, string text)
-    {
-        if (text.Length == 0) return this;
-        Separate(name);
-        _text.Append('"');
-        foreach (var letter in text.AsSpan(0, Math.Min(text.Length, 48)))
-            if (!char.IsControl(letter) && letter is not ('"' or '<' or '>' or '{' or '}' or '[' or ']' or '`' or '\\')) _text.Append(letter);
-        _text.Append('"');
-        return this;
-    }
-
-    private void Separate(string name)
-    {
-        if (_text.Length > 0 && _text[^1] is not ('\n' or ':')) _text.Append(',');
-        if (_text.Length > 0 && _text[^1] != '\n') _text.Append(' ');
-        if (name.Length > 0) _text.Append(name).Append(' ');
-    }
-
-    private static string LapTime(float seconds) => $"{(int)seconds / 60}:{(seconds % 60).ToString("00.000")}";
-
-    private static string Unit(FactKind kind) => kind switch
-    {
-        FactKind.Seconds => " s",
-        FactKind.SecondsPerLap => " s/lap",
-        FactKind.Laps => " laps",
-        FactKind.Litres => " L",
-        FactKind.LitresPerLap => " L/lap",
-        FactKind.Percent => "%",
-        FactKind.Degrees => " deg",
-        FactKind.Celsius => " C",
-        FactKind.KilometresPerHour => " km/h",
-        FactKind.Metres => " m",
-        FactKind.Points => " points",
-        FactKind.Beats => " bpm",
-        _ => "",
-    };
 }
