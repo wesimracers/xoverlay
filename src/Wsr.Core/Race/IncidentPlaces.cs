@@ -202,8 +202,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         var start = crowd[0].Fraction;
         var middle = start + crowd.Average(record => TrafficTrail.Way(start, record.Fraction));
         middle -= MathF.Floor(middle);
-        var corner = race.Track.CornerAt(middle)?.Number ?? crowd.GroupBy(record => record.Corner).MaxBy(group => group.Count())!.Key;
-        var spot = new HotSpot(middle, corner, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None, float.NaN);
+        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None, float.NaN);
         // Drives in which something went wrong were not counted.
         var parts = crowd.Select(record => (int)(record.Fraction * Parts)).Distinct().ToArray();
         var others = parts.Sum(part => _passes[part * Kinds]);
@@ -216,7 +215,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
             var usual = (parts.Sum(part => _passes[(part * Kinds) + kind]) + 0.5f) / (others + 1);
             if (with <= usual * crowd.Count) continue;
             var (sure, strength) = Compare(with, crowd.Count, usual);
-            if (sure <= surest) continue;
+            if (!(sure > surest)) continue;
             surest = sure;
             spot = spot with { Condition = (Condition)kind, Strength = (float)strength, With = with, Usual = usual, Strong = with >= 5 && sure >= 0.98 };
         }
