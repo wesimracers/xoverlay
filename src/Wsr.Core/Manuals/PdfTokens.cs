@@ -54,35 +54,29 @@ internal ref struct PdfTokens(ReadOnlySpan<byte> bytes, int at = 0)
     /// <summary>The next piece is this word. Then it is taken, else nothing moves.</summary>
     public bool Take(ReadOnlySpan<byte> word)
     {
-        var before = At;
-        SkipSpace();
-        if (_bytes[At..].StartsWith(word))
-        {
-            At += word.Length;
-            return true;
-        }
-        At = before;
-        return false;
+        var at = AfterSpace(At);
+        if (!_bytes[at..].StartsWith(word)) return false;
+        At = at + word.Length;
+        return true;
     }
 
     /// <summary>A number followed by "0 R" is the address of an object.</summary>
     public bool TakeReference()
     {
-        var before = At;
-        SkipSpace();
-        var from = At;
-        while (At < _bytes.Length && _bytes[At] is >= (byte)'0' and <= (byte)'9') At++;
-        if (At > from && At < _bytes.Length && IsSpace(_bytes[At]))
-        {
-            SkipSpace();
-            if (At < _bytes.Length && _bytes[At] == 'R' && (At + 1 == _bytes.Length || Ends.Contains(_bytes[At + 1])))
-            {
-                At++;
-                return true;
-            }
-        }
-        At = before;
-        return false;
+        var from = AfterSpace(At);
+        var to = from;
+        while (to < _bytes.Length && _bytes[to] is >= (byte)'0' and <= (byte)'9') to++;
+        var at = AfterSpace(to);
+        if (to == from || at == to || at == _bytes.Length || _bytes[at] != 'R' || (at + 1 < _bytes.Length && !Ends.Contains(_bytes[at + 1]))) return false;
+        At = at + 1;
+        return true;
+    }
+
+    /// <summary>Not over remarks: who only looks ahead must not walk to the end of the file again and again.</summary>
+    private readonly int AfterSpace(int at)
+    {
+        while (at < _bytes.Length && IsSpace(_bytes[at])) at++;
+        return at;
     }
 
     public static bool IsSpace(byte value) => value is 0 or 9 or 10 or 12 or 13 or 32;
@@ -98,12 +92,7 @@ internal ref struct PdfTokens(ReadOnlySpan<byte> bytes, int at = 0)
 
     private void SkipSpace()
     {
-        while (At < _bytes.Length)
-        {
-            if (IsSpace(_bytes[At])) At++;
-            else if (_bytes[At] != '%') return;
-            else At = _bytes[At..].IndexOfAny((byte)'\n', (byte)'\r') is >= 0 and var end ? At + end : _bytes.Length;
-        }
+        while ((At = AfterSpace(At)) < _bytes.Length && _bytes[At] == '%') At = _bytes[At..].IndexOfAny((byte)'\n', (byte)'\r') is >= 0 and var end ? At + end : _bytes.Length;
     }
 
     private bool ReadNumber(ReadOnlySpan<byte> word)

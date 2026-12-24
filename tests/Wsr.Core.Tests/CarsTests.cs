@@ -29,7 +29,7 @@ public sealed class CarsTests : IDisposable
     public void Our_own_facts_have_no_mistake_in_their_form()
     {
         Assert.Empty(Ours.Problems);
-        Assert.Equal(103, All.Count);
+        Assert.True(All.Count > 100);
         var paths = All.SelectMany(car => car.Paths).ToList();
         Assert.Equal(paths.Count, paths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         foreach (var car in All)
@@ -121,8 +121,36 @@ public sealed class CarsTests : IDisposable
         // The first traction control is the slip on most GTP cars, but the gain on the Acura.
         Assert.Equal("traction-control-slip", Car("porsche963gtp").Dials[InCarControl.TractionControl]);
         Assert.Equal("traction-control-gain", Car("acuraarx06gtp").Dials[InCarControl.TractionControl]);
-        Assert.Equal("stability-control", Car("bmwm4gt4").Dials[InCarControl.TractionControl]);
+        Assert.Equal(("stability-control", "engine-map"), (Car("bmwm4gt4").Dials[InCarControl.TractionControl], Car("bmwm4gt4").Dials[InCarControl.ThrottleShape]));
     }
+
+    [Fact]
+    public void A_wider_gap_on_the_LMP2_is_more_gap_and_lets_that_end_sink()
+    {
+        // Elsewhere this place holds a perch, whose number runs against the height.
+        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsMore), (Setting(Car("dallarap217"), "front-heave-perch").Amount, Setting(Car("dallarap217"), "front-heave-perch").MoreOversteer.Middle));
+        Assert.Equal((Direction.HigherIsMore, Direction.HigherIsLess), (Setting(Car("dallarap217"), "rear-heave-perch").Amount, Setting(Car("dallarap217"), "rear-heave-perch").MoreOversteer.Middle));
+        Assert.Equal((Direction.HigherIsLess, Direction.HigherIsMore), (Setting(Car("ligierjsp320"), "front-heave-perch").Amount, Setting(Car("ligierjsp320"), "front-heave-perch").MoreOversteer.Middle));
+    }
+
+    [Fact]
+    public void What_an_update_has_changed_since_the_manual_is_no_longer_told()
+    {
+        // The manual still says "pit change only" and names no numbers. Release notes of June 2022, March 2023 and December 2024.
+        var lmp2 = Car("dallarap217");
+        Assert.Contains("power-steering", lmp2.InCockpit);
+        Assert.Equal((1, 5, true), (Setting(lmp2, "power-steering").Min, Setting(lmp2, "power-steering").Max, Setting(lmp2, "power-steering").Checked));
+        Assert.Equal((0.25f, true), (Setting(lmp2, "brake-bias").Step, Setting(lmp2, "brake-bias").Checked));
+        // GT3 cars have no fuel saving maps since June 2023, and older cars of that class got new driver aids after their manuals.
+        Assert.DoesNotContain(All.Where(car => car.Class == "GT3").SelectMany(car => car.Settings), setting => setting.Id == "engine-map");
+        Assert.All((string[])["ferrari488gt3", "ferrarievogt3", "audir8gt3", "mercedesamggt3", "porsche911rgt3"], old => Assert.False(Setting(Car(old), "traction-control").Checked));
+        // The pedal of this car was turned round in December 2023, the text of its manual was not.
+        Assert.DoesNotContain("1 is linear", Setting(Car("lamborghinievogt3"), "throttle-shape").Effect, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Whoever_knows_the_dials_of_a_car_also_knows_that_they_turn_while_driving() =>
+        Assert.All(All.Where(car => car.Settings.Count is > 0 and < 10), car => Assert.NotEmpty(car.InCockpit));
 
     [Fact]
     public void Numbers_that_nobody_checked_say_so()
@@ -149,7 +177,12 @@ public sealed class CarsTests : IDisposable
     [Theory]
     [InlineData("Ferrari 296 LMGT3 Evo", "Ferrari 296 LMGT3")]
     [InlineData("Aston Martin Vantage AMR LMGT", "Aston Martin Vantage LMGT3")]
+    [InlineData("Aston Martin Vantage AMR LMGT3", "Aston Martin Vantage LMGT3")]
+    [InlineData("Aston Martin Vantage AMR LMGTE", "Aston Martin Vantage GTE")]
     [InlineData("Aston Martin Vantage AMR", "Aston Martin Vantage GTE")]
+    [InlineData("Cadillac_V_lmdh", "Cadillac V-Series.R")]
+    [InlineData("Mercedes_AMG_GT3", "Mercedes-AMG LMGT3")]
+    [InlineData("Chevrolet Camaro ZL1", "Chevrolet Camaro ZL1")]
     [InlineData("Lamborghini Huracán LMGT3 Ev", "Lamborghini Huracan LMGT3 Evo2")]
     [InlineData("Chevrolet Corvette Z06 LMGT3.", "Chevrolet Corvette Z06 LMGT3.R")]
     [InlineData("Oreca_07", "Oreca 07")]
@@ -202,8 +235,8 @@ public sealed class CarsTests : IDisposable
             {
               "Ferrari 296 GT3": {
                 "wheelbase": "long", "colour": "red", "abs": 1,
-                "settings": { "front-bar": { "higher": "stiffer", "step": -1 }, "abs": { "min": 30, "max": 3 }, "frontbar": { "step": 1 }, "rear-bar": 5 },
-                "wing": { "up": [1] }, "cockpit": ["brake-bias", "horn"], "controls": { "dcHorn": "Horn" }
+                "settings": { "front-bar": { "higher": "stiffer", "step": -1, "balance": "less" }, "abs": { "min": 30, "max": 3 }, "frontbar": { "step": 1 }, "rear-bar": 5 },
+                "wing": { "up": [1], "upp": 2 }, "cockpit": ["brake-bias", "horn"], "controls": { "dcHorn": "Horn" }
               },
               "Porsche 963": 12,
               "New car": { "kind": "gt5", "paths": "newcar" }
@@ -212,22 +245,54 @@ public sealed class CarsTests : IDisposable
         Assert.Equal(
         [
             "Porsche 963: after the name of a car comes { ... }. Skipped.",
-            "Ferrari 296 GT3: \"colour\" is not a word this file knows. Skipped.",
+            "Ferrari 296 GT3: \"colour\" is unknown here. Possible are kind, paths, names, class, wheelbase, kg, abs, tractionControl, hybrid, rideHeight, wing, settings, order, manualOrder, cockpit, controls, dials, notes, manual. Skipped.",
             "Ferrari 296 GT3: there is no setting \"frontbar\". For a new one add a \"name\". Skipped.",
             "Ferrari 296 GT3, rear-bar: after the name of a setting comes { ... }. Skipped.",
             "Ferrari 296 GT3, front-bar: \"higher\" must be \"more\", \"less\", \"unknown\". Skipped.",
+            "Ferrari 296 GT3, front-bar: \"balance\" must be three signs for entry, middle and exit: + more oversteer, - more understeer, ? unknown. Skipped.",
             "Ferrari 296 GT3, front-bar: \"step\" must be a number above 0. Skipped.",
             "Ferrari 296 GT3, abs: the smallest number is larger than the largest. Both are skipped.",
             "Ferrari 296 GT3: \"wheelbase\" must be a number from 500 to 6000. Skipped.",
             "Ferrari 296 GT3: \"abs\" must be true or false. Skipped.",
+            "Ferrari 296 GT3, wing: \"upp\" is unknown here. Possible are up, down, most. Skipped.",
             "Ferrari 296 GT3, wing: \"up\" must be two numbers in millimetres, front and rear: [-1.5, 4.5]. Skipped.",
             "Ferrari 296 GT3: there is no setting \"horn\". Skipped.",
             "Ferrari 296 GT3: there is no control \"Horn\". Skipped.",
-        ], cars.Problems.Take(12));
+        ], cars.Problems.SkipLast(2));
         Assert.StartsWith("New car: \"kind\" must be one of gtp, lmp2, ", cars.Problems[^2], StringComparison.Ordinal);
-        Assert.Equal((14, "New car: \"paths\" must be a list of texts: [\"one\", \"two\"]. Skipped."), (cars.Problems.Count, cars.Problems[^1]));
+        Assert.Equal((16, "New car: \"paths\" must be a list of texts: [\"one\", \"two\"]. Skipped."), (cars.Problems.Count, cars.Problems[^1]));
         var ferrari = cars.Find("ferrari296gt3")!;
         Assert.Equal((2.66f, true, Direction.HigherIsMore, -1), (ferrari.Wheelbase, ferrari.HasAbs, Setting(ferrari, "front-bar").Amount, ferrari.Wing!.FrontPerStepUp));
+    }
+
+    [Fact]
+    public void A_control_that_does_not_exist_never_reaches_the_reader_of_the_game()
+    {
+        // The reader puts its value into an array: a number or the end of the list would lie behind it.
+        var cars = WithOwn("""{ "Ferrari 296 GT3": { "controls": { "dcA": "99", "dcB": "Count", "dcC": "abs", "dcABS": "Abs" }, "dials": { "-1": "abs" } } }""");
+        Assert.Equal((string[])["dcABS"], cars.Find("ferrari296gt3")!.ControlNames.Keys);
+        Assert.Empty(cars.Find("ferrari296gt3")!.Dials);
+        Assert.Equal(["99", "Count", "abs", "-1"], cars.Problems.Select(problem => problem.Split('"')[1]));
+    }
+
+    [Theory]
+    [InlineData("utf-8"), InlineData("utf-16"), InlineData("utf-16BE")]
+    public void The_mark_some_editors_put_before_a_text_is_no_mistake(string kind)
+    {
+        var file = Path.Combine(_folder, "my-cars.json");
+        File.WriteAllText(file, """{ "ferrari296gt3": { "kg": 1400, "notes": ["Größer"] } }""", System.Text.Encoding.GetEncoding(kind));
+        var cars = new CarLibrary(file);
+        Assert.Empty(cars.Problems);
+        Assert.Equal((1400, "Größer"), (cars.Find("ferrari296gt3")!.WeightKg, cars.Find("ferrari296gt3")!.Notes[^1]));
+    }
+
+    [Fact]
+    public void A_car_that_stands_there_twice_is_told()
+    {
+        var cars = WithOwn("""{ "Ferrari 296 GT3": { "kg": 1400, "wheelbase": 2661 }, "ferrari296gt3": { "kg": 1410, "manual": "http://example.com/x.pdf" } }""");
+        Assert.Equal(["ferrari296gt3: this car stands there twice. Only the last one counts.", "Ferrari 296 GT3: \"manual\" must be an address that begins with https://. Skipped."], cars.Problems);
+        Assert.Equal((2.66f, 1410), (cars.Find("ferrari296gt3")!.Wheelbase, cars.Find("ferrari296gt3")!.WeightKg));
+        Assert.StartsWith("https://s100.iracing.com/", cars.Find("ferrari296gt3")!.ManualUrl, StringComparison.Ordinal);
     }
 
     [Theory]

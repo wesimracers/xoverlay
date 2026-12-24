@@ -33,6 +33,15 @@ public sealed class ManualsPdfTests
             TextOf(Lines(36, 700, LeftColumn) + Lines(310, 700, RightColumn) + Line(36, 640, "REAR CORNERS", 14) + Lines(36, 600, LeftColumn) + Lines(310, 600, RightColumn)));
 
     [Fact]
+    public void Columns_that_stand_close_together_are_not_mixed()
+    {
+        // The left lines end at 316 and 312, the right ones begin at 324: as much room as a letter is high. Browsers and scientific papers leave no more.
+        string[] left = ["The front bar can be set from one to seven, and a higher number means", "stiffer. Try one click at a time and write down how the car feels in", "the middle of the corner."],
+            right = ["The rear bar works the other way round, but nobody", "should turn both of them in one and the same run."];
+        Assert.Equal(string.Join('\n', (string[])[.. left, .. right, ""]) + "\f", TextOf(Lines(40, 700, left) + Lines(324, 700, right)));
+    }
+
+    [Fact]
     public void A_table_is_read_row_by_row() =>
         Assert.Equal("Wing\tRear ride height\tLess than a hundred and sixty miles per hour at most\n+1\t+3.5 mm\tMore than a hundred and sixty miles per hour, or so\n-1\t-5.0 mm\tMuch more than that, on a very long straight indeed\n\f",
             TextOf(Lines(36, 700, "Wing", "+1", "-1") + Lines(100, 700, "Rear ride height", "+3.5 mm", "-5.0 mm")
@@ -118,6 +127,33 @@ public sealed class ManualsPdfTests
     }
 
     [Fact]
+    public void A_page_that_is_written_in_plain_letters_is_unpacked()
+    {
+        // Five letters for four bytes, "z" for four times nothing: a well known library for PDFs still writes every page like this.
+        const string text = "Even this page can be read by everybody, although it looks strange.";
+        foreach (var length in (int[])[0, 1, 2, 3])
+        {
+            var pdf = new ManualsPdfMaker().Pages("").Object(200, $"<< /Filter [/ASCII85Decode /FlateDecode] >>\nstream\n{Letters85(Pack(Encoding.Latin1.GetBytes(Line(36, 700, text) + new string(' ', length))))}~>\nendstream");
+            Assert.Equal(text + "\n\f", TextOf(pdf.Done()));
+        }
+        Assert.Equal("Four\n\f", TextOf(new ManualsPdfMaker().Pages("").Object(200, $"<< /Filter /A85 >>\nstream\n{Letters85([.. "BT /F1 9 Tf (Four) Tj ET"u8, 0, 0, 0, 0])}~>\nendstream").Done()));
+    }
+
+    private static string Letters85(byte[] bytes)
+    {
+        var letters = new StringBuilder();
+        for (var i = 0; i < bytes.Length; i += 4)
+        {
+            var count = Math.Min(4, bytes.Length - i);
+            var (value, five) = (0u, new char[5]);
+            for (var k = 0; k < 4; k++) value = (value << 8) | (k < count ? bytes[i + k] : 0u);
+            for (var k = 4; k >= 0; k--, value /= 85) five[k] = (char)('!' + (value % 85));
+            letters.Append(count == 4 && five.AsSpan().IndexOfAnyExcept('!') < 0 ? "z" : new string(five, 0, count + 1)).Append(i % 60 == 0 ? "\n" : "");
+        }
+        return letters.ToString();
+    }
+
+    [Fact]
     public void A_later_version_of_an_object_replaces_the_first()
     {
         var pdf = new ManualsPdfMaker().Pages(Line(36, 700, "Position 5 is the stiffest one")).Stream(200, "", Line(36, 700, "Position 7 is the stiffest one"));
@@ -165,7 +201,7 @@ public sealed class ManualsPdfTests
         Assert.All(Enum.GetValues<PdfOutcome>().Skip(1), outcome => Assert.EndsWith(".", PdfText.ProblemOf(outcome), StringComparison.Ordinal));
     }
 
-    public static TheoryData<string> Traps => ["bomb", "form in itself", "pages in a circle", "deep lists", "open list", "huge font", "address in a circle", "all letters at one place"];
+    public static TheoryData<string> Traps => ["bomb", "form in itself", "pages in a circle", "deep lists", "open list", "huge font", "address in a circle", "all letters at one place", "remarks without end"];
 
     [Theory]
     [MemberData(nameof(Traps))]
@@ -192,6 +228,8 @@ public sealed class ManualsPdfTests
                 break;
             case "address in a circle": pdf.Pages(good).Object(50, "51 0 R").Object(51, "50 0 R").Object(100, "<< /Type /Page /Contents 200 0 R /Rotate 50 0 R >>"); break;
             case "all letters at one place": pdf.Pages(string.Concat(Enumerable.Repeat(good, 2500))); break;
+            // After "%" everything up to the next line is a remark. Here there is no next line, and 50,000 objects before it.
+            case "remarks without end": pdf.Pages(good).Raw(string.Concat(Enumerable.Repeat("50 0 obj<<>>%", 50_000))).Raw(new string('x', 20_000_000)); break;
         }
         var (time, before) = (Stopwatch.StartNew(), GC.GetTotalAllocatedBytes());
         // A twentieth of the real limits, so that the test is quick.

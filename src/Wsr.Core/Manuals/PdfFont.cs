@@ -140,7 +140,7 @@ internal sealed class PdfFont
     }
 
     /// <summary>The table of the maker: pairs of code and letters, or whole ranges of them.</summary>
-    private void ReadLetters(byte[] map)
+    private void ReadLetters(ReadOnlySpan<byte> map)
     {
         var tokens = new PdfTokens(map);
         var (text, parts, inList) = (new PdfBytes(), new List<(int Value, string Letters, bool InList)>(), false);

@@ -30,8 +30,8 @@ internal static class ManualPage
     /// <param name="names">What the car is called, by us and by the game.</param>
     public static string For(IReadOnlyDictionary<string, string> links, string known, params ReadOnlySpan<string> names)
     {
-        // The name of the file stays the same, only its version and its month move on.
-        if (known.Length > 0) return links.Keys.Where(address => Stem(address) == Stem(known)).Order(StringComparer.Ordinal).LastOrDefault() ?? known;
+        // The name of the file stays the same, only its version and its month move on. An address the user has chosen stays as it is.
+        if (known.Length > 0) return !IsManual(known) ? known : links.Keys.Where(address => Stem(address) == Stem(known)).Order(StringComparer.Ordinal).LastOrDefault() ?? known;
         foreach (var name in names)
         {
             // "Aston Martin Valkyrie" finds "Aston Martin Valkyrie AMR-LMH". Never the other way round: a car with "Evo" behind its name is another car.

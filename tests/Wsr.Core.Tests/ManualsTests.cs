@@ -215,6 +215,39 @@ public sealed class ManualsTests : IDisposable
         Assert.Empty(Shelf().All);
     }
 
+    [Theory]
+    [InlineData("""{ "Manuals": null }"""), InlineData("""{ "NextLook": null, "Page": null }"""), InlineData("""{ "Manuals": [{ "File": null, "Car": "Ferrari 296 GT3" }] }"""), InlineData("[]")]
+    public async Task A_list_of_manuals_that_makes_no_sense_begins_anew(string list)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "manuals.json"), list);
+        _web.On(Page, 200, Link(Ferrari, "Ferrari 296 GT3")).On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\""));
+        var shelf = Shelf();
+        await Look(shelf, InFerrari);
+        Assert.Equal("Ferrari-296-GT3-V4.pdf", shelf.All.Single().File);
+    }
+
+    [Fact]
+    public async Task A_server_in_trouble_is_asked_again_the_next_day()
+    {
+        _web.On(Page, 200, Link(Ferrari, "Ferrari 296 GT3")).On(Ferrari, 503, "Try later");
+        var shelf = Shelf();
+        await Look(shelf, InFerrari);
+        _now = _now.AddDays(1);
+        _web.On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\""));
+        await Look(shelf, InFerrari);
+        Assert.Single(shelf.All);
+    }
+
+    [Fact]
+    public async Task A_call_that_breaks_off_by_itself_is_not_made_again_every_second()
+    {
+        _web.On(Page, _ => throw new TaskCanceledException());
+        var shelf = Shelf();
+        for (var i = 0; i < 3; i++) await Look(shelf, InFerrari);
+        Assert.Single(_web.Calls);
+    }
+
     // ---- which manual belongs to which car ----
 
     [Theory]
@@ -229,6 +262,8 @@ public sealed class ManualsTests : IDisposable
             + Link("https://example.com/Aston-Martin.pdf", "Aston Martin Valkyrie") + "<a href=\"https://www.iracing.com/shop/\">Shop</a><a href=\"broken");
         Assert.Equal(5, links.Count);
         Assert.Equal(address, ManualPage.For(links, Cars.Find(path)?.ManualUrl ?? "", name));
+        // Whatever it is called: the user has chosen this one himself.
+        Assert.Equal("https://example.com/Ferrari-296-GT3-V9.pdf", ManualPage.For(links, "https://example.com/Ferrari-296-GT3-V9.pdf", name));
     }
 
     [Fact]
@@ -261,6 +296,18 @@ public sealed class ManualsTests : IDisposable
         Assert.Empty(_web.Calls);
     }
 
+    [Fact]
+    public async Task The_manual_he_has_added_himself_does_not_stand_there_twice_after_it_was_loaded()
+    {
+        var shelf = Shelf();
+        var own = Directory.CreateDirectory(Path.Combine(_folder, "own")).FullName;
+        File.WriteAllBytes(Path.Combine(own, "Ferrari-296-GT3-V4.pdf"), Manual("1 to 10"));
+        await shelf.AddAsync(Path.Combine(own, "Ferrari-296-GT3-V4.pdf"), "Ferrari 296 GT3");
+        _web.On(Page, 200, Link(Ferrari, "Ferrari 296 GT3")).On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\""));
+        await Look(shelf, InFerrari);
+        Assert.Equal(("Ferrari-296-GT3-V4.pdf", Ferrari), (shelf.All.Single().File, shelf.All[0].Address));
+    }
+
     // ---- two versions of a text ----
 
     [Theory]
@@ -280,6 +327,13 @@ public sealed class ManualsTests : IDisposable
         static string Text(string about) => $"CAR | USER MANUAL\t7\nCHASSIS\nFRONT\nARB BLADES\n{about}\nCAR | USER MANUAL\t8\n\fREAR\nARB BLADES\nThe same bar from 1 to 3.\n";
         Assert.Equal(change.Length == 0 ? [] : [$"Front, ARB blades: {change}"], ManualText.Changes(Text(before), Text(now)));
         Assert.Empty(ManualText.Changes(Text(now), Text(now)));
+    }
+
+    [Fact]
+    public void A_heading_with_too_many_spaces_is_still_a_heading()
+    {
+        static string Text(int most) => $" REAR  WING:\nThe angle goes from 1 to {most}.\n";
+        Assert.Equal(["Rear wing: range changed from 1-10 to 1-12"], ManualText.Changes(Text(10), Text(12)));
     }
 
     [Fact]

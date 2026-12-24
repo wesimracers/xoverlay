@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -52,7 +53,7 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         public Dictionary<string, string> Page { get; init; } = [];
     }
 
-    [JsonSourceGenerationOptions(WriteIndented = true)]
+    [JsonSourceGenerationOptions(WriteIndented = true, RespectNullableAnnotations = true)]
     [JsonSerializable(typeof(State))]
     private sealed partial class StateJson : JsonSerializerContext;
 
@@ -141,7 +142,7 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
             if (address.Length > 0) await FetchAsync(car, address).ConfigureAwait(false);
             pause = Week;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!mayWork())
         {
             // The user drives. The next call begins again.
             pause = TimeSpan.Zero;
@@ -175,6 +176,7 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         var last = NewestOf(car);
         var isHere = last is not null && File.Exists(Place(last.File));
         using var answer = await GetAsync(address, isHere && last!.Address == address ? last.Mark : "").ConfigureAwait(false);
+        if (answer.Status is 429 or >= 500) throw new WebFault(WebFaultKind.Other, "The server has no time.", answer.Status);
         if (!answer.Good)
         {
             if (answer.Status != 304) Log.Warn($"the manual for {car} cannot be loaded, answer {answer.Status}");
@@ -225,7 +227,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         }
     }
 
-    private void Add(Manual manual) => Keep(_state with { Manuals = [.. _state.Manuals, manual with { Added = _clock() }] });
+    /// <summary>A file that the user had added himself before it was loaded is still one manual.</summary>
+    private void Add(Manual manual) => Keep(_state with { Manuals = [.. _state.Manuals.Where(known => known.File != manual.File), manual with { Added = _clock() }] });
 
     private void Keep(State state)
     {
@@ -241,12 +244,12 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         }
     }
 
-    private static State Load(string folder)
+    private static State Load(string folder) => SafeFile.Read(Path.Combine(folder, "manuals.json"), bytes =>
     {
-        var state = SafeFile.Read(Path.Combine(folder, "manuals.json"), bytes => JsonSerializer.Deserialize(bytes, StateJson.Default.State)) ?? new State();
+        var state = JsonSerializer.Deserialize(bytes, StateJson.Default.State)!;
         // The user may delete PDFs in the folder.
         return state with { Manuals = [.. state.Manuals.Where(manual => File.Exists(Path.Combine(folder, manual.File)))] };
-    }
+    }) ?? new State();
 
     /// <summary>A date further away than a week comes from a clock that was wrong.</summary>
     private bool IsDue(DateTime next) => next <= _clock() || next > _clock() + Week;
@@ -269,14 +272,11 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         return free;
     }
 
-    private static bool IsSame(string one, string other)
+    private static bool IsSame(string one, string other) => HashOf(one).AsSpan().SequenceEqual(HashOf(other));
+
+    private static byte[] HashOf(string file)
     {
-        using var first = File.OpenRead(one);
-        using var second = File.OpenRead(other);
-        if (first.Length != second.Length) return false;
-        var (a, b) = (new byte[65536], new byte[65536]);
-        while (first.ReadAtLeast(a, a.Length, throwOnEndOfStream: false) is > 0 and var count)
-            if (second.ReadAtLeast(b, b.Length, throwOnEndOfStream: false) != count || !a.AsSpan(0, count).SequenceEqual(b.AsSpan(0, count))) return false;
-        return true;
+        using var stream = File.OpenRead(file);
+        return SHA256.HashData(stream);
     }
 }

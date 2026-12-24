@@ -116,6 +116,7 @@
       "dials": { "TractionControl": "traction-control-slip", "TractionControl2": "traction-control-gain" },
       "notes": [
         "In the garage the car must stand at least 30 mm high on dry tyres. Wet tyres have a rule of their own.",
+        "The anti-roll bars move on straights and in gentle bends only: turn them before the corner.",
         "For more than one or two clicks of wing, load the setup for the next downforce level and start again from there.",
         "Since June 2025 the full brake bias migration works, before it was half. Halve the migration of older setups and move the bias 1 to 1.25 percent to the front."
       ]
@@ -124,19 +125,19 @@
       "class": "LMP2", "abs": false, "tractionControl": true,
       "settings": {
         "rear-wing": { "step": 1, "min": 12, "max": 17 },
-        "dive-planes rear-heave-spring front-torsion-bar rear-spring {}-bar-size {}-bar {}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-bias brake-pads {}-master-cylinder gears": {},
-        "wing-gurney deck-gurney": { "choices": ["Off", "On"] },
+        "dive-planes rear-heave-spring front-torsion-bar rear-spring {}-bar-size {}-bar {}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-pads {}-master-cylinder gears": {},
+        "brake-bias": { "step": 0.25, "checked": true }, "wing-gurney deck-gurney": { "choices": ["Off", "On"] },
         "front-heave-spring": { "effect": "Carries the downforce of the front and does nothing in roll. Soft, medium and hard are bump rubbers that get stiffer as they compress, the numbers are ordinary springs." },
-        "front-heave-perch": { "name": "Front heave spring gap", "effect": "How far the front sinks before the heave spring starts to work. A small gap holds the nose up sooner. It cannot be preloaded." },
-        "rear-heave-perch": { "name": "Rear third spring gap", "effect": "How far the rear sinks before the third spring starts to work. A small gap holds the rear up sooner. It cannot be preloaded." },
+        "front-heave-perch": { "name": "Front heave spring gap", "higher": "more", "balance": "+++", "effect": "How far the front sinks before the heave spring starts to work. A small gap holds the nose up sooner. It cannot be preloaded." },
+        "rear-heave-perch": { "name": "Rear third spring gap", "higher": "more", "balance": "---", "effect": "How far the rear sinks before the third spring starts to work. A small gap holds the rear up sooner. It cannot be preloaded." },
         "front-torsion-turns": { "higher": "less" }, "rear-perch": { "step": 0.5 }, "diff-preload": { "step": 5, "balance": "--?" },
         "diff-ramps": { "effect": "How hard the differential locks when you accelerate (first number) and brake (second number). Smaller angles lock harder." },
         "diff-plates": { "balance": "-??" }, "traction-control-gain traction-control-slip throttle-shape": { "step": 1 },
-        "power-steering": { "step": 1 }
+        "power-steering": { "step": 1, "min": 1, "max": 5, "checked": true }
       },
       "manualOrder": ["front-torsion-turns", "rear-perch", "rear-wing", "front-heave-spring", "rear-heave-spring", "front-bar", "rear-bar", "diff-plates", "diff-ramps",
         "diff-preload"],
-      "cockpit": ["brake-bias", "traction-control-gain", "traction-control-slip", "throttle-shape"],
+      "cockpit": ["brake-bias", "traction-control-gain", "traction-control-slip", "throttle-shape", "power-steering"],
       "dials": { "TractionControl": "traction-control-gain", "TractionControl2": "traction-control-slip" }
     },
     "lmp3": {
@@ -159,7 +160,7 @@
         "rear-wing {}-ride-height {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
         "{}-bump-gap": { "min": 5, "checked": true },
         "diff-preload": { "step": 5, "balance": "-?+", "effect": "Always locks a little. More makes the rear calm when you lift and brake, but it steps out more suddenly on the throttle. It helps when one rear wheel spins out of slow corners." },
-        "diff-plates": { "balance": "-?+", "effect": "Multiplies the locking force. More plates: more understeer off the throttle, more oversteer on it, less spinning of the inner wheel on kerbs." },
+        "diff-plates": { "step": 2, "balance": "-?+", "effect": "Multiplies the locking force. More plates: more understeer off the throttle, more oversteer on it, less spinning of the inner wheel on kerbs." },
         "{}-camber {}-toe": { "step": 0.1 }, "abs traction-control": { "step": 1 }
       },
       "cockpit": ["brake-bias", "abs", "traction-control"],
@@ -167,6 +168,7 @@
         "Since June 2026 the range of the traction control depends on the tyre: dry and wet tyres each have their own numbers, and the garage shows which ones are there.",
         "Since December 2025 the ride height stays the same when a spring is changed.",
         "Legal height is the lowest of the front splitter and the ride heights.",
+        "The rear wing and the anti-roll bars can be changed at a pit stop.",
         "The best wing and the heights belong together. Take the correction for more or less wing from the calculator on the tyre and aero page: the numbers here do not hold for every wing."
       ]
     },
@@ -258,7 +260,7 @@
   },
   "cars": {
     "Acura ARX-06": {
-      "kind": "gtp", "paths": ["acuraarx06gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "2025/01/Acura-ARX-06-GTP-V2.pdf",
+      "kind": "gtp", "paths": ["acuraarx06gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/Acura-ARX-06-GTP-V2.pdf",
       "rideHeight": { "front": 25, "rear": 45, "checked": true },
       "settings": {
         "rear-wing": { "step": 0.5, "min": 6, "max": 10 }, "front-heave-spring": { "min": 90 }, "rear-heave-spring": { "name": "Rear heave spring", "min": 60 },
@@ -274,7 +276,7 @@
       ]
     },
     "BMW M Hybrid V8": {
-      "kind": "gtp", "paths": ["bmwlmdh"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "2025/01/BMW-M-Hybrid-V8-V2.pdf",
+      "kind": "gtp", "paths": ["bmwlmdh"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/BMW-M-Hybrid-V8-V2.pdf",
       "rideHeight": { "rear": 50, "note": "Run the front as low as it goes without touching the ground. Least drag with both ends low.", "checked": true },
       "settings": {
         "{}-heave-spring": { "min": 0, "max": 900 }, "front-heave-perch": { "min": -100, "max": 100 }, "{}-pushrod": { "min": -40, "max": 40 },
@@ -289,7 +291,7 @@
       ]
     },
     "Cadillac V-Series.R": {
-      "kind": "gtp", "paths": ["cadillacvseriesrgtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "2025/01/Cadillac-V-Series.R-GTP-V2.pdf",
+      "kind": "gtp", "paths": ["cadillacvseriesrgtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/01/Cadillac-V-Series.R-GTP-V2.pdf",
       "rideHeight": { "front": 20, "rear": 35, "note": "The least drag comes with the front near 30 mm.", "checked": true },
       "settings": {
         "front-torsion-bar": { "choices": ["13.90", "14.34", "14.76", "15.14", "15.51", "15.86", "16.19", "16.51", "16.81", "17.11", "17.39", "17.67", "17.94", "18.20"] },
@@ -301,7 +303,7 @@
       "notes": ["TC A is the slip and TC B the gain. The hybrid system runs by itself since September 2025, there is no mode to choose."]
     },
     "Porsche 963": {
-      "kind": "gtp", "paths": ["porsche963gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "2025/03/Porsche-963-GTP-V2.pdf",
+      "kind": "gtp", "paths": ["porsche963gtp"], "wheelbase": 3148, "kg": 1030, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Porsche-963-GTP-V2.pdf",
       "rideHeight": { "front": 25, "rear": 45, "checked": true },
       "settings": {
         "front-heave-spring": { "min": 150, "max": 600 }, "front-heave-perch": { "min": 40, "max": 90 }, "front-roll-spring": { "step": 10, "min": 50, "max": 300 },
@@ -349,7 +351,7 @@
       "notes": ["There is no official manual and no data for this car yet. It has no hybrid system."]
     },
     "Dallara P217": {
-      "kind": "lmp2", "paths": ["dallarap217"], "wheelbase": 3010, "kg": 950, "checked": true, "manual": "2025/03/UM-Dallara-P217-LMP2-V2.pdf",
+      "kind": "lmp2", "paths": ["dallarap217"], "wheelbase": 3010, "kg": 950, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/UM-Dallara-P217-LMP2-V2.pdf",
       "rideHeight": { "front": 5, "rear": 50, "note": "Every millimetre counts on this car. Over the target the rear gets nervous under braking.", "checked": true },
       "wing": { "up": [-3, 3.5], "down": [2, -5], "most": 17, "checked": true },
       "order": ["rear-wing", "front-torsion-turns", "rear-perch", "front-heave-spring", "rear-heave-spring", "front-bar", "rear-bar", "diff-preload", "diff-ramps", "diff-plates",
@@ -357,12 +359,11 @@
       "notes": [
         "By top speed: under 270 km/h high downforce, 270 to 290 medium, over 290 low.",
         "At Le Mans the low downforce body is fixed and the dive planes come off.",
-        "Dive planes and rear wing can be changed at a pit stop.",
-        "The power steering moves in the pits only."
+        "Dive planes and rear wing can be changed at a pit stop."
       ]
     },
     "Ligier JS P320": {
-      "kind": "lmp3", "paths": ["ligierjsp320"], "wheelbase": 2860, "kg": 950, "checked": true, "manual": "2025/03/Ligier-JS-P320-V2.pdf",
+      "kind": "lmp3", "paths": ["ligierjsp320"], "wheelbase": 2860, "kg": 950, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Ligier-JS-P320-V2.pdf",
       "notes": [
         "The cross weight must be between 49.5 and 50.5 percent to pass the inspection.",
         "The front springs can only be changed as a pair.",
@@ -370,7 +371,7 @@
       ]
     },
     "Acura NSX GT3 Evo 22": {
-      "kind": "gt3", "paths": ["acuransxevo22gt3"], "wheelbase": 2642, "kg": 1320, "checked": true, "manual": "2024/12/Acura-GT3_Manual_V2.pdf",
+      "kind": "gt3", "paths": ["acuransxevo22gt3"], "wheelbase": 2642, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/Acura-GT3_Manual_V2.pdf",
       "rideHeight": { "front": 40, "rear": 55, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1, 2], "down": [1, -2], "most": 11 },
       "settings": {
         "front-bar": { "step": 1, "min": 1, "max": 8, "checked": true }, "rear-bar": { "step": 1, "min": 1, "max": 5, "checked": true },
@@ -381,7 +382,7 @@
       "notes": ["The rear wing works more strongly since December 2025 than the manual says."]
     },
     "Aston Martin Vantage GT3 Evo": {
-      "kind": "gt3", "paths": ["amvantageevogt3"], "wheelbase": 2769, "kg": 1330, "checked": true, "manual": "2026/01/Aston-Martin-GT3-Evo-V1.pdf",
+      "kind": "gt3", "paths": ["amvantageevogt3"], "wheelbase": 2769, "kg": 1330, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Aston-Martin-GT3-Evo-V1.pdf",
       "rideHeight": { "front": 35, "rear": 70, "note": "Least drag near 17.5 mm at both ends.", "checked": true },
       "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 10.5, "checked": true },
       "settings": {
@@ -397,7 +398,7 @@
       "notes": ["The garage shows about 4 mm of rear height for one more degree of wing, the manual says 4.5.", "The front splitter must stay above 50 mm."]
     },
     "Audi R8 LMS Evo II GT3": {
-      "kind": "gt3", "paths": ["audir8lmsevo2gt3"], "wheelbase": 2700, "kg": 1320, "checked": true, "manual": "2024/07/Audi-R8-LMS-EVO-II-GT3_Manual.pdf",
+      "kind": "gt3", "paths": ["audir8lmsevo2gt3"], "wheelbase": 2700, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Audi-R8-LMS-EVO-II-GT3_Manual.pdf",
       "rideHeight": { "front": 40, "rear": 62, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-2.4, 7.2], "down": [2.4, -7.2], "most": 7 },
       "settings": {
         "{}-bar": { "note": "Six choices from 1-1, the softest, to 3-3, the stiffest." },
@@ -410,7 +411,7 @@
       "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
     },
     "BMW M4 GT3 Evo": {
-      "kind": "gt3", "paths": ["bmwm4gt3"], "wheelbase": 2916, "kg": 1285, "checked": true, "manual": "2024/07/BMW-M4-GT3-Manual_V3.pdf",
+      "kind": "gt3", "paths": ["bmwm4gt3"], "wheelbase": 2916, "kg": 1285, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/BMW-M4-GT3-Manual_V3.pdf",
       "rideHeight": { "front": 35, "rear": 80, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 6 },
       "settings": {
         "rear-wing": { "step": 1 }, "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown", "step": 1 },
@@ -421,7 +422,7 @@
       ]
     },
     "Chevrolet Corvette Z06 GT3.R": {
-      "kind": "gt3", "paths": ["chevyvettez06rgt3"], "wheelbase": 2718, "kg": 1335, "checked": true, "manual": "2024/06/Chevrolet-Corvette-Z06-GT3_manual_V2.pdf",
+      "kind": "gt3", "paths": ["chevyvettez06rgt3"], "wheelbase": 2718, "kg": 1335, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Chevrolet-Corvette-Z06-GT3_manual_V2.pdf",
       "rideHeight": { "front": 37.5, "rear": 57.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4], "down": [1.5, -4], "most": 9.5 },
       "settings": {
         "{}-bar": { "higher": "less", "step": 1, "min": 0, "max": 6, "checked": true, "note": "6 is the softest, 0 the stiffest." },
@@ -433,7 +434,7 @@
       "notes": ["The rear suspension was changed in September 2026."]
     },
     "Ferrari 296 GT3": {
-      "kind": "gt3", "paths": ["ferrari296gt3"], "wheelbase": 2660, "kg": 1350, "checked": true, "manual": "2024/06/Ferrari-296-GT3-V4.pdf",
+      "kind": "gt3", "paths": ["ferrari296gt3"], "wheelbase": 2660, "kg": 1350, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Ferrari-296-GT3-V4.pdf",
       "rideHeight": { "front": 37.5, "rear": 58.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1, 3], "down": [1, -3], "most": 10 },
       "settings": {
         "{}-bar": { "unit": "degrees" }, "{}-bar-size": {}, "abs": { "min": 2, "max": 12, "off": 1, "checked": true, "note": "2 to 7 are for dry, 8 to 12 for wet." },
@@ -447,18 +448,18 @@
       ]
     },
     "Lamborghini Huracan GT3 Evo": {
-      "kind": "gt3", "paths": ["lamborghinievogt3"], "wheelbase": 2645, "kg": 1285, "checked": true, "manual": "2024/07/UM-Lamborghini-Huracan-GT3-Evo-V3.pdf",
+      "kind": "gt3", "paths": ["lamborghinievogt3"], "wheelbase": 2645, "kg": 1285, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/UM-Lamborghini-Huracan-GT3-Evo-V3.pdf",
       "rideHeight": { "front": 40, "rear": 62, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.2, 3.6], "down": [1.2, -3.6], "most": 12 },
       "settings": {
         "{}-bar": { "note": "Six choices from 1-1, the softest, to 3-3, the stiffest." },
         "abs": { "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." },
-        "traction-control": { "off": 12, "note": "10 and 11 do the same." },
+        "traction-control": { "off": 12 },
         "front-slow-bump": { "name": "Front bump", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast bump together." },
         "front-slow-rebound": { "name": "Front rebound", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast rebound together." },
         "rear-slow-bump": { "name": "Rear bump", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast bump together." },
-        "rear-slow-rebound": { "name": "Rear rebound", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast rebound together." },
+        "rear-slow-rebound": { "name": "Rear rebound", "balance": "???", "effect": "Stiffer holds the rear down and steady at speed, softer gives it more grip on bumps.", "note": "The numbers are negative: closer to zero is stiffer. It moves slow and fast rebound together." },
         "{}-fast-bump {}-fast-rebound": null,
-        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "1 is linear, 3 is S-shaped, 2 is in between." }
+        "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "One end is linear, the other S-shaped, 2 is in between. An update of December 2023 turned the order round, and the manual does not say so." }
       },
       "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
     },
@@ -468,7 +469,7 @@
       "notes": ["New in December 2026. There is no official manual and no data for this car yet."]
     },
     "McLaren 720S GT3 Evo": {
-      "kind": "gt3", "paths": ["mclaren720sgt3"], "wheelbase": 2696, "kg": 1300, "checked": true, "manual": "2024/09/Mclaren-720S-GT3_V2.pdf",
+      "kind": "gt3", "paths": ["mclaren720sgt3"], "wheelbase": 2696, "kg": 1300, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Mclaren-720S-GT3_V2.pdf",
       "rideHeight": { "front": 35, "rear": 70, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4.5], "down": [1.5, -4.5], "most": 10.5 },
       "settings": {
         "front-bar": { "higher": "unknown", "step": 1, "min": 1, "max": 8, "note": "The manual contradicts itself here. Try one click: softer means more front grip." },
@@ -482,7 +483,7 @@
       "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
     },
     "Mercedes-AMG GT3 2020": {
-      "kind": "gt3", "paths": ["mercedesamgevogt3"], "wheelbase": 2630, "kg": 1320, "checked": true, "manual": "2026/09/Mercedes-AMG-GT3-2020-Manual_V10.pdf",
+      "kind": "gt3", "paths": ["mercedesamgevogt3"], "wheelbase": 2630, "kg": 1320, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/09/Mercedes-AMG-GT3-2020-Manual_V10.pdf",
       "rideHeight": { "front": 40, "rear": 67.5, "note": "Least drag near 17.5 mm at both ends.", "checked": true },
       "wing": { "up": [-1.2, 3.6], "down": [1.2, -3.6], "most": 9, "checked": true },
       "settings": {
@@ -496,7 +497,7 @@
       "notes": ["The garage says 1 mm less front height or 2 mm more rear height for one more degree of wing, the manual says 1.2 or 3.6. Trust the calculator."]
     },
     "Ford Mustang GT3": {
-      "kind": "gt3", "paths": ["fordmustanggt3"], "wheelbase": 2777, "kg": 1315, "checked": true, "manual": "2024/06/Mustang-GT3_Manual_V2.pdf",
+      "kind": "gt3", "paths": ["fordmustanggt3"], "wheelbase": 2777, "kg": 1315, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/06/Mustang-GT3_Manual_V2.pdf",
       "rideHeight": { "front": 37.5, "rear": 57.5, "note": "Least drag near 17.5 mm at both ends." }, "wing": { "up": [-1.5, 4], "down": [1.5, -4], "most": 9 },
       "settings": {
         "{}-bar": { "step": 1, "min": 1, "max": 5, "checked": true },
@@ -508,9 +509,9 @@
       "cockpit": ["brake-bias", "abs", "traction-control", "throttle-shape"]
     },
     "Porsche 911 GT3 R (992)": {
-      "kind": "gt3", "paths": ["porsche992rgt3"], "wheelbase": 2507, "kg": 1250, "checked": true, "manual": "2024/09/Porsche-911-GT3-R-992_V2.pdf",
+      "kind": "gt3", "paths": ["porsche992rgt3"], "wheelbase": 2507, "kg": 1250, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Porsche-911-GT3-R-992_V2.pdf",
       "settings": {
-        "traction-control": { "off": 0 }, "diff-plates": { "choices": ["4", "6", "8"] },
+        "traction-control": { "off": 0 }, "diff-plates": { "min": 4, "max": 12 },
         "throttle-shape": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "3 is linear, 1 starts gently, 2 is in between." }, "abs": {},
         "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "less", "step": 1 }
       },
@@ -521,7 +522,7 @@
       ]
     },
     "Aston Martin Vantage GT4": {
-      "kind": "gt4", "paths": ["amvantagegt4"], "wheelbase": 2703, "kg": 1283, "checked": true, "manual": "2025/03/Aston-Vantage-GT4-Manual_V4.pdf",
+      "kind": "gt4", "paths": ["amvantagegt4"], "wheelbase": 2703, "kg": 1283, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Aston-Vantage-GT4-Manual_V4.pdf",
       "settings": {
         "{}-bar": { "step": 1, "min": 1, "max": 3 }, "abs traction-control": { "min": 1, "max": 11, "off": 0 }, "diff-preload": { "balance": "-??" },
         "{}-slow-bump {}-slow-rebound": { "step": 1 }
@@ -529,7 +530,7 @@
       "notes": ["The differential preload can be set since September 2026."]
     },
     "BMW M4 GT4 (F82)": {
-      "kind": "gt4", "paths": ["bmwm4gt4"], "wheelbase": 2808, "kg": 1440, "checked": true, "manual": "2024/07/BMW-M4-GT4-V2.pdf",
+      "kind": "gt4", "paths": ["bmwm4gt4"], "wheelbase": 2808, "kg": 1440, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/BMW-M4-GT4-V2.pdf",
       "settings": {
         "front-bar": { "step": 1, "min": 1, "max": 3, "checked": true }, "rear-bar": { "step": 1, "min": 1, "max": 3 }, "abs traction-control": null,
         "stability-control": { "name": "DSC", "choices": ["Off", "MDM", "On"], "higher": "more", "balance": "??-", "checked": true, "effect": "Stability control. On cuts the power hard, MDM lets the car move a little, Off does nothing." },
@@ -537,11 +538,11 @@
         "{}-slow-bump": { "step": 1, "min": 0, "max": 25 }, "{}-slow-rebound": { "step": 1, "min": 0, "max": 18 }
       },
       "cockpit": ["brake-bias", "stability-control", "engine-map"],
-      "dials": { "TractionControl": "stability-control" },
+      "dials": { "TractionControl": "stability-control", "ThrottleShape": "engine-map" },
       "notes": ["What the game calls traction control is the DSC mode on this car."]
     },
     "BMW M4 GT4 Evo (G82)": {
-      "kind": "gt4", "paths": ["bmwm4evogt4"], "wheelbase": 2857, "kg": 1532, "checked": true, "manual": "2024/12/BMW-M4-G82-GT4-Manual-V2.pdf",
+      "kind": "gt4", "paths": ["bmwm4evogt4"], "wheelbase": 2857, "kg": 1532, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/BMW-M4-G82-GT4-Manual-V2.pdf",
       "settings": {
         "front-bar": { "step": 1, "min": 1, "max": 5 }, "rear-bar": { "step": 1, "min": 0, "max": 5, "note": "0 takes the bar off: much less oversteer." },
         "brake-bias": { "min": 45, "max": 65, "checked": true }, "abs": null,
@@ -555,7 +556,7 @@
       "notes": ["What the game calls ABS is the DSC setting on this car.", "The damper numbers were negative in the manual and are positive now."]
     },
     "McLaren 570S GT4": {
-      "kind": "gt4", "paths": ["mclaren570sgt4"], "wheelbase": 2674, "kg": 1425, "checked": true, "manual": "2024/07/McLaren-570S-GT4-Manual-V2.pdf",
+      "kind": "gt4", "paths": ["mclaren570sgt4"], "wheelbase": 2674, "kg": 1425, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/McLaren-570S-GT4-Manual-V2.pdf",
       "settings": {
         "{}-bar": { "step": 1, "min": 1, "max": 2 }, "brake-bias abs traction-control": null,
         "stability-control": { "choices": ["Track", "Sport", "Normal"], "higher": "more", "balance": "--?", "checked": true, "effect": "Traction control, ABS and stability control in one. Normal helps the most and brakes with the most bias to the front, Track helps the least, has no stability control and turns in best." },
@@ -565,7 +566,7 @@
       "notes": ["The brake bias cannot be set since September 2025, it follows the driver aids."]
     },
     "Mercedes-AMG GT4": {
-      "kind": "gt4", "paths": ["mercedesamggt4"], "wheelbase": 2630, "kg": 1486, "checked": true, "manual": "2024/07/Mercedes-AMG-GT4-Manual-V2.pdf",
+      "kind": "gt4", "paths": ["mercedesamggt4"], "wheelbase": 2630, "kg": 1486, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Mercedes-AMG-GT4-Manual-V2.pdf",
       "settings": {
         "{}-bar {}-slow-bump {}-slow-rebound": { "step": 1 },
         "abs traction-control": { "higher": "less", "min": 1, "max": 11, "off": 12, "note": "Backwards to most cars: 1 helps the most, 11 the least." },
@@ -573,7 +574,7 @@
       }
     },
     "Porsche 718 Cayman GT4": {
-      "kind": "gt4", "paths": ["porsche718gt4"], "wheelbase": 2476, "kg": 1331, "checked": true, "manual": "2024/07/Porsche-718-Cayman-GT4-Manual-V5.pdf",
+      "kind": "gt4", "paths": ["porsche718gt4"], "wheelbase": 2476, "kg": 1331, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-718-Cayman-GT4-Manual-V5.pdf",
       "settings": {
         "front-bar {}-slow-bump {}-slow-rebound": { "step": 1 }, "rear-bar": { "step": 1, "min": 1, "max": 7 }, "abs": null,
         "traction-control": { "choices": ["0", "1"], "checked": true, "effect": "A switch: 0 is off, 1 is on. Until December 2026 it was the other way round." },
@@ -581,7 +582,10 @@
       },
       "cockpit": ["brake-bias", "stability-control", "traction-control"],
       "dials": { "Abs": "stability-control" },
-      "notes": ["What the game calls ABS is the dial for traction control and ABS together on this car."]
+      "notes": [
+        "What the game calls ABS is the dial for traction control and ABS together on this car.",
+        "Its first traction control is the switch for traction control, its second the switch for stability control: 0 is off, 1 is on."
+      ]
     },
     "Ford Mustang GT4": {
       "kind": "gt4", "paths": ["fordmustanggt4"],
@@ -597,148 +601,165 @@
     },
     "Porsche 911 Cup (992.2)": {
       "class": "CUP", "paths": ["porsche9922cup"], "abs": true, "tractionControl": true, "wheelbase": 2469, "kg": 1288, "checked": true,
-      "manual": "2026/01/Porsche-Cup-992.2-V1.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Porsche-Cup-992.2-V1.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
         "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
-      }
+      },
+      "cockpit": ["abs", "traction-control", "throttle-shape"],
+      "notes": ["The rear wing and the anti-roll bars can be changed at a pit stop."]
     },
     "Porsche 911 GT3 Cup (992.1)": {
-      "class": "CUP", "paths": ["porsche992cup"], "manual": "2024/07/Porsche-911-GT3-Cup-992_Manual.pdf",
-      "notes": ["The size and weight in the official manual belong to the GT3 R, so they are not used."]
+      "class": "CUP", "paths": ["porsche992cup"], "manual": "https://s100.iracing.com/wp-content/uploads/2024/07/Porsche-911-GT3-Cup-992_Manual.pdf",
+      "notes": [
+        "The size and weight in the official manual belong to the GT3 R, so they are not used.",
+        "The rear wing and the anti-roll bars can be changed at a pit stop."
+      ]
     },
     "Ferrari 296 Challenge": {
       "class": "CUP", "paths": ["ferrari296challenge"], "abs": true, "tractionControl": true, "wheelbase": 2600, "kg": 1470, "checked": true,
-      "manual": "2025/06/Ferrari-296-Challenge.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Ferrari-296-Challenge.pdf",
       "settings": {
         "abs": { "step": 1, "min": 1, "max": 4, "checked": true, "note": "1 and 2 are for dry, 3 and 4 for wet. It cannot be switched off." },
         "traction-control": { "name": "Traction control 1", "step": 1, "min": 1, "max": 4, "off": 0, "checked": true, "effect": "Works against wheelspin. 0 also switches the second one off." },
         "traction-control-slip": { "name": "Traction control 2", "step": 1, "min": 1, "max": 4, "checked": true, "effect": "Works when the car slides sideways. Low numbers let it slide more and lock the differential harder on the throttle." }
       },
+      "cockpit": ["abs", "traction-control", "traction-control-slip"],
       "dials": { "TractionControl2": "traction-control-slip" }
     },
     "BMW M2 CS Racing": {
       "class": "M2", "paths": ["bmwm2csr"], "abs": true, "tractionControl": true, "wheelbase": 2692, "kg": 1544, "checked": true,
-      "manual": "2024/12/BMW-M2-CSR-Manual_V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/BMW-M2-CSR-Manual_V2.pdf",
       "settings": {
         "stability-control": { "name": "DSC", "choices": ["Off", "MDM", "On"], "higher": "more", "balance": "??-", "checked": true, "effect": "Stability control. On cuts the power hard, MDM lets the car move a little, Off does nothing." },
         "throttle-shape": { "name": "FDS", "choices": ["Dry", "Wet"], "checked": true, "effect": "Dry gives more at the start of the pedal, wet starts gently. Neither is faster." }
-      }
+      },
+      "cockpit": ["stability-control", "throttle-shape"],
+      "dials": { "TractionControl": "stability-control" },
+      "notes": ["What the game calls traction control is the DSC mode on this car."]
     },
     "Toyota GR86": {
       "class": "GR86", "paths": ["toyotagr86"], "abs": true, "tractionControl": true, "wheelbase": 2575, "kg": 1297, "checked": true,
-      "manual": "2024/09/Toyota_GR86_Manual_V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Toyota_GR86_Manual_V2.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 3, "off": 0, "checked": true }
-      }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
-    "Mazda MX-5 Cup": { "class": "MX5", "paths": ["mx5 mx52016"], "wheelbase": 2311, "kg": 975, "checked": true, "manual": "2025/02/Global-Mazda-MX5_Manual_V2.pdf" },
+    "Mazda MX-5 Cup": { "class": "MX5", "paths": ["mx5 mx52016"], "wheelbase": 2311, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/02/Global-Mazda-MX5_Manual_V2.pdf" },
     "Audi RS 3 LMS TCR": {
-      "class": "TCR", "paths": ["audirs3lms"], "abs": true, "wheelbase": 2665, "kg": 1397, "manual": "2025/03/Audi_RS3_LMS_TCR_V2.pdf",
+      "class": "TCR", "paths": ["audirs3lms"], "abs": true, "wheelbase": 2665, "kg": 1397, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Audi_RS3_LMS_TCR_V2.pdf",
       "settings": {
         "abs": { "choices": ["0", "1"], "off": 0, "checked": true, "effect": "A switch: 0 is off, 1 is on." }
-      }
+      },
+      "cockpit": ["abs"]
     },
     "Honda Civic Type R TCR": {
-      "class": "TCR", "paths": ["hondacivictyper"], "abs": true, "wheelbase": 2700, "kg": 1406, "checked": true, "manual": "2025/03/Honda-Civic-Type-R_TCR.pdf",
+      "class": "TCR", "paths": ["hondacivictyper"], "abs": true, "wheelbase": 2700, "kg": 1406, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Honda-Civic-Type-R_TCR.pdf",
       "settings": {
         "abs": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true }
-      }
+      },
+      "cockpit": ["abs"]
     },
     "Hyundai Elantra N TCR": {
-      "class": "TCR", "paths": ["hyundaielantracn7"], "abs": true, "wheelbase": 2750, "kg": 1434, "checked": true, "manual": "2025/03/Hyundai-Elantra-N-TCR_V3.pdf",
+      "class": "TCR", "paths": ["hyundaielantracn7"], "abs": true, "wheelbase": 2750, "kg": 1434, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Hyundai-Elantra-N-TCR_V3.pdf",
       "settings": {
         "abs": { "step": 1, "min": 1, "max": 5, "higher": "unknown", "checked": true, "effect": "Not more or less help but five situations: 1 dry, 2 damp, 3 wet, 4 behind the safety car, 5 emergency." }
-      }
+      },
+      "cockpit": ["abs"]
     },
     "Hyundai Veloster N TCR": {
-      "class": "TCR", "paths": ["hyundaivelostern"], "abs": true, "wheelbase": 2650, "kg": 1411, "checked": true, "manual": "2025/03/Hyundai-Veloster-N-TC-Manual-V4.pdf",
+      "class": "TCR", "paths": ["hyundaivelostern"], "abs": true, "wheelbase": 2650, "kg": 1411, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Hyundai-Veloster-N-TC-Manual-V4.pdf",
       "settings": {
         "abs": { "step": 1, "min": 1, "max": 5, "higher": "unknown", "checked": true, "effect": "Not more or less help but five situations: 1 dry, 2 damp, 3 wet, 4 behind the safety car, 5 emergency." }
-      }
+      },
+      "cockpit": ["abs"]
     },
     "BMW M8 GTE": {
-      "class": "GTE", "paths": ["bmwm8gte"], "tractionControl": true, "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "2024/09/BMW-M8-GTE_Manual_V2.pdf",
+      "class": "GTE", "paths": ["bmwm8gte"], "tractionControl": true, "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
       "settings": {
         "traction-control": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true },
         "traction-control-slip": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true, "effect": "Works when the car slides sideways. More help reacts sooner." },
         "engine-map": { "step": 1, "min": 1, "max": 12, "checked": true, "effect": "1 has the full power. 2 to 11 save more and more fuel, 12 is for the safety car." }
-      }
+      },
+      "cockpit": ["traction-control", "traction-control-slip", "engine-map"],
+      "dials": { "TractionControl2": "traction-control-slip" }
     },
     "Ferrari 488 GT3 Evo 2020": {
       "class": "GT3", "paths": ["ferrarievogt3"], "abs": true, "tractionControl": true, "wheelbase": 2710, "kg": 1283, "checked": true,
-      "manual": "2023/10/Ferrari-488-GT3-EVO-2020.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Ferrari-488-GT3-EVO-2020.pdf",
       "settings": {
-        "traction-control": { "step": 1, "min": 2, "max": 12, "off": 1, "checked": true },
-        "engine-map": { "step": 1, "min": 1, "max": 12, "checked": true, "effect": "1 has the full power. 2 to 11 save more and more fuel, 12 is for the safety car." }
-      }
+        "traction-control": { "step": 1, "min": 2, "max": 12, "off": 1 }
+      },
+      "cockpit": ["traction-control"]
     },
     "Ferrari 488 GT3": {
       "class": "GT3", "paths": ["ferrari488gt3"], "abs": true, "tractionControl": true, "wheelbase": 2713, "kg": 1283, "checked": true,
-      "manual": "2023/10/UM-Ferrari-488-GT3-Manual-V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Ferrari-488-GT3-Manual-V2.pdf",
       "settings": {
-        "traction-control": { "step": 1, "min": 1, "max": 5, "off": 6, "checked": true },
-        "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "10 and 11 do the same." },
-        "engine-map": { "step": 1, "min": 1, "max": 12, "checked": true, "effect": "1 has the full power. 2 to 11 save more and more fuel, 12 is for the safety car." }
-      }
+        "traction-control": { "step": 1, "min": 1, "max": 5, "off": 6 }, "abs": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "Audi R8 LMS GT3": {
       "class": "GT3", "paths": ["audir8gt3"], "abs": true, "tractionControl": true, "wheelbase": 2700, "kg": 1285, "checked": true,
-      "manual": "2023/10/UM-Audi-R8-LMS-GT3-Manual.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Audi-R8-LMS-GT3-Manual.pdf",
       "settings": {
-        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "10 and 11 do the same." }
-      }
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "Mercedes-AMG GT3": {
       "class": "GT3", "paths": ["mercedesamggt3"], "abs": true, "tractionControl": true, "wheelbase": 2635, "kg": 1285, "checked": true,
-      "manual": "2023/10/UM-Mercedes-AMG-GT3-Manual-V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-GT3-Manual-V2.pdf",
       "settings": {
-        "traction-control": { "higher": "less", "step": 1, "checked": true, "note": "Backwards to most cars: 1 helps the most, 12 the least." },
-        "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true },
-        "engine-map": { "step": 1, "min": 1, "max": 3, "checked": true, "effect": "3 has the full power. 2 and 1 save fuel." }
-      }
+        "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 12, "note": "Backwards to most cars: 1 helps the most, 12 the least." },
+        "abs": { "step": 1, "min": 1, "max": 11, "off": 12 }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "Porsche 911 GT3 R": {
-      "class": "GT3", "paths": ["porsche911rgt3"], "abs": true, "tractionControl": true, "wheelbase": 2459, "kg": 1280, "manual": "2023/10/UM-Porsche-911-GT3-R.pdf",
+      "class": "GT3", "paths": ["porsche911rgt3"], "abs": true, "tractionControl": true, "wheelbase": 2459, "kg": 1280, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Porsche-911-GT3-R.pdf",
       "settings": {
-        "traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true }, "traction-control-slip": { "step": 1, "min": 0, "max": 11, "checked": true },
-        "abs": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true, "note": "10 and 11 do the same." },
-        "engine-map": { "step": 1, "min": 0, "max": 4, "checked": true, "effect": "4 has the full power. 3 and 2 save fuel, 1 and 0 are for the safety car." }
+        "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0 }, "traction-control-slip": { "step": 1, "min": 0, "max": 11 }
       },
-      "controls": { "dcFuelMixture": "EngineMap" },
+      "cockpit": ["abs", "traction-control", "traction-control-slip"],
       "dials": { "TractionControl2": "traction-control-slip" }
     },
     "Ford GT GT3": {
       "class": "GT3", "paths": ["fordgt gt3"], "abs": true, "tractionControl": true, "wheelbase": 2720, "kg": 1285, "checked": true,
-      "manual": "2024/01/UM-Ford-GT-GT3-V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-Ford-GT-GT3-V2.pdf",
       "settings": {
         "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
         "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." }
-      }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "McLaren MP4-12C GT3": {
       "class": "GT3", "paths": ["mclarenmp4"], "abs": true, "tractionControl": true, "wheelbase": 2681, "kg": 1278, "checked": true,
-      "manual": "2024/01/UM-McLaren-MP4-12C-GT3-V3.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-McLaren-MP4-12C-GT3-V3.pdf",
       "settings": {
         "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
         "abs": { "step": 1, "min": 1, "max": 11, "off": 12, "checked": true, "note": "1 to 6 are for dry, 7 to 11 for wet." }
-      }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "Porsche Mission R": {
       "class": "PMR", "paths": ["porschemissionr"], "abs": true, "tractionControl": true, "hybrid": false, "wheelbase": 2560, "kg": 1572, "checked": true,
-      "manual": "2023/09/Porsche-Mission-R-real-Manual-V5-1.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/09/Porsche-Mission-R-real-Manual-V5-1.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
         "front-bar": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "1 is the stiffest, 3 the softest." }
-      }
+      },
+      "cockpit": ["abs", "traction-control"]
     },
     "Super Formula SF23": {
       "class": "SF23", "paths": ["superformulasf23 toyota", "superformulasf23 honda"], "wheelbase": 3115, "kg": 600, "checked": true,
-      "manual": "2024/04/Super-Formula-SF23_V4.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/04/Super-Formula-SF23_V4.pdf"
     },
-    "Super Formula Lights": { "class": "SFL", "paths": ["superformulalights324"], "wheelbase": 2866, "kg": 587, "checked": true, "manual": "2024/03/Super-Formula-Lights_Manual_V1.pdf" },
+    "Super Formula Lights": { "class": "SFL", "paths": ["superformulalights324"], "wheelbase": 2866, "kg": 587, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/Super-Formula-Lights_Manual_V1.pdf" },
     "Dallara IR18": {
-      "class": "IR18", "paths": ["dallarair18"], "wheelbase": 3073, "kg": 845, "checked": true, "manual": "2026/01/Dallara-IR18-V3.pdf",
+      "class": "IR18", "paths": ["dallarair18"], "wheelbase": 3073, "kg": 845, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Dallara-IR18-V3.pdf",
       "settings": {
         "{}-bar brake-bias": {},
         "engine-map": { "step": 1, "min": 1, "max": 8, "checked": true, "effect": "1 has the full power. 2 to 5 save more and more fuel, 6 and 7 are full power with another feel of the pedal, 8 is for cautions." }
@@ -747,12 +768,12 @@
       "controls": { "dcFuelMixture": "EngineMap" },
       "notes": ["The weight jacker works on ovals only."]
     },
-    "Dallara iR-01": { "class": "IR01", "paths": ["dallarair01"], "wheelbase": 3050, "kg": 600, "checked": true, "manual": "2023/10/UM-Dallara-iR01-Manual.pdf" },
-    "FIA F4": { "class": "F4", "paths": ["formulair04"], "wheelbase": 2745, "kg": 581, "checked": true, "manual": "2024/04/FIA-F4-Manual-V3.pdf" },
-    "Formula Vee": { "class": "FVEE", "paths": ["formulavee"], "wheelbase": 2090, "kg": 396, "manual": "2023/10/Formula-Vee-Manual.pdf" },
+    "Dallara iR-01": { "class": "IR01", "paths": ["dallarair01"], "wheelbase": 3050, "kg": 600, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Dallara-iR01-Manual.pdf" },
+    "FIA F4": { "class": "F4", "paths": ["formulair04"], "wheelbase": 2745, "kg": 581, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/04/FIA-F4-Manual-V3.pdf" },
+    "Formula Vee": { "class": "FVEE", "paths": ["formulavee"], "wheelbase": 2090, "kg": 396, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Formula-Vee-Manual.pdf" },
     "Mercedes-AMG W12": {
       "class": "F1", "paths": ["mercedesw12"], "hybrid": true, "wheelbase": 3724, "kg": 833, "checked": true,
-      "manual": "2023/10/UM-Mercedes-AMG-F1-W12-E-Performance-V2.pdf",
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-F1-W12-E-Performance-V2.pdf",
       "controls": { "dcPeakBrakeBias": "BrakeBiasMigration" },
       "notes": ["Hybrid modes since September 2025: 0 qualifying, 1 attack, 2 balanced, 3 build."]
     },
@@ -763,51 +784,51 @@
     },
     "Supercars Gen 3": {
       "class": "V8SC", "paths": ["supercars fordmustanggen3", "supercars chevycamarogen3"], "wheelbase": 2767, "kg": 1340, "checked": true,
-      "manual": "2025/06/Gen-3-Supercars-Manual_V5.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Gen-3-Supercars-Manual_V5.pdf"
     },
     "NASCAR Cup Next Gen": {
       "class": "CUP", "paths": ["stockcars chevycamarozl12022", "stockcars fordmustang2022", "stockcars toyotacamry2022"], "wheelbase": 2794, "kg": 1456, "checked": true,
-      "manual": "2024/03/NASCAR-NextGen-Cars-Manual-V2.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/NASCAR-NextGen-Cars-Manual-V2.pdf"
     },
     "NASCAR Cup Gen 6": {
       "class": "CUP", "paths": ["stockcars camarozl12018", "stockcars fordmustang2019", "stockcars toyotacamry"], "wheelbase": 2794, "kg": 1451, "checked": true,
-      "manual": "2023/10/UM-NASCAR-Cup-Series.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-NASCAR-Cup-Series.pdf"
     },
     "NASCAR Gen 4 Cup": {
       "class": "GEN4", "paths": ["stockcars chevymontecarlo03", "stockcars fordtaurus03"], "wheelbase": 2794, "kg": 1542, "checked": true,
-      "manual": "2025/06/NASCAR-Gen4-Cup-Cars.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/NASCAR-Gen4-Cup-Cars.pdf"
     },
     "NASCAR O'Reilly Series": {
       "class": "NXS", "paths": ["stockcars2 camaro2019", "stockcars2 mustang2019", "stockcars2 supra2019"], "wheelbase": 2794, "kg": 1556, "checked": true,
-      "manual": "2026/03/UM-NASCAR-Oreilly_Manual_V1.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2026/03/UM-NASCAR-Oreilly_Manual_V1.pdf"
     },
     "NASCAR Truck Series": {
       "class": "TRUC", "paths": ["trucks silverado2019", "trucks fordf150", "trucks toyotatundra2022"], "wheelbase": 2845, "kg": 1510,
-      "manual": "2024/05/NASCAR-Trucks-Manual-V6.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/05/NASCAR-Trucks-Manual-V6.pdf"
     },
     "ARCA Menards Series": {
       "class": "ARCA", "paths": ["stockcars2 arcachevy25", "stockcars2 arcaford25", "stockcars2 arcatoyota25"], "wheelbase": 2794, "kg": 1417, "checked": true,
-      "manual": "2025/03/ARCA_25_Manual_V1.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/ARCA_25_Manual_V1.pdf"
     },
-    "SRX": { "class": "SRX", "paths": ["srx"], "wheelbase": 2641, "kg": 1315, "checked": true, "manual": "2024/03/SRX_Manual_V3.pdf" },
-    "Late Model Stock": { "class": "LMS", "paths": ["latemodel2023"], "wheelbase": 2667, "manual": "2024/09/Late-Model-Stock-Manual_V6.pdf" },
+    "SRX": { "class": "SRX", "paths": ["srx"], "wheelbase": 2641, "kg": 1315, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/SRX_Manual_V3.pdf" },
+    "Late Model Stock": { "class": "LMS", "paths": ["latemodel2023"], "wheelbase": 2667, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Late-Model-Stock-Manual_V6.pdf" },
     "Street Stock": {
       "class": "SS", "paths": ["streetstock", "streetstock streetstock2", "streetstock streetstock3"], "wheelbase": 2667, "kg": 1372, "checked": true,
-      "manual": "2024/05/StreetStocks_Manual_V2.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/05/StreetStocks_Manual_V2.pdf"
     },
-    "Mini Stock": { "class": "MINI", "paths": ["ministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "2024/09/Mini_Stock_Manual-V1.pdf" },
-    "Legends Ford '34 Coupe": { "class": "LEG", "paths": ["legends ford34c"], "wheelbase": 1854, "kg": 476, "manual": "2025/03/Legends-Ford-Coupe_Manual_V1.pdf" },
-    "FIA Cross Car": { "class": "XC", "paths": ["crosscartn11"], "wheelbase": 2000, "kg": 340, "manual": "2026/01/FIA-Cross-Car-V1.pdf" },
-    "Dirt Mini Stock": { "class": "MINI", "paths": ["dirtministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "2024/09/Dirt_Mini_Stock_Manual.pdf" },
+    "Mini Stock": { "class": "MINI", "paths": ["ministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Mini_Stock_Manual-V1.pdf" },
+    "Legends Ford '34 Coupe": { "class": "LEG", "paths": ["legends ford34c"], "wheelbase": 1854, "kg": 476, "manual": "https://s100.iracing.com/wp-content/uploads/2025/03/Legends-Ford-Coupe_Manual_V1.pdf" },
+    "FIA Cross Car": { "class": "XC", "paths": ["crosscartn11"], "wheelbase": 2000, "kg": 340, "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/FIA-Cross-Car-V1.pdf" },
+    "Dirt Mini Stock": { "class": "MINI", "paths": ["dirtministock"], "wheelbase": 2540, "kg": 975, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Dirt_Mini_Stock_Manual.pdf" },
     "Dirt Micro Sprint": {
       "class": "MICR", "paths": ["dirtmicrosprint winged", "dirtmicrosprint nonwinged", "dirtmicrosprint winged outlaw", "dirtmicrosprint nonwinged outlaw"],
-      "manual": "2024/03/Dirt_Micro-Sprint_Manual.pdf"
+      "manual": "https://s100.iracing.com/wp-content/uploads/2024/03/Dirt_Micro-Sprint_Manual.pdf"
     },
-    "Dirt Big Block Modified": { "class": "BBM", "paths": ["dirtmodified bigblock", "dirtmodified 358"], "wheelbase": 2743, "manual": "2023/10/UM-Big-Block-Modified-V2.pdf" },
+    "Dirt Big Block Modified": { "class": "BBM", "paths": ["dirtmodified bigblock", "dirtmodified 358"], "wheelbase": 2743, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Big-Block-Modified-V2.pdf" },
     "Alpine A424 (LMU)": { "kind": "lmu-hybrid", "names": ["Alpine A424"], "wheelbase": 3148 },
     "Aston Martin Valkyrie (LMU)": { "kind": "lmu-hypercar", "names": ["Aston Martin Valkyrie"], "notes": ["This car has no hybrid system."] },
     "BMW M Hybrid V8 (LMU)": { "kind": "lmu-hybrid", "names": ["BMW M Hybrid V8", "BMW_M_Hybrid"], "wheelbase": 3148 },
-    "Cadillac V-Series.R (LMU)": { "kind": "lmu-hybrid", "names": ["Cadillac V-Series.R"], "wheelbase": 3148 },
+    "Cadillac V-Series.R (LMU)": { "kind": "lmu-hybrid", "names": ["Cadillac V-Series.R", "Cadillac_V_lmdh"], "wheelbase": 3148 },
     "Ferrari 499P (LMU)": { "kind": "lmu-hybrid", "names": ["Ferrari 499P"], "wheelbase": 3149, "notes": ["The electric motor drives the front wheels, but only above 190 km/h."] },
     "Genesis GMR-001 (LMU)": { "kind": "lmu-hybrid", "names": ["Genesis GMR-001"], "wheelbase": 3148 },
     "Glickenhaus SCG 007 (LMU)": { "kind": "lmu-hypercar", "names": ["Glickenhaus SCG 007"], "notes": ["This car has no hybrid system."] },
@@ -845,10 +866,15 @@
       ]
     },
     "Aston Martin Vantage GTE (LMU)": {
-      "kind": "lmu-gte", "names": ["Aston Martin Vantage AMR", "Aston Martin Vantage GTE"],
+      "kind": "lmu-gte", "names": ["Aston Martin Vantage AMR", "Aston Martin Vantage AMR LMGTE", "Aston Martin Vantage GTE"],
       "settings": {
         "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
       }
+    },
+    "Chevrolet Camaro ZL1 (LMU)": {
+      "kind": "lmu", "class": "Innovative", "names": ["Chevrolet Camaro ZL1"],
+      "settings": null,
+      "notes": ["New in December 2026, the car of Garage 56 at Le Mans. There is no data for it yet."]
     },
     "Chevrolet Corvette C8.R (LMU)": { "kind": "lmu-gte", "names": ["Chevrolet Corvette C8.R", "Corvette C8.R"], "wheelbase": 2723 },
     "Ferrari 488 GTE Evo (LMU)": { "kind": "lmu-gte", "names": ["Ferrari 488 GTE"], "wheelbase": 2710 },
@@ -871,7 +897,7 @@
         "{}-camber": { "step": null }, "{}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound": { "higher": "unknown" }
       }
     },
-    "Mercedes-AMG LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Mercedes-AMG LMGT3"], "wheelbase": 2630 },
+    "Mercedes-AMG LMGT3 (LMU)": { "kind": "lmu-gt3", "names": ["Mercedes-AMG LMGT3", "Mercedes_AMG_GT3"], "wheelbase": 2630 },
     "Porsche 911 GT3 R LMGT3 (LMU)": {
       "kind": "lmu-gt3", "names": ["Porsche 911 GT3 R LMGT3", "Porsche 911 LMGT3 R"], "wheelbase": 2507,
       "settings": {

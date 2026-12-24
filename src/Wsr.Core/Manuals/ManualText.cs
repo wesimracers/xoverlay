@@ -181,6 +181,6 @@ public static class ManualText
     }
 
     /// <summary>"FRONT, ARB BLADES" becomes "Front, ARB blades".</summary>
-    private static string Shown(string title) => string.Join(' ', title.Split(' ').Select((word, i) =>
+    private static string Shown(string title) => string.Join(' ', title.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((word, i) =>
         word is "ARB" or "ABS" or "TC" or "LS" or "HS" or "RH" ? word : i == 0 ? word[..1] + word[1..].ToLowerInvariant() : word.ToLowerInvariant()));
 }

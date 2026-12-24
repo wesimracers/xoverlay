@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -103,23 +104,27 @@ internal sealed class PdfFile
     }
 
     /// <summary>The content of a stream. Empty when it is packed in a way that manuals do not use, for example pictures.</summary>
-    public byte[] Unpacked(PdfStream stream)
+    public ArraySegment<byte> Unpacked(PdfStream stream)
     {
         _limits.Spend(stream.Length + CostOfUnpacking);
+        var content = new ArraySegment<byte>(_file, stream.At, stream.Length);
         var filter = Get(stream.Facts.GetValueOrDefault("Filter"));
-        byte[]? plain = null;
         foreach (var next in filter as List<object?> ?? (filter is null ? [] : [filter]))
         {
-            if (Name(next) is not ("FlateDecode" or "Fl")) return [];
-            _limits.Spend(CostOfUnpacking);
-            plain = Inflate(plain is null ? new MemoryStream(_file, stream.At, stream.Length) : new MemoryStream(plain));
+            _limits.Spend(content.Count + CostOfUnpacking);
+            switch (Name(next))
+            {
+                case "FlateDecode" or "Fl": content = Inflate(content); break;
+                case "ASCII85Decode" or "A85": content = FromLetters(content); break;
+                default: return ArraySegment<byte>.Empty;
+            }
         }
-        return plain ?? _file.AsSpan(stream.At, stream.Length).ToArray();
+        return content;
     }
 
-    private byte[] Inflate(MemoryStream packed)
+    private byte[] Inflate(ArraySegment<byte> packed)
     {
-        using var source = new ZLibStream(packed, CompressionMode.Decompress);
+        using var source = new ZLibStream(new MemoryStream(packed.Array!, packed.Offset, packed.Count), CompressionMode.Decompress);
         using var plain = new MemoryStream();
         var buffer = new byte[32768];
         try
@@ -127,8 +132,7 @@ internal sealed class PdfFile
             while (source.Read(buffer) is > 0 and var read)
             {
                 _limits.Spend(read);
-                if (plain.Length + read > PdfLimits.LargestStream) throw new PdfTooHeavy();
-                plain.Write(buffer, 0, read);
+                Add(plain, buffer.AsSpan(0, read));
             }
         }
         catch (InvalidDataException)
@@ -136,6 +140,36 @@ internal sealed class PdfFile
             // The end is damaged. What came before it is good.
         }
         return plain.ToArray();
+    }
+
+    /// <summary>Some programs write everything in plain letters: five for four bytes, "z" for four times nothing, "~" at the end.</summary>
+    private static byte[] FromLetters(ReadOnlySpan<byte> letters)
+    {
+        using var plain = new MemoryStream();
+        Span<byte> four = stackalloc byte[4];
+        var (value, count) = (0u, 0);
+        foreach (var letter in letters)
+        {
+            if (letter == '~') break;
+            if (letter == 'z' && count == 0) count = 5;
+            else if (letter is >= (byte)'!' and <= (byte)'u') (value, count) = (unchecked((value * 85) + letter - '!'), count + 1);
+            if (count < 5) continue;
+            BinaryPrimitives.WriteUInt32BigEndian(four, value);
+            Add(plain, four);
+            (value, count) = (0, 0);
+        }
+        if (count < 2) return plain.ToArray();
+        // The last letters stand for one byte less than they are.
+        for (var missing = count; missing < 5; missing++) value = unchecked((value * 85) + 84);
+        BinaryPrimitives.WriteUInt32BigEndian(four, value);
+        Add(plain, four[..(count - 1)]);
+        return plain.ToArray();
+    }
+
+    private static void Add(MemoryStream plain, ReadOnlySpan<byte> bytes)
+    {
+        if (plain.Length + bytes.Length > PdfLimits.LargestStream) throw new PdfTooHeavy();
+        plain.Write(bytes);
     }
 
     /// <summary>Finds "12 0 obj" and reads what follows, from the beginning to the end of the file. Returns the streams in which more objects are packed.</summary>
@@ -220,7 +254,7 @@ internal sealed class PdfFile
         for (var i = 0; i < count && tokens.Next(_text) == PdfToken.Number; i++)
         {
             var number = tokens.Number;
-            if (tokens.Next(_text) != PdfToken.Number || first + tokens.Number is not (>= 0 and var start) || start >= content.Length || number is < 0 or > HighestNumber) return;
+            if (tokens.Next(_text) != PdfToken.Number || first + tokens.Number is not (>= 0 and var start) || start >= content.Count || number is < 0 or > HighestNumber) return;
             var at = (int)start;
             Keep((int)number, place, Value(content, ref at));
         }

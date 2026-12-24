@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Wsr.Core.Manuals;
 
 /// <summary>One letter (or a few joined ones) on a page. In points, Y grows upwards, X is its left side.</summary>
-internal readonly record struct PdfLetter(float X, float Y, float Width, float Size, string Text);
+/// <param name="Order">The letters are drawn one after the other, and this is its place in that row.</param>
+internal readonly record struct PdfLetter(float X, float Y, float Width, float Size, string Text, int Order);
 
 /// <summary>Follows the drawing commands of a page and notes every letter with its place. Lines and pictures are passed over.</summary>
 internal sealed class PdfLetters(PdfFile file, PdfLimits limits)
@@ -134,7 +135,7 @@ internal sealed class PdfLetters(PdfFile file, PdfLimits limits)
             if (font.Letter(code) is { Length: > 0 } letter && place.M11 > 0.9f * across && float.IsFinite(place.M31 + place.M32 + across + up))
             {
                 if (Letters.Count >= MostLetters) throw new PdfTooHeavy();
-                Letters.Add(new PdfLetter(place.M31, place.M32, width * state.Stretch * across, MathF.Abs(state.Size) * up, letter));
+                Letters.Add(new PdfLetter(place.M31, place.M32, width * state.Stretch * across, MathF.Abs(state.Size) * up, letter, Letters.Count));
             }
             text = Matrix3x2.CreateTranslation((width + state.LetterSpace + (code == 32 && length == 1 ? state.WordSpace : 0)) * state.Stretch, 0) * text;
         }

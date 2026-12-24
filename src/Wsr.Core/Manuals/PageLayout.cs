@@ -10,6 +10,8 @@ internal static class PageLayout
 {
     /// <summary>In sizes of the letters: how far apart two of them may stand in height to be on one line, to be one word, to be one piece of text.</summary>
     private const float SameLine = 0.35f, WordGap = 0.16f, PieceGap = 1.5f;
+    /// <summary>Less room is enough when the letter to the right was not drawn next, but after other lines: then it belongs to another column.</summary>
+    private const float ColumnGap = 0.8f;
     /// <summary>With a space in between, less room is enough. None at all is too little: some programs print a space under every letter that begins a new piece.</summary>
     private const float SpaceGap = 0.05f;
     /// <summary>In sizes of the letters: a piece as wide as this is a line of a text, not a label. Some lines in each column have to be.</summary>
@@ -125,7 +127,7 @@ internal static class PageLayout
             if (letter.Text == " ") isAfterSpace = true;
             if (letter.Text == " " || (letter.Text == last.Text && letter.X - last.X < letter.Size * 0.15f)) continue;
             var gap = letter.X - right - usual;
-            if (gap > letter.Size * PieceGap) Finish();
+            if (gap > letter.Size * (letter.Order - last.Order is > 0 and < 4 ? PieceGap : ColumnGap)) Finish();
             if (piece.Length == 0) left = letter.X;
             else if (gap > letter.Size * (isAfterSpace ? SpaceGap : WordGap)) piece.Append(' ');
             piece.Append(letter.Text);

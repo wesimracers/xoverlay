@@ -71,7 +71,8 @@ public sealed class CarLibrary : ICarLibrary
             var file = new FileInfo(_ownFile);
             if (!file.Exists) return null;
             if (file.Length > LargestFile) problem = $"{name} is larger than 1 MB, so it is not used.";
-            else if (JsonDocument.Parse(File.ReadAllBytes(_ownFile), Forgiving).RootElement is { ValueKind: JsonValueKind.Object } own) return own;
+            // As text, because some editors put a mark before it or write UTF-16.
+            else if (JsonDocument.Parse(File.ReadAllText(_ownFile), Forgiving).RootElement is { ValueKind: JsonValueKind.Object } own) return own;
             else problem = $"{name} must begin with {{ and end with }}, so nothing of it is used.";
         }
         catch (JsonException error)
