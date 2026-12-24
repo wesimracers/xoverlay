@@ -60,8 +60,7 @@ internal static class ExamBrains
     {
         var steps = fact.Kind switch
         {
-            FactKind.Seconds => (1.3f, 0.7f), FactKind.LapTime => (1.02f, 0.98f),
-            FactKind.Place or FactKind.Laps or FactKind.LapNumber or FactKind.Points or FactKind.Count or FactKind.Minutes => (1.25f, 0.75f), _ => (1.2f, 0.8f),
+            FactKind.Seconds => (1.3f, 0.7f), FactKind.LapTime => (1.02f, 0.98f), FactKind.Place or FactKind.Laps or FactKind.LapNumber or FactKind.Points or FactKind.Count or FactKind.Minutes => (1.25f, 0.75f), _ => (1.2f, 0.8f),
         };
         var least = fact.Kind switch { FactKind.Seconds => 0.6f, FactKind.LapTime => 1, FactKind.Percent or FactKind.Share => 4, FactKind.SecondsPerLap => 0.3f, FactKind.LitresPerLap => 0.3f, _ => 2 };
         yield return fact with { Value = MathF.Max(fact.Value * steps.Item1, fact.Value + least), Trust = Core.Race.Trust.Measured };
@@ -110,9 +109,6 @@ internal static class ExamBrains
         };
 
         // As it is said: what is left is rounded down, what is missing up.
-        static string Whole(Fact fact) => (Meaning.RoundingOf(fact.Path) switch
-        {
-            Rounding.Down => MathF.Floor(fact.Value), Rounding.Up or Rounding.WholeUp => MathF.Ceiling(fact.Value), _ => MathF.Round(fact.Value),
-        }).ToString("0", CultureInfo.InvariantCulture);
+        static string Whole(Fact fact) => (Meaning.RoundingOf(fact.Path) switch { Rounding.Down => MathF.Floor(fact.Value), Rounding.Up or Rounding.WholeUp => MathF.Ceiling(fact.Value), _ => MathF.Round(fact.Value) }).ToString("0", CultureInfo.InvariantCulture);
     }
 }

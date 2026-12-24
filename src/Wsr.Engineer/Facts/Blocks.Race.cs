@@ -149,8 +149,7 @@ internal sealed partial class Blocks
         Put("track_limit_points", incidents.TrackLimitPoints, FactKind.Points, 2);
         Put("track_limit_penalty_at_points", incidents.TrackLimitAt, FactKind.Points, 2);
         // Gone after the flag is not gone.
-        if (incidents.GoneAtLap.IsKnown && race.Finish.LapsTotal > 0 && incidents.GoneAtLap.Value <= race.Finish.LapsTotal)
-            Put("gone_on_lap", MathF.Floor(incidents.GoneAtLap.Value), FactKind.LapNumber, 0, incidents.GoneAtLap.Trust);
+        if (incidents.GoneAtLap.IsKnown && race.Finish.LapsTotal > 0 && incidents.GoneAtLap.Value <= race.Finish.LapsTotal) Put("gone_on_lap", MathF.Floor(incidents.GoneAtLap.Value), FactKind.LapNumber, 0, incidents.GoneAtLap.Trust);
         Put("penalty_chance", incidents.PenaltyChance, FactKind.Share, 0, Trust.Estimated);
     }
 
@@ -179,8 +178,7 @@ internal sealed partial class Blocks
         if (note.Reason != PenaltyReason.Unknown)
             return (note.Reason switch
             {
-                PenaltyReason.PitSpeeding => "pit_speeding", PenaltyReason.TrackLimits => "track_limits", PenaltyReason.Contact => "contact",
-                PenaltyReason.JumpStart => "jump_start", PenaltyReason.Energy => "too_much_energy", _ => null,
+                PenaltyReason.PitSpeeding => "pit_speeding", PenaltyReason.TrackLimits => "track_limits", PenaltyReason.Contact => "contact", PenaltyReason.JumpStart => "jump_start", PenaltyReason.Energy => "too_much_energy", _ => null,
             }, true);
         if (Frame.Sim != Sim.IRacing || double.IsNaN(note.At)) return (null, false);
         if (LastOf(RaceEventKind.IncidentPoints, race.Me) is { } points && Math.Abs(points.SessionTime - note.At) < justBefore && CrossedALimit(points)) return ("incident_points", true);
@@ -221,8 +219,7 @@ internal sealed partial class Blocks
         var trouble = player.Trouble;
         if ((Frame.Known & KnownFacts.BodyDamage) != 0)
             Sheet.Word("body", (trouble & (CarTrouble.HeavyBodyDamage | CarTrouble.PartLost)) != 0 ? "heavy" : (trouble & CarTrouble.BodyDamage) != 0 ? "yes" : "no");
-        Word("flat_tyre", (trouble & CarTrouble.FlatLeftFront) != 0 ? "lf" : (trouble & CarTrouble.FlatRightFront) != 0 ? "rf"
-            : (trouble & CarTrouble.FlatLeftRear) != 0 ? "lr" : (trouble & CarTrouble.FlatRightRear) != 0 ? "rr" : null);
+        Word("flat_tyre", (trouble & CarTrouble.FlatLeftFront) != 0 ? "lf" : (trouble & CarTrouble.FlatRightFront) != 0 ? "rf" : (trouble & CarTrouble.FlatLeftRear) != 0 ? "lr" : (trouble & CarTrouble.FlatRightRear) != 0 ? "rr" : null);
         Word("engine", (trouble & CarTrouble.Stalled) != 0 ? "stalled" : (trouble & CarTrouble.OilPressure) != 0 ? "low oil pressure" : (trouble & CarTrouble.FuelPressure) != 0 ? "low fuel pressure"
             : (trouble & (CarTrouble.WaterHot | CarTrouble.OilHot)) != 0 ? "too hot" : null);
     }

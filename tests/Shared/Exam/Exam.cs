@@ -26,8 +26,7 @@ internal enum ExamMark : byte
 /// <param name="Refused">The sentences that were wrong and never spoken, with the reason.</param>
 /// <param name="LookedUp">The look-ups the brain has asked for, with their inputs. Without a brain: "guessed" when only some words of the question were understood.</param>
 /// <param name="Seconds">Until the first sentence could be spoken.</param>
-internal sealed record ExamResult(ExamQuestion Question, Language Language, ExamMark Mark, string Heard, IReadOnlyList<string> Faults, IReadOnlyList<string> Refused,
-    IReadOnlyList<string> LookedUp, double Seconds, decimal Cents);
+internal sealed record ExamResult(ExamQuestion Question, Language Language, ExamMark Mark, string Heard, IReadOnlyList<string> Faults, IReadOnlyList<string> Refused, IReadOnlyList<string> LookedUp, double Seconds, decimal Cents);
 
 /// <summary>
 /// Asks the questions of the paper on the way every question takes in the app: the picture, the look-ups, the check of every
@@ -107,10 +106,7 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
         var isGuessed = heard.Kind == HeardKind.Unsure;
         if (isGuessed && Hearing.Nearest(asked, language) is { } topic) heard = new Heard(HeardKind.Question, topic);
         // "Say again" repeats what was said last, and that is known only in the app.
-        var call = question.Call.Length > 0 ? question.Call : heard.Kind switch
-        {
-            HeardKind.Question => "answer." + heard.Topic, HeardKind.RadioCheck => "radio.check", HeardKind.SayAgain when question.After.Length > 0 => "answer.fuel", _ => "radio.unknown",
-        };
+        var call = question.Call.Length > 0 ? question.Call : heard.Kind switch { HeardKind.Question => "answer." + heard.Topic, HeardKind.RadioCheck => "radio.check", HeardKind.SayAgain when question.After.Length > 0 => "answer.fuel", _ => "radio.unknown" };
         var sheet = RacePicture.For(call, scene.Race, scene.Rules);
         var line = heard.Kind == HeardKind.Order ? null : phrases.Say(call, sheet) ?? phrases.Say("radio.unknown", Nothing);
         var held = Phrases.Find(line?.Call ?? "radio.unknown").Cases.First(part => part.Conditions.All(condition => Phrases.Holds(condition, sheet))).Conditions;
@@ -128,13 +124,11 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
         {
             var wanted = Forms.OrderFrom(form.ArgumentsJson, out _)!;
             var isNoted = noted.Exists(order => order.When == wanted.When && order.Side == wanted.Side && order.ForLaps == wanted.ForLaps && Math.Abs(order.Value - wanted.Value) < 0.01f);
-            return isNoted ? (ExamMark.Right, [])
-                : (text.Length > 0 && noted.Count == 0 && ExamPaper.Says("unknown", language, text) ? ExamMark.NoAnswer : ExamMark.Wrong, [$"noted {(noted.Count > 0 ? noted[0].ToString() : "nothing")}"]);
+            return isNoted ? (ExamMark.Right, []) : (text.Length > 0 && noted.Count == 0 && ExamPaper.Says("unknown", language, text) ? ExamMark.NoAnswer : ExamMark.Wrong, [$"noted {(noted.Count > 0 ? noted[0].ToString() : "nothing")}"]);
         }
         // The app says so when nothing else is left.
         if (text.Length == 0) text = new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say("radio.unknown", Nothing)!.Text;
-        var faults = question.Must.Where(must => !must.Any(one => one[0] == '?' ? ExamPaper.Says(one[1..], language, text) : paths.Contains(one)))
-            .Select(must => $"nothing about {string.Join(" or ", must)}").ToList();
+        var faults = question.Must.Where(must => !must.Any(one => one[0] == '?' ? ExamPaper.Says(one[1..], language, text) : paths.Contains(one))).Select(must => $"nothing about {string.Join(" or ", must)}").ToList();
         if (faults.Count > 0 && paths.Count == 0 && ExamPaper.Says("unknown", language, text)) return (ExamMark.NoAnswer, faults);
         if (text.Split(' ').Length is var words && words > question.MostWords) faults.Add($"{words} words");
         if (ExamPaper.LanguageOf(text, language) is var spoken && spoken != language) faults.Add($"sounds like {spoken}");

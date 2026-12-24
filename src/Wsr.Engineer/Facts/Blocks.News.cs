@@ -16,8 +16,7 @@ internal sealed partial class Blocks
         RaceEventKind.Retired => "retired", RaceEventKind.BackUnderway => "back_underway", RaceEventKind.CarStopped => "stopped_on_track", RaceEventKind.DriverChanged => "another_driver",
         RaceEventKind.PenaltyGiven => "penalty_given", RaceEventKind.PenaltyServed => "penalty_served", RaceEventKind.ClassBest => "fastest_lap_of_the_class",
         RaceEventKind.PaceSlower => "became_slower", RaceEventKind.PaceFaster => "became_faster",
-        RaceEventKind.PositionGained when isMine => "gained_a_place", RaceEventKind.PositionLost when isMine => "lost_a_place", RaceEventKind.PersonalBest when isMine => "own_best_lap",
-        RaceEventKind.IncidentPoints when isMine => "incident_points", RaceEventKind.OffTrack when isMine => "off_track", RaceEventKind.BlueFlag when isMine => "blue_flag",
+        RaceEventKind.PositionGained when isMine => "gained_a_place", RaceEventKind.PositionLost when isMine => "lost_a_place", RaceEventKind.PersonalBest when isMine => "own_best_lap", RaceEventKind.IncidentPoints when isMine => "incident_points", RaceEventKind.OffTrack when isMine => "off_track", RaceEventKind.BlueFlag when isMine => "blue_flag",
         _ => null,
     };
 
@@ -84,8 +83,7 @@ internal sealed partial class Blocks
             var order = race.Orders.Open[i];
             Sheet.Block($"reminder_{i + 1}").Word("when", order.When switch
             {
-                OrderWhen.EveryLaps => "every_laps", OrderWhen.OnLap => "on_lap", OrderWhen.InLaps => "in_laps", OrderWhen.InMinutes => "in_minutes",
-                OrderWhen.GapUnder => "gap_under", OrderWhen.GapOver => "gap_over",
+                OrderWhen.EveryLaps => "every_laps", OrderWhen.OnLap => "on_lap", OrderWhen.InLaps => "in_laps", OrderWhen.InMinutes => "in_minutes", OrderWhen.GapUnder => "gap_under", OrderWhen.GapOver => "gap_over",
                 OrderWhen.FuelUnder => "fuel_under_laps", OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", OrderWhen.AtTurn => "at_turn", _ => "can_drink",
             });
             Word("about", order.Topic);
@@ -104,9 +102,8 @@ internal sealed partial class Blocks
         if (Frame.Sim == Sim.IRacing && !Tread(0).IsKnown) Sheet.Word("tyre_tread", "this game tells it only when the tyres come off at a stop");
         if (race.Driving.Health is { SinceLap: >= 0, Trust: Trust.Unknown }) Sheet.Word("loss_since_the_last_contact", "needs a few clean laps first");
         if (InRace && !race.Finish.Finished && race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
-        const string changed = "not measured since the last change of places or stop";
-        if (InRace && Leader != race.Me && NextInClass(race.Me, -1) is >= 0 and var ahead && Between(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", changed);
-        if (InRace && NextInClass(race.Me, 1) is >= 0 and var behind && Between(behind, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_behind", changed);
+        if (InRace && Leader != race.Me && NextInClass(race.Me, -1) is >= 0 and var ahead && Between(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", "not measured since the last change of places or stop");
+        if (InRace && NextInClass(race.Me, 1) is >= 0 and var behind && Between(behind, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_behind", "not measured since the last change of places or stop");
     }
 
     /// <summary>What this game never tells, so that nobody makes it up.</summary>

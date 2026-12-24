@@ -204,8 +204,7 @@ internal sealed partial class Blocks
             Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
             Yes("read_by_the_driver", point.FromDriver);
         }
-        if (minutes > 0 && number == 0)
-            Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen." : "There is no forecast.");
+        if (minutes > 0 && number == 0) Sheet.Block("problem").Word("why", "no_forecast").Word("say", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen." : "There is no forecast.");
         Grip();
         Traps();
     }
@@ -223,11 +222,9 @@ internal sealed partial class Blocks
 
     private static readonly (InCarControl Control, string Name)[] Controls =
     [
-        (InCarControl.BrakeBias, "brake_bias"), (InCarControl.TractionControl, "traction_control"), (InCarControl.TractionControl2, "traction_control_2"),
-        (InCarControl.Abs, "abs"), (InCarControl.EngineMap, "engine_map"),
+        (InCarControl.BrakeBias, "brake_bias"), (InCarControl.TractionControl, "traction_control"), (InCarControl.TractionControl2, "traction_control_2"), (InCarControl.Abs, "abs"), (InCarControl.EngineMap, "engine_map"),
         (InCarControl.FuelMixture, "fuel_mixture"), (InCarControl.EngineBraking, "engine_braking"), (InCarControl.BrakeBiasMigration, "brake_migration"), (InCarControl.AntiRollFront, "front_anti_roll_bar"),
-        (InCarControl.AntiRollRear, "rear_anti_roll_bar"), (InCarControl.DiffEntry, "diff_entry"), (InCarControl.DiffMiddle, "diff_middle"),
-        (InCarControl.DiffExit, "diff_exit"), (InCarControl.HybridMode, "hybrid_mode"),
+        (InCarControl.AntiRollRear, "rear_anti_roll_bar"), (InCarControl.DiffEntry, "diff_entry"), (InCarControl.DiffMiddle, "diff_middle"), (InCarControl.DiffExit, "diff_exit"), (InCarControl.HybridMode, "hybrid_mode"),
     ];
 
     /// <summary>What the driver can turn in the car. The values of a bought setup stay here; what he turned to himself is his own.</summary>
