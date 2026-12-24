@@ -25,6 +25,10 @@ public static class RecordingFolder
 
     public static IEnumerable<FileInfo> All(string folder) => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*" + RecordingFile.Ending) : [];
 
+    /// <summary>The recordings of sessions, the newest first. The names begin with the time of the first frame, and a second one of the same session ends with "-2".</summary>
+    public static IEnumerable<FileInfo> Newest(string folder) =>
+        All(folder).Where(file => !IsClip(file.Name)).OrderByDescending(file => Path.GetFileNameWithoutExtension(WithoutMark(file.Name)), StringComparer.Ordinal);
+
     /// <summary>Deletes the oldest recordings until the rest fits, first those without a mark.</summary>
     /// <param name="inUse">Name of the file that is being written. It stays and is not counted: Windows tells its size only after it has been closed.</param>
     public static void MakeRoom(string folder, long most, string inUse = "")

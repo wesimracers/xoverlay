@@ -222,9 +222,9 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     }
 
     /// <summary>The race state is where an earlier run of the app has left it. What happened then has been noted then.</summary>
-    private void GoOn(RaceState race, DateTimeOffset began)
+    private void GoOn(RaceState race, RecordingAbout began)
     {
-        _notes.BeganAt(began);
+        _notes.Began(began.At, began.Clock);
         (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
     }
 
@@ -263,9 +263,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         var session = race.Info.SessionId;
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
-        else if (Comeback.IsEnding) Comeback.Leave(session);
-        else Recorder.Drop(session);
-        Comeback.AllIsWell();
+        else Comeback.Leave(session);
     }
 
     /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>

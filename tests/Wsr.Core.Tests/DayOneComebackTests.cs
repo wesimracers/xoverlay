@@ -42,7 +42,7 @@ public sealed class DayOneComebackTests : IDisposable
         game.Run(2300, 0.25, whole, second);
         Assert.Equal(whole.Race.Frame.SessionTime, second.Race.Frame.SessionTime);
         AssertSame(whole.Race, second.Race);
-        Assert.StartsWith("Back after a restart: ", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("This session goes on: ", second.Comeback!.Note, StringComparison.Ordinal);
         Directory.Delete(_folder + "-whole", recursive: true);
     }
 
@@ -84,7 +84,7 @@ public sealed class DayOneComebackTests : IDisposable
         game.Run(back, 0.25);
         using var second = Start(game);
         game.Run(500, 0.25, second);
-        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("This session goes on", second.Comeback!.Note, StringComparison.Ordinal);
         Assert.InRange(second.Race.Session.GreenAt, 19.5, 20.5);
         Assert.False(second.Race.Session.SawStart);
         AssertHonest(game.Race, second.Race);
@@ -126,11 +126,12 @@ public sealed class DayOneComebackTests : IDisposable
         if (!goesOn) game = new RunningGame(Small with { Seed = 99 }, "iracing-72-0") { Clock = game.Clock };
         var second = Start(game);
         game.Run(game.Race.Time + 60, 0.25, second);
-        Assert.Equal(goesOn, second.Comeback!.Note.StartsWith("Back after a restart: 4 laps", StringComparison.Ordinal));
-        Assert.Equal(goesOn, Recordings.Any(file => file.Name == left));
+        Assert.Equal(goesOn, second.Comeback!.Note.StartsWith("This session goes on: 4 laps", StringComparison.Ordinal));
         second.Dispose();
-        Assert.Single(Recordings);
-        Assert.Single(Directory.GetFiles(Path.Combine(_folder, "recordings"), "*.txt"));
+        // Perhaps he only looks into another session and comes back.
+        Assert.Contains(Recordings, file => file.Name == left);
+        Assert.Equal(goesOn ? 1 : 2, Recordings.Length);
+        Assert.Equal(Recordings.Length, File.ReadAllLines(Path.Combine(_folder, "recordings", "left-over.txt")).Length);
     }
 
     /// <summary>In the own car and in another one, while the app was away.</summary>
@@ -149,7 +150,7 @@ public sealed class DayOneComebackTests : IDisposable
         game.Run(425, 0.25);
         using var second = Start(game);
         game.Run(426, 0.25, second);
-        Assert.StartsWith($"Back after a restart: {laps} laps are known again", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith($"This session goes on: {laps} laps are known again", second.Comeback!.Note, StringComparison.Ordinal);
         Assert.Equal("The other one 1", second.Race.Info.Driver(1)!.Name);
         game.Run(800, 0.25, second);
         AssertHonest(game.Race, second.Race);
@@ -175,7 +176,7 @@ public sealed class DayOneComebackTests : IDisposable
         game.Run(530, 0.25);
         using var second = Open();
         game.Run(900, 0.25, second);
-        Assert.StartsWith("Back after a restart", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("This session goes on", second.Comeback!.Note, StringComparison.Ordinal);
         second.Race.Keep();
         var runs = new RunBook(second.Memory.Knowledge, Sim.IRacing, game.Facts.Track.Key, game.Facts.PlayerCar.Path).Runs;
         var laps = runs.SelectMany(run => run.Laps).Select(lap => lap.Number).ToList();
@@ -405,7 +406,7 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.Single(Directory.GetFiles(Path.Combine(_folder, "recordings"), "*.wsr"), file => RecordingFolder.IsClip(Path.GetFileName(file)));
         using var second = Start(game);
         game.Run(420, 0.25, second);
-        Assert.StartsWith("Back after a restart: 4 laps", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.StartsWith("This session goes on: 4 laps", second.Comeback!.Note, StringComparison.Ordinal);
     }
 
     /// <summary>In the app laps are studied and plans are made by another thread. The past runs a hundred times faster: an answer that comes when it is ready would belong to a lap of long ago.</summary>

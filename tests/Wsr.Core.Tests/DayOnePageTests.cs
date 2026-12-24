@@ -87,9 +87,9 @@ public sealed class DayOnePageTests
     public void After_a_restart_in_a_race_one_line_on_Home_says_what_is_known()
     {
         var app = App(files: 0, isNew: false);
-        app.Status = new AppStatus { Game = "iRacing", Connected = true, Track = "Spa", Note = "Back after a restart: 41 laps are known again, 3 minutes are missing.", PastProblem = "The race is not being recorded (20:14)" };
+        app.Status = new AppStatus { Game = "iRacing", Connected = true, Track = "Spa", Note = "This session goes on: 41 laps are known again, 3 minutes are missing.", PastProblem = "The race is not being recorded (20:14)" };
         var stage = Open(app, "Home");
-        Assert.True(stage.Shows("iRacing is connected") && stage.Shows("Back after a restart: 41 laps are known again, 3 minutes are missing."));
+        Assert.True(stage.Shows("iRacing is connected") && stage.Shows("This session goes on: 41 laps are known again, 3 minutes are missing."));
     }
 
     [Theory]

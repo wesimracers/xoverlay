@@ -49,8 +49,8 @@ internal sealed class SessionNotes(Func<DateTimeOffset> now)
     /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
     public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
 
-    /// <summary>An earlier run of the app has seen the session first, at this time: its entry is the one for all of it.</summary>
-    public void BeganAt(DateTimeOffset at) => (_at, Id) = (at, NameOf(at));
+    /// <summary>An earlier run of the app has seen the session first, at this time and with this on our clock: its entry is the one for all of it.</summary>
+    public void Began(DateTimeOffset at, double clock) => (_at, _began, Id) = (at, clock, NameOf(at));
 
     private static string NameOf(DateTimeOffset at) => $"{at:yyMMdd-HHmmss}";
 

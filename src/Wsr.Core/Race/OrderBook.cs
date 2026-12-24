@@ -27,7 +27,7 @@ public enum Side : byte { Unsaid, Ahead, Behind, Leader }
 /// <param name="Words">The reminder in the driver's own words. Empty = the normal sentence for its kind.</param>
 public sealed record Order(OrderWhen When, float Value = 0, string Topic = "", Side Side = Side.Unsaid, int ForLaps = 0, string Words = "");
 
-/// <summary>The driver's open orders. Each ends after it has fired, after its laps, or at the flag. It works without AI and without internet.</summary>
+/// <summary>The driver's open orders, and what he does not want to hear any more in this session. An order ends after it has fired, after its laps, or at the flag. It works without AI and without internet.</summary>
 public sealed class OrderBook(RaceState race) : RaceModule(race)
 {
     public const int Most = 6;
@@ -38,6 +38,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     private const float LongStraight = 6, FreeRoad = 1.5f, Play = 0.5f;
     private readonly List<Order> _open = new(Most), _due = new(Most);
     private readonly Watch[] _watches = new Watch[Most];
+    private readonly HashSet<string> _muted = [];
     private long _seen;
     private int _lap = -1, _ahead = -1, _behind = -1, _leader = -1;
     private double _lapAt;
@@ -51,6 +52,11 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     /// with it are not in <see cref="Open"/> any more.
     /// </summary>
     public IReadOnlyList<Order> Due => _due;
+
+    /// <summary>Kinds of remarks the engineer keeps to himself until the session ends.</summary>
+    public IReadOnlySet<string> Muted => _muted;
+
+    public void Mute(string kind) => _muted.Add(kind);
 
     /// <summary>False when six are open already or the order makes no sense now.</summary>
     public bool Add(Order order)
@@ -79,6 +85,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     {
         _open.Clear();
         _due.Clear();
+        _muted.Clear();
         (_seen, _lap, _ahead, _behind, _leader) = (Race.Events.LastNumber, -1, -1, -1, -1);
     }
 
