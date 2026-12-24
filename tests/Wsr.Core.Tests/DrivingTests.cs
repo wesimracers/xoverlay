@@ -564,6 +564,68 @@ public sealed class DrivingTests
         public void Run(Action job) => jobs.Enqueue(job);
     }
 
+    // ---- the games ----
+
+    /// <summary>The same drive straight from the simulator and through the memory of the game: a wrong sign, unit or clock on the way would move the corners or spoil the measuring of the car.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void Through_the_real_reader_the_track_and_the_car_are_learned_as_well(Sim sim)
+    {
+        const double step = 1 / 30.0;
+        // On the first lap he creeps round two tight bends, as in a pit lane: there the car is measured.
+        var script = TrackEvening.Alone(DemoScript.Gtp, new(PlantKind.SlowPlace, 0, 180, 0, 0.47f, 0.02f, 6), new(PlantKind.SlowPlace, 0, 180, 0, 0.64f, 0.02f, 6)) with { Sim = sim };
+        var direct = new TrackEvening(script, perSecond: 1 / step);
+        var (iRacing, engine) = sim == Sim.IRacing ? (new IRacingEvening(script), null) : ((IRacingEvening?)null, new FakeGame(sim));
+        var (simulator, truth, read) = (new RaceSimulator(script), new Frame(), iRacing?.Race ?? new RaceState(NoKnowledge.Instance));
+        var (compared, farthest) = (0, 0f);
+        for (var i = 0; direct.Truth.Distance(0) < 4.2; i++)
+        {
+            direct.Run(direct.Truth.Time + (step / 2));
+            if (engine is null) iRacing!.Step(step);
+            else ThroughTheEngine(i);
+            var (a, b) = (direct.Race.Driving, read.Driving);
+            if (float.IsNaN(a.RearSlip) || float.IsNaN(b.RearSlip) || float.IsNaN(a.FrontSlip)) continue;
+            compared++;
+            farthest = Math.Max(farthest, Math.Max(MathF.Abs(a.RearSlip - b.RearSlip), MathF.Abs(a.FrontSlip - b.FrontSlip)));
+        }
+        Assert.True(read.Driving.Calibrated && compared > 5000, $"{compared}");
+        Assert.InRange(farthest, 0, 0.05f);
+        Assert.Equal((true, 11, 400), (read.Track.Ready, read.Track.Corners.Count, read.Track.Outline.Count));
+        foreach (var (one, other) in direct.Race.Track.Corners.Zip(read.Track.Corners))
+        {
+            Assert.Equal((one.Left, one.Slows), (other.Left, other.Slows));
+            Assert.Equal((one.BrakingStart, one.Entry, one.Exit), (other.BrakingStart, other.Entry, other.Exit), Close);
+        }
+        foreach (var (one, other) in direct.Race.Driving.LastPasses.Zip(read.Driving.LastPasses, (one, other) => (one, other)))
+        {
+            Assert.Equal((one.Corner, one.Lap, one.Gear), (other.Corner, other.Lap, other.Gear));
+            Assert.Equal(one.Time, other.Time, 0.1f);
+            Assert.Equal(one.BrakePoint, other.BrakePoint, 8f);
+        }
+        var (lap, own) = (direct.Race.Driving.LastLap!, read.Driving.LastLap!);
+        Assert.Equal((lap.FullThrottle, lap.Braking, lap.Coasting), (own.FullThrottle, own.Braking, own.Coasting), Close);
+        Assert.Equal(lap.FuelUsed, own.FuelUsed, 0.01f);
+        // rFactor 2 does not tell when the ABS works.
+        Assert.Equal(sim == Sim.RFactor2, float.IsNaN(own.AbsSeconds));
+
+        void ThroughTheEngine(int i)
+        {
+            simulator.Step(step, truth);
+            engine.Show(simulator, truth);
+            engine.Now += step;
+            if (i % 6 == 0) engine.WriteTiming();
+            engine.WriteInstruments();
+            if (engine.Reader.Read(engine.Frame) != Games.ReadResult.Fresh) return;
+            engine.Frame.Clock = engine.Now;
+            read.Update(engine.Frame, engine.Reader.Info);
+        }
+    }
+
+    private static readonly IEqualityComparer<(float, float, float)> Close =
+        EqualityComparer<(float, float, float)>.Create((a, b) => Math.Abs(a.Item1 - b.Item1) < 0.002f && Math.Abs(a.Item2 - b.Item2) < 0.002f && Math.Abs(a.Item3 - b.Item3) < 0.002f);
+
     // ---- kept for next time ----
 
     [Fact]
