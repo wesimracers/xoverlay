@@ -53,8 +53,12 @@ public sealed class EngineerServiceTests
         room.Service.SayHello();
         room.Until(() => room.Voice.Spoken.Count == 1, "hello");
 
+        room.Until(() => !room.Service.IsBusy, "the end of it");
+        room.Press();
+        room.Until(() => room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint again");
         room.Apply(settings => settings.Engineer.WarningAccepted = EngineerPage.WarningVersion);
         Assert.Equal((1, ServiceHealth.Good), (room.Race.Follows, room.Service.State.Health));
+        room.Until(() => !room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint has done its work");
     }
 
     [Fact]

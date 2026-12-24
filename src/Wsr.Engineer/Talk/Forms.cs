@@ -139,7 +139,7 @@ internal static class Forms
         points.Sort((one, other) => one.From.CompareTo(other.From));
         // What has no end lasts until the next period begins, the last one for half an hour.
         for (var i = 0; i < points.Count; i++)
-            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + 1800 };
+            if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + RainPoint.Assumed };
         return points;
     }
 

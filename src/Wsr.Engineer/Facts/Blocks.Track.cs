@@ -60,7 +60,8 @@ internal sealed partial class Blocks
         if (from >= 0 && !race.Weather.Raining) Minutes("rain_in", coming[from].From);
         else if (from != 0) Minutes("forecast_covers", coming[^1].To);
         else if (coming.FindIndex(point => point.Chance < likely) is > 0 and var end) Minutes("rain_ends_in", coming[end].From);
-        else Minutes("rain_for_at_least", coming[^1].To);
+        else if (coming[^1].HasEnd) Minutes("rain_for_at_least", coming[^1].To);
+        else Sheet.Word("rain_end", "not_said");
 
         void Minutes(string name, double until) => Put(name, (float)Math.Max(0, until - now), FactKind.Minutes, 0, trust, age);
     }

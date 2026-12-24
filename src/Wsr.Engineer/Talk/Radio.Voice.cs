@@ -92,8 +92,8 @@ public sealed partial class Radio
             var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
             if (urgency == 1) _promised = null;
             if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
-            // "One moment" is so short that it may come to its end, once a voice has begun with it.
-            if (urgency == 1 && _onAir is { Call.Name: Moment, HasSound: true } moment) await moment.Over;
+            // Nothing cuts off what cannot wait, and "one moment" is so short that it may come to its end, once a voice has begun with it.
+            while (urgency == 1 && _onAir is { IsUrgent: true } or { Call.Name: Moment, HasSound: true }) await _onAir.Over;
             if (urgency > 0 && (_press is not null || presses != _presses))
             {
                 Drop(call);
@@ -115,7 +115,10 @@ public sealed partial class Radio
             else prepared?.Stop.CancelSoon();
             Interrupt();
 
-            var speech = _onAir = new Speech(_speaker, _time, since, call) { Complete = true, Question = question?.Id, IsBeginning = true, HasRoom = urgency > 0 && call.Room - line.Seconds > Introduction };
+            var speech = _onAir = new Speech(_speaker, _time, since, call)
+            {
+                Complete = true, Question = question?.Id, IsBeginning = true, IsUrgent = urgency == 0, HasRoom = urgency > 0 && call.Room - line.Seconds > Introduction,
+            };
             speech.Sentences.Add(line.Text);
             speech.Facts.AddRange(line.Facts);
             speech.Begin();
