@@ -22,7 +22,7 @@ public sealed class OpenAiMouth(IWeb web, ICredentials keys, ISpending spending,
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         if (string.IsNullOrWhiteSpace(text)) yield break;
-        await using var reader = _voice.Open(new LiveVoiceRequest(model, voice, language, Rules: "", Story: "", Words: []), narrator: true);
+        await using var reader = _voice.Open(new LiveVoiceRequest(model, voice, language, Rules: "", Story: "", Words: []), reading: true);
         await reader.SayAsync(text, null, stop).ConfigureAwait(false);
         await foreach (var happened in reader.EventsAsync(stop).ConfigureAwait(false))
         {

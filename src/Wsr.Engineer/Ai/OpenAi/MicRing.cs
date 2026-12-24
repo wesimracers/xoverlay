@@ -1,12 +1,12 @@
 namespace Wsr.Engineer.Ai.OpenAi;
 
 /// <summary>
-/// The last five seconds of the microphone. The audio thread writes and never waits; the conversation reads where it
+/// The last twenty seconds of the microphone. The audio thread writes and never waits; the conversation reads where it
 /// likes, so what was said while the connection was being built, or was lost with one, can be sent again.
 /// </summary>
 internal sealed class MicRing
 {
-    private const int Size = 1 << 18;
+    private const int Size = 1 << 20;
     private readonly byte[] _sound = new byte[Size];
     private long _head;
 
@@ -24,7 +24,10 @@ internal sealed class MicRing
         Volatile.Write(ref _head, _head + sound.Length);
     }
 
-    /// <param name="from">Must be younger than five seconds, or newer sound comes out.</param>
+    /// <summary>The place itself, or the first later one that is still there and stays for a while.</summary>
+    public long Oldest(long place) => Math.Max(place, Head - (Size * 9 / 10));
+
+    /// <param name="from">See <see cref="Oldest"/>.</param>
     public void Read(long from, Span<byte> sound)
     {
         var at = (int)(from % Size);

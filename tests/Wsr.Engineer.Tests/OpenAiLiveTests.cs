@@ -71,6 +71,27 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// A new line gets everything the driver has said: not in real time, or it would stay late, but OpenAI takes less than
+    /// five seconds at once. So the rest follows a little faster than it was spoken.
+    /// </summary>
+    private async Task CatchesUp(double seconds)
+    {
+        var atOnce = Math.Min(4, seconds);
+        _clock.Advance(Step);
+        await FakeLine.Soon(() => _line.Seconds >= atOnce);
+        await Task.Delay(20);
+        Assert.InRange(_line.Seconds, atOnce, atOnce + 0.1);
+        while (_line.Seconds < seconds)
+        {
+            var before = _line.Seconds;
+            _clock.Advance(0.2);
+            await FakeLine.Soon(() => _line.Seconds > before);
+            Assert.InRange(_line.Seconds - before, 0, 0.35);
+        }
+        Assert.Equal(seconds, _line.Sound.Count(part => part != 0) / 48_000.0, 1);
+    }
+
     private async Task<string> Asks(string words, string? delegation = "del_1")
     {
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
@@ -203,13 +224,11 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         }
         _line = line;
         await _line.Open();
-        // At once, not in real time, or everything would stay late. But OpenAI takes less than five seconds at once.
-        _clock.Advance(Step);
-        await FakeLine.Soon(() => _line.Seconds >= Math.Min(4, seconds));
-        await Task.Delay(20);
-        Assert.InRange(_line.Seconds, Math.Min(4, seconds), Math.Min(4, seconds) + 0.1);
         await _talk.EndListenAsync(true, default);
-        await _line.Hears("box this lap");
+        // Nobody is asked before the model has heard it all.
+        await _line.Hears("box this");
+        await CatchesUp(seconds);
+        await _line.Hears(" lap");
         await Pass(1);
         Assert.Equal("box this lap", (await Next<LiveQuestion>()).Text);
     }
@@ -303,17 +322,66 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Hears(" if it rains");
         await _line.Break();
         _clock.Advance(Step);
-        var lost = _line;
-        await Connect();
-        Assert.True(lost.Gone);
-        // The last four seconds are heard again, so their words come again too.
-        await FakeLine.Soon(() => _line.Seconds >= 4);
-        Assert.InRange(_line.Seconds, 4, 4.2);
-        await _line.Hears(" if it rains until the end");
         await _talk.EndListenAsync(true, default);
+        Assert.True(_line.Gone);
+        _line = await _service.Line();
+        await _line.Open();
+        await CatchesUp(6);
+        await _line.Hears("do I have enough fuel if it rains until the end");
         await _line.HandsOver("del_9");
         await Pass(0.5);
         Assert.Equal("do I have enough fuel if it rains until the end", (await Next<LiveQuestion>()).Text);
+    }
+
+    [Fact]
+    public async Task When_the_internet_stands_still_for_a_moment_the_last_words_are_waited_for()
+    {
+        Start();
+        await Connect();
+        await Speaks(0.3, loudness: 0);
+        await _talk.BeginListenAsync(TimeSpan.Zero, default);
+        await Pass(1, talking: true);
+        await _line.Hears("do not stop");
+        await _talk.EndListenAsync(true, default);
+        await Pass(1.4);
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveQuestion);
+        await _line.Hears(" this lap");
+        await Pass(0.4);
+        await Speaks(0.6, loudness: 0);
+        Assert.Equal("do not stop this lap", (await Next<LiveQuestion>()).Text);
+    }
+
+    [Fact]
+    public async Task A_line_that_has_died_while_nobody_talked_is_replaced_as_soon_as_the_button_goes_down()
+    {
+        Start();
+        await Connect();
+        await Speaks(11, loudness: 0);
+        await Pass(10);
+        Assert.True(_service.NobodyCalls);
+        await _talk.BeginListenAsync(TimeSpan.Zero, default);
+        _talk.Send(Tone(Step, 7000));
+        _clock.Advance(Step);
+        await FakeLine.Soon(() => _line.Gone);
+        await Connect(talking: true);
+        Assert.InRange(_line.Seconds, 0.07, 0.09);
+    }
+
+    [Fact]
+    public async Task An_answer_that_gets_stuck_is_given_back()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await Speaks(0.3, loudness: 0);
+        await _talk.SayAsync("Fuel is fine until lap thirty.", id, default);
+        await _line.Says("Fuel is fine");
+        await Speaks(1);
+        await Pass(1.2);
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveSilent or LiveFailed);
+        await Pass(0.32);
+        var delivered = await Delivered();
+        Assert.Equal((typeof(LiveSilent), "cut_off"), (delivered[^2].GetType(), Assert.IsType<LiveFailed>(delivered[^1]).Error.Code));
     }
 
     [Fact]
@@ -638,19 +706,21 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     }
 
     [Fact]
-    public void The_microphone_memory_gives_back_every_place_of_the_last_five_seconds()
+    public void The_microphone_memory_gives_back_every_place_of_the_last_seconds()
     {
         var ring = new MicRing();
         var place = 0;
         var piece = new byte[960];
-        while (ring.Head < 1_000_000)
+        Assert.Equal(0, ring.Oldest(0));
+        while (ring.Head < 3_000_000)
         {
             for (var i = 0; i < piece.Length; i++) piece[i] = (byte)((place + i) % 251);
             ring.Write(piece);
             place += piece.Length;
         }
-        var sound = new byte[240_000];
-        var from = ring.Head - sound.Length;
+        var from = ring.Oldest(1000);
+        var sound = new byte[ring.Head - from];
+        Assert.True(sound.Length > 19 * 48_000);
         ring.Read(from, sound);
         for (var i = 0; i < sound.Length; i++) Assert.Equal((byte)((from + i) % 251), sound[i]);
     }

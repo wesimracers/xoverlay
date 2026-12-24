@@ -53,6 +53,7 @@ internal sealed class LiveLine : IDisposable
     private readonly CancellationTokenSource _gone;
     private long _lastNews;
     private int _counted;
+    private volatile bool _sendsSilence;
 
     private LiveLine(ILiveSocket socket, string model, ISpending spending, TimeProvider clock, DateTimeOffset? endsAt)
     {
@@ -66,6 +67,9 @@ internal sealed class LiveLine : IDisposable
 
     /// <summary>Seconds since anything at all has arrived.</summary>
     public double Quiet => _clock.GetElapsedTime(Volatile.Read(ref _lastNews)).TotalSeconds;
+
+    /// <summary>The same, on a line that otherwise sends silence when nobody talks: the internet stands still, or the line is dead. Else 0.</summary>
+    public double Stuck => _sendsSilence ? Quiet : 0;
 
     /// <summary>Returns when the session has started. Nothing is lost if <see cref="Listen"/> follows a little later.</summary>
     /// <exception cref="AiException">No connection, a refused key, a wrong voice or model.</exception>
@@ -180,16 +184,21 @@ internal sealed class LiveLine : IDisposable
     private async Task ReceiveAsync(Action<LineEvent> onNews)
     {
         AiError? why = OpenAiErrors.CutOff;
+        var billed = false;
         try
         {
             while (await _socket.ReceiveAsync(_gone.Token).ConfigureAwait(false) is { Kind: not LiveMessageKind.Closed } message)
             {
                 Volatile.Write(ref _lastNews, _clock.GetTimestamp());
-                if (TrySound(message, out var sound, out var bytes)) onNews(new LineEvent(LineNews.Sound, Sound: sound, Bytes: bytes));
+                if (TrySound(message, out var sound, out var bytes))
+                {
+                    _sendsSilence |= sound is null && bytes > 0;
+                    onNews(new LineEvent(LineNews.Sound, Sound: sound, Bytes: bytes));
+                }
                 else if (Parse(message) is { } other)
                 {
-                    using (other)
-                        if (Read(other.RootElement, onNews, ref why)) break;
+                    using (other) billed = Read(other.RootElement, onNews, ref why);
+                    if (billed) break;
                 }
             }
         }
@@ -201,15 +210,12 @@ internal sealed class LiveLine : IDisposable
         {
             Log.Error("live voice", error);
         }
-        if (why == OpenAiErrors.CutOff)
-        {
-            // Without the final bill the clock has to do: every open second costs money.
-            Count((int)_clock.GetElapsedTime(_start).TotalSeconds);
-            Log.Warn("OpenAI: the live voice was cut off");
-        }
+        // Without the final bill the clock has to do: every open second costs money.
+        if (!billed) Count((int)_clock.GetElapsedTime(_start).TotalSeconds);
+        if (why is not null) Log.Warn($"OpenAI: the live voice ended, {why.Code}");
         _outbox.Writer.TryComplete();
-        await _socket.DisposeAsync().ConfigureAwait(false);
         onNews(new LineEvent(LineNews.Ended, Error: why));
+        await _socket.DisposeAsync().ConfigureAwait(false);
     }
 
     /// <summary>True when the session is over. Kinds of messages that do not matter to us, or are new, are passed over.</summary>
