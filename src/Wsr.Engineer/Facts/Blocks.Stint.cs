@@ -112,18 +112,16 @@ internal sealed partial class Blocks
 
     public void Stop()
     {
-        var (desk, plan) = (race.Strategy, race.Strategy.Plan);
+        var (desk, plan, dry) = (race.Strategy, race.Strategy.Plan, RunsDry());
         Sheet.Block("stop");
         if (!HasRace || (IsOn && race.Pits[race.Me].InLane)) return;
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
-        if (plan is not null)
-        {
-            Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
-            if (IsOn) Sheet.Word("call", plan.Stops is [var next, ..] && next.Lap <= Mine.Lap && Frame.PitsOpen ? "box" : "stay_out");
-            if (plan.Stops is [var stop, ..]) Planned(stop);
-        }
+        if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
+        if (IsOn && (plan is not null || dry is not null)) Sheet.Word("call", (dry is not null || NextStop?.Lap <= Mine.Lap) && Frame.PitsOpen ? "box" : "stay_out");
+        Word("why", dry);
+        if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
-        if (desk.Window is (> 0, > 0) window)
+        if (dry is null && desk.Window is (> 0, > 0) window)
         {
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
@@ -132,6 +130,16 @@ internal sealed partial class Blocks
         Put("loss", desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
+    }
+
+    /// <summary>What is used up before he could do another lap after this one: then he comes in, whatever the plan says. On the last lap he only has to get home.</summary>
+    private string? RunsDry()
+    {
+        if (!IsOn || race.Pits[race.Me].InLane) return null;
+        // The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
+        var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);
+        return race.Finish.LapsToGo > rest + littleLater && (isEnergy ? race.Energy : race.Fuel).LapsLeft < rest + 1 ? isEnergy ? "energy" : "fuel" : null;
     }
 
     private void Planned(in PlannedStop stop)
@@ -185,12 +193,14 @@ internal sealed partial class Blocks
 
     // ---- how to drive ----
 
-    public void Goal()
+    /// <param name="call">"goal.push" is true only while that is the goal.</param>
+    public void Goal(string call = "")
     {
         var goal = race.Strategy.Goal;
         Sheet.Block("goal");
-        if (goal.Kind == GoalKind.None) return;
-        Sheet.Word("call", goal.Kind switch { GoalKind.Push => "push", GoalKind.Save => "save", _ => "hold" });
+        var word = goal.Kind switch { GoalKind.Push => "push", GoalKind.Save => "save", _ => "hold" };
+        if (goal.Kind == GoalKind.None || (call.StartsWith("goal.", StringComparison.Ordinal) && call[5..] != word)) return;
+        Sheet.Word("call", word);
         Word("why", goal.Reason switch
         {
             GoalReason.CarBehindIsAThreat => "car_behind", GoalReason.CarAheadIsInReach => "car_ahead", GoalReason.NobodyNear => "nobody_near", GoalReason.SavingSkipsAStop => "skips_stop",

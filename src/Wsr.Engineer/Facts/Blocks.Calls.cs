@@ -53,7 +53,7 @@ internal sealed partial class Blocks
         ["health"] = static (blocks, _, _, in _) => blocks.Health(),
         ["event"] = static (blocks, _, _, in subject) => blocks.Event(subject.Event),
         ["missed"] = static (blocks, _, _, in subject) => blocks.Missed(subject.Event),
-        ["goal"] = static (blocks, _, _, in _) => blocks.Goal(),
+        ["goal"] = static (blocks, _, call, in _) => blocks.Goal(call),
         ["fight"] = static (blocks, _, call, in subject) => blocks.Fight(call, subject),
         ["rival"] = static (blocks, _, _, in subject) => blocks.Rival(subject.Car),
         ["saving"] = static (blocks, _, _, in _) => blocks.Saving(),
@@ -283,22 +283,16 @@ internal sealed partial class Blocks
 
     private void StopFor(string call)
     {
-        var (fuel, energy) = (race.Fuel, race.Energy);
-        var isEnergy = energy.Limiting && energy.Available && fuel.Available;
-        var left = isEnergy ? energy.LapsLeft : fuel.LapsLeft;
-        if (call == "box.empty")
+        // What it rests on, for "prove it".
+        if (call == "box.empty" && RunsDry() is { } dry)
         {
-            // What it rests on, for "prove it".
-            Sheet.Block(isEnergy ? "energy" : "fuel");
-            Put("left", left, FactKind.Laps, 1);
+            Sheet.Block(dry);
+            Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
         }
         Stop();
-        if (call != "box.empty" || !IsOn || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
-        // Whoever cannot do another lap after this one comes in, whatever the plan says. The laps to go may be up to a second old.
-        const float littleLater = 0.05f;
-        var rest = 1 - Mine.LapFraction;
-        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
-        Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
+        // Open is it from its first lap on, and "any time" is more than one lap.
+        var (first, last) = race.Strategy.Window;
+        if ((call == "window.open" && !(Mine.Lap >= first && Mine.Lap <= last)) || (call == "window.any" && last <= first)) Sheet.Drop("stop.to_lap");
     }
 
     private void WeatherFor(string call, in CallSubject subject)

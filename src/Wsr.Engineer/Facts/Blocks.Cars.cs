@@ -106,11 +106,12 @@ internal sealed partial class Blocks
         static float Doubt(CarPace pace) => pace.Noise * pace.Noise / Math.Clamp(pace.CleanLaps, 1, 5);
     }
 
-    /// <summary>When the one behind reaches the one in front. Only when it is likely to happen at all.</summary>
+    /// <summary>When the one behind reaches the one in front. Only when it is likely to happen at all, and never "in one to thirty laps".</summary>
     private void Catch(int front, int back)
     {
+        const float wide = 5;
         var forecast = race.Strategy.Catch(back, front);
-        if (forecast.Trust == Trust.Unknown || float.IsNaN(forecast.Laps) || !(forecast.Earliest >= 0) || !(forecast.Latest < 100)) return;
+        if (forecast.Trust == Trust.Unknown || !(forecast.Earliest >= 0) || !(forecast.Latest - forecast.Earliest <= Math.Max(wide, forecast.Laps))) return;
         Sheet.Add("catch_from", Math.Max(1, MathF.Floor(forecast.Earliest)), FactKind.Laps, 0, Trust.Estimated);
         Sheet.Add("catch_to", Math.Max(1, MathF.Ceiling(forecast.Latest)), FactKind.Laps, 0, Trust.Estimated);
     }
@@ -129,8 +130,9 @@ internal sealed partial class Blocks
         var plan = race.Strategy.PlanOf(car);
         if (plan.EnergyLaps >= 0) Put("energy_left", plan.EnergyLaps, FactKind.Laps, 1);
         if (plan.Trust == Trust.Unknown) return;
-        Put("stops_left", MathF.Round(plan.StopsOwed), FactKind.Count, 0, Trust.Estimated);
-        Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
+        var left = MathF.Round(plan.StopsOwed);
+        Put("stops_left", left, FactKind.Count, 0, Trust.Estimated);
+        if (!(left <= 0)) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
         Yes("saving_fuel", plan.SavingFuel);
         Yes("damaged", plan.Damaged);
         // Only when it is clearly so, or clearly not.

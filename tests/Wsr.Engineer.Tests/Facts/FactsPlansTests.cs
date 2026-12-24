@@ -88,7 +88,8 @@ public sealed class FactsPlansTests : IDisposable
             if (sheet.Text("stop.why") is null) return false;
             called++;
             Assert.False(isLast, "called in on the last lap");
-            Assert.Equal(("fuel", "box"), (sheet.Text("stop.why"), sheet.Text("stop.call")));
+            // The brain must not say "stay out" while the PC says "box".
+            foreach (var one in new[] { sheet, play.Whole() }) Assert.Equal(("fuel", "box"), (one.Text("stop.why"), one.Text("stop.call")));
             Assert.InRange(sheet.Value("fuel.left_laps"), 0, 2);
             Assert.Equal("Fuel for this lap only. Box.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("box.empty", sheet)!.Text);
             return true;
@@ -141,6 +142,38 @@ public sealed class FactsPlansTests : IDisposable
         var plans = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":3,"tyres":"keep","fuel":-1}"""), play.Race, FactsRace.Rules, CancellationToken.None);
         Assert.Equal((0, 1, 50), (plans.Value("plan_a.stops_left"), plans.Value("plan_b.stops_left"), plans.Value("plan_b.next_stop_on_lap")));
         Assert.False(plans.Has("plan_a.next_stop_on_lap"));
+    }
+
+    /// <summary>With a plan for the next lap and fuel for this one only, the plan has to give way, in the picture too.</summary>
+    [Fact]
+    public void An_empty_tank_comes_before_the_plan()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 3600 }) { Twist = frame => frame.Player.FuelLitres = frame.SessionTime < 900 ? frame.Player.FuelLitres : 3.4f };
+        play.To(900).To(905, 0.1);
+        var lap = play.Race.Frame.PlayerCar.Lap;
+        FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(lap + 1, 60, float.NaN, 'D')] });
+        FactsRace.Plant(play.Race.Strategy, "Window", (lap + 1, lap + 1));
+        var sheet = play.Whole();
+        Assert.Equal(("box", "fuel", lap), (sheet.Text("stop.call"), sheet.Text("stop.why"), (int)sheet.Value("stop.on_lap")));
+        Assert.False(sheet.Has("stop.in_laps") || sheet.Has("stop.from_lap"));
+        Assert.NotEqual("stay_out", play.For("box.stay").Text("stop.call"));
+    }
+
+    /// <summary>The window is open from its first lap on. "Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
+    [Fact]
+    public void Of_the_window_and_the_pace_only_what_holds_now_is_said()
+    {
+        PlantPlan(new PlannedStop(Lap + 3, 40, float.NaN, 'D')).Plant(Race.Strategy, "Window", (Lap + 1, Lap + 4));
+        Assert.Null(Say("window.open"));
+        Assert.NotNull(Say("window.any"));
+        Plant(Race.Strategy, "Window", (Lap - 1, Lap + 4));
+        Assert.NotNull(Say("window.open"));
+        Plant(Race.Strategy, "Window", (Lap + 3, Lap + 3));
+        Assert.Null(Say("window.any"));
+        Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Push, GoalReason.CarBehindIsAThreat, -1, 3, 1, float.NaN, Lap));
+        Assert.NotNull(Say("goal.push"));
+        Assert.Null(Say("goal.hold"));
+        Assert.Null(Say("goal.save"));
     }
 
     /// <summary>What goes in is said once: by the strategist when he has a plan, else by how much is missing.</summary>
