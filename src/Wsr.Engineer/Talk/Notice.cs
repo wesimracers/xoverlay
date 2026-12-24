@@ -177,16 +177,24 @@ internal abstract class Notice(string kind)
         return default;
     }
 
-    /// <summary>The car so many places in front (-) or behind (+) in the class that is still on the road, -1 when there is none and outside a race.</summary>
+    /// <summary>
+    /// The car so many places in front (-) or behind (+) in the class, -1 when there is none and outside a race. iRacing changes places only
+    /// at the line: after a stop behind it the old neighbours would stay for most of a lap. So the road decides, and who has left it is
+    /// nobody's neighbour: the rule of <see cref="RaceOrder"/>, which the sentences follow, without its lists, because this is asked all the time.
+    /// </summary>
     protected static int Neighbour(RaceState race, int step)
     {
-        if (!race.Session.IsRace || race.Standings.Mine is not { } mine) return -1;
-        var (rows, side, me) = (mine.Rows, Math.Sign(step), 0);
-        while (me < rows.Length && rows[me].Car != race.Me) me++;
-        if (me == rows.Length) return -1;
-        for (var at = me + side; (uint)at < (uint)rows.Length; at += side)
-            if (!race.Laps[rows[at].Car].Finished && !double.IsNaN(race.Frame.Cars[rows[at].Car].RaceDistance) && (step -= side) == 0) return rows[at].Car;
-        return -1;
+        var car = race.Session.IsRace && race.Standings.Mine is not null ? race.Me : -1;
+        for (var side = Math.Sign(step); step != 0 && car >= 0; step -= side) car = Next(race, car, side);
+        return car;
+    }
+
+    private static int Next(RaceState race, int from, int side)
+    {
+        var (at, next, nearest) = (race.Frame.Cars[from].RaceDistance, -1, double.PositiveInfinity);
+        foreach (ref readonly var row in race.Standings.Mine!.Rows)
+            if (!race.Laps[row.Car].Finished && side * (at - race.Frame.Cars[row.Car].RaceDistance) is > 0 and var away && away < nearest) (next, nearest) = (row.Car, away);
+        return next;
     }
 
     /// <summary>
