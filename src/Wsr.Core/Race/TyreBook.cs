@@ -75,15 +75,15 @@ public sealed partial class TyreBook : RaceModule
 
     /// <summary>
     /// The car may only be known when the driver sits in it, and after the race the game may have forgotten it again. In a new
-    /// car the last one of its class gives a first idea.
+    /// car the last one of its class gives a first idea, after a big update of the game the old numbers do.
     /// </summary>
     private void Recall()
     {
         if (Info is not { Track.Key.Length: > 0, PlayerCar.Path.Length: > 0 }) return;
         _key = new KnowledgeKey("tyres", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
         _classKey = _key.Value with { Car = Info.Driver(_me)?.ClassName ?? "" };
-        if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.TyreNote) is { } note) _note = note.AsStart(TyreNote.KeepLaps);
-        else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.TyreNote) is { } hint) _note = hint.AsStart(TyreNote.KeepOfClass);
+        if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.TyreNote) is { } note) _note = note.AsStart(GameUpdate.Between(Info.Sim, note.GameBuild, Info.GameBuild) ? TyreNote.KeepAsHint : TyreNote.KeepLaps);
+        else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.TyreNote) is { } hint) _note = hint.AsStart(TyreNote.KeepAsHint);
     }
 
     public override void Store()

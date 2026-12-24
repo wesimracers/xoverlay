@@ -197,7 +197,7 @@ public sealed partial class WeatherTrend
         var classId = Info.Driver(Race.Me)?.ClassId ?? -1;
         var (own, other) = (Gather(kind, classId), Gather(otherKind, classId));
         if (own.Cars < 3 || other.Cars < 3) (own, other) = (Gather(kind, -1), Gather(otherKind, -1));
-        var changing = Raining || (Track is TrackTrend.Drying or TrackTrend.GettingWetter && weather.Wetness is 0 or >= 2) || (kind == TyreKind.Dry && RainIn < TenMinutes && ForecastTrust == Trust.Estimated);
+        var changing = Raining || Track is TrackTrend.Drying or TrackTrend.GettingWetter || (kind == TyreKind.Dry && RainIn < TenMinutes && ForecastTrust == Trust.Estimated);
         var nobody = other.Cars == 0;
         // iRacing lets wets on the track only after race control has declared it wet.
         var allowed = weather.DeclaredWet || (Frame.Known & KnownFacts.WetDeclared) == 0;

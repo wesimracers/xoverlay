@@ -84,14 +84,15 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
 
     /// <summary>
     /// The car may only be known when the driver sits in it, and after the race the game may have forgotten it again. In a new
-    /// car the last one of its class gives a first idea.
+    /// car the last one of its class gives a first idea, after a big update of the game the old number does.
     /// </summary>
     private void Recall()
     {
         if (Info is not { Track.Key.Length: > 0, PlayerCar.Path.Length: > 0 }) return;
         _key = new KnowledgeKey(Kind == ResourceKind.Fuel ? "fuel" : "energy", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
         _classKey = _key.Value with { Car = Info.Driver(_me)?.ClassName ?? "" };
-        _earlier = Race.Knowledge.Load(_key.Value, ResourceJson.Default.UseNote) ?? Race.Knowledge.Load(_classKey, ResourceJson.Default.UseNote)?.AsHint() ?? _earlier;
+        if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.UseNote) is { } note) _earlier = GameUpdate.Between(Info.Sim, note.GameBuild, Info.GameBuild) ? note.AsHint() : note;
+        else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.UseNote) is { } hint) _earlier = hint.AsHint();
     }
 
     /// <summary>What was loaded stays as it was: storing twice counts nothing twice.</summary>

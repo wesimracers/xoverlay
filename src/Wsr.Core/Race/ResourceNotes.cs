@@ -6,7 +6,7 @@ namespace Wsr.Core.Race;
 
 // What fuel, tyres and weather keep for next time.
 
-[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(UseNote))]
 [JsonSerializable(typeof(TyreNote))]
 [JsonSerializable(typeof(WetNote))]
@@ -35,7 +35,7 @@ internal sealed record UseNote : KnowledgeDocument
         return ReferenceEquals(dry, Dry) && ReferenceEquals(wet, Wet) ? this : this with { Dry = dry, Wet = wet };
     }
 
-    /// <summary>What another car of the class has used: better than nothing for the first lap, and gone after it.</summary>
+    /// <summary>What another car of the class has used, or this one in an older game: better than nothing for the first lap, and gone after it.</summary>
     public UseNote AsHint() => this with { Dry = Dry with { Laps = 0 }, Wet = Wet with { Laps = 0 } };
 
     public static float Of(in LapRecord lap, ResourceKind kind) => kind == ResourceKind.Fuel ? lap.FuelUsed : lap.EnergyUsed;
@@ -87,8 +87,8 @@ internal sealed class TyreUse
 /// <summary>What was learned about the tyres of one car on one track.</summary>
 internal sealed record TyreNote : KnowledgeDocument
 {
-    /// <summary>Earlier sessions together count for so many laps: one stint of today weighs more. Those of another car hardly count.</summary>
-    public const float KeepLaps = 10, KeepOfClass = 1;
+    /// <summary>Earlier sessions together count for so many laps: one stint of today weighs more. Those of another car or an older game hardly count.</summary>
+    public const float KeepLaps = 10, KeepAsHint = 1;
 
     public List<TyreUse> Uses { get; init; } = [];
 

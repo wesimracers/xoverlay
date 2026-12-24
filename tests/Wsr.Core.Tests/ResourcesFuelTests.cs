@@ -107,21 +107,22 @@ public sealed class ResourcesFuelTests
     }
 
     [Theory]
-    [InlineData("GT3", 3f)]
-    [InlineData("GTP", float.NaN)]
-    public void In_a_new_car_another_one_of_its_class_gives_the_first_idea(string className, float expected)
+    [InlineData("other", "GT3", "2026.09.08.01", 3f)]            // a new car, but not a new class
+    [InlineData("other", "GTP", "2026.09.08.01", float.NaN)]
+    [InlineData("one", "GT3", "2026.12.16.02", 3f)]              // the same car after a new season
+    public void Another_car_of_the_class_or_an_older_game_gives_only_the_first_idea(string car, string className, string build, float expected)
     {
         var notes = new Notebook();
-        ResourcesStage Evening(string car, string of)
+        ResourcesStage Evening(string car, string of, string build)
         {
             var stage = new ResourcesStage(60, knowledge: notes);
-            stage.Stage.Info = stage.Stage.Info with { PlayerCar = stage.Stage.Info.PlayerCar with { Path = car }, Drivers = [stage.Stage.Info.Drivers[0]! with { ClassName = of }] };
+            stage.Stage.Info = stage.Stage.Info with { GameBuild = build, PlayerCar = stage.Stage.Info.PlayerCar with { Path = car }, Drivers = [stage.Stage.Info.Drivers[0]! with { ClassName = of }] };
             return stage.Start();
         }
-        var yesterday = Evening("one", "GT3");
+        var yesterday = Evening("one", "GT3", "2026.09.08.01");
         yesterday.RunTo(9);
         yesterday.Race.End();
-        var today = Evening("other", className);
+        var today = Evening(car, className, build);
         today.PerLap = 2.8f;
         today.RunTo(0.5);
         Assert.Equal(expected, MathF.Round(FuelOf(today).PerLap, 2));
