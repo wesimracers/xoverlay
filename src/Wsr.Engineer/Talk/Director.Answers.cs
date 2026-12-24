@@ -345,7 +345,7 @@ public sealed partial class Director
         }
     }
 
-    private static (double, double, int) Here(RaceState race) => (race.Now, race.Frame.SessionTime, race.Frame.PlayerCar.ClassPosition);
+    private static (double, double, int) Here(RaceState race) => (race.Now, race.Frame.SessionTime, race.Standings.PlaceOf(race.Me));
 
     /// <summary>Once per second: his place now and then, a fight that begins or ends, and the note he has left for this track.</summary>
     private void KeepAnEye(RaceState race)
@@ -377,7 +377,7 @@ public sealed partial class Director
     private RaceEvent SinceWhen(RaceState race)
     {
         var since = _now - _backAt < 2 * Missed ? _away : _placesNoted == 0 ? Here(race) : _places[_placesNoted <= _places.Length ? 0 : _placesNoted % _places.Length];
-        var place = race.Me < 0 ? 0 : race.Frame.PlayerCar.ClassPosition;
+        var place = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
         return new RaceEvent(0, place > since.Item3 ? RaceEventKind.PositionLost : RaceEventKind.PositionGained, since.Item1, since.Item2, race.Me, -1, place, since.Item3, -1, float.NaN);
     }
 
