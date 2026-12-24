@@ -32,7 +32,7 @@ public sealed class UpdateSignTests : IDisposable
 
         var old = new ProgramFile(Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "installed")).FullName, "wesimracers.exe"));
         File.WriteAllText(old.Path, "old");
-        var web = new FakeWeb().On(UpdateNews.Address, _ => Answer("update.json")).On(UpdateNews.Address + ".sig", _ => Answer("update.json.sig")).On($"{UpdateNews.Downloads}v1.4.0/wesimracers.exe", _ => Answer("wesimracers.exe"));
+        var web = new FakeWeb().On(UpdateNews.Address, _ => Answer("update.txt")).On($"{UpdateNews.Downloads}v1.4.0/wesimracers.exe", _ => Answer("wesimracers.exe"));
         var updater = new Updater(web, new UpdateSeal([known], UpdateSeal.DotNet), old, UpdateMemory.Load(_folder), new Version(1, 3, 4), new Version(10, 0, 26100), TimeProvider.System);
         await updater.LookAsync(default);
         Assert.Equal((Next, "New: everything."), (updater.State.News?.Version, updater.State.News?.Notes[0]));
@@ -49,7 +49,10 @@ public sealed class UpdateSignTests : IDisposable
         using var key = Release.OpenKey(KeyFile, Password);
         Assert.Contains("built before", Assert.Throws<ReleaseException>(() => Release.Sign(Program("built without a key"), Next, ["x"], key, [known], DateTimeOffset.UtcNow)).Message);
         Assert.Contains("do not know this key", Assert.Throws<ReleaseException>(() => Release.Sign(Program(known), Next, ["x"], key, [], DateTimeOffset.UtcNow)).Message);
-        Assert.False(File.Exists(Path.Combine(_folder, "update.json")));
+        var huge = Program(known);
+        using (var file = File.OpenWrite(huge)) file.SetLength(51 << 20);
+        Assert.Contains("would not fetch", Assert.Throws<ReleaseException>(() => Release.Sign(huge, Next, ["x"], key, [known], DateTimeOffset.UtcNow)).Message);
+        Assert.False(File.Exists(Path.Combine(_folder, "update.txt")));
     }
 
     [Fact]

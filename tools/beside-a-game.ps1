@@ -14,7 +14,7 @@ function Shot($name) {
 }
 
 $failed = @()
-foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate'), @('rf2', 'rFactor2'))) {
+foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate'))) {
     $name, $program = $kind
     $data = "$Out/$name"
     New-Item -ItemType Directory -Force $data | Out-Null
@@ -32,6 +32,10 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     $cost = '{0}: processor {1:F2} % of the whole PC, private memory {2:F1} MB, {3} threads, {4} handles' -f $name, (($p.TotalProcessorTime - $before).TotalSeconds / 15 / [Environment]::ProcessorCount * 100), ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount
     $cost | Tee-Object -Append "$Out/cost.txt"
     Shot $name
+    Start-Sleep 125
+    Shot "$name-late"
+    $p.Refresh(); $before = $p.TotalProcessorTime; Start-Sleep 15; $p.Refresh()
+    '{0} late: processor {1:F2} % of the whole PC, private memory {2:F1} MB' -f $name, (($p.TotalProcessorTime - $before).TotalSeconds / 15 / [Environment]::ProcessorCount * 100), ($p.PrivateMemorySize64 / 1MB) | Tee-Object -Append "$Out/cost.txt"
     $running.Kill()
     Start-Sleep 5
     $p.Refresh()
