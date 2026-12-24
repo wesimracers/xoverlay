@@ -11,7 +11,7 @@ public static class ButtonCheck
     public static string? Problem(Mapping mapping, ButtonSettings settings, bool always = false)
     {
         if (!InputId.TryParse(mapping.Input, out var input)) return "Press the button again: this one cannot be read.";
-        if (mapping.When is Trigger.LongPress or Trigger.DoublePress && input.IsNotch) return $"A mouse wheel cannot be {(mapping.When == Trigger.LongPress ? "held down" : "pressed twice")}.";
+        if (mapping.When == Trigger.LongPress && input.IsNotch) return "A mouse wheel cannot be held down.";
         if (always && input == InputId.Key(0x7B)) return "Windows keeps F12 for itself. Add Ctrl, Shift or Alt.";
         var action = mapping.Action;
         switch (action.Kind)
