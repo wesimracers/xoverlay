@@ -495,7 +495,9 @@ public sealed class ShopsSorterTests : IDisposable
     [Fact]
     public void Nothing_leaves_the_setup_folder_whatever_a_zip_says()
     {
-        _stage.Download("BMW M4 GT3 Monza.zip", ShopStage.Zip(("../../../../evil.sto", ShopStage.Sto(1)), (@"..\..\C:\Windows\con.sto", ShopStage.Sto(2)), ("/etc/cron.sto", ShopStage.Sto(3)), ("a/ .sto", ShopStage.Sto(4)), ($"{new string('x', 300)}.sto", ShopStage.Sto(5)), ("run.exe", [77, 90]), ("b.sto.exe", [77, 90]))).Pass();
+        _stage.Download("BMW M4 GT3 Monza.zip", ShopStage.Zip(("../../../../evil.sto", ShopStage.Sto(1)), (@"..\..\C:\Windows\con.sto", ShopStage.Sto(2)), ("/etc/cron.sto", ShopStage.Sto(3)), ("a/ .sto", ShopStage.Sto(4)), ($"{new string('x', 300)}.sto", ShopStage.Sto(5)), ("run.exe", [77, 90]), ("b.sto.exe", [77, 90]), ("../own/shops/evil/shop.json", [123, 125]), ("../own/shops/evil/fetch.ps1", [65]))).Pass();
+        _stage.Desk.Look();
+        Assert.Empty(_stage.View.AddOns);            // a download never becomes an add-on
         Assert.Equal(["bmwm4gt3/MON/_con.sto", "bmwm4gt3/MON/cron.sto", "bmwm4gt3/MON/evil.sto", $"bmwm4gt3/MON/{new string('x', 100)}.sto"], _stage.InPlace);
         Assert.Empty(Directory.GetFiles(_stage.Root, "*", SearchOption.TopDirectoryOnly));
     }
