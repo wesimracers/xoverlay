@@ -226,9 +226,11 @@ public sealed partial class SetupPage
         {
             TrialKind.Gear => gear > 0 ? gear : float.NaN,
             TrialKind.BrakePoint => MathF.Round(brakePoint / 5) * 5,
-            _ => (int)_control < view.Controls.Count ? view.Controls[(int)_control] : float.NaN,
+            _ => ValueOf(view, _control),
         };
     }
+
+    private static float ValueOf(LabView view, InCarControl knob) => (int)knob < view.Controls.Count ? view.Controls[(int)knob] : float.NaN;
 
     private void DrawCornerPlan(Ui ui, SetupLab lab, LabView view)
     {
@@ -242,7 +244,11 @@ public sealed partial class SetupPage
         if (isNew) _corner = view.Corners.Keys.Min();
         isNew |= ui.Choice("Which corner?", ref _corner, [.. view.Corners.OrderBy(corner => corner.Key).Select(corner => (corner.Key, corner.Value))]);
         isNew |= ui.Segments("What do you want to try?", ref _kind, [(TrialKind.Gear, "Gear"), (TrialKind.BrakePoint, "Braking point"), (TrialKind.Control, "A knob")]);
-        if (_kind == TrialKind.Control) isNew |= ui.Choice("Which knob?", ref _control, [.. Knobs.Where(knob => view.Controls.Count == 0 || !float.IsNaN(view.Controls[(int)knob])).Select(knob => (knob, Sentence(ControlName(knob))))]);
+        if (_kind == TrialKind.Control)
+        {
+            var onCar = Knobs.Where(knob => !float.IsNaN(ValueOf(view, knob))).ToList();
+            isNew |= ui.Choice("Which knob?", ref _control, [.. (onCar.Count > 0 ? onCar : (IReadOnlyList<InCarControl>)Knobs).Select(knob => (knob, Sentence(ControlName(knob))))]);
+        }
         var today = TodayOf(view);
         // Fine steps need a short scale: five percent to both sides of where the bias is.
         var bias = float.IsNaN(today) ? 52 : MathF.Round(today);

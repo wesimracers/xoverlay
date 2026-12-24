@@ -52,6 +52,8 @@ public sealed class SetupLab : ITestBench
     private string _build = "", _words = "";
     private float _lapFromGame = float.NaN;
     private bool _isFixed, _trialCounted;
+    /// <summary>He is driving. Comparing all setups takes a moment, and nobody looks at them now.</summary>
+    private bool _isOut;
     private (IReadOnlyList<string>, IReadOnlyList<string>) _news = ([], []);
     private IReadOnlyDictionary<int, string> _cornerNames = new Dictionary<int, string>();
     /// <summary>The runs, setups and reference that the results on show were worked out from.</summary>
@@ -144,7 +146,7 @@ public sealed class SetupLab : ITestBench
         {
             CloseRun();
             _clicks.Clear();
-            (_game, _build, _isFixed, _lapFromGame, _onCar, _session) = (place, build, isFixed, lap, null, _time.GetUtcNow().ToUnixTimeSeconds());
+            (_game, _build, _isFixed, _lapFromGame, _onCar, _isOut, _session) = (place, build, isFixed, lap, null, false, _time.GetUtcNow().ToUnixTimeSeconds());
             // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
             _shelf.Load(place.Sim, place.Car);
             _feelings.Load();
@@ -165,8 +167,12 @@ public sealed class SetupLab : ITestBench
     private void TakeLap(RaceState race)
     {
         if (race.Laps[race.Me].All is not [.., var lap]) return;
-        var (controls, isRace, pace) = ((float[])race.Frame.Player.Controls.Clone(), race.Session.IsRace, race.Pace.ClassNow(race.Info.Driver(race.Me)?.ClassId ?? -1));
-        Do(() => LapDone(lap, controls, isRace, pace));
+        var (controls, isRace, pace, drives) = ((float[])race.Frame.Player.Controls.Clone(), race.Session.IsRace, race.Pace.ClassNow(race.Info.Driver(race.Me)?.ClassId ?? -1), race.Frame.Player.Driving);
+        Do(() =>
+        {
+            LapDone(lap, controls, isRace, pace);
+            _isOut = drives;
+        });
     }
 
     private void TakePasses(RaceState race)
@@ -367,6 +373,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>He stands in the garage: nothing of what he has driven may get lost now, whatever he does next.</summary>
     private void SaveRun()
     {
+        _isOut = false;
         if (_run is not null) _book?.Save();
     }
 
@@ -457,7 +464,7 @@ public sealed class SetupLab : ITestBench
         var test = _test?.View();
         // As long as the driver has not said how it felt, no new number appears anywhere.
         var isAsking = test?.Phase is TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere;
-        var isOld = before.Place != place || (!isAsking && _worked != (book.Runs, setups, _reference));
+        var isOld = before.Place != place || (!isAsking && !_isOut && _worked != (book.Runs, setups, _reference));
         var (reference, results) = isOld ? Results(setups, driven) : (before.Reference, before.Results);
         if (isOld) _worked = (book.Runs, setups, _reference);
         _view = new LabView

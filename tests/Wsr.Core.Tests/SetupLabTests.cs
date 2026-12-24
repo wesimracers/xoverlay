@@ -228,9 +228,9 @@ public sealed class SetupLabTests
     {
         var knowledge = new MemoryKnowledge();
         var book = new RunBook(knowledge, Sim.IRacing, "long", "demogt3");
-        for (var i = 0; i < 90; i++)
+        for (var i = 0; i < 400; i++)
         {
-            var laps = Enumerable.Range(1, i % 9 == 0 ? 45 : 8).Select(lap => new LapRecord(lap, 123.456f, LapMarks.None, 86400.4, 'D', 1, (short)lap, (short)lap, 2.345f, 45.678f, float.NaN, 31.234f, 0.123f)).ToList();
+            var laps = Enumerable.Range(1, i % 40 == 0 ? 45 : i > 390 ? 8 : 2).Select(lap => new LapRecord(lap, 123.456f, LapMarks.None, 86400.4, 'D', 1, (short)lap, (short)lap, 2.345f, 45.678f, float.NaN, 31.234f, 0.123f)).ToList();
             book.Take(new TestRun("a setup with a long name#12", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i), "2026.12.16.02", new float[(int)InCarControl.Count], laps,
                 [.. laps.SelectMany(lap => Enumerable.Range(1, 30).Select(corner => new CornerPass { Corner = corner, Lap = lap.Number, Time = 12.345f, BalanceEntry = -1.234f, BalanceMiddle = 1.234f, BalanceExit = 0.123f, SlideSeconds = 0.234f, BrakePoint = 123.456f, Gear = 3 }))], []) { Print = long.MaxValue - i });
         }
@@ -240,7 +240,7 @@ public sealed class SetupLabTests
         Assert.All(knowledge.Files, file => Assert.InRange(file.Value.Length, 10_000, 800_000));
 
         var again = new RunBook(knowledge, Sim.IRacing, "long", "demogt3").Runs;
-        Assert.Equal(60, again.Count);
+        Assert.Equal(200, again.Count);
         Assert.Equal(8 * 30, again[^1].Passes.Count);
         Assert.Empty(again[0].Passes);
         Assert.NotEmpty(again[0].Laps);

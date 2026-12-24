@@ -11,8 +11,8 @@ namespace Wsr.Core.Setup;
 /// </summary>
 internal sealed class RunBook
 {
-    /// <summary>The store does not read files above a megabyte. Lap times are kept much longer than corners.</summary>
-    private const int MostRuns = 60, MostLaps = 800, MostPasses = 6000;
+    /// <summary>The store does not read files above a megabyte. Lap times are kept much longer than corners. Some drivers turn a knob on every other lap, so runs can be short.</summary>
+    private const int MostRuns = 200, MostLaps = 800, MostPasses = 6000;
     private readonly IKnowledge _knowledge;
     private readonly KnowledgeKey _key;
 
