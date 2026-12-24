@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Words;
@@ -27,10 +26,7 @@ internal sealed partial class Blocks
 
     private delegate void Writer(Blocks blocks, string block, string call, in CallSubject subject);
 
-    /// <summary>
-    /// Who writes which block for a call. "test" and "trial" are the setup lab's, "stint" is for the check on the grid, which knows it itself, and
-    /// nobody can tell yet how many degrees of steering are too many ("wheel").
-    /// </summary>
+    /// <summary>Who writes which block for a call. "test" and "trial" are the setup lab's, and nobody can tell yet how many degrees of steering are too many ("wheel").</summary>
     private static readonly FrozenDictionary<string, Writer> Writers = new Dictionary<string, Writer>
     {
         ["session"] = static (blocks, _, call, in subject) => blocks.Session(blocks.FlagOf(call, subject)),
@@ -53,7 +49,7 @@ internal sealed partial class Blocks
         ["health"] = static (blocks, _, _, in _) => blocks.Health(),
         ["event"] = static (blocks, _, _, in subject) => blocks.Event(subject.Event),
         ["missed"] = static (blocks, _, _, in subject) => blocks.Missed(subject.Event),
-        ["goal"] = static (blocks, _, call, in _) => blocks.Goal(call),
+        ["goal"] = static (blocks, _, _, in _) => blocks.Goal(),
         ["fight"] = static (blocks, _, call, in subject) => blocks.Fight(call, subject),
         ["rival"] = static (blocks, _, _, in subject) => blocks.Rival(subject.Car),
         ["saving"] = static (blocks, _, _, in _) => blocks.Saving(),
@@ -70,6 +66,7 @@ internal sealed partial class Blocks
         ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
         ["order"] = static (blocks, _, _, in subject) => blocks.Order(subject.Order),
         ["cockpit"] = static (blocks, _, _, in _) => blocks.Cockpit(),
+        ["stint"] = static (blocks, _, _, in _) => blocks.FirstStint(),
         ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
         ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
         ["pit"] = static (blocks, _, _, in _) => blocks.PitOrder(),
@@ -112,7 +109,7 @@ internal sealed partial class Blocks
         });
     }
 
-    private bool IsAt(string block, int car) => car == (block switch { "ahead" => Next(-1), "behind" => Next(1), _ => Leader });
+    private bool IsAt(string block, int car) => car == (block switch { "ahead" => NextInClass(race.Me, -1), "behind" => NextInClass(race.Me, 1), _ => Leader });
 
     private void PlaceOr(string block, in CallSubject subject, Action find)
     {
@@ -209,7 +206,7 @@ internal sealed partial class Blocks
         Sheet.Block("missed");
         if (!HasMe || (since.Kind == RaceEventKind.None ? LastOf(RaceEventKind.PitEntered, race.Me) : since) is not { } from) return;
         var place = from.Kind == RaceEventKind.PitEntered || from.Car != race.Me ? float.NaN : from.Before;
-        var (ahead, behind) = (Next(-1), Next(1));
+        var (ahead, behind) = (NextInClass(race.Me, -1), NextInClass(race.Me, 1));
         var number = BeforeOldest;
         while (race.Events.TryNext(ref number, out var next))
         {
@@ -220,7 +217,7 @@ internal sealed partial class Blocks
             else if (next.Car == ahead) Stopped("ahead");
             else if (next.Car == behind) Stopped("behind");
         }
-        if (place > 0 && _order.PlaceOf(race.Me) is > 0 and var now && now != (int)place) Sheet.Add("from_place", place, FactKind.Place);
+        if (place > 0 && race.Standings.TryRow(race.Me, out var now) && now.ClassPosition != (int)place) Sheet.Add("from_place", place, FactKind.Place);
 
         void Stopped(string who)
         {
@@ -251,17 +248,16 @@ internal sealed partial class Blocks
     private void MeFor(string call)
     {
         Me();
-        if (!HasMe) return;
-        if (call is "answer.position" or "stop.out")
+        if (call == "answer.position" && HasMe)
         {
             // "P six in class, P six overall" says the same thing twice.
-            var place = _order.PlaceOf(race.Me);
-            if (race.Strategy.NetPosition == place) Sheet.Drop("me.net_place");
-            if (_order.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
+            if (race.Strategy.NetPosition == Mine.ClassPosition) Sheet.Drop("me.net_place");
+            if (Mine.Position == Mine.ClassPosition) Sheet.Drop("me.place_all");
         }
+        if (call == "stop.out" && HasMe && race.Strategy.NetPosition == Mine.ClassPosition) Sheet.Drop("me.net_place");
         const int aSeries = 3;
-        if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
-        if (call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= TableParts.BestLap(race, race.Me) + SameTime) Sheet.Drop("me.best_lap_time");
+        if (call == "praise.clean" && HasMe && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
+        if (HasMe && call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= race.Laps[race.Me].Best + SameTime) Sheet.Drop("me.best_lap_time");
     }
 
     /// <summary>"We need a stop soon" is only true when it is.</summary>
@@ -283,16 +279,22 @@ internal sealed partial class Blocks
 
     private void StopFor(string call)
     {
-        // What it rests on, for "prove it".
-        if (call == "box.empty" && RunsDry() is { } dry)
+        var (fuel, energy) = (race.Fuel, race.Energy);
+        var isEnergy = energy.Limiting && energy.Available && fuel.Available;
+        var left = isEnergy ? energy.LapsLeft : fuel.LapsLeft;
+        if (call == "box.empty")
         {
-            Sheet.Block(dry);
-            Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
+            // What it rests on, for "prove it".
+            Sheet.Block(isEnergy ? "energy" : "fuel");
+            Put("left", left, FactKind.Laps, 1);
         }
         Stop();
-        // Open is it from its first lap on, and "any time" is more than one lap.
-        var (first, last) = race.Strategy.Window;
-        if ((call == "window.open" && !(Mine.Lap >= first && Mine.Lap <= last)) || (call == "window.any" && last <= first)) Sheet.Drop("stop.to_lap");
+        if (call != "box.empty" || !InRace || race.Pits[race.Me].InLane || !Frame.PitsOpen) return;
+        // Whoever cannot do another lap after this one comes in, whatever the plan says. The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
+        var rest = 1 - Mine.LapFraction;
+        if (!(left < rest + 1) || race.Finish.LapsToGo <= rest + littleLater) return;
+        Sheet.Drop("stop.call").Word("call", "box").Word("why", isEnergy ? "energy" : "fuel");
     }
 
     private void WeatherFor(string call, in CallSubject subject)
@@ -312,26 +314,26 @@ internal sealed partial class Blocks
     private void Fight(string call, in CallSubject subject)
     {
         Sheet.Block("fight");
-        if (!IsOn || _order.PlaceOf(subject.Car) is not (> 0 and var his) || _order.PlaceOf(race.Me) is not (> 0 and var mine)) return;
+        if (!InRace || subject.Car < 0 || !race.Standings.TryRow(subject.Car, out var his) || !race.Standings.TryRow(race.Me, out var mine)) return;
         const float sure = 0.7f;
         Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).StopsOwed >= sure);
         if (call == "race.yours")
         {
-            Sheet.Add("place", Math.Min(his, mine), FactKind.Place);
+            Sheet.Add("place", Math.Min(his.ClassPosition, mine.ClassPosition), FactKind.Place);
             At("where", subject.Place);
             return;
         }
-        if (!race.Relative.TryRow(subject.Car, out var road) || road.LapsApart == 0) return;
+        if (!TryRoad(subject.Car, out var road) || road.LapsApart == 0) return;
         Sheet.Word("laps", road.LapsApart < 0 ? "down" : "up");
-        Sheet.Add("place", his, FactKind.Place);
+        Sheet.Add("place", his.ClassPosition, FactKind.Place);
     }
 
     private void Rival(int car)
     {
         Sheet.Block("rival");
-        if (!IsOn || _order.PlaceOf(car) is not (> 0 and var place)) return;
+        if (!InRace || car < 0 || !race.Standings.TryRow(car, out var row)) return;
         var plan = race.Strategy.PlanOf(car);
-        Sheet.Add("place", place, FactKind.Place);
+        Sheet.Add("place", row.ClassPosition, FactKind.Place);
         Identity(car, withClass: false);
         if (plan.EnergyLaps >= 0) Put("left", plan.EnergyLaps, FactKind.Laps, 1);
         else if (plan.Trust != Trust.Unknown) Put("left", plan.LapsUntilStop, FactKind.Laps, 0, Trust.Estimated);
@@ -419,9 +421,9 @@ internal sealed partial class Blocks
         }
     }
 
-    private void Order(Order? order, string block = "order")
+    private void Order(Order? order)
     {
-        Sheet.Block(block);
+        Sheet.Block("order");
         if (order is null) return;
         Word("side", order.Side switch { Side.Ahead => "ahead", Side.Behind => "behind", Side.Leader => "leader", _ => null });
         switch (order.When)
@@ -437,7 +439,6 @@ internal sealed partial class Blocks
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
             case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
-            default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }
 
@@ -461,6 +462,15 @@ internal sealed partial class Blocks
     /// <summary>Values that come from a bought setup stay on this PC. As long as nobody has said where a setup is from, it counts as one.</summary>
     private bool MayTellSetup => rules.BoughtSetups || race.Info.Rules.FixedSetup
         || (race.Info.Setup is { } setup && rules.Shelf?.OriginOf(setup) is not (null or Core.Setup.SetupOrigin.Unknown or Core.Setup.SetupOrigin.Bought));
+
+    /// <summary>Fuel for the laps up to the first planned stop, or to the flag.</summary>
+    private void FirstStint()
+    {
+        Sheet.Block("stint");
+        if (!HasMe || !race.Session.IsRace || race.Strategy.Plan is not { } plan || !(race.Fuel.PerLap > 0)) return;
+        var laps = plan.Stops is [var first, ..] ? first.Lap - Math.Max(0, Mine.LapsCompleted) : race.Finish.LapsToGo;
+        Put("needs", MathF.Ceiling(laps * race.Fuel.PerLap), FactKind.Litres, 0, Trust.Estimated);
+    }
 
     private void PitRules()
     {
@@ -487,9 +497,9 @@ internal sealed partial class Blocks
     }
 
     /// <summary>The letter of the plan we follow. Its laps have moved since the race began, its idea has not.</summary>
-    public void Letter()
+    private void Letter()
     {
         Sheet.Block("plan");
-        if (HasRace && race.Strategy.Plan is { } plan && StrategyDesk.LetterOf(plan, race.Strategy.Letters, race.Pits[race.Me].Count) is not '\0' and var letter) Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
+        if (HasMe && race.Strategy.Plan is { } plan && StrategyDesk.LetterOf(plan, race.Strategy.Letters, race.Pits[race.Me].Count) is not '\0' and var letter) Sheet.Word("letter", char.ToLowerInvariant(letter).ToString());
     }
 }
