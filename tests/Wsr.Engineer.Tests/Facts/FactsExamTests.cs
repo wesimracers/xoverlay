@@ -1,16 +1,19 @@
 using System.Text;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>The exam without any service: what a good brain says must get through, and not one wrong sentence of a bad one.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsExamTests
 {
     private static readonly Language[] Languages = Enum.GetValues<Language>();
 
     /// <summary>The picture and what the look-up of this question adds to it.</summary>
-    private static FactSheet Known(ExamQuestion question)
+    internal static FactSheet Known(ExamQuestion question)
     {
         var scene = ExamScenes.Get(question.Scene);
         var sheet = RacePicture.Whole(scene.Race, scene.Rules);
@@ -62,7 +65,18 @@ public sealed class FactsExamTests
         Assert.Empty(passed);
     }
 
-    private static void Show(string name, IEnumerable<string> lines)
+    /// <summary>The strategist is asked in the exam too. Until he has enough laps he does not know; this is what is said when he does.</summary>
+    [Fact]
+    public void What_a_plan_costs_can_be_said()
+    {
+        var sheet = new FactSheet(new Units(true, true), true).Block("plan_result").Add("stops", 1, FactKind.Count, 0, Trust.Estimated).Word("compared_with", "the best plan").Add("costs", 12, FactKind.Seconds, 0, Trust.Estimated);
+        var question = ExamPaper.Find("B2");
+        foreach (var language in Languages)
+            foreach (var text in ExamBrains.Good(question.Answer(language, sheet)!, sheet, language))
+                Assert.Null(ExamBrains.Say(text, sheet, question.Asked(language), language).Refused);
+    }
+
+    internal static void Show(string name, IEnumerable<string> lines)
     {
         if (Environment.GetEnvironmentVariable("WSR_OUT") is { Length: > 0 } folder) File.WriteAllLines(Path.Combine(folder, name + ".txt"), lines, Encoding.UTF8);
     }

@@ -60,7 +60,15 @@ internal sealed partial class Blocks
         if (summary.Slides > 0) Sheet.Add("slides", summary.Slides, FactKind.Count);
         Word("balance", BalanceWord(summary.Balance));
         Put("brake_point_varies_by", summary.BrakePointSpread, FactKind.Metres);
-        if (!everything || race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
+        if (!everything) return;
+        if (race.Driving.BestAndUsual(corner) is var (best, usual))
+        {
+            Put("usual_brake_point", usual.BrakePoint, FactKind.Metres);
+            Put("best_brake_point", best.BrakePoint, FactKind.Metres);
+            Put("usual_slowest", usual.ApexSpeed, FactKind.Speed);
+            Put("best_slowest", best.ApexSpeed, FactKind.Speed);
+        }
+        if (race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
         Put("last_lap_lost", last.Lost > 0 ? last.Lost : 0, FactKind.Seconds, 1);
         Put("last_lap_brake_point", last.BrakePoint, FactKind.Metres);
         Put("last_lap_slowest", last.ApexSpeed, FactKind.Speed);
@@ -145,8 +153,9 @@ internal sealed partial class Blocks
             Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
             if (stop.Fuel > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
         }
-        if (option.Cost > 0.5f) Put("slower_than_the_best_plan_by", option.Cost, FactKind.Seconds, 0, Trust.Estimated);
-        else Sheet.Word("against_the_best_plan", "no real difference");
+        Sheet.Word("compared_with", "the best plan");
+        if (option.Cost > 0.5f) Put("costs", option.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        else Sheet.Word("costs", "no real difference");
         Put("chance_it_is_better", option.Chance, FactKind.Share, 0, Trust.Estimated);
         if (option.Position > 0) Put("finishing_place", MathF.Round(option.Position), FactKind.Place, 0, Trust.Estimated);
         Hinge(option.Hinge, "better_if");
@@ -163,7 +172,7 @@ internal sealed partial class Blocks
                 Sheet.Add("first_stop_on_lap", first.Lap, FactKind.LapNumber, 0, Trust.Estimated);
                 Sheet.Word("tyres", TyreWord(first.Tyres) ?? "keep");
             }
-            Put("slower_than_the_best_plan_by", plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
+            Put("costs", plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
         }
     }
 

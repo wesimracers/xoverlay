@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -11,6 +14,7 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>The picture against the truth of the invented race, and what must never be in it.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsPictureTests
 {
     private static readonly DemoScript Script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 8), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 9)], Player = 4, RaceSeconds = 3000 };
@@ -74,6 +78,37 @@ public sealed class FactsPictureTests
         }
     }
 
+    /// <summary>The driver compares what he hears with what he sees: "three point eight" beside a "+3.7" on the screen would be the end of his trust.</summary>
+    [Fact]
+    public void Its_gaps_are_the_same_as_those_on_the_screen()
+    {
+        var (play, compared) = (new FactsRace(DemoScript.Busy).To(300), 0);
+        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        for (var at = 320; at < 2400; at += 20)
+        {
+            play.To(at, 0.1);
+            var (overlay, list) = (new RelativeOverlay(), new DisplayList());
+            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), play.Info, fonts, 15);
+            var (width, height) = overlay.Measure(new OverlayContext(play.Race), style);
+            list.Begin(width, height, default);
+            overlay.Compose(new OverlayContext(play.Race), style, list);
+            var shown = new List<(int Row, string Text)>();
+            foreach (ref readonly var command in list.Commands)
+                if (command.Kind == DrawKind.Text) shown.Add((command.Box.Y / style.RowHeight, list.TextOf(command).ToString()));
+            var sheet = play.Whole();
+            foreach (var block in new[] { "ahead", "behind", "road_ahead", "road_behind" })
+            {
+                if (sheet.Find(block + ".gap_s") is not { Value: > 0.05f and < 15 } gap) continue;
+                var row = shown.FirstOrDefault(one => one.Text == sheet.Text(block + ".car") || one.Text == "#" + sheet.Text(block + ".car"));
+                if (row.Text is null) continue; // farther away than the table shows
+                var expected = (block.EndsWith("ahead", StringComparison.Ordinal) ? "+" : "-") + gap.Value.ToString("0.0");
+                Assert.Contains(shown, one => one.Row == row.Row && one.Text.Replace('\u2212', '-') == expected);
+                compared++;
+            }
+        }
+        Assert.True(compared > 100, $"{compared} gaps");
+    }
+
     [Fact]
     public void A_gap_is_never_zero_after_a_stop_and_a_lap_is_said_as_a_lap()
     {
@@ -102,18 +137,19 @@ public sealed class FactsPictureTests
         foreach (var sim in new[] { Sim.IRacing, Sim.LeMansUltimate })
         {
             var play = new FactsRace(Script with { Sim = sim }).To(1900).To(1960, 0.1);
-            foreach (var sheet in Everything(play, FactsRace.Rules))
-                foreach (var fact in sheet.Facts.Where(fact => !float.IsNaN(fact.Value)))
-                    if (!HasUnit(fact)) wrong.Add($"{fact.Path} is {fact.Kind}");
+            foreach (var units in new[] { new Units(true, true), new Units(false, false) })
+                foreach (var sheet in Everything(play, FactsRace.Rules with { Units = units }))
+                    foreach (var fact in sheet.Facts.Where(fact => !float.IsNaN(fact.Value)))
+                        if (!HasUnit(fact, units.Metric)) wrong.Add($"{fact.Path} is {fact.Kind}");
         }
         Assert.Empty(wrong);
 
-        static bool HasUnit(Fact fact) => fact.Kind switch
+        static bool HasUnit(Fact fact, bool metric) => fact.Kind switch
         {
             FactKind.Seconds => fact.Path.EndsWith("_s", StringComparison.Ordinal), FactKind.SecondsPerLap => fact.Path.EndsWith("_s_per_lap", StringComparison.Ordinal), FactKind.LapTime => fact.Path.EndsWith("_time", StringComparison.Ordinal),
-            FactKind.Laps => fact.Path.EndsWith("_laps", StringComparison.Ordinal), FactKind.LapNumber => fact.Path.EndsWith("lap", StringComparison.Ordinal), FactKind.Litres => fact.Path.EndsWith("_l", StringComparison.Ordinal),
-            FactKind.LitresPerLap => fact.Path.EndsWith("_l_per_lap", StringComparison.Ordinal), FactKind.Percent or FactKind.Share => fact.Path.EndsWith("_pct", StringComparison.Ordinal), FactKind.Celsius => fact.Path.EndsWith("_c", StringComparison.Ordinal),
-            FactKind.Speed => fact.Path.EndsWith("_kmh", StringComparison.Ordinal), FactKind.Metres => fact.Path.EndsWith("_m", StringComparison.Ordinal), FactKind.Minutes => fact.Path.EndsWith("_min", StringComparison.Ordinal),
+            FactKind.Laps => fact.Path.EndsWith("_laps", StringComparison.Ordinal), FactKind.LapNumber => fact.Path.EndsWith("lap", StringComparison.Ordinal), FactKind.Litres => fact.Path.EndsWith(metric ? "_l" : "_gal", StringComparison.Ordinal),
+            FactKind.LitresPerLap => fact.Path.EndsWith(metric ? "_l_per_lap" : "_gal_per_lap", StringComparison.Ordinal), FactKind.Percent or FactKind.Share => fact.Path.EndsWith("_pct", StringComparison.Ordinal), FactKind.Celsius => fact.Path.EndsWith(metric ? "_c" : "_f", StringComparison.Ordinal),
+            FactKind.Speed => fact.Path.EndsWith(metric ? "_kmh" : "_mph", StringComparison.Ordinal), FactKind.Metres => fact.Path.EndsWith("_m", StringComparison.Ordinal), FactKind.Minutes => fact.Path.EndsWith("_min", StringComparison.Ordinal),
             FactKind.Place => fact.Path.Contains("place", StringComparison.Ordinal), FactKind.Points => fact.Path.EndsWith("points", StringComparison.Ordinal), _ => true,
         };
     }

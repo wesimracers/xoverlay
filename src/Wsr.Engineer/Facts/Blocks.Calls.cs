@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -21,57 +23,84 @@ internal sealed partial class Blocks
         foreach (var block in NeedsOf(call)) Write(block, call, subject);
     }
 
+    private delegate void Writer(Blocks blocks, string block, string call, in CallSubject subject);
+
+    /// <summary>Who writes which block for a call. "test" and "trial" are the setup lab's, and nobody can tell yet how many degrees of steering are too many ("wheel").</summary>
+    private static readonly FrozenDictionary<string, Writer> Writers = new Dictionary<string, Writer>
+    {
+        ["session"] = static (blocks, _, call, in subject) => blocks.Session(blocks.FlagOf(call, subject)),
+        ["me"] = static (blocks, _, call, in _) => blocks.MeFor(call),
+        ["ahead"] = static (blocks, _, _, in _) => blocks.Ahead(),
+        ["behind"] = static (blocks, _, _, in _) => blocks.Behind(),
+        ["leader"] = static (blocks, _, _, in _) => blocks.TheLeader(),
+        ["road_ahead"] = static (blocks, _, call, in subject) => blocks.RoadAhead(call, subject),
+        ["road_behind"] = static (blocks, _, call, in subject) => blocks.RoadBehind(call, subject),
+        ["hazard"] = static (blocks, _, call, in subject) => blocks.Hazard(call, subject),
+        ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
+        ["energy"] = static (blocks, _, call, in _) => blocks.EnergyFor(call),
+        ["tyres"] = static (blocks, _, _, in _) => blocks.Tyres(),
+        ["stall"] = static (blocks, _, _, in _) => blocks.Stall(),
+        ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),
+        ["weather"] = static (blocks, _, call, in subject) => blocks.WeatherFor(call, subject),
+        ["limits"] = static (blocks, _, _, in _) => blocks.Limits(),
+        ["penalty"] = static (blocks, _, _, in subject) => blocks.PenaltyFor(subject),
+        ["damage"] = static (blocks, _, _, in _) => blocks.Damage(),
+        ["health"] = static (blocks, _, _, in _) => blocks.Health(),
+        ["event"] = static (blocks, _, _, in subject) => blocks.Event(subject.Event),
+        ["missed"] = static (blocks, _, _, in subject) => blocks.Missed(subject.Event),
+        ["goal"] = static (blocks, _, _, in _) => blocks.Goal(),
+        ["fight"] = static (blocks, _, call, in subject) => blocks.Fight(call, subject),
+        ["rival"] = static (blocks, _, _, in subject) => blocks.Rival(subject.Car),
+        ["saving"] = static (blocks, _, _, in _) => blocks.Saving(),
+        ["door"] = static (blocks, _, call, in _) => blocks.Door(call),
+        ["review"] = static (blocks, _, _, in _) => blocks.Review(),
+        ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
+        ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
+        ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),
+        ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
+        ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
+        ["spot"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Spot),
+        ["cheap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Cheap),
+        ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
+        ["order"] = static (blocks, _, _, in subject) => blocks.Order(subject.Order),
+        ["cockpit"] = static (blocks, _, _, in _) => blocks.Cockpit(),
+        ["stint"] = static (blocks, _, _, in _) => blocks.FirstStint(),
+        ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
+        ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
+        ["pit"] = static (blocks, _, _, in _) => blocks.PitOrder(),
+        ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
+        ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
+    }.ToFrozenDictionary();
+
+    /// <summary>The blocks of a call that nobody here can write.</summary>
+    internal static IEnumerable<string> UnknownIn(string call) => NeedsOf(call).Where(block => !Writers.ContainsKey(block));
+
     private void Write(string block, string call, in CallSubject subject)
     {
         // A call about one car never speaks of another one.
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
-        switch (block)
+        if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
+    }
+
+    private void PenaltyFor(in CallSubject subject)
+    {
+        Penalty();
+        if (subject.Event.Kind == RaceEventKind.PenaltyServed) Sheet.Drop("penalty.served").Word("served", "yes");
+    }
+
+    private void CornerFor(in CallSubject subject) =>
+        Corner(subject.Place.Kind != PlaceKind.Unknown && race.Track.CornerAt(subject.Place.Fraction) is { } corner ? corner.Number : 0);
+
+    /// <summary>What a few laps of practice would teach the app, the most useful first.</summary>
+    public void StillToLearn()
+    {
+        Sheet.Block("need");
+        if (!HasMe || Readiness.Of(race) is not [{ IsOpen: true } first, ..]) return;
+        Sheet.Word("first", first.Word).Word("would_help_the_app_most", first.Kind switch
         {
-            case "session": Session(FlagOf(call, subject)); break;
-            case "me": MeFor(call); break;
-            case "ahead": Ahead(); break;
-            case "behind": Behind(); break;
-            case "leader": TheLeader(); break;
-            case "road_ahead": RoadAhead(call, subject); break;
-            case "road_behind": RoadBehind(subject); break;
-            case "hazard": Hazard(call, subject); break;
-            case "fuel": FuelFor(call); break;
-            case "energy": EnergyFor(call); break;
-            case "tyres": Tyres(); break;
-            case "stall": Stall(); break;
-            case "stop": StopFor(call); break;
-            case "weather": WeatherFor(call, subject); break;
-            case "limits": Limits(); break;
-            case "penalty":
-                Penalty();
-                if (subject.Event.Kind == RaceEventKind.PenaltyServed) Sheet.Drop("penalty.served").Word("served", "yes");
-                break;
-            case "damage": Damage(); break;
-            case "health": Health(); break;
-            case "event": Event(subject.Event); break;
-            case "missed": Missed(subject.Event); break;
-            case "goal": Goal(); break;
-            case "fight": Fight(call, subject); break;
-            case "rival": Rival(subject.Car); break;
-            case "saving": Saving(); break;
-            case "door": Door(call); break;
-            case "review": Review(); break;
-            case "repair": Repair(); break;
-            case "corner": Corner(race.Track.CornerAt(subject.Place.Fraction) is { } corner && subject.Place.Kind != PlaceKind.Unknown ? corner.Number : 0); break;
-            case "grip": Grip(); break;
-            case "trap": PlaceOr(block, subject, Trap); break;
-            case "sun": PlaceOr(block, subject, Sun); break;
-            case "spot": PlaceOr(block, subject, Spot); break;
-            case "cheap": PlaceOr(block, subject, Cheap); break;
-            case "rule": Rule(subject.Rule); break;
-            case "order": Order(subject.Order); break;
-            case "cockpit": Cockpit(); break;
-            case "stint": FirstStint(); break;
-            case "rules": PitRules(); break;
-            case "last_race": LastRace(); break;
-            case "pit": PitOrder(); break;
-            case "plan": Letter(); break;
-        }
+            NeedKind.PitLane => "one drive through the pit lane, for the price of a stop", NeedKind.Fuel => "a few laps, for the fuel numbers", NeedKind.Pace => "a few clean laps, for his pace",
+            NeedKind.Map => "a clean lap, for the map of the track", _ => "a practice stop at his box",
+        });
     }
 
     private bool IsAt(string block, int car) => car == (block switch { "ahead" => NextInClass(race.Me, -1), "behind" => NextInClass(race.Me, 1), _ => Leader });
@@ -111,22 +140,22 @@ internal sealed partial class Blocks
             Put("gap", traffic.ClosingGap, FactKind.Seconds, 1);
             Sheet.Word("gap_trend", "closing");
         }
-        else Meets(traffic.SlowerAhead, subject.Car);
+        else Meets(traffic.SlowerAhead, subject.Car, isGroup: false);
     }
 
-    private void RoadBehind(in CallSubject subject)
+    private void RoadBehind(string call, in CallSubject subject)
     {
         Sheet.Block("road_behind");
-        Meets(race.Traffic.FasterBehind, subject.Car);
+        Meets(race.Traffic.FasterBehind, subject.Car, isGroup: call == "traffic.group");
     }
 
     /// <summary>Whoever does not come nearer is not on his way.</summary>
-    private void Meets(ReadOnlySpan<TrafficItem> items, int car)
+    private void Meets(ReadOnlySpan<TrafficItem> items, int car, bool isGroup)
     {
         foreach (ref readonly var item in items)
         {
             if (float.IsNaN(item.MeetsIn) || (car >= 0 && item.Car != car)) continue;
-            Traffic(item);
+            Traffic(item, isGroup);
             return;
         }
     }
@@ -155,6 +184,8 @@ internal sealed partial class Blocks
         Sheet.Block("event");
         Word("what", happened.Kind == RaceEventKind.Retired ? "retired" : null);
         if (happened.Car >= 0 && happened.Car != race.Me) Identity(happened.Car, withClass: false);
+        // Places and points without a name are the driver's.
+        if (happened.Car != race.Me) return;
         var places = (int)MathF.Abs(happened.Value - happened.Before);
         if (happened.Kind == RaceEventKind.PositionGained) Sheet.Add("gained", places, FactKind.Places);
         if (happened.Kind == RaceEventKind.PositionLost) Sheet.Add("lost", places, FactKind.Places);
@@ -211,6 +242,12 @@ internal sealed partial class Blocks
     private void MeFor(string call)
     {
         Me();
+        if (call == "answer.position" && HasMe)
+        {
+            // "P six in class, P six overall" says the same thing twice.
+            if (race.Strategy.NetPosition == Mine.ClassPosition) Sheet.Drop("me.net_place");
+            if (Mine.Position == Mine.ClassPosition) Sheet.Drop("me.place_all");
+        }
         const int aSeries = 3;
         if (call == "praise.clean" && HasMe && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
         if (HasMe && call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= race.Laps[race.Me].Best + SameTime) Sheet.Drop("me.best_lap_time");

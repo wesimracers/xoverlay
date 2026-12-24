@@ -9,6 +9,7 @@ using Wsr.Engineer.Facts;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>What the AI can ask: right answers, honest ones when a question makes no sense, and never an exception on the race thread.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsLookupTests
 {
     private static readonly DemoScript Script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 8), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 9)], Player = 4, RaceSeconds = 3900 };
@@ -170,7 +171,7 @@ public sealed class FactsLookupTests
         var sheet = Ask("test_plan", $$"""{"stop_in_laps":{{(int)laps + 2}},"tyres":"best","fuel":-1}""", play);
         Assert.StartsWith("no", sheet.Text("plan.possible"), StringComparison.Ordinal);
         Assert.Equal(laps, sheet.Value("plan.tank_lasts_laps"), 0.11);
-        Assert.True(sheet.Facts.Any(fact => fact.Path.StartsWith("plan_result.", StringComparison.Ordinal)));
+        Assert.Contains(sheet.Facts, fact => fact.Path.StartsWith("plan_result.", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -80,7 +80,7 @@ no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | p
 
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = y | e | pero | mientras | porque | pues | asi | entonces | quien | aunque
-together = stop and go | lift and coast | delantero izquierdo | delantero derecho | delantera izquierda | delantera derecha | trasero izquierdo | trasero derecho | trasera izquierda | trasera derecha
+together = los cuatro | las cuatro | stop and go | lift and coast | delantero izquierdo | delantero derecho | delantera izquierda | delantera derecha | trasero izquierdo | trasero derecho | trasera izquierda | trasera derecha
  
 if = si | cuando | hasta que | en cuanto | siempre que | en caso
 not = no | nunca | nadie | ni | sin | nada | ningun | ninguna | tampoco
@@ -188,7 +188,7 @@ steady = estable | estabiliz~ | mantiene en | se mantiene | mantiene la <gaps> |
   | apenas se mueve | apenas varia | apenas ha cambiado | misma <gaps> | <gaps> ** igual | <gaps> ** la misma | todo igual | todo sigue igual | mantiene igual | igual que antes | sigue la misma | es la misma | pista * igual | sigue a #sec | sigue en #sec | continua a #sec | no hay cambio~
   | no hay novedad~ | sin novedad | sin novedades | nada nuevo
 # These say nothing of all that, although shorter words of the other lists are in them.
-none = aumenta el ritmo | aumentar el ritmo | aumentando el ritmo | aumenta la velocidad | aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | abre la curva | abrir la curva | abre la trazada | abrir la trazada | abre el volante
+none = con #use alcanza | con #use alcanza hasta | con #use * alcanza hasta | con #use llega | con #use llegamos | aumenta el ritmo | aumentar el ritmo | aumentando el ritmo | aumenta la velocidad | aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | abre la curva | abrir la curva | abre la trazada | abrir la trazada | abre el volante
   | abrir el volante | abre la entrada | abre la salida | abre paso | alcanza el limite | alcanzar el limite | alcanza la temperatura | alcanzar la temperatura | recorta la curva | recortar la curva | acorta la frenada | acortar la frenada | acerca el coche | acerca el auto | se va largo
   | te vas largo | se va de atras | se va de delante | se va de adelante | se te va de atras | se te va el coche | se te va el auto | se te va la trasera | se te va la cola | en torno a la vuelta # | cerca de la vuelta # | alrededor de la vuelta # | sobre la vuelta #
 gaining = ganando | ganas | gana | quitando | quitandole | quitas | quita | recuperando | recuperas | sacando | sacas | saca
