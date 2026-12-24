@@ -41,15 +41,15 @@ public sealed record IncidentRecord
     public float Speed { get; init; } = float.NaN;
     public float Throttle { get; init; } = float.NaN;
     public float Brake { get; init; } = float.NaN;
-    /// <summary>Largest rear slip angle in the seconds before, degrees.</summary>
+    /// <summary>Largest rear slip angle from three seconds before until it was over, degrees.</summary>
     public float PeakSlide { get; init; } = float.NaN;
     public bool OnKerb { get; init; }
     /// <summary>The floor touched the ground.</summary>
     public bool Bottomed { get; init; }
-    /// <summary>Seconds to the nearest car ahead and behind.</summary>
+    /// <summary>Seconds to the nearest car on the track ahead and behind.</summary>
     public float GapAhead { get; init; } = float.NaN;
     public float GapBehind { get; init; } = float.NaN;
-    /// <summary>What happened in the ten seconds before, in order: "kerb", "lift", "slide".</summary>
+    /// <summary>What happened from ten seconds before until it was over, in order: "kerb", "lift", "slide", "off track".</summary>
     public IReadOnlyList<string> Chain { get; init; } = [];
 }
 

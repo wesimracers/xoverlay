@@ -41,14 +41,14 @@ public enum RaceEventKind : byte
     /// <summary>Another person drives the same car.</summary>
     DriverChanged,
     // The player
-    /// <summary>An incident of the player. Value = points added, NaN where the game has none (LMU, rFactor 2); Other = the other car when the game says it. What belongs to one incident can come in several parts. The whole record: <see cref="IncidentBook.Session"/>.</summary>
+    /// <summary>An incident of the player. Value = points added, NaN where the game has none (LMU, rFactor 2); Other = the other car when the game says it. In iRacing one incident can cost points several times. The whole record: <see cref="IncidentBook.Session"/>.</summary>
     IncidentPoints,
     /// <summary>A close call, told when it is over: some seconds later. It is the newest record in <see cref="IncidentBook.Session"/>.</summary>
     NearMiss,
     /// <summary>The player has been off the track for 0.3 s.</summary>
     OffTrack,
     DriverMark, BlueFlag,
-    /// <summary>Other = the car ahead, Value = seconds to it.</summary>
+    /// <summary>The alarm begins: once, also when several cars are in it. Other = the car ahead, Value = seconds to it.</summary>
     ClosingFast,
     SetupChanged,
     /// <summary>Other = (int)<see cref="InCarControl"/>, Value and Before = its setting. Once when the driver has stopped turning.</summary>
