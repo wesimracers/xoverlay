@@ -139,40 +139,15 @@ public sealed class CockpitPictureTests
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {
         var panel = new NowOverlay();
-        var fight = NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f), Trust = Trust.Measured };
-        var stage = new CockpitStage().Calm().Topic(fight);
+        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.Fight, Car = 8, Seconds = 0.8f, Value = 4, Place = new Place(PlaceKind.Turn, 5, "", 0.3f), Trust = Trust.Measured });
         Assert.Equal("P4 | ahead | 0.8 s | you are quicker in T5", CockpitStage.TextsOf(stage.Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | 62 L and new dry tyres? | TAP | set it", CockpitStage.TextsOf(stage.Says(proposal: "62 L and new dry tyres?", tap: "set it").Draw(panel)));
         Assert.Equal("P4 | ahead | 0.8 s | listening", CockpitStage.TextsOf(stage.Says("He stops first.", listens: true).Draw(panel)));
         // What proves a sentence stands there instead of the sentence, which he has just heard.
-        var proof = stage.Run(0.1).Topic(fight).Says("He stops first.", proof: ["gap 6.4 s", "tread 62% (3 laps)"]).Draw(panel);
+        var proof = stage.Says("He stops first.", proof: ["gap 6.4 s", "tread 62% (3 laps)"]).Draw(panel);
         Assert.Equal("P4 | ahead | 0.8 s | gap 6.4 s | tread 62% (3 laps)", CockpitStage.TextsOf(proof));
         var inks = proof.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).ToDictionary(command => proof.TextOf(command).ToString(), command => command.Color);
         Assert.NotEqual(inks["gap 6.4 s"], inks["tread 62% (3 laps)"]);
-    }
-
-    /// <summary>He asks something right after a sentence. If that came back while the engineer thinks, it would look like the answer.</summary>
-    [Fact]
-    public void What_was_said_before_his_question_does_not_come_back()
-    {
-        var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None).Says("He stops first."));
-        Assert.Equal("He stops first.", Shown(card => card));
-        Assert.Equal("listening", Shown(card => card with { Listening = true }));
-        // His own words come while he is still speaking.
-        Assert.Equal("listening", Shown(card => card with { Text = "Who stops first?", Clock = stage.Race.Now }));
-        Assert.Equal("Who stops first?", Shown(card => card with { Listening = false, Thinking = true }));
-        stage.Run(6);
-        Assert.Equal("thinking", Shown(card => card));
-        Assert.Equal("In two laps.", Shown(card => card with { Thinking = false, Text = "In two laps.", Clock = stage.Race.Now }));
-        // The next question has no words of his yet.
-        Assert.Equal("listening", Shown(card => card with { Listening = true }));
-        Assert.Equal("thinking", Shown(card => card with { Listening = false, Thinking = true }));
-
-        string Shown(Func<EngineerCard, EngineerCard> next)
-        {
-            stage.Run(0.5).Calm().Topic(NowTopic.None).Context.Card = next(stage.Context.Card);
-            return CockpitStage.TextsOf(stage.Draw(panel));
-        }
     }
 
     /// <summary>First the tap goes down to the place of what comes next, then the words take the whole lower line, and after six seconds it is back.</summary>

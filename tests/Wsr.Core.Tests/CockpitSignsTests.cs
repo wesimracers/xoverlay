@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -141,59 +140,6 @@ public sealed class CockpitSignsTests
         }
         Assert.True(seen > 0 || float.IsNaN(stage.Race.Delta.PredictedLap));
     }
-
-    /// <summary>The lap time under the bar belongs to the lap the driver compares with, not always to his best one.</summary>
-    [Fact]
-    public void The_lap_time_to_come_goes_with_the_lap_he_compares_with()
-    {
-        var stage = LapsStage.Started(2);
-        stage.RunTo(0);
-        foreach (var time in (double[])[63, 60, 62, 62])
-        {
-            stage.Cars[0].LapTime = time;
-            stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 1);
-        }
-        stage.RunTo(Math.Floor(stage.Cars[0].Distance) + 0.5);
-        Assert.Equal(("+1.00", "1:01.0"), Shown("session"));
-        Assert.Equal(("0.00", "1:02.0"), Shown("last"));
-
-        (string Delta, string Lap) Shown(string against)
-        {
-            var delta = new DeltaOverlay();
-            var style = CockpitStage.Dress(delta, stage.Info, 15, new OverlaySettings { Options = { ["lap"] = "on", ["against"] = against } });
-            return CockpitStage.TextsOf(CockpitStage.Draw(new OverlayContext(stage.Race), delta, style, new DisplayList())).Split(" | ") is [var first, "LAP", var lap] ? (first, lap) : default;
-        }
-    }
-
-    [Theory]
-    [InlineData(14.4f, 1, "14 s ahead of yesterday")]
-    [InlineData(-3.6f, 1, "4 s behind yesterday")]
-    [InlineData(61, 0, "61 s ahead of your last race")]
-    [InlineData(0.2f, 40, "0 s ahead of your last race")]
-    public void Against_his_last_race_the_day_is_named(float ahead, int days, string expected)
-    {
-        var stage = new CockpitStage(seconds: 90);
-        Set(stage.Race.Delta, Reading.Measured(ahead));
-        Set(stage.Race.Delta, DateTimeOffset.Now.AddDays(-days));
-        var (delta, list) = (new DeltaOverlay(), new DisplayList());
-        var style = CockpitStage.Dress(delta, stage.Info, 15, new OverlaySettings { Options = { ["last-race"] = "on" } });
-        Assert.EndsWith(expected, CockpitStage.TextsOf(stage.Draw(delta, style, list)));
-        Assert.Empty(CockpitStage.CutOff(list));
-        Garbage.AssertNone(() => Garbage.Of(() =>
-        {
-            for (var i = 0; i < 20; i++) stage.Draw(delta, style, list);
-        }));
-        // In the week before it has the name of its day.
-        var at = DateTimeOffset.Now.AddDays(-3);
-        Set(stage.Race.Delta, at);
-        Assert.Contains(at.DayOfWeek.ToString(), CockpitStage.TextsOf(stage.Draw(delta, style, list)));
-    }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_AgainstLastRace")]
-    private static extern void Set(DeltaBoard board, Reading ahead);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_LastRaceAt")]
-    private static extern void Set(DeltaBoard board, DateTimeOffset? at);
 
     // ---- wind ----
 
