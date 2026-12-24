@@ -1,7 +1,11 @@
+using Wsr.Core.History;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
+using Wsr.Core.Util;
+using Wsr.Engineer.Garage;
 using Wsr.Engineer.Tests;
 
 namespace Wsr.Lab;
@@ -17,6 +21,35 @@ internal static class GarageEvenings
             if (which.Length > 0 && which != name) continue;
             Console.WriteLine($"\n===== {name}: {about}\n");
             Console.WriteLine(play());
+        }
+        return 0;
+    }
+
+    /// <summary>The page that he writes about a real race when there is no AI, one for each session in the recording.</summary>
+    public static int Write(string[] recordings, string language)
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-lab-").FullName;
+        try
+        {
+            using var memory = new RaceMemory(folder, RunAtOnce.Instance);
+            var settings = new AppSettings();
+            settings.Engineer.Language = language;
+            memory.Apply(settings);
+            var race = new RaceState(memory.Knowledge);
+            foreach (var (frame, info) in recordings.SelectMany(recording => new OldRecording(recording).Read()))
+            {
+                memory.Before(race, frame, info);
+                race.Update(frame, info);
+                memory.After(race);
+            }
+            race.End();
+            using var writer = new SummaryWriter(memory, RunAtOnce.Instance);
+            foreach (var session in memory.Newest(9))
+                Console.WriteLine(memory.NumbersOf(session) is { } numbers ? writer.TextAsync(session, numbers, settings, new(null, "", ""), default).GetAwaiter().GetResult() : $"{session.Kind}: {session.Laps} laps are too few.\n");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
         return 0;
     }

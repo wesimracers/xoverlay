@@ -153,6 +153,45 @@ public sealed class GarageRaceTests : IDisposable
         }
     }
 
+    /// <summary>The page about a race of twelve laps with these numbers, and what he would hear on the radio.</summary>
+    private async Task<(string Page, FactSheet Heard)> Written(int points, string numbers)
+    {
+        var race = new SessionRecord { Id = "261224-203000", At = DateTimeOffset.Now, Minutes = 50, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = "Somewhere", Car = "Demo GT3", End = SessionEnd.Finished, ClassPlace = 4, CarsInClass = 21, StartedFrom = 14, Laps = 12, Incidents = points };
+        return (await new SummaryWriter(_memory, RunAtOnce.Instance).TextAsync(race, numbers, _settings, Nobody, CancellationToken.None), RaceStory.Of(race, numbers, new Units(true, true)));
+    }
+
+    [Fact]
+    public async Task What_the_numbers_do_not_tell_is_not_claimed()
+    {
+        // Two free laps are no pattern, and a recording without the driver's hands says nothing about corners.
+        const string pace = "\"pace\":{\"bestSeconds\":228.3,\"typicalSeconds\":228.9,\"spreadSeconds\":0.4},\"stints\":[{\"lapsThatCount\":2}]";
+        var (page, _) = await Written(3, $"{{{pace}}}");
+        Assert.Contains("Your best lap was 3:48.3.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("close together", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("corner", page, StringComparison.Ordinal);
+        (page, _) = await Written(3, $"{{{pace.Replace("2}", "9}", StringComparison.Ordinal)},\"corners\":[{{\"fraction\":0.3,\"passes\":9,\"typicalLossSeconds\":0.02}}]}}");
+        Assert.Contains("close together", page, StringComparison.Ordinal);
+        Assert.Contains("No single corner costs you much.", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_place_without_a_name_stands_on_the_page_and_is_never_spoken()
+    {
+        const string trouble = "\"incidents\":[{\"lap\":2,\"fraction\":0.995,\"points\":1}],\"placesWithRepeatedTrouble\":[{\"fraction\":0.02,\"times\":3,\"sessions\":2,\"proven\":true}]";
+        var (page, heard) = await Written(8, $"{{{trouble}}}");
+        Assert.Contains("It has gone wrong 3 times at 2% of the lap by now.", page, StringComparison.Ordinal);
+        Assert.Contains("Give yourself more room at 2% of the lap.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(heard.Facts, fact => fact.Path.StartsWith("spot_1", StringComparison.Ordinal));
+        // It went wrong there on other evenings. This time it did not.
+        (page, _) = await Written(8, $"{{{trouble.Replace("0.995", "0.5", StringComparison.Ordinal)}}}");
+        Assert.DoesNotContain("at 2%", page, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(22, "First without incident points, then quicker.")]
+    [InlineData(0, "Do it again like this.")]
+    public async Task Whoever_collects_points_is_not_told_to_do_it_again_like_this(int points, string advice) => Assert.Contains(advice, (await Written(points, "{}")).Page, StringComparison.Ordinal);
+
     [Fact]
     public async Task Of_what_a_brain_writes_only_that_stays_what_the_numbers_show()
     {

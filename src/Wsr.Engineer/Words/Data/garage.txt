@@ -765,10 +765,10 @@ es    any  {race.place} al final.
 
 [debrief.next] 1
 ? spot_1.where spot_1.times spot_1.verdict=proven
-en    any  For next time: take care {spot_1.where}. | For next time: take care {spot_1.where}. It went wrong there {spot_1.times} times, and that's no coincidence.
-pt-BR any  Pra próxima vez: cuidado {spot_1.where}. | Pra próxima vez: cuidado {spot_1.where}. Lá deu errado {spot_1.times} vezes, e isso não é acaso.
-pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: cuidado {spot_1.where}. Lá correu mal {spot_1.times} vezes, e isso não é acaso.
-es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí salió mal {spot_1.times} veces, y no es casualidad.
+en    any  For next time: take care {spot_1.where}. | For next time: take care {spot_1.where}. It has gone wrong there {spot_1.times} times by now, and that's no coincidence.
+pt-BR any  Pra próxima vez: cuidado {spot_1.where}. | Pra próxima vez: cuidado {spot_1.where}. Lá já deu errado {spot_1.times} vezes, e isso não é acaso.
+pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: cuidado {spot_1.where}. Lá já correu mal {spot_1.times} vezes, e isso não é acaso.
+es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí ya salió mal {spot_1.times} veces, y no es casualidad.
 ? corner_1.where corner_1.lost_s
 en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there.
 pt-BR any  Pra próxima vez: tem tempo {corner_1.where}. | Pra próxima vez: tem tempo {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} lá.
@@ -828,7 +828,7 @@ en    any  On a usual lap you lose most {corner_1.where}: {corner_1.lost_s}.
 pt-BR any  Numa volta normal você perde mais {corner_1.where}: {corner_1.lost_s}.
 pt-PT any  Numa volta normal perdes mais {corner_1.where}: {corner_1.lost_s}.
 es    any  En una vuelta normal pierdes más {corner_1.where}: {corner_1.lost_s}.
-?
+? corners.none_stands_out=yes
 en    any  No single corner costs you much. What is missing is spread over the whole lap.
 pt    any  Nenhuma curva custa muito sozinha. O que falta está espalhado pela volta toda.
 es    any  Ninguna curva cuesta mucho por sí sola. Lo que falta está repartido por toda la vuelta.
@@ -858,15 +858,15 @@ es    any  Incidentes: {race.points} en {race.laps}.
 
 [sum.trouble-spot] 4
 ? spot_1.where spot_1.times spot_1.verdict=proven
-en    any  It went wrong {spot_1.where} again and again, {spot_1.times} times. That is no coincidence.
-pt-BR any  Deu errado várias vezes {spot_1.where}: {spot_1.times} vezes. Isso não é acaso.
-pt-PT any  Correu mal várias vezes {spot_1.where}: {spot_1.times} vezes. Isso não é acaso.
-es    any  Salió mal varias veces {spot_1.where}: {spot_1.times} veces. Eso no es casualidad.
+en    any  It has gone wrong {spot_1.times} times {spot_1.where} by now. That is hardly a coincidence.
+pt-BR any  Já deu errado {spot_1.times} vezes {spot_1.where}. Isso não parece acaso.
+pt-PT any  Já correu mal {spot_1.times} vezes {spot_1.where}. Isso não parece acaso.
+es    any  Ya salió mal {spot_1.times} veces {spot_1.where}. No parece casualidad.
 ? spot_1.where spot_1.times
-en    any  It went wrong {spot_1.where} {spot_1.times} times. That may still be coincidence.
-pt-BR any  Deu errado {spot_1.where} {spot_1.times} vezes. Ainda pode ser acaso.
-pt-PT any  Correu mal {spot_1.where} {spot_1.times} vezes. Ainda pode ser acaso.
-es    any  Salió mal {spot_1.where} {spot_1.times} veces. Aún puede ser casualidad.
+en    any  It has gone wrong {spot_1.times} times {spot_1.where} by now. That may still be coincidence.
+pt-BR any  Já deu errado {spot_1.times} vezes {spot_1.where}. Ainda pode ser acaso.
+pt-PT any  Já correu mal {spot_1.times} vezes {spot_1.where}. Ainda pode ser acaso.
+es    any  Ya salió mal {spot_1.times} veces {spot_1.where}. Aún puede ser casualidad.
 
 [sum.next-corner] 4
 ? corner_1.where corner_1.brake_apart_m
@@ -885,6 +885,18 @@ en    any  Give yourself more room {spot_1.where}.
 pt-BR any  Deixa mais margem {spot_1.where}.
 pt-PT any  Deixa mais margem {spot_1.where}.
 es    any  Déjate más margen {spot_1.where}.
+
+[sum.next-clean] 4 race.points
+en    any  First without incident points, then quicker.
+pt    any  Primeiro sem pontos de incidente, depois mais rápido.
+es    any  Primero sin puntos de incidente, después más rápido.
+
+[sum.next-pace] 4 bill.lost_by_pace_s
+en    any  In practice, follow somebody quicker for a few laps and watch where he brakes.
+pt-BR any  Num treino, segue alguém mais rápido por algumas voltas e olha onde ele freia.
+pt-PT any  Num treino, segue alguém mais rápido durante algumas voltas e vê onde ele trava.
+es-ES any  En un entrenamiento, sigue a alguien veloz unas vueltas y mira dónde frena.
+es-419 any En una práctica, sigue a alguien veloz unas vueltas y mira dónde frena.
 
 [sum.next-go] 4 pit.late_go_s
 en    any  At the stop you stood {pit.late_go_s} longer than the work took. Watch the signal to go.

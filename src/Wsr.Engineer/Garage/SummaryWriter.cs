@@ -122,14 +122,14 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     public async Task<string> TextAsync(SessionRecord session, string numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
     {
         var language = Languages.Parse(settings.Engineer.Language);
-        var facts = RaceStory.Of(session, numbers, new Units(settings.Look.MetricUnits, settings.Look.Celsius));
+        var facts = RaceStory.Of(session, numbers, new Units(settings.Look.MetricUnits, settings.Look.Celsius), isRead: true);
         var tests = TestsOf(session);
         var parts = Parts.ToDictionary(part => part, _ => new List<string>());
         if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, parts, stop).ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
         var phrases = new Phrases(language, settings.Engineer.Character, new SpeakingTime(language));
         foreach (var part in Parts)
-            if (parts[part].Count == 0) parts[part].AddRange(Plain(part, facts, tests, phrases).Select(sentence => CardText.Of(sentence, language)));
+            if (parts[part].Count == 0) parts[part].AddRange(Plain(part, facts, tests, phrases).Select(line => CardText.Of(line.Text, language, line.Facts)));
         return Page(session, language, parts);
     }
 
@@ -149,9 +149,9 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     // ---- without a brain ----
 
     /// <summary>Plain and useful: the fixed sentences whose facts are there, the most important first.</summary>
-    private static List<string> Plain(string part, FactSheet facts, IReadOnlyList<FactSheet> tests, Phrases phrases)
+    private static List<Line> Plain(string part, FactSheet facts, IReadOnlyList<FactSheet> tests, Phrases phrases)
     {
-        List<string> said = [];
+        List<Line> said = [];
         switch (part)
         {
             case "good":
@@ -172,10 +172,12 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 Add("sum.trouble-spot", facts);
                 break;
             case "next":
-                const float lateGo = 1.5f;
+                const float lateGo = 1.5f, pointsPerLap = 0.25f;
                 if (Has("spot_1.where") && Text("spot_1.verdict") == "proven") Add("sum.next-spot", facts);
+                else if (Value("race.points") >= pointsPerLap * Value("race.laps")) Add("sum.next-clean", facts);
                 Add("sum.next-corner", facts);
                 if (said.Count < 2 && Value("pit.late_go_s") >= lateGo) Add("sum.next-go", facts);
+                if (said.Count < 2 && !Has("corner_1.where")) Add("sum.next-pace", facts);
                 if (said.Count == 0) Add("sum.next-laps", facts);
                 break;
             default:
@@ -189,7 +191,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
 
         void Add(string call, FactSheet from)
         {
-            if (phrases.Say(call, from) is { } line) said.Add(line.Text);
+            if (phrases.Say(call, from) is { } line) said.Add(line);
         }
 
         float Value(string path) => facts.Facts.FirstOrDefault(fact => fact.Path == path) is { Path: not null } fact ? fact.Value : float.NaN;
@@ -235,7 +237,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             var stream = new SentenceStream();
             var check = new SentenceCheck(language, facts);
             foreach (var sentence in stream.Add((name is null ? line : line[(name.Length + 1)..].Trim()) + "\n").Append(stream.End()))
-                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Ok: true, Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language));
+                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Ok: true, Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
         }
     }
 }

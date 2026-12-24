@@ -178,7 +178,7 @@ internal static class WholeApp
         96 s behind the winner. Pace cost you the most, 78 s. On a usual lap you lose most in turn 10: 0.2 s. After that in turn 7: 0.1 s.
 
         What went wrong
-        Incidents: 11 points in 112 laps. It went wrong in turn 7 again and again, 4 times. That is no coincidence.
+        Incidents: 11 points in 112 laps. It has gone wrong 4 times in turn 7 by now. That is hardly a coincidence.
 
         For next time
         Give yourself more room in turn 7. The most to gain is in turn 10. Your brake point there moves by 9 metres from lap to lap: choose one and keep it.
