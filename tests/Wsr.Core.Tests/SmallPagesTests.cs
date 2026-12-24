@@ -132,7 +132,8 @@ public sealed class SmallPagesTests : IDisposable
             app.Extras.Insert(0, new StandInChat(WholeApp.ChatInUse()));
             if (place == "Layout") app.Settings.Layouts.Add(new LayoutSettings { Name = "Night" });
         }, 860, 560);
-        if (place == "Layout") stage.Click("Add a layout");
+        // It stands below the list of all overlays, which is longer than this window.
+        if (place == "Layout") stage.ScrollTo("Add a layout", 300, 400).Click("Add a layout");
         if (place == "One button") stage.Click("save the replay");
         // The first round may change a setting, because the arrow keys choose at once where there are only two or three answers.
         Walk(stage);

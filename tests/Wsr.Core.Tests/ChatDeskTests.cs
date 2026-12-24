@@ -317,7 +317,6 @@ public sealed class ChatDeskTests : IDisposable
         _desk.Write(string.Join(' ', Enumerable.Range(100, 100).Select(number => $"word{number}")));
         Press(CommandKind.SendReply);
         await _time.Until(() => _panel.Note == "Only this much fits on Twitch. Press send again.", step: 0);
-        // The box is empty again as soon as the message is out.
         var draft = _panel.Draft;
         Assert.Equal((0, 495), (Answers, draft.Length));
         _web.On(Write, 200, """{"data":[{"message_id":"77","is_sent":true}]}""");
