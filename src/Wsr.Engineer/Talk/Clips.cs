@@ -129,17 +129,9 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
 
     private async Task<byte[]> ReadAsync(ITextToSpeech mouth, string text, string model, string voice, CancellationToken stop)
     {
-        // Windows gives everything at once, a service many small pieces. A list that grows would leave some big holes in the memory each time.
-        var pieces = new List<byte[]>();
-        await foreach (var piece in mouth.SpeakAsync(text, model, voice, setup.Settings.Language, stop)) if (piece.Length > 0) pieces.Add(piece.ToArray());
-        if (pieces.Count < 2) return pieces is [var whole] ? whole : throw AiFaults.New(AiErrorKind.Unknown, mouth.Provider, "no_sound");
-        var (sound, at) = (new byte[pieces.Sum(piece => piece.Length)], 0);
-        foreach (var piece in pieces)
-        {
-            piece.CopyTo(sound, at);
-            at += piece.Length;
-        }
-        return sound;
+        var sound = new List<byte>(100_000);
+        await foreach (var piece in mouth.SpeakAsync(text, model, voice, setup.Settings.Language, stop)) sound.AddRange(piece.Span);
+        return sound.Count > 0 ? [.. sound] : throw AiFaults.New(AiErrorKind.Unknown, mouth.Provider, "no_sound");
     }
 
     private async Task<bool> IsRightAsync(Clip clip, bool exact, CancellationToken stop)

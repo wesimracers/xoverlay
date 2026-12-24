@@ -21,7 +21,7 @@ public sealed class PanelTests
     public void Every_fixed_sentence_can_be_read_to_its_end(Language language)
     {
         var (sentences, metric) = (new HashSet<string>(), new Units(true, true));
-        foreach (var call in Phrases.Calls.Where(call => !call.StartsWith("sum.", StringComparison.Ordinal))) // these stand on a page
+        foreach (var call in Phrases.Calls)
             for (var set = 0; set < SampleFacts.Sets; set++)
                 foreach (var sheet in SampleFacts.For(call, set, metric))
                     foreach (var character in Enum.GetValues<Character>())
@@ -36,6 +36,6 @@ public sealed class PanelTests
                 foreach (var sentence in sentences)
                     if (CockpitStage.CutOff(stage.Says(sentence, tap: tap).Draw(panel, style, list)).Count > 0) cut.Add($"{size} {tap}: {sentence}");
             }
-        Assert.True(cut.Count == 0, string.Join('\n', cut.Take(40)));
+        Assert.Equal([], cut);
     }
 }

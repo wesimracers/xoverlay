@@ -52,12 +52,5 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
 public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture, IReadOnlyList<ToolSpec> LookUps,
     Func<ToolCall, RaceState, PictureRules, CancellationToken, Task<FactSheet>> LookUpAsync)
 {
-    /// <summary>He asks about what he is looking at: while the game shows a replay, and we know that moment, it is the race of then.</summary>
-    public static readonly Knowledge Everything = new(static (race, rules) => RacePicture.Whole(race.OnScreen, rules), Lookups.All, static (call, race, rules, stop) => Lookups.AnswerAsync(call, race.OnScreen, rules, stop));
-
-    /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
-    public bool HasGarage { get; init; }
-
-    /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
-    public bool IsOver { get; init; }
+    public static readonly Knowledge Everything = new(RacePicture.Whole, Lookups.All, Lookups.AnswerAsync);
 }
