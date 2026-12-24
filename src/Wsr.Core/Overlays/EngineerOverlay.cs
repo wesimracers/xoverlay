@@ -33,14 +33,13 @@ public sealed class EngineerOverlay : Overlay
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         var card = context.Example && context.Card.Text.Length == 0 ? Sample : context.Card;
         var age = context.Race.Now - card.Clock;
-        var large = IsLarge(context);
         var room = new Box(2 * style.Unit, style.Unit, list.Width - (4 * style.Unit), style.HeaderHeight);
         Head(card, age, style, list, room);
         room = Box.FromEdges(room.X, room.Bottom + (style.Unit / 2), room.Right, list.Height - style.Unit);
-        if (large) Garage(card, age, context.Tap, style, list, room);
+        if (IsLarge(context)) Garage(card, age, context.Tap, style, list, room);
         else if (card.Proof.Count > 0) Proof(card, style, list, room);
-        else if (card.Proposal.Length > 0) Proposal(card.Proposal, context.Tap, style, list, room with { Height = list.Height - room.Y }, style.Key);
-        else Said(card, age, large, style, list, room);
+        else if (card.Proposal.Length > 0) Proposal(card.Proposal, context.Tap, style, list, room with { Height = list.Height - room.Y });
+        else Said(card, age, stays: false, style, list, room);
     }
 
     /// <summary>What he does at this moment, and how old his last words are.</summary>
@@ -106,17 +105,17 @@ public sealed class EngineerOverlay : Overlay
         return room.Y;
     }
 
+    /// <summary>What is too long for one large row gets two ordinary ones.</summary>
+    private static bool IsShort(string proposal, OverlayStyle style, int width) => style.Key.Measure(proposal) <= width;
+
     /// <summary>Waits for the driver's button: a mark at the left edge, as for a chat message that is meant for him.</summary>
-    private static void Proposal(string text, string tap, OverlayStyle style, DisplayList list, Box room, SizedFont font)
+    private static void Proposal(string text, string tap, OverlayStyle style, DisplayList list, Box room)
     {
-        var (theme, unit) = (style.Theme, style.Unit);
-        var small = LineHeight(style.Label);
+        var (theme, unit, small) = (style.Theme, style.Unit, LineHeight(style.Label));
         var block = Box.FromEdges(0, room.Y, list.Width, room.Bottom);
         list.Fill(block, theme.Mine);
         list.Fill(block with { Width = style.BarWidth }, theme.Caution);
-        // What is too long for one large row gets two ordinary ones.
-        if (font.Measure(text) > room.Width) font = style.ValueBold;
-        var end = Rows(text, font, theme.Key, list, room.Inset(0, unit) with { Height = room.Height - small - (2 * unit) });
+        var end = Rows(text, IsShort(text, style, room.Width) ? style.Key : style.ValueBold, theme.Key, list, room.Inset(0, unit) with { Height = room.Height - small - (2 * unit) });
         Span<char> buffer = stackalloc char[64];
         list.Text(new Box(room.X, end, room.Width, small), tap.Length > 0 ? Format.Line(buffer, $"TAP  {tap}") : "Press your confirm button", style.Label, theme.Caution);
     }
@@ -126,13 +125,13 @@ public sealed class EngineerOverlay : Overlay
     private static void Garage(EngineerCard card, double age, string tap, OverlayStyle style, DisplayList list, Box room)
     {
         var (unit, line) = (style.Unit, LineHeight(style.Value));
-        var proposal = card.Proposal.Length == 0 ? 0 : LineHeight(style.Key) + LineHeight(style.Label) + (2 * unit);
+        var proposal = card.Proposal.Length == 0 ? 0 : (IsShort(card.Proposal, style, room.Width) ? LineHeight(style.Key) : 2 * LineHeight(style.ValueBold)) + LineHeight(style.Label) + (2 * unit);
         var steps = card.Steps.Count == 0 ? 0 : style.HeaderHeight + (card.Steps.Count * style.RowHeight) + unit;
         // A long list gives way until four rows of the answer can be read.
         var said = Math.Max(room.Height - steps - proposal, Math.Min(4 * line, room.Height - proposal));
         var y = Said(card, age, stays: true, style, list, room with { Height = said }) + unit;
         if (card.Proof.Count > 0) y = Proof(card, style, list, Box.FromEdges(room.X, y, room.Right, room.Bottom)) + unit;
-        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y, room.Width, proposal), style.Key);
+        if (proposal > 0) Proposal(card.Proposal, tap, style, list, new Box(room.X, y, room.Width, proposal));
         if (steps > 0) Steps(card, style, list, Box.FromEdges(room.X, y + proposal + (proposal > 0 ? unit : 0), room.Right, room.Bottom));
     }
 

@@ -116,10 +116,20 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     public void Units_follow_the_driver_and_energy_takes_the_place_of_fuel()
     {
         var gallons = _stage.Style(Overlay, look: new LookSettings { MetricUnits = false });
-        Assert.Contains("16 gal|M", ViewsStage.Rows(Draw(Moment, gallons))[1]);
-        var rows = Rows(Moment with { Plan = Plan(new PlannedStop(24, 30, 64, 'M')) });
+        // 62 L are 16.38 gal: less than what is needed would end the race.
+        Assert.Contains("16.4 gal|M", ViewsStage.Rows(Draw(Moment, gallons))[1]);
+        Assert.Contains("|63 L|", Rows(Moment with { Plan = Plan(Stop(24, 62.2f)) })[1]);
+        var rows = Rows(Moment with { Plan = Plan(new PlannedStop(24, 30, 63.3f, 'M')) });
         Assert.Contains("NRG|64%|M", rows[1]);
         Assert.DoesNotContain(rows, row => row.Contains("30 L"));
+    }
+
+    [Fact]
+    public void Every_stop_of_the_next_laps_stands_out_in_the_strip()
+    {
+        var list = Draw(Moment with { Plan = Plan(Stop(24), Stop(33), Stop(45)), Window = (24, 24) });
+        var white = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && command.Color == Theme.Standard.Panel).Select(command => list.TextOf(command).ToString());
+        Assert.Equal(["24", "33"], white);
     }
 
     [Fact]
@@ -150,7 +160,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     {
         var now = Moment;
         var other = Plan(Stop(22), Stop(38)) with { Cost = 4.4f };
-        now = now with { Letters = [('A', now.Plan!), ('B', other)], Orders = [new(OrderWhen.OnLap, 31, "fuel"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)] };
+        // The strategist works everything out anew with every lap: a plan is known by its stops.
+        now = now with { Letters = [('A', Plan(Stop(24))), ('B', other)], Orders = [new(OrderWhen.OnLap, 31, "fuel"), new(OrderWhen.GapUnder, 2, Side: Side.Behind), new(OrderWhen.RainStarts)] };
         var rows = Rows(now);
         Assert.StartsWith("A|ANY LAP", rows[0]);
         Assert.Equal("B|2 stops, L22|~+4 s", Joined(rows[^2]));

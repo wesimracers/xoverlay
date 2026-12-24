@@ -21,15 +21,25 @@ public readonly record struct Outlook(int Lap, int Stopped, int MostLaps)
     public PaceGoal Goal { get; init; } = PaceGoal.None;
     public int NetPosition { get; init; } = 0;
 
-    /// <summary>The next stop, null when none is left or nobody has a plan. A plan is never changed so quickly that it asks for stops in two laps one after the other: that one is done.</summary>
+    /// <summary>The next stop, null when none is left or nobody has a plan.</summary>
     public PlannedStop? Stop
     {
         get
         {
             for (var i = 0; i < Plan?.Stops.Count; i++)
-                if (Plan.Stops[i].Lap > Stopped + 1) return Plan.Stops[i];
+                if (IsOpen(Plan.Stops[i])) return Plan.Stops[i];
             return null;
         }
+    }
+
+    /// <summary>Nobody plans stops in two laps one after the other: who came in a lap early has made this one.</summary>
+    private bool IsOpen(in PlannedStop stop) => stop.Lap > Stopped + 1;
+
+    public bool StopsOn(int lap)
+    {
+        for (var i = 0; i < Plan?.Stops.Count; i++)
+            if (Plan.Stops[i].Lap == lap && IsOpen(Plan.Stops[i])) return true;
+        return false;
     }
 
     public static Outlook Of(RaceState race)
@@ -92,7 +102,7 @@ public sealed class StrategyOverlay : Overlay
         ],
     };
 
-    public override bool HasData(OverlayContext context) => context.Race.Session.IsRace;
+    public override bool HasData(OverlayContext context) => context.Race.Session.IsRace && !context.Race.Finish.Finished;
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         ((Laps * CellWidth(style)) + (4 * style.Unit), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
@@ -191,11 +201,12 @@ public sealed class StrategyOverlay : Overlay
     {
         if (back.TrafficCost < FreeRoad) return "clean air";
         if (race.Info.Driver(back.CarAhead) is not { } ahead) return float.IsNaN(back.TrafficCost) ? "" : "in traffic";
+        Span<char> number = stackalloc char[12];
         var code = ClassPlates.For(ahead, style.Plates, 1).Code;
-        return back.TrainAhead > 1 ? Format.Line(buffer, $"behind {back.TrainAhead} {code}") : float.IsNaN(back.GapAhead) ? Format.Line(buffer, $"behind {code}") : Format.Line(buffer, $"{back.GapAhead:F1} s behind {code}");
+        return back.TrainAhead > 1 ? Format.Line(buffer, $"behind {back.TrainAhead} {code}") : float.IsNaN(back.GapAhead) ? Format.Line(buffer, $"behind {code}") : Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {code}");
     }
 
-    /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it.</summary>
+    /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
     private static void Service(in PlannedStop stop, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, right) = (style.Theme, row.Right);
@@ -212,16 +223,22 @@ public sealed class StrategyOverlay : Overlay
         right -= 3 * style.Unit;
         if (stop.Energy > 0)
         {
-            right -= Right(Format.Line(buffer, $"{Format.Number(number, stop.Energy)}%"), style.ValueBold, theme.Text) + style.Unit;
+            right -= Right(Format.Line(buffer, $"{Format.Number(number, Up(stop.Energy, 0))}%"), style.ValueBold, theme.Text) + style.Unit;
             Right("NRG", style.Label, theme.Label);
         }
-        else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Volume(stop.Fuel))} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
+        else if (stop.Fuel > 0)
+        {
+            var decimals = style.Units.Metric ? 0 : 1;
+            Right(Format.Line(buffer, $"{Format.Number(number, Up(style.Units.Volume(stop.Fuel), decimals), decimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
+        }
 
         int Right(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {
             list.Text(new Box(row.X, row.Y, right - row.X, row.Height), text, font, color, TextAlign.Right);
             return (int)MathF.Ceiling(font.Measure(text));
         }
+
+        static float Up(float amount, int decimals) => decimals == 0 ? MathF.Ceiling(amount - 0.01f) : MathF.Ceiling((amount * 10) - 0.1f) / 10;
     }
 
     /// <summary>How hard to drive, at the right edge. Returns where it begins.</summary>
@@ -269,7 +286,7 @@ public sealed class StrategyOverlay : Overlay
             var lap = now.Lap + i;
             if (last > 0 && lap > last) break;
             var box = new Box(numbers.X + (i * cell), numbers.Y, cell, lane);
-            var planned = lap == stop?.Lap;
+            var planned = now.StopsOn(lap);
             if (planned || i == 0) list.Fill(box.Inset(1, 0), planned ? theme.Key : theme.Mine, unit * 0.6f);
             if (planned || i % every == 0) list.Text(box, Format.Whole(buffer, lap), style.Label, planned ? theme.Panel : i == 0 || (i >= from && i <= to) ? theme.Key : theme.Label, TextAlign.Center);
             if (lap == flag) Finish(list, new Box(box.Right - 1, box.Y, unit * 2, box.Height), unit, theme);
@@ -337,7 +354,7 @@ public sealed class StrategyOverlay : Overlay
         for (var i = 0; i < now.Doors.Count && rows > 0; i++, rows--, row = row.Offset(0, row.Height)) Closing(now.Doors[i], now, race, style, list, row);
         for (var i = 0; i < now.Letters.Count && rows > 0; i++)
         {
-            if (ReferenceEquals(now.Letters[i].Plan, now.Plan)) continue;
+            if (IsInUse(now.Letters[i].Plan, now)) continue;
             Other(now.Letters[i], now, race, style, list, row);
             (rows, row) = (rows - 1, row.Offset(0, row.Height));
         }
@@ -440,8 +457,17 @@ public sealed class StrategyOverlay : Overlay
     private static char LetterOf(in Outlook now)
     {
         for (var i = 0; i < now.Letters.Count; i++)
-            if (ReferenceEquals(now.Letters[i].Plan, now.Plan)) return now.Letters[i].Letter;
+            if (IsInUse(now.Letters[i].Plan, now)) return now.Letters[i].Letter;
         return '\0';
+    }
+
+    /// <summary>A plan is known by its stops: the strategist makes a new one with every lap.</summary>
+    private static bool IsInUse(StopOption plan, in Outlook now)
+    {
+        if (plan.Stops.Count != now.Plan?.Stops.Count) return false;
+        for (var i = 0; i < plan.Stops.Count; i++)
+            if (plan.Stops[i] != now.Plan.Stops[i]) return false;
+        return true;
     }
 
     /// <summary>The letter of a plan on a small plate at the left edge. Returns its width.</summary>

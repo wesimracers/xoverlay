@@ -89,6 +89,23 @@ public sealed class ViewsMapTests
     }
 
     [Fact]
+    public void A_car_in_trouble_is_a_warning_sign_and_the_driver_still_finds_himself()
+    {
+        var other = Enumerable.Range(0, _stage.Frame.CarCount).First(car => !_stage.Race.SameClass(car, _stage.Race.Me));
+        var (me, stands) = (_stage.Race.Me, _stage.Frame.Cars[other].LapFraction);
+        _stage.Edit = frame => (frame.Cars[other].LapFraction, frame.Cars[other].Spot, frame.Cars[me].Spot) = (stands, TrackSpot.OffTrack, TrackSpot.OffTrack);
+        _stage.Run(_stage.Frame.SessionTime + 10);
+        Assert.Contains(_stage.Race.Status[other], new[] { CarStatus.Stopped, CarStatus.OffTrack });
+        Assert.Equal(CarStatus.OffTrack, _stage.Race.Status[me]);
+        foreach (var shape in new[] { "map", "strip" })
+        {
+            var list = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape));
+            Assert.Contains(list.Commands.ToArray(), command => command.Kind == DrawKind.Shape && command.Resource == Shapes.TriangleUp && command.Color == Theme.Standard.Caution);
+            Assert.NotEqual(default, Me(list));
+        }
+    }
+
+    [Fact]
     public void The_strip_reads_from_left_to_right_with_a_lane_for_every_class()
     {
         for (var car = 0; car < _stage.Frame.CarCount; car++) _stage.Frame.Cars[car].LapFraction = car / (float)_stage.Frame.CarCount;

@@ -39,7 +39,7 @@ public sealed class MapOverlay : Overlay
 {
     /// <summary>A line of the outline may leave out points that lie no farther from it, in pixels.</summary>
     private const float Straight = 0.35f;
-    private static readonly int Diamond = Shapes.Add("M12 1 L23 12 L12 23 L1 12 Z"), Slippery = Shapes.TriangleUp;
+    private static readonly int Diamond = Shapes.Add("M12 1 L23 12 L12 23 L1 12 Z");
 
     /// <summary>The outline in pixels, and the few of its points that are needed to draw it. Worked out again for another outline or another size.</summary>
     private IReadOnlyList<TrackPoint> _outline = [];
@@ -60,7 +60,7 @@ public sealed class MapOverlay : Overlay
             new SwitchOption("rivals", "Places of your rivals", "The leader of your class and the cars one place before and behind you carry their place.", true),
             new SwitchOption("stop", "Where a stop would put you", "An open ring: there you would be on the road if you had just lost the time of a stop.", true),
             new SwitchOption("corners", "Turn numbers", "", true),
-            new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn on"), ("180", "South"), ("270", "A quarter turn back")]),
+            new ChoiceOption("turned", "Which way up", "", "fit", [("fit", "Whatever fits best"), ("0", "North"), ("90", "A quarter turn right"), ("180", "South"), ("270", "A quarter turn left")]),
         ],
     };
 
@@ -98,7 +98,7 @@ public sealed class MapOverlay : Overlay
         (_outline, _room, _corners) = (outline, room, null);
         var count = outline.Count;
         if (_x.Length != count) (_x, _y, _bends) = (new float[count], new float[count], new int[count]);
-        var (width, height) = (window.Width - (2f * room.Item4), window.Height - (2f * room.Item4));
+        var (width, height) = (Math.Max(8f, window.Width - (2 * room.Item4)), Math.Max(8f, window.Height - (2 * room.Item4)));
         var turned = room.Item3 == "fit" ? 0 : int.Parse(room.Item3);
         var scale = Turn(turned, width, height);
         if (room.Item3 == "fit" && Turn(90, width, height) is var other)
@@ -198,7 +198,7 @@ public sealed class MapOverlay : Overlay
         foreach (ref readonly var stretch in track.Slippery)
         {
             Stretch(list, stretch.From, stretch.To, road * 1.6f, theme.Caution);
-            Sign(list, style, Slippery, At(stretch.From), theme.Caution);
+            Sign(list, style, Shapes.TriangleUp, At(stretch.From), theme.Caution);
         }
         foreach (ref readonly var trap in track.Traps) Sign(list, style, Shapes.TriangleUp, At(trap.Fraction), theme.Text);
         var (a, b) = (Beside(0, size * 0.4f), Beside(0, -size * 0.4f));
@@ -293,18 +293,14 @@ public sealed class MapOverlay : Overlay
         return his == 1 || (his > 0 && mine > 0 && Math.Abs(his - mine) == 1);
     }
 
+    /// <summary>Standing, slow or off the track; and the safety car, which has the same meaning for everybody.</summary>
+    private static bool IsInTrouble(RaceState race, int car, DriverEntry driver) => driver.IsPaceCar || race.Status[car] is CarStatus.Stopped or CarStatus.OffTrack or CarStatus.Slow;
+
     /// <summary>A car: small for other classes, with its place for rivals, with a ring for the driver himself. Its shape tells the class as well as its colour.</summary>
     private static void Dot(OverlayContext context, OverlayStyle style, DisplayList list, int car, DriverEntry driver, float x, float y, int size)
     {
         var (race, theme) = (context.Race, style.Theme);
         var plate = ClassPlates.For(driver, style.Plates, RankOf(race, driver.ClassId));
-        if (driver.IsPaceCar || race.Status[car] is CarStatus.Stopped or CarStatus.OffTrack or CarStatus.Slow)
-        {
-            var sign = Square(x, y, (int)(style.Value.Size * 0.9f));
-            list.Shape(sign.Inset(-2), Shapes.TriangleUp, theme.Panel);
-            list.Shape(sign, Shapes.TriangleUp, theme.Caution);
-            return;
-        }
         if (car == race.Me)
         {
             var ring = Square(x, y, style.Value.Size);
@@ -313,6 +309,13 @@ public sealed class MapOverlay : Overlay
             var hole = Math.Max(2, style.Value.Size / 7);
             list.Fill(ring.Inset(hole), theme.Panel, ring.Width);
             list.Fill(ring.Inset(hole * 2), plate.Plate, ring.Width);
+            return;
+        }
+        if (IsInTrouble(race, car, driver))
+        {
+            var sign = Square(x, y, (int)(style.Value.Size * 0.9f));
+            list.Shape(sign.Inset(-2), Shapes.TriangleUp, theme.Panel);
+            list.Shape(sign, Shapes.TriangleUp, theme.Caution);
             return;
         }
         var color = race.Frame.Cars[car].OnPitRoad ? theme.Off : plate.Plate;
@@ -420,7 +423,7 @@ public sealed class MapOverlay : Overlay
             // A stretch across the line is drawn at both ends.
             list.Fill(Part(line, stretch.From, stretch.To < stretch.From ? 1 : stretch.To).Inset(0, -1), theme.Caution);
             if (stretch.To < stretch.From) list.Fill(Part(line, 0, stretch.To).Inset(0, -1), theme.Caution);
-            Sign(list, style, Slippery, (Place(line, stretch.From), line.Y + (thick / 2f)), theme.Caution);
+            Sign(list, style, Shapes.TriangleUp, (Place(line, stretch.From), line.Y + (thick / 2f)), theme.Caution);
         }
         foreach (ref readonly var trap in track.Traps) Sign(list, style, Shapes.TriangleUp, (Place(line, trap.Fraction), line.Y + (thick / 2f)), theme.Text);
         if (numbers > 0) Turns(track, race, style, list, line, new Box(0, y, whole.Width, numbers));
@@ -475,7 +478,7 @@ public sealed class MapOverlay : Overlay
     private static void Tick(RaceState race, OverlayStyle style, DisplayList list, int car, DriverEntry driver, float x, Box lane)
     {
         var width = Math.Max(2, style.Value.Size / 4);
-        var trouble = driver.IsPaceCar || race.Status[car] is CarStatus.Stopped or CarStatus.OffTrack or CarStatus.Slow;
+        var trouble = IsInTrouble(race, car, driver);
         var color = trouble ? style.Theme.Caution : race.Frame.Cars[car].OnPitRoad ? style.Theme.Off : ClassPlates.For(driver, style.Plates, 1).Plate;
         var box = new Box((int)MathF.Round(x - (width / 2f)), lane.Y + 1, width, lane.Height - 2);
         if (trouble)
