@@ -72,6 +72,8 @@ public sealed class ReplayReader : IGameReader
     public bool RealTime { get; set; }
     /// <summary>The race state gets the driver's settings of that time. False = those it has stay.</summary>
     public bool WithSettings { get; set; } = true;
+    /// <summary>The past stops while the race state works something out in the background: the answer belongs to this moment, not to one an hour later.</summary>
+    public bool WaitsForAnswers { get; set; }
     /// <summary>Least seconds between two frames, 0 = every frame. What the game reported in the ones left out comes with the next one.</summary>
     public double Step { get; set; }
 
@@ -177,7 +179,7 @@ public sealed class ReplayReader : IGameReader
             if (Read(frame) != ReadResult.Fresh) return false;
             race.Update(frame, Info);
             each?.Invoke(race);
-            if (atMost is { } most && Stopwatch.GetElapsedTime(started) >= most) return false;
+            if ((atMost is { } most && Stopwatch.GetElapsedTime(started) >= most) || (WaitsForAnswers && race.IsThinking)) return false;
         }
         return true;
     }

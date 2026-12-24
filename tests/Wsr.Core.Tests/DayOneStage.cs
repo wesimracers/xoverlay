@@ -108,16 +108,17 @@ internal sealed class AppRun : IDisposable
     private readonly Func<double> _clock;
     private IGameReader _looksAt;
 
-    public AppRun(string folder, RunningGame game, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true) : this(folder, new GameWindow(game, ++_sessions), () => game.Clock, worker, time, comesBack)
+    /// <param name="thinker">Works out what the race state wants to know, null = at once.</param>
+    public AppRun(string folder, RunningGame game, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true, IWorker? thinker = null) : this(folder, new GameWindow(game, ++_sessions), () => game.Clock, worker, time, comesBack, thinker)
     {
     }
 
-    public AppRun(string folder, IGameReader reader, Func<double> clock, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true)
+    public AppRun(string folder, IGameReader reader, Func<double> clock, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true, IWorker? thinker = null)
     {
         (Reader, _looksAt, _clock) = (reader, reader, clock);
         Memory = new RaceMemory(folder, worker ?? RunAtOnce.Instance, time);
         Memory.Apply(new AppSettings());
-        Race = new RaceState(Memory.Recorder.Listen(Memory.Knowledge));
+        Race = new RaceState(Memory.Recorder.Listen(Memory.Knowledge), thinker);
         Comeback = comesBack ? Memory.Comeback : null;
     }
 

@@ -18,8 +18,8 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     private const int MostFiles = 5;
     /// <summary>Seconds. Older recordings are not looked at, of longer ones only the end counts, and one that was tried before must have grown by so much since.</summary>
     private const double Oldest = 6 * 3600, Longest = 6 * 3600, LeastGrowth = 60;
-    /// <summary>Seconds to find the recording and to take it in.</summary>
-    private const double PatienceToFind = 8, PatienceToFeed = 20;
+    /// <summary>Seconds to find the recording, to wait for what is worked out in the background, and to take all of it in.</summary>
+    private const double PatienceToFind = 8, PatienceToThink = 8, PatienceToFeed = 20;
     /// <summary>Seconds. The last part goes in frame by frame. What was before does not need so many: LMU itself measures its cars five times a second.</summary>
     private const double LastPart = 600, Coarse = 0.1, Coarser = 0.2, ManyHours = 3 * 3600;
     private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(5);
@@ -55,6 +55,9 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 
     /// <summary>The past is being played: call <see cref="Go"/> again at once.</summary>
     public bool IsFeeding => _stage == Stage.Feeding;
+
+    /// <summary>It stands still for a moment, until something is worked out in the background.</summary>
+    public bool IsWaiting { get; private set; }
 
     /// <summary>Seconds that our clock is ahead of the PC's: it goes on where the recording ended, also when the PC was off meanwhile.</summary>
     public double Ahead { get; private set; }
@@ -173,12 +176,14 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     public void Go(RaceState race)
     {
         if (_stage != Stage.Feeding) return;
-        var replay = _found.Replay!;
+        var (replay, spent) = (_found.Replay!, _time.GetElapsedTime(_since).TotalSeconds);
+        replay.WaitsForAnswers = spent < PatienceToThink;
+        if (IsWaiting = replay.WaitsForAnswers && race.IsThinking) return;
         try
         {
             if (!replay.Feed(race, _past, _fineFrom, Slice, Each))
             {
-                if (_time.GetElapsedTime(_since).TotalSeconds > PatienceToFeed) Stop(race, "reading its first part took too long");
+                if (spent > PatienceToFeed) Stop(race, "reading its first part took too long");
             }
             else if (replay.Step > 0) (replay.Step, _fineFrom) = (0, double.PositiveInfinity);
             else if (replay.Damaged > 0) Stop(race, "the recording of its first part is damaged");

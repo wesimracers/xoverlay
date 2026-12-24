@@ -20,6 +20,8 @@ public sealed class RaceState
     private readonly long[] _entries = new long[Frame.MaxCars];
     private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
     private readonly IWorker _worker;
+    /// <summary>Jobs on the worker that have not answered yet.</summary>
+    private int _open;
     private const int MostFailures = 20;
     private readonly int[] _failures;
     private long _sessionId;
@@ -113,6 +115,12 @@ public sealed class RaceState
 
     /// <summary>It is fed from a recording: what it says was so then and is over.</summary>
     public bool IsPast { get; init; }
+
+    /// <summary>Something is being worked out in the background, see <see cref="InBackground"/>.</summary>
+    public bool IsThinking => Volatile.Read(ref _open) > 0;
+
+    /// <summary>It is on its way through hours of the past: what can be asked for again later is not worked out now.</summary>
+    public bool Hurries { get; set; }
 
     /// <summary>The game delivers data. False while it is closed or silent: show nothing, but forget nothing, the same race may go on in a minute.</summary>
     public bool Live { get; private set; }
@@ -224,6 +232,12 @@ public sealed class RaceState
     public void InBackground<T>(Func<T> work, Action<T> take, Action? failed = null)
     {
         var epoch = Epoch;
+        if (Hurries && failed is not null)
+        {
+            _finished.Enqueue((epoch, failed));
+            return;
+        }
+        Interlocked.Increment(ref _open);
         _worker.Run(() =>
         {
             try
@@ -236,6 +250,7 @@ public sealed class RaceState
                 Log.Error("background work", error);
                 if (failed is not null) _finished.Enqueue((epoch, failed));
             }
+            Interlocked.Decrement(ref _open);
         });
     }
 

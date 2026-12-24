@@ -26,7 +26,7 @@ internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, strin
 /// </summary>
 internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 {
-    private const uint WaitWithGame = 16, WaitInMenu = 100, WaitWithoutGame = 1000;
+    private const uint WaitWithGame = 16, WaitInMenu = 100, WaitWithoutGame = 1000, WaitForAnswer = 20;
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
@@ -53,7 +53,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
         (_readers, _overlays, _comeback, _replay) = (readers, overlays, comeback, replay);
-        _race = new RaceState(knowledge, worker);
+        _race = new RaceState(knowledge, new Waking(worker, _wake));
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
@@ -106,7 +106,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile: then it jumps ahead once.</summary>
     private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
 
-    /// <summary>What was recorded before a restart is being played into the race state, without any pause.</summary>
+    /// <summary>What was recorded before a restart is being played into the race state.</summary>
     private bool CatchesUp => _comeback is { IsFeeding: true };
 
     private void Run()
@@ -139,7 +139,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         handles[0] = _wake.SafeWaitHandle.DangerousGetHandle();
         var news = _reader?.NewsEvent ?? 0;
         handles[1] = news;
-        var time = CatchesUp || _replay is { HasWork: true } ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
+        var time = CatchesUp ? _comeback!.IsWaiting ? WaitForAnswer : 0 : _replay is { HasWork: true } ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
         User32.MsgWaitForMultipleObjectsEx(news == 0 ? 1u : 2u, handles, Math.Min(time, _overlays.WaitAtMost), User32.QS_ALLINPUT, User32.MWMO_INPUTAVAILABLE);
     }
 
@@ -257,5 +257,22 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         if (_thread.IsAlive) _thread.Join(3000);
         foreach (var reader in _readers) reader.Dispose();
         _wake.Dispose();
+    }
+
+    /// <summary>The background thread, which says when it is done: whoever waits for an answer need not ask all the time.</summary>
+    private sealed class Waking(IWorker worker, AutoResetEvent wake) : IWorker
+    {
+        public void Run(Action job) => worker.Run(() =>
+        {
+            job();
+            try
+            {
+                wake.Set();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The loop has ended.
+            }
+        });
     }
 }

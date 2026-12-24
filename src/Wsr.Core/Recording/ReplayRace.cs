@@ -90,6 +90,7 @@ public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? 
         }
         var fine = target - LastPart;
         replay.Step = !(replay.NextSessionTime < fine) ? 0 : replay.EndSessionTime - _begins > ManyHours ? Coarser : Coarse;
+        then.Hurries = replay.Step > 0;
         if (!replay.Feed(then, _frame, replay.Step > 0 ? fine : target, Slice) || replay.Step > 0)
         {
             HasWork = true;

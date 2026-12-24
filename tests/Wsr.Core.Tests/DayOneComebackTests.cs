@@ -378,6 +378,48 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.StartsWith("Back after a restart: 4 laps", second.Comeback!.Note, StringComparison.Ordinal);
     }
 
+    /// <summary>In the app laps are studied and plans are made by another thread. The past runs a hundred times faster: an answer that comes when it is ready would belong to a lap of long ago.</summary>
+    [Fact]
+    public void What_is_worked_out_in_the_background_comes_at_its_moment_also_when_the_past_is_played()
+    {
+        var (game, first) = Crashed(400);
+        first.Crash();
+        using var elsewhere = new Elsewhere();
+        using var second = new AppRun(_folder, game, time: new WallClock(game), thinker: elsewhere);
+        var (note, asked, late) = (second.Comeback!.Each!, 0.0, new List<double>());
+        second.Comeback.Each = race =>
+        {
+            note(race);
+            var now = race.Frame.SessionTime;
+            if (now < asked + 50) return;
+            race.InBackground(() => now, then => late.Add(race.Frame.SessionTime - then));
+            asked = now;
+        };
+        while (second.Frames == 0) second.Step();
+        Assert.Equal(7, late.Count);
+        Assert.True(late.Max() < 0.6, $"{late.Max()} seconds late");
+    }
+
+    /// <summary>Another thread, which is not in a hurry.</summary>
+    private sealed class Elsewhere : IWorker, IDisposable
+    {
+        private Task _last = Task.CompletedTask;
+
+        public int Jobs { get; private set; }
+
+        public void Run(Action job)
+        {
+            Jobs++;
+            _last = _last.ContinueWith(_ =>
+            {
+                Thread.Sleep(10);
+                job();
+            }, TaskScheduler.Default);
+        }
+
+        public void Dispose() => _last.Wait();
+    }
+
     [Fact]
     public void Frames_that_only_pass_through_leave_no_garbage()
     {
