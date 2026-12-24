@@ -19,6 +19,7 @@ public sealed partial class Ui
         ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("budget", "limit"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
         ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
         ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
+        ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
     ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>

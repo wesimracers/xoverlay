@@ -66,6 +66,8 @@ internal static class ExamScenes
             "L1" => Planned(Forecast(Thirsty(Played(Endurance with { Weather = [new(0, 1, 0), new(1500, 2, 0.1f), new(1700, 3, 0.25f)] })).To(1740).To(1800, 0.1)), 11, 70, 'W'),
             // Track limits, a penalty and damage.
             "L2" => Seen(Played(Endurance with { Plants = [new(PlantKind.Penalty, 1495, 1900, 12, Place: (int)PenaltyReason.TrackLimits), new(PlantKind.LostTopSpeed, 1000, 9999, 12, Strength: 1.6f)] }), frame => frame.PlayerCar.TrackLimitPoints = 1.75f).To(1500).To(1530, 0.1),
+            // Practice against a lap that is like his own, only that one corner is taken better.
+            "T1" => Against(Session(Played(Dry with { Field = [(Gt3, 2)], Player = 0, RaceSeconds = 4000 }), SessionKind.Practice)),
             _ => throw new ArgumentException($"There is no scene {name}."),
         }, name == "S3" ? rules with { Shelf = new NotHis() } : rules);
     }
@@ -159,6 +161,30 @@ internal static class ExamScenes
     {
         play.Info = play.Info with { Sessions = [new SessionItem(0, kind, kind.ToString(), 1800, -1)] };
         return play;
+    }
+
+    /// <summary>
+    /// The fastest lap of his car as target, but driven by somebody who carries a tenth more speed through the third corner. Then he
+    /// drives until this can be told from chance.
+    /// </summary>
+    private static FactsRace Against(FactsRace play)
+    {
+        // His pedals are only known when he was watched often enough.
+        const double often = 0.1, atMost = 3000;
+        const int around = 80;
+        const float more = 0.1f;
+        var lap = play.Truth.Track.LapOf(Gt3);
+        if (!play.Until(() => play.Race.Track.Corners.Count > 2, atMost, often)) throw new InvalidOperationException("The corners are never known.");
+        var slowest = (int)(play.Race.Track.Corners[2].Apex * lap.Steps);
+        var (seconds, speed) = (new float[lap.Steps + 1], lap.Speed.ToArray());
+        for (var step = 0; step <= lap.Steps; step++)
+        {
+            if (Math.Abs(step - slowest) < around) speed[step] *= 1 + (more * MathF.Pow(MathF.Cos((step - slowest) * MathF.PI / 2 / around), 2));
+            if (step > 0) seconds[step] = seconds[step - 1] + (lap.Length / lap.Steps * 2 / (speed[step] + speed[step - 1]));
+        }
+        play.Race.Target.Choose(new TargetLap(lap.Length, seconds, lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = speed, Source = TargetSource.LapFile });
+        if (!play.Until(() => play.Race.Target.Corners.Any(corner => corner.Clear), atMost, often)) throw new InvalidOperationException("The corner never stands out.");
+        return play.To(play.Truth.Time + 30, often);
     }
 
     private static FactsRace Silent(FactsRace play)

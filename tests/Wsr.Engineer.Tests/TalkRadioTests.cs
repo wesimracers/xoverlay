@@ -493,11 +493,12 @@ public sealed class TalkRadioTests
 
     /// <summary>The whole story goes along with every question. What was allowed a minute ago must not go out again when it is forbidden now.</summary>
     [Theory]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, true, true, false)]
-    public void What_he_has_just_forbidden_is_not_sent_once_more_with_the_next_question(bool names, bool setups, bool namesNow, bool setupsNow)
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void What_he_has_just_forbidden_is_not_sent_once_more_with_the_next_question(bool namesNow, bool setupsNow, bool lapsNow)
     {
-        var stage = new TalkStage { Allowed = (names, setups) };
+        var stage = new TalkStage { Allowed = (true, true, true) };
         stage.Radio.Use(stage.Setup);
         stage.Ask(Hard).UntilSilent();
         Assert.Contains("Moreau", Sent(), StringComparison.Ordinal);
@@ -509,7 +510,7 @@ public sealed class TalkRadioTests
         stage.Ask("And now?").UntilSilent();
         Assert.Contains(Hard, Sent(), StringComparison.Ordinal);
 
-        stage.Allowed = (namesNow, setupsNow);
+        stage.Allowed = (namesNow, setupsNow, lapsNow);
         stage.Radio.Use(stage.Setup);
         stage.Ask("And now?").UntilSilent();
         Assert.DoesNotContain("Moreau", Sent(), StringComparison.Ordinal);

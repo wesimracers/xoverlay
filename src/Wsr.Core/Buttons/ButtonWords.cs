@@ -11,7 +11,7 @@ public static class ButtonWords
 {
     private static readonly (string Id, string Title)[] Questions =
         [("fuel", "fuel"), ("gap-ahead", "gap ahead"), ("gap-behind", "gap behind"), ("position", "position"), ("last-lap", "last lap"), ("tyres", "tyres"), ("pit", "next stop"), ("weather", "weather"), ("damage", "damage"),
-        ("what-was-that", "what was that?"), ("what-did-i-miss", "what did I miss?")];
+        ("losing-time", "where am I losing time?"), ("target", "target lap"), ("what-was-that", "what was that?"), ("what-did-i-miss", "what did I miss?")];
 
     /// <summary>What a question or an order is about: "gap ahead" for "gap-ahead". A topic without words of its own keeps its name.</summary>
     public static string TopicOf(string id)
@@ -97,7 +97,7 @@ public static class ButtonWords
     /// <param name="layouts">Names of the driver's own layouts.</param>
     public static IReadOnlyList<AppJob> Jobs(IEnumerable<(string Id, string Title)> overlays, IEnumerable<string> layouts)
     {
-        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", app = "This app";
+        const string engineer = "Engineer", screen = "Overlays", chat = "Chat", tests = "Setup tests", target = "Target lap", app = "This app";
         return
         [
             new(new(CommandKind.Talk), engineer, "Talk to the engineer"),
@@ -122,6 +122,7 @@ public static class ButtonWords
             new(new(CommandKind.BetterThanBefore), tests, "Feels better"),
             new(new(CommandKind.SameAsBefore), tests, "Feels the same"),
             new(new(CommandKind.WorseThanBefore), tests, "Feels worse"),
+            new(new(CommandKind.ToggleBrakingSound), target, "Braking sound on or off"),
             new(new(CommandKind.ToggleButtons), app, "Buttons on or off"),
             new(new(CommandKind.ProtectionOff), app, "Quiet while racing off"),
             new(new(CommandKind.ProtectionOn), app, "Quiet while racing on"),

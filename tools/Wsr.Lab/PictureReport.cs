@@ -85,7 +85,7 @@ internal static class PictureReport
             ("get_car", """{"car":"me"}"""), ("get_car", """{"car":"behind"}"""), ("get_car", """{"car":"P3"}"""), ("get_car", """{"car":"GT3"}"""), ("get_car", """{"car":"99999"}"""),
             ("get_field", """{"class":"mine","from_place":0,"count":3}"""), ("get_field", """{"class":"all","from_place":1,"count":5}"""), ("list_laps", """{"car":"me","count":5}"""),
             ("list_stops", """{"car":"me"}"""), ("compare_cars", """{"car_a":"me","car_b":"behind","laps":10}"""), ("compare_cars", """{"car_a":"P1","car_b":"P2","laps":10}"""),
-            ("get_driving", """{"corner":0}"""), ("get_driving", """{"corner":5}"""), ("test_plan", """{"stop_in_laps":2,"tyres":"keep","fuel":-1}"""), ("test_plan", """{"stop_in_laps":300,"tyres":"best","fuel":-1}"""),
+            ("get_driving", """{"corner":0}"""), ("get_driving", """{"corner":5}"""), ("compare_target", """{"corner":0}"""), ("compare_target", """{"corner":5}"""), ("test_plan", """{"stop_in_laps":2,"tyres":"keep","fuel":-1}"""), ("test_plan", """{"stop_in_laps":300,"tyres":"best","fuel":-1}"""),
             ("get_weather", """{"minutes_ahead":30}"""), ("get_settings", """{"which":"all"}"""), ("list_events", """{"minutes":10,"about":"my_class"}"""), ("press_button", "{}"),
         ];
         foreach (var (name, input) in questions)
