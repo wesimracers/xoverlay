@@ -14,7 +14,7 @@ namespace Wsr.Engineer.Garage;
 
 /// <summary>
 /// Questions about a race of another day, typed and answered on a page. Its recording is played through a race state of its own, which takes
-/// some seconds, for a race of three hours half a minute: then every look-up that works in a race works here too, for any lap, stop and
+/// some seconds, for a race of a whole day about a minute: then every look-up that works in a race works here too, for any lap, stop and
 /// rival. Without a recording the numbers that were kept have to do. One question at a time.
 /// </summary>
 public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = null) : IDisposable

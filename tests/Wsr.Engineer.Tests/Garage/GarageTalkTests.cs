@@ -2,6 +2,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.Engineer.Tests.GarageTests;
 
@@ -129,6 +130,21 @@ public sealed class GarageTalkTests
         Say(stage, "Stop the test.", "test.done");
         Assert.StartsWith("The test is over. The last change is still on the car", Text(stage, "test.done"), StringComparison.Ordinal);
         Assert.Null(stage.Lab.ForAi().Test);
+    }
+
+    /// <summary>He knows the question by now and presses before it is over.</summary>
+    [Theory]
+    [InlineData(CommandKind.Dismiss, "setup.later")]
+    [InlineData(CommandKind.Confirm, "setup.complaint")]
+    public void An_answer_in_the_middle_of_a_question_is_one_and_the_question_does_not_come_back(CommandKind button, string answer)
+    {
+        var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary());
+        // He is at "Testing today? How ..." now.
+        Assert.Equal(LineState.Speaking, stage.Line.State);
+        stage.Press(button);
+        stage.Live(90);
+        Assert.Contains(answer, stage.Said);
+        Assert.DoesNotContain("setup.open", stage.Said.SkipWhile(call => call != answer));
     }
 
     // ---- second thoughts and late answers ----

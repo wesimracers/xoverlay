@@ -170,6 +170,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 if (said.Count < MostInPart) Add("sum.time-class", facts);
                 break;
             case "trouble":
+                if (Text("race.end") is "disqualified" or "retired" or "left") Add("debrief.result", facts);
                 if (Value("race.points") > 0 || Value("trouble.count") > 0 || Has("trouble.none")) Add("sum.trouble", facts);
                 Add("sum.trouble-spot", facts);
                 break;
@@ -180,7 +181,8 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
                 Add("sum.next-corner", facts);
                 if (said.Count < 2 && Value("pit.late_go_s") >= lateGo) Add("sum.next-go", facts);
                 if (said.Count < 2 && !Has("corner_1.where")) Add("sum.next-pace", facts);
-                if (said.Count == 0) Add("sum.next-laps", facts);
+                // Of a race that ended too early, or of which nothing is known, he does not say "do it again like this".
+                if (said.Count == 0 && Has("pace.best_time") && Text("race.end") is "" or "finished") Add("sum.next-laps", facts);
                 break;
             default:
                 foreach (var test in tests) Add("sum.learned-test", test);

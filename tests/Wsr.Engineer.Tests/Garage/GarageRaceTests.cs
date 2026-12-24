@@ -194,9 +194,9 @@ public sealed class GarageRaceTests : IDisposable
     }
 
     /// <summary>The page about a race of twelve laps with these numbers, and what he would hear on the radio.</summary>
-    private async Task<(string Page, FactSheet Heard)> Written(int points, string numbers)
+    private async Task<(string Page, FactSheet Heard)> Written(int points, string numbers, SessionEnd end = SessionEnd.Finished)
     {
-        var race = new SessionRecord { Id = "261224-203000", At = DateTimeOffset.Now, Minutes = 50, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = "Somewhere", Car = "Demo GT3", End = SessionEnd.Finished, ClassPlace = 4, CarsInClass = 21, StartedFrom = 14, Laps = 12, Incidents = points };
+        var race = new SessionRecord { Id = "261224-203000", At = DateTimeOffset.Now, Minutes = 50, Sim = Sim.IRacing, Kind = SessionKind.Race, Track = "Somewhere", Car = "Demo GT3", End = end, ClassPlace = end == SessionEnd.Finished ? 4 : 0, CarsInClass = 21, StartedFrom = 14, Laps = 12, Incidents = points };
         return (await new SummaryWriter(_memory, RunAtOnce.Instance).TextAsync(race, numbers, _settings, Nobody, CancellationToken.None), RaceStory.Of(race, numbers, new Units(true, true)));
     }
 
@@ -228,9 +228,19 @@ public sealed class GarageRaceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(22, "First without incident points, then quicker.")]
-    [InlineData(0, "Do it again like this.")]
-    public async Task Whoever_collects_points_is_not_told_to_do_it_again_like_this(int points, string advice) => Assert.Contains(advice, (await Written(points, "{}")).Page, StringComparison.Ordinal);
+    [InlineData(22, SessionEnd.Finished, "First without incident points, then quicker.", "")]
+    [InlineData(0, SessionEnd.Finished, "Do it again like this.", "")]
+    [InlineData(2, SessionEnd.Disqualified, "You were disqualified.", "again")]
+    [InlineData(2, SessionEnd.Retired, "Your race was over after 12 laps.", "again")]
+    [InlineData(2, SessionEnd.Left, "You left the race after 12 laps.", "again")]
+    public async Task What_a_race_was_like_decides_what_is_said_about_the_next_one(int points, SessionEnd end, string said, string never)
+    {
+        var (page, _) = await Written(points, "{\"pace\":{\"bestSeconds\":91.2,\"typicalSeconds\":92.0}}", end);
+        Assert.Contains(said, page, StringComparison.Ordinal);
+        if (never.Length > 0) Assert.DoesNotContain(never, page, StringComparison.Ordinal);
+        // Where nothing is known there is nothing to do again.
+        Assert.DoesNotContain("again", (await Written(points, "{}", end)).Page, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task Of_what_a_brain_writes_only_that_stays_what_the_numbers_show()

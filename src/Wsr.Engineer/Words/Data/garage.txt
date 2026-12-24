@@ -884,6 +884,10 @@ es    any  {race.place}, donde saliste.
 en    any  {race.place} at the end.
 pt    any  {race.place} no final.
 es    any  {race.place} al final.
+?
+en    any  I didn't see how it ended.
+pt    any  Não vi como ela terminou.
+es    any  No vi cómo terminó.
 
 [debrief.next] 1
 ? spot_1.where spot_1.times spot_1.verdict=proven
@@ -892,10 +896,10 @@ pt-BR any  Pra próxima vez: cuidado {spot_1.where}. | Pra próxima vez: cuidado
 pt-PT any  Para a próxima vez: cuidado {spot_1.where}. | Para a próxima vez: cuidado {spot_1.where}. Lá já correu mal {spot_1.times} vezes, e isso não é acaso.
 es    any  Para la próxima vez: cuidado {spot_1.where}. | Para la próxima vez: cuidado {spot_1.where}. Allí ya salió mal {spot_1.times} veces, y no es casualidad.
 ? corner_1.where corner_1.lost_s
-en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there.
-pt-BR any  Pra próxima vez: tem tempo {corner_1.where}. | Pra próxima vez: tem tempo {corner_1.where}. Numa volta normal você perde {corner_1.lost_s} lá.
-pt-PT any  Para a próxima vez: há tempo {corner_1.where}. | Para a próxima vez: há tempo {corner_1.where}. Numa volta normal perdes {corner_1.lost_s} lá.
-es    any  Para la próxima vez: hay tiempo {corner_1.where}. | Para la próxima vez: hay tiempo {corner_1.where}. En una vuelta normal pierdes {corner_1.lost_s} allí.
+en    any  For next time: there is time {corner_1.where}. | For next time: there is time {corner_1.where}. On a usual lap you lose {corner_1.lost_s} there to your own best.
+pt-BR any  Pra próxima vez: tem tempo {corner_1.where}. | Pra próxima vez: tem tempo {corner_1.where}. Numa volta normal [falta/faltam] {corner_1.lost_s} lá pro seu melhor.
+pt-PT any  Para a próxima vez: há tempo {corner_1.where}. | Para a próxima vez: há tempo {corner_1.where}. Numa volta normal [falta/faltam] {corner_1.lost_s} lá para o teu melhor.
+es    any  Para la próxima vez: hay tiempo {corner_1.where}. | Para la próxima vez: hay tiempo {corner_1.where}. Normalmente pierdes {corner_1.lost_s} frente a tu mejor paso.
 
 [debrief.old] 1 race.track
 en    any  Your last race was at {race.track}.
@@ -941,15 +945,15 @@ es    any  Tus vueltas fueron constantes: en general dentro de {pace.spread_s} u
 
 [sum.time-corners] 4
 ? corner_1.where corner_1.lost_s corner_2.where corner_2.lost_s
-en    any  On a usual lap you lose most {corner_1.where}: {corner_1.lost_s}. After that {corner_2.where}: {corner_2.lost_s}.
-pt-BR any  Numa volta normal você perde mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
-pt-PT any  Numa volta normal perdes mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
-es    any  En una vuelta normal pierdes más {corner_1.where}: {corner_1.lost_s}. Después {corner_2.where}: {corner_2.lost_s}.
+en    any  Against your own best, a usual lap loses most {corner_1.where}: {corner_1.lost_s}. After that {corner_2.where}: {corner_2.lost_s}.
+pt-BR any  Em relação ao seu melhor, uma volta normal perde mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
+pt-PT any  Em relação ao teu melhor, uma volta normal perde mais {corner_1.where}: {corner_1.lost_s}. Depois {corner_2.where}: {corner_2.lost_s}.
+es    any  Frente a tus mejores pasos por curva, una vuelta normal pierde más {corner_1.where}: {corner_1.lost_s}. Después {corner_2.where}: {corner_2.lost_s}.
 ? corner_1.where corner_1.lost_s
-en    any  On a usual lap you lose most {corner_1.where}: {corner_1.lost_s}.
-pt-BR any  Numa volta normal você perde mais {corner_1.where}: {corner_1.lost_s}.
-pt-PT any  Numa volta normal perdes mais {corner_1.where}: {corner_1.lost_s}.
-es    any  En una vuelta normal pierdes más {corner_1.where}: {corner_1.lost_s}.
+en    any  Against your own best, a usual lap loses most {corner_1.where}: {corner_1.lost_s}.
+pt-BR any  Em relação ao seu melhor, uma volta normal perde mais {corner_1.where}: {corner_1.lost_s}.
+pt-PT any  Em relação ao teu melhor, uma volta normal perde mais {corner_1.where}: {corner_1.lost_s}.
+es    any  Frente a tus mejores pasos por curva, una vuelta normal pierde más {corner_1.where}: {corner_1.lost_s}.
 ? corners.none_stands_out=yes
 en    any  No single corner costs you much. What is missing is spread over the whole lap.
 pt    any  Nenhuma curva custa muito sozinha. O que falta está espalhado pela volta toda.

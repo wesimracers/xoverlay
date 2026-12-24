@@ -5,6 +5,7 @@ using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
+using Wsr.Engineer.Tests.Words;
 
 namespace Wsr.Engineer.Tests.GarageTests;
 
@@ -296,6 +297,68 @@ public sealed class GarageEveningTests
     private static readonly int Evenings = Number("WSR_EVENINGS", 12), First = Number("WSR_EVENING", 0);
 
     private static int Number(string variable, int usual) => int.TryParse(Environment.GetEnvironmentVariable(variable), out var number) ? number : usual;
+
+    /// <summary>He says anything at any moment and hits any button, also twice, also at 250 km/h, in every game and session.</summary>
+    [Fact]
+    public void Whatever_he_says_and_presses_at_the_worst_moment_he_can_begin_a_test_afterwards()
+    {
+        var faults = new List<string>();
+        void Read(string line)
+        {
+            if (line.Contains(" error ", StringComparison.Ordinal)) faults.Add(line);
+        }
+        var (aboutCars, aboutRaces) = (Picture.Lines("said.txt").ToList(), Picture.Lines("heard.txt").ToList());
+        CommandKind[] buttons = [CommandKind.Confirm, CommandKind.Dismiss, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore];
+        Log.Written += Read;
+        try
+        {
+            for (var seed = First; seed < First + Evenings; seed++)
+            {
+                var random = new Random(seed);
+                T One<T>(params T[] all) => all[random.Next(all.Length)];
+                var (language, kind, sim) = (One("en", "pt-BR", "pt-PT", "es-ES", "es-419"), One(SessionKind.Testing, SessionKind.Practice, SessionKind.Race), One(Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2));
+                var stage = new GarageStage(sim == Sim.RFactor2 ? [] : GarageSetups.Gt3(), sim, kind, settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary()) { Truth = sim == Sim.RFactor2 ? static _ => default : WantsLessWing };
+                var story = new List<string> { $"evening {seed}: {language} {kind} {sim}" };
+                for (var step = 0; step < 120; step++)
+                {
+                    var (what, from) = (random.Next(10), stage.Line.Heard.Count);
+                    if (what < 4)
+                    {
+                        var words = One([.. (random.Next(4) > 0 ? aboutCars : aboutRaces).Where(line => line[0][..2] == language[..2])])[1];
+                        story.Add($"\"{words}\" {(stage.Tell(words) ? "" : "(not taken)")}");
+                    }
+                    else if (what < 7 && One(buttons) is var button)
+                    {
+                        for (var times = One(1, 1, 2, 3); times > 0; times--) stage.Press(button);
+                        story.Add($"presses {button}");
+                    }
+                    else if (what == 7 && sim != Sim.RFactor2) stage.Change((Wing, $"{random.Next(3, 9)} degrees"), ("TiresAero/AeroBalanceCalc/RearWingAngle", $"{random.Next(3, 9)} degrees"));
+                    else if (stage.Drives) stage.ComeIn();
+                    else stage.GoOut();
+                    var hadTold = stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
+                    stage.Live(One(0.3, 2, 10, 60, 200));
+                    story.AddRange(stage.Line.Heard.Skip(from).Select(heard => $"    {heard.Call.Name}: {heard.Text}"));
+                    if (!hadTold && stage.Lab.ForAi().Test is { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere })
+                        Assert.DoesNotContain(stage.Line.Heard.Skip(from).SelectMany(heard => heard.Call.Line!.Facts), fact => fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap);
+                }
+                Assert.True(faults.Count == 0, $"{string.Join('\n', faults)}\n{string.Join('\n', story)}");
+                Assert.False(stage.Said.SkipWhile(call => call != "setup.later").Contains("setup.open"), string.Join('\n', story));
+                if (kind == SessionKind.Race || sim == Sim.RFactor2) continue;
+                // And now he comes to his senses.
+                if (stage.Drives) stage.ComeIn();
+                stage.Lab.Stop();
+                stage.IsOwn();
+                stage.Live(200);
+                stage.Tell(language switch { "en" => "Let's test the setup, I have 45 minutes and it pushes on exit.", "pt-BR" => "Vamos testar o acerto, tenho 45 minutos e sai de frente na saída.", "pt-PT" => "Vamos testar a afinação, tenho 45 minutos e foge de frente à saída.", _ => "Quiero probar el reglaje, tengo 45 minutos y subvira a la salida." });
+                stage.Live(25);
+                Assert.True(stage.Said.Last() == "setup.offer", $"{string.Join('\n', story)}\nat the end: {string.Join(", ", stage.Said.TakeLast(5))}");
+            }
+        }
+        finally
+        {
+            Log.Written -= Read;
+        }
+    }
 
     [Fact]
     public void Whatever_a_driver_does_the_evening_goes_on_and_nothing_is_said_twice_in_a_row()

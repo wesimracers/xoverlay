@@ -3,6 +3,7 @@ using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
@@ -695,6 +696,18 @@ public sealed class MemoryHistoryTests : IDisposable
     [InlineData(PlaceKind.Share, 0, "", null)]
     public void A_corner_has_a_number_only_when_it_is_the_official_one(PlaceKind kind, int turn, string name, string? words) =>
         Assert.Equal(words, SessionNumbers.WordsFor(new Place(kind, turn, name, 0.4f)));
+
+    /// <summary>Twice on one evening is perhaps only a bad evening, however unlikely it looks. The file says the same as the rest of the app.</summary>
+    [Theory]
+    [InlineData(2, 1, false)]
+    [InlineData(3, 2, true)]
+    public void Trouble_at_a_place_is_called_proven_only_after_three_times_on_two_evenings(int times, int evenings, bool proven)
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(100);
+        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None, 1), 0.3f, null)] };
+        Assert.Contains($"\"chanceThatItIsLuck\":0.01,\"proven\":{(proven ? "true" : "false")}", Encoding.UTF8.GetString(numbers.ToJson([])), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Ten_laps_are_too_few_for_a_summary_and_a_switch_turns_them_off()
