@@ -26,7 +26,7 @@ public static class RacePicture
         Race data come as JSON in blocks. "me" is the driver you talk to. "ahead" and "behind" are the next cars for position in his class, "leader" leads his class.
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
         Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
-        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net_place" and the gaps in "goal" count all stops that everybody still has to make.
+        "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net" places and gaps count all stops that everybody still has to make.
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
         A block or name that is missing is not known. Never guess it.
         """;

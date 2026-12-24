@@ -206,8 +206,8 @@ internal sealed partial class Blocks
             GoalReason.CarBehindIsAThreat => "car_behind", GoalReason.CarAheadIsInReach => "car_ahead", GoalReason.NobodyNear => "nobody_near", GoalReason.SavingSkipsAStop => "skips_stop",
             GoalReason.SavingReachesTheFlag => "reaches_flag", GoalReason.PointsNearlyGone => "points", _ => null,
         });
-        Put("ahead", MathF.Abs(goal.Ahead), FactKind.Seconds, 0, Trust.Estimated);
-        Put("behind", MathF.Abs(goal.Behind), FactKind.Seconds, 0, Trust.Estimated);
+        Put("net_gap_ahead", MathF.Abs(goal.Ahead), FactKind.Seconds, 0, Trust.Estimated);
+        Put("net_gap_behind", MathF.Abs(goal.Behind), FactKind.Seconds, 0, Trust.Estimated);
         if (goal.Kind == GoalKind.Save) Put(race.Energy.Limiting ? "save_per_lap" : "save", goal.Amount, race.Energy.Limiting ? FactKind.Percent : FactKind.LitresPerLap, 2, Trust.Estimated);
     }
 

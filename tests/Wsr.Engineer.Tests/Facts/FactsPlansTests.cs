@@ -176,6 +176,25 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Null(Say("goal.save"));
     }
 
+    /// <summary>25 seconds with all stops counted are not 25 seconds on the road.</summary>
+    [Fact]
+    public void A_net_gap_is_told_as_one()
+    {
+        Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 25, 14, float.NaN, Lap));
+        var sheet = Play.Whole();
+        Assert.NotInRange(sheet.Value("ahead.gap_s"), 24, 26);
+        foreach (var (language, right, wrong) in new[]
+        {
+            (Language.English, "With all stops counted it's {0} to the car ahead.", "The car ahead is {0} up the road."), (Language.Brazil, "Contando as paradas, são {0} para o da frente.", "O da frente está a {0}."),
+            (Language.Spain, "Contando las paradas, son {0} con el de delante.", "El de delante está a {0}."),
+        })
+            foreach (var number in new[] { "{goal.net_gap_ahead_s}", Speaker.For(language).Say(sheet.Find("goal.net_gap_ahead_s")!.Value) })
+            {
+                Assert.Equal("", new SentenceCheck(language, sheet).Check(string.Format(right, number)).Complaint);
+                Assert.NotEqual("", new SentenceCheck(language, sheet).Check(string.Format(wrong, number)).Complaint);
+            }
+    }
+
     /// <summary>What goes in is said once: by the strategist when he has a plan, else by how much is missing.</summary>
     [Fact]
     public void With_a_plan_nobody_hears_two_amounts_of_fuel()
