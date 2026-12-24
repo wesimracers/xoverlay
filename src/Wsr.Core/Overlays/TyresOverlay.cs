@@ -74,12 +74,12 @@ public sealed class TyresOverlay : Overlay
         // They were new once, and nobody has measured them since.
         if (tread is { Trust: Trust.Old, Value: >= 1 }) tread = Reading.Unknown;
         var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < Worn ? theme.Caution : theme.Text;
-        TableParts.Value(list, style, line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, tread.IsKnown ? TableParts.Join(buffer, Format.Number(number, tread.Value * 100), "%") : Format.Missing,
+        TableParts.Value(list, style, line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, tread.IsKnown ? Format.Line(buffer, $"{Format.Number(number, tread.Value * 100)}%") : Format.Missing,
             tread.Trust, color, style.Label, isLeft ? TextAlign.Left : TextAlign.Right);
         var pressure = player.TyrePressure[(int)wheel];
         if (style.Switch("pressure") && !float.IsNaN(pressure))
         {
-            var text = style.Units.Metric ? TableParts.Join(buffer, Format.Number(number, pressure), " kPa") : TableParts.Join(buffer, Format.Number(number, pressure * 0.14503774f, 1), " psi");
+            var text = style.Units.Metric ? Format.Line(buffer, $"{Format.Number(number, pressure)} kPa") : Format.Line(buffer, $"{Format.Number(number, pressure * 0.14503774f, 1)} psi");
             list.Text(line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, text, style.Label, theme.Label, isLeft ? TextAlign.Right : TextAlign.Left);
         }
         var bar = new Box(x, line.Bottom, TyreWidth(style), BarHeight(style));
@@ -128,7 +128,7 @@ public sealed class TyresOverlay : Overlay
     private static void Foot(OverlayStyle style, DisplayList list, RaceState race, int since)
     {
         var theme = style.Theme;
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[24];
         var line = new Box(2 * style.Unit, list.Height - style.HeaderHeight - style.Unit, list.Width - (4 * style.Unit), style.HeaderHeight);
         var laps = race.Tyres.Laps;
         var mark = race.Me < 0 ? TyreMark.Unknown : race.Tyres.Mark(race.Me);
@@ -137,17 +137,17 @@ public sealed class TyresOverlay : Overlay
         var end = line.X + (name.Length == 0 ? 0 : (int)MathF.Ceiling(style.Label.Measure(name)) + style.Unit);
         if (laps >= 0)
         {
-            var driven = TableParts.Join(buffer, Format.Whole(number, laps), laps == 1 ? " LAP" : " LAPS");
+            var driven = Format.Line(buffer, $"{laps}{(laps == 1 ? " LAP" : " LAPS")}");
             list.Text(Box.FromEdges(end, line.Y, line.Right, line.Bottom), driven, style.Label, theme.Label);
             end += (int)MathF.Ceiling(style.Label.Measure(driven)) + (2 * style.Unit);
         }
         if (race.Info.Sim != Sim.IRacing)
         {
-            if (race.Tyres.LapsLeft.IsKnown) Note(TableParts.Join(buffer, Format.With(stackalloc char[14], '~', Format.Whole(number, (int)race.Tyres.LapsLeft.Value)), " LEFT"), theme.Text);
+            if (race.Tyres.LapsLeft.IsKnown) Note(Format.Line(buffer, $"~{(int)race.Tyres.LapsLeft.Value} LEFT"), theme.Text);
         }
         else if (since < 0) Note("MEASURED IN THE PITS", theme.Off);
         else if (since == 0) Note("THIS LAP", theme.Label);
-        else Note(TableParts.Join(buffer, Format.Whole(number, since), since == 1 ? " LAP AGO" : " LAPS AGO"), since > Old ? theme.Off : theme.Text);
+        else Note(Format.Line(buffer, $"{since}{(since == 1 ? " LAP AGO" : " LAPS AGO")}"), since > Old ? theme.Off : theme.Text);
 
         // At the right, as long as a long stint on the left leaves room for it.
         void Note(ReadOnlySpan<char> text, Rgba color)

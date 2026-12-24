@@ -92,12 +92,12 @@ public sealed class FuelOverlay : Overlay
     /// <summary>"TO GO +1": planned for one lap more than is likely, because the extra lap costs a second and running dry the race.</summary>
     private static void Headers(OverlayStyle style, DisplayList list, RaceFinish finish, ResourcePlan limiting)
     {
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[24];
         var more = finish.LapsTotal > 0 && !float.IsNaN(limiting.Margin) ? finish.LapsTotalSafe - finish.LapsTotal : 0;
         foreach (var column in style.Columns)
             TableParts.Header(list, style, column, 0, column.Spec.Id switch
             {
-                "to-go" when more > 0 => TableParts.Join(buffer, "TO GO +", Format.Whole(number, more)),
+                "to-go" when more > 0 => Format.Line(buffer, $"TO GO +{more}"),
                 "add" when limiting.ToAddIsFullTank => "FILL UP",
                 _ => column.Header,
             });
@@ -171,8 +171,8 @@ public sealed class FuelOverlay : Overlay
     {
         var line = new Line(style, list);
         Say(ref line, style, race, plan);
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
-        if (race.Strategy.FreeTyres > 0) line.End(Shapes.Tyre, TableParts.Join(buffer, Format.Whole(number, race.Strategy.FreeTyres), " FREE"));
+        Span<char> buffer = stackalloc char[16];
+        if (race.Strategy.FreeTyres > 0) line.End(Shapes.Tyre, Format.Line(buffer, $"{race.Strategy.FreeTyres} FREE"));
     }
 
     /// <summary>
@@ -182,13 +182,13 @@ public sealed class FuelOverlay : Overlay
     private void Say(ref Line line, OverlayStyle style, RaceState race, ResourcePlan plan)
     {
         var theme = style.Theme;
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[16], other = stackalloc char[16];
+        Span<char> buffer = stackalloc char[24], number = stackalloc char[16];
         if (race.Strategy.Saving is { } bill)
         {
             line.Word("SAVING");
-            line.Number(TableParts.Join(buffer, Format.Signed(number, bill.SoFar, 0), " s"), bill.Trust, bill.SoFar > bill.ExtraStop ? theme.Loss : theme.Key);
+            line.Number(Format.Line(buffer, $"{Format.Signed(number, bill.SoFar, 0)} s"), bill.Trust, bill.SoFar > bill.ExtraStop ? theme.Loss : theme.Key);
             line.Word("STOP");
-            line.Number(TableParts.Join(buffer, Format.Number(number, bill.ExtraStop), " s"), bill.Trust, theme.Key);
+            line.Number(Format.Line(buffer, $"{Format.Number(number, bill.ExtraStop)} s"), bill.Trust, theme.Key);
             return;
         }
         var trust = plan.LapsKnown == 0 ? Trust.Estimated : Trust.Measured;
@@ -197,8 +197,7 @@ public sealed class FuelOverlay : Overlay
         // The last call does not wait, and nothing is said about a car that is gone.
         _sentence.Take((byte)right, race.Now, right is Sentence.StopThisLap or Sentence.Nothing || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
         var unit = plan.Kind == ResourceKind.Energy ? " %" : style.Units.Metric ? " L" : " gal";
-        var missing = TableParts.Join(other, Format.Number(number, Math.Max(0, InUnits(style, plan, -plan.Margin * plan.PerLap)), 1), unit);
-        missing = TableParts.Join(buffer, trust == Trust.Estimated ? "SHORT ~" : "SHORT ", missing);
+        var missing = Format.Line(buffer, $"SHORT {(trust == Trust.Estimated ? "~" : "")}{Format.Number(number, Math.Max(0, InUnits(style, plan, -plan.Margin * plan.PerLap)), 1)}{unit}");
         switch ((Sentence)_sentence.Value)
         {
             case Sentence.FullTank:
@@ -223,7 +222,7 @@ public sealed class FuelOverlay : Overlay
             case Sentence.StopThisLap: line.Tag("STOP THIS LAP", theme.Critical, Rgba.White); break;
             case Sentence.StopBy:
                 line.Word("STOP BY");
-                line.Number(Format.With(buffer, 'L', Format.Whole(number, stopBy)), trust, theme.Key);
+                line.Number(Format.Line(buffer, $"L{stopBy}"), trust, theme.Key);
                 break;
             default: return;
         }
@@ -231,7 +230,7 @@ public sealed class FuelOverlay : Overlay
         if (race.Tyres.LapsLeft is not { IsKnown: true, Value: var worn } || !(worn < plan.LapsLeft)) return;
         line.Word("TYRES");
         line.First();
-        line.Number(Format.With(buffer, 'L', Format.Whole(number, (int)(race.Frame.Cars[race.Me].RaceDistance + worn))), race.Tyres.LapsLeft.Trust, theme.Key);
+        line.Number(Format.Line(buffer, $"L{(int)(race.Frame.Cars[race.Me].RaceDistance + worn)}"), race.Tyres.LapsLeft.Trust, theme.Key);
     }
 
     private static Sentence Choose(RaceState race, ResourcePlan plan, int stopBy)

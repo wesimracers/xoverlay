@@ -62,9 +62,9 @@ public sealed class SectorsOverlay : Overlay
     /// <summary>With more than three sectors the longest ones are shown: the headings say which.</summary>
     private static void Headers(DisplayList list, OverlayStyle style, ReadOnlySpan<int> shown)
     {
-        Span<char> buffer = stackalloc char[8], number = stackalloc char[4];
+        Span<char> buffer = stackalloc char[8];
         foreach (var column in style.Columns)
-            if (SlotOf(column.Spec.Id) is >= 0 and var slot && slot < shown.Length) TableParts.Header(list, style, column, 0, Format.With(buffer, 'S', Format.Whole(number, shown[slot] + 1)));
+            if (SlotOf(column.Spec.Id) is >= 0 and var slot && slot < shown.Length) TableParts.Header(list, style, column, 0, Format.Line(buffer, $"S{shown[slot] + 1}"));
             else TableParts.Header(list, style, column, 0, column.Header);
     }
 
@@ -198,7 +198,7 @@ public sealed class SectorsOverlay : Overlay
         }
         // What he is compared with stands in the room before the first number, when there is enough of it.
         var room = new Box(style.BarWidth + style.Unit, y, left - style.BarWidth - (2 * style.Unit), style.RowHeight);
-        var with = to == me ? "TO MY BEST" : race.Info.Driver(to) is { CarNumber.Length: < 8 } driver ? TableParts.Join(buffer, "TO #", driver.CarNumber) : "";
+        var with = to == me ? "TO MY BEST" : race.Info.Driver(to) is { CarNumber.Length: < 8 } driver ? Format.Line(buffer, $"TO #{driver.CarNumber}") : "";
         if (style.Label.Measure(with) <= room.Width) list.Text(room, with, style.Label, theme.LabelOnMine, TextAlign.Right);
     }
 }

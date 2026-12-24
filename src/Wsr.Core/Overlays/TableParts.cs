@@ -96,16 +96,16 @@ public static class TableParts
             CarStatus.OutLap => ("NEW", theme.Line, theme.Key),
             _ => ("", default, default),
         };
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[10];
+        Span<char> buffer = stackalloc char[16];
         if (word.Length == 0)
         {
-            if (lastStopLap >= 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lastStopLap)), style.Label, quiet, TextAlign.Center);
+            if (lastStopLap >= 0) list.Text(cell, Format.Line(buffer, $"L{lastStopLap}"), style.Label, quiet, TextAlign.Center);
             return;
         }
         scoped ReadOnlySpan<char> text = word;
         if (status is CarStatus.InPitBox or CarStatus.InPitLane && laneSeconds >= 1)
         {
-            var seconds = Join(buffer, "PIT ", Format.Whole(number, (int)laneSeconds));
+            var seconds = Format.Line(buffer, $"PIT {(int)laneSeconds}");
             // Who stays for hours, as in practice, is just in the pits.
             if (style.Label.Measure(seconds) <= cell.Width - style.Unit) text = seconds;
         }
@@ -135,14 +135,6 @@ public static class TableParts
         if (about > 0 && align == TextAlign.Center) cell = cell with { X = cell.X + about, Width = cell.Width - about };
         list.Text(align == TextAlign.Left ? cell with { X = left, Width = cell.Width - about } : cell, text, font, style.Theme.ForTrust(trust, color), align);
         return new Box(left, cell.Y, width, cell.Height);
-    }
-
-    /// <summary>Puts two texts together, a number and its unit: "24" and "L".</summary>
-    public static ReadOnlySpan<char> Join(Span<char> buffer, scoped ReadOnlySpan<char> first, scoped ReadOnlySpan<char> second)
-    {
-        first.CopyTo(buffer);
-        second.CopyTo(buffer[first.Length..]);
-        return buffer[..(first.Length + second.Length)];
     }
 
     /// <summary>A bright number and right behind it its quiet rest: 18/42, P11/24. Returns where it ends.</summary>

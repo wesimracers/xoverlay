@@ -128,7 +128,7 @@ public sealed class RelativeOverlay : Overlay
         var (laps, seconds) = (row.LapsApart, row.Interval);
         if (race.SameClass(row.Car, race.Me) && race.Standings is { Mine: { } table } standings && standings.TryRow(row.Car, out var theirs) && standings.TryRow(race.Me, out var mine))
             (laps, seconds) = (mine.LapsDown - theirs.LapsDown, Behind(table, mine) - Behind(table, theirs));
-        var text = laps == 0 ? Format.Signed(buffer, seconds) : TableParts.Join(buffer, Format.Signed(number, laps, 0), "L");
+        var text = laps == 0 ? Format.Signed(buffer, seconds) : Format.Line(buffer, $"{Format.Signed(number, laps, 0)}L");
         list.Text(cell, text, style.Value, laps == 0 && float.IsNaN(seconds) ? style.Theme.Off : style.Theme.Text, TextAlign.Right);
     }
 

@@ -67,15 +67,15 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     /// </summary>
     private static void Laps(DisplayList list, OverlayStyle style, Box cell, RaceState race)
     {
-        Span<char> first = stackalloc char[12], second = stackalloc char[12], range = stackalloc char[24], rest = stackalloc char[26];
+        Span<char> first = stackalloc char[12], rest = stackalloc char[26];
         var (lap, total, other) = (race.Me < 0 ? -1 : race.Frame.Cars[race.Me].Lap, race.Finish.LapsTotal, race.Finish.LapsTotalOther);
         // After the flag the game counts on, or forgets the car as soon as the driver gets out.
         if (total > 0 && (lap > total || race.Finish.Finished)) lap = total;
         scoped ReadOnlySpan<char> end = "";
         if (race.Session.IsRace)
         {
-            var isOpen = total > 0 && other > 0 && other != total;
-            end = Format.With(rest, '/', total <= 0 ? Format.Missing : isOpen ? TableParts.Join(range, Format.Whole(first, Math.Min(total, other)), Format.With(rest, '-', Format.Whole(second, Math.Max(total, other)))) : Format.Whole(first, total));
+            var isOpen = other > 0 && other != total;
+            end = total <= 0 ? "/--" : isOpen ? Format.Line(rest, $"/{Math.Min(total, other)}-{Math.Max(total, other)}") : Format.Line(rest, $"/{total}");
         }
         TableParts.Pair(list, style, cell, lap >= 0 ? Format.Whole(first, lap) : Format.Missing, end, lap >= 0 ? style.Theme.Key : style.Theme.Off);
     }
@@ -125,14 +125,12 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
             list.Text(cell, text, style.ValueBold, theme.Key);
             return;
         }
-        var end = Format.With(rest, '/', Write(number, limit));
+        var end = Format.Line(rest, $"/{Write(number, limit)}");
         int right;
         if (limit - points <= (isLimits ? 1 : OneContact))
         {
             var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
-            text.CopyTo(number);
-            end.CopyTo(number[text.Length..]);
-            TableParts.Plate(list, style, plate, number[..(text.Length + end.Length)], theme.Critical, Rgba.White);
+            TableParts.Plate(list, style, plate, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);
             right = plate.Right;
         }
         else
@@ -146,7 +144,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         }
         _likely = book.PenaltyChance >= (_likely ? NoLongerLikely : LikelyPenalty);
         if (!_likely || !book.GoneAtLap.IsKnown) return;
-        var gone = Format.With(rest, '~', Format.With(number, 'L', Format.Whole(first, (int)book.GoneAtLap.Value)));
+        var gone = Format.Line(rest, $"~L{(int)book.GoneAtLap.Value}");
         // What he has got is certain, the lap is a guess: when there is no room for both the guess stays away.
         if (style.Label.Measure(gone) <= cell.Right - right - style.Unit) list.Text(cell, gone, style.Label, theme.Text, TextAlign.Right);
     }

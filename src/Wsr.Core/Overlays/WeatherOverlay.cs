@@ -87,7 +87,7 @@ public sealed class WeatherOverlay : Overlay
             list.Text(cell, Format.Missing, style.Value, style.Theme.Off);
             return;
         }
-        var text = TableParts.Join(buffer, Format.Number(number, style.Units.Temperature(celsius)), "°");
+        var text = Format.Line(buffer, $"{Format.Number(number, style.Units.Temperature(celsius))}°");
         list.Text(cell, text, style.ValueBold, style.Theme.Key);
         if (!(MathF.Abs(change) > Changing)) return;
         var size = style.Label.CapHeight + 2;
@@ -107,7 +107,7 @@ public sealed class WeatherOverlay : Overlay
 
     private static void Rain(DisplayList list, OverlayStyle style, Box cell, float rain)
     {
-        Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[14];
         if (float.IsNaN(rain))
         {
             list.Text(cell, Format.Missing, style.Value, style.Theme.Off);
@@ -115,7 +115,7 @@ public sealed class WeatherOverlay : Overlay
         }
         // A drizzle of less than half a percent is not "no rain".
         var percent = rain > 0 ? Math.Max(1, (int)MathF.Round(rain * 100)) : 0;
-        list.Text(cell, TableParts.Join(buffer, Format.Whole(number, percent), "%"), percent > 0 ? style.ValueBold : style.Value, percent > 0 ? style.Theme.Wet : style.Theme.Label);
+        list.Text(cell, Format.Line(buffer, $"{percent}%"), percent > 0 ? style.ValueBold : style.Value, percent > 0 ? style.Theme.Wet : style.Theme.Label);
     }
 
     /// <summary>"~12 min", as long as the sky has not proved the forecast wrong.</summary>
@@ -134,9 +134,9 @@ public sealed class WeatherOverlay : Overlay
         var word = mine == TyreKind.Wet ? "DRY " : "WET ";
         list.Text(cell, word, style.ValueBold, theme.Key);
         var width = (int)MathF.Ceiling(style.ValueBold.Measure(word));
-        TableParts.Value(list, style, cell with { X = cell.X + width, Width = cell.Width - width }, TableParts.Join(text, Format.Signed(number, -crossover.Gain), " s"), crossover.Trust, theme.ForDelta(-crossover.Gain, 0.05f),
+        TableParts.Value(list, style, cell with { X = cell.X + width, Width = cell.Width - width }, Format.Line(text, $"{Format.Signed(number, -crossover.Gain)} s"), crossover.Trust, theme.ForDelta(-crossover.Gain, 0.05f),
             style.ValueBold, TextAlign.Left);
-        return crossover.Cars <= 0 ? "NOBODY YET" : TableParts.Join(heading, Format.Whole(number, crossover.Cars), crossover.Cars == 1 ? " CAR" : " CARS");
+        return crossover.Cars <= 0 ? "NOBODY YET" : Format.Line(heading, $"{crossover.Cars}{(crossover.Cars == 1 ? " CAR" : " CARS")}");
     }
 
     /// <summary>iRacing's and our words for the rubber, short enough for a glance. A word we do not know is shown as far as it fits.</summary>

@@ -36,7 +36,7 @@ public sealed class TablesTests
         }
     }
 
-    private static OverlaySettings AllColumns(Overlay overlay) => new()
+    internal static OverlaySettings AllColumns(Overlay overlay) => new()
     {
         Columns = [.. overlay.Spec.Columns.Select(column => new ColumnSettings { Id = column.Id })], Options = overlay.Spec.Options.OfType<SwitchOption>().ToDictionary(option => option.Id, _ => "on"),
     };
@@ -126,39 +126,6 @@ public sealed class TablesTests
                     foreach (var text in picture.Texts) Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id} with only \"{kept}\": \"{text.Text}\" is cut off.");
                     NothingCovers(picture);
                 }
-    }
-
-    [Theory]
-    [InlineData(Sim.IRacing)]
-    [InlineData(Sim.LeMansUltimate)]
-    [InlineData(Sim.RFactor2)]
-    public void Drawing_a_table_takes_no_memory(Sim sim)
-    {
-        foreach (var overlay in TablesStage.Tables)
-        {
-            var picture = TablesStage.Draw(overlay, TablesStage.Shared(sim), AllColumns(overlay));
-            var region = new DirtyRegion();
-            var (one, other) = (new DisplayList(), new DisplayList());
-            for (var i = 0; i < 3; i++) Compose(one);
-            Compose(other);
-            // .NET itself takes some memory now and then, while it compiles again what runs often. What a picture takes, it takes every time.
-            var least = long.MaxValue;
-            for (var round = 0; round < 10; round++)
-            {
-                var before = GC.GetAllocatedBytesForCurrentThread();
-                Compose(one);
-                region.Compare(other, one);
-                least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-            }
-            Assert.True(least == 0, $"{overlay.Spec.Id} takes {least} bytes for one picture.");
-            Assert.True(region.IsEmpty, $"{overlay.Spec.Id} paints although nothing has changed.");
-
-            void Compose(DisplayList list)
-            {
-                list.Begin(picture.Width, picture.Height, picture.Style.Background);
-                overlay.Compose(TablesStage.Shared(sim), picture.Style, list);
-            }
-        }
     }
 
     /// <summary>What is painted again costs the game its smoothness: in half a second on track only the numbers that have really moved.</summary>

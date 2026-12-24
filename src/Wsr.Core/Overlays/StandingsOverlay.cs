@@ -185,7 +185,7 @@ public sealed class StandingsOverlay : Overlay
     {
         var (race, theme) = (context.Race, style.Theme);
         if (table.Count == 0 || race.Info.Driver(table.Rows[0].Car) is not { } leader) return;
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[24];
         var plate = ClassPlates.For(leader, style.Plates, TableParts.ClassRank(race, table.ClassId));
         list.Fill(new Box(0, y, list.Width, style.RowHeight), theme.PanelAlt);
         TableParts.ClassBar(list, style, y, style.RowHeight, plate);
@@ -197,8 +197,8 @@ public sealed class StandingsOverlay : Overlay
         var place = 0;
         foreach (ref readonly var row in table.Rows)
             if (row.Car == race.Me) place = row.ClassPosition;
-        if (place > 0) Write(Format.With(buffer, 'P', Format.Whole(number, place)), style.ValueBold, theme.Key);
-        Write(Format.With(buffer, place > 0 ? '/' : ' ', Format.Whole(number, table.Count)), style.Value, theme.Label);
+        if (place > 0) Write(Format.Line(buffer, $"P{place}"), style.ValueBold, theme.Key);
+        Write(Format.Line(buffer, $"{(place > 0 ? "/" : " ")}{table.Count}"), style.Value, theme.Label);
         if (place == 0) Write(" CARS", style.Label, theme.Label);
         x += 3 * style.Unit;
         if (table.StrengthOfField > 0)
@@ -209,7 +209,7 @@ public sealed class StandingsOverlay : Overlay
         var net = race.Strategy.NetPosition;
         if (place == 0 || net <= 0 || net == place || context.HidesPlans) return;
         // The place he really has when everybody's stops are counted, at the right edge.
-        var text = Format.With(buffer, 'P', Format.Whole(number, net));
+        var text = Format.Line(buffer, $"P{net}");
         var left = list.Width - (3 * style.Unit) - (int)MathF.Ceiling(style.Label.Measure("NET") + style.ValueBold.Measure(text));
         if (left < x) return;
         x = left;
@@ -323,18 +323,18 @@ public sealed class StandingsOverlay : Overlay
     /// <summary>The leader is behind nobody: on which lap he is, or his best lap where that decides.</summary>
     private static void LeadersLap(DisplayList list, OverlayStyle style, Box cell, RaceState race, int car, Rgba color)
     {
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[16];
         // Who has finished has done that many laps, whatever the game goes on counting.
         var lap = race.Laps[car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[car].Lap : 0;
         if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, car), 2), style.Value, color, TextAlign.Right);
-        else if (lap > 0) list.Text(cell, Format.With(buffer, 'L', Format.Whole(number, lap)), style.Value, color, TextAlign.Right);
+        else if (lap > 0) list.Text(cell, Format.Line(buffer, $"L{lap}"), style.Value, color, TextAlign.Right);
     }
 
     /// <summary>Whole laps, else tenths in a race, hundredths where the best lap decides, whole seconds from a hundred on.</summary>
     private static void Behind(DisplayList list, OverlayStyle style, Box cell, RaceState race, int laps, float seconds, Rgba color, SizedFont font)
     {
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
-        var text = laps > 0 ? TableParts.Join(buffer, Format.Whole(number, laps), "L") : Format.Number(buffer, seconds, seconds >= 99.95f ? 0 : race.Session.IsRace ? 1 : 2);
+        Span<char> buffer = stackalloc char[16];
+        var text = laps > 0 ? Format.Line(buffer, $"{laps}L") : Format.Number(buffer, seconds, seconds >= 99.95f ? 0 : race.Session.IsRace ? 1 : 2);
         list.Text(cell, text, font, laps <= 0 && float.IsNaN(seconds) ? style.Theme.Off : color, TextAlign.Right);
     }
 
@@ -357,8 +357,8 @@ public sealed class StandingsOverlay : Overlay
             list.Text(cell, "NONE", style.Label, color, TextAlign.Center);
             return;
         }
-        Span<char> buffer = stackalloc char[12], number = stackalloc char[10];
-        TableParts.Value(list, style, cell, float.IsNaN(laps) ? Format.Missing : TableParts.Join(buffer, Format.Whole(number, (int)laps), "L"), float.IsNaN(laps) ? Trust.Unknown : trust, color, align: TextAlign.Center);
+        Span<char> buffer = stackalloc char[12];
+        TableParts.Value(list, style, cell, float.IsNaN(laps) ? Format.Missing : Format.Line(buffer, $"{(int)laps}L"), float.IsNaN(laps) ? Trust.Unknown : trust, color, align: TextAlign.Center);
     }
 
     private static void PitTime(DisplayList list, OverlayStyle style, Box cell, CarPits pits)
