@@ -54,7 +54,8 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        foreach (var overlay in AllOverlays.Create())
+        // Chat and pulse do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -426,6 +427,25 @@ public sealed class IRacingReaderTests
         Assert.Equal((0.17f, 4.4f, 6450f, 12.5f), (weather.SunHeight, weather.SunFrom, player.ShiftRpm, player.RepairSeconds));
         Assert.True(player is { RepairNeeded: true, OptionalRepairNeeded: true, Trouble: CarTrouble.WaterHot });
         Assert.Equal(-1, player.FastRepairsLeft);       // 255 = no limit
+    }
+
+    [Fact]
+    public void A_tyre_that_rumbles_is_on_a_kerb_whatever_is_under_the_middle_of_the_car()
+    {
+        var evening = new IRacingEvening(game: new FakeIRacing(72, "TireLF_RumblePitch", "TireRF_RumblePitch", "TireLR_RumblePitch", "TireRR_RumblePitch"))
+        {
+            Also = game =>
+            {
+                game.Set("PlayerTrackSurfaceMaterial", 1);
+                game.Set("TireRF_RumblePitch", 87);
+            },
+        };
+        evening.Wait(10);
+        Assert.Equal([GroundKind.Road, GroundKind.Kerb, GroundKind.Road, GroundKind.Road], evening.Frame.Player.Ground);
+        // An older car without these variables: only the ground of the car is known.
+        var old = new IRacingEvening { Also = game => game.Set("PlayerTrackSurfaceMaterial", 11) };
+        old.Wait(10);
+        Assert.All(old.Frame.Player.Ground, ground => Assert.Equal(GroundKind.Kerb, ground));
     }
 
     // ---- the memory ----
