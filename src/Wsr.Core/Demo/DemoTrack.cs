@@ -41,10 +41,10 @@ public sealed class DemoTrack
         Bends = bends;
     }
 
-    /// <summary>About 5.4 km with eleven corners of every kind: hairpin, chicane, fast sweepers, a long straight. Clockwise, and the bends alone almost lead back to the start.</summary>
+    /// <summary>About 5.4 km with eleven corners of every kind: hairpin, chicane, fast sweepers, a long straight.</summary>
     public static DemoTrack Default { get; } = new("Demo Park", 5423,
-        new Bend(0.070f, 95, -48), new Bend(0.155f, 160, 210), new Bend(0.200f, 150, -190), new Bend(0.335f, 105, -88), new Bend(0.430f, 120, 62), new Bend(0.475f, 90, -30),
-        new Bend(0.560f, 130, -105), new Bend(0.640f, 60, 45), new Bend(0.665f, 60, -45), new Bend(0.760f, 170, -260), new Bend(0.885f, 110, -70));
+        new Bend(0.070f, 95, -48), new Bend(0.155f, 160, 210), new Bend(0.200f, 150, -190), new Bend(0.335f, 105, -88), new Bend(0.430f, 120, 62), new Bend(0.475f, 90, 30),
+        new Bend(0.560f, 130, -105), new Bend(0.640f, 60, 45), new Bend(0.665f, 60, -45), new Bend(0.760f, 170, -260), new Bend(0.885f, 110, 70));
 
     public string Name { get; }
     public float Length { get; }

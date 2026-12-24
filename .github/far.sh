@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Tables|FullyQualifiedName~WebPages' 2>&1 | grep -avE 'Broken pipe|^\s*$|^\s+Passed |\[xUnit.net|Stack Trace|System\.|InvokeStub|Results File' | cut -c1-600 | head -200
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" | grep -v "Passed Wsr" | head -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build

@@ -35,6 +35,30 @@ public sealed class GapTests
         }
     }
 
+    /// <summary>LMU and rFactor 2 do not say how long a normal lap takes, and nobody has driven a whole one before our eyes yet.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void Who_joins_in_the_middle_of_a_race_sees_rough_gaps_at_once(Sim sim)
+    {
+        var (race, simulator, frame) = Start(DemoScript.Busy with { Sim = sim });
+        simulator.RunUntil(1200, 0.25, frame, _ => { });
+        var errors = new List<float>();
+        simulator.RunUntil(1230, 0.1, frame, f =>
+        {
+            race.Update(f, simulator.Info);
+            if (simulator.Time < 1201) return;
+            foreach (var row in race.Relative.Ahead)
+            {
+                if (f.Cars[row.Car].OnPitRoad || row.Interval > 10) continue;
+                Assert.Equal(Trust.Estimated, row.Trust);
+                errors.Add(MathF.Abs(row.Interval - simulator.TrueGap(race.Me, row.Car)));
+            }
+        });
+        errors.Sort();
+        Assert.True(errors.Count > 100 && errors[errors.Count / 2] < 0.5f, $"{errors.Count} gaps, typical error {errors[errors.Count / 2]:F2} s");
+    }
+
     [Fact]
     public void Cars_a_lap_away_are_marked_as_such()
     {

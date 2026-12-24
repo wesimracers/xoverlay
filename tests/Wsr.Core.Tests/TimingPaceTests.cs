@@ -135,7 +135,7 @@ public sealed class TimingPaceTests
         wet.Weather.Wetness = 5;
         wet.RunTo(7);
         wet.Race.End();
-        Assert.DoesNotContain(kept.Documents.Keys, key => key.Topic == "pace");
+        Assert.Empty(kept.Documents);
         var dry = Named();
         dry.RunTo(7);
         dry.Race.End();
