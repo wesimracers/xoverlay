@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-EVENINGS=1-110 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'bad, \|BAD\|error' | cut -c1-900 | head -40
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --logger 'console;verbosity=normal' -p:RunAnalyzers=false --filter 'FullyQualifiedName~What_he_asks_about' 2>&1 | grep -vE '^\s*$|^  Passed '
