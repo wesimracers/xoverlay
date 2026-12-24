@@ -20,9 +20,10 @@ public sealed class AlertsOverlay : Overlay
 
     /// <summary>
     /// Seconds. What stays true for many laps, a penalty for example, is told when it begins and then makes room: it must not
-    /// hide a stopped car. The side blocks flash during the first second, twice.
+    /// hide a stopped car. What the game or we see for a moment only is not shown at all, and what is shown stays long enough to be
+    /// read. The side blocks flash during the first second, twice.
     /// </summary>
-    private const double Told = 8, AtLeast = 1, Flashing = 1, FlashesPerSecond = 2;
+    private const double Told = 8, Sure = 0.3, AtLeast = 2, Flashing = 1, FlashesPerSecond = 2;
     private readonly double[] _began = new double[Kinds.Length];
     private RaceState? _race;
     private int _epoch, _shown = -1;
@@ -57,7 +58,7 @@ public sealed class AlertsOverlay : Overlay
         else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
     }
 
-    /// <summary>The first one of the driver's list that is true now. One that has just come stays a second, or a flicker of the game would be one of the screen.</summary>
+    /// <summary>The first one of the driver's list that is true now.</summary>
     private int Choose(RaceState race, IReadOnlyList<string> order)
     {
         for (var kind = 0; kind < Kinds.Length; kind++)
@@ -73,7 +74,8 @@ public sealed class AlertsOverlay : Overlay
         {
             var kind = Array.FindIndex(Kinds, known => known.Id == order[i]);
             if (kind == _shown && race.Now - _since < AtLeast) return kind;
-            if (!double.IsNaN(_began[kind]) && (!Fades(order[i]) || race.Now - _began[kind] < Told)) return kind;
+            var age = race.Now - _began[kind];
+            if (age >= Sure && (!Fades(order[i]) || age < Told)) return kind;
         }
         return -1;
     }
@@ -89,7 +91,8 @@ public sealed class AlertsOverlay : Overlay
             case "red": return (flags & TrackFlags.Red) != 0;
             case "penalty": return race.Status[race.Me] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning;
             case "hazard": return race.Traffic.Hazards.Length > 0;
-            case "closing": return race.Traffic.ClosingFast;
+            // Side by side it is too late to say so.
+            case "closing": return race.Traffic is { ClosingFast: true, ClosingGap: >= 0.3f };
             case "caution": return (flags & TrackFlags.Caution) != 0;
             case "yellow": return (flags & TrackFlags.Yellow) != 0;
             case "debris": return (flags & TrackFlags.Debris) != 0;
@@ -121,7 +124,7 @@ public sealed class AlertsOverlay : Overlay
                 break;
             case "closing":
                 // Half seconds: a number that runs down cannot be read, and only its size matters.
-                var gap = MathF.Round(race.Traffic.ClosingGap * 2) / 2;
+                var gap = MathF.Max(1, MathF.Round(race.Traffic.ClosingGap * 2)) / 2;
                 Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", float.IsNaN(gap) ? "" : Format.Line(buffer, $"{Format.Number(number, gap, 1)} s"));
                 break;
             case "caution":

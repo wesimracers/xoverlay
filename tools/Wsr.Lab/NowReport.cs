@@ -14,23 +14,28 @@ namespace Wsr.Lab;
 /// </summary>
 internal static class NowReport
 {
-    public static int Run(string[] sources, string scene, double until)
+    public static int Run(string[] sources, string scene, double until, int player)
     {
         var race = new RaceState(NoKnowledge.Instance);
         var context = new OverlayContext(race);
         var (now, alerts) = (new Watched(new NowOverlay()), new Watched(new AlertsOverlay()));
-        var first = double.NaN;
-        foreach (var (frame, info) in sources is ["demo"] ? Demo(OverlaySheet.Script(scene), until) : sources.SelectMany(path => new OldRecording(path).Read()))
+        var (minutes, before) = (0.0, double.NaN);
+        foreach (var (frame, info) in sources is ["demo"] ? Demo(player < 0 ? OverlaySheet.Script(scene) : OverlaySheet.Script(scene) with { Player = player }, until) : sources.SelectMany(path => new OldRecording(path).Read()))
         {
             race.Update(frame, info);
-            if (race.Epoch == 0 || !frame.Player.Driving) continue;
-            if (double.IsNaN(first)) first = race.Now;
+            if (race.Now - before is > 0 and < 2 and var step && frame.Player.Driving) minutes += step / 60;
+            before = race.Now;
+            if (race.Epoch == 0 || !frame.Player.Driving)
+            {
+                now.End(race);
+                alerts.End(race);
+                continue;
+            }
             now.Look(context, race.Moment.Topic.Kind.ToString());
             alerts.Look(context, "alert");
         }
         now.End(race);
         alerts.End(race);
-        var minutes = (race.Now - first) / 60;
         Console.WriteLine($"{minutes:F0} minutes in the car");
         now.Print("panel", minutes);
         alerts.Print("alerts", minutes);
