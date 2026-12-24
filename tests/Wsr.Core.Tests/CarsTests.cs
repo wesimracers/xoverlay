@@ -44,15 +44,6 @@ public sealed class CarsTests : IDisposable
         }
     }
 
-    /// <summary>Laps from before that month are no measure for the car of today.</summary>
-    [Theory]
-    [InlineData("amvantageevogt3", "2025.06")]      // the tyres of the whole class
-    [InlineData("bmwm4gt3", "2025.09")]
-    [InlineData("porsche992rgt3", "2026.12")]
-    [InlineData("fordmustanggt4", "2026.12")]
-    [InlineData("porsche963gtp", "")]
-    public void It_is_known_since_when_a_car_has_its_tyres_and_its_suspension(string path, string month) => Assert.Equal(month, Car(path).RebuiltIn);
-
     [Theory]
     [InlineData("GTP", 6), InlineData("LMP2", 2), InlineData("LMP3", 5), InlineData("GT3", 12), InlineData("GT4", 7), InlineData("Hypercar", 14), InlineData("LMGT3", 10)]
     public void Every_class_of_an_endurance_race_is_covered(string name, int least) => Assert.True(All.Count(car => car.Class == name) >= least);
@@ -266,7 +257,7 @@ public sealed class CarsTests : IDisposable
         Assert.Equal(
         [
             "Porsche 963: after the name of a car comes { ... }. Skipped.",
-            "Ferrari 296 GT3: \"colour\" is unknown here. Possible are kind, paths, names, class, wheelbase, kg, abs, tractionControl, hybrid, rideHeight, wing, settings, order, manualOrder, cockpit, controls, dials, notes, manual, rebuilt. Skipped.",
+            "Ferrari 296 GT3: \"colour\" is unknown here. Possible are kind, paths, names, class, wheelbase, kg, abs, tractionControl, hybrid, rideHeight, wing, settings, order, manualOrder, cockpit, controls, dials, notes, manual. Skipped.",
             "Ferrari 296 GT3: there is no setting \"frontbar\". For a new one add a \"name\". Skipped.",
             "Ferrari 296 GT3, rear-bar: after the name of a setting comes { ... }. Skipped.",
             "Ferrari 296 GT3, front-bar: \"higher\" must be \"more\", \"less\", \"unknown\". Skipped.",
