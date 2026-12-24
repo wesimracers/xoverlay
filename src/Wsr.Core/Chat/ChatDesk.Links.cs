@@ -139,9 +139,17 @@ public sealed partial class ChatDesk
 
     public void Keep(string secret, string value) => Post(() =>
     {
-        value = value.Trim();
+        // A key copied from a web page may bring spaces, line breaks and letters nobody can see. A password may hold any letter.
+        if (secret != Obs.Secret) value = new string([.. value.Where(letter => letter is > ' ' and <= '~')]);
         var old = _world.Secrets.Read(secret);
-        _world.Secrets.Write(secret, value.Length == 0 ? null : value);
+        try
+        {
+            _world.Secrets.Write(secret, value.Length == 0 ? null : value);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Say("This could not be saved. Is the disk full?");
+        }
         if (value.Length == 0 && old is not null) SignOut(secret, old);
         SecretChanged(secret);
     });

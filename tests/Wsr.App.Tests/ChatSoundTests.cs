@@ -26,6 +26,21 @@ public sealed class ChatSoundTests
     }
 
     [Fact]
+    public async Task The_first_message_waits_until_Windows_has_listed_its_voices()
+    {
+        _mixer.LooksUntilFound = 2;
+        Assert.True(await new ChatVoice(Sound, () => _settings).SayAsync("hello", default));
+        Assert.Equal("second", _mixer.Voice);
+    }
+
+    [Fact]
+    public async Task A_PC_without_a_voice_says_what_to_do()
+    {
+        _mixer.Trouble = new AiException(new AiError(AiErrorKind.Unknown, "no-voice", "Windows has no voice for this language.", null, false));
+        Assert.Equal("Windows has no voice for this language.", (await Assert.ThrowsAsync<ChatException>(() => new ChatVoice(Sound, () => _settings).SayAsync("hello", default))).Message);
+    }
+
+    [Fact]
     public async Task It_does_not_begin_while_the_engineer_talks_and_stops_when_he_begins()
     {
         _engineerTalks = true;
@@ -75,10 +90,23 @@ public sealed class ChatSoundTests
     {
         Assert.Contains("engineer page", (await Assert.ThrowsAsync<ChatException>(() => new ChatEars(Sound, () => _settings).ListenAsync(default))).Message);
         _ears = new Service { Trouble = new AiException(new AiError(AiErrorKind.NoCredit, "", "", null, false)) };
+        await using (var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default))
+            Assert.Contains("no credit", (await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default))).Message);
+        // Without sound the service that listens has nothing to work with: the microphone is the reason.
+        _mixer.Problem = "The microphone is silent.";
+        await using (var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default))
+            Assert.Equal("The microphone is silent.", (await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default))).Message);
+    }
+
+    [Fact]
+    public async Task Another_microphone_than_the_chosen_one_is_no_reason_to_lose_what_was_said()
+    {
+        var service = new Service();
+        (_ears, _mixer.Problem) = (service, "The chosen microphone is not connected, so the Windows default is used.");
         await using var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default);
-        Assert.Contains("no credit", (await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default))).Message);
-        _mixer.Broken = true;
-        Assert.Contains("microphone", (await Assert.ThrowsAsync<ChatException>(() => new ChatEars(Sound, () => _settings).ListenAsync(default))).Message);
+        service.Opens.SetResult();
+        _mixer.Speak(7);
+        Assert.Equal("heard 7 in pt-BR", await recording.FinishAsync(default));
     }
 
     /// <summary>Microphone, speaker and Windows voice in one.</summary>
@@ -86,7 +114,12 @@ public sealed class ChatSoundTests
     {
         private SoundHandler? _onSound;
 
-        public bool Endless, Broken;
+        private readonly VoiceInfo[] _voices = [new("first", "", ["pt-BR"], true), new("second", "", ["pt-BR"], false), new("other", "", ["en-US"], false)];
+
+        public bool Endless;
+        public int LooksUntilFound;
+        public AiException? Trouble;
+        public string Problem { get; set; } = "";
         public float Volume;
         public string Voice = "";
         public int Played, Stops;
@@ -98,13 +131,12 @@ public sealed class ChatSoundTests
         public bool Exact => true;
         public TimeSpan LeadTime => TimeSpan.Zero;
         public TimeSpan Heard => TimeSpan.Zero;
-        public IReadOnlyList<VoiceInfo> Voices { get; } = [new("first", "", ["pt-BR"], true), new("second", "", ["pt-BR"], false), new("other", "", ["en-US"], false)];
+        public IReadOnlyList<VoiceInfo> Voices => LooksUntilFound-- > 0 ? [] : _voices;
 
         public void Speak(byte sound) => _onSound?.Invoke([sound]);
 
         public IDisposable Record(string deviceId, int sampleRate, SoundHandler onSound)
         {
-            if (Broken) throw new InvalidOperationException("no device");
             _onSound = onSound;
             return new Closing(() => _onSound = null);
         }
@@ -129,6 +161,7 @@ public sealed class ChatSoundTests
 
         public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
         {
+            if (Trouble is not null) throw Trouble;
             Voice = voice;
             yield return new byte[2];
             await Task.Yield();

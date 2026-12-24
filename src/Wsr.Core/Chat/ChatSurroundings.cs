@@ -21,6 +21,7 @@ public interface IChatRecording : IAsyncDisposable
 /// <summary>Reads aloud with a voice of Windows: free, and nothing leaves this PC. It never talks over the engineer.</summary>
 public interface IChatVoice
 {
+    /// <summary>Throws <see cref="ChatException"/> when this PC has no voice that works, with the reason.</summary>
     /// <returns>False when it may not talk now or was cut off.</returns>
     Task<bool> SayAsync(string text, CancellationToken stop);
 }

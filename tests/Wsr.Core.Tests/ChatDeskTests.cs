@@ -254,6 +254,49 @@ public sealed class ChatDeskTests : IDisposable
     }
 
     [Fact]
+    public async Task Without_connection_nothing_is_called_certain()
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        await Dictate();
+        _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
+        Press(CommandKind.SendReply);
+        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection."), step: 0);
+        Assert.Equal(("Probably not sent: no connection.", "thanks, box in two laps"), (_panel.Note, _panel.Draft));
+        line.Arrive(Message("9", "Driver", "thanks, box in two laps", user: "100"));
+        await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
+    }
+
+    [Fact]
+    public async Task A_PC_without_a_voice_is_told_so_once_and_not_all_the_time()
+    {
+        _settings.Chat.ReadAloud = true;
+        var line = await Connect();
+        _voice.Speaks = _ => throw new ChatException("Windows has no voice for this language.");
+        line.Arrive(Message("1", "Mark", "hello"));
+        await _time.Until(() => _panel.Note == "Windows has no voice for this language.");
+        for (var i = 0; i < 50; i++)
+        {
+            _time.Advance(1);
+            await _desk.DoneAsync();
+        }
+        Assert.Single(_voice.Said);
+    }
+
+    [Fact]
+    public async Task What_a_web_page_adds_to_a_copied_key_is_taken_off_and_a_full_disk_is_told()
+    {
+        _desk.Keep("discord", " \u200Babc.def\r\n ");
+        _desk.Keep("obs", " my pass\u00E9 ");
+        await _desk.DoneAsync();
+        Assert.Equal(("abc.def", " my pass\u00E9 "), (_secrets.Read("discord"), _secrets.Read("obs")));
+        _secrets.BeforeWrite = _ => throw new IOException("full");
+        _desk.Keep("discord", "new");
+        await _desk.DoneAsync();
+        Assert.Equal("This could not be saved. Is the disk full?", View.Note);
+    }
+
+    [Fact]
     public async Task A_refused_answer_is_said_with_its_reason_and_kept()
     {
         var line = await Connect();

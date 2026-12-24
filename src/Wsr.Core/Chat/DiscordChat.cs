@@ -44,7 +44,21 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
             to.Tell(Health.Waiting, "Connecting to Discord.");
         }
         var address = resuming ? _resumeAt : await AskForAddressAsync(stop).ConfigureAwait(false);
-        await using var socket = await web.OpenAsync(address.TrimEnd('/') + "/?v=10&encoding=json", [], time, stop).ConfigureAwait(false);
+        var socket = await web.OpenAsync(address.TrimEnd('/') + "/?v=10&encoding=json", [], time, stop).ConfigureAwait(false);
+        try
+        {
+            await ListenAsync(socket, resuming, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            // After a goodbye Discord would forget the session, and with it what is written until we are back.
+            if (stop.IsCancellationRequested) await socket.DisposeAsync().ConfigureAwait(false);
+            else await socket.DropAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task ListenAsync(ILiveSocket socket, bool resuming, CancellationToken stop)
+    {
         var pulse = Json.Parse((await socket.NextAsync(15, time, stop).ConfigureAwait(false)).Data.Span).Get("d").Number("heartbeat_interval") / 1000;
         if (!(pulse > 0)) throw new WebFault(WebFaultKind.Other, "Discord did not say hello.");
         using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);

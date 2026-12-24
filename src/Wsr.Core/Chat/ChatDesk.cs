@@ -250,7 +250,8 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         }
         catch (WebFault fault)
         {
-            return fault.Kind is WebFaultKind.NoConnection or WebFaultKind.Certificate ? new SendResult(SendOutcome.Refused, "no connection") : new SendResult(SendOutcome.Unknown);
+            // The line may also have broken after the text had left.
+            return new SendResult(SendOutcome.Unknown, fault.Kind is WebFaultKind.NoConnection or WebFaultKind.Certificate ? "no connection" : "");
         }
     }
 
@@ -264,13 +265,19 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
                 if (result.Id.Length > 0) _feed.Add(new ChatMessage(target.Platform, result.Id, target.Channel) { Author = "You", Text = text, Mine = true, At = Now });
                 break;
             case SendOutcome.Refused:
-                Say($"Not sent: {result.Why}.");
-                if (!double.IsPositiveInfinity(_draftUntil)) Speak($"Not sent: {result.Why}.");
+                Fail($"Not sent: {result.Why}.");
                 break;
             default:
                 _unsure = (target, text, draft);
-                Say("Maybe sent. Look at the chat before you press again.", 60);
+                Fail(result.Why.Length > 0 ? $"Probably not sent: {result.Why}." : "Maybe sent. Look at the chat before you press again.");
                 break;
+        }
+
+        // Who dictates is driving and does not look.
+        void Fail(string trouble)
+        {
+            Say(trouble, 60);
+            if (!double.IsPositiveInfinity(_draftUntil)) Speak(trouble);
         }
     }
 

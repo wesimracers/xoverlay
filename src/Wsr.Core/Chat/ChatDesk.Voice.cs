@@ -5,7 +5,7 @@ namespace Wsr.Core.Chat;
 
 public sealed partial class ChatDesk
 {
-    private const double LongestRecording = 30, HeldAfter = 0.6, SilenceLasts = 600, OpeningTakes = 10, WritingTakes = 20, FreshFrame = 2, LongAway = 60, EngineerPause = 1.5;
+    private const double LongestRecording = 30, HeldAfter = 0.6, SilenceLasts = 600, OpeningTakes = 10, WritingTakes = 20, FreshFrame = 2, LongAway = 60, EngineerPause = 1.5, VoiceRests = 60;
     private const int ReadAtOnce = 3, MostTries = 12;
 
     private sealed record Dictation(double Since, TaskCompletionSource Done);
@@ -129,23 +129,34 @@ public sealed partial class ChatDesk
         // One sentence at a time, also when the one before was just cut off.
         async Task SayAsync()
         {
-            var said = false;
+            var (said, trouble) = (false, "");
             try
             {
                 await before.ConfigureAwait(false);
                 said = !reading.Stop.IsCancellationRequested && await _world.Voice!.SayAsync(line.Text, reading.Stop.Token).ConfigureAwait(false);
                 if (!said && reading.Asked) await Line.SleepAsync(EngineerPause, _world.Time, reading.Stop.Token).ConfigureAwait(false);
             }
+            catch (ChatException error)
+            {
+                trouble = error.Message;
+            }
             finally
             {
-                Post(() => Said(reading, line.Message, said));
+                Post(() => Said(reading, line.Message, said, trouble));
             }
         }
     }
 
-    private void Said(Reading reading, ChatMessage? message, bool said)
+    private void Said(Reading reading, ChatMessage? message, bool said, string trouble)
     {
-        if (said)
+        if (trouble.Length > 0)
+        {
+            _busyUntil = Now + VoiceRests;
+            StopReading(reading);
+            // The note about a dictated answer matters more.
+            if (message is not null) Say(trouble);
+        }
+        else if (said)
         {
             if (message is not null) _feed.MarkRead(message);
             reading.Lines.RemoveAt(0);

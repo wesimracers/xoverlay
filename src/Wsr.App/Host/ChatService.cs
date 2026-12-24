@@ -83,12 +83,17 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         var done = false;
         try
         {
-            await foreach (var piece in sound.Voice.SpeakAsync(text, "", VoiceFor(engineer.Language), engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
+            var voice = await VoiceForAsync(engineer.Language, talk.Token).ConfigureAwait(false);
+            await foreach (var piece in sound.Voice.SpeakAsync(text, "", voice, engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
             await sound.Speaker.WhenSilentAsync(talk.Token).ConfigureAwait(false);
             done = !talk.IsCancellationRequested;
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (AiException error)
+        {
+            throw new ChatException(error.Message);
         }
         finally
         {
@@ -109,8 +114,13 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
     }
 
     /// <summary>The last one for the language, because the engineer takes the first.</summary>
-    private string VoiceFor(string language) =>
-        (sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language)) ?? sound.Voice.Voices.LastOrDefault(voice => Speaks(voice, language[..2])))?.Name ?? "";
+    private async Task<string> VoiceForAsync(string language, CancellationToken stop)
+    {
+        // The first look only starts the search: Windows takes a moment to list its voices.
+        for (var look = 0; look < 20 && sound.Voice.Voices.Count == 0; look++) await Task.Delay(LookEvery, stop).ConfigureAwait(false);
+        var voices = sound.Voice.Voices;
+        return (voices.LastOrDefault(voice => Speaks(voice, language)) ?? voices.LastOrDefault(voice => Speaks(voice, language[..2])))?.Name ?? "";
+    }
 
     private static bool Speaks(VoiceInfo voice, string language) => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase));
 }
@@ -127,10 +137,10 @@ internal sealed class ChatEars(ChatSound sound, Func<EngineerSettings> settings)
             sound.Prepare(engineer);
             return Task.FromResult<IChatRecording>(new ChatRecording(sound, ears, model, engineer));
         }
-        catch (Exception error) when (error is not ChatException)
+        catch (Exception error)
         {
             Log.Error("microphone for the chat", error);
-            throw new ChatException("The microphone cannot be opened. Is it plugged in, and may apps use it (Windows Settings, Privacy, Microphone)?");
+            throw new ChatException("The microphone does not work. Look at the engineer page.");
         }
     }
 }
@@ -141,14 +151,15 @@ internal sealed class ChatRecording : IChatRecording
     private readonly Channel<byte[]> _sound = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly CancellationTokenSource _stop = new();
     private readonly ISpeaker _speaker;
+    private readonly IMicrophone _source;
     private readonly IDisposable _microphone;
     private readonly Task<ISpeechToTextSession> _heard;
 
     /// <summary>The click tells a driver who cannot look that the microphone is open.</summary>
     public ChatRecording(ChatSound sound, ISpeechToText ears, string model, EngineerSettings engineer)
     {
-        _speaker = sound.Speaker;
-        _microphone = sound.Microphone.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
+        (_speaker, _source) = (sound.Speaker, sound.Microphone);
+        _microphone = _source.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
         _speaker.Click(down: true);
         _heard = HearAsync(ears, model, engineer.Language);
     }
@@ -165,20 +176,25 @@ internal sealed class ChatRecording : IChatRecording
         _microphone.Dispose();
         _speaker.Click(down: false);
         _sound.Writer.TryComplete();
+        var (text, trouble) = ("", "");
         try
         {
             var session = await _heard.WaitAsync(stop).ConfigureAwait(false);
-            return await session.FinishAsync(stop).ConfigureAwait(false);
+            text = await session.FinishAsync(stop).ConfigureAwait(false);
         }
         catch (AiException error)
         {
-            throw new ChatException(error.Error.Kind switch
+            trouble = error.Error.Kind switch
             {
                 AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
                 AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
                 _ => "The service that listens did not answer. Please try again.",
-            });
+            };
         }
+        if (text.Length > 0) return text;
+        // A dead microphone explains all the rest.
+        if (_source.Problem.Length > 0) trouble = _source.Problem;
+        return trouble.Length == 0 ? "" : throw new ChatException(trouble);
     }
 
     public async ValueTask DisposeAsync()

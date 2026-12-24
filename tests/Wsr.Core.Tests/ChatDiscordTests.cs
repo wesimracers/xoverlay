@@ -88,6 +88,8 @@ public sealed class ChatDiscordTests : IDisposable
         await _time.Until(() => _to.State == "Good: Connected to Discord.");
         Assert.Equal(2, _to.Messages.Count);
         await End(run);
+        // After a goodbye Discord would have forgotten the session. When the chat is switched off it may.
+        Assert.Equal((true, false), (line.Dropped, next.Dropped));
     }
 
     [Fact]
