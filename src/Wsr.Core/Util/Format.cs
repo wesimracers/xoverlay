@@ -87,6 +87,14 @@ public static class Format
     public static ReadOnlySpan<char> Line(Span<char> buffer, [InterpolatedStringHandlerArgument(nameof(buffer))] scoped ref MemoryExtensions.TryWriteInterpolatedStringHandler text) =>
         buffer.TryWrite(ref text, out var length) ? buffer[..length] : default;
 
+    /// <summary>Puts a character in front: '~' for estimates, 'L' for laps.</summary>
+    public static ReadOnlySpan<char> With(Span<char> buffer, char first, scoped ReadOnlySpan<char> rest)
+    {
+        buffer[0] = first;
+        rest.CopyTo(buffer[1..]);
+        return buffer[..(rest.Length + 1)];
+    }
+
     private static int Fixed(Span<char> buffer, float value, int decimals, out bool isZero)
     {
         var unit = decimals switch { 0 => 1, 1 => 10, 2 => 100, 3 => 1000, _ => throw new ArgumentOutOfRangeException(nameof(decimals)) };

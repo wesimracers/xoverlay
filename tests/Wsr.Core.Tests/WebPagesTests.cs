@@ -34,7 +34,6 @@ public sealed class WebPagesTests
         foreach (var hideStrategy in (bool[])[true, false])
         {
             bool MaySee(Audience audience) => audience == Audience.Everybody || (audience == Audience.NotRivals && !hideStrategy);
-            publicOnly.HidesPlans = hideStrategy;
             foreach (var (overlay, twin) in all.Zip(twins))
             {
                 var spec = overlay.Spec;

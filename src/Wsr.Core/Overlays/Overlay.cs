@@ -81,7 +81,7 @@ public abstract class Overlay
 {
     public abstract OverlaySpec Spec { get; }
 
-    /// <summary>The size it needs. Asked again when a setting, the session (game, classes) or <see cref="OverlayContext.Garage"/> changed, and now and then in the garage. Never while driving.</summary>
+    /// <summary>The size it needs. Asked again when a setting, the session (game, classes) or <see cref="OverlayContext.Garage"/> changed, never while driving.</summary>
     public abstract (int Width, int Height) Measure(OverlayContext context, OverlayStyle style);
 
     /// <summary>Writes the picture. <paramref name="list"/> has been started with the right size and background.</summary>
