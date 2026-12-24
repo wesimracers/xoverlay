@@ -117,14 +117,20 @@ internal sealed class CockpitStage
     /// <summary>Everything that is written on it, from top left to bottom right.</summary>
     public static string TextsOf(DisplayList list)
     {
-        var texts = new List<(int Line, float Left, string Text)>();
+        var texts = new List<(int Line, int Left, string Text)>();
         foreach (ref readonly var command in list.Commands)
-        {
-            if (command.Kind != DrawKind.Text) continue;
-            var free = command.Box.Width - Fonts.ById(command.Resource).Measure(list.TextOf(command));
-            texts.Add(((command.Box.Y + (command.Box.Height / 2)) / 12, command.Box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), list.TextOf(command).ToString()));
-        }
+            if (command.Kind == DrawKind.Text) texts.Add(((command.Box.Y + (command.Box.Height / 2)) / 12, InkOf(list, command).X, list.TextOf(command).ToString()));
         return string.Join(" | ", texts.OrderBy(text => text.Line).ThenBy(text => text.Left).Select(text => text.Text));
+    }
+
+    /// <summary>Where something really is: a text is often shorter than its box.</summary>
+    public static Box InkOf(DisplayList list, in DrawCommand command)
+    {
+        if (command.Kind != DrawKind.Text) return command.Box;
+        var (font, box) = (Fonts.ById(command.Resource), command.Box);
+        var wide = Math.Min((int)font.Measure(list.TextOf(command)), box.Width);
+        var free = box.Width - wide;
+        return new Box(box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), box.Y + ((box.Height - font.CapHeight) / 2), wide, font.CapHeight);
     }
 
     /// <summary>Texts that something else is written over or painted over.</summary>
@@ -133,13 +139,7 @@ internal sealed class CockpitStage
         var (covered, seen) = (new List<string>(), new List<(Box Box, string Text)>());
         foreach (ref readonly var command in list.Commands)
         {
-            var box = command.Box;
-            if (command.Kind == DrawKind.Text)
-            {
-                var (font, text) = (Fonts.ById(command.Resource), list.TextOf(command).ToString());
-                var (wide, free) = ((int)font.Measure(text), Math.Max(0, box.Width - (int)font.Measure(text)));
-                box = new Box(box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), box.Y + ((box.Height - font.CapHeight) / 2), Math.Min(wide, box.Width), font.CapHeight);
-            }
+            var box = InkOf(list, command);
             foreach (var (other, text) in seen)
                 if (!box.Intersect(other).IsEmpty) covered.Add(text);
             if (command.Kind == DrawKind.Text) seen.Add((box, list.TextOf(command).ToString()));

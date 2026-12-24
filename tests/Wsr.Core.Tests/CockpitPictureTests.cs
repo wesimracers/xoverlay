@@ -53,8 +53,8 @@ public sealed class CockpitPictureTests
         foreach (var (title, overlay, stage, settings) in All())
         {
             var list = stage.Draw(overlay, 15, settings);
-            foreach (var command in list.Commands.ToArray())
-                Assert.True(command.Kind == DrawKind.Text || new Box(0, 0, list.Width, list.Height).Union(command.Box) == new Box(0, 0, list.Width, list.Height), $"{title}: {command.Kind} {command.Box}");
+            var window = new Box(0, 0, list.Width, list.Height);
+            foreach (var command in list.Commands.ToArray()) Assert.True(window.Union(CockpitStage.InkOf(list, command)) == window, $"{title}: {command.Kind} {command.Box}");
         }
     }
 
@@ -181,8 +181,8 @@ public sealed class CockpitPictureTests
             foreach (var command in list.Commands.ToArray())
             {
                 if (command.Kind == DrawKind.Fill) grounds.Add(command.Box);
-                var middle = new Box(command.Box.X + (command.Box.Width / 2), command.Box.Y + (command.Box.Height / 2), 1, 1);
-                if (command.Kind == DrawKind.Text) Assert.True(grounds.Exists(ground => ground.Intersect(middle) == middle), $"{title}: {list.TextOf(command)}");
+                var ink = CockpitStage.InkOf(list, command);
+                if (command.Kind == DrawKind.Text) Assert.True(grounds.Exists(ground => ground.Intersect(ink) == ink), $"{title}: {list.TextOf(command)}");
             }
         }
     }
