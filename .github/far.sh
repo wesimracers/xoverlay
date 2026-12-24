@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L tables out/t scale=1.27 only=rf2,lmu-told,told; $L pages out/p only=overlays-standings,overlays-info,overlays-weather,overlays-sectors,overlays-tyres,overlays-fuel size=1180x820 2>&1 | tail -20
+dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head; WSR_EVENINGS=14000 WSR_FIRST=1 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter FullyQualifiedName~TalkEvening --logger 'console;verbosity=normal' 2>&1 | grep -vE 'xUnit.net|^\s*$' | head -230

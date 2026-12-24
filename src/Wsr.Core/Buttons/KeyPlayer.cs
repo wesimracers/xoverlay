@@ -70,12 +70,17 @@ internal sealed class KeyPlayer(Queue<Output> outputs)
     }
 
     /// <summary>Up at once, without the minimum time.</summary>
-    public void Drop(Predicate<Stroke> which, double now)
+    public void Drop(Stroke stroke, double now)
     {
         _now = now;
-        foreach (var stroke in _strokes)
-            if (which(stroke)) End(stroke);
-        _strokes.RemoveAll(stroke => stroke.Stage == Stage.Over);
+        if (_strokes.Remove(stroke)) End(stroke);
+    }
+
+    public void DropAll(double now)
+    {
+        _now = now;
+        foreach (var stroke in _strokes) End(stroke);
+        _strokes.Clear();
     }
 
     public void Tick(double now)

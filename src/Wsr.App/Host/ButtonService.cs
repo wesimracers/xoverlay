@@ -17,8 +17,7 @@ namespace Wsr.App.Host;
 /// </summary>
 internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
 {
-    /// <summary>Shorter than in the input thread: when that one says that it has stopped watching, it is not needed here any more either, and can end.</summary>
-    private const double SoonEnough = 0.5, WatchSeconds = InputLoop.WatchSeconds - SoonEnough;
+    private const double WatchSeconds = 3, SoonEnough = 0.5;
     private readonly IAppModel _app;
     private readonly Action<Action> _post;
     private readonly Dictionary<string, Sim> _games = new(StringComparer.OrdinalIgnoreCase);
@@ -28,7 +27,6 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     private byte[] _applied = [];
     private ButtonPlan _always = ButtonPlan.Empty;
     private double _watchedUntil;
-    private bool _chatOff;
     private string _said = "";
     private int _changed;
     // Race thread.
@@ -43,7 +41,6 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
         (_app, _post) = (app, post);
         foreach (var (program, game) in games) _games.TryAdd(program, game);
         _hotKeys = new HotKeys(HotKeyMoved);
-        KeySender.ReadTitles();
     }
 
     public string Name => "Buttons";
@@ -58,17 +55,17 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
 
     public void Apply(AppSettings settings)
     {
-        var (buttons, chatOff) = (settings.Buttons, settings.Chat is { Twitch: false, YouTube: false, Discord: false });
+        var buttons = settings.Buttons;
         // The active profile changes with a button press while driving. That alone must not let go of what is held.
         var content = JsonSerializer.SerializeToUtf8Bytes(new ButtonSettings { On = buttons.On, Profiles = buttons.Profiles, Devices = buttons.Devices, Always = buttons.Always, TapMilliseconds = buttons.TapMilliseconds }, SettingsJson.Default.ButtonSettings);
         var before = _settings.ActiveProfile;
         _settings = buttons;
-        if (content.AsSpan().SequenceEqual(_applied) && chatOff == _chatOff)
+        if (content.AsSpan().SequenceEqual(_applied))
         {
             if (before != buttons.ActiveProfile) _loop?.Use(buttons, onlyProfile: true);
             return;
         }
-        (_applied, _chatOff, _said, _always) = (content, chatOff, "", new ButtonPlan(buttons, null));
+        (_applied, _said, _always) = (content, "", new ButtonPlan(buttons, null));
         _loop?.Use(buttons, onlyProfile: false);
         if (ButtonPlan.NeedsEngine(buttons)) Start();
         Update();
@@ -109,9 +106,8 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
             _loop?.Dispose();
             _loop = null;
         }
-        var state = _loop?.State ?? new InputState(ButtonsNow.Empty, _always, [.. _always.HotKeys(mayType: true)], KeyBarrier.None, "", HooksRefused: false, []);
-        // While the chat is off, its keys belong to other programs.
-        _hotKeys.Use([.. state.HotKeys.Where(key => !_chatOff || !state.Plan.DirectCommand(key).IsForChat)]);
+        var state = _loop?.State ?? new InputState(ButtonsNow.Empty, _always, [.. _always.HotKeys(mayType: true)], KeyBarrier.None, "", HooksRefused: false);
+        _hotKeys.Use(state.HotKeys);
         var problems = Problems(state);
         Now = state.Now with { Problems = problems };
         State = Describe(state.Now, problems);
@@ -124,9 +120,8 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
         var problems = new List<string>();
         if (_loop is { Failed: true }) problems.Add("The buttons stopped after repeated errors. Switch them off and on again.");
         if (_said.Length > 0) problems.Add(_said);
-        if (state.Barrier != KeyBarrier.None && _settings.On) problems.Add(ButtonWords.KeysDoNotArrive(ButtonWords.GameName(state.Now.Situation.Game, state.Program), state.Barrier == KeyBarrier.Protected));
+        if (state.Barrier != KeyBarrier.None && _settings.On) problems.Add(ButtonWords.KeysDoNotArrive(state.Program, state.Barrier == KeyBarrier.Protected));
         if (state.HooksRefused) problems.Add("Windows does not let this app listen to keyboard and mouse. Buttons of controllers still work. Restart the PC; if it stays like this, another program forbids it.");
-        foreach (var name in state.Refused) problems.Add($"Windows does not let this app listen to {name}. Another program may keep it for itself: close that program, then plug {name} in again.");
         foreach (var key in _hotKeys.Taken) problems.Add($"Another program already uses {ButtonWords.NameOf(key)}. Choose other keys for it here, or close that program.");
         if (_settings.On && _loop is not null && Mutex.TryOpenExisting(otherMapper, out var other))
         {

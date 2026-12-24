@@ -70,11 +70,6 @@ internal static class PageSheet
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
-        ("overlays-standings", at => Open(at, "Overlays").Click("Standings")),
-        ("overlays-info", at => Open(at, "Overlays").Click("Info")),
-        ("overlays-weather", at => Open(at, "Overlays").Click("Weather")),
-        ("overlays-sectors", at => Open(at, "Overlays").Click("Sectors")),
-        ("overlays-tyres", at => Open(at, "Overlays").Click("Tyres")),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-colour", at =>
@@ -101,7 +96,7 @@ internal static class PageSheet
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
-            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
+            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("help", at => Open(at, UpdatesPage.Name)),

@@ -48,9 +48,8 @@ internal sealed unsafe class RawInput : IDisposable
 
     private static void ReadKey(in RawEvent data, List<HookEvent> happened)
     {
-        const int up = 1, right = 2, rightShiftScan = 0x36, unicode = 0xE7;
-        // Exactly what the hook leaves out too: the HookWitness compares both.
-        if (data.Key is 0 or unicode or >= 255) return;
+        const int up = 1, right = 2, rightShiftScan = 0x36;
+        if (data.Key is 0 or >= 255) return;
         var isRight = (data.KeyFlags & right) != 0;
         var key = data.Key switch { 0x10 => data.KeyScan == rightShiftScan ? 0xA1 : 0xA0, 0x11 => isRight ? 0xA3 : 0xA2, 0x12 => isRight ? 0xA5 : 0xA4, _ => data.Key };
         happened.Add(new HookEvent(InputId.Key(key, (KeyMods)HookThread.HeldModifiers()), (data.KeyFlags & up) == 0, 0));

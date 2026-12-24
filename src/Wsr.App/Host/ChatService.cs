@@ -73,7 +73,7 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
 {
     private const int LookEvery = 100;
 
-    public async Task<bool> SayAsync(string text, Action begins, CancellationToken stop)
+    public async Task<bool> SayAsync(string text, CancellationToken stop)
     {
         if (sound.EngineerBusy()) return false;
         var engineer = settings();
@@ -84,13 +84,7 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         try
         {
             var voice = await VoiceForAsync(engineer, talk.Token).ConfigureAwait(false);
-            var began = false;
-            await foreach (var piece in sound.Voice.SpeakAsync(text, "", voice, engineer.Language, talk.Token).ConfigureAwait(false))
-            {
-                sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
-                if (!began) begins();
-                began = true;
-            }
+            await foreach (var piece in sound.Voice.SpeakAsync(text, "", voice, engineer.Language, talk.Token).ConfigureAwait(false)) sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
             await sound.Speaker.WhenSilentAsync(talk.Token).ConfigureAwait(false);
             done = !talk.IsCancellationRequested;
         }
