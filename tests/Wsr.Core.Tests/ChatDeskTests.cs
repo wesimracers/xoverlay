@@ -595,10 +595,10 @@ public sealed class ChatDeskTests : IDisposable
         var line = await Connect();
         await Arrives(line, Message("1", "Mark", "how are the tyres?"), () => View.Messages.Count == 1);
         await Arrives(line, Message("2", "Anna", "good luck"), () => View.Messages.Count == 2);
-        // Mark's words take 2.4 seconds and may use 70 percent of a straight.
-        await Drive(seconds: 8, listen: 3.3);
+        // Mark's words take 2.4 seconds and may use 80 percent of the quiet time.
+        await Drive(seconds: 8, listen: 2.9);
         Assert.Empty(_voice.Said);
-        await Drive(seconds: 0.2, listen: 3.6);
+        await Drive(seconds: 0.2, listen: 3.1);
         await _time.Until(() => View.Reading, step: 0);
         await Drive(seconds: 0.2, listen: 0);
         await _time.Until(() => !View.Reading, step: 0);
@@ -630,6 +630,19 @@ public sealed class ChatDeskTests : IDisposable
         // The one who was heard last gets the answer.
         Assert.Equal("Anna on Twitch", _panel.ReplyTo);
         Assert.True(View.Messages.All(message => message.Read));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_he_could_not_hear_does_not_get_his_answer(bool engineerTalks)
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _voice.Speaks = _ => engineerTalks ? Task.FromResult(false) : throw new ChatException("Windows has no voice for this language.");
+        Press(CommandKind.ReadChat);
+        await _time.Until(() => !_voice.Said.IsEmpty, step: 0);
+        await Seen(line, "2", "Anna", "hi");
     }
 
     [Fact]
@@ -881,6 +894,44 @@ public sealed class ChatDeskTests : IDisposable
             await _time.Until(() => View.Services.Count == 0, step: 0.2);
         }
         await _time.Until(() => _time.Running == 0, step: 0);
+    }
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\u200B\n")]
+    public async Task A_space_typed_by_mistake_does_not_throw_a_stored_key_away(string typed)
+    {
+        _secrets.Write("discord", "token");
+        _desk.Keep("discord", typed);
+        await _desk.DoneAsync();
+        Assert.Equal("token", _secrets.Read("discord"));
+        _desk.Keep("discord", " new\n");
+        await _desk.DoneAsync();
+        Assert.Equal("new", _secrets.Read("discord"));
+        _desk.Keep("discord", "");
+        await _desk.DoneAsync();
+        Assert.Null(_secrets.Read("discord"));
+    }
+
+    [Fact]
+    public async Task Signing_in_does_not_make_the_used_units_of_the_same_project_forgotten()
+    {
+        const string api = "https://youtube.googleapis.com/youtube/v3/";
+        _settings.Chat.Twitch = false;
+        _settings.Chat.YouTube = true;
+        _settings.Chat.YouTubeChannel = "https://youtu.be/abcdefghijk";
+        _secrets.Write("youtube-key", "key");
+        Stream();
+        _desk.Apply(_settings);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);
+        Assert.Equal(6, View.YouTubeUsed);
+        _web.On(api + "channels?part=id,snippet&mine=true", 200, """{"items":[{"id":"UCme"}]}""");
+        Stream();
+        _desk.Keep("youtube", """{"access":"a","renew":"r","client":"c","clientSecret":"s","rights":""}""");
+        await _time.Until(() => View.Everyone.Count == 1, step: 0.2);
+        Assert.Equal(13, View.YouTubeUsed);
+
+        void Stream() => _web.On(api + "videos?", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(api + "liveChat/messages/stream", 200, "[]");
     }
 
     [Fact]

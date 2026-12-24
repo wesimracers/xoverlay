@@ -135,7 +135,11 @@ public sealed class EngineerPage : Page
             {
                 if (ui.IconAt(Box.FromEdges(place.Right - ui.Px(32), place.Y, place.Right, place.Bottom), $"Remove the key of {service.Name}", Shapes.Trash)) _removing = service.Id;
             }
-            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger) && !ui.Doubled) KeyBox.Store(ui, secrets, service, null);
+            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger) && !ui.Doubled)
+            {
+                KeyBox.Store(ui, secrets, service, null);
+                _removing = "";
+            }
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
         if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Its voice needs a key.", 220, out var end))
