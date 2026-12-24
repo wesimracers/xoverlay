@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 
 namespace Wsr.Core.Util;
 
@@ -13,6 +12,7 @@ public static class Log
     private static readonly BlockingCollection<string> Queue = new(1000);
     private static readonly ConcurrentDictionary<string, long> LastTime = new();
     private static string? _folder;
+    private static Thread? _writer;
 
     public static event Action<string>? Written;
 
@@ -23,7 +23,10 @@ public static class Log
     {
         if (_folder is not null) return;
         _folder = folder;
-        new Thread(Write) { IsBackground = true, Name = "log", Priority = ThreadPriority.Lowest }.Start();
+        _writer = new Thread(Write) { IsBackground = true, Name = "log" };
+        // Only now: on a busy PC starting a thread of the lowest priority takes seconds.
+        _writer.Start();
+        _writer.Priority = ThreadPriority.Lowest;
     }
 
     public static void Info(string text) => Add("info ", text);
@@ -33,8 +36,7 @@ public static class Log
     /// <summary>An error with its place in the code. The same error is written at most once a minute.</summary>
     public static void Error(string where, Exception error)
     {
-        // What stands in a damaged file stays there: the message would repeat words of it.
-        var text = $"{where}: {error.GetType().Name}: {(error is JsonException damage ? $"line {damage.LineNumber + 1}, byte {damage.BytePositionInLine + 1}" : Clean(error.Message))}";
+        var text = $"{where}: {error.GetType().Name}: {Clean(error.Message)}";
         var now = Environment.TickCount64;
         if (LastTime.TryGetValue(text, out var last) && now - last < RepeatSeconds * 1000) return;
         if (LastTime.Count > 500) LastTime.Clear();
@@ -43,28 +45,27 @@ public static class Log
         Add("error", $"{text}\n{error.StackTrace}");
     }
 
-    /// <summary>
-    /// Error messages of Windows and .NET like to contain whole paths, and folders are often called like people. Of each only the
-    /// file stays, "~\settings.json".
-    /// </summary>
-    public static string Clean(string text) => string.Join('\n', text.Split('\n').Select(WithoutFolders));
-
-    private static string WithoutFolders(string line)
+    /// <summary>Error messages of Windows and .NET like to contain folders with the user's name in them, or that of another user of this PC.</summary>
+    public static string Clean(string text)
     {
-        // "D:\..." or "\\server\...". Where two paths stand in one line, what lies between them goes too: a name can hold every sign that could end the first.
-        var (drive, server) = (line.IndexOf(@":\", StringComparison.Ordinal), line.IndexOf(@"\\", StringComparison.Ordinal));
-        var from = drive > 0 && (server < 0 || drive < server) ? drive - 1 : server;
-        if (from < 0) return line;
-        var end = from > 0 && line[from - 1] is '\'' or '"' ? line.LastIndexOf(line[from - 1]) : -1;
-        var path = end > from ? line[from..end] : "";
-        var file = path[(path.LastIndexOf('\\') + 1)..];
-        return $"{line[..from]}~{(file.Contains('.') ? $@"\{file}" : "")}{(path.Length > 0 ? line[end..] : "")}";
+        const string users = @"\Users\";
+        for (var at = text.IndexOf(users, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(users, at + users.Length, StringComparison.OrdinalIgnoreCase))
+        {
+            // Without another folder behind it nobody knows where the name ends, so the rest of the line goes too.
+            var name = at + users.Length;
+            var end = text.AsSpan(name).IndexOfAny('\\', '\n');
+            text = string.Concat(text.AsSpan(0, name), "~", end < 0 ? "" : text.AsSpan(name + end));
+        }
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return home.Length > 3 ? text.Replace(home, "~", StringComparison.OrdinalIgnoreCase) : text;
     }
 
     /// <summary>Waits until everything is in the file. For a crash and for the end of the app.</summary>
     public static void Flush(int milliseconds = 1000)
     {
         var until = Environment.TickCount64 + milliseconds;
+        // Now somebody waits for it.
+        if (_writer is { } writer) writer.Priority = ThreadPriority.Normal;
         while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
     }
 

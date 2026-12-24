@@ -30,8 +30,6 @@ public sealed class DeltaOverlay : Overlay
     {
         var race = context.Race;
         var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, "target" => DeltaAgainst.Target, _ => DeltaAgainst.SessionBest };
-        // Whoever knows how far he is behind it at every place of the road knows the whole lap: a bought one is not for viewers.
-        if (against == DeltaAgainst.Target && context.ForViewers && race.Target.Lap is { Bought: true }) against = DeltaAgainst.SessionBest;
         var bar = new Box(0, 0, list.Width, style.Size.Height);
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step);

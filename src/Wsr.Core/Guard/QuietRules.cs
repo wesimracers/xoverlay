@@ -29,10 +29,7 @@ public static class QuietRules
     /// <summary>Security and system parts of Windows, tools for emergencies, protection of the games.</summary>
     private static readonly HashSet<string> Untouchable = new(StringComparer.OrdinalIgnoreCase)
     {
-        "consent", "CredentialUIBroker", "CredDialogHost", "LogonUI", "LockApp", "SecurityHealthHost", "SecurityHealthSystray", "SecHealthUI", "MsMpEng", "smartscreen", "CHXSmartScreen",
-        "bdeunlock", "Microsoft.AAD.BrokerPlugin", "UserOOBEBroker",
-        // The firewall asks through the first one, in older versions of Windows through the second one.
-        "PickerHost", "rundll32",
+        "consent", "CredentialUIBroker", "LogonUI", "LockApp", "SecurityHealthHost", "SecurityHealthSystray", "SecHealthUI", "MsMpEng", "smartscreen", "UserOOBEBroker",
         "Taskmgr", "WerFault", "WerFaultSecure", "TextInputHost", "osk", "Narrator", "Magnify", "AtBroker", "dwm", "csrss", "winlogon",
         "StartMenuExperienceHost", "SearchHost", "ShellHost", "ShellExperienceHost", "EasyAntiCheat", "EasyAntiCheat_EOS", "start_protected_game",
     };

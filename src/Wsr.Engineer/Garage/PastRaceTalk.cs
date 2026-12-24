@@ -34,8 +34,7 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     private long _usedAt;
 
     /// <summary>A race that was read again, with what was said about it so far.</summary>
-    /// <param name="Rules">What was allowed to leave this PC then. With other ones the talk begins anew, because all of it goes along with every question.</param>
-    private sealed record Opened(SessionRecord Session, PictureRules Rules, FactSheet Facts, string? Numbers, RaceState Race, bool IsRecorded) : IRaceAccess
+    private sealed record Opened(SessionRecord Session, FactSheet Facts, string? Numbers, RaceState Race, bool IsRecorded) : IRaceAccess
     {
         public Story Story { get; } = new();
         public double Clock => Race.Now;
@@ -90,13 +89,12 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
         _stop = stop;
         try
         {
-            if (_open is not { } race || race.Session.Id != session.Id || race.Rules != setup.Rules) _open = race = await Task.Run(() => Open(session, setup.Rules, stop.Token), stop.Token).ConfigureAwait(false);
+            if (_open is not { } race || race.Session.Id != session.Id) _open = race = await Task.Run(() => Open(session, setup.Rules, stop.Token), stop.Token).ConfigureAwait(false);
             // To read a race of many hours again takes its time. Whoever is asked then has to answer soon.
             stop.CancelAfter(Patience);
             var language = Languages.Parse(setup.Settings.Language);
             var known = race;
-            // No recording knows against which lap he drove then.
-            var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All.Where(tool => tool.Name != Lookups.CompareTarget)] : [PartOfIt],
+            var knows = new Knowledge((_, _) => Picture(known), known.IsRecorded ? [PartOfIt, .. Lookups.All] : [PartOfIt],
                 (call, state, rules, end) => IsOurs(call) ? Task.FromResult(Part(known.Session, known.Numbers, call, rules)) : Lookups.AnswerAsync(call, state, rules, end)) { IsOver = true };
             var said = new StringBuilder();
             var thinker = new Thinker(setup with { Knows = knows }, known, static (_, _) => false, new SpeakingTime(language), _clock);
@@ -135,14 +133,14 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
                 while (!replay.Feed(race, frame, atMost: TimeSpan.FromMilliseconds(200))) stop.ThrowIfCancellationRequested();
                 // Nobody sits in the car: he has time for a long answer.
                 race.GoSilent();
-                return new Opened(session, rules, facts, numbers, race, IsRecorded: race.Info.Drivers.Count > 0);
+                return new Opened(session, facts, numbers, race, IsRecorded: race.Info.Drivers.Count > 0);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 Log.Error("opening the recording of a race", error);
             }
         }
-        return new Opened(session, rules, facts, numbers, new RaceState(NoKnowledge.Instance), IsRecorded: false);
+        return new Opened(session, facts, numbers, new RaceState(NoKnowledge.Instance), IsRecorded: false);
     }
 
     // ---- the look-up ----

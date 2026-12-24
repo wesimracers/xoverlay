@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Wsr.Core.Util;
 using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Sound;
@@ -22,12 +21,10 @@ internal sealed class NoSound : ISoundSystem
 
     private sealed class Hole : IOpenSpeaker
     {
-        private const int Audible = 60;
-        private long _written, _heard, _silent, _pause = Mixer.Rate;
+        private long _written, _heard;
         private double _looked = Now;
 
         public string Id => Nowhere.Id;
-        public bool Bluetooth => false;
         public bool Muted => false;
         public int Waiting => (int)(_written - Heard.Samples);
 
@@ -44,15 +41,8 @@ internal sealed class NoSound : ISoundSystem
 
         public void Write(ReadOnlySpan<short> sound)
         {
-            var (heard, now) = Heard;
-            foreach (var sample in sound)
-            {
-                _silent = Math.Abs((int)sample) < Audible ? _silent + 1 : 0;
-                // The diary says when something begins after a silence, so that a trial run can hold it against the clock of a pretend game.
-                if (_silent == 0 && _pause > Mixer.Rate / 20) Log.Info($"no sound: something begins at {now + ((_written - heard) / (double)Mixer.Rate):F4}");
-                _pause = _silent;
-                _written++;
-            }
+            _ = Heard;
+            _written += sound.Length;
         }
 
         public void Dispose()
