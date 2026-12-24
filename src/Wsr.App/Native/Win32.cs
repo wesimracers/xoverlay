@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+// Libraries come from Windows' own folder only. The app often runs from Downloads, where a foreign winhttp.dll may lie beside it.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace Wsr.App.Native;
 
 [StructLayout(LayoutKind.Sequential)]
