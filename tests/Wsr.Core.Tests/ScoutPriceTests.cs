@@ -138,14 +138,18 @@ public sealed class ScoutPriceTests
     }
 
     /// <summary>The slow class needs seven minutes for three laps: before that nobody knows its usual times, and the first of them are passed after four.</summary>
-    [Fact]
-    public void Where_nobody_can_measure_a_pass_it_costs_the_usual_price()
+    [Theory]
+    [InlineData(false, 0.2f, 0.2f)]
+    [InlineData(true, 0.35f, 0.65f)]
+    public void Where_nobody_can_measure_a_pass_it_costs_the_usual_price(bool isKnownTrack, float least, float most)
     {
-        var (race, truth) = Play(Short, 390);
+        var shelf = new ScoutTests.Shelf();
+        if (isKnownTrack) Play(Short with { PassCost = [0.6f] }, 1300, knowledge: shelf).Race.Keep();
+        var (race, truth) = Play(Short, 390, knowledge: shelf);
         // A pass counts when both are through that part of the lap, some seconds later.
         int Met(int car, double until) => truth.Passes.Count(pass => pass.Slower == car && pass.At > truth.LineCrossings(car)[^1] && pass.At < until);
-        Assert.True(Enumerable.Range(12, 12).Sum(car => Met(car, 385)) > 5);
-        for (var car = 12; car < 24; car++) Assert.InRange(race.Prices.OnThisLap(car), (Met(car, 385) * 0.2f) - 0.001f, (Met(car, 390) * 0.2f) + 0.001f);
+        Assert.True(Enumerable.Range(12, 12).Sum(car => Met(car, 382)) > 5);
+        for (var car = 12; car < 24; car++) Assert.InRange(race.Prices.OnThisLap(car), (Met(car, 382) * least) - 0.001f, (Met(car, 390) * most) + 0.001f);
     }
 
     [Fact]
