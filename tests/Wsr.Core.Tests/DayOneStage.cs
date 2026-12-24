@@ -171,9 +171,13 @@ internal sealed class AppRun : IDisposable
 }
 
 /// <summary>The clock on the wall goes with the simulated game and not with the test.</summary>
-internal sealed class WallClock(RunningGame game) : TimeProvider
+internal sealed class WallClock(Func<double> steady, Func<double>? wall = null) : TimeProvider
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 24, 19, 0, 0, TimeSpan.Zero);
+
+    public WallClock(RunningGame game) : this(() => game.Clock, () => game.Wall)
+    {
+    }
 
     /// <summary>Seconds that every look at the clock takes.</summary>
     public double Slow { get; set; }
@@ -182,7 +186,7 @@ internal sealed class WallClock(RunningGame game) : TimeProvider
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     public override long TimestampFrequency => 1_000_000;
 
-    public override DateTimeOffset GetUtcNow() => Start.AddSeconds(game.Clock + game.Wall + Extra);
+    public override DateTimeOffset GetUtcNow() => Start.AddSeconds(steady() + (wall?.Invoke() ?? 0) + Extra);
 
-    public override long GetTimestamp() => (long)((game.Clock + (Extra += Slow)) * 1e6);
+    public override long GetTimestamp() => (long)((steady() + (Extra += Slow)) * 1e6);
 }
