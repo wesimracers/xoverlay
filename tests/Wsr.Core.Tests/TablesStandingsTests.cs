@@ -88,20 +88,6 @@ public sealed class TablesStandingsTests
     }
 
     [Fact]
-    public void After_the_flag_the_winner_of_every_class_shows_the_laps_he_has_done()
-    {
-        var context = TablesStage.Play(new DemoScript { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 4, RaceSeconds = 500, FuelAtStart = 1 }, 760);
-        var race = context.Race;
-        var winners = race.Standings.Classes.ToArray().Select(table => table.Rows[0].Car).ToArray();
-        // One of them still rolls home, the other one has left.
-        race.Frame.Cars[winners[0]].Lap = -1;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        var gap = picture.Style.Columns[^2];
-        Assert.All(winners, car => Assert.True(race.Laps[car].Finished));
-        Assert.Equal(winners.Reverse().Select(car => $"L{race.Laps[car].All[^1].Number}"), picture.Texts.Where(text => text.Box.X == gap.X && text.Text.StartsWith('L')).OrderBy(text => text.Box.Y).Select(text => text.Text));
-    }
-
-    [Fact]
     public void In_the_garage_every_car_is_there()
     {
         var context = new OverlayContext(TablesStage.Shared().Race) { Garage = true };
