@@ -106,8 +106,9 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     }
 
     /// <summary>
-    /// LMU says it for every car. iRacing only shows the flag when the leader is about to finish, so his crossing counts:
-    /// a car that crosses the line before him has another lap to go.
+    /// LMU says it for every car. iRacing shows the flag some seconds before the leader is at the line, so his crossing counts:
+    /// a car that crosses the line before him has another lap to go. A leader who has just begun a lap when the flag appears
+    /// has won already: it came with him, or the game stood still.
     /// </summary>
     private void LookForWinner()
     {
@@ -118,23 +119,22 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             if (Info.Driver(car) is not { IsPaceCar: false }) continue;
             if (sample.Outcome == CarOutcome.Finished)
             {
-                WonAt = JustCrossed(car, out var line) ? line : Frame.SessionTime;
+                WonAt = LineOf(car);
                 return;
             }
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        // Compared with the leader of the frame before: position and lap count may change a moment apart. The flag can also come with the crossing.
-        if (JustCrossed(_leader >= 0 ? _leader : first, out var at)) WonAt = at;
-        else if (_leader >= 0 && Frame.Cars[_leader].LapsCompleted > _leaderLaps) WonAt = Frame.SessionTime;
+        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < 0.3f) WonAt = LineOf(first);
+        // Compared with the leader of the frame before: position and lap count may change a moment apart.
+        else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
     }
 
-    /// <summary>In this frame or, as the lap book has seen it, up to two seconds ago.</summary>
-    private bool JustCrossed(int car, out double at)
+    /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago.</summary>
+    private double LineOf(int car)
     {
-        at = double.NaN;
-        if (car < 0) return false;
-        if (!Race.Passed(car, 0, out at)) at = Race.Laps[car].RunningSince;
-        return Frame.SessionTime - at < 2;
+        if (Race.Passed(car, 0, out var at)) return at;
+        var since = Race.Laps[car].RunningSince;
+        return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }
 }

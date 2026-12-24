@@ -320,15 +320,18 @@ public sealed class LapsEdgeTests
         Assert.True(stage.Laps(0).Finished && stage.Laps(1).Finished);
     }
 
-    /// <summary>The flag and the winner's crossing come in the same picture.</summary>
-    [Fact]
-    public void The_flag_may_come_in_the_same_picture_as_the_winner()
+    [Theory]
+    [InlineData(0)]         // the flag and the winner come in the same picture
+    [InlineData(3)]         // or he is some seconds on his way when it comes
+    public void Who_has_just_begun_a_lap_when_the_flag_appears_has_won(double later)
     {
         var stage = LapsStage.Started(3);
         stage.RunTo(4.9999);
+        stage.Run(later);
         stage.Phase = SessionPhase.Checkered;
-        stage.RunTo(5.05);
+        stage.RunTo(5.06);
         Assert.Equal((true, true, true), (stage.Laps(0).Finished, stage.Laps(1).Finished, stage.Laps(2).Finished));
+        Assert.Equal(stage.Laps(0).RunningSince, stage.Race.Session.WonAt);
         stage.Run(120, () => { foreach (var car in stage.Cars) car.Laps = 5; });
         Assert.Equal((5, 5, 5), (stage.Laps(0).All.Length, stage.Laps(1).All.Length, stage.Laps(2).All.Length));
     }
