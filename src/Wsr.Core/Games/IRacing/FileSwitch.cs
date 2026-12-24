@@ -23,7 +23,7 @@ public sealed class FileSwitch
 {
     /// <summary>Seconds after which a file that does not begin will not come any more.</summary>
     private const int Patience = 3;
-    private bool _wanted, _asked, _wrote, _wasDriving;
+    private bool _wanted, _asked, _wrote, _wasDriving, _wasOff;
     private int _waited;
 
     /// <summary>iRacing writes, or is about to, because we asked for it.</summary>
@@ -49,9 +49,11 @@ public sealed class FileSwitch
     {
         if (drive is null)
         {
-            (IsOurs, _wanted, _asked, _wrote, _wasDriving, _waited) = (false, false, false, false, false, 0);
+            (IsOurs, _wanted, _asked, _wrote, _wasDriving, _wasOff, _waited) = (false, false, false, false, false, false, 0);
             return null;
         }
+        var (isOff, wasOff) = (drive is { Driving: true, File: TelemetryFile.Off }, _wasOff);
+        _wasOff = isOff;
         if (!drive.Driving) (_asked, _wanted) = (false, _wanted && !_wasDriving);
         _wasDriving = drive.Driving;
         if (drive.File == TelemetryFile.Writing) _wrote = true;
@@ -59,8 +61,9 @@ public sealed class FileSwitch
         _waited = IsOurs && !_wrote && drive.Driving ? _waited + 1 : 0;
         if (_wanted || when == RecordWhen.Always || (when == RecordWhen.TestingAndPractice && drive.Kind is SessionKind.Testing or SessionKind.Practice))
         {
-            // Once per drive: when somebody stops the file, it stays that way.
-            if (!drive.Driving || _asked || drive.File != TelemetryFile.Off) return null;
+            // Once per drive: when somebody stops the file, it stays that way. And only after a second look: in the moment the
+            // driver gets in, iRacing may be about to begin a file of its own, and that one must never be taken for ours.
+            if (!isOff || !wasOff || _asked) return null;
             _asked = IsOurs = true;
             return true;
         }

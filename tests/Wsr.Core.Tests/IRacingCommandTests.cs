@@ -158,22 +158,24 @@ public sealed class IRacingCommandTests : IDisposable
         var files = new FileSwitch();
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, null));
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice, isDriving: false)));
-        Assert.True(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice)));
+        Assert.True(Twice(files, RecordWhen.TestingAndPractice, Drive(SessionKind.Practice)));
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice, file: TelemetryFile.Writing)));
         Assert.True(files.IsOurs);
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice, isDriving: false, TelemetryFile.Armed)));
         // iRacing goes on by itself with the next drive, until the race begins.
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice, file: TelemetryFile.Writing)));
         Assert.False(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Race, isDriving: false, TelemetryFile.Armed)));
-        Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Race)));
-        Assert.True(new FileSwitch().Next(RecordWhen.Always, Drive(SessionKind.Race)));
-        Assert.Null(new FileSwitch().Next(RecordWhen.Never, Drive(SessionKind.Practice)));
+        Assert.Null(Twice(files, RecordWhen.TestingAndPractice, Drive(SessionKind.Race)));
+        Assert.True(Twice(new FileSwitch(), RecordWhen.Always, Drive(SessionKind.Race)));
+        Assert.Null(Twice(new FileSwitch(), RecordWhen.Never, Drive(SessionKind.Practice)));
     }
 
     [Fact]
     public void A_file_that_somebody_else_began_is_not_touched()
     {
         var files = new FileSwitch();
+        // iRacing begins it a moment after the driver got in.
+        Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice)));
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Practice, file: TelemetryFile.Writing)));
         Assert.False(files.IsOurs);
         Assert.Null(files.Next(RecordWhen.TestingAndPractice, Drive(SessionKind.Race, file: TelemetryFile.Writing)));
@@ -185,13 +187,13 @@ public sealed class IRacingCommandTests : IDisposable
     {
         var files = new FileSwitch();
         var writing = Drive(SessionKind.Practice, file: TelemetryFile.Writing);
-        Assert.True(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
+        Assert.True(Twice(files, RecordWhen.Always, Drive(SessionKind.Practice)));
         Assert.Null(files.Next(RecordWhen.Always, writing));
         Assert.True(files.Press(start: false, writing));
         for (var i = 0; i < 10; i++) Assert.Null(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
         Assert.False(files.WasRefused || files.IsOurs);
         files.Next(RecordWhen.Always, Drive(SessionKind.Practice, isDriving: false));
-        Assert.True(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
+        Assert.True(Twice(files, RecordWhen.Always, Drive(SessionKind.Practice)));
         // The same when he stops it in the game itself.
         Assert.Null(files.Next(RecordWhen.Always, writing));
         for (var i = 0; i < 10; i++) Assert.Null(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
@@ -204,17 +206,17 @@ public sealed class IRacingCommandTests : IDisposable
         var files = new FileSwitch();
         Assert.False(files.Press(start: true, Drive(SessionKind.Race, isDriving: false)));
         Assert.Null(files.Next(RecordWhen.Ask, Drive(SessionKind.Race, isDriving: false)));
-        Assert.True(files.Next(RecordWhen.Ask, Drive(SessionKind.Race)));
+        Assert.True(Twice(files, RecordWhen.Ask, Drive(SessionKind.Race)));
         Assert.Null(files.Next(RecordWhen.Ask, Drive(SessionKind.Race, file: TelemetryFile.Writing)));
         Assert.False(files.Next(RecordWhen.Ask, Drive(SessionKind.Race, isDriving: false, TelemetryFile.Armed)));
-        Assert.Null(files.Next(RecordWhen.Ask, Drive(SessionKind.Race)));
+        Assert.Null(Twice(files, RecordWhen.Ask, Drive(SessionKind.Race)));
     }
 
     [Fact]
     public void A_game_that_writes_nothing_is_noticed()
     {
         var files = new FileSwitch();
-        Assert.True(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
+        Assert.True(Twice(files, RecordWhen.Always, Drive(SessionKind.Practice)));
         Assert.False(files.WasRefused);
         for (var i = 0; i < 4; i++) Assert.Null(files.Next(RecordWhen.Always, Drive(SessionKind.Practice)));
         Assert.True(files.WasRefused);
@@ -270,6 +272,13 @@ public sealed class IRacingCommandTests : IDisposable
         }
 
         string[] Names() => [.. Directory.GetFiles(telemetry).Select(file => Path.GetFileName(file)).Order()];
+    }
+
+    /// <summary>Two looks, a second apart: the first never does anything.</summary>
+    private static bool? Twice(FileSwitch files, RecordWhen when, DriveState drive)
+    {
+        Assert.Null(files.Next(when, drive));
+        return files.Next(when, drive);
     }
 
     private static DriveState Drive(SessionKind kind, bool isDriving = true, TelemetryFile file = TelemetryFile.Off) => new(kind, isDriving, file);
