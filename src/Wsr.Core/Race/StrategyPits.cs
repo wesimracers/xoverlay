@@ -154,7 +154,11 @@ internal sealed class StrategyPits(RaceState race)
     /// <param name="wasFull">It came in with an empty tank and needs a whole one: near the end of a race everybody takes only what is missing.</param>
     public void TakeStop(int car, in PitStop stop, bool wasFull)
     {
-        if (stop.DriveThrough || !(stop.StandSeconds < LongestStand) || !(stop.LaneSeconds > stop.StandSeconds)) return;
+        if (stop.DriveThrough || !(stop.StandSeconds < LongestStand) || !(stop.LaneSeconds > stop.StandSeconds))
+        {
+            if (car == race.Me) ForgetFlow();
+            return;
+        }
         Note(_drives, stop.LaneSeconds - stop.StandSeconds);
         if (wasFull && stop.StandSeconds >= ShortestFull && race.Info.Driver(car) is { } driver)
         {

@@ -187,6 +187,29 @@ public sealed class StrategyRaceTests
         Assert.True(lost == 0 ? Math.Abs(after.Net - before.Net) <= 1 : after.Net >= before.Net + lost, $"{before} {after}");
     }
 
+    /// <summary>He has taken a splash early on, and comes in again when that is used up. The game hangs while he stands: it is a stop all the same, and he has filled up as most do.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]     // the player himself
+    public void A_stop_of_which_nobody_saw_the_end_is_one(int car)
+    {
+        var (race, simulator, due, back) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { RaceSeconds = 9600, FuelSpread = 0 }), float.NaN, double.NaN);
+        simulator.Order(car, 10, 10, TyreKind.Unknown);
+        simulator.RunUntil(4500, 0.5, new Frame(), frame =>
+        {
+            var visits = simulator.PitVisits(car);
+            var isStanding = race.Pits[car] is { Standing: true, Still: > 4 } && race.Pits[car].Stops.Length == 1;
+            if (isStanding && visits.Count < 2 || back + 20 < frame.SessionTime) return;
+            if (visits.Count == 2 && double.IsNaN(back)) back = frame.SessionTime;
+            race.Update(frame, simulator.Info);
+            if (!race.Pits[car].InLane && double.IsNaN(back)) due = race.Strategy.PlanOf(car).LapsUntilStop;
+        });
+        Assert.True(race.Pits[car].Stops is [{ StandSeconds: > 0 }, { StandSeconds: float.NaN }]);
+        Assert.InRange(due, 0, 4);
+        Assert.InRange(race.Strategy.PlanOf(car).LapsUntilStop, 28, 34);
+        if (car == 4) Assert.True(race.Strategy.Plan!.Stops[0].Lap > race.Frame.PlayerCar.Lap + 10);
+    }
+
     [Fact]
     public void The_energy_of_everybody_tells_when_he_must_stop()
     {

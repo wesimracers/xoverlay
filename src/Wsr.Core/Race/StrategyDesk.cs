@@ -256,6 +256,8 @@ public sealed partial class StrategyDesk : RaceModule
     public override void Update()
     {
         Listen();
+        // The app was gone, or the game stood still: anything may have happened.
+        if (Race.Session.Away > 0) ThinkAgain();
         var me = Race.Me;
         if (me >= 0 && Race.Pits[me] is { InLane: true, Standing: true }) _pits.Watch(Frame.Player.FuelLitres, Frame.SessionTime);
         _field.Lifts.Watch();
@@ -301,7 +303,8 @@ public sealed partial class StrategyDesk : RaceModule
             var isMine = news.Car >= 0 && news.Car == Race.Me;
             switch (news.Kind)
             {
-                case RaceEventKind.PitExited when Race.Pits[news.Car].Stops is [.., var stop] && stop.StandSeconds.Equals(news.Before):
+                // The last stop in the book is this visit, unless the car came from the garage. How long it stood may be unknown.
+                case RaceEventKind.PitExited when Race.Pits[news.Car].Stops is [.., var stop] && stop.EnteredAt.Equals(Race.Pits[news.Car].EnteredAt):
                     var stops = Race.Pits[news.Car].Stops;
                     _pits.TakeStop(news.Car, stop, _field.TakeStop(news.Car, stop, stop.Lap - (stops.Length > 1 ? stops[^2].Lap : 0)));
                     if (isMine || Race.SameClass(news.Car, Race.Me)) ThinkAgain();

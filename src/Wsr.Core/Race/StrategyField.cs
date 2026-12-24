@@ -13,8 +13,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
 
     /// <summary>Seconds: a stint and a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
     private const float UsualStint = 3000, UsualStand = 41, LongestStand = 90, ShortestStand = 10;
-    /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason.</summary>
-    private const float EarlyStop = 0.85f;
+    /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
+    private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
     /// <summary>A stint that ended with other tyres was one for fuel, too, when it was as long as this share of what is to be expected.</summary>
     private const float FullTank = 0.8f, NearlyFull = 0.9f;
     private const float OneStint = 0.7f, TwoStints = 0.85f, NearlyLongest = 0.9f;
@@ -110,7 +110,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var tank = _tanks[car].Laps;
         var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : 40;
         var left = tank > 0 ? Math.Max(0, _filled[car] - (stintLaps / tank)) : 0;
-        _filled[car] = Math.Min(1, left + (stop.StandSeconds / filling));
+        // When nobody saw how long he stood he has filled up, as most do.
+        _filled[car] = stop.StandSeconds >= 0 ? Math.Min(1, left + (stop.StandSeconds / filling)) : 1;
         return stintLaps >= tank * FullTank && LapsToGo(car) >= tank * NearlyFull;
     }
 
@@ -127,7 +128,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         // The running stint shows that a tank goes at least so far.
         var running = race.Pits[car].StintLaps / _filled[car];
         var own = LongestStint(car, usual, out var stints);
-        if (own < usual * EarlyStop) return new Tank(Math.Max(usual, running), later, running >= usual ? Overdue : known ? ClassDoubt : usual * 0.08f, float.NaN, known, OneStint);
+        if (own < usual * EarlyStop || (known && own > usual * TwoInOne)) return new Tank(Math.Max(usual, running), later, running >= usual ? Overdue : known ? ClassDoubt : usual * 0.08f, float.NaN, known, OneStint);
         // The first stint alone may have begun with less than a full tank.
         if (stints < 2) own = (own + Math.Max(own, usual)) / 2;
         return new Tank(Math.Max(own, running), later, running >= own ? Overdue : OwnDoubt, float.NaN, true, stints switch { < 2 => OneStint, 2 => TwoStints, _ => 1 });

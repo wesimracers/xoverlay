@@ -80,6 +80,9 @@ internal sealed class StrategyLifts(RaceState race)
     /// <summary>In every frame.</summary>
     public void Watch()
     {
+        // Where they slowed down meanwhile nobody saw.
+        if (race.Session.Away > 0)
+            foreach (var driver in _drivers) driver?.On = -1;
         if (race.Now < _next || race.Me < 0 || race.Session is not { IsRace: true, Racing: true, Neutralised: false }) return;
         _next = race.Now + Every;
         if (!ReferenceEquals(race.Track.Corners, _corners)) FindStraights();
