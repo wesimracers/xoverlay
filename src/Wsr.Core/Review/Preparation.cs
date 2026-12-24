@@ -1,3 +1,4 @@
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -16,13 +17,13 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
 {
     public static readonly Preparation Empty = new(RaceStage.NoCar, "", "", 0, "", [], float.NaN, [], 0);
 
-    public static Preparation Of(RaceState race)
+    public static Preparation Of(RaceState race, Remembered earlier)
     {
         var info = race.Info;
         if (race.Me < 0 || info.Driver(race.Me) is not { } driver) return Empty;
         var stage = !race.Session.IsRace ? RaceStage.Practice : race.Laps[race.Me].Finished || race.Session.Phase == SessionPhase.CoolDown ? RaceStage.Over : race.Session.Racing ? RaceStage.Racing : RaceStage.BeforeStart;
         var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, info.Rules.IncidentPenaltyAt);
-        return new(stage, info.Track.Key, info.Track.Name, info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race), Readiness.LapOf(race, driver), race.Strategy.Letters, limit);
+        return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit);
     }
 }
 
@@ -32,6 +33,8 @@ public sealed class PreparationWatch : IPreparation
     private volatile Preparation? _now;
     private volatile bool _wanted;
     private double _nextLook;
+    private Remembered? _earlier;
+    private (int Epoch, string Track, string Car, bool Wet) _of;
 
     public Preparation? Now
     {
@@ -47,6 +50,8 @@ public sealed class PreparationWatch : IPreparation
     {
         if (!_wanted || race.Now < _nextLook) return;
         (_wanted, _nextLook) = (false, race.Now + 1);
-        _now = Preparation.Of(race);
+        var here = (race.Epoch, race.Info.Track.Key, race.Info.PlayerCar.Path, race.Track.IsWet);
+        if (_earlier is null || here != _of) (_earlier, _of) = (Remembered.Of(race), here);
+        _now = Preparation.Of(race, _earlier);
     }
 }
