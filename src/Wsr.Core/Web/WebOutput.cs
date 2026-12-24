@@ -116,7 +116,7 @@ internal sealed class WebOutput
     /// </summary>
     private OverlayContext Cleaned(OverlayContext driver)
     {
-        if (_cleaned?.Race != driver.Race) _cleaned = new OverlayContext(driver.Race) { ForViewers = true };
+        if (_cleaned?.Race != driver.Race) _cleaned = new OverlayContext(driver.Race);
         (_cleaned.Heart, _cleaned.Garage) = (driver.Heart, driver.Garage);
         return _cleaned;
     }

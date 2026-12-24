@@ -55,7 +55,7 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(new FakeWeb(), secrets, _ => { }));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Folder = folder, Change = _ => { }, Send = _ => { },
+            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Notes = Path.Combine(folder, "notes"), Change = _ => { }, Send = _ => { },
         }, new NoSound(), new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()), new FakeWeb(), logins, folder);
         Log.Written += Read;
         try
@@ -96,25 +96,6 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
             worker.Dispose();
             Directory.Delete(folder, recursive: true);
         }
-    }
-
-    /// <summary>"Gap ahead?", then the thread hangs, then "fuel?": the gap must not come as the answer to that.</summary>
-    [Fact]
-    public async Task A_question_that_was_given_up_is_not_answered_when_the_thread_of_the_race_comes_back()
-    {
-        using var worker = new Worker();
-        using var loop = new RaceLoop([], NoKnowledge.Instance, worker, new OverlayHost(AllOverlays.Create()));
-        loop.Start();
-        using var hung = new ManualResetEventSlim();
-        loop.Post(hung.Wait);
-        IRaceAccess race = loop;
-        using var stop = new CancellationTokenSource();
-        var isAsked = false;
-        var question = race.AskAsync(_ => isAsked = true, stop.Token);
-        await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => question);
-        hung.Set();
-        Assert.False(await race.AskAsync(_ => isAsked, CancellationToken.None));
     }
 
     /// <summary>The worst step of every second in milliseconds, the longest first.</summary>

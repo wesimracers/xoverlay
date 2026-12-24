@@ -76,6 +76,8 @@ public sealed record CarFacts
     public IReadOnlyList<string> InCockpit { get; init; } = [];
     /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
+    /// <summary>Year and month of the game's update that last gave the car other tyres or another suspension, "2026.12": what laps from before it tell about the car is out of date. Empty = none is known.</summary>
+    public string RebuiltIn { get; init; } = "";
     /// <summary>Empty when the car has no official manual: then the engineer must say so.</summary>
     public string ManualUrl { get; init; } = "";
     /// <summary>For wheelbase and weight, see <see cref="SettingFacts.Checked"/>.</summary>

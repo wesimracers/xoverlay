@@ -9,7 +9,6 @@ using Wsr.Core.Settings;
 namespace Wsr.App.Tests;
 
 /// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
-[Collection(Alone.Name)]
 public sealed class QuietRaceTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-quiet").FullName;
@@ -26,7 +25,7 @@ public sealed class QuietRaceTests : IDisposable
         guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
         var running = Start(game, $"game 8 \"{popup}\"");
         Pump(() => Foreground() == running.Id, 4);
-        Assert.Equal("WsrFakeGame", Process.GetProcessById(Foreground()).ProcessName);
+        Assert.Equal(running.Id, Foreground());
         FocusTimeout(ref during);
         Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup"), 6);
         var stranger = Assert.Single(guard.Interruptions, item => item.Program == "WsrFakePopup");
