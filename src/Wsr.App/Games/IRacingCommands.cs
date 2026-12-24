@@ -68,14 +68,16 @@ internal sealed class IRacingTelemetry(IRacingReader reader, IWorker worker, Act
     private bool _isNoted, _isExplained;
     private volatile string? _whyNot;
 
-    public string Name => "iRacing telemetry files";
+    public string Name => "iRacing's telemetry files";
+    public string Page => "Setup";
 
     public ServiceState State => reader.Drive switch
     {
         { File: TelemetryFile.Writing } => new ServiceState(ServiceHealth.Good, "iRacing is writing one now"),
         _ when _switch.WasRefused => new ServiceState(ServiceHealth.Attention, _whyNot ?? "iRacing did not begin one. If you start iRacing as administrator, start it normally."),
-        _ when _when == RecordWhen.Never => ServiceState.Off,
-        null => new ServiceState(ServiceHealth.Waiting, "Waiting for iRacing"),
+        // Not worth a place on Home.
+        _ when _when == RecordWhen.Never => ServiceState.Off with { Text = "" },
+        null => new ServiceState(ServiceHealth.Waiting, ""),
         _ => new ServiceState(ServiceHealth.Good, _when switch
         {
             RecordWhen.Always => "One for every drive", RecordWhen.Ask => "Press Start recording when you want one", _ => "One for every drive in testing and practice",

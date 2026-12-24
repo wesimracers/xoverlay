@@ -152,7 +152,7 @@ public sealed class CarPanel
     private void DrawManuals(Ui ui, IAppModel app, Sim sim, string car)
     {
         var (shelf, lab) = (app.Service<ManualShelf>(), app.Settings.SetupLab);
-        using var card = ui.Card("Manuals", "They stay on this PC, and nobody gets their text.");
+        using var card = ui.Card("Manuals", "They stay on this PC. An AI gets a passage only when you ask what the manual says.");
         if (_adding is { IsCompleted: true } done)
         {
             (_adding, _trouble) = (null, done.IsCompletedSuccessfully ? done.Result : "The PDF could not be read.");
