@@ -53,6 +53,8 @@ public interface ILiveVoiceSession : IAsyncDisposable
     /// <summary>The driver just heard this from another voice: remember it, do not repeat it.</summary>
     ValueTask AddSaidAsync(string text, CancellationToken stop);
 
+    /// <summary>Returns before it is spoken. Whole sentences, one or more: call it again while the brain still writes the next one.</summary>
+    /// <param name="questionId">From <see cref="LiveQuestion"/>. Null = on our own initiative.</param>
     ValueTask SayAsync(string text, string? questionId, CancellationToken stop);
 
     ValueTask StopSpeakingAsync(TimeSpan heard, CancellationToken stop);
