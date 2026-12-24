@@ -46,7 +46,7 @@ public sealed class QuietRaceTests : IDisposable
     [Fact]
     public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
     {
-        var (game, tool) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"));
+        var (game, tool) = (Copy("WsrFakeGame"), Copy("WsrFakeTool"));
         using var guard = new QuietRace(action => action(), _folder);
         guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
         var running = Start(game, "game 8");
@@ -56,7 +56,7 @@ public sealed class QuietRaceTests : IDisposable
         Pump(() => (window = User32.FindWindow("Static", "Please read this now")) != 0, 6);
         Pump(() => false, 1);
         Assert.True(User32.IsWindowVisible(window));
-        Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakePopup");
+        Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakeTool");
     });
 
     private string Copy(string name)
@@ -113,8 +113,11 @@ public sealed class QuietRaceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited)) process.Kill();
-        foreach (var popup in Process.GetProcessesByName("WsrFakePopup")) popup.Kill();
+        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool"]).SelectMany(Process.GetProcessesByName)))
+        {
+            process.Kill();
+            process.WaitForExit(3000);
+        }
         Directory.Delete(_folder, recursive: true);
     }
 }
