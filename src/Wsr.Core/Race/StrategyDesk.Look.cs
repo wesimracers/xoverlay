@@ -42,9 +42,9 @@ public sealed partial class StrategyDesk
         var fade = Race.Tyres.Fade;
         var (entry, exit) = (Race.Track.PitEntry, Race.Track.PitExit);
         // Just after a change of tyres the comparison is still the one of the old kind.
-        var (other, kind) = (Race.Weather.Crossover, Race.Tyres.Kind(me));
+        var kind = Race.Tyres.Kind(me);
         if (kind != _kind) (_kind, _kindSince) = (kind, Race.Now);
-        var isAsked = isRacing && other.Active && Race.Now - _kindSince > OldComparison;
+        var (gain, trend) = isRacing && Race.Weather.Crossover.Active && Race.Now - _kindSince > OldComparison ? OtherTyres(Race.Weather.Crossover, pace) : (float.NaN, 0);
         var input = new StrategyInput
         {
             Lap = lap, Share = isRacing ? ShareOf(me, car.LapFraction) : 0, Exit = ShareOf(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
@@ -53,7 +53,7 @@ public sealed partial class StrategyDesk
             TyreAge = isRacing ? Math.Max(0, Race.Tyres.Laps >= 0 ? Race.Tyres.Laps : Race.Pits[me].StintLaps) : 0, TyreLife = Race.Tyres.LapsLeft.Value, NewTyreLife = LifeOfNewTyres(),
             Fade = fade.IsKnown ? fade.Value : StrategyClass.Of(StrategyClass.NameOf(driver)).Fade * pace / 95, FadeKnown = fade.IsKnown,
             Tyre = Race.Tyres.Mark(me), Dry = MarkOf(TyreKind.Dry, driver.ClassId), Wet = 'W', Sets = Frame.Player.TyreSetsLeft,
-            Gain = isAsked ? other.Gain : float.NaN, GainTrend = float.IsNaN(other.GainTrend) ? 0 : other.GainTrend, Rain = RainOf(pace),
+            Gain = gain, GainTrend = trend, Rain = RainOf(pace),
             IsChanging = isRacing && (Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter || kind == TyreKind.Wet), IsDrying = Race.Weather.Track == TrackTrend.Drying, Wetness = Frame.Weather.Wetness,
             Crew = _pits.Crew, Drive = _pits.Drive, Extra = _pits.Extra, WayOut = _pits.WayOut, Late = _pits.Stand(_pits.FullStop) - _pits.Crew.Stand(_pits.FullStop), LaneKnown = _pits.Trust == Trust.Measured,
             Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing,
@@ -62,6 +62,17 @@ public sealed partial class StrategyDesk
             Goal = Goal, Wish = _wish, PointsLeft = Race.Incidents.Left,
         };
         return input with { GoalPossible = GoalIsPossible(input, me) };
+    }
+
+    /// <summary>
+    /// What the other kind of tyre would bring per lap, and how much more with every lap. A single car that has just tried it proves neither: in a
+    /// recorded race it was 2 s slower and got quicker with every corner, because its tyres were still cold. And no track dries faster than that.
+    /// </summary>
+    internal static (float Gain, float Trend) OtherTyres(in Crossover other, float pace)
+    {
+        const float steepest = 0.01f;
+        return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain,
+            other.Trust == Trust.Measured && !float.IsNaN(other.GainTrend) ? Math.Clamp(other.GainTrend, -steepest * pace, steepest * pace) : 0);
     }
 
     /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>

@@ -211,6 +211,21 @@ public sealed class StrategyRaceTests
         });
     }
 
+    /// <summary>The numbers of the recorded race: from one car on cold slicks he was asked to take some too, and nobody else did.</summary>
+    [Fact]
+    public void One_car_that_has_just_tried_other_tyres_proves_nothing()
+    {
+        var one = new Crossover { Active = true, Gain = -2, GainTrend = 5.4f, Cars = 1, Laps = 1, Trust = Trust.Estimated };
+        Assert.Equal((-2, 0), StrategyDesk.OtherTyres(one, 107));
+        Assert.Equal((0, 0), StrategyDesk.OtherTyres(one with { Gain = 2 }, 107));
+        // What the weather has decided holds, and three cars tell how it goes on. But no track dries in a lap.
+        var many = one with { Better = TyreKind.Dry, Gain = 1.2f, GainTrend = 0.4f, Cars = 3, Laps = 5, Trust = Trust.Measured };
+        Assert.Equal((1.2f, 0.4f), StrategyDesk.OtherTyres(many, 107));
+        Assert.Equal(1.07f, StrategyDesk.OtherTyres(many with { GainTrend = 5.4f }, 107).Trend, 0.001f);
+        // Nobody has tried it: then it is worked out, and its trend is unknown.
+        Assert.Equal((1.5f, 0), StrategyDesk.OtherTyres(new Crossover { Active = true, Gain = 1.5f, GainTrend = float.NaN, Trust = Trust.Estimated }, 107));
+    }
+
     /// <summary>With all stops made the net gap is just the gap: the measured one of this moment, also when his table shows those of the last line.</summary>
     [Fact]
     public void The_net_gap_starts_from_the_live_one_whatever_the_table_shows()

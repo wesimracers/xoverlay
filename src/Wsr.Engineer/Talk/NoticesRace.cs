@@ -25,7 +25,8 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
         var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
         if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
-        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
+        // Every lap that he drives as before makes it harder.
+        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car), urgency: goal.Reason == GoalReason.SavingReachesTheFlag ? 2 : -1);
     }
 
     protected override void Over(RaceState race, Remark remark) =>
