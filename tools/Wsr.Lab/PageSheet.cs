@@ -3,7 +3,6 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Review;
@@ -77,13 +76,17 @@ internal static class PageSheet
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
         ("overlays-fuel", at => Open(at, "Overlays").Click("Fuel")),
         ("overlays-rpm", at => Open(at, "Overlays").Click("RPM")),
-        ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
-        ("overlays-colour", at =>
+        ("overlays-strategy", at => Open(at, "Overlays").Click("Strategy")),
+        ("overlays-map", at => Open(at, "Overlays").Click("Map")),
+        ("overlays-strip", at => Open(at, "Overlays").Click("Map").Click("Strip")),
+        ("overlays-engineer", at =>
         {
-            var stage = Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts").ScrollTo("#F2F4F7", (int)(700 * at.Scale), (int)(500 * at.Scale));
-            var code = stage.Find("#F2F4F7")!.Value;
-            return stage.Click(code.X - (int)(40 * at.Scale), code.Y + 10).Move(code.X, code.Bottom + (int)(60 * at.Scale));
+            // The page of the same name comes first.
+            var stage = Open(at, "Overlays");
+            var rpm = stage.Find("RPM")!.Value;
+            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
         }),
+        ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {
@@ -144,11 +147,7 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app =>
-        {
-            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
-            app.Settings.Recording.OldTelemetry = true;
-        })),
+        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -159,7 +158,6 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
-        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -183,7 +181,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
+            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
         });
     }
 
@@ -258,18 +256,10 @@ internal static class PretendOverlays
         yield return new Table(new() { Id = "sectors", Title = "Sectors", Purpose = "Where in the lap do you lose time?", Rate = 1, Columns = [new("number", "#", "Car", 4), new("one", "S1", "First sector", 7), new("two", "S2", "Second sector", 7), new("three", "S3", "Third sector", 7)] }, ["66|32.814|41.207|23.551", "31|32.600|41.238|23.149", "10|32.711|41.300|23.200"], 0);
         yield return new Table(new() { Id = "info", Title = "Info", Purpose = "Laps, time and incidents at a glance.", Rate = 1, OnByDefault = true, Columns = [new("laps", "LAPS", "Laps", 6), new("time", "LEFT", "Time left", 7), new("clock", "PC", "Time of day", 6), new("incidents", "INC", "Incidents", 5)] }, ["18/42|0:47:12|21:07|9/25"], -1);
         yield return new Table(new() { Id = "weather", Title = "Weather", Purpose = "Is the track changing?", Rate = 1, OnByDefault = true, InGarageByDefault = true, Columns = [new("air", "AIR", "Air", 4), new("track", "TRACK", "Track", 5), new("wet", "WET", "Wetness", 6), new("rain", "RAIN", "Rain", 5)] }, ["24|31|DRY|0%"], -1);
-        yield return new Table(new() { Id = "delta", Title = "Delta", Purpose = "Faster or slower than your best lap?", Rate = 5, FreeSize = (240, 22), Options = [new ChoiceOption("against", "Compare with", "", "best", [("best", "My best"), ("last", "My last"), ("class", "Class best")])] }, ["-0.214"], -1);
-        yield return new Table(new() { Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false, Options = [new OrderOption("order", "What is more important", "Drag the most important to the top.", [("closing", "Closing fast"), ("red", "Red flag"), ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag")]), new ColorOption("color", "Colour of the word", "", 0xF2F4F7)] }, [], -1);
-        yield return new Table(new() { Id = "inputs", Title = "Inputs", Purpose = "Throttle and brake of the last seconds.", Rate = 30, FreeSize = (300, 60) }, ["inputs"], -1);
         yield return new Table(new() { Id = "tyres", Title = "Tyres", Purpose = "Temperature and tread of every tyre.", Rate = 1, InGarageByDefault = true, Columns = [new("left", "FL", "Left side", 9), new("right", "FR", "Right side", 9)] }, ["82 88 91|87 85 80", "90 93 96|95 91 88"], -1);
         yield return new Table(new() { Id = "map", Title = "Track map", Purpose = "Where is everybody?", Rate = 5, FreeSize = (220, 160) }, ["map"], -1);
-        yield return new Table(new() { Id = "radar", Title = "Side warning", Purpose = "A car is beside you.", Rate = 10, FreeSize = (60, 120), SeeThrough = true }, ["side"], -1);
-        yield return new Table(new() { Id = "now", Title = "Now", Purpose = "The one thing that matters in this minute.", Rate = 5, OnByDefault = true, FreeSize = (300, 66) }, ["GTP 31 in 4 s, T9", "HOLD 35 s / 53 s"], -1);
         yield return new Table(new() { Id = "strategy", Title = "Strategy", Purpose = "When to stop, and where you will come back.", Rate = 1, Columns = [new("plan", "PLAN", "Plan", 4), new("lap", "STOP", "Lap of the stop", 5), new("place", "BACK", "Place after the stop", 6)] }, ["A|L31|P9", "B|L27|P11"], 0);
-        yield return new Table(new() { Id = "heart", Title = "Heart rate", Purpose = "Your pulse, for you and your viewers.", Rate = 1, SeeThrough = true, WorksWithoutGame = true, FreeSize = (120, 40) }, ["142"], -1);
-        yield return new Table(new() { Id = "wind", Title = "Wind", Purpose = "Where does it push the car?", Rate = 2, SeeThrough = true, FreeSize = (96, 96) }, ["HEAD 18"], -1);
         yield return new Table(new() { Id = "engineer", Title = "Engineer", Purpose = "What the engineer said last, and what it proposes.", Rate = 2, FreeSize = (320, 60) }, ["Fuel is fine to lap 31."], -1);
-        yield return new Table(new() { Id = "chat", Title = "Race chat", Purpose = "The last messages from Twitch, YouTube and Discord.", Rate = 2, FreeSize = (320, 150), WorksWithoutGame = true }, ["Mark: what a move", "Lena: P9 now"], -1);
     }
 
     private sealed class Table(OverlaySpec spec, string[] rows, int mine) : Overlay
