@@ -211,9 +211,9 @@ public sealed class RaceSimulator
         var crossed = _time - overshoot;
         if (!double.IsNaN(car.LapStarted) && racing && car.Distance >= 1)
         {
-            car.LastLap = (float)(crossed - car.LapStarted);
+            (car.NewLap, car.NewLapAt) = ((float)(crossed - car.LapStarted), _script.Sim == Sim.IRacing ? _time + 1.6 : _time);
             car.LastSectors = car.Running;
-            if (!(car.BestLap <= car.LastLap)) (car.BestLap, car.BestSectors) = (car.LastLap, car.Running);
+            if (!(car.BestLap <= car.NewLap)) (car.BestLap, car.BestSectors) = (car.NewLap, car.Running);
         }
         car.Running = Splits.Unknown;
         car.LapStarted = crossed;
@@ -302,6 +302,8 @@ public sealed class RaceSimulator
             sample.SeenAt = _time;
             if (float.IsNaN(car.GapShown)) car.GapShown = (float)(leader.Distance - car.Distance) * _track.LapTimeOf(car.Class);
             sample.TimeBehindLeader = i == 0 ? 0 : car.GapShown > 0 ? car.GapShown : float.NaN;
+            // Late like in iRacing, or a lap book that reads it at the line passes every test and is wrong in every race.
+            if (_time >= car.NewLapAt) car.LastLap = car.NewLap;
             sample.LastLap = car.LastLap;
             sample.BestLap = car.BestLap;
             sample.Position = i + 1;
@@ -486,7 +488,8 @@ public sealed class RaceSimulator
         public int Index, Stops, TyreLaps, FinishOrder, Patience;
         public float Pace, LapFactor = 1, Thirst, Fuel, Standing, Trouble, Moving, LastLap = float.NaN, BestLap = float.NaN, GapShown = float.NaN, ShownTread, ShownTemp;
         public Splits Running = Splits.Unknown, LastSectors = Splits.Unknown, BestSectors = Splits.Unknown;
-        public double Distance, LapStarted = double.NaN, FinishDistance;
+        public double Distance, LapStarted = double.NaN, FinishDistance, NewLapAt = double.NaN;
+        public float NewLap;
         public bool Wet, InLane, Served, WantsStop, Finished;
     }
 }

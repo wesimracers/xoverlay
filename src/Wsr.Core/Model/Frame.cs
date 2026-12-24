@@ -39,6 +39,9 @@ public sealed class Frame
     public float TimeOfDay = float.NaN;
     public TrackFlags Flags;
     public bool PitsOpen = true;
+    /// <summary>While the game shows a replay: session time and session number of the picture, and the car it follows. NaN and -1 otherwise.</summary>
+    public double ReplayTime = double.NaN;
+    public int ReplaySession = -1, WatchedCar = -1;
     public int PlayerIndex = -1;
     /// <summary>One more than the highest used index in <see cref="Cars"/>.</summary>
     public int CarCount;
@@ -77,6 +80,8 @@ public sealed class Frame
         TimeOfDay = float.NaN;
         Flags = TrackFlags.None;
         PitsOpen = true;
+        ReplayTime = double.NaN;
+        ReplaySession = WatchedCar = -1;
         PlayerIndex = -1;
         CarCount = 0;
         Array.Fill(Cars, CarSample.Unknown);
@@ -140,6 +145,10 @@ public struct CarSample
     public float SimTimeAtPosition;
     /// <summary>Gap to the overall leader as the game reports it. iRacing updates it only at the line. Races only: elsewhere iRacing puts the fastest lap here. 0 for anybody but the leader, and below 0, is NaN.</summary>
     public float TimeBehindLeader;
+    /// <summary>
+    /// The newest lap time the game has published. It comes later than the line: in iRacing 1.6 s after <see cref="LapsCompleted"/>
+    /// went up, up to 3.7 s in our recordings, in LMU sometimes one update. Until it changes it is still the lap BEFORE.
+    /// </summary>
     public float LastLap;
     public float BestLap;
     /// <summary>
@@ -311,7 +320,7 @@ public struct WeatherSample
     public static readonly WeatherSample Unknown = new()
     {
         AirTemp = float.NaN, TrackTemp = float.NaN, Rain = float.NaN, WindSpeed = float.NaN, WindFrom = float.NaN,
-        Humidity = float.NaN, AirDensity = float.NaN, Fog = float.NaN, Rubber = float.NaN,
+        Humidity = float.NaN, AirDensity = float.NaN, Fog = float.NaN, Rubber = float.NaN, SunHeight = float.NaN, SunFrom = float.NaN,
     };
 
     public float AirTemp, TrackTemp;
@@ -327,6 +336,8 @@ public struct WeatherSample
     public float Humidity, AirDensity, Fog;
     /// <summary>Rubber on the racing line 0..1 where the game publishes a number.</summary>
     public float Rubber;
+    /// <summary>Height of the sun above the horizon and the direction it stands in, clockwise from north, radians (iRacing).</summary>
+    public float SunHeight, SunFrom;
 }
 
 /// <summary>What the game says about its own smoothness. Used to prove we do not disturb it.</summary>

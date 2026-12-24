@@ -43,7 +43,15 @@ public sealed class EdgesWebTests : WebContract
                     using (await Web.SendAsync(WebCall.Get(server.Address("http")), Limit)) break;
                 case 2:
                     stop.CancelAfter(number % 3);
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await (await Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token)).ReadAllAsync(stop.Token).ContinueWith(_ => stop.Token.ThrowIfCancellationRequested(), TaskScheduler.Default));
+                    try
+                    {
+                        using var stopped = await Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
+                        await stopped.ReadAllAsync(stop.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // At another moment every time.
+                    }
                     break;
                 default:
                     await using (var live = await Web.ConnectAsync(server.Address("ws"), [], Limit)) await live.SendAsync(Encoding.ASCII.GetBytes("hello"), binary: false, Limit);

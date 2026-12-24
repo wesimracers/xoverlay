@@ -8,6 +8,8 @@ public sealed partial class Ui
     private int _editId, _caret, _mark;
     private float _editShift;
     private string _edit = "", _editBefore = "";
+    /// <summary>Text of a box that lost the keyboard to another box; handed over when that box is drawn next.</summary>
+    private (int Id, string Text) _leftBehind;
     private Box _editPlace;
 
     /// <summary>A box for keys or passwords was drawn, so the window should be missing from recordings and screenshots.</summary>
@@ -128,18 +130,23 @@ public sealed partial class Ui
         var inner = box.Inset(Px(10), 0);
         if (!touch.Focused)
         {
-            var left = _editId == id;
-            if (left) _editId = 0;
-            if (left && _edit != value)
+            if (_editId == id) (_editId, _leftBehind) = (0, (id, _edit));
+            if (_leftBehind.Id == id)
             {
-                value = _edit;
-                return Changed();
+                var typed = _leftBehind.Text;
+                _leftBehind = default;
+                if (typed != value)
+                {
+                    value = typed;
+                    return Changed();
+                }
             }
             List.Text(inner, value.Length == 0 ? placeholder : secret ? Dots(value) : value, Body, value.Length == 0 ? UiTheme.Off : UiTheme.Strong);
             return false;
         }
         if (_editId != id)
         {
+            if (_editId != 0) (_leftBehind, Again) = ((_editId, _edit), true);
             (_editId, _edit, _editBefore, _caret, _mark, _editShift) = (id, value, value, value.Length, 0, 0);
             if (touch.Started) _mark = _caret;
         }

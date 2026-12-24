@@ -42,6 +42,8 @@ public sealed class CarStatusBoard(RaceState race) : RaceModule(race)
     /// <summary>Penalties this session, given minus served, -1 when unknown.</summary>
     public int OpenPenalties(int car) => -1;
 
+    public override void Reset() => Array.Clear(_status);
+
     public override void Update()
     {
     }

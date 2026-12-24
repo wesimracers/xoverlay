@@ -13,7 +13,13 @@ public sealed class EntrantBook(RaceState race) : RaceModule(race)
     private long _seenVersion = -1;
     private double _greenAt = double.NaN;
 
-    public IReadOnlyList<Entrant> All => _all;
+    /// <summary>A new list after every change, because the review page reads it on another thread.</summary>
+    public IReadOnlyList<Entrant> All { get; private set; } = [];
+
+    /// <summary>Nothing: the review happens after the race.</summary>
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {
@@ -31,5 +37,6 @@ public sealed class EntrantBook(RaceState race) : RaceModule(race)
             if (driver is not { IsPaceCar: false, IsSpectator: false } || _all.Exists(known => known.Car == driver.CarIndex && known.DriverId == driver.DriverId && known.Name == driver.Name)) continue;
             _all.Add(new Entrant(driver.DriverId, driver.Name, driver.TeamName, driver.CarNumber, driver.ClassName, driver.CarIndex));
         }
+        All = [.. _all];
     }
 }

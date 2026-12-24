@@ -20,12 +20,21 @@ public sealed class IncidentBook(RaceState race) : RaceModule(race)
     public float TrackLimitPoints { get; private set; } = float.NaN;
     public float TrackLimitAt { get; private set; } = float.NaN;
 
+    /// <summary>Chance to reach the next penalty before the flag at the present rate, counted as events per hour. NaN without a limit.</summary>
+    public float PenaltyChance { get; private set; } = float.NaN;
+    /// <summary>Lap on which the points will probably be gone.</summary>
+    public Reading GoneAtLap { get; private set; } = Reading.Unknown;
+
     /// <summary>Incidents and close calls of this session, oldest first.</summary>
     public IReadOnlyList<IncidentRecord> Session { get; private set; } = [];
     /// <summary>Places on this track where things keep happening to this driver, strongest first.</summary>
     public IReadOnlyList<HotSpot> HotSpots { get; private set; } = [];
     /// <summary>A known hot spot is coming up within ten seconds and today's conditions match it.</summary>
     public HotSpot? Approaching { get; private set; }
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

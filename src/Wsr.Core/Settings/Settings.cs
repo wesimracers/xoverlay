@@ -47,7 +47,7 @@ public sealed class AppSettings
         layout?.Overlays.GetValueOrDefault(spec.Id) ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
 
     /// <summary>For changing: only on the master copy.</summary>
-    public OverlaySettings EditOverlay(OverlaySpec spec) => Overlays.TryGetValue(spec.Id, out var known) ? known : Overlays[spec.Id] = Overlay(spec);
+    public OverlaySettings EditOverlay(OverlaySpec spec) => Overlays.GetValueOrDefault(spec.Id) ?? (Overlays[spec.Id] = Overlay(spec));
 
     public AppSettings Copy() => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(this, SettingsJson.Default.AppSettings), SettingsJson.Default.AppSettings)!;
 }
@@ -159,7 +159,7 @@ public sealed class OverlaySettings
 }
 
 /// <summary>Reads and writes the settings file. Comments and trailing commas are accepted, because people edit it by hand.</summary>
-[JsonSourceGenerationOptions(WriteIndented = true, IncludeFields = true, UseStringEnumConverter = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+[JsonSourceGenerationOptions(WriteIndented = true, RespectNullableAnnotations = true, IncludeFields = true, UseStringEnumConverter = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 [JsonSerializable(typeof(AppSettings))]
 public sealed partial class SettingsJson : JsonSerializerContext;

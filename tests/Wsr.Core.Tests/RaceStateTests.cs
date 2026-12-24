@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
@@ -80,6 +81,44 @@ public sealed class RaceStateTests
         race.Update(frame, simulator.Info with { Version = 2, Drivers = drivers });
         Assert.Equal(0, race.Curves.CellTimes(3).Length);
         Assert.True(race.Curves.CellTimes(4).Length > 0);
+    }
+
+    [Fact]
+    public void A_broken_listener_does_not_keep_old_numbers_alive()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Busy);
+        var frame = new Frame();
+        simulator.RunUntil(900, 0.1, frame, f => race.Update(f, simulator.Info));
+        race.Ending += _ => throw new InvalidOperationException("a full disk");
+        frame.SessionId = 77;
+        race.Update(frame, simulator.Info);
+        Assert.Equal(0, race.Curves.CellTimes(3).Length);
+    }
+
+    [Fact]
+    public void A_result_for_the_old_session_never_arrives_in_the_new_one()
+    {
+        var jobs = new Waiting();
+        var race = new RaceState(NoKnowledge.Instance, jobs);
+        var frame = new Frame { SessionId = 1, SessionTime = 100, Clock = 100 };
+        race.Update(frame, Facts(1, 1));
+        var taken = new List<string>();
+        race.InBackground(() => "old", taken.Add);
+        frame.SessionId = 2;
+        race.Update(frame, Facts(2, 1));
+        race.InBackground(() => "new", taken.Add);
+        jobs.Finish();
+        frame.Clock = 200;
+        race.Update(frame, Facts(2, 1));
+        Assert.Equal(["new"], taken);
+    }
+
+    private sealed class Waiting : IWorker
+    {
+        private readonly List<Action> _jobs = [];
+        public void Run(Action job) => _jobs.Add(job);
+        public void Finish() => _jobs.ForEach(job => job());
     }
 
     /// <summary>LMU: cars measured five times a second, frames sixty times.</summary>

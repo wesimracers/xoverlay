@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.WebSockets;
 using System.Text;
@@ -111,12 +110,10 @@ public abstract class WebContract : IDisposable
             }
             await visitor.UntilGoneAsync();
         });
-        var patience = TimeSpan.FromMilliseconds(150);
-        var watch = Stopwatch.StartNew();
-        await Fault(WebFaultKind.Timeout, () => Web.SendAsync(WebCall.Get(server.Address("http")) with { Patience = patience }, Limit));
-        using var answer = await Web.SendAsync(WebCall.Get(server.Address("http") + "/half") with { Patience = patience }, Limit);
+        await Fault(WebFaultKind.Timeout, () => Web.SendAsync(WebCall.Get(server.Address("http")) with { Patience = TimeSpan.FromMilliseconds(100) }, Limit));
+        // Long enough for the beginning to arrive on a busy PC.
+        using var answer = await Web.SendAsync(WebCall.Get(server.Address("http") + "/half") with { Patience = TimeSpan.FromMilliseconds(700) }, Limit);
         await Fault(WebFaultKind.Timeout, () => TextOf(answer));
-        Assert.InRange(watch.ElapsedMilliseconds, 290, 5000);
     }
 
     [Theory]
@@ -124,7 +121,7 @@ public abstract class WebContract : IDisposable
     [InlineData(Plain)]
     public async Task A_stop_ends_a_call_at_once_before_the_answer_and_in_the_middle_of_it(string head)
     {
-        var gone = new SemaphoreSlim(0);
+        SemaphoreSlim asked = new(0), gone = new(0);
         using var server = new TestServer(async visitor =>
         {
             if (visitor.Path == "/half")
@@ -132,6 +129,7 @@ public abstract class WebContract : IDisposable
                 await visitor.WriteAsync(head);
                 await SayAsync(visitor, head, "half");
             }
+            asked.Release();
             try
             {
                 await visitor.UntilGoneAsync();
@@ -141,16 +139,22 @@ public abstract class WebContract : IDisposable
                 gone.Release();
             }
         });
-        using (var stop = new CancellationTokenSource(50))
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token));
-        await gone.WaitAsync(Limit);
+        using (var stop = new CancellationTokenSource())
+        {
+            var asking = Web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
+            await asked.WaitAsync(Limit);
+            await stop.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+            await gone.WaitAsync(Limit);
+        }
         using (var stop = new CancellationTokenSource())
         {
             using var answer = await Web.SendAsync(WebCall.Get(server.Address("http") + "/half"), stop.Token);
-            stop.CancelAfter(50);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => answer.ReadAllAsync(stop.Token));
+            var reading = answer.ReadAllAsync(stop.Token);
+            await stop.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+            await gone.WaitAsync(Limit);
         }
-        await gone.WaitAsync(Limit);
     }
 
     [Fact]

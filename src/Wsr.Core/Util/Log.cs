@@ -44,11 +44,20 @@ public static class Log
         return home.Length > 3 ? text.Replace(home, "~", StringComparison.OrdinalIgnoreCase) : text;
     }
 
+    /// <summary>Waits until everything is in the file. For a crash and for the end of the app.</summary>
+    public static void Flush(int milliseconds = 1000)
+    {
+        var until = Environment.TickCount64 + milliseconds;
+        while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
+    }
+
+    private static int _open;
+
     private static void Add(string level, string text)
     {
         var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {level} {text}";
         Written?.Invoke(line);
-        Queue.TryAdd(line);
+        if (Queue.TryAdd(line)) Interlocked.Increment(ref _open);
     }
 
     private static void Write()
@@ -65,6 +74,10 @@ public static class Log
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Thread.Sleep(1000);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _open);
             }
         }
     }

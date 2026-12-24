@@ -13,6 +13,8 @@ public sealed record RaceInfo
     public long Version { get; init; }
     /// <summary>The <see cref="Frame.SessionId"/> these facts belong to. Texts arrive later than numbers: the reader writes it only after it has checked that the text is from this session.</summary>
     public long SessionId { get; init; }
+    /// <summary>Stable name of the event, the same after a restart of the game or of this app, for example "iracing-71234567-0". Empty when the game gives none.</summary>
+    public string EventKey { get; init; } = "";
     /// <summary>Version of the game, for example "2026.12.16.02" or "1.5.0.2". Learned numbers can become wrong with a new one.</summary>
     public string GameBuild { get; init; } = "";
     public TrackInfo Track { get; init; } = TrackInfo.Unknown;
@@ -100,6 +102,8 @@ public sealed record PlayerCarInfo
     public float TankLitres { get; init; } = float.NaN;
     public float FuelKgPerLitre { get; init; } = float.NaN;
     public int ForwardGears { get; init; }
+    /// <summary>Metres. The reader takes it from the car library; NaN when there is no manual: then balance angles are estimates.</summary>
+    public float Wheelbase { get; init; } = float.NaN;
     public string SetupName { get; init; } = "";
     public bool SetupModified { get; init; }
     public bool SetupPassedTech { get; init; } = true;

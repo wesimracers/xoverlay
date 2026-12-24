@@ -20,8 +20,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private static bool _registered;
     private readonly Shell _shell;
     private readonly IAppModel _app;
-    private readonly GdiFontSource _otherLetters = new();
     private readonly FontSet _fonts;
+    /// <summary>For names in scripts the built-in font does not have. The window's own: a font source belongs to one thread.</summary>
+    private readonly GdiFontSource _systemFonts = new();
     private readonly Ui _ui;
     private readonly DirtyRegion _dirty = new();
     private DisplayList _now = new(), _shown = new();
@@ -34,7 +35,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private MainWindow(Shell shell, IAppModel app)
     {
         (_shell, _app) = (shell, app);
-        _fonts = new FontSet([new BuiltInFonts(), _otherLetters], BuiltInFonts.Family);
+        _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
         Register();
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
@@ -372,7 +373,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _editor = null;
         _picture?.Dispose();
         _picture = null;
-        _otherLetters.Dispose();
+        _systemFonts.Dispose();
     }
 
     public void Dispose()

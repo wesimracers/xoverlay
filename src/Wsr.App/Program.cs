@@ -30,7 +30,11 @@ internal static class Program
         }
         var folder = FolderFor(args);
         Log.Open(Path.Combine(folder, "logs"));
-        AppDomain.CurrentDomain.UnhandledException += (_, crash) => Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
+    {
+        Log.Error("crash", crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown"));
+        Log.Flush();
+    };
         Log.Info($"wesimracers {typeof(AppHost).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
         using var app = new AppHost(folder, demo: args.Contains("--demo"));
         return app.Run(openWindow: app.FirstStart || args.Contains("--open"));

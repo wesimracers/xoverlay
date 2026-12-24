@@ -93,6 +93,10 @@ public sealed class TrackModel(RaceState race) : RaceModule(race)
     {
     }
 
+    public override void Reset()
+    {
+    }
+
     public override void Update()
     {
     }

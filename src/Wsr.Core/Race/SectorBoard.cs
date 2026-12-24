@@ -29,6 +29,10 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     /// <summary>Sector times of the running lap, NaN for sectors not finished yet.</summary>
     public float Running(int car, int sector) => float.NaN;
 
+    public override void Reset()
+    {
+    }
+
     public override void Update()
     {
     }

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Wsr.Core.Model;
 
 namespace Wsr.Core.Race;
@@ -30,23 +31,31 @@ public enum LapMarks : ushort
     Refuelled = 1 << 10,
     /// <summary>The game says the lap does not count.</summary>
     Invalid = 1 << 11,
+    /// <summary>Another car was within 1.5 seconds ahead for more than a tenth of the lap.</summary>
+    Traffic = 1 << 12,
 }
 
 /// <summary>One finished lap of one car.</summary>
 /// <param name="Time">Lap time in seconds as the game reports it, or measured by us when it does not. NaN when unknown.</param>
 /// <param name="EndedAt">Session time of the line crossing, from <see cref="RaceState.Passed"/>.</param>
-/// <param name="Tyre">See <see cref="TyreMark"/>.</param>
+/// <param name="Tyre">What the game said, see <see cref="TyreMark"/>. Not checked: for wet against dry ask <see cref="TyreBook.Kind"/>.</param>
 /// <param name="StintLap">1 for the first lap after a stop.</param>
+/// <param name="TyreLaps">Laps on these tyres, 1 = first; not StintLap after a stop for fuel only. -1 when unknown.</param>
 /// <param name="FuelUsed">Litres, own car only.</param>
-/// <param name="EnergyUsed">Fraction of virtual energy (LMU).</param>
-public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, double EndedAt, char Tyre, byte Wetness, short StintLap,
-    float FuelUsed, float EnergyUsed, float TrackTemp)
+/// <param name="FuelLeft">Litres in the tank at the end of the lap, own car only.</param>
+/// <param name="EnergyUsed">Percent of virtual energy like in <see cref="ResourcePlan"/>, every car (LMU).</param>
+/// <param name="TrafficCost">Seconds lost to other classes, estimated from the passes. Take it off before comparing laps, never before forecasting.</param>
+public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, double EndedAt, char Tyre, byte Wetness, short StintLap, short TyreLaps,
+    float FuelUsed, float FuelLeft, float EnergyUsed, float TrackTemp, float TrafficCost)
 {
     private const LapMarks NotClean = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First
         | LapMarks.Incomplete | LapMarks.Slow | LapMarks.Refuelled | LapMarks.Invalid;
 
-    /// <summary>Usable for averages and pace.</summary>
+    /// <summary>For the averages on display.</summary>
     public bool IsClean => (Marks & NotClean) == 0 && Time > 0;
+
+    /// <summary>For pace and forecasts: also without the slow first lap on new tyres and laps on a changing track.</summary>
+    public bool CountsForPace => IsClean && (Marks & (LapMarks.FreshTyres | LapMarks.TrackChanged)) == 0;
 
     /// <summary>Usable for fuel and energy use: a lap with an incident, a slow or an invalid lap burns like any other.</summary>
     public bool CountsForFuel => (Marks & (LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incomplete | LapMarks.Refuelled)) == 0;
@@ -57,8 +66,11 @@ public sealed class CarLaps
 {
     private readonly List<LapRecord> _laps = new(64);
 
-    /// <summary>Oldest first. Grows without limit during a session (24 hours of one car are about 1,000 laps).</summary>
-    public IReadOnlyList<LapRecord> All => _laps;
+    /// <summary>
+    /// Oldest first. A lap is added once, complete and for good, as soon as the game has published its time, after 4 seconds
+    /// with our own; LapCompleted is raised then. Whoever records a trace of the lap keeps the finished one until that moment.
+    /// </summary>
+    public ReadOnlySpan<LapRecord> All => CollectionsMarshal.AsSpan(_laps);
     /// <summary>The newest finished lap with a known time, whatever its marks. NaN when none.</summary>
     public float Last { get; internal set; } = float.NaN;
     /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid.</summary>

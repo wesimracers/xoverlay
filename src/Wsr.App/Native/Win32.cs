@@ -279,6 +279,12 @@ internal static partial class Kernel32
     [LibraryImport("kernel32")]
     public static partial nint GetCurrentProcess();
 
+    [LibraryImport("kernel32")]
+    public static partial nint GetCurrentThread();
+
+    [LibraryImport("kernel32")]
+    public static unsafe partial int SetThreadInformation(nint thread, int kind, void* information, uint size);
+
     [LibraryImport("kernel32", EntryPoint = "K32GetProcessMemoryInfo", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetProcessMemoryInfo(nint process, ref ProcessMemory memory, uint size);
