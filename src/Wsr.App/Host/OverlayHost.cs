@@ -3,6 +3,7 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
+using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -83,6 +84,10 @@ internal sealed class OverlayHost : IDisposable
         Apply(_settings);
         foreach (var item in _items) item.Window?.SetMovable(on);
     }
+
+    /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it.</summary>
+    public List<ShownText> Shown() =>
+        [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
 
     public void Apply(AppSettings settings)
     {
@@ -259,6 +264,9 @@ internal sealed class OverlayHost : IDisposable
         public bool Fresh = true;
         public int Errors, Paints, Pixels;
         public long Ticks;
+
+        /// <summary>What was painted last.</summary>
+        public DisplayList Picture => _now;
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {

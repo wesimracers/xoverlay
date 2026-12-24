@@ -10,12 +10,16 @@ return args switch
     ["buttons", var folder, .. var more] => ButtonsSheet.Run(folder, float.Parse(Option(more, "scale", "1")), Option(more, "import", "")),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
+    ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", "")),
     ["chat", var folder] => ChatSheet.Run(folder),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
+    ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
+    ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
+    ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
 
@@ -30,11 +34,15 @@ static int Usage()
     Console.WriteLine("wsr-lab buttons <output folder> [scale=1] [import=<config.json of InputForge>]");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all]");
     Console.WriteLine("wsr-lab chat <output folder>");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
+    Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
+    Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
+    Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
