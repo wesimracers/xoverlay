@@ -61,7 +61,12 @@ public sealed class TalkEveningTests
             foreach (var brain in new[] { _stage.Quick, _stage.Deep })
             {
                 brain.Answers = Answer;
-                brain.OnRun = () => Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks);
+                brain.OnRun = () =>
+                {
+                    // It does not want to answer, or runs out of words.
+                    brain.Ends = _random.NextDouble() < _trouble / 3 ? _random.Next(2) == 0 ? StopReason.Refused : StopReason.CutOff : StopReason.Finished;
+                    return Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks);
+                };
             }
             _stage.Voice.OnConnect = () => Next(Trouble.Hangs, Trouble.Fails);
             _stage.Voice.OnQuestion = () => Next(Trouble.Hangs, Trouble.Fails, Trouble.Breaks);
@@ -143,7 +148,7 @@ public sealed class TalkEveningTests
         private void Happen()
         {
             var state = _stage.Radio.State;
-            switch (_random.Next(20))
+            switch (_random.Next(22))
             {
                 case < 6 when !_isDown: Down(); break;
                 case < 10 when _isDown: Up(); break;
@@ -178,6 +183,17 @@ public sealed class TalkEveningTests
                     _asked.RemoveAll(asked => asked.Question == _question);
                     (_isDown, _last, _heardBefore) = (false, _stage.Radio.Last, _stage.Speaker.Words.Count);
                     break;
+                case 20 when _random.Next(4) == 0:
+                    // The thread of the race hangs in a driver, and later it comes back.
+                    _stage.Race.Delay = double.IsInfinity(_stage.Race.Delay) ? 0.016 : double.PositiveInfinity;
+                    Note($"the race thread {(double.IsInfinity(_stage.Race.Delay) ? "hangs" : "is back")}");
+                    break;
+                case 21 when _random.Next(4) == 0:
+                    _stage.Speaker.Dead = !_stage.Speaker.Dead;
+                    Note($"headset {(_stage.Speaker.Dead ? "pulled out" : "plugged in")}");
+                    // Nobody can hear an answer now.
+                    _asked.Clear();
+                    break;
                 case 19 when _random.Next(4) == 0:
                     Note("no");
                     _stage.Radio.TakeBack(_stage.Race.State);
@@ -208,7 +224,7 @@ public sealed class TalkEveningTests
             Note("button up");
             _stage.Up();
             // Who only reads sees all the time that he thinks. Who hears him gets a word soon, whatever the services do.
-            if (_stage.Now - _downs[^1] > 0.26) _asked.Add((_question, _stage.Now, _stage.Writes ? 130 : 9));
+            if (_stage.Now - _downs[^1] > 0.26 && !_stage.Speaker.Dead) _asked.Add((_question, _stage.Now, _stage.Writes ? 130 : 9));
         }
 
         private void Say(int urgency)
