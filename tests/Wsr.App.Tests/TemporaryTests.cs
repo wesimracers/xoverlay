@@ -62,11 +62,11 @@ public sealed class TemporaryTests
     private static unsafe List<string> Visible()
     {
         var all = new List<string>();
+        var text = stackalloc char[200];
         for (var window = User32.FindWindowEx(0, 0, null!, null); window != 0; window = User32.FindWindowEx(0, window, null!, null))
         {
             if (!User32.IsWindowVisible(window)) continue;
             User32.GetWindowThreadProcessId(window, out var process);
-            var text = stackalloc char[200];
             var c = new string(text, 0, User32.GetClassName(window, text, 200));
             var t = new string(text, 0, User32.GetWindowText(window, text, 200));
             all.Add($"{Path.GetFileNameWithoutExtension(Programs.PathOf(process))} | {c} | {t}");
