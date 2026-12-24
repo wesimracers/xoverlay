@@ -76,14 +76,21 @@ public sealed class RaceSimulator
     /// <summary>Moves the race on and writes the frame. Steps of 1/60 s look like a game; larger steps up to 0.5 s are fine for filling history.</summary>
     public void Step(double seconds, Frame frame)
     {
-        _time += seconds;
         _tick++;
+        const double finest = 1 / 50.0;
+        var pieces = Math.Max(1, (int)Math.Ceiling((seconds / finest) - 1e-6));
+        for (var i = 0; i < pieces; i++) Advance(seconds / pieces);
+        Write(frame, (float)seconds, WeatherNow());
+    }
+
+    private void Advance(double seconds)
+    {
+        _time += seconds;
         var racing = _time >= _script.Formation;
         if (racing && Phase == SessionPhase.Formation) Phase = SessionPhase.Racing;
         var weather = WeatherNow();
         foreach (var car in _cars) Move(car, (float)seconds, weather, racing);
         CheckFinish();
-        Write(frame, (float)seconds, weather);
     }
 
     /// <summary>Runs until a moment of the session, calling <paramref name="each"/> for every frame.</summary>

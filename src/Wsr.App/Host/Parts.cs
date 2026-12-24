@@ -8,10 +8,11 @@ namespace Wsr.App.Host;
 /// <summary>The one place that lists everything the app consists of. A new game, overlay, page or service is added here.</summary>
 internal sealed record Parts(RaceLoop Loop, OverlayHost Overlays, IReadOnlyList<Overlay> AllOverlays, IReadOnlyList<Page> Pages, IReadOnlyList<IAppService> Services)
 {
-    public static Parts Create(AppHost app, string folder)
+    /// <param name="demo">Play an invented race instead of looking for a game.</param>
+    public static Parts Create(AppHost app, string folder, bool demo)
     {
-        IReadOnlyList<Overlay> overlays = [];
-        IReadOnlyList<IGameReader> readers = [];
+        IReadOnlyList<Overlay> overlays = [new RelativeOverlay(), new RpmOverlay()];
+        IReadOnlyList<IGameReader> readers = demo ? [new Core.Demo.DemoReader(Core.Demo.DemoScript.Busy)] : [];
         var host = new OverlayHost(overlays);
         var loop = new RaceLoop(readers, NoKnowledge.Instance, host);
         IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage()];

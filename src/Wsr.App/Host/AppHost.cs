@@ -31,7 +31,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Shell _shell;
     private int _savedMark;
 
-    public AppHost(string folder)
+    public AppHost(string folder, bool demo)
     {
         _instance = this;
         _store = new SettingsStore(folder);
@@ -39,7 +39,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = Parts.Create(this, folder);
+        _parts = Parts.Create(this, folder, demo);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;

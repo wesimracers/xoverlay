@@ -36,5 +36,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
 
     public override void Update()
     {
+        Phase = Frame.Phase;
+        if (Info.Session(Frame.SessionIndex) is { } session) (Kind, Name) = (session.Kind, session.Name);
     }
 }
