@@ -275,7 +275,8 @@ public sealed class MemoryRecordingTests : IDisposable
             Assert.InRange(laps.Length, truth.LapsCompleted(car) - 1, truth.LapsCompleted(car));
         }
         Assert.InRange(incomplete, live.Frame.CarCount, 2 * live.Frame.CarCount);
-        Assert.Equal(sim == Sim.IRacing ? -1 : 0, race.Pits[1].Count);      // LMU counts the stops itself
+        // In a minute the car has come as far as at its best pace: it cannot have stopped.
+        Assert.Equal((0, truth.PitVisits(1).Count), (race.Pits[1].Count, race.Pits[1].Count));
     }
 
     [Fact]
@@ -726,6 +727,7 @@ public sealed class MemoryRecordingTests : IDisposable
     private static string Results(RaceState race)
     {
         var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
+        text.Append($" {race.Moment.Topic} {race.Moment.Since:R} {race.Pits.Mine} {race.Pits.Lost} {race.Cockpit.Forgotten}");
         foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)

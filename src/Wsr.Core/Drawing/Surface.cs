@@ -57,6 +57,15 @@ public sealed unsafe class Surface : IDisposable
         for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
     }
 
+    /// <summary>The whole picture goes back to four tenths of its strength. What is transparent stays so.</summary>
+    public void Dim()
+    {
+        const uint keep = 102, odd = 0x00FF00FF;
+        for (var y = 0; y < Height; y++)
+            foreach (ref var pixel in new Span<uint>(Pixels + ((long)y * Stride), Width))
+                pixel = ((((pixel & odd) * keep) >> 8) & odd) | (((pixel >> 8) & odd) * keep & ~odd);
+    }
+
     public void Fill(Box box, Rgba color)
     {
         if (color.A == 255)
@@ -134,9 +143,18 @@ public sealed unsafe class Surface : IDisposable
         var area = Box.FromEdges((int)MathF.Floor(Math.Min(x0, x1) - half - 1), (int)MathF.Floor(Math.Min(y0, y1) - half - 1),
             (int)MathF.Ceiling(Math.Max(x0, x1) + half + 1), (int)MathF.Ceiling(Math.Max(y0, y1) + half + 1)).Intersect(_clip);
         var source = Premultiply(color);
+        // A long slanted line has a large box that is nearly empty: in every row only the pixels beside it are looked at.
+        var (dx, dy) = (x1 - x0, y1 - y0);
+        var reach = (half + 1) * MathF.Sqrt((dx * dx) + (dy * dy)) / MathF.Abs(dy);
         for (var y = area.Y; y < area.Bottom; y++)
         {
-            for (var x = area.X; x < area.Right; x++)
+            var (from, to) = (area.X, area.Right);
+            if (MathF.Abs(dy) > 0.01f)
+            {
+                var middle = x0 + ((y + 0.5f - y0) * dx / dy);
+                (from, to) = ((int)Math.Max(from, middle - reach - 1), (int)Math.Min(to, middle + reach + 1));
+            }
+            for (var x = from; x < to; x++)
             {
                 var coverage = Coverage(half + 0.5f - Distance(x + 0.5f, y + 0.5f, x0, y0, x1, y1));
                 if (coverage != 0) Plot(x, y, source, coverage);

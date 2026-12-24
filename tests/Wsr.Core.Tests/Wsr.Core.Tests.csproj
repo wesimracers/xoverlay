@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsPackable>false</IsPackable><RootNamespace>Wsr.Core.Tests</RootNamespace><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <!-- Good code from the start: tests for garbage see what the finished program does, and all tests together take half the time. -->
+  <PropertyGroup><TieredCompilationQuickJit>false</TieredCompilationQuickJit></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -11,5 +13,6 @@
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
     <EmbeddedResource Include="LmuDrive.duckdb.gz" LogicalName="LmuDrive" />
+    <EmbeddedResource Include="LmuPark.duckdb.gz" LogicalName="LmuPark" />
   </ItemGroup>
 </Project>

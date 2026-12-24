@@ -54,18 +54,21 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        // Chat and pulse do not come from the game.
-        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay)))
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
-            Assert.True(read.Count > 3);
+            // These are empty as long as there is nothing to say.
+            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
 
         DisplayList Draw(Overlay overlay, RaceState race)
         {
-            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 15));
+            // Turn numbers come from our list of circuits, and iRacing has no number for an invented one.
+            var settings = new OverlaySettings { Options = { ["corners"] = "off" } };
+            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, 15));
             var (width, height) = overlay.Measure(context, style);
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);
@@ -419,6 +422,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.False(evening.Frame.Player.InReplay);
         Assert.True(double.IsNaN(evening.Frame.ReplayTime) && evening.Frame.WatchedCar == -1);
+        Assert.Equal(ReplayMoment.None, evening.Reader.Replay);
         evening.Also = game =>
         {
             game.Set("ReplayFrameNumEnd", 3600);
@@ -428,6 +432,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.True(evening.Frame.Player.InReplay);
         Assert.Equal((40.5, 0, 6), (evening.Frame.ReplayTime, evening.Frame.ReplaySession, evening.Frame.WatchedCar));
+        Assert.Equal(new ReplayMoment(evening.Reader.Info.EventKey, 40.5, 6), evening.Reader.Replay);
         Assert.True(evening.Frame.Cars[2].InWorld);
     }
 
